@@ -21,13 +21,16 @@
 //! and serializes it back unchanged), edited here the way the editor's
 //! mutations edit it; the written deck is read back.
 
+mod support;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use paged_model::FrameRef;
 use paged_scene::Document;
-use pptx_export::{export_with, native, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ExportPlan, Exported, SlidePlan};
 use slide_resolve::model::{Bullet, Deck, Item, ItemKind};
+use support::export_with;
 
 const FIXTURES: &[&str] = &[
     "text",

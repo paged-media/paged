@@ -4,6 +4,36 @@
 > live, tested state of every capability is the capability record,
 > [docs.paged.media/state](https://docs.paged.media/state/).
 
+## Written files checked; wrappers in every place (2026-11-28)
+
+- **Package check.** Every `.docx` the round-trip tests write goes through a structural check
+  (`docx-conformance/tests/it/written.rs`, the check itself shared with paged.slide in
+  `modules/slide/pptx-export/tests/support/package_check.rs`): every XML part parses, the content
+  types cover every part and name none that is missing, every relationship target and every
+  relationship id a part uses exists, the main part is there with its type, and no comment, note,
+  drawing object or bookmark id occurs twice. A saved file is held to what the writer added: a
+  fault the fixture already has stays the fixture's.
+- **Word open-check lane** (`tests/it/word_opencheck.rs`, `scripts/word-opencheck.sh`, recording
+  `docx-conformance/oracle/word/recorded/opencheck.tsv`). Word 16.115.2 (macOS) opened seven
+  written files with no prompt: text edits saved back into a Word-saved document, into the
+  structure, headers, content-control and hidden-text fixtures, and the two whole-package writers
+  (a document from the editor's model, a re-written import). The replay test fails when a case's
+  bytes are no longer the ones Word opened. Five cases are recorded and do not gate, because Word
+  answers their hand-made fixtures with a prompt before Paged touches them: a `w:customXml`
+  element around runs, the tracked-moves fixture and the theme fixture's package (found by
+  halving the fixtures; the prompt's text could not be read from the script). Those fixtures
+  need to be replaced by Word-saved ones before their cases can gate.
+- **Smart tags and custom XML in every place.** The typed DOM has no `w:smartTag` child for
+  `w:dir`, `w:bdo`, `w:hyperlink`, `w:fldSimple` and `w:sdtContent`, and no `w:smartTag` or
+  `w:customXml` child for a tracked change; their text was dropped. The story parts are now read
+  from a view (`docx-import/src/wrappers.rs`) in which such a smart tag reads as custom XML and
+  such an element in a tracked change is taken away with its content left; the package keeps the
+  part's own bytes. The wrappers are counted and reported with the others, and a direction
+  wrapper still says that its direction is not applied. Not covered: the same elements inside
+  ruby text.
+- **Run alignment is bounded.** The save-back diff aligned a paragraph's runs with a full table
+  (quadratic in the run count); it now uses the block alignment's bounded paths.
+
 ## Story view and Story Map (2026-11-14, ADR 630)
 
 - **Story view** (View ▸ Story view): the story of the caret as continuous text in place of the

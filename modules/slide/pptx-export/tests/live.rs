@@ -25,6 +25,8 @@
 //! the connectors, and the exported slide 1 must hold what PowerPoint wrote
 //! on slide 2.
 
+mod support;
+
 use std::path::PathBuf;
 
 use paged_model::live_shape::{PresetPart, PresetShape};
@@ -32,7 +34,8 @@ use paged_model::{Polygon, Spread};
 use paged_mutate::operation::{PathAnchorSpec, PathPointAddress, PathPointRole};
 use paged_mutate::{NodeId, Operation, PropertyPath, Value};
 use paged_scene::Document;
-use pptx_export::{export_with, native, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ExportPlan, Exported, SlidePlan};
+use support::export_with;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

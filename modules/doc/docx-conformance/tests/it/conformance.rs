@@ -20,6 +20,7 @@
 //! import → lower, plus the byte-identical zero-edit round-trip that proves the
 //! preservation invariant.
 
+use crate::written::DocSession;
 use docx_conformance::{
     field_hyperlink_docx, footnote_docx, header_field_docx, hyperlink_docx, image_docx,
     internal_anchor_docx, list_docx, memo_docx, one_paragraph_docx, table_docx, tier1_docx,
@@ -27,7 +28,6 @@ use docx_conformance::{
 };
 use docx_core::{Block, ListKind, StyleKind, VMerge};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, PropValue, StyleCollection};
 use docx_lower::lower;
 use paged_ooxml::OpcPackage;

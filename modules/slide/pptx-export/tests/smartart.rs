@@ -20,12 +20,15 @@
 //! `smartart` fixture: the document's text of a diagram's shapes is written
 //! to the diagram's data and drawing parts, and reads back.
 
+mod support;
+
 use std::path::PathBuf;
 
 use paged_model::FrameRef;
 use paged_scene::Document;
-use pptx_export::{export_with, native, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ExportPlan, Exported, SlidePlan};
 use slide_resolve::model::{Item, ItemKind};
+use support::export_with;
 
 fn fixture() -> Vec<u8> {
     std::fs::read(

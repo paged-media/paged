@@ -555,6 +555,47 @@ mod tests {
         assert_eq!(hsl_rgb(-60.0, 1.0, 0.5), reference_hsl_rgb(-60.0, 1.0, 0.5));
     }
 
+    /// The transforms an animated colour takes since it is read by the
+    /// shared colour reader, against PowerPoint. An animation's own frames
+    /// cannot be recorded from PowerPoint; these are the same colour
+    /// elements as solid fills of six rectangles, exported by PowerPoint
+    /// 16.115 as PDF and read at 96 dpi (2026-11-28,
+    /// `tooling/oracle/office/powerpoint/ppt-export-probe.sh`).
+    #[test]
+    fn tint_shade_and_scrgb_are_what_powerpoint_fills_with() {
+        let ctx = Ctx {
+            w: 960.0,
+            h: 540.0,
+            theme: Default::default(),
+        };
+        let c = |x: &str| color(&AnimColor { xml: x.into() }, &ctx);
+        for (xml, powerpoint) in [
+            (r#"<a:srgbClr val="808080"/>"#, [128, 128, 128]),
+            (
+                r#"<a:srgbClr val="808080"><a:shade val="50000"/></a:srgbClr>"#,
+                [92, 92, 92],
+            ),
+            (
+                r#"<a:srgbClr val="808080"><a:tint val="50000"/></a:srgbClr>"#,
+                [205, 205, 205],
+            ),
+            (
+                r#"<a:scrgbClr r="50000" g="50000" b="50000"/>"#,
+                [188, 188, 188],
+            ),
+            (
+                r#"<a:srgbClr val="FF0000"><a:shade val="50000"/></a:srgbClr>"#,
+                [188, 0, 0],
+            ),
+            (
+                r#"<a:srgbClr val="0000FF"><a:tint val="50000"/></a:srgbClr>"#,
+                [188, 188, 255],
+            ),
+        ] {
+            assert_eq!(c(xml), Some(powerpoint), "{xml}");
+        }
+    }
+
     #[test]
     fn reads_colours() {
         let ctx = Ctx {

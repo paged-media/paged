@@ -25,6 +25,7 @@
 // Test names end in their cockpit feature (`__feat__<id>`).
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{
     review_docx, tracked_changes_docx, tracked_changes_no_moves_docx, w0_plain_docx,
 };
@@ -32,7 +33,6 @@ use docx_core::{Block, ChangeKind};
 use docx_export::review::content_of;
 use docx_export::{ChangeContentIn, CommentContentIn, ParagraphContentIn, StoryContentIn};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredDoc};
 use paged_ooxml::OpcPackage;
 

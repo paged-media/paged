@@ -24,10 +24,10 @@
 
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::picture_effects_docx;
 use docx_core::Block;
 use docx_export::EditSet;
-use docx_js::DocSession;
 use docx_lower::ir::LossSeverity;
 use docx_lower::ir::{LoweredBlock, LoweredImage};
 use paged_ooxml::OpcPackage;

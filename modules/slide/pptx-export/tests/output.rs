@@ -20,13 +20,16 @@
 //! custom shows and sections written from the document and read back, the
 //! import labels that carry them, and the outline read from the document.
 
+mod support;
+
 use std::path::PathBuf;
 
 use paged_scene::Document;
 use pptx_export::presentation::{
     CustomShowPlan, Format, SectionPlan, CT_PRESENTATION, CT_TEMPLATE,
 };
-use pptx_export::{export, native, outline, ExportPlan, SlidePlan};
+use pptx_export::{native, outline, ExportPlan, SlidePlan};
+use support::export;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

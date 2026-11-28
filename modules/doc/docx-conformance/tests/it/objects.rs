@@ -25,6 +25,7 @@
 
 #![allow(non_snake_case)] // `…__feat__<id>` test names link the cockpit feature
 
+use crate::written::DocSession;
 use docx_conformance::{
     float_cases, objects_floats_docx, objects_languages_docx, objects_nested_tables_docx,
     objects_table_look_docx, objects_text_boxes_docx, FLOAT_SIZE_PT, TEXT_BOX_LINES,
@@ -34,7 +35,6 @@ use docx_export::structure::StructureIn;
 use docx_export::textbox::TextBoxIn;
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn, TableParagraphs};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{
     LoweredBlock, LoweredDoc, LoweredItemHost, LoweredItemKind, LoweredPageItem, LoweredParagraph,
     PropValue,

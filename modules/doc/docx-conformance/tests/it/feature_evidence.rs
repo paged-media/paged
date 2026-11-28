@@ -27,11 +27,11 @@
 // style (same as core's scripting_feature_evidence.rs).
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{memo_docx, table_docx};
 use docx_core::Block;
 use docx_export::{EditSet, RunEdit};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use paged_ooxml::OpcPackage;
 
 /// The preservation invariant: a zero-edit round-trip is per-part byte-identical,

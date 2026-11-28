@@ -25,13 +25,14 @@
 
 use std::io::Write;
 
+use crate::written::DocSession;
 use docx_conformance::{
     hyperlink_docx, image_docx, list_docx, table_docx, template_docx, zip_parts,
 };
 use docx_core::{Block, DocxDocument, ListKind, Paragraph, StyleKind, VMerge};
 use docx_js::core::{ObjectEdits, RunTextEdit};
 use docx_js::files::{to_docx, LEGACY_DOC, MACROS_KEPT, ODT_OFF};
-use docx_js::{DocSession, FileFormat, FileOptions};
+use docx_js::{FileFormat, FileOptions};
 use paged_ooxml::OpcPackage;
 
 const ODT_ON: FileOptions = FileOptions { odt: true };
@@ -56,6 +57,7 @@ fn texts(doc: &DocxDocument) -> Vec<String> {
 fn roundtrip(bytes: &[u8]) -> (DocxDocument, DocxDocument) {
     let before = docx_import::import_docx(bytes).unwrap();
     let (written, _) = docx_export::write_docx(&before).unwrap();
+    crate::written::assert_written(None, &written, crate::written::Kind::Word);
     let after = docx_import::import_docx(&written).unwrap();
     (before, after)
 }
@@ -376,6 +378,7 @@ fn a_native_document_saves_as_a_docx_that_reads_back_equal__feat__plugin_doc_fil
     }))
     .unwrap();
     let (bytes, _) = docx_js::files::native_docx(&input).unwrap();
+    crate::written::assert_written(None, &bytes, crate::written::Kind::Word);
     let doc = docx_import::import_docx(&bytes).unwrap();
     assert_eq!(texts(&doc), vec!["Plan", "Ship it now", "One"]);
     let ps = paragraphs(&doc);

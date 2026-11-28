@@ -23,11 +23,11 @@
 //! through re-import. The `EditSet` is hand-authored here — the LIVE editor
 //! wiring is the deferred DOC-03 seam.
 
+use crate::written::DocSession;
 use docx_conformance::memo_docx;
 use docx_core::{Block, RunProps};
 use docx_export::{EditSet, RunEdit};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use paged_ooxml::OpcPackage;
 
 fn body_para(doc: &docx_core::DocxDocument, i: usize) -> &docx_core::Paragraph {

@@ -25,11 +25,14 @@
 //! 16 writes them (checked by opening and re-saving them in PowerPoint,
 //! which kept every part as given).
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use pptx_core::{Comment, CommentReply};
-use pptx_export::{export, ExportPlan, SlidePlan};
+use pptx_export::{ExportPlan, SlidePlan};
+use support::export;
 
 const P188: &str = "http://schemas.microsoft.com/office/powerpoint/2018/8/main";
 const ADA: &str = "{11111111-2222-3333-4444-555555555555}";

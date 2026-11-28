@@ -24,9 +24,12 @@
 //! opt-in: `cargo nextest run --profile corpus --run-ignored only`, see
 //! docs/development/testing.md).
 
+mod support;
+
 use std::path::PathBuf;
 
-use pptx_export::{export, ExportPlan, SlidePlan};
+use pptx_export::{ExportPlan, SlidePlan};
+use support::export;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

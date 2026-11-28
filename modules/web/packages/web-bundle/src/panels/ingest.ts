@@ -38,6 +38,9 @@ const M = defineMessages("web.ingest", {
   scripts: "script blocks",
   handlers: "inline event handlers",
   javascriptUrls: "javascript: URLs",
+  vbscriptUrls: "vbscript: URLs",
+  dataUrls: "data: URLs that are not pictures",
+  nestedDocuments: "nested documents (srcdoc)",
   removed: "Removed {parts} on ingest (page JavaScript never runs).",
 });
 
@@ -76,6 +79,12 @@ export function describeRemoval(
         return t(M.handlers);
       case "javascript: URL":
         return t(M.javascriptUrls);
+      case "vbscript: URL":
+        return t(M.vbscriptUrls);
+      case "data: URL":
+        return t(M.dataUrls);
+      case "nested document":
+        return t(M.nestedDocuments);
     }
   });
   return t(M.removed, { parts: parts.join(", ") });

@@ -22,10 +22,10 @@
 
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{smartart_docx, SMARTART_PARTS, SMARTART_TEXTS};
 use docx_core::{Block, DiagramDrawing, DocxDocument, ShapeGeometry};
 use docx_export::{EditSet, RunEdit};
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredGroup, LoweredPiece};
 use paged_ooxml::drawingml::{ColorBase, Fill};
 use paged_ooxml::OpcPackage;

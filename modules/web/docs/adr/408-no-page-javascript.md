@@ -31,8 +31,11 @@ fixed template substitution.
   and no same-origin access.
 - The linter reports a `<script>` tag as an error and an `on…=` attribute as a warning.
 - Content entering from outside (clipboard paste, `.html` import) passes `sanitizeHtml`,
-  which removes `<script>` elements, inline event-handler attributes and `javascript:` URLs,
-  and returns which of the three classes it removed.
+  which removes `<script>` elements and inline event-handler attributes, empties
+  `javascript:` URLs, and in a URL attribute also `vbscript:` URLs and `data:` URLs other
+  than a picture on a picture element, empties a `srcdoc`, and returns which classes it
+  removed. The attribute rules are one function, `refusedAttribute` in `sanitize.ts`, which
+  the template pass applies to a bound value as well.
 - The engine build has no script runtime: `web-render` depends on the Blitz DOM, HTML,
   paint and traits crates and on no script engine.
 - The template pass replaces `{{name}}` from a flat string map stored in the envelope

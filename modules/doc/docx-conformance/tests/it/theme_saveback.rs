@@ -27,13 +27,13 @@
 
 use std::collections::BTreeMap;
 
+use crate::written::DocSession;
 use docx_conformance::{completeness_docx, theme_docx};
 use docx_core::{Block, ThemeColorRef};
 use docx_export::{
     CellContentIn, ParagraphContentIn, RunContentIn, StoryContentIn, StyleEntryIn, StyleIn,
 };
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredDoc, PropValue};
 use docx_lower::{char_style_token, para_style_token};
 use paged_ooxml::OpcPackage;

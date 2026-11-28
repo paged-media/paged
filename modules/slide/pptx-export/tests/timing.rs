@@ -23,13 +23,16 @@
 //! reads back as edited; an effect whose shape is gone is dropped and
 //! reported.
 
+mod support;
+
 use std::collections::{BTreeMap, BTreeSet};
 use std::path::PathBuf;
 
 use paged_model::FrameRef;
 use paged_scene::Document;
 use pptx_core::anim::{TargetEl, TimeNode, Timing};
-use pptx_export::{export_with, native, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ExportPlan, Exported, SlidePlan};
+use support::export_with;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))
@@ -179,7 +182,7 @@ fn an_unchanged_timing_keeps_the_decks_bytes() {
             changed_parts(&bytes, &out.bytes)
         );
         // Without the document the same.
-        let out = pptx_export::export(&bytes, &plan).unwrap();
+        let out = support::export(&bytes, &plan).unwrap();
         assert_eq!(out.bytes, bytes, "{name}");
     }
 }
@@ -377,7 +380,7 @@ fn a_duplicated_slide_keeps_its_animations() {
     let mut plan = plan_of(&doc, None);
     let dup = plan.slides[BUILDS].clone();
     plan.slides.push(dup);
-    let out = pptx_export::export(&bytes, &plan).unwrap();
+    let out = support::export(&bytes, &plan).unwrap();
     keep(&out.bytes, "timing-duplicate");
     assert!(out.not_exported.is_empty(), "{:?}", out.not_exported);
     let ir = pptx_import::import_pptx(&out.bytes).unwrap();
@@ -399,7 +402,7 @@ fn an_empty_timing_on_a_slide_without_one_keeps_the_decks_bytes() {
     let paged = paged_store::package::wrap_document(&doc, "deck", 960.0, 540.0).unwrap();
     let out = export_with(&bytes, &plan, Some(&paged)).unwrap();
     assert_eq!(out.bytes, bytes, "{:?}", changed_parts(&bytes, &out.bytes));
-    let out = pptx_export::export(&bytes, &plan).unwrap();
+    let out = support::export(&bytes, &plan).unwrap();
     assert_eq!(out.bytes, bytes);
 }
 

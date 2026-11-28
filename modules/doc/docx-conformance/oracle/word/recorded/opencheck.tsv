@@ -1,0 +1,23 @@
+case	hash	opened	repaired	baseline	word
+control-broken	07a3fec077670f7a	no	yes	-	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+controls-edit	9886a211bf056bdf	yes	no	opens	rc=0 OK name=controls-edit.docx paragraphs=22
+delete-paragraph	a1da6a4378c7d0ec	no	yes	refused	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+headers-edit	052177405b060fb4	yes	no	opens	rc=0 OK name=headers-edit.docx paragraphs=15
+hidden-edit	fe1fbc2ff9e21250	yes	no	opens	rc=0 OK name=hidden-edit.docx paragraphs=4
+native	b3405514f07e2fbe	yes	no	-	rc=0 OK name=native.docx paragraphs=3
+nested-wrappers-edit	61edc54d7aaab719	no	yes	refused	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+orig-controls	25d65181768bcf9d	yes	no	-	rc=0 OK name=orig-controls.docx paragraphs=22
+orig-headers	98a5544338aa923c	yes	no	-	rc=0 OK name=orig-headers.docx paragraphs=15
+orig-hidden	cf9332cb1491566a	yes	no	-	rc=0 OK name=orig-hidden.docx paragraphs=4
+orig-nested-wrappers	606874c4b40bad3f	no	yes	-	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+orig-real	9fa521b7154bccd6	yes	no	-	rc=0 OK name=orig-real.docx paragraphs=7
+orig-structure	99a5719f065c5856	yes	no	-	rc=0 OK name=orig-structure.docx paragraphs=13
+orig-theme	e81a8696402771db	no	yes	-	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+orig-tracked	e141be00fddd8a9e	no	yes	-	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+orig-wrappers	ba465e1cb06af0ea	no	yes	-	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+real-edit	5456c5b5cd5cf3ad	yes	no	opens	rc=0 OK name=real-edit.docx paragraphs=7
+rewrite	f82dc2f603df4c3d	yes	no	-	rc=0 OK name=rewrite.docx paragraphs=15
+structure-edit	f94d8dff6c1da1c0	yes	no	opens	rc=0 OK name=structure-edit.docx paragraphs=13
+theme-edit	20fcf5287b1e4b89	no	yes	refused	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+tracked-edit	ce9f1f4de47eefda	no	yes	refused	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)
+wrappers-edit	f599153969d77cdd	no	yes	refused	rc=124 BLOCKED (Word showed a dialog and did not answer in 45s)

@@ -46,7 +46,7 @@
 
 import { escapeXmlText } from "@paged-media/helpers";
 import type { WebDiagnostic } from "./diagnose";
-import { executableScheme, scanTagAttributes } from "./sanitize";
+import { refusedAttribute, scanTagAttributes } from "./sanitize";
 import type { TemplateVars, WebFrameSource } from "./source";
 
 /** The CLOSED filter whitelist — pure, deterministic, locale-free.
@@ -349,53 +349,6 @@ function contextAt(
   return found;
 }
 
-/** Attributes whose value is a URL the browser may navigate to or load. */
-const URL_ATTRIBUTES = new Set([
-  "href",
-  "xlink:href",
-  "src",
-  "srcset",
-  "action",
-  "formaction",
-  "poster",
-  "data",
-  "background",
-  "cite",
-  "ping",
-  "manifest",
-  "codebase",
-  "longdesc",
-]);
-
-/** Elements that only ever show a `data:` picture, never run it. */
-const PICTURE_TAGS = new Set(["img", "source", "image", "video", "input"]);
-
-const DATA_PICTURE = /^[\0-\x20]*data:image\/[a-z0-9.+-]+[;,]/i;
-
-/** Whether a substituted URL attribute may stand. `value` is the raw
- *  attribute value with every placeholder resolved. */
-function refusedScheme(
-  tag: string,
-  name: string,
-  value: string,
-): string | null {
-  if (name === "srcset") {
-    // A candidate list: each URL after a comma starts a scheme of its own.
-    for (const part of value.split(",")) {
-      const scheme = executableScheme(part);
-      if (scheme) return scheme;
-    }
-    return null;
-  }
-  const scheme = executableScheme(value);
-  if (scheme !== "data") return scheme;
-  const picture =
-    PICTURE_TAGS.has(tag) &&
-    (tag === "image" ? name.endsWith("href") : name !== "href") &&
-    DATA_PICTURE.test(value);
-  return picture ? null : scheme;
-}
-
 /** The parts of the HTML source in which a bound value is not plain text
  *  or a plain attribute value: CSS (a `style` attribute, a `<style>`
  *  element), where it is escaped as one CSS token, and the places it is
@@ -435,17 +388,21 @@ function boundContexts(
       ranges.push({ ...range, context: "css" });
       continue;
     }
-    let why: string | null = null;
-    if (/^on[a-z]+$/.test(a.name)) why = "an event handler";
-    else if (a.name === "srcdoc") why = "a nested document";
-    else if (URL_ATTRIBUTES.has(a.name)) {
-      const scheme = refusedScheme(
-        a.tag,
-        a.name,
-        applyTemplate(value, vars).output,
-      );
-      if (scheme) why = `a ${scheme}: URL`;
-    }
+    // The attribute rules are the paste sanitizer's (`refusedAttribute`),
+    // read over the value with every placeholder resolved.
+    const refusal = refusedAttribute(
+      a.tag,
+      a.name,
+      applyTemplate(value, vars).output,
+    );
+    const why =
+      refusal === null
+        ? null
+        : refusal === "event-handler"
+          ? "an event handler"
+          : refusal === "srcdoc"
+            ? "a nested document"
+            : `a ${refusal}: URL`;
     if (why) {
       ranges.push({ ...range, context: "refused" });
       diagnostics.push({

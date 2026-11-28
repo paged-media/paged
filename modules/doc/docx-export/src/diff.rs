@@ -621,6 +621,19 @@ pub(crate) fn lcs_align_within(
     budget: usize,
     greedy: usize,
 ) -> Vec<Align> {
+    coalesce_edits(lcs_steps_within(a, b, budget, greedy))
+}
+
+/// The alignment itself, in the same bounds as [`lcs_align_within`] and
+/// before its pass that turns a deletion next to an insertion into a match:
+/// what [`align_runs`] reads, where a run that differs IS a deletion and an
+/// insertion.
+pub(crate) fn lcs_steps_within(
+    a: &[String],
+    b: &[String],
+    budget: usize,
+    greedy: usize,
+) -> Vec<Align> {
     // Keys as numbers: one string comparison per key, not per table cell.
     let mut ids: HashMap<&str, u32> = HashMap::new();
     let a = intern(a, &mut ids);
@@ -651,7 +664,11 @@ pub(crate) fn lcs_align_within(
         deletions_first(&mut raw[from..]);
     }
     raw.extend((0..suffix).map(|k| Align::Match(a.len() - suffix + k, b.len() - suffix + k)));
+    raw
+}
 
+/// The pass of [`lcs_align_within`] over the alignment's steps.
+fn coalesce_edits(raw: Vec<Align>) -> Vec<Align> {
     // Coalesce a stretch of Dels immediately followed by a stretch of Ins
     // into Matches, pairwise in order: editing k ADJACENT paragraphs changes k
     // keys at once, and pairing only the last Del with the first Ins would
@@ -902,7 +919,8 @@ fn lcs_lengths<'k>(
 /// identity and emit the insert/delete ops that turn one into the other. A
 /// classic LCS: matched runs are left alone, unmatched baseline runs are
 /// deleted, unmatched edited runs are inserted after the preceding match (or at
-/// the paragraph start).
+/// the paragraph start). A paragraph's run count is the file's, so the
+/// alignment has the block alignment's bounds ([`lcs_steps_within`]).
 fn align_runs(
     block: usize,
     bp: &docx_lower::ir::LoweredParagraph,
@@ -910,61 +928,52 @@ fn align_runs(
     edited: &LoweredDoc,
     bindings: &DocxBindings,
 ) -> Vec<StructuralEdit> {
-    let key = |r: &docx_lower::ir::LoweredRun| (r.text.clone(), r.char_style_id.clone());
-    let a: Vec<_> = bp.runs.iter().map(key).collect();
-    let b: Vec<_> = ep.runs.iter().map(key).collect();
+    align_runs_within(
+        block,
+        bp,
+        ep,
+        edited,
+        bindings,
+        LCS_TABLE_CELLS,
+        LCS_GREEDY_EDITS,
+    )
+}
 
-    // LCS table over the two run lists.
-    let (n, m) = (a.len(), b.len());
-    let mut lcs = vec![vec![0usize; m + 1]; n + 1];
-    for i in (0..n).rev() {
-        for j in (0..m).rev() {
-            lcs[i][j] = if a[i] == b[j] {
-                lcs[i + 1][j + 1] + 1
-            } else {
-                lcs[i + 1][j].max(lcs[i][j + 1])
-            };
-        }
-    }
+/// [`align_runs`] with the alignment's two budgets given.
+fn align_runs_within(
+    block: usize,
+    bp: &docx_lower::ir::LoweredParagraph,
+    ep: &docx_lower::ir::LoweredParagraph,
+    edited: &LoweredDoc,
+    bindings: &DocxBindings,
+    budget: usize,
+    greedy: usize,
+) -> Vec<StructuralEdit> {
+    // A run's identity: its character style (none is not the empty one)
+    // and its text.
+    let key = |r: &docx_lower::ir::LoweredRun| match &r.char_style_id {
+        Some(style) => format!("S{style}\u{1f}{}", r.text),
+        None => format!("N\u{1f}{}", r.text),
+    };
+    let a: Vec<String> = bp.runs.iter().map(key).collect();
+    let b: Vec<String> = ep.runs.iter().map(key).collect();
 
     let mut ops = Vec::new();
-    let (mut i, mut j) = (0usize, 0usize);
     // The last baseline run index that survives — new runs anchor after it.
     let mut anchor: Option<usize> = None;
-    while i < n && j < m {
-        if a[i] == b[j] {
-            anchor = Some(i);
-            i += 1;
-            j += 1;
-        } else if lcs[i + 1][j] >= lcs[i][j + 1] {
-            ops.push(StructuralEdit::DeleteRun { block, run: i });
-            i += 1;
-        } else {
-            ops.push(insert_run_op(
+    for step in lcs_steps_within(&a, &b, budget, greedy) {
+        match step {
+            Align::Match(i, _) => anchor = Some(i),
+            Align::Del(i) => ops.push(StructuralEdit::DeleteRun { block, run: i }),
+            Align::Ins(j) => ops.push(insert_run_op(
                 block,
                 anchor,
                 &ep.runs[j],
                 ep.para_style_id.as_deref(),
                 edited,
                 bindings,
-            ));
-            j += 1;
+            )),
         }
-    }
-    while i < n {
-        ops.push(StructuralEdit::DeleteRun { block, run: i });
-        i += 1;
-    }
-    while j < m {
-        ops.push(insert_run_op(
-            block,
-            anchor,
-            &ep.runs[j],
-            ep.para_style_id.as_deref(),
-            edited,
-            bindings,
-        ));
-        j += 1;
     }
     ops
 }
@@ -1654,6 +1663,101 @@ mod tests {
                 .collect::<Vec<_>>(),
             [&Align::Del(59_990)]
         );
+    }
+
+    /// A paragraph of runs with these texts.
+    fn para_of(texts: &[String]) -> docx_lower::ir::LoweredParagraph {
+        docx_lower::ir::LoweredParagraph {
+            runs: texts
+                .iter()
+                .map(|t| docx_lower::ir::LoweredRun {
+                    text: t.clone(),
+                    ..Default::default()
+                })
+                .collect(),
+            ..Default::default()
+        }
+    }
+
+    /// Run ops as text: `-i` a deletion, `+a:text` an insertion after run
+    /// `a` (`^` the paragraph start).
+    fn run_ops(ops: &[StructuralEdit]) -> Vec<String> {
+        ops.iter()
+            .map(|op| match op {
+                StructuralEdit::DeleteRun { run, .. } => format!("-{run}"),
+                StructuralEdit::InsertRun { run, text, .. } => match run {
+                    Some(a) => format!("+{a}:{text}"),
+                    None => format!("+^:{text}"),
+                },
+                other => panic!("not a run op: {other:?}"),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn a_paragraph_of_many_runs_aligns_in_bounded_memory() {
+        // 60 000 runs, one edited near the start and one deleted near the
+        // end: the table this alignment once filled would hold 3.6 billion
+        // cells.
+        let a: Vec<String> = (0..60_000).map(|i| format!("r{i}")).collect();
+        let mut b = a.clone();
+        b[10] = "edited".into();
+        b.remove(59_990);
+        let (doc, bindings) = (LoweredDoc::default(), DocxBindings::default());
+        let ops = align_runs(0, &para_of(&a), &para_of(&b), &doc, &bindings);
+        assert_eq!(run_ops(&ops), ["-10", "+9:edited", "-59990"]);
+    }
+
+    #[test]
+    fn run_alignment_is_the_same_script_without_the_table() {
+        // The bounded paths turn the baseline into the edited runs as the
+        // table does: applying the ops gives the edited paragraph.
+        let (doc, bindings) = (LoweredDoc::default(), DocxBindings::default());
+        for seed in 0..40u64 {
+            let a = keys(seed, 30 + (seed as usize % 7), 6);
+            let b = keys(seed + 1000, 28 + (seed as usize % 5), 6);
+            for (budget, greedy) in [(LCS_TABLE_CELLS, LCS_GREEDY_EDITS), (0, 2048), (0, 0)] {
+                let ops = align_runs_within(
+                    0,
+                    &para_of(&a),
+                    &para_of(&b),
+                    &doc,
+                    &bindings,
+                    budget,
+                    greedy,
+                );
+                // Replay: deletions drop baseline runs, an insertion goes
+                // after its anchor and the insertions already placed there.
+                let mut out: Vec<(Option<usize>, String)> = a
+                    .iter()
+                    .cloned()
+                    .enumerate()
+                    .map(|(i, t)| (Some(i), t))
+                    .collect();
+                for op in &ops {
+                    match op {
+                        StructuralEdit::DeleteRun { run, .. } => {
+                            out.retain(|(i, _)| *i != Some(*run));
+                        }
+                        StructuralEdit::InsertRun { run, text, .. } => {
+                            let mut at = match run {
+                                Some(a) => {
+                                    out.iter().position(|(i, _)| *i == Some(*a)).unwrap() + 1
+                                }
+                                None => 0,
+                            };
+                            while out.get(at).is_some_and(|(i, _)| i.is_none()) {
+                                at += 1;
+                            }
+                            out.insert(at, (None, text.clone()));
+                        }
+                        other => panic!("not a run op: {other:?}"),
+                    }
+                }
+                let got: Vec<String> = out.into_iter().map(|(_, t)| t).collect();
+                assert_eq!(got, b, "seed {seed}, budget {budget}, greedy {greedy}");
+            }
+        }
     }
 
     #[test]

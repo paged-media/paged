@@ -51,6 +51,7 @@ mod diagram;
 pub mod fonts;
 mod objects;
 mod theme;
+mod wrappers;
 pub use comments::{comments_parts, CommentParts};
 use docx_core::{
     ChangeKind, FormatChange, ParaPropsChange, ParagraphReview, Revision, RunChange, Theme,
@@ -323,6 +324,29 @@ fn mime_for(part_name: &str) -> String {
     .to_string()
 }
 
+/// A story part (the body, a header or footer, the notes) through the typed
+/// DOM, read from the view that holds every wrapper's content
+/// ([`wrappers::typed_view`]); with it, the number of smart tags and custom
+/// XML elements that view took out of tracked changes.
+fn parse_story<T: paged_ooxml::ooxmlsdk::sdk::SdkType>(
+    name: &str,
+    bytes: &[u8],
+) -> Result<(T, u32), OoxmlError> {
+    let view = wrappers::typed_view(bytes);
+    Ok((parse_root(name, &view.bytes)?, view.unwrapped))
+}
+
+/// [`parse_story`] for a part that may fail to read, its wrappers counted.
+fn parse_story_part<T: paged_ooxml::ooxmlsdk::sdk::SdkType>(
+    name: &str,
+    bytes: &[u8],
+    ctx: &ImportCtx,
+) -> Option<T> {
+    let (part, unwrapped) = parse_story(name, bytes).ok()?;
+    ctx.bump(|h| h.tag_wrappers += unwrapped);
+    Some(part)
+}
+
 /// Import a `.docx`/`.dotx` package into the semantic model.
 pub fn import_docx(bytes: &[u8]) -> Result<DocxDocument, OoxmlError> {
     import_docx_with_package(bytes).map(|(doc, _pkg, _main)| doc)
@@ -340,7 +364,7 @@ pub fn import_docx_with_package(
     // Resolve the main document part via the root relationships.
     let main_part = main_document_part(&pkg).unwrap_or_else(|| "word/document.xml".to_string());
     let doc_bytes = pkg.require(&main_part)?;
-    let wml_doc: wml::Document = parse_root(&main_part, doc_bytes)?;
+    let (wml_doc, unwrapped): (wml::Document, u32) = parse_story(&main_part, doc_bytes)?;
 
     // Body mapping borrows the package (image resolution); scope the borrow so
     // the package can be moved into the return value once mapping is done.
@@ -459,6 +483,8 @@ pub fn import_docx_with_package(
                 base_dir: part_dir(&main_part).to_string(),
             },
         };
+        // Tag wrappers the typed view took out of the body's tracked changes.
+        ctx.bump(|h| h.tag_wrappers += unwrapped);
         let (body, mut sections, refs) = wml_doc
             .body
             .as_deref()
@@ -519,7 +545,7 @@ fn map_notes(pkg: &OpcPackage, main_part: &str, ctx: &ImportCtx) -> Vec<Note> {
     if let Some(name) = note_part(pkg, main_part, "/footnotes") {
         if let Some(parsed) = pkg.part(&name).and_then(|b| {
             ctx.load_looks(b);
-            parse_root::<wml::Footnotes>(&name, b).ok()
+            parse_story_part::<wml::Footnotes>(&name, b, ctx)
         }) {
             for f in &parsed.footnote {
                 if is_separator(&f.r#type) {
@@ -536,7 +562,7 @@ fn map_notes(pkg: &OpcPackage, main_part: &str, ctx: &ImportCtx) -> Vec<Note> {
     if let Some(name) = note_part(pkg, main_part, "/endnotes") {
         if let Some(parsed) = pkg.part(&name).and_then(|b| {
             ctx.load_looks(b);
-            parse_root::<wml::Endnotes>(&name, b).ok()
+            parse_story_part::<wml::Endnotes>(&name, b, ctx)
         }) {
             for e in &parsed.endnote {
                 if is_separator(&e.r#type) {
@@ -701,8 +727,7 @@ fn header_footer_paragraphs(
 ) -> Vec<Paragraph> {
     ctx.load_looks(bytes);
     if footer {
-        parse_root::<wml::Footer>(name, bytes)
-            .ok()
+        parse_story_part::<wml::Footer>(name, bytes, ctx)
             .map(|f| {
                 f.footer_choice
                     .iter()
@@ -714,8 +739,7 @@ fn header_footer_paragraphs(
             })
             .unwrap_or_default()
     } else {
-        parse_root::<wml::Header>(name, bytes)
-            .ok()
+        parse_story_part::<wml::Header>(name, bytes, ctx)
             .map(|h| {
                 h.header_choice
                     .iter()

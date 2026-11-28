@@ -18,7 +18,8 @@
 
 import { describe, expect, it } from "bun:test";
 
-import { sanitizeHtml } from "../src/sanitize";
+import { refusedAttribute, sanitizeHtml } from "../src/sanitize";
+import { renderWebFrameSource } from "../src/transform";
 import { diagnoseHtml } from "../src/diagnose";
 import { DEFAULT_SOURCE } from "../src/source";
 
@@ -185,6 +186,152 @@ describe("sanitizeHtml — javascript: URLs", () => {
     );
     expect(r.html).toBe('<a href="https://paged.media">p</a><img src="a.png">');
     expect(r.removed).toEqual([]);
+  });
+});
+
+describe("sanitizeHtml — the URL-scheme and attribute rules", () => {
+  it("empties a vbscript: URL in a URL attribute", () => {
+    const r = sanitizeHtml('<a href="vbscript:MsgBox(1)">x</a>');
+    expect(r.html).toBe('<a href="">x</a>');
+    expect(r.removed).toEqual(["vbscript: URL"]);
+  });
+
+  it("empties a data: document on a link, a frame, an object and a form", () => {
+    const r = sanitizeHtml(
+      '<a href="data:text/html,<b>x</b>">a</a>' +
+        "<iframe src='data:text/html;base64,PGI+'></iframe>" +
+        "<object data=data:text/html,x></object>" +
+        '<form action="data:text/html,x"><button formaction="data:text/html,y">b</button></form>',
+    );
+    expect(r.html).toBe(
+      "<a href=\"\">a</a><iframe src=''></iframe><object data=></object>" +
+        '<form action=""><button formaction="">b</button></form>',
+    );
+    expect(r.removed).toEqual(["data: URL"]);
+  });
+
+  it("keeps a data: picture on a picture element, byte for byte", () => {
+    const html =
+      '<img src="data:image/png;base64,AAAA"><video poster="data:image/jpeg;base64,BBBB"></video>' +
+      '<svg><image href="data:image/png;base64,CCCC"/></svg>';
+    const r = sanitizeHtml(html);
+    expect(r.html).toBe(html);
+    expect(r.removed).toEqual([]);
+  });
+
+  it("empties a data: picture where it is not a picture", () => {
+    const r = sanitizeHtml(
+      '<a href="data:image/svg+xml,<svg/>">a</a><iframe src="data:image/svg+xml,<svg/>"></iframe>',
+    );
+    expect(r.html).toBe('<a href="">a</a><iframe src=""></iframe>');
+    expect(r.removed).toEqual(["data: URL"]);
+  });
+
+  it("empties a srcset with an executable candidate", () => {
+    const r = sanitizeHtml('<img srcset="a.png 1x, javascript:x() 2x">');
+    expect(r.html).toBe('<img srcset="">');
+    expect(r.removed).toEqual(["javascript: URL"]);
+  });
+
+  it("empties a srcdoc", () => {
+    const r = sanitizeHtml('<iframe srcdoc="<p>inner</p>"></iframe>');
+    expect(r.html).toBe('<iframe srcdoc=""></iframe>');
+    expect(r.removed).toEqual(["nested document"]);
+  });
+
+  it("reads a scheme through padding and character references", () => {
+    const r = sanitizeHtml(
+      '<a href=" vb&#115;cript:x">a</a><a href="&#100;ata:text/html,x">b</a>',
+    );
+    expect(r.html).toBe('<a href="">a</a><a href="">b</a>');
+    expect(r.removed).toEqual(["vbscript: URL", "data: URL"]);
+  });
+
+  it("leaves data: and vbscript: text outside URL attributes alone", () => {
+    const html =
+      '<p title="data:text/html,x" data-note="vbscript:x">data:text/html,x</p>';
+    const r = sanitizeHtml(html);
+    expect(r.html).toBe(html);
+    expect(r.removed).toEqual([]);
+  });
+
+  it("empties a refused value in a fragment that begins inside a tag", () => {
+    // The element is unknown, so a data: URL is never a picture here.
+    const r = sanitizeHtml(
+      ' href="vbscript:x" src="data:image/png;base64,AAAA" srcdoc="<p>">t',
+    );
+    expect(r.html).toBe(' href="" src="" srcdoc="">t');
+    expect(r.removed).toEqual([
+      "vbscript: URL",
+      "data: URL",
+      "nested document",
+    ]);
+  });
+
+  it("is idempotent over the new classes", () => {
+    const once = sanitizeHtml(
+      '<a href="vbscript:x">a</a><iframe srcdoc="<a href=data:text/html,x>" src="data:text/html,y"></iframe>',
+    );
+    const twice = sanitizeHtml(once.html);
+    expect(twice.html).toBe(once.html);
+    expect(twice.removed).toEqual([]);
+  });
+
+  it("decides as the template pass decides a bound value", () => {
+    // One implementation: what the sanitizer empties in pasted markup is
+    // what the template pass refuses to substitute, attribute by attribute.
+    const values = [
+      "javascript:x()",
+      "vbscript:x",
+      "data:text/html,x",
+      "data:image/png;base64,AAAA",
+      "data:image/svg+xml,x",
+      "https://paged.media/a.png",
+      "a.png",
+    ];
+    const places: Array<[string, string]> = [
+      ["a", "href"],
+      ["a", "title"],
+      ["img", "src"],
+      ["img", "srcset"],
+      ["img", "href"],
+      ["image", "href"],
+      ["image", "xlink:href"],
+      ["image", "src"],
+      ["video", "poster"],
+      ["iframe", "src"],
+      ["iframe", "srcdoc"],
+      ["object", "data"],
+      ["form", "action"],
+      ["button", "formaction"],
+      ["body", "background"],
+      ["div", "onclick"],
+    ];
+    let refusals = 0;
+    for (const [tag, name] of places) {
+      for (const value of values) {
+        const rule = refusedAttribute(tag, name, value);
+        const pasted = `<${tag} ${name}="${value}">`;
+        const sanitized = sanitizeHtml(pasted).html;
+        const rendered = renderWebFrameSource(
+          { ...DEFAULT_SOURCE, html: `<${tag} ${name}="{{data.u}}">`, css: "" },
+          { "data.u": value },
+        );
+        const templateRefused = rendered.diagnostics.some((d) =>
+          d.message.startsWith("bound value left out of"),
+        );
+        expect([pasted, templateRefused]).toEqual([pasted, rule !== null]);
+        // A `javascript:` URL goes from any pasted attribute, not only a
+        // URL one: the one place the sanitizer takes more than the rule.
+        const more = rule === null && value.startsWith("javascript:");
+        expect([pasted, sanitized !== pasted]).toEqual([
+          pasted,
+          rule !== null || more,
+        ]);
+        if (rule !== null) refusals++;
+      }
+    }
+    expect(refusals).toBeGreaterThan(30);
   });
 });
 

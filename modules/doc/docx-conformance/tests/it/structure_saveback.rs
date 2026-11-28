@@ -23,12 +23,12 @@
 
 #![allow(non_snake_case)] // `…__feat__<id>` test names link the cockpit feature
 
+use crate::written::DocSession;
 use docx_conformance::{footnote_docx, header_field_docx, headers_docx, structure_docx};
 use docx_core::Block;
 use docx_export::structure::{AnchorIn, HeaderContentIn, NoteTextIn, StructureIn};
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn, TableParagraphs};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredParagraph};
 use paged_ooxml::OpcPackage;
 

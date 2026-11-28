@@ -2886,6 +2886,41 @@ pub fn inline_wrappers_docx() -> Vec<u8> {
     w0_package(&document, None)
 }
 
+/// A smart tag or custom XML element in each place the typed DOM has no
+/// child for it, one paragraph per nesting:
+///
+/// - p0 `A ` + `w:dir` (rtl) holding a smart tag `in dir` + ` z`
+/// - p1 `w:bdo` (rtl) holding a smart tag `in bdo`
+/// - p2 a hyperlink: `Link ` + a smart tag `in link` + ` end`
+/// - p3 a `w:fldSimple` holding a smart tag `in field`
+/// - p4 a run content control whose `w:sdtContent` holds a smart tag
+///   `in control`
+/// - p5 an insertion holding custom XML `in ins`
+/// - p6 a deletion holding custom XML `in del`
+/// - p7 a move away holding custom XML `from ` + `kept ` + a move to here
+///   holding custom XML `to`
+/// - p8 an insertion holding a smart tag (with properties) `tag in ins`
+pub fn nested_wrappers_docx() -> Vec<u8> {
+    let document = format!(
+        r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<w:document {W_NS}>
+  <w:body>
+    <w:p><w:r><w:t xml:space="preserve">A </w:t></w:r><w:dir w:val="rtl"><w:smartTag w:uri="urn:example:tags" w:element="a"><w:r><w:t>in dir</w:t></w:r></w:smartTag></w:dir><w:r><w:t xml:space="preserve"> z</w:t></w:r></w:p>
+    <w:p><w:bdo w:val="rtl"><w:smartTag w:uri="urn:example:tags" w:element="b"><w:r><w:t>in bdo</w:t></w:r></w:smartTag></w:bdo></w:p>
+    <w:p><w:hyperlink w:anchor="top"><w:r><w:t xml:space="preserve">Link </w:t></w:r><w:smartTag w:uri="urn:example:tags" w:element="c"><w:smartTagPr><w:attr w:name="k" w:val="v"/></w:smartTagPr><w:r><w:t>in link</w:t></w:r></w:smartTag><w:r><w:t xml:space="preserve"> end</w:t></w:r></w:hyperlink></w:p>
+    <w:p><w:fldSimple w:instr=" AUTHOR "><w:smartTag w:uri="urn:example:tags" w:element="d"><w:r><w:t>in field</w:t></w:r></w:smartTag></w:fldSimple></w:p>
+    <w:p><w:sdt><w:sdtPr><w:alias w:val="Name"/><w:text/></w:sdtPr><w:sdtContent><w:smartTag w:uri="urn:example:tags" w:element="e"><w:r><w:t>in control</w:t></w:r></w:smartTag></w:sdtContent></w:sdt></w:p>
+    <w:p><w:ins w:id="1" w:author="Reviewer" w:date="2026-10-01T10:00:00Z"><w:customXml w:uri="urn:example:places" w:element="f"><w:r><w:t>in ins</w:t></w:r></w:customXml></w:ins></w:p>
+    <w:p><w:del w:id="2" w:author="Reviewer" w:date="2026-10-01T10:00:00Z"><w:customXml w:uri="urn:example:places" w:element="g"><w:r><w:delText>in del</w:delText></w:r></w:customXml></w:del></w:p>
+    <w:p><w:moveFromRangeStart w:id="10" w:author="Reviewer" w:name="move1"/><w:moveFrom w:id="3" w:author="Reviewer"><w:customXml w:uri="urn:example:places" w:element="h"><w:r><w:delText xml:space="preserve">from </w:delText></w:r></w:customXml></w:moveFrom><w:moveFromRangeEnd w:id="10"/><w:r><w:t xml:space="preserve">kept </w:t></w:r><w:moveToRangeStart w:id="11" w:author="Reviewer" w:name="move1"/><w:moveTo w:id="4" w:author="Reviewer"><w:customXml w:uri="urn:example:places" w:element="i"><w:r><w:t>to</w:t></w:r></w:customXml></w:moveTo><w:moveToRangeEnd w:id="11"/></w:p>
+    <w:p><w:ins w:id="5" w:author="Reviewer" w:date="2026-10-01T10:00:00Z"><w:smartTag w:uri="urn:example:tags" w:element="j"><w:smartTagPr><w:attr w:name="k" w:val="v"/></w:smartTagPr><w:r><w:t>tag in ins</w:t></w:r></w:smartTag></w:ins></w:p>
+    <w:sectPr><w:pgSz w:w="12240" w:h="15840"/><w:pgMar w:top="1440" w:right="1440" w:bottom="1440" w:left="1440"/></w:sectPr>
+  </w:body>
+</w:document>"#
+    );
+    w0_package(&document, None)
+}
+
 /// Doc ADR 609 — a theme part (Office 2013–2022 colours, Calibri Light /
 /// Calibri fonts) the theme builders share.
 pub const THEME_XML: &str = r#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>

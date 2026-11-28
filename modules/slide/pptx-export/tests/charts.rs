@@ -24,14 +24,17 @@
 // Test names carry their feature (`__feat__…`, the cockpit's test map).
 #![allow(non_snake_case)]
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use base64::Engine as _;
 use paged_ooxml::OpcPackage;
 use paged_scene::Document;
-use pptx_export::{export_with, native, ChartPlan, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ChartPlan, ExportPlan, Exported, SlidePlan};
 use slide_sheet::{ChartBook, DeckCharts, Origin};
+use support::export_with;
 
 fn fixture() -> Vec<u8> {
     let p =

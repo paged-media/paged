@@ -45,6 +45,22 @@ describe("ingestHtml — sanitize on the way in", () => {
     expect(r.removed).toEqual(["event-handler attribute", "javascript: URL"]);
   });
 
+  it("applies the model's URL-scheme and attribute rules", () => {
+    const r = ingestHtml(
+      '<a href="vbscript:x">a</a><a href="data:text/html,x">b</a>' +
+        '<iframe srcdoc="<p>x</p>"></iframe><img src="data:image/png;base64,AAAA">',
+    );
+    expect(r.html).toBe(
+      '<a href="">a</a><a href="">b</a>' +
+        '<iframe srcdoc=""></iframe><img src="data:image/png;base64,AAAA">',
+    );
+    expect(r.removed).toEqual([
+      "vbscript: URL",
+      "data: URL",
+      "nested document",
+    ]);
+  });
+
   it("passes clean HTML through with empty removed", () => {
     const html = '<div class="a"><p>hi</p></div>';
     const r = ingestHtml(html);
@@ -68,6 +84,17 @@ describe("describeRemoval", () => {
     expect(note).toMatch(/inline event handlers/);
     expect(note).toMatch(/javascript: URLs/);
     expect(note).toMatch(/page JavaScript never runs/);
+  });
+
+  it("names the URL and nested-document classes", () => {
+    const note = describeRemoval([
+      "vbscript: URL",
+      "data: URL",
+      "nested document",
+    ]);
+    expect(note).toMatch(/vbscript: URLs/);
+    expect(note).toMatch(/data: URLs that are not pictures/);
+    expect(note).toMatch(/nested documents \(srcdoc\)/);
   });
 });
 

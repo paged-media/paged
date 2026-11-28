@@ -1,0 +1,17 @@
+case	hash	opened	repaired	baseline	powerpoint
+control-broken	2a8b724deca6ccfd	no	yes	-	rc=124 BLOCKED (PowerPoint showed a dialog and did not answer in 60s)
+drop-first-slide	2c949d5f81331d81	yes	no	opens	rc=0 OK name=drop-first-slide.pptx slides=1
+duplicate-chart-slide	520a5720c06c3ac3	no	yes	opens	rc=0 UNSETTLED name=duplicate-chart-slide.pptx slides=6: opened once, then PowerPoint refused the next open (-9074)
+duplicate-diagram-slide	6f1f757925d5e8a3	no	yes	opens	rc=0 UNSETTLED name=duplicate-diagram-slide.pptx slides=9: opened once, then PowerPoint refused the next open (-9074)
+hidden	bd00e360fc3894d8	yes	no	opens	rc=0 OK name=hidden.pptx slides=6
+moved-geometry	1bffffcc518163a8	yes	no	opens	rc=0 OK name=moved-geometry.pptx slides=6
+moved-text	a79abc21580c96b3	yes	no	opens	rc=0 OK name=moved-text.pptx slides=4
+notes-made	245089ddd9651d95	yes	no	opens	rc=0 OK name=notes-made.pptx slides=4
+orig-charts	e3e02e4632d51658	yes	no	-	rc=0 OK name=orig-charts.pptx slides=5
+orig-effects	1b901a2b13f7d8d5	yes	no	-	rc=0 OK name=orig-effects.pptx slides=2
+orig-geometry	82237a9274233a61	yes	no	-	rc=0 OK name=orig-geometry.pptx slides=6
+orig-placeholders	775de99d597efc4b	yes	no	-	rc=0 OK name=orig-placeholders.pptx slides=10
+orig-smartart	d0fe9f17c83ace3f	yes	no	-	rc=0 OK name=orig-smartart.pptx slides=8
+orig-tables	cce5b66192f1536a	yes	no	-	rc=0 OK name=orig-tables.pptx slides=6
+orig-text	dd83e1e2ab991c0b	yes	no	-	rc=0 OK name=orig-text.pptx slides=4
+reorder-drop-duplicate-hide	4cda2c10a50a8e32	yes	no	opens	rc=0 OK name=reorder-drop-duplicate-hide.pptx slides=10

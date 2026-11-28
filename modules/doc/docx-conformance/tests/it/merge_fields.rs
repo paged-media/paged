@@ -23,11 +23,11 @@
 
 #![allow(non_snake_case)] // `…__feat__<id>` test names link the cockpit feature
 
+use crate::written::DocSession;
 use docx_conformance::merge_field_docx;
 use docx_core::{Block, MergeField};
 use docx_export::{EditSet, RunEdit};
 use docx_import::{import_docx, parse_merge_field};
-use docx_js::DocSession;
 
 fn para(doc: &docx_core::DocxDocument, i: usize) -> &docx_core::Paragraph {
     match &doc.body[i] {

@@ -406,7 +406,7 @@ fn a_split_paragraph_saves_back_as_one_word_paragraph() {
     use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn};
 
     let original = breaks_docx();
-    let session = docx_js::DocSession::load(&original).unwrap();
+    let session = crate::written::DocSession::load(&original).unwrap();
     let ir = session.lowered();
     // What the host reads back: one paragraph per native paragraph, a run
     // split in two where a break cut it.

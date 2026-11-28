@@ -175,7 +175,7 @@ fn the_lowering_draws_the_outlines_it_has_and_tells_the_rest__feat__doc_shapes()
 #[test]
 fn an_unedited_save_keeps_the_drawings__feat__doc_shapes() {
     let bytes = shapes_docx();
-    let session = docx_js::DocSession::load(&bytes).expect("load");
+    let session = crate::written::DocSession::load(&bytes).expect("load");
     assert_eq!(session.save_verbatim(), bytes);
 }
 

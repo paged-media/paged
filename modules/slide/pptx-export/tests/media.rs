@@ -24,12 +24,15 @@
 //! edited medium with its trim and timing, a medium made in the editor as
 //! PowerPoint writes one. Media parts keep their bytes.
 
+mod support;
+
 use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use paged_model::{Bounds, FrameRef, MediaItem, MediaKind, MediaPlay, MediaSource, Rectangle};
 use paged_scene::Document;
-use pptx_export::{export_with, native, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ExportPlan, Exported, SlidePlan};
+use support::export_with;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

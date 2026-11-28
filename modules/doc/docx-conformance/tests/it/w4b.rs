@@ -24,11 +24,11 @@
 
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{w4b_controls_docx, w4b_scripts_docx};
 use docx_core::ContentControlKind;
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredDoc, LoweredStyle, PropValue};
 use paged_ooxml::OpcPackage;
 

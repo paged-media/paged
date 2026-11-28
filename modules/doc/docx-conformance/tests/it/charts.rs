@@ -22,12 +22,12 @@
 
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{
     charts_docx, CHART_CATEGORIES, CHART_PARTS, CHART_SERIES, CHART_TITLE, CHART_WORKBOOK,
 };
 use docx_core::{Block, ChartDrawing, DocxDocument};
 use docx_export::{EditSet, RunEdit};
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredGroup, LoweredPiece};
 use paged_ooxml::OpcPackage;
 

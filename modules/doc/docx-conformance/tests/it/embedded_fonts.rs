@@ -22,9 +22,9 @@
 
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{embedded_fonts_docx, font_key, EmbedFace};
 use docx_export::{EditSet, RunEdit};
-use docx_js::DocSession;
 use paged_ooxml::OpcPackage;
 
 /// The smallest OpenType file the reader accepts: a table directory with an

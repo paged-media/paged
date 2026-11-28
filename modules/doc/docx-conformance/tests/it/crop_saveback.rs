@@ -25,6 +25,7 @@
 
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{
     picture_crop_cell_docx, picture_crop_docx, CELL_CROP_CASES, CROP_CASES, CROP_PNG_H, CROP_PNG_W,
 };
@@ -33,7 +34,6 @@ use docx_export::crop::{CellPicturesIn, PictureIn, PicturesIn};
 use docx_export::structure::StructureIn;
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn, TableParagraphs};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredImage, LoweredParagraph};
 use paged_ooxml::OpcPackage;
 

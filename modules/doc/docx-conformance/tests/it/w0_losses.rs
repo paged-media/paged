@@ -26,13 +26,14 @@
 // Test names end in their cockpit feature (`__feat__<id>`).
 #![allow(non_snake_case)]
 
+use crate::written::DocSession;
 use docx_conformance::{
-    content_controls_docx, hidden_text_docx, inline_wrappers_docx, tracked_changes_docx,
+    content_controls_docx, hidden_text_docx, inline_wrappers_docx, nested_wrappers_docx,
+    tracked_changes_docx,
 };
 use docx_core::{Block, DocxDocument, RunSource};
 use docx_export::{CellRunEdit, EditSet, ParaEdit, RunEdit, StoryContentIn, StructuralEdit};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredDoc};
 use paged_ooxml::OpcPackage;
 
@@ -557,6 +558,122 @@ fn text_inside_inline_wrappers_is_shown__feat__plugin_doc_read_path() {
             .iter()
             .any(|m| m.starts_with("3 text direction wrapper(s) (w:dir, w:bdo) not applied")),
         "{diags:?}"
+    );
+}
+
+/// One assertion per nesting the typed DOM has no child for (the fixture's
+/// paragraphs, in order).
+#[test]
+fn text_inside_nested_wrappers_is_shown__feat__plugin_doc_read_path() {
+    let doc = import_docx(&nested_wrappers_docx()).unwrap();
+    let texts = block_texts(&doc);
+    assert_eq!(texts[0], "A in dir z", "w:smartTag in w:dir");
+    assert_eq!(texts[1], "in bdo", "w:smartTag in w:bdo");
+    assert_eq!(texts[2], "Link in link end", "w:smartTag in w:hyperlink");
+    assert_eq!(texts[3], "in field", "w:smartTag in w:fldSimple");
+    assert_eq!(texts[4], "in control", "w:smartTag in w:sdtContent");
+    assert_eq!(texts[5], "in ins", "w:customXml in w:ins");
+    assert_eq!(texts[6], "in del", "w:customXml in w:del");
+    assert_eq!(
+        texts[7], "from kept to",
+        "w:customXml in w:moveFrom and w:moveTo"
+    );
+    assert_eq!(texts[8], "tag in ins", "w:smartTag in w:ins");
+    assert_eq!(texts.len(), 9);
+
+    // Ten wrappers, five of them in tracked changes; the two directions are
+    // not applied, and say so.
+    assert_eq!(doc.held.tag_wrappers, 10);
+    assert_eq!(doc.held.direction_wrappers, 2);
+    assert_eq!(doc.held.tracked_changes, 5);
+    let diags = diagnostics(&nested_wrappers_docx());
+    assert!(
+        diags
+            .iter()
+            .any(|m| m.starts_with("10 smart tag(s) or custom XML element(s) around text")),
+        "{diags:?}"
+    );
+    assert!(
+        diags
+            .iter()
+            .any(|m| m.starts_with("2 text direction wrapper(s) (w:dir, w:bdo) not applied")),
+        "{diags:?}"
+    );
+
+    // The runs around a wrapper keep the source's ordinals; the runs inside
+    // one are off the save-back path.
+    let sources = |i: usize| -> Vec<Option<RunSource>> {
+        let Block::Paragraph(p) = &doc.body[i] else {
+            panic!("a paragraph")
+        };
+        p.runs.iter().map(|r| r.source).collect()
+    };
+    assert_eq!(
+        sources(0),
+        [
+            Some(RunSource::DirectRun(0)),
+            None,
+            Some(RunSource::DirectRun(1))
+        ]
+    );
+    assert_eq!(
+        sources(2),
+        [
+            Some(RunSource::Hyperlink {
+                link_ord: 0,
+                run_ord: 0
+            }),
+            None,
+            Some(RunSource::Hyperlink {
+                link_ord: 0,
+                run_ord: 1
+            }),
+        ]
+    );
+    assert_eq!(sources(3), [None]);
+    assert_eq!(sources(4), [Some(RunSource::ContentControl)]);
+    for i in [5, 6, 8] {
+        assert_eq!(sources(i), [Some(RunSource::Tracked)], "paragraph {i}");
+    }
+    let Block::Paragraph(p6) = &doc.body[6] else {
+        panic!("a paragraph")
+    };
+    assert!(
+        p6.runs[0]
+            .change
+            .as_ref()
+            .is_some_and(|c| matches!(c.kind, docx_core::ChangeKind::Delete)),
+        "the deletion's text carries its change"
+    );
+}
+
+#[test]
+fn nested_wrappers_survive_save_back__feat__plugin_doc_save_back() {
+    let original = nested_wrappers_docx();
+    let session = DocSession::load(&original).unwrap();
+    let (saved, skips) = session.save_edited(&EditSet::default()).unwrap();
+    assert!(skips.is_empty(), "{skips:?}");
+    assert_parts_identical(&original, &saved);
+
+    // The run after the smart tag in the hyperlink is the hyperlink's second
+    // `<w:r>` child: the edit lands on it. One inside the smart tag is
+    // refused.
+    let edits = EditSet {
+        runs: vec![RunEdit::text(2, 2, " done"), RunEdit::text(2, 1, "x")],
+        ..Default::default()
+    };
+    let (saved, skips) = session.save_edited(&edits).unwrap();
+    assert_eq!(skips.len(), 1, "{skips:?}");
+    assert!(skips[0].contains("block 2 run 1"), "{skips:?}");
+    let xml = doc_xml(&saved);
+    assert!(
+        xml.contains(r#"<w:r><w:t>in link</w:t></w:r></w:smartTag><w:r><w:t xml:space="preserve"> done</w:t></w:r></w:hyperlink>"#),
+        "{xml}"
+    );
+    assert!(xml.contains(r#"<w:customXml w:uri="urn:example:places" w:element="f"><w:r><w:t>in ins</w:t></w:r></w:customXml></w:ins>"#));
+    assert_eq!(
+        block_texts(&import_docx(&saved).unwrap())[2],
+        "Link in link done"
     );
 }
 

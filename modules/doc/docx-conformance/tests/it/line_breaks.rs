@@ -37,11 +37,11 @@
 
 use std::collections::HashMap;
 
+use crate::written::DocSession;
 use docx_conformance::{line_breaks_docx, LINE_BREAK_CASES};
 use docx_core::{Block, LINE_BREAK};
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn};
 use docx_import::import_docx;
-use docx_js::DocSession;
 use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredParagraph, PropValue};
 use paged_ooxml::OpcPackage;
 

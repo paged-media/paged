@@ -25,11 +25,14 @@
 
 #![allow(non_snake_case)]
 
+mod support;
+
 use std::path::PathBuf;
 
 use paged_scene::Document;
-use pptx_export::{export_with, native, ExportPlan, Exported, SlidePlan};
+use pptx_export::{native, ExportPlan, Exported, SlidePlan};
 use slide_resolve::theme::{gallery, swatch_values, Key, ThemeIr};
+use support::export_with;
 
 fn fixture(name: &str) -> Vec<u8> {
     let p = PathBuf::from(env!("CARGO_MANIFEST_DIR"))

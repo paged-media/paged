@@ -25,16 +25,22 @@
 //
 // Like the linter, this is a SCANNER not a parser — zero dependencies,
 // no DOM APIs, and it must never crash on malformed input. It removes
-// exactly three classes of executable surface (the same three the
-// sandboxed preview + `sandbox=""` already neutralize, made permanent
-// in the stored source):
+// the executable surface the sandboxed preview + `sandbox=""` already
+// neutralize, made permanent in the stored source:
 //
 //   · `<script>…</script>` elements (open tag → matching close, body
 //     and all) — and a stray/orphan `<script>`/`</script>` tag;
 //   · inline event-handler attributes (`on…=` — onclick, onload, …)
 //     on any tag, value stripped — found by splitting the tag the way a
 //     browser does, so `<svg/onload=…>` and `src="a"onerror=…` count;
-//   · `javascript:` URLs in `href`/`src`/any attribute value.
+//   · `javascript:` URLs in any attribute value;
+//   · in a URL attribute (`href`, `src`, `srcset`, `action`, …) also a
+//     `vbscript:` URL and a `data:` URL other than a picture on a picture
+//     element;
+//   · a `srcdoc` (a nested document).
+//
+// The attribute rules are `refusedAttribute`, the one implementation the
+// template pass (`transform.ts`) applies to a bound value as well.
 //
 // Everything else passes through BYTE-FOR-BYTE. `removed` names each
 // class that was actually stripped (deduplicated, stable order) so the
@@ -43,7 +49,12 @@
 
 /** A label for one class of removed executable surface. */
 export type SanitizeRemoval =
-  "<script> element" | "event-handler attribute" | "javascript: URL";
+  | "<script> element"
+  | "event-handler attribute"
+  | "javascript: URL"
+  | "vbscript: URL"
+  | "data: URL"
+  | "nested document";
 
 export interface SanitizeResult {
   /** The sanitized HTML — identical to the input when nothing matched. */
@@ -106,19 +117,13 @@ function schemeSource(scheme: string): string {
 
 const JS_SCHEME = schemeSource("javascript");
 
-/** A `javascript:` scheme inside an attribute VALUE (quoted, bare, or
- *  quoted and never closed). We match the WHOLE attribute and neutralize
- *  its value rather than guess where the URL ends. This is the scan for
- *  text OUTSIDE a tag the input shows whole (a fragment that begins inside
- *  one); inside a tag `scanTagAttributes` finds the attribute whatever
- *  separates it from its neighbour. */
-const JS_URL_ATTR = new RegExp(
-  "(\\s[a-zA-Z][a-zA-Z0-9-]*\\s*=\\s*)(" +
-    `"${JS_SCHEME}[^"]*(?:"|$)` +
-    `|'${JS_SCHEME}[^']*(?:'|$)` +
-    `|${JS_SCHEME}[^\\s"'>]*)`,
-  "gi",
-);
+/** An attribute with a value (quoted, bare, or quoted and never closed)
+ *  at a whitespace boundary. This is the scan for text OUTSIDE a tag the
+ *  input shows whole (a fragment that begins inside one); inside a tag
+ *  `scanTagAttributes` finds the attribute whatever separates it from its
+ *  neighbour. */
+const LOOSE_ATTR =
+  /(\s([a-zA-Z][a-zA-Z0-9:-]*)\s*=\s*)("[^"]*(?:"|$)|'[^']*(?:'|$)|[^\s"'>]*)/g;
 
 /** The schemes that run script or carry a document of their own. */
 export type ExecutableScheme = "javascript" | "vbscript" | "data";
@@ -252,35 +257,149 @@ export function isEventHandlerAttribute(a: TagAttribute): boolean {
   return a.valueStart !== -1 && /^on[a-z]+$/.test(a.name);
 }
 
-/** Step 2 and 3 inside tags: drop handler attributes and empty the value
- *  of `javascript:` URLs, whatever separates the attributes. */
+/** Attributes whose value is a URL the browser may navigate to or load. */
+const URL_ATTRIBUTES = new Set([
+  "href",
+  "xlink:href",
+  "src",
+  "srcset",
+  "action",
+  "formaction",
+  "poster",
+  "data",
+  "background",
+  "cite",
+  "ping",
+  "manifest",
+  "codebase",
+  "longdesc",
+]);
+
+/** Elements that only ever show a `data:` picture, never run it. */
+const PICTURE_TAGS = new Set(["img", "source", "image", "video", "input"]);
+
+const DATA_PICTURE = /^[\0-\x20]*data:image\/[a-z0-9.+-]+[;,]/i;
+
+/** The executable scheme a URL attribute's raw value may not carry. */
+function refusedScheme(
+  tag: string,
+  name: string,
+  value: string,
+): ExecutableScheme | null {
+  if (name === "srcset") {
+    // A candidate list: each URL after a comma starts a scheme of its own.
+    for (const part of value.split(",")) {
+      const scheme = executableScheme(part);
+      if (scheme) return scheme;
+    }
+    return null;
+  }
+  const scheme = executableScheme(value);
+  if (scheme !== "data") return scheme;
+  const picture =
+    PICTURE_TAGS.has(tag) &&
+    (tag === "image" ? name.endsWith("href") : name !== "href") &&
+    DATA_PICTURE.test(value);
+  return picture ? null : scheme;
+}
+
+/** Why an attribute may not stand as written. */
+export type AttributeRefusal = "event-handler" | "srcdoc" | ExecutableScheme;
+
+/**
+ * The attribute rules of the module, in one place: an event handler
+ * (`on<letters>`), a `srcdoc` (a nested document), and a URL attribute
+ * whose value starts an executable scheme (`javascript:`, `vbscript:`,
+ * `data:` other than a picture on a picture element). `tag` and `name`
+ * are lower-cased, `rawValue` is the value as it stands in the markup
+ * (character references not decoded). `null` when the attribute may stand.
+ *
+ * Both the paste sanitizer (below) and the template pass's bound values
+ * (`transform.ts`) decide by this function.
+ */
+export function refusedAttribute(
+  tag: string,
+  name: string,
+  rawValue: string,
+): AttributeRefusal | null {
+  if (/^on[a-z]+$/.test(name)) return "event-handler";
+  if (name === "srcdoc") return "srcdoc";
+  if (URL_ATTRIBUTES.has(name)) return refusedScheme(tag, name, rawValue);
+  return null;
+}
+
+/** The removal class a refused attribute value is reported under. */
+function removalOf(
+  why: Exclude<AttributeRefusal, "event-handler">,
+): SanitizeRemoval {
+  switch (why) {
+    case "javascript":
+      return "javascript: URL";
+    case "vbscript":
+      return "vbscript: URL";
+    case "data":
+      return "data: URL";
+    case "srcdoc":
+      return "nested document";
+  }
+}
+
+/** The removal classes of attribute values, in the order they are
+ *  reported. */
+const VALUE_REMOVALS: readonly SanitizeRemoval[] = [
+  "javascript: URL",
+  "vbscript: URL",
+  "data: URL",
+  "nested document",
+];
+
+/** What the sanitizer does with one attribute: drop it (an event
+ *  handler), empty its value (and under which class), or leave it. A
+ *  `javascript:` URL is emptied in ANY attribute, not only a URL one. */
+function attributeVerdict(
+  tag: string,
+  name: string,
+  rawValue: string,
+): "drop" | SanitizeRemoval | null {
+  const why = refusedAttribute(tag, name, rawValue);
+  if (why === "event-handler") return "drop";
+  if (why !== null) return removalOf(why);
+  return JS_AT_START.test(rawValue) ? "javascript: URL" : null;
+}
+
+/** Step 2 and 3 inside tags: drop handler attributes and empty every
+ *  refused value, whatever separates the attributes. */
 function sanitizeTags(html: string, removed: Set<SanitizeRemoval>): string {
   const edits: Array<{ start: number; end: number; text: string }> = [];
   let handler = false;
-  let url = false;
+  const values = new Set<SanitizeRemoval>();
   for (const a of scanTagAttributes(html)) {
-    if (isEventHandlerAttribute(a)) {
+    if (a.valueStart === -1) continue;
+    const verdict = attributeVerdict(
+      a.tag,
+      a.name,
+      html.slice(a.valueStart, a.valueEnd),
+    );
+    if (verdict === null) continue;
+    if (verdict === "drop") {
       // Take the whitespace before it too, so the tag closes up.
       let start = a.start;
       while (start > 0 && WS.has(html[start - 1])) start--;
       edits.push({ start, end: a.end, text: "" });
       handler = true;
-    } else if (
-      a.valueStart !== -1 &&
-      JS_AT_START.test(html.slice(a.valueStart, a.valueEnd))
-    ) {
+    } else if (a.valueEnd > a.valueStart) {
       edits.push({
         start: a.valueStart - a.quote.length,
         end: a.end,
         text: a.quote + a.quote,
       });
-      url = true;
+      values.add(verdict);
     }
   }
   if (edits.length === 0) return html;
   // The classes in the pass's order, not the markup's.
   if (handler) removed.add("event-handler attribute");
-  if (url) removed.add("javascript: URL");
+  for (const r of VALUE_REMOVALS) if (values.has(r)) removed.add(r);
   edits.sort((x, y) => x.start - y.start || y.end - x.end);
   let out = "";
   let at = 0;
@@ -294,6 +413,46 @@ function sanitizeTags(html: string, removed: Set<SanitizeRemoval>): string {
     at = e.end;
   }
   return out + html.slice(at);
+}
+
+/** Step 3 outside a whole tag: empty every refused value of an attribute
+ *  the tag scan did not read (a fragment that begins inside a tag, whose
+ *  element is unknown and so never a picture element). */
+function sanitizeLooseAttributes(
+  html: string,
+  removed: Set<SanitizeRemoval>,
+): string {
+  // The attributes the tag scan judged with their element stand as judged.
+  const inTag = new Uint8Array(html.length + 1);
+  for (const a of scanTagAttributes(html)) {
+    if (a.valueStart !== -1) inTag.fill(1, a.start, a.end);
+  }
+  const values = new Set<SanitizeRemoval>();
+  LOOSE_ATTR.lastIndex = 0;
+  const out = html.replace(
+    LOOSE_ATTR,
+    (
+      whole: string,
+      prefix: string,
+      name: string,
+      value: string,
+      at: number,
+    ) => {
+      if (inTag[at + 1] === 1) return whole;
+      const first = value[0];
+      const quote = first === '"' || first === "'" ? first : "";
+      let inner = value.slice(quote.length);
+      if (quote !== "" && inner.endsWith(quote)) inner = inner.slice(0, -1);
+      if (inner.length === 0) return whole;
+      const verdict = attributeVerdict("", name.toLowerCase(), inner);
+      // A handler here is the event-handler scan's, which runs first.
+      if (verdict === null || verdict === "drop") return whole;
+      values.add(verdict);
+      return `${prefix}${quote}${quote}`;
+    },
+  );
+  for (const r of VALUE_REMOVALS) if (values.has(r)) removed.add(r);
+  return out;
 }
 
 const JS_AT_START = new RegExp("^" + JS_SCHEME, "i");
@@ -312,7 +471,7 @@ const MAX_PASSES = 64;
  *
  * Order matters: `<script>` bodies are excised FIRST (so handler/URL
  * scanning never runs over removed script text), then event handlers,
- * then `javascript:` URLs.
+ * then the refused attribute values (`refusedAttribute`).
  */
 export function sanitizeHtml(html: string): SanitizeResult {
   if (typeof html !== "string" || html.length === 0) {
@@ -361,22 +520,10 @@ function sanitizePass(html: string, removed: Set<SanitizeRemoval>): string {
     removed.add("event-handler attribute");
   }
 
-  // 3) javascript: URLs in attribute values — neutralize the value to an
-  //    empty string rather than dropping the attribute (keeps the
-  //    surrounding markup well-formed: `href=""` not a dangling `href`).
-  JS_URL_ATTR.lastIndex = 0;
-  if (JS_URL_ATTR.test(out)) {
-    JS_URL_ATTR.lastIndex = 0;
-    out = out.replace(JS_URL_ATTR, (_m, prefix: string, value: string) => {
-      const quote = value.startsWith('"')
-        ? '"'
-        : value.startsWith("'")
-          ? "'"
-          : "";
-      return `${prefix}${quote}${quote}`;
-    });
-    removed.add("javascript: URL");
-  }
+  // 3) refused attribute values outside a whole tag — neutralize the
+  //    value to an empty string rather than dropping the attribute (keeps
+  //    the surrounding markup well-formed: `href=""` not a dangling `href`).
+  out = sanitizeLooseAttributes(out, removed);
 
   return out;
 }
