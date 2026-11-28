@@ -352,36 +352,59 @@ type ItemFacts = {
   name: string | null;
 };
 
-/** Which items' facts an edit can have changed: `"all"` of them, or only
- *  the ones `"new"` to the tree. */
-export type EditReach = "all" | "new";
+/** Which items' facts an edit can have changed: `"all"` of them, only the
+ *  ones `"new"` to the tree, or the ones the edit's reply names (and any
+ *  new to the tree). */
+export type EditReach =
+  "all" | "new" | { readonly changed: ReadonlyArray<ElementId> };
 
 /**
  * The reach of one change message. A committed GESTURE moves, sizes,
  * turns or reshapes items (`GestureType`: translate, resize, rotate,
  * scale, shear, the content transforms, a path edit): it changes no
  * item's layer, name or appearance, so the facts held stay true and only
- * an item the gesture made (a duplicating drag) is read. Every other edit
- * reads all: its reply names the pages it changed, and the engine names
- * every page of the document for an object edit, so the reply does not say
- * which items it touched.
+ * an item the gesture made (a duplicating drag) is read. A MUTATION whose
+ * reply names the items it wrote (`changedIds`: a property write on page
+ * items, alone or batched) reads those. Every other edit reads all: an
+ * undo, a redo, a load, and a mutation whose reply does not name its
+ * items (an insert or removal, a write on a group, a style or layer edit,
+ * and any reply of an engine that does not send the field).
  */
-export function reachOf(msg: { kind: string }): EditReach {
-  return msg.kind === "gestureCommitted" ? "new" : "all";
+export function reachOf(msg: { kind: string; payload?: unknown }): EditReach {
+  if (msg.kind === "gestureCommitted") return "new";
+  if (msg.kind === "mutationApplied") {
+    const changed = (msg.payload as { changedIds?: unknown } | null | undefined)
+      ?.changedIds;
+    if (Array.isArray(changed)) return { changed: changed as ElementId[] };
+  }
+  return "all";
 }
 
-const widen = (a: EditReach | null, b: EditReach): EditReach =>
-  a === "all" || b === "all" ? "all" : "new";
+/** The reach of two edits together. */
+export function widen(a: EditReach | null, b: EditReach): EditReach {
+  if (a === null) return b;
+  if (a === "all" || b === "all") return "all";
+  if (a === "new") return b;
+  if (b === "new") return a;
+  return { changed: [...a.changed, ...b.changed] };
+}
 
 /** The items whose facts are read after an edit of `reach`: every item,
- *  or the ones the facts do not hold yet. */
+ *  or the ones the facts do not hold yet together with the ones the edit
+ *  named (those still in the tree). */
 export function itemsToRead(
   roots: ReadonlyArray<SceneTreeNode>,
   known: ReadonlySet<string>,
   reach: EditReach,
 ): ElementId[] {
   const ids = itemIds(roots);
-  return reach === "all" ? ids : ids.filter((id) => !known.has(elementKey(id)));
+  if (reach === "all") return ids;
+  const changed =
+    reach === "new" ? null : new Set(reach.changed.map(elementKey));
+  return ids.filter((id) => {
+    const key = elementKey(id);
+    return !known.has(key) || (changed?.has(key) ?? false);
+  });
 }
 
 /** The scene tree joined with each item's facts, read again after an edit

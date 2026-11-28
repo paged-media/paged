@@ -409,6 +409,26 @@ mod wasm {
             self.core.read_paged_part_bytes(path)
         }
 
+        /// `handleMessage` for a reply that carries a file: an export
+        /// (`pdfExported`, `idmlExported`, `pagedExported`,
+        /// `swatchLibraryExported`) or `snapshotReady` answers with its
+        /// byte field empty and a top-level `detached: { field, len }`;
+        /// `takeDetachedBytes` then hands the bytes out as a `Uint8Array`.
+        /// Every other reply is `handleMessage`'s.
+        #[wasm_bindgen(js_name = handleMessageDetached)]
+        pub fn handle_message_detached(&mut self, input: &str) -> String {
+            let (reply, effect) = self.core.handle_message_detached(input, &now_ms);
+            self.apply_cache_effect(effect);
+            reply
+        }
+
+        /// The bytes of the last `handleMessageDetached` reply that named
+        /// `detached`, once; `undefined` when there are none.
+        #[wasm_bindgen(js_name = takeDetachedBytes)]
+        pub fn take_detached_bytes(&mut self) -> Option<Vec<u8>> {
+            self.core.take_detached_bytes()
+        }
+
         /// v66 — a frame's placed image as `{ uri, width, height, encoded }`
         /// with `encoded` a `Uint8Array`, or `undefined` when there is none
         /// (the cases `placedAssetBytes` answers `found: false`).

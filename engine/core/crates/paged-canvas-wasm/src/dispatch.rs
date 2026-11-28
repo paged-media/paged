@@ -133,6 +133,10 @@ pub struct WorkerCore {
     /// after a host-objects round — reads through it. `None` leaves the
     /// interpreter's own refusal ("no data is attached").
     pub script_data: Option<Box<dyn paged_script::ScriptData>>,
+    /// The bytes [`Self::handle_message_detached`] took out of its last
+    /// reply, until [`Self::take_detached_bytes`] hands them on. One slot:
+    /// the next detached reply replaces what was not taken.
+    pub detached_bytes: Option<Vec<u8>>,
 }
 
 impl Default for WorkerCore {
@@ -316,6 +320,7 @@ impl WorkerCore {
             next_script_session: 1,
             history_depth: None,
             script_data: None,
+            detached_bytes: None,
         }
     }
 
@@ -371,6 +376,54 @@ impl WorkerCore {
             None => self.dispatch(msg, clock),
         };
         (serde_json::to_string(&reply).unwrap_or_default(), effect)
+    }
+
+    /// [`Self::handle_message`] for a caller that takes a reply's bytes as
+    /// a byte buffer: an export (`pdfExported`, `idmlExported`,
+    /// `pagedExported`, `swatchLibraryExported`) or a snapshot
+    /// (`snapshotReady`) answers with its byte field EMPTY and a top-level
+    /// `detached: { field, len }` naming the payload field and the byte
+    /// count; the bytes wait in [`Self::take_detached_bytes`]. As a
+    /// `number[]` a file costs several times its size in JSON text and can
+    /// pass the host's string limit; this way the text stays a few hundred
+    /// bytes. Every other reply is exactly `handle_message`'s.
+    pub fn handle_message_detached(
+        &mut self,
+        input: &str,
+        clock: &Clock<'_>,
+    ) -> (String, CacheEffect) {
+        let Ok(msg) = serde_json::from_str::<MainToWorker>(input) else {
+            // The malformed-message answer has no bytes to detach.
+            return self.handle_message(input, clock);
+        };
+        let (mut reply, effect) = match self.script_data.take() {
+            Some(mut data) => {
+                let out = paged_script::with_data(data.as_mut(), || self.dispatch(msg, clock));
+                self.script_data = Some(data);
+                out
+            }
+            None => self.dispatch(msg, clock),
+        };
+        let Some((field, bytes)) = detach_reply_bytes(&mut reply.kind) else {
+            return (serde_json::to_string(&reply).unwrap_or_default(), effect);
+        };
+        let mut value = match serde_json::to_value(&reply) {
+            Ok(serde_json::Value::Object(map)) => map,
+            // Not reachable for an envelope; answer nothing rather than a
+            // reply whose bytes would be lost.
+            _ => return (String::new(), effect),
+        };
+        value.insert(
+            "detached".into(),
+            serde_json::json!({ "field": field, "len": bytes.len() }),
+        );
+        self.detached_bytes = Some(bytes);
+        (serde_json::Value::Object(value).to_string(), effect)
+    }
+
+    /// The bytes of the last detached reply, once.
+    pub fn take_detached_bytes(&mut self) -> Option<Vec<u8>> {
+        self.detached_bytes.take()
     }
 
     /// Dispatch a parsed message to the right model call. Returns the
@@ -578,6 +631,9 @@ impl WorkerCore {
                             // (pages are not elements, so `minted` never
                             // names one).
                             created_pages: outcome.created_pages,
+                            // The page items it wrote, when the engine
+                            // can name them all.
+                            changed_ids: outcome.changed_ids,
                         }
                     }
                     Err(error) => WorkerToMainKind::MutationFailed { error },
@@ -666,6 +722,7 @@ impl WorkerCore {
                             created_id: None,
                             minted: Vec::new(),
                             created_pages: Vec::new(),
+                            changed_ids: None,
                             page_structure_changed,
                             page_sizes_pt,
                             page_origins_pt,
@@ -2712,6 +2769,38 @@ impl WorkerCore {
             clock,
         )
     }
+}
+
+/// Take the file a reply carries out of it, leaving the field empty:
+/// `(payload field name, bytes)`. `None` for a reply without one, or
+/// whose bytes are empty (nothing to move). An IDML export's `links`
+/// stay inline: they are several buffers, each a placed file.
+fn detach_reply_bytes(kind: &mut WorkerToMainKind) -> Option<(&'static str, Vec<u8>)> {
+    let (field, bytes) = match kind {
+        WorkerToMainKind::PdfExported { pdf_bytes, .. } => {
+            ("pdfBytes", std::mem::take(&mut pdf_bytes.0))
+        }
+        WorkerToMainKind::IdmlExported { idml_bytes, .. } => {
+            ("idmlBytes", std::mem::take(&mut idml_bytes.0))
+        }
+        WorkerToMainKind::PagedExported { bytes } => ("bytes", std::mem::take(&mut bytes.0)),
+        WorkerToMainKind::SwatchLibraryExported { ase_bytes } => {
+            ("aseBytes", std::mem::take(&mut ase_bytes.0))
+        }
+        // A snapshot holds its image in exactly one of the three fields
+        // (`format`): the first that has bytes is the one.
+        WorkerToMainKind::SnapshotReady(snap) => {
+            if !snap.png_bytes.is_empty() {
+                ("pngBytes", std::mem::take(&mut snap.png_bytes))
+            } else if !snap.rgba.is_empty() {
+                ("rgba", std::mem::take(&mut snap.rgba))
+            } else {
+                ("bytes", std::mem::take(&mut snap.bytes))
+            }
+        }
+        _ => return None,
+    };
+    (!bytes.is_empty()).then_some((field, bytes))
 }
 
 /// Hand `slot` to the first `ReplaceImageBytes` or (v81, engine ADR 1308)

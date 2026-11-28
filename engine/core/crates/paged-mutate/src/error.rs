@@ -112,6 +112,12 @@ pub enum OperationError {
     #[error("invalid swatch {id:?}: {reason}")]
     InvalidSwatch { id: String, reason: String },
 
+    /// A number in the operation is NaN or infinite (`field` names where,
+    /// empty when it stood in no named field). Refused before anything
+    /// applies ([`crate::finite`]).
+    #[error("a number in {field:?} is not finite (NaN or infinity)")]
+    NonFinite { field: String },
+
     #[error("batch failed at index {failed_at}: {source}")]
     BatchFailed {
         failed_at: usize,

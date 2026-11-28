@@ -2578,7 +2578,10 @@ pub enum WorkerToMainKind {
         client_seq: u64,
         applied_seq: u64,
         /// Pages whose display lists need re-rendering. The canvas
-        /// invalidates their entries in the LOD cache.
+        /// invalidates their entries in the LOD cache. A text edit of one
+        /// story names the pages laid out afresh; a paint write on page
+        /// items that sit directly on a spread and carry no text names
+        /// those spreads' pages; every other write names every page.
         page_ids: Vec<PageId>,
         /// Phase 4 Step 2 instrumentation — layout-cache stats for
         /// the rebuild that just finished. `hits + misses` equals the
@@ -2612,6 +2615,18 @@ pub enum WorkerToMainKind {
         /// page, and by an older worker.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         created_pages: Vec<PageId>,
+        /// The page items whose own properties the mutation wrote, when
+        /// the engine can name them all: a property write on a leaf page
+        /// item (`setElementProperty`, `resizeFrame`, `moveFrame`, a `set`
+        /// that resolves to one), a replaced or relinked image, and a
+        /// batch of those. ABSENT when it cannot — an insert, a removal, a
+        /// restack, a write on a group, a style or layer edit, a text
+        /// edit, and every reply of an older worker: a host then assumes
+        /// any item changed, as it did before. A host that keeps facts per
+        /// item (the editor's Layers panel) reads only these again.
+        /// Additive (governance rule 1).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        changed_ids: Option<Vec<crate::element_selection::ElementId>>,
         /// Editor-ops — `true` when the mutation changed the page
         /// LIST itself (insert/delete/resize page); the editor must
         /// refresh its page grid from `page_sizes_pt` + `page_ids`
@@ -5756,6 +5771,12 @@ pub enum WorkerError {
     GestureInProgress {
         handle: crate::gesture::GestureHandle,
     },
+    /// A number in the mutation is NaN or infinite (a geometry, a size, an
+    /// opacity, any numeric field): refused whole, before anything
+    /// applies. `field` names where it stood (empty when in no named
+    /// field). A new member of an existing payload: additive.
+    #[error("a number in {field:?} is not finite (NaN or infinity): nothing was applied")]
+    NonFinite { field: String },
 }
 
 #[cfg(test)]

@@ -26,8 +26,8 @@
 //
 // One engine behaviour is recorded rather than assumed: layerRemove
 // does NOT refuse while the layer still holds an item. The layer
-// record goes; the survivor keeps a dangling itemLayer ref until this
-// module re-homes it to Content.
+// record goes and the engine clears the survivor's itemLayer (it is on
+// no layer); this module re-homes it to Content.
 //
 // Geometry is page-space (x0, y0, x1, y1) per the driver helpers.
 
@@ -159,7 +159,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     value: await doc.layerId(LAYER.content),
   });
   notes.push(
-    "layerRemove succeeds while the layer is occupied — the item keeps a dangling itemLayer ref; re-homed to Content here",
+    "layerRemove succeeds while the layer is occupied — the item's itemLayer is cleared (it is on no layer); re-homed to Content here",
   );
 
   // ── Arrange: the overlapping pair ───────────────────────────────

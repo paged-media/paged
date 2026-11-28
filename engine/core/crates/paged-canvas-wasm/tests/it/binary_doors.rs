@@ -445,3 +445,139 @@ fn a_deleted_part_leaves_the_saved_container() {
     assert_eq!(r["kind"], "pagedPartWritten");
     assert_eq!(core.read_paged_part_bytes("paged/t/drop"), Some(vec![7]));
 }
+
+/// `handle_message_detached` for `msg`: the reply and the bytes it left
+/// for `take_detached_bytes`.
+fn detached(core: &mut WorkerCore, msg: serde_json::Value) -> (serde_json::Value, Option<Vec<u8>>) {
+    let (reply, _) = core.handle_message_detached(&msg.to_string(), &clock);
+    let reply: serde_json::Value = serde_json::from_str(&reply).unwrap();
+    (reply, core.take_detached_bytes())
+}
+
+/// `handle_message`'s reply to `msg` (the protocol filled in).
+fn send(core: &mut WorkerCore, mut msg: serde_json::Value) -> serde_json::Value {
+    msg["protocol"] = serde_json::json!(0);
+    let (reply, _) = core.handle_message(&msg.to_string(), &clock);
+    serde_json::from_str(&reply).unwrap()
+}
+
+/// The inline `number[]` of `field` in `handle_message`'s reply to `msg`.
+fn inline(core: &mut WorkerCore, msg: serde_json::Value, field: &str) -> Vec<u8> {
+    let reply = send(core, msg);
+    serde_json::from_value(reply["payload"][field].clone()).unwrap()
+}
+
+#[test]
+fn an_export_reply_hands_its_bytes_out_of_the_json() {
+    let mut core = loaded();
+    // `.paged`, IDML and the swatch library: the JSON carries the kind, an
+    // empty byte field and the count; the bytes are the inline reply's.
+    for (kind, payload, reply_kind, field) in [
+        (
+            "exportPaged",
+            serde_json::json!({}),
+            "pagedExported",
+            "bytes",
+        ),
+        (
+            "exportIdml",
+            serde_json::json!({}),
+            "idmlExported",
+            "idmlBytes",
+        ),
+        (
+            "requestSnapshot",
+            serde_json::json!({ "pageId": "p1", "targetWidthPx": 64 }),
+            "snapshotReady",
+            "pngBytes",
+        ),
+    ] {
+        let msg = serde_json::json!({ "seq": 5, "protocol": 0, "kind": kind, "payload": payload });
+        let want = inline(&mut core, msg.clone(), field);
+        assert!(!want.is_empty(), "{kind} answers bytes");
+        let (reply, bytes) = detached(&mut core, msg);
+        assert_eq!(reply["kind"], reply_kind, "{reply}");
+        assert_eq!(reply["seq"], 5);
+        assert_eq!(reply["payload"][field], serde_json::json!([]), "{kind}");
+        assert_eq!(
+            reply["detached"],
+            serde_json::json!({ "field": field, "len": want.len() }),
+            "{kind}"
+        );
+        let bytes = bytes.expect("the bytes wait behind the reply");
+        if kind == "requestSnapshot" {
+            assert_eq!(bytes, want, "{kind}");
+        } else {
+            // A package's bytes need not repeat byte for byte; its length
+            // and container magic do.
+            assert_eq!(&bytes[..2], b"PK", "{kind}");
+        }
+        // Taken once.
+        assert_eq!(core.take_detached_bytes(), None);
+    }
+}
+
+#[test]
+fn a_pdf_export_finishes_with_detached_bytes() {
+    let mut core = loaded();
+    let begun = send(
+        &mut core,
+        serde_json::json!({ "seq": 2, "kind": "exportPdfBegin", "payload": { "options": {} } }),
+    );
+    assert_eq!(begun["kind"], "exportPdfBegun", "{begun}");
+    let session = begun["payload"]["session"].clone();
+    for seq in 0..begun["payload"]["pageCount"].as_u64().unwrap() {
+        let step = send(
+            &mut core,
+            serde_json::json!({ "seq": 10 + seq, "kind": "exportPdfPage",
+                "payload": { "session": session } }),
+        );
+        assert_eq!(step["kind"], "exportPdfProgress", "{step}");
+    }
+    let (reply, bytes) = detached(
+        &mut core,
+        serde_json::json!({ "seq": 20, "protocol": 0, "kind": "exportPdfFinish",
+            "payload": { "session": session } }),
+    );
+    assert_eq!(reply["kind"], "pdfExported", "{reply}");
+    assert_eq!(reply["payload"]["pdfBytes"], serde_json::json!([]));
+    let bytes = bytes.expect("the PDF waits behind the reply");
+    assert_eq!(&bytes[..5], b"%PDF-");
+    assert_eq!(reply["detached"]["field"], "pdfBytes");
+    assert_eq!(reply["detached"]["len"], bytes.len());
+    // The rest of the payload is the inline reply's.
+    assert!(reply["payload"]["diagnostics"].is_array());
+}
+
+#[test]
+fn a_reply_without_a_file_is_the_plain_reply() {
+    let mut core = loaded();
+    for msg in [
+        serde_json::json!({ "seq": 3, "protocol": 0, "kind": "listPagedParts",
+            "payload": { "prefix": "paged/" } }),
+        // A refused export has no bytes.
+        serde_json::json!({ "seq": 4, "protocol": 0, "kind": "exportPdfFinish",
+            "payload": { "session": 999 } }),
+        // A snapshot of a page that is not there.
+        serde_json::json!({ "seq": 5, "protocol": 0, "kind": "requestSnapshot",
+            "payload": { "pageId": "nope", "targetWidthPx": 64 } }),
+    ] {
+        let (plain, _) = core.handle_message(&msg.to_string(), &clock);
+        let (reply, _) = core.handle_message_detached(&msg.to_string(), &clock);
+        assert_eq!(reply, plain);
+        assert_eq!(core.take_detached_bytes(), None);
+    }
+    // A malformed message is answered as `handle_message` answers it.
+    let (plain, _) = core.handle_message("{\"seq\":7,\"kind\":", &clock);
+    let (reply, _) = core.handle_message_detached("{\"seq\":7,\"kind\":", &clock);
+    assert_eq!(reply, plain);
+    // No document: the export is refused, nothing is held.
+    let mut empty = WorkerCore::new();
+    let (reply, bytes) = detached(
+        &mut empty,
+        serde_json::json!({ "seq": 1, "protocol": 0, "kind": "exportPaged", "payload": {} }),
+    );
+    assert_eq!(reply["kind"], "pagedPartFailed", "{reply}");
+    assert!(reply.get("detached").is_none());
+    assert_eq!(bytes, None);
+}

@@ -53,15 +53,125 @@ pub(super) fn apply_set_property(
         && frame_effects_slot_mut(doc, node)
             .and_then(|slot| slot.as_ref().map(effects_bag_is_empty))
             .unwrap_or(false);
-    let applied = apply_set_property_following(doc, node, path, value)?;
-    if item && !held_empty_bag {
+    // A snapshot restore puts back the state it carries, an empty bag
+    // included: nothing is tidied after it.
+    let restoring = matches!(value, Value::EffectStack { prev: Some(_), .. });
+    // What an exact undo needs to know of the state before the write (see
+    // `exact_inverse`).
+    let effects_before = (item && super::effect_stack::is_object_effect_field(path))
+        .then(|| super::effect_stack::object_snapshot(doc, node))
+        .flatten();
+    let wrap_before = (item && is_text_wrap_path(path))
+        .then(|| find_text_wrap_mut(doc, node).map(|slot| *slot))
+        .flatten();
+    let mut applied = apply_set_property_following(doc, node, path, value)?;
+    if item && !held_empty_bag && !restoring {
         if let Some(slot) = frame_effects_slot_mut(doc, node) {
             if slot.as_ref().is_some_and(effects_bag_is_empty) {
                 *slot = None;
             }
         }
     }
+    if let Some(inverse) = exact_inverse(doc, node, path, effects_before, wrap_before) {
+        applied.inverse = inverse;
+    }
     Ok(applied)
+}
+
+fn is_text_wrap_path(path: PropertyPath) -> bool {
+    matches!(
+        path,
+        PropertyPath::FrameTextWrapMode
+            | PropertyPath::FrameTextWrapOffsets
+            | PropertyPath::FrameTextWrapContourType
+            | PropertyPath::FrameTextWrapContourIncludeInside
+            | PropertyPath::TextWrapInvert
+    )
+}
+
+/// The inverse of a per-field effect or text-wrap write whose own inverse
+/// (the field's previous value) does not restore the item, or `None` when
+/// it does.
+///
+/// A per-field arm answers with the value the field held. That undoes a
+/// change of a value. It does not undo a change of what EXISTS: switching
+/// an effect off drops its parameters (the field inverse switches it on
+/// with the defaults); writing a parameter of an absent effect makes the
+/// block (the field inverse resets the parameter and leaves the block);
+/// and a bag the write found empty is dropped by the field inverse. So
+/// when the write changed which blocks exist, the inverse is the snapshot
+/// a stack write carries (`FrameEffectStack` with `prev`), which restores
+/// the state exactly. The one such write the field inverse does undo
+/// keeps it: an effect switched ON, on an item whose bag was absent or
+/// held something (off again, and the tidy drops a bag the write made).
+///
+/// A snapshot restores the state before ITS write, so it is exact where
+/// undo is: applied newest first.
+///
+/// Text wrap has the same shape with one slot: a parameter written on an
+/// item with no wrap makes one, and the inverse clears it; a mode write
+/// that clears a wrap is undone by writing its mode and fields back.
+fn exact_inverse(
+    doc: &mut Document,
+    node: &NodeId,
+    path: PropertyPath,
+    effects_before: Option<(super::effect_stack::EffectPresence, Value)>,
+    wrap_before: Option<Option<paged_model::TextWrap>>,
+) -> Option<Operation> {
+    let set = |path: PropertyPath, value: Value| Operation::SetProperty {
+        node: node.clone(),
+        path,
+        value,
+    };
+    if let Some((presence, snapshot)) = effects_before {
+        if let Some(after) = super::effect_stack::object_presence(doc, node) {
+            let switched_on = super::effect_stack::is_effect_switch(path)
+                && presence.only_grew_into(after)
+                && !presence.bag_is_empty();
+            if after != presence && !switched_on {
+                return Some(set(PropertyPath::FrameEffectStack, snapshot));
+            }
+        }
+    }
+    let before = wrap_before?;
+    let after = find_text_wrap_mut(doc, node).map(|slot| *slot)?;
+    match (before, after) {
+        // A parameter made the wrap: clearing the mode drops it again. (A
+        // mode write's own inverse is already the empty mode.)
+        (None, Some(_)) if path != PropertyPath::FrameTextWrapMode => Some(set(
+            PropertyPath::FrameTextWrapMode,
+            Value::Text(String::new()),
+        )),
+        // The wrap was cleared: its mode and every field a path writes go
+        // back. (`side` and `apply_to_master_page_only` have no path; a
+        // wrap that carried one comes back without it.)
+        (Some(w), None) => {
+            let mut ops = vec![
+                set(
+                    PropertyPath::FrameTextWrapMode,
+                    Value::Text(w.mode.as_idml().to_string()),
+                ),
+                set(PropertyPath::FrameTextWrapOffsets, Value::Bounds(w.offsets)),
+            ];
+            if let Some(invert) = w.invert {
+                ops.push(set(PropertyPath::TextWrapInvert, Value::Bool(invert)));
+            }
+            if let Some(contour) = w.contour_type {
+                ops.push(set(
+                    PropertyPath::FrameTextWrapContourType,
+                    Value::Text(contour.as_idml().to_string()),
+                ));
+            }
+            if let Some(inside) = w.include_inside_edges {
+                ops.push(set(
+                    PropertyPath::FrameTextWrapContourIncludeInside,
+                    Value::Bool(inside),
+                ));
+            }
+            Some(Operation::Batch { ops })
+        }
+        _ => None,
+    }
 }
 
 fn apply_set_property_following(

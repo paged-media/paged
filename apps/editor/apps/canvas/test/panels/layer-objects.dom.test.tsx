@@ -38,6 +38,7 @@ import {
   itemsToRead,
   layerColour,
   reachOf,
+  widen,
   readItem,
   type ObjectNode,
 } from "../../src/panels/layer-objects";
@@ -440,6 +441,57 @@ describe("Layers objects: which items an edit makes it read again", () => {
     expect(keys(itemsToRead(roots, known, "all"))).toEqual(
       keys(itemIds(roots)),
     );
+  });
+
+  const id = (kind: string, name: string) => ({ kind, id: name }) as ElementId;
+  const applied = (payload: Record<string, unknown>) => ({
+    kind: "mutationApplied",
+    payload: { clientSeq: 1, appliedSeq: 1, pageIds: [], ...payload },
+  });
+
+  test("a mutation that names the items it wrote reads those; one that does not reads all", () => {
+    expect(reachOf(applied({ changedIds: [id("rectangle", "a")] }))).toEqual({
+      changed: [id("rectangle", "a")],
+    });
+    // Absent (an insert, a group write, an older engine) and null: all.
+    expect(reachOf(applied({}))).toBe("all");
+    expect(reachOf(applied({ changedIds: null }))).toBe("all");
+    // The field means nothing on another reply.
+    expect(reachOf({ kind: "undoApplied", payload: { changedIds: [] } })).toBe(
+      "all",
+    );
+
+    const known = new Set(keys(itemIds(roots)));
+    // Every item is known: only the named ones are read.
+    expect(
+      keys(
+        itemsToRead(roots, known, {
+          changed: [id("rectangle", "m1"), id("rectangle", "a")],
+        }),
+      ),
+    ).toEqual(["rectangle:a", "rectangle:m1"]);
+    // A named item that left the tree is not read; an unknown one is.
+    known.delete("rectangle:m2");
+    expect(
+      keys(itemsToRead(roots, known, { changed: [id("rectangle", "gone")] })),
+    ).toEqual(["rectangle:m2"]);
+  });
+
+  test("edits that arrive together are read together", () => {
+    const a = { changed: [id("rectangle", "a")] };
+    const b = { changed: [id("rectangle", "m1")] };
+    expect(widen(null, a)).toEqual(a);
+    expect(widen(null, "new")).toBe("new");
+    expect(widen("new", "new")).toBe("new");
+    expect(widen("new", a)).toEqual(a);
+    expect(widen(a, "new")).toEqual(a);
+    expect(widen(a, b)).toEqual({
+      changed: [id("rectangle", "a"), id("rectangle", "m1")],
+    });
+    for (const other of ["new", a, "all"] as const) {
+      expect(widen("all", other)).toBe("all");
+      expect(widen(other, "all")).toBe("all");
+    }
   });
 });
 

@@ -71,7 +71,18 @@ pub(super) fn apply_insert_layer(
     position: usize,
     name: &str,
     requested_self_id: Option<&str>,
+    restore: Option<&str>,
 ) -> Result<AppliedOperation, OperationError> {
+    // Read before anything changes, so a payload that does not parse
+    // inserts nothing.
+    let restore: Option<LayerRestore> = match restore {
+        Some(json) => Some(serde_json::from_str(json).map_err(|e| {
+            OperationError::InvalidDocumentMetadata {
+                reason: format!("insertLayer: not a layer restore: {e}"),
+            }
+        })?),
+        None => None,
+    };
     let layers = &mut doc.designmap.layers;
     let clamped = position.min(layers.len());
     let self_id = match requested_self_id {
@@ -106,9 +117,12 @@ pub(super) fn apply_insert_layer(
             printable: true,
             // Editor-inserted layers are top-level peers; nested
             // layer-group authoring isn't a mutation op yet.
-            parent_id: None,
+            parent_id: restore.as_ref().and_then(|r| r.parent_id.clone()),
         },
     );
+    if let Some(r) = &restore {
+        r.put_back(doc, &self_id);
+    }
     let inverse = Operation::RemoveLayer {
         layer_id: self_id.clone(),
     };
@@ -117,6 +131,7 @@ pub(super) fn apply_insert_layer(
             position: clamped,
             name: name.to_string(),
             self_id: Some(self_id),
+            restore: restore.as_ref().and_then(|r| serde_json::to_string(r).ok()),
         },
         inverse,
         invalidation: InvalidationHint {
@@ -126,31 +141,122 @@ pub(super) fn apply_insert_layer(
     })
 }
 
-/// Clear `ItemLayer` on every item of `spread` that sits on `layer_id`,
-/// returning the items it cleared.
-fn clear_item_layer(spread: &mut paged_model::Spread, layer_id: &str) -> Vec<NodeId> {
-    let mut cleared = Vec::new();
-    macro_rules! clear {
-        ($items:expr, $node:path) => {
-            for item in $items.iter_mut() {
-                // An item without a `Self` cannot be named by the inverse,
-                // so it keeps its reference rather than lose it for good.
-                if let (Some(id), Some(layer)) = (&item.self_id, &item.item_layer) {
-                    if layer == layer_id {
-                        cleared.push($node(id.clone()));
-                        item.item_layer = None;
+/// What the inverse of a `RemoveLayer` needs beyond the ops that exist:
+/// the state no property path writes. It rides the inverse's
+/// `InsertLayer.restore` as JSON.
+#[derive(Debug, Clone, Default, serde::Serialize, serde::Deserialize)]
+struct LayerRestore {
+    /// The removed layer's own parent.
+    #[serde(default)]
+    parent_id: Option<String>,
+    /// The layers that were its children (moved up to `parent_id` by the
+    /// removal).
+    #[serde(default)]
+    children: Vec<String>,
+    /// The items without a `Self` id that sat on it: no `SetProperty` can
+    /// name one, so each is found again by where it is.
+    #[serde(default)]
+    unnamed: Vec<UnnamedItem>,
+}
+
+/// An item with no `Self` id, by its place: the spread (an index into the
+/// document's spreads, or a master's key), the item list, and its index
+/// there. Valid for the scene the removal left, which is the one its
+/// inverse runs on.
+#[derive(Debug, Clone, serde::Serialize, serde::Deserialize)]
+struct UnnamedItem {
+    #[serde(default)]
+    spread: Option<usize>,
+    #[serde(default)]
+    master: Option<String>,
+    kind: ItemList,
+    index: usize,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+enum ItemList {
+    TextFrames,
+    Rectangles,
+    Ovals,
+    GraphicLines,
+    Polygons,
+    Instances,
+}
+
+impl LayerRestore {
+    /// Put the child layers back under `layer_id` and the unnamed items
+    /// back onto it. An entry that no longer fits (a child that is gone,
+    /// an index past the list, an item that has an id or a layer by now)
+    /// is skipped: nothing else is touched for it.
+    fn put_back(&self, doc: &mut Document, layer_id: &str) {
+        for layer in doc.designmap.layers.iter_mut() {
+            if layer.self_id != layer_id && self.children.contains(&layer.self_id) {
+                layer.parent_id = Some(layer_id.to_string());
+            }
+        }
+        for item in &self.unnamed {
+            let spread = match (&item.master, item.spread) {
+                (Some(key), _) => doc.master_spreads.get_mut(key).map(|m| &mut m.spread),
+                (None, Some(i)) => doc.spreads.get_mut(i).map(|p| &mut p.spread),
+                (None, None) => None,
+            };
+            let Some(spread) = spread else { continue };
+            macro_rules! put {
+                ($items:expr) => {
+                    if let Some(found) = $items.get_mut(item.index) {
+                        if found.self_id.is_none() && found.item_layer.is_none() {
+                            found.item_layer = Some(layer_id.to_string());
+                        }
                     }
+                };
+            }
+            match item.kind {
+                ItemList::TextFrames => put!(spread.text_frames),
+                ItemList::Rectangles => put!(spread.rectangles),
+                ItemList::Ovals => put!(spread.ovals),
+                ItemList::GraphicLines => put!(spread.graphic_lines),
+                ItemList::Polygons => put!(spread.polygons),
+                ItemList::Instances => put!(spread.instances),
+            }
+        }
+    }
+}
+
+/// Clear `ItemLayer` on every item of `spread` that sits on `layer_id`,
+/// returning the items it cleared: those with a `Self` id by their node,
+/// those without by their list and index (an item no op can name still
+/// loses the reference, and the inverse finds it again by its place).
+fn clear_item_layer(
+    spread: &mut paged_model::Spread,
+    layer_id: &str,
+) -> (Vec<NodeId>, Vec<(ItemList, usize)>) {
+    let mut cleared = Vec::new();
+    let mut unnamed = Vec::new();
+    macro_rules! clear {
+        ($items:expr, $node:path, $list:expr) => {
+            for (index, item) in $items.iter_mut().enumerate() {
+                if item.item_layer.as_deref() != Some(layer_id) {
+                    continue;
+                }
+                item.item_layer = None;
+                match &item.self_id {
+                    Some(id) => cleared.push($node(id.clone())),
+                    None => unnamed.push(($list, index)),
                 }
             }
         };
     }
-    clear!(spread.text_frames, NodeId::TextFrame);
-    clear!(spread.rectangles, NodeId::Rectangle);
-    clear!(spread.ovals, NodeId::Oval);
-    clear!(spread.graphic_lines, NodeId::GraphicLine);
-    clear!(spread.polygons, NodeId::Polygon);
-    clear!(spread.instances, NodeId::Instance);
-    cleared
+    clear!(spread.text_frames, NodeId::TextFrame, ItemList::TextFrames);
+    clear!(spread.rectangles, NodeId::Rectangle, ItemList::Rectangles);
+    clear!(spread.ovals, NodeId::Oval, ItemList::Ovals);
+    clear!(
+        spread.graphic_lines,
+        NodeId::GraphicLine,
+        ItemList::GraphicLines
+    );
+    clear!(spread.polygons, NodeId::Polygon, ItemList::Polygons);
+    clear!(spread.instances, NodeId::Instance, ItemList::Instances);
+    (cleared, unnamed)
 }
 
 /// `RemoveLayer`. The layer's record goes and its items STAY, with their
@@ -172,18 +278,35 @@ pub(super) fn apply_remove_layer(
         .position(|l| l.self_id == layer_id)
         .ok_or_else(|| OperationError::NodeNotFound(NodeId::Layer(layer_id.to_string())))?;
     let captured = layers.remove(idx);
+    // Its child layers move up to its own parent: none stays under a layer
+    // the document no longer holds. The inverse puts them back.
+    let mut restore = LayerRestore {
+        parent_id: captured.parent_id.clone(),
+        ..Default::default()
+    };
+    for layer in layers.iter_mut() {
+        if layer.parent_id.as_deref() == Some(layer_id) {
+            layer.parent_id = captured.parent_id.clone();
+            restore.children.push(layer.self_id.clone());
+        }
+    }
     let back_on_layer = |node: NodeId| Operation::SetProperty {
         node,
         path: PropertyPath::ItemLayer,
         value: Value::Text(layer_id.to_string()),
     };
     let mut rehome: Vec<Operation> = Vec::new();
-    for parsed in &mut doc.spreads {
-        rehome.extend(
-            clear_item_layer(&mut parsed.spread, layer_id)
-                .into_iter()
-                .map(back_on_layer),
-        );
+    for (i, parsed) in doc.spreads.iter_mut().enumerate() {
+        let (named, unnamed) = clear_item_layer(&mut parsed.spread, layer_id);
+        rehome.extend(named.into_iter().map(back_on_layer));
+        restore
+            .unnamed
+            .extend(unnamed.into_iter().map(|(kind, index)| UnnamedItem {
+                spread: Some(i),
+                master: None,
+                kind,
+                index,
+            }));
     }
     // Masters in a fixed order, so the inverse reads the same every run.
     let mut masters: Vec<&String> = doc.master_spreads.keys().collect();
@@ -193,15 +316,27 @@ pub(super) fn apply_remove_layer(
         let Some(master) = doc.master_spreads.get_mut(&key) else {
             continue;
         };
-        rehome.extend(
-            clear_item_layer(&mut master.spread, layer_id)
-                .into_iter()
-                .map(|node| Operation::OnMaster {
-                    master_id: key.clone(),
-                    op: Box::new(back_on_layer(node)),
-                }),
-        );
+        let (named, unnamed) = clear_item_layer(&mut master.spread, layer_id);
+        rehome.extend(named.into_iter().map(|node| Operation::OnMaster {
+            master_id: key.clone(),
+            op: Box::new(back_on_layer(node)),
+        }));
+        restore
+            .unnamed
+            .extend(unnamed.into_iter().map(|(kind, index)| UnnamedItem {
+                spread: None,
+                master: Some(key.clone()),
+                kind,
+                index,
+            }));
     }
+    // Only a removal that left something no other op restores carries the
+    // payload; the common inverse stays the plain insert it was.
+    let restore = (restore.parent_id.is_some()
+        || !restore.children.is_empty()
+        || !restore.unnamed.is_empty())
+    .then(|| serde_json::to_string(&restore).ok())
+    .flatten();
     // Inverse: re-insert at the original index, then rename to
     // restore name + re-apply flags. We pack the restore into a
     // Batch so a single Cmd-Z reverses the whole removal.
@@ -232,6 +367,7 @@ pub(super) fn apply_remove_layer(
             position: idx,
             name: captured.name.clone().unwrap_or_default(),
             self_id: Some(captured.self_id.clone()),
+            restore,
         })
         .chain(restore_flags)
         .chain(rehome)

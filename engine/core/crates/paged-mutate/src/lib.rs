@@ -52,6 +52,7 @@ pub mod appearance_wire;
 pub mod apply;
 pub use paged_geom::bezier_conv;
 pub mod error;
+pub mod finite;
 pub mod group_frame;
 pub mod history;
 pub mod ids;
@@ -3020,6 +3021,7 @@ mod tests {
                 position: 1,
                 name: "New".to_string(),
                 self_id: None,
+                restore: None,
             })
             .expect("insert");
         let layers = &project.document().designmap.layers;
@@ -3050,6 +3052,146 @@ mod tests {
         assert!(layer.locked);
         assert!(!layer.printable);
         assert_eq!(layer.name.as_deref(), Some("Body"));
+    }
+
+    fn layer(self_id: &str, parent: Option<&str>) -> paged_model::Layer {
+        paged_model::Layer {
+            self_id: self_id.to_string(),
+            name: Some(self_id.to_string()),
+            visible: true,
+            locked: false,
+            printable: true,
+            parent_id: parent.map(str::to_string),
+        }
+    }
+
+    /// Removing a layer moves its child layers up to its own parent, so
+    /// none is left under a layer the document does not hold; undo puts
+    /// the layer back under its parent and the children back under it.
+    #[test]
+    fn remove_layer_reparents_its_children_and_undo_restores_them() {
+        let mut doc = document_with_one_layer("top");
+        doc.designmap.layers.push(layer("mid", Some("top")));
+        doc.designmap.layers.push(layer("leaf-a", Some("mid")));
+        doc.designmap.layers.push(layer("leaf-b", Some("mid")));
+        doc.designmap.layers.push(layer("other", None));
+        let before = serde_json::to_string(&doc.designmap.layers).unwrap();
+        let parents = |d: &Document| -> Vec<(String, Option<String>)> {
+            d.designmap
+                .layers
+                .iter()
+                .map(|l| (l.self_id.clone(), l.parent_id.clone()))
+                .collect()
+        };
+        let remove = Operation::RemoveLayer {
+            layer_id: "mid".to_string(),
+        };
+        let applied = crate::apply(&mut doc, &remove).expect("remove");
+        assert_eq!(
+            parents(&doc),
+            vec![
+                ("top".to_string(), None),
+                ("leaf-a".to_string(), Some("top".to_string())),
+                ("leaf-b".to_string(), Some("top".to_string())),
+                ("other".to_string(), None),
+            ],
+            "the children hang under the removed layer's parent"
+        );
+        let removed = serde_json::to_string(&doc.designmap.layers).unwrap();
+        let undone = crate::apply(&mut doc, &applied.inverse).expect("undo");
+        assert_eq!(
+            serde_json::to_string(&doc.designmap.layers).unwrap(),
+            before,
+            "undo restores the layer, its parent and its children"
+        );
+        // Redo by the inverse's inverse, and by the op again.
+        crate::apply(&mut doc, &undone.inverse).expect("redo");
+        assert_eq!(
+            serde_json::to_string(&doc.designmap.layers).unwrap(),
+            removed
+        );
+        crate::apply(&mut doc, &applied.inverse).expect("undo again");
+        assert_eq!(
+            serde_json::to_string(&doc.designmap.layers).unwrap(),
+            before
+        );
+
+        // A top-level layer with children: they become top-level.
+        let applied = crate::apply(
+            &mut doc,
+            &Operation::RemoveLayer {
+                layer_id: "top".to_string(),
+            },
+        )
+        .expect("remove top");
+        assert_eq!(parents(&doc)[0], ("mid".to_string(), None));
+        crate::apply(&mut doc, &applied.inverse).expect("undo");
+        assert_eq!(
+            serde_json::to_string(&doc.designmap.layers).unwrap(),
+            before
+        );
+    }
+
+    /// An item without a `Self` id loses its reference to a removed layer
+    /// like any other (no op can name it; the inverse finds it by its
+    /// place), on a spread and on a master.
+    #[test]
+    fn remove_layer_clears_and_restores_an_item_without_an_id() {
+        let mut doc = document_with_one_layer("ua");
+        let bounds = Bounds {
+            top: 0.0,
+            left: 0.0,
+            bottom: 10.0,
+            right: 10.0,
+        };
+        let mut named = crate::apply::new_rectangle("r1".to_string(), bounds, None);
+        named.item_layer = Some("ua".to_string());
+        let mut unnamed = crate::apply::new_rectangle("gone".to_string(), bounds, None);
+        unnamed.self_id = None;
+        unnamed.item_layer = Some("ua".to_string());
+        // One that is on no layer, before the unnamed one: indices count.
+        let mut free = crate::apply::new_rectangle("gone".to_string(), bounds, None);
+        free.self_id = None;
+        doc.spreads[0].spread.rectangles = vec![free, named, unnamed];
+        let before = serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap();
+
+        let applied = crate::apply(
+            &mut doc,
+            &Operation::RemoveLayer {
+                layer_id: "ua".to_string(),
+            },
+        )
+        .expect("remove");
+        assert!(
+            doc.spreads[0]
+                .spread
+                .rectangles
+                .iter()
+                .all(|r| r.item_layer.is_none()),
+            "no item names the removed layer, with an id or without"
+        );
+        crate::apply(&mut doc, &applied.inverse).expect("undo");
+        assert_eq!(
+            serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap(),
+            before,
+            "undo puts every item back on the layer"
+        );
+        // A removal with nothing special to restore keeps the plain insert.
+        let mut plain = document_with_one_layer("ua");
+        let applied = crate::apply(
+            &mut plain,
+            &Operation::RemoveLayer {
+                layer_id: "ua".to_string(),
+            },
+        )
+        .expect("remove");
+        let Operation::Batch { ops } = &applied.inverse else {
+            panic!("a batch inverse");
+        };
+        assert!(matches!(
+            &ops[0],
+            Operation::InsertLayer { restore: None, .. }
+        ));
     }
 
     /// C-35 — LOCK IS A POINTER GUARD, NOT A MUTATION GUARD.
@@ -4382,17 +4524,16 @@ mod tests {
         assert_eq!(ds.opacity_pct, 60.0);
         assert_eq!(ds.x_offset, 7.5); // preserved
 
-        // Undo the x_offset — restores prior value (the default
-        // 3.0 from when the shadow was materialised on the first
-        // write).
+        // Undo the x_offset: the write made the shadow, so its undo
+        // restores the frame it found, without one (it used to leave the
+        // materialised shadow behind, its offset reset to the default).
         crate::apply(project.document_mut(), &applied.inverse).expect("undo");
-        let ds = project.document().spreads[0].spread.text_frames[0]
-            .drop_shadow
-            .as_ref()
-            .expect("shadow stays after partial undo");
-        // The inverse stored prev=3.0 (the default at apply
-        // time). Restoring brings x_offset back to 3.0.
-        assert_eq!(ds.x_offset, 3.0);
+        assert!(
+            project.document().spreads[0].spread.text_frames[0]
+                .drop_shadow
+                .is_none(),
+            "the shadow the write materialised is gone"
+        );
     }
 
     /// SDK Phase 5 (v1 sweep) — drop-shadow toggle. true → default
@@ -7132,6 +7273,239 @@ mod tests {
         assert_eq!(before, after, "inverse did not restore the document");
     }
 
+    /// `assert_round_trips`, and the forward op applied again lands where
+    /// it did (redo), and its inverse restores again.
+    fn assert_undo_and_redo_exact(project: &mut Project, op: Operation) {
+        let before = format!("{:?}", project.document().spreads);
+        let applied = crate::apply(project.document_mut(), &op).expect("apply");
+        let after = format!("{:?}", project.document().spreads);
+        assert_ne!(before, after, "{op:?} changes the item");
+        crate::apply(project.document_mut(), &applied.inverse).expect("undo");
+        assert_eq!(
+            before,
+            format!("{:?}", project.document().spreads),
+            "undo of {op:?} did not restore the item (inverse {:?})",
+            applied.inverse
+        );
+        let again = crate::apply(project.document_mut(), &op).expect("redo");
+        assert_eq!(
+            after,
+            format!("{:?}", project.document().spreads),
+            "redo of {op:?}"
+        );
+        crate::apply(project.document_mut(), &again.inverse).expect("undo again");
+        assert_eq!(
+            before,
+            format!("{:?}", project.document().spreads),
+            "second undo of {op:?}"
+        );
+    }
+
+    /// Switching off an effect with custom parameters: undo brings the
+    /// parameters back, not the defaults.
+    #[test]
+    fn disabling_an_effect_with_custom_parameters_undoes_to_those_parameters() {
+        let mut p = Project::new(document_with_one_rectangle("r"));
+        let node = NodeId::Rectangle("r".to_string());
+        for (path, value) in [
+            (PropertyPath::FrameBevelEnabled, Value::Bool(true)),
+            (PropertyPath::FrameBevelDepth, Value::Length(Some(37.0))),
+            (PropertyPath::FrameBevelSize, Value::Length(Some(11.0))),
+            (PropertyPath::FrameFeatherEnabled, Value::Bool(true)),
+            (PropertyPath::FrameFeatherWidth, Value::Length(Some(6.5))),
+        ] {
+            p.apply(set_op(node.clone(), path, value)).expect("setup");
+        }
+        for path in [
+            PropertyPath::FrameBevelEnabled,
+            PropertyPath::FrameFeatherEnabled,
+        ] {
+            assert_undo_and_redo_exact(&mut p, set_op(node.clone(), path, Value::Bool(false)));
+        }
+        let fx = p.document().spreads[0].spread.rectangles[0]
+            .effects
+            .as_ref()
+            .expect("the effects are back");
+        assert_eq!(fx.bevel.as_ref().and_then(|b| b.depth_pct), Some(37.0));
+        assert_eq!(fx.bevel.as_ref().and_then(|b| b.size), Some(11.0));
+        assert_eq!(fx.feather.as_ref().and_then(|f| f.width), Some(6.5));
+        // The drop shadow's switch has the same shape.
+        p.apply(set_op(
+            node.clone(),
+            PropertyPath::FrameDropShadow,
+            Value::Bool(true),
+        ))
+        .expect("shadow on");
+        p.apply(set_op(
+            node.clone(),
+            PropertyPath::FrameDropShadowXOffset,
+            Value::Length(Some(9.0)),
+        ))
+        .expect("shadow offset");
+        assert_undo_and_redo_exact(
+            &mut p,
+            set_op(node, PropertyPath::FrameDropShadow, Value::Bool(false)),
+        );
+    }
+
+    /// A parameter written on an effect that is not there makes the
+    /// block (and the bag); undo removes what the write made.
+    #[test]
+    fn a_parameter_on_an_absent_effect_undoes_to_no_effect() {
+        let node = NodeId::Rectangle("r".to_string());
+        let writes = [
+            (PropertyPath::FrameSatinSize, Value::Length(Some(8.0))),
+            (PropertyPath::FrameBevelDepth, Value::Length(Some(40.0))),
+            (PropertyPath::FrameFeatherWidth, Value::Length(Some(3.0))),
+            (PropertyPath::FrameInnerGlowSize, Value::Length(Some(5.0))),
+            (
+                PropertyPath::FrameBevelStyle,
+                Value::Text("InnerBevel".to_string()),
+            ),
+        ];
+        // On an item with no effects bag.
+        for (path, value) in writes.clone() {
+            let mut p = Project::new(document_with_one_rectangle("r"));
+            assert!(p.document().spreads[0].spread.rectangles[0]
+                .effects
+                .is_none());
+            assert_undo_and_redo_exact(&mut p, set_op(node.clone(), path, value));
+            assert!(
+                p.document().spreads[0].spread.rectangles[0]
+                    .effects
+                    .is_none(),
+                "{path:?}: no bag is left behind"
+            );
+        }
+        // On an item that has another effect: the bag stays, the block goes.
+        for (path, value) in writes {
+            let mut p = Project::new(document_with_one_rectangle("r"));
+            p.apply(set_op(
+                node.clone(),
+                PropertyPath::FrameOuterGlowEnabled,
+                Value::Bool(true),
+            ))
+            .expect("setup");
+            assert_undo_and_redo_exact(&mut p, set_op(node.clone(), path, value));
+            let fx = p.document().spreads[0].spread.rectangles[0]
+                .effects
+                .as_ref()
+                .expect("the glow's bag stays");
+            assert!(fx.outer_glow.is_some());
+            assert!(fx.satin.is_none() && fx.bevel.is_none() && fx.feather.is_none());
+            assert!(fx.inner_glow.is_none());
+        }
+    }
+
+    /// A document that held an EMPTY effects bag gets the empty bag back,
+    /// not none, after an effect is switched on and undone.
+    #[test]
+    fn an_empty_effects_bag_survives_enable_and_undo() {
+        let node = NodeId::Rectangle("r".to_string());
+        for (path, value) in [
+            (PropertyPath::FrameFeatherEnabled, Value::Bool(true)),
+            (PropertyPath::FrameBevelEnabled, Value::Bool(true)),
+            (PropertyPath::FrameSatinSize, Value::Length(Some(8.0))),
+        ] {
+            let mut p = Project::new(document_with_one_rectangle("r"));
+            p.document_mut().spreads[0].spread.rectangles[0].effects = Some(Default::default());
+            assert_undo_and_redo_exact(&mut p, set_op(node.clone(), path, value));
+            assert!(
+                p.document().spreads[0].spread.rectangles[0]
+                    .effects
+                    .is_some(),
+                "{path:?}: the document's own empty bag stays"
+            );
+        }
+        // And an item with no bag gets none back.
+        let mut p = Project::new(document_with_one_rectangle("r"));
+        assert_undo_and_redo_exact(
+            &mut p,
+            set_op(node, PropertyPath::FrameFeatherEnabled, Value::Bool(true)),
+        );
+        assert!(p.document().spreads[0].spread.rectangles[0]
+            .effects
+            .is_none());
+    }
+
+    /// Text wrap has the effects' shape: a parameter written on an item
+    /// with no wrap makes one, and undo leaves none; clearing a wrap that
+    /// has fields undoes to those fields.
+    #[test]
+    fn text_wrap_parameters_undo_exactly() {
+        let node = NodeId::Rectangle("r".to_string());
+        for (path, value) in [
+            (
+                PropertyPath::FrameTextWrapOffsets,
+                Value::Bounds([1.0, 2.0, 3.0, 4.0]),
+            ),
+            (PropertyPath::TextWrapInvert, Value::Bool(true)),
+            (
+                PropertyPath::FrameTextWrapContourIncludeInside,
+                Value::Bool(true),
+            ),
+            (
+                PropertyPath::FrameTextWrapContourType,
+                Value::Text("BoundingBox".to_string()),
+            ),
+            (
+                PropertyPath::FrameTextWrapMode,
+                Value::Text("BoundingBoxTextWrap".to_string()),
+            ),
+        ] {
+            let mut p = Project::new(document_with_one_rectangle("r"));
+            assert!(p.document().spreads[0].spread.rectangles[0]
+                .text_wrap
+                .is_none());
+            assert_undo_and_redo_exact(&mut p, set_op(node.clone(), path, value));
+            assert!(
+                p.document().spreads[0].spread.rectangles[0]
+                    .text_wrap
+                    .is_none(),
+                "{path:?}: no wrap is left behind"
+            );
+        }
+        // A wrap with fields, cleared: undo writes them back.
+        let mut p = Project::new(document_with_one_rectangle("r"));
+        for (path, value) in [
+            (
+                PropertyPath::FrameTextWrapMode,
+                Value::Text("Contour".to_string()),
+            ),
+            (
+                PropertyPath::FrameTextWrapOffsets,
+                Value::Bounds([1.0, 2.0, 3.0, 4.0]),
+            ),
+            (PropertyPath::TextWrapInvert, Value::Bool(true)),
+            (
+                PropertyPath::FrameTextWrapContourIncludeInside,
+                Value::Bool(true),
+            ),
+        ] {
+            p.apply(set_op(node.clone(), path, value)).expect("setup");
+        }
+        assert_undo_and_redo_exact(
+            &mut p,
+            set_op(
+                node.clone(),
+                PropertyPath::FrameTextWrapMode,
+                Value::Text(String::new()),
+            ),
+        );
+        // A parameter on an existing wrap keeps its plain inverse.
+        let applied = p
+            .apply(set_op(
+                node.clone(),
+                PropertyPath::TextWrapInvert,
+                Value::Bool(false),
+            ))
+            .expect("invert off");
+        assert_eq!(
+            applied.inverse,
+            set_op(node, PropertyPath::TextWrapInvert, Value::Bool(true))
+        );
+    }
+
     #[test]
     fn w03_text_frame_column_prefs_round_trip() {
         let mut p = Project::new(document_with_one_textframe("TextFrame/u1"));
@@ -7258,14 +7632,11 @@ mod tests {
         // The wrap exclusion changes → structural rebuild.
         assert!(applied.invalidation.structural);
         crate::apply(p.document_mut(), &applied.inverse).unwrap();
-        // Materialised TextWrap stays (mode None, invert restored to
-        // false); the inverse carries Bool(false).
-        assert_eq!(
-            p.document().spreads[0].spread.rectangles[0]
-                .text_wrap
-                .and_then(|t| t.invert),
-            Some(false)
-        );
+        // The write made the wrap; its undo leaves none (it used to leave
+        // the materialised wrap behind, `invert` reset to false).
+        assert!(p.document().spreads[0].spread.rectangles[0]
+            .text_wrap
+            .is_none());
     }
 
     #[test]
@@ -7925,17 +8296,13 @@ mod tests {
             .unwrap();
         assert_eq!(is.opacity_pct, Some(40.0));
         assert_eq!(is.size, Some(12.0)); // preserved
-                                         // Undo the size write → restores the preset default (5.0) the
-                                         // block carried at materialisation, not absence.
+                                         // Undo the size write: it made the block, so its undo restores
+                                         // the frame it found, with no effects (it used to leave the block
+                                         // behind, its size reset to the preset's 5.0).
         crate::apply(p.document_mut(), &applied.inverse).unwrap();
-        let is = p.document().spreads[0].spread.text_frames[0]
+        assert!(p.document().spreads[0].spread.text_frames[0]
             .effects
-            .as_ref()
-            .unwrap()
-            .inner_shadow
-            .as_ref()
-            .expect("block survives partial undo");
-        assert_eq!(is.size, Some(5.0));
+            .is_none());
     }
 
     #[test]

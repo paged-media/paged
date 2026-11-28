@@ -150,6 +150,86 @@ pub(super) fn apply_effect_stack(
     Ok(applied(node, path, value, path, inverse))
 }
 
+/// Which effect blocks an item's object target holds: the drop shadow, the
+/// effects bag, and each block in it. Two states with the same presence
+/// differ only in parameter values, which a per-field inverse restores; a
+/// write that changes the presence (switches an effect on or off, or
+/// materialises a block or the bag by writing one parameter) is not undone
+/// by its per-field inverse and takes a snapshot one.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(super) struct EffectPresence {
+    drop_shadow: bool,
+    bag: Option<[bool; 8]>,
+}
+
+fn presence_of(state: &TargetEffectState) -> EffectPresence {
+    EffectPresence {
+        drop_shadow: state.drop_shadow.is_some(),
+        bag: state.effects.as_ref().map(|b| {
+            [
+                b.inner_shadow.is_some(),
+                b.outer_glow.is_some(),
+                b.inner_glow.is_some(),
+                b.bevel.is_some(),
+                b.satin.is_some(),
+                b.feather.is_some(),
+                b.directional_feather.is_some(),
+                b.gradient_feather.is_some(),
+            ]
+        }),
+    }
+}
+
+impl EffectPresence {
+    /// Whether the item held an effects bag with nothing in it.
+    pub(super) fn bag_is_empty(self) -> bool {
+        self.bag == Some([false; 8])
+    }
+
+    /// Whether every block `self` holds, `after` holds too (the write
+    /// only added).
+    pub(super) fn only_grew_into(self, after: EffectPresence) -> bool {
+        let before = self.bag.unwrap_or([false; 8]);
+        let now = after.bag.unwrap_or([false; 8]);
+        (!self.drop_shadow || after.drop_shadow)
+            && before.iter().zip(now).all(|(b, n)| !*b || n)
+            && (self.bag.is_none() || after.bag.is_some())
+    }
+}
+
+/// Whether `path` is an object-level per-field effect path.
+pub(super) fn is_object_effect_field(path: PropertyPath) -> bool {
+    object_effect_field(path).is_some()
+}
+
+/// Whether `path` writes an effect as a whole: its on/off switch, or the
+/// gradient feather's struct. Such a write that turns the effect ON is
+/// undone by turning it off; every other effect path writes one field.
+pub(super) fn is_effect_switch(path: PropertyPath) -> bool {
+    path == PropertyPath::FrameGradientFeather
+        || object_effect_field(path).is_some_and(|(_, switch)| switch)
+}
+
+/// The presence of `node`'s object-target effect blocks, and the snapshot
+/// value that restores its effect state exactly (the inverse a stack write
+/// carries). `None` for an item that is not effect-bearing.
+pub(super) fn object_snapshot(
+    doc: &mut Document,
+    node: &NodeId,
+) -> Option<(EffectPresence, Value)> {
+    let item = find_bearing_mut(doc, node)?;
+    Some((
+        presence_of(&item.effect_state(EffectTarget::Object)),
+        snapshot_value(item, EffectTarget::Object),
+    ))
+}
+
+/// See [`object_snapshot`]: the presence alone.
+pub(super) fn object_presence(doc: &mut Document, node: &NodeId) -> Option<EffectPresence> {
+    let item = find_bearing_mut(doc, node)?;
+    Some(presence_of(&item.effect_state(EffectTarget::Object)))
+}
+
 /// The InDesign effect an object-level per-field path edits, and whether
 /// it is that effect's on/off switch.
 fn object_effect_field(path: PropertyPath) -> Option<(IndesignEffect, bool)> {

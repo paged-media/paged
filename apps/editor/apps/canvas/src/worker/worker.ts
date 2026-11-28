@@ -78,7 +78,11 @@ import { WorkerRenderer, type RendererWasm } from "./render";
 // `default(wasmUrl)` below.
 import canvasWasmUrl from "@paged-media/canvas-wasm/paged_canvas_wasm_bg.wasm?url";
 import { drainWorkerJournal, workerJournal } from "./journal";
-import { velloPngReply } from "./bytes-reply";
+import {
+  DETACHED_REPLY_KINDS,
+  answerDetached,
+  velloPngReply,
+} from "./bytes-reply";
 import { ENGINE_TRAPPED, isEngineTrap } from "./trap";
 
 interface CanvasWorkerInstance {
@@ -204,6 +208,11 @@ interface CanvasWorkerInstance {
     bytes: Uint8Array,
   ): string;
   readPagedPartDirect?(path: string): Uint8Array | undefined;
+  // The detached door: an export's reply with its bytes left behind for
+  // `takeDetachedBytes` (worker/bytes-reply.ts). Optional, like the v66
+  // doors: without them the export answers through `handleMessage`.
+  handleMessageDetached?(input: string): string;
+  takeDetachedBytes?(): Uint8Array | undefined;
   placedAssetBytesDirect?(
     elementId: string,
   ):
@@ -1212,6 +1221,19 @@ async function dispatch(data: IncomingMessage): Promise<void> {
   // pointer sample short of where the pointer let go. Apply it first.
   if (data.kind === "channel" && data.msg.kind === "commitGesture") {
     drainGestureSab();
+  }
+  // An export's file crosses as bytes on a moved buffer, in the reply's
+  // own byte field: never as a `number[]` inside JSON text.
+  if (data.kind === "channel" && DETACHED_REPLY_KINDS.has(data.msg.kind)) {
+    const out = answerDetached(worker, JSON.stringify(data.msg));
+    if (out) {
+      (self as unknown as DedicatedWorkerGlobalScope).postMessage(
+        out.reply,
+        out.transfer,
+      );
+      applyReplyEffects(out.reply as WorkerToMain);
+    }
+    return;
   }
   const replyJson = worker.handleMessage(JSON.stringify(data.msg));
   if (replyJson) {

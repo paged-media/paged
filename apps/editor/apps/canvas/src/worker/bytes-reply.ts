@@ -58,3 +58,67 @@ export function velloPngReply(
     transfer: pngBytes ? [pngBytes.buffer] : [],
   };
 }
+
+/** The requests whose reply carries a file the worker hands over as bytes:
+ *  the exports. (A snapshot's `pngBytes` stays a `number[]`: its callers
+ *  read the reply's own shape.) */
+export const DETACHED_REPLY_KINDS: ReadonlySet<string> = new Set([
+  "exportPdfFinish",
+  "exportIdml",
+  "exportPaged",
+  "exportSwatchLibrary",
+]);
+
+/** The part of the engine the detached door needs. The two detached
+ *  methods are optional: a wasm without them answers through
+ *  `handleMessage`, bytes inline. */
+export interface DetachedDoor {
+  handleMessage(messageJson: string): string;
+  /** `handleMessage`, but an export's bytes stay behind: the reply's byte
+   *  field is empty and `detached` names it and its length. */
+  handleMessageDetached?(messageJson: string): string;
+  /** The bytes of the last detached reply, once. */
+  takeDetachedBytes?(): Uint8Array | undefined;
+}
+
+/** A reply envelope as parsed JSON, with the door's `detached` note. */
+interface DetachedEnvelope {
+  kind: string;
+  payload?: Record<string, unknown>;
+  detached?: { field: string; len: number };
+}
+
+/**
+ * Answer `messageJson` (one of `DETACHED_REPLY_KINDS`) with the export's
+ * bytes as a `Uint8Array` in the reply's own byte field (`pdfBytes`,
+ * `idmlBytes`, `bytes`, `aseBytes`) and its buffer in the transfer list:
+ * the file never becomes JSON text, where a `number[]` costs several times
+ * its size and a large PDF passes the string limit. `reply` is the same
+ * envelope `handleMessage` answers otherwise; `null` when the engine
+ * answered nothing. Throws when the door names bytes it does not hand out
+ * (the reply would be a file with nothing in it).
+ */
+export function answerDetached(
+  door: DetachedDoor,
+  messageJson: string,
+): { reply: unknown; transfer: Transferable[] } | null {
+  if (!door.handleMessageDetached || !door.takeDetachedBytes) {
+    const replyJson = door.handleMessage(messageJson);
+    return replyJson ? { reply: JSON.parse(replyJson), transfer: [] } : null;
+  }
+  const replyJson = door.handleMessageDetached(messageJson);
+  if (!replyJson) return null;
+  const reply = JSON.parse(replyJson) as DetachedEnvelope;
+  const note = reply.detached;
+  if (!note) return { reply, transfer: [] };
+  delete reply.detached;
+  const taken = door.takeDetachedBytes();
+  if (!taken || taken.byteLength !== note.len || !reply.payload) {
+    throw new Error(
+      `detached reply ${reply.kind}: ${note.len} bytes of ${note.field} named, ${taken?.byteLength ?? "none"} handed out`,
+    );
+  }
+  const bytes = ownedBytes(taken);
+  reply.payload[note.field] = bytes;
+  return { reply, transfer: [bytes.buffer] };
+}

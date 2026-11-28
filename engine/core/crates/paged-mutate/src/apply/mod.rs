@@ -109,14 +109,16 @@ pub fn apply(doc: &mut Document, op: &Operation) -> Result<AppliedOperation, Ope
 /// The dispatch itself, without the index-refresh post-condition. In-crate
 /// recursion goes through here so one logical mutation rebuilds once; see
 /// [`apply`].
-/// [`apply`] after [`permit::check`]: refuses an operation the session's
-/// role and the document's template policy do not permit, before anything
+/// [`apply`] after [`crate::finite::check`] and [`permit::check`]: refuses
+/// an operation that carries a non-finite number, or one the session's role
+/// and the document's template policy do not permit, before anything
 /// applies. Undo, redo and rollback use [`apply`]: they are exempt.
 pub fn apply_checked(
     doc: &mut Document,
     op: &Operation,
     session: &paged_template::SessionPolicy,
 ) -> Result<AppliedOperation, OperationError> {
+    crate::finite::check(op)?;
     permit::check(doc, op, session)?;
     apply(doc, op)
 }
@@ -235,7 +237,8 @@ pub(crate) fn apply_inner(
             position,
             name,
             self_id,
-        } => apply_insert_layer(doc, *position, name, self_id.as_deref()),
+            restore,
+        } => apply_insert_layer(doc, *position, name, self_id.as_deref(), restore.as_deref()),
         Operation::RemoveLayer { layer_id } => apply_remove_layer(doc, layer_id),
         Operation::CreateSwatch { spec } => apply_create_swatch(doc, spec),
         Operation::EditSwatch { swatch_id, spec } => apply_edit_swatch(doc, swatch_id, spec),

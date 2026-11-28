@@ -5379,17 +5379,26 @@ pub enum Operation {
     /// verbatim so the RemoveLayer inverse can restore an exact id
     /// (including the layer's original `visible/locked/printable`
     /// flags via a Batch).
+    ///
+    /// `restore` is the apply layer's own: the inverse of a `RemoveLayer`
+    /// carries there (JSON) what no other op can put back — the layer's
+    /// parent, the child layers that were re-parented, and the items
+    /// without a `Self` id that sat on it. Callers leave it `None`.
     InsertLayer {
         position: usize,
         name: String,
         #[serde(default)]
         self_id: Option<String>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        restore: Option<String>,
     },
     /// Track M — remove a layer. Its items stay, with their `ItemLayer`
     /// cleared (no item is left naming a layer the document does not
-    /// hold). The apply layer captures the removed layer's full state
-    /// for the inverse, so undo restores name + flags + position
-    /// bytewise and puts each item back on the layer.
+    /// hold), and its child layers move up to its own parent (none is
+    /// left under a layer that is gone). The apply layer captures the
+    /// removed layer's full state for the inverse, so undo restores its
+    /// name, flags, position and parent bytewise, puts each item back on
+    /// the layer and each child layer back under it.
     RemoveLayer {
         layer_id: String,
     },

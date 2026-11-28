@@ -423,6 +423,14 @@ interface RegistryFace {
   owner: string | null;
 }
 
+/** A reply's byte field as a `Uint8Array`. The wire types it `number[]`
+ *  (what `handleMessage` answers); the canvas worker hands an export's
+ *  file over as a `Uint8Array` on a transferred buffer instead, which is
+ *  returned as it is (no copy). */
+function replyBytes(field: ArrayLike<number>): Uint8Array {
+  return field instanceof Uint8Array ? field : Uint8Array.from(field);
+}
+
 function sameBytes(a: Uint8Array, b: Uint8Array): boolean {
   if (a === b) return true;
   if (a.byteLength !== b.byteLength) return false;
@@ -1998,7 +2006,7 @@ export class CanvasClient {
       payload: { groupId: groupId ?? null },
     });
     if (reply.kind === "swatchLibraryExported") {
-      return new Uint8Array(reply.payload.aseBytes);
+      return replyBytes(reply.payload.aseBytes);
     }
     throw new Error(`unexpected reply: ${reply.kind}`);
   }
@@ -2027,7 +2035,7 @@ export class CanvasClient {
     });
     if (reply.kind === "idmlExported") {
       return {
-        bytes: new Uint8Array(reply.payload.idmlBytes),
+        bytes: replyBytes(reply.payload.idmlBytes),
         lost: reply.payload.lost ?? [],
         links: reply.payload.links ?? [],
       };
@@ -2118,7 +2126,7 @@ export class CanvasClient {
   async exportPaged(): Promise<Uint8Array> {
     const reply = await this.send({ kind: "exportPaged", payload: {} });
     if (reply.kind === "pagedExported") {
-      return new Uint8Array(reply.payload.bytes);
+      return replyBytes(reply.payload.bytes);
     }
     if (reply.kind === "pagedPartFailed") {
       throw new Error(reply.payload.error);
@@ -2183,7 +2191,7 @@ export class CanvasClient {
     });
     if (reply.kind === "pdfExported") {
       return {
-        bytes: new Uint8Array(reply.payload.pdfBytes),
+        bytes: replyBytes(reply.payload.pdfBytes),
         diagnostics: reply.payload.diagnostics,
         findings: reply.payload.findings ?? [],
       };

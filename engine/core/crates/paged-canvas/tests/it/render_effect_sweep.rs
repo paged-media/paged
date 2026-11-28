@@ -1603,6 +1603,83 @@ fn property_cases() -> Vec<Case> {
     // here is minted the way the pen mints it (`insertPath`), so what is
     // measured is the thing a user draws.
     // ---------------------------------------------------------------
+    // ---------------------------------------------------------------
+    // The undo sweep's effect shapes. Each of these applied and painted
+    // all along; what failed was the way back. A per-field write answers
+    // with the field's previous value, which does not undo a change of
+    // what EXISTS: an effect switched off lost its parameters (undo
+    // switched it on with the defaults), a parameter written on an absent
+    // effect made a block undo left behind, and a document's own empty
+    // effects bag came back as none. Text wrap has the same shape with
+    // one slot. Each runs on a rectangle minted here, so the state it
+    // starts from is known.
+    // ---------------------------------------------------------------
+    c.push(paints(
+        "SetProperty frameBevelEnabled off (custom parameters)",
+        "geometry",
+        |m| {
+            let id = ElementId::Rectangle(add_rect(m, (120.0, 120.0, 280.0, 280.0)));
+            for (path, value) in [
+                (PropertyPath::FrameBevelEnabled, Value::Bool(true)),
+                (PropertyPath::FrameBevelDepth, Value::Length(Some(37.0))),
+                (PropertyPath::FrameBevelSize, Value::Length(Some(11.0))),
+            ] {
+                m.apply_mutation(&Mutation::SetElementProperty {
+                    element_id: id.clone(),
+                    path,
+                    value,
+                })
+                .expect("a bevel with its own parameters");
+            }
+            Mutation::SetElementProperty {
+                element_id: id,
+                path: PropertyPath::FrameBevelEnabled,
+                value: Value::Bool(false),
+            }
+        },
+    ));
+    c.push(paints(
+        "SetProperty frameFeatherWidth (absent effect)",
+        "geometry",
+        |m| Mutation::SetElementProperty {
+            element_id: ElementId::Rectangle(add_rect(m, (120.0, 120.0, 280.0, 280.0))),
+            path: PropertyPath::FrameFeatherWidth,
+            value: Value::Length(Some(24.0)),
+        },
+    ));
+    c.push(paints(
+        "SetProperty frameFeatherEnabled (empty effects bag)",
+        "geometry",
+        |m| {
+            let id = add_rect(m, (120.0, 120.0, 280.0, 280.0));
+            // The document's own empty bag: what an import of an item
+            // with an empty transparency setting holds.
+            let rect = m
+                .scene_mut()
+                .spreads
+                .iter_mut()
+                .flat_map(|s| s.spread.rectangles.iter_mut())
+                .find(|r| r.self_id.as_deref() == Some(id.as_str()))
+                .expect("the rectangle just minted");
+            rect.effects = Some(Default::default());
+            Mutation::SetElementProperty {
+                element_id: ElementId::Rectangle(id),
+                path: PropertyPath::FrameFeatherEnabled,
+                value: Value::Bool(true),
+            }
+        },
+    ));
+    c.push(inert(
+        "SetProperty textWrapInvert (no wrap)",
+        "geometry",
+        "the write makes a wrap whose mode is None, which excludes nothing; \
+         the case is here for the undo sweep (the wrap must not be left behind)",
+        |m| Mutation::SetElementProperty {
+            element_id: ElementId::Rectangle(add_rect(m, (120.0, 120.0, 280.0, 280.0))),
+            path: PropertyPath::TextWrapInvert,
+            value: Value::Bool(true),
+        },
+    ));
     c.push(paints(
         "SetProperty frameInnerShadowEnabled (Polygon)",
         "geometry",

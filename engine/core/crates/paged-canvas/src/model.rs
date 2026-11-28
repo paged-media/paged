@@ -316,6 +316,11 @@ pub struct MutationOutcome {
     /// a `Batch`. A page the same batch deleted again is not listed.
     /// Threaded onto `MutationApplied::created_pages`.
     pub created_pages: Vec<PageId>,
+    /// The page items whose own properties this mutation wrote, when the
+    /// engine can name them all ([`changed_element_ids`]); `None` when it
+    /// cannot (the caller then treats every item as possibly changed).
+    /// Threaded onto `MutationApplied::changed_ids`.
+    pub changed_ids: Option<Vec<crate::element_selection::ElementId>>,
 }
 
 /// S-13 — result of [`CanvasModel::measure_text`]. All fields in
@@ -495,6 +500,47 @@ fn created_page_ids(
         ) => out.push(PageId(page.clone())),
         _ => {}
     }
+}
+
+/// The page items whose own properties `op` wrote, when they can all be
+/// named: a property write on a leaf page item or its placed image, and a
+/// batch of those. `None` for everything else — an op that creates,
+/// removes, restacks or regroups, a write on a group (it reaches its
+/// members), a style, layer or document edit (it reaches every item that
+/// reads it): a caller must then assume any item changed. Never a guess:
+/// an op not listed here is `None`.
+fn changed_element_ids(
+    op: &paged_mutate::Operation,
+) -> Option<Vec<crate::element_selection::ElementId>> {
+    fn collect(
+        op: &paged_mutate::Operation,
+        out: &mut Vec<crate::element_selection::ElementId>,
+    ) -> Option<()> {
+        use paged_mutate::{NodeId, Operation};
+        let node = match op {
+            Operation::Batch { ops } => {
+                return ops.iter().try_for_each(|child| collect(child, out));
+            }
+            Operation::SetProperty { node, .. } => node,
+            Operation::ReplaceImageBytes { frame, .. } | Operation::RelinkImage { frame, .. } => {
+                frame
+            }
+            _ => return None,
+        };
+        if matches!(node, NodeId::Group(_)) {
+            return None;
+        }
+        let id = page_item_element_id(node)?;
+        if !out.contains(&id) {
+            out.push(id);
+        }
+        Some(())
+    }
+    let mut out = Vec::new();
+    collect(op, &mut out)?;
+    // An empty batch wrote nothing; it names no item rather than "none
+    // changed", which a caller could not tell from a real edit's answer.
+    (!out.is_empty()).then_some(out)
 }
 
 /// `NodeId` → wire `ElementId`, for the page-item kinds.
@@ -957,6 +1003,9 @@ fn frame_mutation_error(e: paged_mutate::OperationError) -> crate::channel::Work
         E::Locked { node, action } => crate::channel::WorkerError::Locked {
             node: node_address(node),
             action: action.clone(),
+        },
+        E::NonFinite { field } => crate::channel::WorkerError::NonFinite {
+            field: field.clone(),
         },
         _ => crate::channel::WorkerError::NotImplemented {
             what: format!("frame mutation failed: {e}"),
@@ -3475,6 +3524,10 @@ impl CanvasModel {
         mutation: &Mutation,
     ) -> Result<MutationOutcome, crate::channel::WorkerError> {
         self.refuse_during_gesture()?;
+        // The one door every wire mutation takes: a NaN or an infinity in
+        // any numeric field is refused here, whole, whether the mutation
+        // lowers to an `Operation` or is applied by the canvas itself.
+        paged_mutate::finite::check(mutation).map_err(frame_mutation_error)?;
         let outcome = self.apply_mutation_unlabeled(mutation)?;
         // The outermost call names the step last, so a `Set` reads as the
         // property it wrote and a batch as its children, not as the op one
@@ -3569,6 +3622,7 @@ impl CanvasModel {
                 },
                 virtual_set::Resolved::Operation(op) => {
                     let outcome = self.apply_operation(op)?;
+                    let changed_ids = changed_element_ids(&outcome.applied.op);
                     Ok(MutationOutcome {
                         applied_seq: outcome.applied_seq,
                         page_ids: outcome.page_ids,
@@ -3584,6 +3638,7 @@ impl CanvasModel {
                         reflow: None,
                         minted: Vec::new(),
                         created_pages: Vec::new(),
+                        changed_ids,
                     })
                 }
             };
@@ -3618,6 +3673,7 @@ impl CanvasModel {
                 reflow: None,
                 minted: Vec::new(),
                 created_pages: Vec::new(),
+                changed_ids: None,
             });
         }
         // Concept 2 — colour-management settings: whole-state app
@@ -3682,6 +3738,7 @@ impl CanvasModel {
                 reflow: None,
                 minted: Vec::new(),
                 created_pages: Vec::new(),
+                changed_ids: None,
             });
         }
         // Concept 2 — soft-proof toggle/setup: swap the display
@@ -3737,6 +3794,7 @@ impl CanvasModel {
                 reflow: None,
                 minted: Vec::new(),
                 created_pages: Vec::new(),
+                changed_ids: None,
             });
         }
         // Concept 2 (Ink Manager) — output-time ink settings.
@@ -3781,6 +3839,7 @@ impl CanvasModel {
                 reflow: None,
                 minted: Vec::new(),
                 created_pages: Vec::new(),
+                changed_ids: None,
             });
         }
         if let Mutation::SetUseStandardLabForSpots { enabled } = mutation {
@@ -3814,6 +3873,7 @@ impl CanvasModel {
                 reflow: None,
                 minted: Vec::new(),
                 created_pages: Vec::new(),
+                changed_ids: None,
             });
         }
         // Phase B — route frame-shape mutations through the canonical
@@ -4000,6 +4060,7 @@ impl CanvasModel {
                 reflow,
                 minted,
                 created_pages,
+                changed_ids: changed_element_ids(&outcome.applied.op),
             });
         }
         // A Batch that reaches HERE could not translate as a whole: at
@@ -4149,6 +4210,7 @@ impl CanvasModel {
             reflow: None,
             minted: Vec::new(),
             created_pages: Vec::new(),
+            changed_ids: None,
         })
     }
 
@@ -4418,6 +4480,9 @@ impl CanvasModel {
             reflow: None,
             minted,
             created_pages,
+            // Its children took different lanes (a text edit, an app-state
+            // write): the items they wrote are not collected.
+            changed_ids: None,
         })
     }
 
@@ -5431,6 +5496,7 @@ impl CanvasModel {
                 position: *position as usize,
                 name: name.clone(),
                 self_id: None,
+                restore: None,
             }),
             Mutation::LayerRemove { layer_id } => Some(Operation::RemoveLayer {
                 layer_id: layer_id.clone(),
@@ -7194,6 +7260,61 @@ impl CanvasModel {
         }
     }
 
+    /// The pages a property write that [`Self::paints_a_plain_page_item`]
+    /// can change: the pages of the spreads its items sit on. Such an item is
+    /// emitted by its own spread's pages only (it is on no master, in no
+    /// story and in no container), and no story, wrap or other item reads
+    /// its paint, so no other page's display list can differ. `None` — the
+    /// caller then names every page — when an item is not found, or a page
+    /// of one of those spreads has no id to name it by.
+    fn paint_pages(&self, op: &paged_mutate::Operation) -> Option<Vec<PageId>> {
+        fn nodes<'a>(
+            op: &'a paged_mutate::Operation,
+            out: &mut Vec<&'a paged_mutate::NodeId>,
+            complete: &mut bool,
+        ) {
+            use paged_mutate::Operation;
+            match op {
+                Operation::SetProperty { node, .. } => out.push(node),
+                Operation::Batch { ops } => ops.iter().for_each(|op| nodes(op, out, complete)),
+                // A replaced or relinked image is not narrowed: its bytes
+                // may be another frame's too.
+                _ => *complete = false,
+            }
+        }
+        use paged_mutate::NodeId;
+        let mut items = Vec::new();
+        let mut complete = true;
+        nodes(op, &mut items, &mut complete);
+        if !complete {
+            return None;
+        }
+        let mut pages: Vec<PageId> = Vec::new();
+        for node in items {
+            let id = match node {
+                NodeId::Rectangle(id)
+                | NodeId::Oval(id)
+                | NodeId::Polygon(id)
+                | NodeId::GraphicLine(id) => id.as_str(),
+                _ => return None,
+            };
+            let is = |self_id: &Option<String>| self_id.as_deref() == Some(id);
+            let spread = self.scene.spreads.iter().map(|p| &p.spread).find(|s| {
+                s.rectangles.iter().any(|f| is(&f.self_id))
+                    || s.ovals.iter().any(|f| is(&f.self_id))
+                    || s.polygons.iter().any(|f| is(&f.self_id))
+                    || s.graphic_lines.iter().any(|f| is(&f.self_id))
+            })?;
+            for page in &spread.pages {
+                let page = PageId(page.self_id.clone()?);
+                if !pages.contains(&page) {
+                    pages.push(page);
+                }
+            }
+        }
+        (!pages.is_empty()).then_some(pages)
+    }
+
     /// See [`Self::paints_a_plain_page_item`].
     fn is_plain_page_item(&self, node: &paged_mutate::NodeId) -> bool {
         use paged_model::FrameRef;
@@ -7278,6 +7399,12 @@ impl CanvasModel {
         // Engine ADR 1000 — every user edit that becomes an `Operation`
         // reaches here and is checked against the session's policy; undo and
         // redo apply their inverses elsewhere, unchecked.
+        // The pages a paint write on plain page items can change, read
+        // before the op runs (see `paint_pages`).
+        let paint_pages = match invalidation {
+            Invalidation::PageItemPaint => self.paint_pages(&op),
+            _ => None,
+        };
         let placed_before =
             (!stories.is_empty()).then(|| crate::unheld_stories::placed(&self.scene));
         let applied = paged_mutate::apply_checked(&mut self.scene, &op, &self.session_policy)
@@ -7311,7 +7438,24 @@ impl CanvasModel {
             }
         })?;
         let applied_seq = self.bump_applied_seq();
-        let page_ids: Vec<PageId> = self.built.pages.iter().map(|p| p.id.clone()).collect();
+        // Every page, unless the write only repainted plain page items
+        // whose spreads' pages are all known: then those pages. A narrowed
+        // set that names no built page is not trusted.
+        let narrowed: Vec<PageId> = paint_pages
+            .map(|on| {
+                self.built
+                    .pages
+                    .iter()
+                    .filter(|p| on.contains(&p.id))
+                    .map(|p| p.id.clone())
+                    .collect()
+            })
+            .unwrap_or_default();
+        let page_ids: Vec<PageId> = if narrowed.is_empty() {
+            self.built.pages.iter().map(|p| p.id.clone()).collect()
+        } else {
+            narrowed
+        };
         // W1.24 (B19) — capped push (oldest-evicted).
         self.push_applied(AppliedRecord {
             applied_seq,
