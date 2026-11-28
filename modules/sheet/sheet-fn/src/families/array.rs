@@ -220,7 +220,8 @@ pub fn transpose(args: &[Arg], _ctx: &EvalCtx) -> FnResult {
 /// `Equal` here, exactly as the operator layer does in `sheet-calc::eval`.
 fn values_equal(a: &CellValue, b: &CellValue) -> bool {
     if let (CellValue::Text(x), CellValue::Text(y)) = (a, b) {
-        return sheet_core::casefold::eq(x, y);
+        // The operators' fold: UNIQUE of `ß`, `ss`, `SS` is one row.
+        return sheet_core::casefold::full::eq(x, y);
     }
     coerce::compare(a, b) == std::cmp::Ordering::Equal
 }

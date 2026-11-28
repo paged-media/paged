@@ -79,6 +79,7 @@ pub mod adhoc;
 pub mod argview;
 pub mod cf;
 pub mod dirty;
+mod dynref;
 pub mod eval;
 pub mod external;
 pub mod graph;
@@ -705,6 +706,9 @@ impl Engine {
         // dependents, which the next iteration drains. Capped so a pathological
         // spill chain cannot loop forever.
         const MAX_PASSES: u32 = 64;
+        // `(area, reader)`: the areas read through `INDIRECT`/`OFFSET` in the
+        // pass before, while a cell in them still waited (`dynref`).
+        let mut late: Vec<(graph::RangeKey, CellRef)> = Vec::new();
         for pass_n in 0..MAX_PASSES {
             let cut = self.dirty.drain_set();
             if cut.is_empty() {
@@ -713,7 +717,14 @@ impl Engine {
             self.pass = self.pass.wrapping_add(1);
             perf_count!(recalc_passes, 1);
 
-            let to = topo::order(&cut, &self.graph);
+            // What the pass before this one read through `INDIRECT` or
+            // `OFFSET` before it was recalculated orders this pass.
+            let to = topo::order_with(&cut, &self.graph, &late);
+            let from_late_reads = !late.is_empty();
+            let order = std::rc::Rc::new(to.order);
+            let cycle = std::rc::Rc::new(to.cycle);
+            let after = std::rc::Rc::new(to.after);
+            let watch = dynref::begin(order.clone(), cycle.clone(), after.clone());
 
             // Evaluate the orderable cells in dependency order; each write is
             // immediately visible to later cells (topo guarantees freshness).
@@ -721,40 +732,58 @@ impl Engine {
             // array literal) takes the spill path: clear its prior region,
             // evaluate rich, materialize the 2-D block (or `#SPILL!` on
             // collision). Every other cell stays on the scalar path.
-            for cref in &to.order {
+            for (i, cref) in order.iter().enumerate() {
+                dynref::enter(dynref::Phase::Order, i, *cref);
                 self.evaluate_in_order(*cref, &mut changed);
             }
+            dynref::leave();
 
             // Cycle members. Two policies (registry `sheet.calc.iterative.*`,
             // D-7): with iteration OFF (default) store #REF! (the wire encoding
             // of the Circular diagnostic) and report on `circular`; with
             // iteration ON, drive the convergence loop to a fixed point and
             // report only the non-converged remainder. The first pass's cycle
-            // set is the authoritative one (later passes only chase spill reflow).
+            // set is the authoritative one (later passes only chase spill
+            // reflow), and so is a cycle that closes through a reference
+            // built at calculation time, which only a later pass can see.
             if self.model.calc.iterative {
-                let (nc_changed, nc) = self.iterate_cycle(&to.cycle);
+                let (nc_changed, nc) = self.iterate_cycle(&cycle);
                 changed.extend(nc_changed);
                 if pass_n == 0 {
                     non_converged = nc;
+                } else if from_late_reads {
+                    non_converged.extend(nc);
                 }
             } else {
                 // Excel with iteration off: a cycle member is not calculated
                 // — it keeps its last value, and one never calculated shows 0
                 // (sheet ADR 514). The cycle is reported on `circular`.
-                for cref in &to.cycle {
+                for cref in cycle.iter() {
                     if self.stored_value(*cref) == CellValue::Empty
                         && self.commit_value(*cref, CellValue::Number(0.0))
                     {
                         changed.push(*cref);
                     }
                 }
-                if pass_n == 0 {
-                    circular = to.cycle;
+                if pass_n == 0 || from_late_reads {
+                    circular.extend(cycle.iter().copied());
                 }
             }
             // Cells downstream of a cycle read its settled values.
-            for cref in &to.after {
+            for (i, cref) in after.iter().enumerate() {
+                dynref::enter(dynref::Phase::After, i, *cref);
                 self.evaluate_in_order(*cref, &mut changed);
+            }
+
+            // A reader that resolved its reference to a cell this pass had
+            // not reached yet read the value from before the recalculation:
+            // it and its readers go into the next pass, ordered after what it
+            // read.
+            late = dynref::take_late();
+            drop(watch);
+            for (_, reader) in &late {
+                self.dirty.mark(*reader);
+                self.dirty.propagate_from(*reader, &self.graph);
             }
         }
 
@@ -764,6 +793,10 @@ impl Engine {
         // passes — clear then refill, or anchor then reflow).
         changed.sort();
         changed.dedup();
+        circular.sort();
+        circular.dedup();
+        non_converged.sort();
+        non_converged.dedup();
         RecalcResult {
             changed,
             circular,
@@ -1838,7 +1871,9 @@ mod tests {
             // not `SS`.
             ("=\"Ä\"=\"ä\"", CellValue::Bool(true)),
             ("=\"ÄRGER\"=\"ärger\"", CellValue::Bool(true)),
-            ("=\"straße\"=\"STRASSE\"", CellValue::Bool(false)),
+            // The operators fold `ß` to `ss` (Excel-measured, sheet ADR 533);
+            // MATCH below does not.
+            ("=\"straße\"=\"STRASSE\"", CellValue::Bool(true)),
             ("=\"straße\"=\"STRAßE\"", CellValue::Bool(true)),
             ("=\"Ä\"<>\"ä\"", CellValue::Bool(false)),
             ("=\"ä\"<\"Ö\"", CellValue::Bool(true)),
@@ -1853,7 +1888,7 @@ mod tests {
             ("=VLOOKUP(\"ÖL\",B1:C4,1,FALSE)", CellValue::from("Öl")),
             ("=COUNTIF(B1:B4,\"ÄPFEL\")", CellValue::Number(1.0)),
             ("=COUNTIF(B1:B4,\"ä*\")", CellValue::Number(1.0)),
-            ("=COUNTIF(B1:B4,\"STRASSE\")", CellValue::Number(0.0)),
+            ("=COUNTIF(B1:B4,\"STRASSE\")", CellValue::Number(1.0)),
             ("=SEARCH(\"ÖL\",\"Speiseöl\")", CellValue::Number(7.0)),
             // Sheet and defined names, typed in another case.
             ("=übersicht!A1", CellValue::Number(42.0)),

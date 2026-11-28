@@ -528,8 +528,15 @@ fn period_len(p: Day, nx: Day, f: f64, basis: i64) -> f64 {
 }
 
 /// `ACCRINT(issue, first_interest, settlement, rate, par, frequency, [basis],
-/// [calc_method])`: accrued from issue to settlement (Excel-recorded: the
-/// calc_method gives the same result in every recorded case).
+/// [calc_method])`: accrued from issue to settlement.
+///
+/// Known differences from Excel, measured 2026-11-28 and not reproduced here:
+/// `calc_method` is read but changes nothing, while Excel's `FALSE` differs
+/// from `TRUE` over several quasi periods on the actual bases (it has returned
+/// negative interest for a settlement before the first interest date); on
+/// bases 2 and 3 Excel's `TRUE` counts a whole quasi period as one period
+/// where this takes the straight day count; and a settlement in the issue's
+/// own quasi period or the one after it is a day off in Excel on basis 1.
 pub fn accrint(args: &[Arg], ctx: &EvalCtx) -> CellValue {
     out((|| {
         let sys = ctx.date_system;
@@ -558,6 +565,13 @@ pub fn accrint(args: &[Arg], ctx: &EvalCtx) -> CellValue {
         }
         let months = 12 / f;
         let eom = is_month_end(first);
+        // The length Excel divides the settlement's part period by: that of
+        // the quasi period ending at the first interest date, wherever the
+        // settlement lies (Excel-measured: issue 2006-01-15, first interest
+        // 2006-07-15, quarterly, settlement 2009-03-20 is 12 + 64/91 periods,
+        // 91 days being 2006-04-15 to 2006-07-15, not the 90 of 2009-01-15 to
+        // 2009-04-15).
+        let first_len = period_len(add_months(first, -months, eom, sys)?, first, ff, b);
         let mut k = 0i64;
         while add_months(first, -k * months, eom, sys)? > issue {
             k += 1;
@@ -569,7 +583,16 @@ pub fn accrint(args: &[Arg], ctx: &EvalCtx) -> CellValue {
             let a = p.max(issue);
             let e = nx.min(s);
             if e > a {
-                total += days(a, e, b) / period_len(p, nx, ff, b);
+                total += if a == p && e == nx {
+                    // A whole quasi period.
+                    1.0
+                } else if a == p {
+                    // The settlement's part of a period begun before it.
+                    days(a, e, b) / first_len
+                } else {
+                    // The issue's period, by its own length.
+                    days(a, e, b) / period_len(p, nx, ff, b)
+                };
             }
             if nx >= s {
                 break;
@@ -735,6 +758,12 @@ pub fn tbilleq(args: &[Arg], ctx: &EvalCtx) -> CellValue {
 
 // ---- odd periods --------------------------------------------------------------
 
+// Known difference from Excel, measured 2026-11-28 and not reproduced: when
+// the first coupon falls on a month end whose earlier quasi-coupon dates are
+// not the same day of the month (30 June, 31 August, 28 February; not 31
+// July with semi-annual coupons), Excel discounts every cash flow by one
+// more period and takes its quasi dates without the month-end rule. A first
+// coupon on any other day agrees with Excel on every basis.
 struct OddFirst {
     /// Σ DC_i/NL_i over issue→first coupon (the first coupon's fraction).
     dc: f64,
@@ -775,7 +804,11 @@ fn odd_first(s: Day, m: Day, issue: Day, fc: Day, f: i64, b: i64, sys: DateSyste
         let nx = q(k)?;
         let nl = period_len(p, nx, ff, b);
         let a = p.max(issue);
-        dc += days(a, nx, b) / nl;
+        // A whole quasi period of the first coupon counts as one period on
+        // every basis; only the issue's part period is a day count over the
+        // normal length (Excel-measured: issue 2014-04-01, first coupon
+        // 2014-11-15, basis 3 is 1 + 44/182.5, not (44 + 184)/182.5).
+        dc += if a == p { 1.0 } else { days(a, nx, b) / nl };
         let e = nx.min(s);
         if e > a {
             acc += days(a, e, b) / nl;
@@ -861,22 +894,22 @@ pub fn oddfyield(args: &[Arg], ctx: &EvalCtx) -> CellValue {
 }
 
 /// `(Σ DC/NL, Σ A/NL, Σ DSC/NL)` over the quasi periods from the last
-/// coupon to maturity (actual days and lengths on bases 1–3).
+/// coupon to maturity.
 fn odd_last(s: Day, m: Day, last: Day, f: i64, b: i64, sys: DateSystem) -> R<(f64, f64, f64)> {
     if !(last < s && s < m) {
         return nerr();
     }
     let months = 12 / f;
     let eom = is_month_end(last);
+    if (1..=3).contains(&b) {
+        return odd_last_actual(s, m, last, months, eom, sys);
+    }
     let (mut dc, mut acc, mut dsc) = (0.0, 0.0, 0.0);
     let mut j = 0;
     loop {
         let p = add_months(last, j * months, eom, sys)?;
         let nx = add_months(last, (j + 1) * months, eom, sys)?;
-        let nl = match b {
-            1..=3 => (nx.serial - p.serial) as f64,
-            _ => 360.0 / f as f64,
-        };
+        let nl = 360.0 / f as f64;
         let e = nx.min(m);
         dc += days(p, e, b) / nl;
         if s > p {
@@ -895,6 +928,49 @@ fn odd_last(s: Day, m: Day, last: Day, f: i64, b: i64, sys: DateSystem) -> R<(f6
             break;
         }
         j += 1;
+    }
+    Ok((dc, acc, dsc))
+}
+
+/// [`odd_last`] on the actual bases (1, 2 and 3, which Excel computes alike),
+/// as measured in Excel 2026-11-28:
+///
+/// - the number of quasi periods is counted with the month-end rule (30
+///   September to 31 March eighteen months later is three semi-annual
+///   periods, not three and a day);
+/// - the periods themselves step from the last coupon by the calendar month,
+///   each from the one before and without the month-end rule (30 September,
+///   30 March, 30 September, …), and a period's normal length is its days;
+/// - the last period's coupon days run to maturity even past its quasi end
+///   (182 days over a normal 181), while the days from settlement stop at the
+///   quasi end.
+fn odd_last_actual(
+    s: Day,
+    m: Day,
+    last: Day,
+    months: i64,
+    eom: bool,
+    sys: DateSystem,
+) -> R<(f64, f64, f64)> {
+    let mut count = 1;
+    while add_months(last, count * months, eom, sys)? < m {
+        count += 1;
+    }
+    let (mut dc, mut acc, mut dsc) = (0.0, 0.0, 0.0);
+    let mut start = last;
+    for i in 1..=count {
+        let end = add_months(start, months, false, sys)?;
+        let nl = (end.serial - start.serial) as f64;
+        let stop = if i == count { m } else { end };
+        dc += (stop.serial - start.serial) as f64 / nl;
+        if s > start {
+            acc += (s.min(stop).serial - start.serial) as f64 / nl;
+        }
+        let limit = end.min(m);
+        if limit > s {
+            dsc += (limit.serial - s.max(start).serial) as f64 / nl;
+        }
+        start = end;
     }
     Ok((dc, acc, dsc))
 }

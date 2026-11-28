@@ -52,6 +52,12 @@ pub struct PerfCounters {
     /// fallback for boxes wider than the dirty cut). Before 2026-10 it was
     /// boxes × the whole dirty cut.
     pub precedent_candidates_scanned: u64,
+    /// Edges of the ordering graphs `topo::order` built, de-duplicated. A
+    /// range precedent is one node there: a dirty cell inside the box has one
+    /// edge to it and the box one edge to each dirty reader, so R readers of
+    /// one box over C recalculated cells are R + C edges. Before 2026-11 they
+    /// were R × C, an edge per cell of the box per reader.
+    pub topo_edges: u64,
     /// Range views built (`argview.rs` `materialize_range*`) — one per range
     /// argument per evaluation.
     pub ranges_materialized: u64,
@@ -93,6 +99,7 @@ thread_local! {
             range_probes: 0,
             range_keys_scanned: 0,
             precedent_candidates_scanned: 0,
+            topo_edges: 0,
             ranges_materialized: 0,
             cells_read: 0,
             cells_visited: 0,

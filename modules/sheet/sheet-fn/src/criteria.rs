@@ -184,7 +184,7 @@ pub fn matches(c: &Criteria, candidate: &CellValue) -> bool {
             let CellValue::Text(t) = candidate else {
                 return *negate;
             };
-            matcher.is_match(t.as_str()) ^ *negate
+            matcher.matches_criterion(t.as_str()) ^ *negate
         }
         Kind::BareEq { number, matcher } => {
             // Number↔text equality: a numeric criterion matches numeric
@@ -215,7 +215,7 @@ pub fn matches(c: &Criteria, candidate: &CellValue) -> bool {
                 return matcher.is_match(t.as_str());
             }
             let cand = coerce::to_text(candidate);
-            matcher.is_match(cand.as_str())
+            matcher.matches_criterion(cand.as_str())
         }
         Kind::BareValue(want) => candidate == want,
     }
@@ -238,7 +238,8 @@ fn apply_num_op(op: Op, a: f64, b: f64) -> bool {
 }
 
 fn apply_text_op(op: Op, a: &str, b: &str) -> bool {
-    let ord = sheet_core::casefold::cmp(a, b);
+    // A criterion without wildcards compares as the operators do.
+    let ord = sheet_core::casefold::full::cmp(a, b);
     use std::cmp::Ordering::*;
     match op {
         Op::Eq => ord == Equal,
@@ -261,11 +262,15 @@ fn parse_plain_number(s: &str) -> Option<f64> {
 }
 
 /// A compiled wildcard matcher (`*`, `?`, `~`-escape; case-insensitive).
-/// Tokens are lowercased literals plus the two wildcard kinds, so matching is
-/// an ASCII-folded backtracking scan with no per-call allocation.
+/// Tokens are folded literals plus the two wildcard kinds
+/// ([`sheet_core::casefold::wide`]).
 #[derive(Clone, Debug)]
 pub struct Matcher {
     tokens: Vec<Tok>,
+    /// The pattern's text under the operators' fold
+    /// ([`sheet_core::casefold::full`]) when it has no wildcard: what a
+    /// criterion compares with.
+    plain: Option<String>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -276,6 +281,20 @@ enum Tok {
     Any,
     /// `*` — zero or more chars.
     Star,
+}
+
+/// A wildcard-free pattern's text: `~*`, `~?` and `~~` are the character.
+fn unescaped(pat: &str) -> String {
+    let mut out = String::with_capacity(pat.len());
+    let mut chars = pat.chars().peekable();
+    while let Some(ch) = chars.next() {
+        if ch == '~' && matches!(chars.peek(), Some('*' | '?' | '~')) {
+            out.extend(chars.next());
+        } else {
+            out.push(ch);
+        }
+    }
+    out
 }
 
 impl Matcher {
@@ -290,21 +309,41 @@ impl Matcher {
                     // Escape the next metachar; lone trailing ~ is literal.
                     match chars.next() {
                         Some(next @ ('*' | '?' | '~')) => {
-                            tokens.push(Tok::Lit(sheet_core::casefold::fold_char(next)))
+                            tokens.push(Tok::Lit(sheet_core::casefold::wide::fold_char(next)))
                         }
                         Some(other) => {
                             tokens.push(Tok::Lit('~'));
-                            tokens.push(Tok::Lit(sheet_core::casefold::fold_char(other)));
+                            tokens.push(Tok::Lit(sheet_core::casefold::wide::fold_char(other)));
                         }
                         None => tokens.push(Tok::Lit('~')),
                     }
                 }
                 '*' => tokens.push(Tok::Star),
                 '?' => tokens.push(Tok::Any),
-                other => tokens.push(Tok::Lit(sheet_core::casefold::fold_char(other))),
+                other => tokens.push(Tok::Lit(sheet_core::casefold::wide::fold_char(other))),
             }
         }
-        Matcher { tokens }
+        let plain = tokens
+            .iter()
+            .map(|t| match t {
+                Tok::Lit(c) => Some(*c),
+                _ => None,
+            })
+            .collect::<Option<String>>()
+            .map(|_| sheet_core::casefold::full::key(&unescaped(pat)));
+        Matcher { tokens, plain }
+    }
+
+    /// Test a candidate against the pattern as a CRITERION
+    /// (`COUNTIF`/`SUMIF`/…, the database functions). With a wildcard this is
+    /// [`Matcher::is_match`]; without one it is the comparison operators'
+    /// equality, where a character may fold to several: the criterion `ss`
+    /// counts `ß`, as `="ß"="ss"` is TRUE (Excel-measured, sheet ADR 533).
+    pub fn matches_criterion(&self, candidate: &str) -> bool {
+        match &self.plain {
+            Some(plain) => sheet_core::casefold::full::key(candidate) == *plain,
+            None => self.is_match(candidate),
+        }
     }
 
     /// Whether the compiled pattern contains an actual (unescaped) `*` or `?`
@@ -318,11 +357,73 @@ impl Matcher {
     }
 
     /// Test the whole candidate string against the pattern (anchored both
-    /// ends, as Excel criteria are). Case-insensitive ([`sheet_core::casefold`]).
+    /// ends, as Excel criteria are). One character for one, case, width and
+    /// kana type aside ([`sheet_core::casefold::wide`]): `?` is one `ß`, and
+    /// `s?` is not.
     pub fn is_match(&self, candidate: &str) -> bool {
-        let cand: Vec<char> = sheet_core::casefold::chars(candidate).collect();
+        let cand: Vec<char> = sheet_core::casefold::wide::chars(candidate).collect();
         glob(&self.tokens, &cand)
     }
+}
+
+impl Matcher {
+    /// The first position at or after `from` where the pattern matches a run
+    /// of `hay`, which is already folded one character for one
+    /// ([`sheet_core::casefold::wide::chars`]): what `SEARCH` asks. `None` when it
+    /// matches nowhere.
+    ///
+    /// The pattern is a list of `*`-separated segments (literals and `?`). A
+    /// match that starts at `i` needs the first segment at `i` and each later
+    /// one somewhere after the one before it, so taking every segment at its
+    /// leftmost place decides it: if the later segments do not fit after the
+    /// leftmost first segment, they fit after no later one. That is one
+    /// forward walk per segment, `hay.len() × pattern length` character
+    /// tests at most. (Testing every run `hay[i..j]` against the whole
+    /// pattern, as this did before 2026-11, is cubic in the text.)
+    pub fn find_in(&self, hay: &[char], from: usize) -> Option<usize> {
+        self.find_counted(hay, from, &mut 0)
+    }
+
+    /// [`Matcher::find_in`], adding the character tests it makes to `tests`.
+    fn find_counted(&self, hay: &[char], from: usize, tests: &mut u64) -> Option<usize> {
+        if from > hay.len() {
+            return None;
+        }
+        let leading_star = matches!(self.tokens.first(), Some(Tok::Star));
+        let mut segments = self
+            .tokens
+            .split(|t| matches!(t, Tok::Star))
+            .filter(|seg| !seg.is_empty());
+        let mut at = from;
+        let mut start = from;
+        if !leading_star {
+            // The match starts where the first segment does.
+            let Some(first) = segments.next() else {
+                return Some(from);
+            };
+            start = find_segment(first, hay, at, tests)?;
+            at = start + first.len();
+        }
+        for seg in segments {
+            at = find_segment(seg, hay, at, tests)? + seg.len();
+        }
+        Some(start)
+    }
+}
+
+/// The leftmost position at or after `from` where the star-free `seg`
+/// matches `hay`.
+fn find_segment(seg: &[Tok], hay: &[char], from: usize, tests: &mut u64) -> Option<usize> {
+    let last = hay.len().checked_sub(seg.len())?;
+    (from..=last).find(|&i| {
+        seg.iter().zip(&hay[i..]).all(|(t, c)| {
+            *tests += 1;
+            match t {
+                Tok::Lit(l) => l == c,
+                _ => true,
+            }
+        })
+    })
 }
 
 /// Classic two-pointer glob with `*` backtracking (linear in practice).
@@ -492,5 +593,63 @@ mod tests {
         let lit = parse_criteria(&txt("a~*b"));
         assert!(matches(&lit, &txt("a*b")));
         assert!(!matches(&lit, &num(0.0)));
+    }
+
+    /// What `find_in` must answer, by its definition: the first start whose
+    /// some run the whole pattern matches.
+    fn find_by_definition(m: &Matcher, hay: &[char], from: usize) -> Option<usize> {
+        (from..=hay.len()).find(|&i| (i..=hay.len()).any(|j| glob(&m.tokens, &hay[i..j])))
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn find_in_agrees_with_its_definition__feat__sheet_fn_library() {
+        // Every pattern of up to four of `a b ? *` over every text of up to
+        // six of `a b`, from every start.
+        let alphabet = ['a', 'b', '?', '*'];
+        let mut patterns = vec![String::new()];
+        for len in 1..=4u32 {
+            for n in 0..4usize.pow(len) {
+                patterns.push((0..len).map(|k| alphabet[n / 4usize.pow(k) % 4]).collect());
+            }
+        }
+        for len in 0..=6u32 {
+            for n in 0..2usize.pow(len) {
+                let hay: Vec<char> = (0..len)
+                    .map(|k| if n >> k & 1 == 0 { 'a' } else { 'b' })
+                    .collect();
+                for p in &patterns {
+                    let m = Matcher::compile(p);
+                    for from in 0..=hay.len() + 1 {
+                        let want = if from > hay.len() {
+                            None
+                        } else {
+                            find_by_definition(&m, &hay, from)
+                        };
+                        assert_eq!(m.find_in(&hay, from), want, "{p:?} in {hay:?} from {from}");
+                    }
+                }
+            }
+        }
+    }
+
+    #[test]
+    #[allow(non_snake_case)]
+    fn find_in_is_linear_in_the_text__feat__sheet_fn_library() {
+        // A pattern that almost matches everywhere in a long text. By the
+        // definition above this is text³ glob steps (8·10¹² here); the walk
+        // tests each character at most once per segment.
+        let n = 20_000usize;
+        let hay = vec!['a'; n];
+        let m = Matcher::compile("a*a?a*a*b");
+        let mut tests = 0u64;
+        assert_eq!(m.find_counted(&hay, 0, &mut tests), None);
+        assert!(tests <= 2 * n as u64, "{tests} character tests");
+        // And a hit at the far end.
+        let mut hay = hay;
+        hay.push('b');
+        let mut tests = 0u64;
+        assert_eq!(m.find_counted(&hay, 3, &mut tests), Some(3));
+        assert!(tests <= 2 * n as u64, "{tests} character tests");
     }
 }

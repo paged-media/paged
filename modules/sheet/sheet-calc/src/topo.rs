@@ -37,7 +37,7 @@ use std::collections::BinaryHeap;
 use rustc_hash::{FxHashMap, FxHashSet};
 use sheet_core::CellRef;
 
-use crate::graph::{Candidates, DepGraph};
+use crate::graph::{Candidates, DepGraph, RangeKey};
 
 /// The result of ordering a dirty cut: the cells to evaluate in dependency
 /// order, plus the cells that could not be ordered because they sit on a cycle.
@@ -59,6 +59,28 @@ pub struct TopoOrder {
 /// Order the dirty subgraph `dirty` using `graph`'s edges. Only edges WITHIN
 /// `dirty` matter (a clean precedent already holds its fresh value).
 pub fn order(dirty: &FxHashSet<CellRef>, graph: &DepGraph) -> TopoOrder {
+    order_with(dirty, graph, &[])
+}
+
+/// [`order`] with further `(area, reader)` precedents the graph does not
+/// hold: what a cell read through a reference built at calculation time
+/// (`INDIRECT`, `OFFSET`; `crate::dynref`). A reader outside `dirty` is
+/// ignored.
+///
+/// ## Size
+///
+/// A range precedent is ONE node of the ordering graph, not an edge per cell
+/// in it: each dirty cell inside the box has one edge to the box, and the box
+/// one edge to each dirty cell that reads it. A thousand formulas over the
+/// same thousand recalculated cells are two thousand edges; an edge per
+/// (precedent, reader) pair would be a million. The order is the same either
+/// way: a box is passed through the moment its last cell is emitted, so a
+/// reader becomes ready exactly when its last precedent cell is.
+pub fn order_with(
+    dirty: &FxHashSet<CellRef>,
+    graph: &DepGraph,
+    extra: &[(RangeKey, CellRef)],
+) -> TopoOrder {
     // Dense node ids in CellRef order, so the stable "smallest CellRef
     // first" frontier is a heap of integers and the per-node state is a
     // Vec, not a hash map (2026-10: half of a 100 000-cell chain edit was
@@ -72,10 +94,28 @@ pub fn order(dirty: &FxHashSet<CellRef>, graph: &DepGraph) -> TopoOrder {
         .collect();
     let n = cells.len();
 
-    // Edges precedent -> dependent within the cut, de-duplicated once (a cell
-    // read directly and through a range is one edge).
+    // Nodes `0..n` are the cells; nodes from `n` on are the range boxes that
+    // hold at least one dirty cell. Edges run precedent -> dependent.
     let candidates = Candidates::new(dirty);
     let mut edges: Vec<(u32, u32)> = Vec::new();
+    // A box's node, or `None` for a box with no dirty cell inside (it orders
+    // nothing).
+    let mut boxes: FxHashMap<RangeKey, Option<u32>> = FxHashMap::default();
+    let mut next = n as u32;
+    let mut box_node = |k: &RangeKey, edges: &mut Vec<(u32, u32)>| -> Option<u32> {
+        *boxes.entry(*k).or_insert_with(|| {
+            let before = edges.len();
+            candidates.inside(k, |p| {
+                if let Some(&pi) = id.get(&p) {
+                    edges.push((pi, next));
+                }
+            });
+            (edges.len() > before).then(|| {
+                next += 1;
+                next - 1
+            })
+        })
+    };
     for (ci, &cell) in cells.iter().enumerate() {
         // Direct cell edges: the id map is the membership test.
         for d in graph.cell_deps(cell) {
@@ -84,48 +124,49 @@ pub fn order(dirty: &FxHashSet<CellRef>, graph: &DepGraph) -> TopoOrder {
             }
         }
         for k in graph.range_deps(cell) {
-            candidates.inside(k, |p| {
-                if let Some(&pi) = id.get(&p) {
-                    edges.push((pi, ci as u32));
-                }
-            });
+            if let Some(node) = box_node(k, &mut edges) {
+                edges.push((node, ci as u32));
+            }
+        }
+    }
+    for (k, reader) in extra {
+        if let Some(&ri) = id.get(reader) {
+            if let Some(node) = box_node(k, &mut edges) {
+                edges.push((node, ri));
+            }
         }
     }
     edges.sort_unstable();
     edges.dedup();
+    perf_count!(topo_edges, edges.len());
+    let total = next as usize;
 
     // CSR adjacency: the dependents of node p are `adj[start[p]..start[p+1]]`,
-    // already in CellRef order (edges sorted by (p, dependent)).
-    let mut start = vec![0u32; n + 1];
-    let mut in_degree = vec![0u32; n];
+    // already in id order (edges sorted by (p, dependent)).
+    let mut start = vec![0u32; total + 1];
+    let mut in_degree = vec![0u32; total];
     for &(p, d) in &edges {
         start[p as usize + 1] += 1;
         in_degree[d as usize] += 1;
     }
-    for i in 0..n {
+    for i in 0..total {
         start[i + 1] += start[i];
     }
     let adj: Vec<u32> = edges.iter().map(|&(_, d)| d).collect();
     let deps_of = |p: u32| &adj[start[p as usize] as usize..start[p as usize + 1] as usize];
 
-    // Stable frontier: min-CellRef (= min id) pops first.
+    // Stable frontier: min-CellRef (= min id) pops first. Only cells wait in
+    // it; a box whose last cell was emitted is passed through at once.
     let mut frontier: BinaryHeap<Reverse<u32>> = (0..n as u32)
         .filter(|&i| in_degree[i as usize] == 0)
         .map(Reverse)
         .collect();
-    let mut emitted = vec![false; n];
-    let mut order: Vec<CellRef> = Vec::with_capacity(n);
-    while let Some(Reverse(i)) = frontier.pop() {
-        order.push(cells[i as usize]);
-        emitted[i as usize] = true;
-        for &d in deps_of(i) {
-            let deg = &mut in_degree[d as usize];
-            *deg -= 1;
-            if *deg == 0 {
-                frontier.push(Reverse(d));
-            }
-        }
-    }
+    let mut order = Vec::with_capacity(n);
+    // Cells emitted and boxes passed through.
+    let mut done = vec![false; total];
+    drain(&mut frontier, &mut in_degree, &mut done, n, &deps_of, |i| {
+        order.push(cells[i as usize])
+    });
 
     // Anything not emitted is on a cycle or downstream of one.
     if order.len() == n {
@@ -135,56 +176,44 @@ pub fn order(dirty: &FxHashSet<CellRef>, graph: &DepGraph) -> TopoOrder {
             after: Vec::new(),
         };
     }
-    let rest: Vec<CellRef> = (0..n).filter(|&i| !emitted[i]).map(|i| cells[i]).collect();
-    // The cycle analysis below runs on the (small) remainder with a map
-    // adjacency, as before.
-    let mut dependents: FxHashMap<CellRef, Vec<CellRef>> = FxHashMap::default();
-    for &(p, d) in &edges {
-        dependents
-            .entry(cells[p as usize])
-            .or_default()
-            .push(cells[d as usize]);
-    }
-    let rest_set: FxHashSet<CellRef> = rest.iter().copied().collect();
-    let on_cycle = cycle_members(&rest, &rest_set, &dependents);
+    let on_cycle = cycle_members(total, &done, &deps_of);
 
-    // Order the downstream remainder with the cycle members taken as settled.
-    let mut deg: FxHashMap<CellRef, usize> = rest
-        .iter()
-        .filter(|c| !on_cycle.contains(c))
-        .map(|c| (*c, 0))
-        .collect();
-    for c in &rest {
-        if on_cycle.contains(c) {
+    // Order the downstream remainder with the cycle's CELLS taken as settled.
+    // A box stays a node even when it lies on the cycle: a cell inside it
+    // that is only downstream still has to come before the box's readers.
+    let settled = |i: u32| done[i as usize] || ((i as usize) < n && on_cycle[i as usize]);
+    let mut deg = vec![0u32; total];
+    for &(p, d) in &edges {
+        if !settled(p) && !settled(d) {
+            deg[d as usize] += 1;
+        }
+    }
+    let mut gone: Vec<bool> = (0..total as u32).map(settled).collect();
+    let mut frontier: BinaryHeap<Reverse<u32>> = BinaryHeap::new();
+    for i in 0..total as u32 {
+        if gone[i as usize] || deg[i as usize] != 0 {
             continue;
         }
-        for d in dependents.get(c).into_iter().flatten() {
-            if let Some(n) = deg.get_mut(d) {
-                *n += 1;
-            }
-        }
-    }
-    let mut frontier: BinaryHeap<Reverse<CellRef>> = deg
-        .iter()
-        .filter(|(_, &n)| n == 0)
-        .map(|(c, _)| Reverse(*c))
-        .collect();
-    let mut after = Vec::with_capacity(deg.len());
-    while let Some(Reverse(cell)) = frontier.pop() {
-        after.push(cell);
-        let mut deps = dependents.get(&cell).cloned().unwrap_or_default();
-        deps.sort();
-        for d in deps {
-            if let Some(n) = deg.get_mut(&d) {
-                *n -= 1;
-                if *n == 0 {
-                    frontier.push(Reverse(d));
+        if (i as usize) < n {
+            frontier.push(Reverse(i));
+        } else {
+            // A box whose unsettled cells are all on the cycle.
+            gone[i as usize] = true;
+            for &d in deps_of(i) {
+                if !gone[d as usize] {
+                    deg[d as usize] -= 1;
+                    if deg[d as usize] == 0 {
+                        frontier.push(Reverse(d));
+                    }
                 }
             }
         }
     }
-    let mut cycle: Vec<CellRef> = rest.into_iter().filter(|c| on_cycle.contains(c)).collect();
-    cycle.sort();
+    let mut after = Vec::new();
+    drain(&mut frontier, &mut deg, &mut gone, n, &deps_of, |i| {
+        after.push(cells[i as usize])
+    });
+    let cycle: Vec<CellRef> = (0..n).filter(|&i| on_cycle[i]).map(|i| cells[i]).collect();
     TopoOrder {
         order,
         cycle,
@@ -192,76 +221,111 @@ pub fn order(dirty: &FxHashSet<CellRef>, graph: &DepGraph) -> TopoOrder {
     }
 }
 
-/// The cells of `nodes` that lie ON a cycle: members of a strongly connected
-/// component of two or more, or with an edge to themselves (Tarjan,
-/// iterative so a long chain cannot overflow the stack).
-fn cycle_members(
-    nodes: &[CellRef],
-    in_set: &FxHashSet<CellRef>,
-    dependents: &FxHashMap<CellRef, Vec<CellRef>>,
-) -> FxHashSet<CellRef> {
-    let succ = |c: &CellRef| -> Vec<CellRef> {
-        dependents
-            .get(c)
-            .map(|v| v.iter().filter(|d| in_set.contains(d)).copied().collect())
-            .unwrap_or_default()
-    };
-    let mut index: FxHashMap<CellRef, usize> = FxHashMap::default();
-    let mut low: FxHashMap<CellRef, usize> = FxHashMap::default();
-    let mut on_stack: FxHashSet<CellRef> = FxHashSet::default();
-    let mut stack: Vec<CellRef> = Vec::new();
-    let mut out: FxHashSet<CellRef> = FxHashSet::default();
-    let mut next = 0usize;
-    for &root in nodes {
-        if index.contains_key(&root) {
+/// Kahn's drain: pop the smallest ready cell, `emit` it, and release its
+/// dependents. A box (a node from `n` on) that becomes ready is passed
+/// through at once, so its readers are released by the cell that completed
+/// it. `gone` marks the nodes already out of the graph; their degrees are
+/// not touched.
+fn drain<'a>(
+    frontier: &mut BinaryHeap<Reverse<u32>>,
+    degree: &mut [u32],
+    gone: &mut [bool],
+    n: usize,
+    deps_of: &impl Fn(u32) -> &'a [u32],
+    mut emit: impl FnMut(u32),
+) {
+    while let Some(Reverse(i)) = frontier.pop() {
+        emit(i);
+        gone[i as usize] = true;
+        for &d in deps_of(i) {
+            if gone[d as usize] {
+                continue;
+            }
+            degree[d as usize] -= 1;
+            if degree[d as usize] != 0 {
+                continue;
+            }
+            if (d as usize) < n {
+                frontier.push(Reverse(d));
+                continue;
+            }
+            gone[d as usize] = true;
+            for &r in deps_of(d) {
+                if gone[r as usize] {
+                    continue;
+                }
+                degree[r as usize] -= 1;
+                if degree[r as usize] == 0 {
+                    frontier.push(Reverse(r));
+                }
+            }
+        }
+    }
+}
+
+/// The nodes that lie ON a cycle among those not `done`: members of a
+/// strongly connected component of two or more, or with an edge to
+/// themselves (Tarjan, iterative so a long chain cannot overflow the stack).
+/// A box is a node like a cell here; a cell that reads a box holding itself
+/// is a component of two.
+fn cycle_members<'a>(
+    total: usize,
+    done: &[bool],
+    deps_of: &impl Fn(u32) -> &'a [u32],
+) -> Vec<bool> {
+    const UNSEEN: u32 = u32::MAX;
+    let mut index = vec![UNSEEN; total];
+    let mut low = vec![0u32; total];
+    let mut on_stack = vec![false; total];
+    let mut stack: Vec<u32> = Vec::new();
+    let mut out = vec![false; total];
+    let mut next = 0u32;
+    for root in 0..total as u32 {
+        if done[root as usize] || index[root as usize] != UNSEEN {
             continue;
         }
-        // (node, its successors, next successor position)
-        let mut work: Vec<(CellRef, Vec<CellRef>, usize)> = vec![(root, succ(&root), 0)];
-        index.insert(root, next);
-        low.insert(root, next);
+        // (node, position of its next successor)
+        let mut work: Vec<(u32, usize)> = vec![(root, 0)];
+        index[root as usize] = next;
+        low[root as usize] = next;
         next += 1;
         stack.push(root);
-        on_stack.insert(root);
-        while let Some((v, ws, i)) = work.last_mut() {
+        on_stack[root as usize] = true;
+        while let Some((v, i)) = work.last_mut() {
             let v = *v;
-            if *i < ws.len() {
-                let w = ws[*i];
+            let succ = deps_of(v);
+            if *i < succ.len() {
+                let w = succ[*i];
                 *i += 1;
-                if let std::collections::hash_map::Entry::Vacant(e) = index.entry(w) {
-                    e.insert(next);
-                    low.insert(w, next);
+                if done[w as usize] {
+                    continue;
+                }
+                if index[w as usize] == UNSEEN {
+                    index[w as usize] = next;
+                    low[w as usize] = next;
                     next += 1;
                     stack.push(w);
-                    on_stack.insert(w);
-                    let sw = succ(&w);
-                    work.push((w, sw, 0));
-                } else if on_stack.contains(&w) {
-                    let lw = index[&w];
-                    let lv = low.get_mut(&v).expect("indexed");
-                    *lv = (*lv).min(lw);
+                    on_stack[w as usize] = true;
+                    work.push((w, 0));
+                } else if on_stack[w as usize] {
+                    low[v as usize] = low[v as usize].min(index[w as usize]);
                 }
                 continue;
             }
             work.pop();
-            if let Some((parent, _, _)) = work.last() {
-                let lv = low[&v];
-                let lp = low.get_mut(parent).expect("indexed");
-                *lp = (*lp).min(lv);
+            if let Some((parent, _)) = work.last() {
+                low[*parent as usize] = low[*parent as usize].min(low[v as usize]);
             }
-            if low[&v] == index[&v] {
-                let mut comp = Vec::new();
-                loop {
-                    let w = stack.pop().expect("tarjan stack");
-                    on_stack.remove(&w);
-                    comp.push(w);
-                    if w == v {
-                        break;
-                    }
-                }
-                let self_loop = comp.len() == 1 && succ(&v).contains(&v);
-                if comp.len() > 1 || self_loop {
-                    out.extend(comp);
+            if low[v as usize] == index[v as usize] {
+                let from = stack
+                    .iter()
+                    .rposition(|&w| w == v)
+                    .expect("the root of a component is on the stack");
+                let self_loop = stack.len() - from == 1 && succ.contains(&v);
+                let cyclic = stack.len() - from > 1 || self_loop;
+                for w in stack.drain(from..) {
+                    on_stack[w as usize] = false;
+                    out[w as usize] = cyclic;
                 }
             }
         }

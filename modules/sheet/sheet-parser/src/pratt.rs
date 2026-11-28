@@ -514,9 +514,12 @@ impl Parser<'_> {
         }
     }
 
-    /// Whether `name` is a LET/LAMBDA local in scope.
+    /// Whether `name` is a LET/LAMBDA local in scope, case aside in every
+    /// script (`LET(größe, 2, GRÖSSE)` is not that name, `GRÖßE` is).
     fn is_local(&self, name: &str) -> bool {
-        self.locals.iter().any(|l| l.eq_ignore_ascii_case(name))
+        self.locals
+            .iter()
+            .any(|l| sheet_core::casefold::eq(l, name))
     }
 
     /// Whether the next two tokens are `<identifier> ,` — a LET name / LAMBDA

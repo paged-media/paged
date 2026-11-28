@@ -26,7 +26,7 @@
 //! eight error literals, A1 references with `$` flags, sheet-qualified and
 //! `'quoted''sheet'`-qualified references, and identifiers (a name, or a
 //! function iff immediately followed by `(`) are all recognized here. A name
-//! is letters of any script, digits, `_` and `.` (`Übersicht!A1`, `Größe`),
+//! is letters of any script, digits, `_`, `.` and `\` (`Übersicht!A1`, `Größe`),
 //! as in Excel.
 
 use std::ops::Range;
@@ -628,17 +628,17 @@ const ERROR_CODES: [&str; 17] = [
     "#PYTHON!",
 ];
 
-/// Whether `c` may start a name: a letter of any script, or `_`. Excel's rule
-/// for defined names, table names and unquoted sheet names (its third
-/// starter, the backslash, is not read here).
+/// Whether `c` may start a name: a letter of any script, `_` or `\`. Excel's
+/// rule for defined names and `LET` names (measured: `\abc`, `\_x`, `\A1`
+/// and a lone `\` are names it defines and reads back in a formula).
 fn is_name_start(c: char) -> bool {
-    c.is_alphabetic() || c == '_'
+    c.is_alphabetic() || c == '_' || c == '\\'
 }
 
-/// Whether `c` may continue a name: a letter or digit of any script, `_` or
-/// `.`.
+/// Whether `c` may continue a name: a letter or digit of any script, `_`,
+/// `.` or `\` (`a\b` is a name).
 fn is_name_char(c: char) -> bool {
-    c.is_alphanumeric() || c == '_' || c == '.'
+    c.is_alphanumeric() || c == '_' || c == '.' || c == '\\'
 }
 
 /// Byte length of the UTF-8 char starting with lead byte `b`.
@@ -804,5 +804,22 @@ mod tests {
 
         let f = parse("SUM(Übersicht!A1:B2)", &Book).unwrap();
         assert_eq!(print(&f, 0, &Book), "SUM(Übersicht!A1:B2)");
+    }
+
+    /// Excel-measured: the names `\abc`, `\`, `a\b`, `\a.b`, `\A1` and
+    /// `\_x` can be defined and read back in a formula (`=\abc+1`).
+    #[test]
+    fn a_name_takes_a_backslash__feat__sheet_parser_dialect() {
+        for name in ["\\abc", "\\", "a\\b", "\\a.b", "\\A1", "\\_x"] {
+            assert_eq!(kinds(name), vec![TokKind::Ident(name.into())], "{name}");
+        }
+        assert_eq!(
+            kinds("\\abc+1"),
+            vec![
+                TokKind::Ident("\\abc".into()),
+                TokKind::Plus,
+                TokKind::Number(1.0)
+            ]
+        );
     }
 }

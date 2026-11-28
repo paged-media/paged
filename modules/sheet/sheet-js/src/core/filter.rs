@@ -213,10 +213,12 @@ fn norm_rgb(s: &str) -> String {
     }
 }
 
-/// Excel's wildcard match (`*`, `?`, `~` escapes), case-insensitive.
+/// Excel's wildcard match (`*`, `?`, `~` escapes): one character for one,
+/// case, width and kana type aside (`sheet_core::casefold::wide`; Excel's
+/// AutoFilter `?` shows a lone `ß`, `s?` does not).
 pub fn wild_match(pattern: &str, text: &str) -> bool {
-    let p: Vec<char> = sheet_core::casefold::chars(pattern).collect();
-    let t: Vec<char> = sheet_core::casefold::chars(text).collect();
+    let p: Vec<char> = sheet_core::casefold::wide::chars(pattern).collect();
+    let t: Vec<char> = sheet_core::casefold::wide::chars(text).collect();
     fn go(p: &[char], t: &[char]) -> bool {
         match p.first() {
             None => t.is_empty(),
@@ -432,7 +434,10 @@ impl SheetSession {
                             } else if let (Some(n), CellValue::Number(x)) = (operand_num, &value) {
                                 *x == n
                             } else {
-                                sheet_core::casefold::eq(&text, &k.val)
+                                // Without a wildcard, the comparison
+                                // operators' equality: Excel's AutoFilter
+                                // for `ss` shows `ß` (sheet ADR 533).
+                                sheet_core::casefold::full::eq(&text, &k.val)
                             };
                             (k.op == FilterOp::Equal) == eq
                         }
@@ -441,7 +446,7 @@ impl SheetSession {
                                 (Some(n), CellValue::Number(x)) => x.partial_cmp(&n),
                                 (Some(_), _) => None,
                                 (None, CellValue::Number(_)) | (None, CellValue::Empty) => None,
-                                (None, _) => Some(sheet_core::casefold::cmp(&text, &k.val)),
+                                (None, _) => Some(sheet_core::casefold::full::cmp(&text, &k.val)),
                             };
                             let Some(ord) = ord else {
                                 return false;
@@ -1401,5 +1406,33 @@ mod tests {
         assert!(wild_match("~*x", "*x"));
         assert!(!wild_match("~*x", "ax"));
         assert!(wild_match("*", ""));
+    }
+
+    /// Excel's AutoFilter over `ß`, `ss`, `Ａ`, `a`, `あ`, `ア`, `ﬁ`, `fi`
+    /// (measured): `s?` shows one row, `?` six, `*ss*` one, `*a*` two.
+    #[test]
+    #[allow(non_snake_case)]
+    fn a_wildcard_is_one_character_for_one__feat__sheet_calc_model() {
+        let rows = ["ß", "ss", "Ａ", "a", "あ", "ア", "ﬁ", "fi"];
+        let shown = |p: &str| rows.iter().filter(|t| wild_match(p, t)).count();
+        assert_eq!(shown("s?"), 1);
+        assert_eq!(shown("?"), 6);
+        assert_eq!(shown("*ss*"), 1);
+        assert_eq!(shown("*a*"), 2);
+    }
+
+    /// Excel's Find (measured, whole cell and part of a cell alike): `a`
+    /// finds `Ａ`, `ア` finds `あ`, `ß` finds `ß`; `ss`, `SS` and `fi` find
+    /// neither `ß` nor `ﬁ`.
+    #[test]
+    #[allow(non_snake_case)]
+    fn find_folds_one_character_for_one__feat__sheet_calc_model() {
+        let found = |needle: &str, hay: &str| super::super::fold_match_at(hay, 0, needle, false);
+        assert_eq!(found("a", "Ａ"), Some("Ａ".len()));
+        assert_eq!(found("ア", "あ"), Some("あ".len()));
+        assert_eq!(found("ß", "ß"), Some("ß".len()));
+        assert_eq!(found("ss", "ß"), None);
+        assert_eq!(found("SS", "ß"), None);
+        assert_eq!(found("fi", "ﬁ"), None);
     }
 }

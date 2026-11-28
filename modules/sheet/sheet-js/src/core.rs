@@ -2558,8 +2558,8 @@ fn text_matches(hay: &str, needle: &str, match_case: bool, entire_cell: bool) ->
 
 /// Try to match `needle` at byte offset `pos` of `hay`; returns the matched
 /// byte LENGTH in `hay`. Case-insensitive mode compares CHAR-WISE through
-/// [`sheet_core::casefold`] — the same honest bounds as [`ci_text_cmp`]: no
-/// locale tailoring, no full case folding (`"ß"` does not match `"SS"`), no
+/// [`sheet_core::casefold::wide`], as Excel's Find does (measured: `a` finds
+/// `Ａ`, `ア` finds `あ`, `ss` does not find `ß`): no locale tailoring, no
 /// ICU dependency. One character folds to one, so the byte-index bookkeeping
 /// in the original text holds.
 fn fold_match_at(hay: &str, pos: usize, needle: &str, match_case: bool) -> Option<usize> {
@@ -2571,7 +2571,10 @@ fn fold_match_at(hay: &str, pos: usize, needle: &str, match_case: bool) -> Optio
     let mut consumed = 0usize;
     for nc in needle.chars() {
         let hc = hay_chars.next()?;
-        if !sheet_core::casefold::eq_char(hc, nc) {
+        if hc != nc
+            && sheet_core::casefold::wide::fold_char(hc)
+                != sheet_core::casefold::wide::fold_char(nc)
+        {
             return None;
         }
         consumed += hc.len_utf8();

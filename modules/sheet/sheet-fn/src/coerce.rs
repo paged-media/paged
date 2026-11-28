@@ -266,8 +266,9 @@ impl CompareExt for CellValue {
             CellValue::Text(t) => t.as_str(),
             _ => "",
         };
-        // Case-insensitive primary key, raw bytes as a total tie-break.
-        sheet_core::casefold::cmp(x, y).then_with(|| x.cmp(y))
+        // The comparison operators' fold as the primary key (`ß` sorts as
+        // `ss`, width and kana type aside), raw bytes as a total tie-break.
+        sheet_core::casefold::full::cmp(x, y).then_with(|| x.cmp(y))
     }
     fn cmp_bool(&self, other: &CellValue) -> std::cmp::Ordering {
         let x = matches!(self, CellValue::Bool(true));

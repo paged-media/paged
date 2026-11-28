@@ -430,34 +430,18 @@ fn find_literal(needle: &str, hay: &str, start: usize) -> Option<usize> {
     })
 }
 
-/// Case-insensitive wildcard search from a 1-based char `start`. The pattern
-/// is treated as anchored-anywhere: for each candidate end length it tests
-/// whether some prefix of the remaining string matches the (anchored) glob.
-/// Excel's `SEARCH` wildcard semantics are "find the shortest match starting
-/// at the earliest position", so we scan candidate start positions and, for
-/// each, the shortest sub-slice the matcher accepts.
+/// Case-insensitive wildcard search from a 1-based char `start`: the first
+/// position at or after it where the pattern matches a run of the text
+/// ([`Matcher::find_in`]). The fold is one character for one, so a position
+/// in the folded text is the position in the text.
 fn search_wildcard(pat: &str, hay: &str, start: usize) -> Option<usize> {
-    let hchars: Vec<char> = hay.chars().collect();
     let first = start - 1;
-    if first > hchars.len() {
-        return None;
-    }
-    let matcher = Matcher::compile(pat);
     // An empty pattern matches at `start` (mirrors empty-needle FIND).
     if pat.is_empty() {
-        return Some(start);
+        return (first <= hay.chars().count()).then_some(start);
     }
-    for i in first..=hchars.len() {
-        // Try the shortest-to-longest sub-slice anchored at i: the matcher is
-        // anchored both ends, so we test every end position.
-        for j in i..=hchars.len() {
-            let candidate: String = hchars[i..j].iter().collect();
-            if matcher.is_match(&candidate) {
-                return Some(i + 1); // 1-based start position
-            }
-        }
-    }
-    None
+    let hchars: Vec<char> = sheet_core::casefold::wide::chars(hay).collect();
+    Matcher::compile(pat).find_in(&hchars, first).map(|i| i + 1) // 1-based start position
 }
 
 // ---- SUBSTITUTE — replace occurrences (optional 1-based instance). ----

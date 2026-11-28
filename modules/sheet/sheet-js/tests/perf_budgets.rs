@@ -86,6 +86,7 @@ fn perf_sort_1k_rows_with_sum__feat__sheet_edit_ops() {
             range_probes: 1_001, // 1000 written cells + the SUM's own probe
             range_keys_scanned: 1_000,
             precedent_candidates_scanned: 1,
+            topo_edges: 0,
             ranges_materialized: 1,
             cells_read: 1_000, // the column ONCE (was 1 000 000: once per moved cell)
             cells_visited: 1_000,
@@ -127,6 +128,7 @@ fn perf_paste_100x10_under_totals__feat__sheet_edit_ops() {
             range_probes: 2_000,
             range_keys_scanned: 2_000, // one box per column lane (was 20 000: every probe × 10 boxes)
             precedent_candidates_scanned: 1_000,
+            topo_edges: 0,
             ranges_materialized: 1_000,
             cells_read: 100_000,
             cells_visited: 100_000,
@@ -174,6 +176,7 @@ fn perf_paste_100x10_batched__feat__sheet_edit_ops() {
             range_probes: 1_010,
             range_keys_scanned: 1_010,
             precedent_candidates_scanned: 10,
+            topo_edges: 0,
             ranges_materialized: 10,
             cells_read: 1_000, // each column once (per-cell lane: 100 000)
             cells_visited: 1_000,
@@ -253,6 +256,7 @@ fn perf_replace_500_under_sum__feat__sheet_edit_ops() {
             range_probes: 501,
             range_keys_scanned: 501,
             precedent_candidates_scanned: 1,
+            topo_edges: 0,
             ranges_materialized: 1,
             cells_read: 500, // the column once (was 250 000)
             cells_visited: 500,
@@ -290,6 +294,7 @@ fn perf_save_then_edit__feat__sheet_xlsx_roundtrip() {
             range_probes: 1,
             range_keys_scanned: 0,
             precedent_candidates_scanned: 0,
+            topo_edges: 0,
             ranges_materialized: 0,
             cells_read: 0,
             cells_visited: 0,
@@ -335,6 +340,7 @@ fn perf_fill_series_1k_under_sum__feat__sheet_edit_ops() {
             range_probes: 999,
             range_keys_scanned: 999,
             precedent_candidates_scanned: 1,
+            topo_edges: 0,
             ranges_materialized: 1,
             cells_read: 1_000, // the total once (per-cell lane: one read of A1:A1000 per cell)
             cells_visited: 1_000,

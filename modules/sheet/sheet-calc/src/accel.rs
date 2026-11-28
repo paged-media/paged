@@ -326,6 +326,7 @@ struct Derived {
     num_any: Option<Rc<FxHashMap<u64, Vec<u32>>>>,
     num_nontext: Option<Rc<FxHashMap<u64, Vec<u32>>>>,
     text_any: Option<Rc<FxHashMap<String, Vec<u32>>>>,
+    text_full: Option<Rc<FxHashMap<String, Vec<u32>>>>,
     sorted: Option<Rc<SortInfo>>,
 }
 
@@ -354,6 +355,7 @@ impl ColSnap {
         d.num_any = None;
         d.num_nontext = None;
         d.text_any = None;
+        d.text_full = None;
         d.sorted = None;
     }
 
@@ -414,8 +416,29 @@ impl ColSnap {
             .get_or_insert_with(|| {
                 let mut m: FxHashMap<String, Vec<u32>> = FxHashMap::default();
                 for (i, v) in self.values.iter().enumerate() {
-                    let t = sheet_core::casefold::key(&coerce::to_text(v));
+                    let t = sheet_core::casefold::full::key(&coerce::to_text(v));
                     m.entry(t).or_default().push(self.lo + i as u32);
+                }
+                Rc::new(m)
+            })
+            .clone()
+    }
+
+    /// The rows of each text under the operators' fold
+    /// ([`sheet_core::casefold::full`]), text cells only: the `XLOOKUP` and
+    /// `XMATCH` equality. (The exact index keys text by the one-to-one fold
+    /// of `MATCH` and `VLOOKUP`.)
+    fn text_full(&self) -> Rc<FxHashMap<String, Vec<u32>>> {
+        let mut d = self.derived.borrow_mut();
+        d.text_full
+            .get_or_insert_with(|| {
+                let mut m: FxHashMap<String, Vec<u32>> = FxHashMap::default();
+                for (i, v) in self.values.iter().enumerate() {
+                    if let CellValue::Text(t) = v {
+                        m.entry(sheet_core::casefold::full::key(t))
+                            .or_default()
+                            .push(self.lo + i as u32);
+                    }
                 }
                 Rc::new(m)
             })
@@ -540,8 +563,9 @@ impl Prefix {
 }
 
 /// An exact-match key under the lookup equality rules: numbers by value
-/// (`-0 == 0`), booleans, errors, and text ASCII-case-folded (text matches
-/// text only). Blank cells are kept apart (`empties`): they equal `0`,
+/// (`-0 == 0`), booleans, errors, and text under the one-to-one fold of
+/// `MATCH` and `VLOOKUP` (`sheet_core::casefold::wide`; text matches text
+/// only). Blank cells are kept apart (`empties`): they equal `0`,
 /// `FALSE` and a blank key under [`coerce::compare`].
 #[derive(Clone, PartialEq, Eq, Hash)]
 enum Key {
@@ -596,7 +620,7 @@ impl ExactIndex {
                 }
                 CellValue::Bool(b) => Key::Bool(*b),
                 CellValue::Error(e) => Key::Err(*e as u8),
-                CellValue::Text(t) => Key::Text(sheet_core::casefold::key(t)),
+                CellValue::Text(t) => Key::Text(sheet_core::casefold::wide::key(t)),
             };
             map.entry(k).or_default().push(row);
         }
@@ -896,7 +920,15 @@ fn matches(snap: &ColSnap, key: &CellValue, rule: Rule) -> Option<(Matches, bool
             if rule == Rule::Lookup && t.contains(['*', '?', '~']) {
                 return None;
             }
-            lists.push(list(&Key::Text(sheet_core::casefold::key(t))));
+            if rule == Rule::Values {
+                let m = snap.text_full();
+                lists.push(Rc::from(
+                    m.get(&sheet_core::casefold::full::key(t))
+                        .map_or(&[][..], |v| v),
+                ));
+            } else {
+                lists.push(list(&Key::Text(sheet_core::casefold::wide::key(t))));
+            }
             false
         }
         CellValue::Number(n) => {
@@ -1199,7 +1231,8 @@ fn criterion_rows(snap: &ColSnap, crit: &CellValue) -> Option<Matches> {
             }
             let m = snap.text_any();
             lists.push(Rc::from(
-                m.get(&sheet_core::casefold::key(t)).map_or(&[][..], |v| v),
+                m.get(&sheet_core::casefold::full::key(t))
+                    .map_or(&[][..], |v| v),
             ));
         }
         // `criteria::Kind::BareValue`: candidate == criterion.

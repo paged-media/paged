@@ -784,13 +784,12 @@ fn excel_ordering(lhs: &CellValue, rhs: &CellValue) -> std::cmp::Ordering {
             return Ordering::Equal;
         }
     }
-    let ord = coerce::compare(lhs, rhs);
+    // Text against text is the full fold (`"ß"="ss"`, `"Ａ"="a"`; sheet ADR
+    // 533), with no tie-break.
     if let (CellValue::Text(a), CellValue::Text(b)) = (lhs, rhs) {
-        if sheet_core::casefold::eq(a, b) {
-            return Ordering::Equal;
-        }
+        return sheet_core::casefold::full::cmp(a, b);
     }
-    ord
+    coerce::compare(lhs, rhs)
 }
 
 /// How one function argument materializes: a ready scalar value, or an index
@@ -1851,7 +1850,7 @@ fn offset_target(
     }
 
     let sheet = base.start.sheet;
-    Ok(RangeRef {
+    let target = RangeRef {
         start: CellRef {
             sheet,
             row: new_top as u32,
@@ -1866,7 +1865,9 @@ fn offset_target(
             row_abs: false,
             col_abs: false,
         },
-    })
+    };
+    crate::dynref::resolved(target);
+    Ok(target)
 }
 
 /// `INDIRECT(ref_text, [a1])` (ECMA-376 §18.17.7, VOLATILE). Evaluates `arg0`
@@ -1913,10 +1914,14 @@ fn indirect_target(
         }
     }
     let text = coerce::to_text(&v);
-    if r1c1 {
-        return parse_r1c1_reference(model, text.as_str(), ctx.current).ok_or(CellError::Ref);
+    let target = if r1c1 {
+        parse_r1c1_reference(model, text.as_str(), ctx.current)
+    } else {
+        parse_a1_reference(model, text.as_str(), ctx.current.sheet)
     }
-    parse_a1_reference(model, text.as_str(), ctx.current.sheet).ok_or(CellError::Ref)
+    .ok_or(CellError::Ref)?;
+    crate::dynref::resolved(target);
+    Ok(target)
 }
 
 /// Parse an A1 reference string (`"A1"`, `"A1:B3"`, `"Sheet2!A1"`, a

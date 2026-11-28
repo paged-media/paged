@@ -4,6 +4,8 @@
 //! its own process. A new test file goes here and gets a `mod` line below.
 
 mod accel_equivalence;
+mod dynamic_reference_order;
 mod set_cells;
 mod short_circuit;
+mod text_folds;
 mod volatile_dependents;

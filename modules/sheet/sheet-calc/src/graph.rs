@@ -70,7 +70,7 @@ pub struct RangeKey {
 }
 
 impl RangeKey {
-    fn from_range(r: RangeRef) -> RangeKey {
+    pub(crate) fn from_range(r: RangeRef) -> RangeKey {
         let n = r.normalized();
         RangeKey {
             sheet: n.start.sheet,

@@ -127,6 +127,7 @@ fn perf_running_total_edit_head__feat__sheet_calc_engine() {
             range_probes: 2_001,
             range_keys_scanned: 2_011, // 2000 hits + 11 tree levels (was 4 002 000: every probe scanned every box)
             precedent_candidates_scanned: 2_000, // one column seek per dirty total (was 4 000 000: boxes × dirty cut)
+            topo_edges: 0,
             ranges_materialized: 2_000,
             cells_read: 2_528, // 528 grid reads by the 32 short totals + one 2 000-row snapshot (was 2_001_000: N²/2)
             cells_visited: 528, // the prefix answers read no view cell (was 2_001_000)
@@ -156,6 +157,7 @@ fn perf_running_total_edit_tail__feat__sheet_calc_engine() {
             range_probes: 2,
             range_keys_scanned: 12, // 11 tree levels + 1 hit (was 4 000)
             precedent_candidates_scanned: 1,
+            topo_edges: 0,
             ranges_materialized: 1,
             cells_read: 2_000,
             cells_visited: 2_000,
@@ -192,6 +194,7 @@ fn perf_running_total_build__feat__sheet_calc_engine() {
             range_probes: 4_000,
             range_keys_scanned: 0, // no probe meets a lane holding a box (was 2 001 000)
             precedent_candidates_scanned: 2_000,
+            topo_edges: 0,
             ranges_materialized: 2_000,
             cells_read: 2_001_000, // N²/2 — inherent for SUM-by-scan (copies: 2_001_000 → 0)
             cells_visited: 2_001_000,
@@ -231,6 +234,7 @@ fn perf_running_total_build_batched__feat__sheet_calc_engine() {
             range_probes: 4_000,
             range_keys_scanned: 0,
             precedent_candidates_scanned: 2_000,
+            topo_edges: 0,
             ranges_materialized: 2_000,
             cells_read: 2_528, // one recalc, so one column snapshot + prefixes (was 2_001_000: SUM's own scan)
             cells_visited: 528,
@@ -287,7 +291,8 @@ fn perf_vlookup_edit_table__feat__sheet_calc_engine() {
         PerfCounters {
             range_probes: 1_001,
             range_keys_scanned: 1, // the one shared table box (flat-scanned lane)
-            precedent_candidates_scanned: 2_000, // 2 column seeks per lookup (was 1 000 000)
+            precedent_candidates_scanned: 2, // 2 column seeks for the one shared table box (was 2 000: per lookup; 1 000 000 before the index)
+            topo_edges: 0,
             ranges_materialized: 1_000,
             cells_read: 4_001, // 1 001 for the first lookup's scan + 2 snapshotted columns (was 501_500)
             cells_visited: 3_997, // the cut kernels read 2 cells each (was 501_500)
@@ -315,6 +320,7 @@ fn perf_vlookup_edit_key__feat__sheet_calc_engine() {
             range_probes: 2,
             range_keys_scanned: 0,
             precedent_candidates_scanned: 1,
+            topo_edges: 0,
             ranges_materialized: 1,
             cells_read: 8, // the lookup reads 7 keys + 1 value (was 2_000 COPIED)
             cells_visited: 8,
@@ -353,6 +359,7 @@ fn perf_insert_row__feat__sheet_calc_engine() {
             range_probes: 0,
             range_keys_scanned: 0,
             precedent_candidates_scanned: 1_000, // one seek per formula (was 1 000 000) — evaluations stay all-dirty
+            topo_edges: 0,
             ranges_materialized: 1_000,
             cells_read: 1_529, // 528 short totals + 1 001-row snapshot (was 501_000: SUM-by-scan)
             cells_visited: 528,
@@ -395,6 +402,7 @@ fn perf_whole_column_sum_edit__feat__sheet_calc_engine() {
             range_probes: 2,
             range_keys_scanned: 1, // the one A:A box — a whole column is one interval
             precedent_candidates_scanned: 1,
+            topo_edges: 0,
             ranges_materialized: 1,
             cells_read: 10_000,
             cells_visited: 10_000, // the populated rows (was 1 048 576: the kernel scanned the whole column)
@@ -447,8 +455,9 @@ fn perf_sumif_categories_edit_amount__feat__sheet_calc_accel() {
         work,
         PerfCounters {
             range_probes: 11,
-            range_keys_scanned: 1, // the one shared amount box
-            precedent_candidates_scanned: 20,
+            range_keys_scanned: 1,           // the one shared amount box
+            precedent_candidates_scanned: 2, // the two shared boxes, one column seek each (was 20: per SUMIF)
+            topo_edges: 0,
             ranges_materialized: 20,
             cells_read: 3_100, // the first SUMIF's 1 100-cell scan + 2 snapshotted columns (kernels alone: 11 000)
             cells_visited: 2_000, // 1 100 + 9 × 100 matched amounts (kernels alone: 11 000)
@@ -460,4 +469,30 @@ fn perf_sumif_categories_edit_amount__feat__sheet_calc_accel() {
             cells_marked_dirty: 10,
         },
     );
+}
+
+// COVERS: the ordering graph's size. 300 recalculated cells in one box read
+// by 300 formulas: a box is one node, so the pass orders 600 cells over 600
+// edges (300 into the box, 300 out of it), not 300 × 300 = 90 000.
+#[test]
+fn perf_shared_range_over_recalculated_cells__feat__sheet_calc_engine() {
+    const R: u32 = 300;
+    let mut e = engine();
+    enter(&mut e, 0, 25, "1"); // Z1
+    for i in 0..R {
+        enter(&mut e, i, 0, &format!("=$Z$1+{i}")); // A: recalculated with Z1
+        enter(&mut e, i, 1, &format!("=SUM($A$1:$A${R})+{i}")); // B: reads all of A
+    }
+    let work = measure(|| enter(&mut e, 0, 25, "2"));
+    // Behaviour: every reader saw every recalculated cell.
+    let sum: f64 = (0..R).map(|i| 2.0 + f64::from(i)).sum();
+    assert_eq!(num(&e, 0, 0), 2.0);
+    assert_eq!(num(&e, 0, 1), sum);
+    assert_eq!(num(&e, R - 1, 1), sum + f64::from(R - 1));
+    assert_eq!(
+        work.topo_edges, 600,
+        "one edge into the box per cell, one out per reader"
+    );
+    assert_eq!(work.evaluations, 600);
+    assert_eq!(work.recalc_passes, 1);
 }

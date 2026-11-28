@@ -1565,3 +1565,36 @@ fn a_formula_nested_or_chained_too_deeply_is_a_parse_error() {
         assert!(parse(&f, &ctx).is_ok(), "{}", &f[..12]);
     }
 }
+
+/// A LET or LAMBDA local is found whatever its case, in every script: the
+/// name `größe` used as `GRÖßE` is the local, not an unknown name.
+#[test]
+#[allow(non_snake_case)]
+fn a_local_is_found_case_aside_in_every_script__feat__sheet_parser_dialect() {
+    fn locals_and_unknowns(e: &Expr, out: &mut (usize, usize)) {
+        match e {
+            Expr::Local(_) => out.0 += 1,
+            Expr::UnknownName(_) => out.1 += 1,
+            Expr::Func(_, args) => args.iter().for_each(|a| locals_and_unknowns(a, out)),
+            Expr::Binary(_, l, r) => {
+                locals_and_unknowns(l, out);
+                locals_and_unknowns(r, out);
+            }
+            _ => {}
+        }
+    }
+    for (src, locals, unknowns) in [
+        // The declaration and the use, both locals.
+        ("LET(größe,2,GRÖßE+1)", 2, 0),
+        ("LET(Ärger,2,ärger+1)", 2, 0),
+        ("LAMBDA(ширина,ШИРИНА+1)", 2, 0),
+        // `ß` is not `SS` under the one-to-one fold: another name.
+        ("LET(größe,2,GRÖSSE+1)", 1, 1),
+        // A name may start with a backslash (Excel: `=LET(\\x,2,\\x*3)` is 6).
+        ("LET(\\x,2,\\X*3)", 2, 0),
+    ] {
+        let mut seen = (0, 0);
+        locals_and_unknowns(&p(src).root, &mut seen);
+        assert_eq!(seen, (locals, unknowns), "{src}");
+    }
+}
