@@ -38,6 +38,11 @@
 // an entry takes an edit of the JSON in the same change, where a reviewer
 // sees the number. An entry that has shrunk by more than the tolerance is
 // reported (not failed), so the record follows it down: run `--write`.
+// One percent of a small entry is a handful of bytes (71 of the embed
+// entry's 7 kB), less than the same sources differ by between a build on
+// macOS and one on Linux. So the allowance has a `floor` in bytes (2 kB raw,
+// 1 kB gzip): an entry may be over its record by the tolerance or by the
+// floor, whichever is more, and is slack only when under by as much.
 // An entry the JSON names that cannot be measured (no build, no HTML, a
 // script the HTML names that is not there) FAILS: nothing measured is never
 // a pass.
@@ -67,6 +72,17 @@ export const ENTRIES = { main: "index.html", embed: "embed.html" };
 /** How far an entry may be over its record before the gate fails, and how
  *  far under before it asks for the record to be lowered. */
 export const DEFAULT_TOLERANCE = 0.01;
+
+/** The least the allowance is, in bytes per metric: what one percent of a
+ *  small entry does not cover. */
+export const DEFAULT_FLOOR = { raw: 2000, gzip: 1000 };
+
+/** The bytes an entry recorded at `want` may move by before the gate acts. */
+export function allowance(budget, metric, want) {
+  const tolerance = budget.tolerance ?? DEFAULT_TOLERANCE;
+  const floor = budget.floor?.[metric] ?? DEFAULT_FLOOR[metric] ?? 0;
+  return Math.max(Math.floor(want * tolerance), floor);
+}
 
 const ATTR = (tag, name) => {
   const m = new RegExp(`\\b${name}\\s*=\\s*(?:"([^"]*)"|'([^']*)')`, "i").exec(
@@ -187,7 +203,6 @@ export function measure(dist, entries = ENTRIES) {
  * "unrecorded" (measured, but the record has no number for it).
  */
 export function judge(budget, measurement) {
-  const tolerance = budget.tolerance ?? DEFAULT_TOLERANCE;
   const rows = [];
   const names = new Set([
     ...Object.keys(budget.entries ?? {}),
@@ -212,13 +227,10 @@ export function judge(budget, measurement) {
         rows.push({ ...row, status: "unrecorded" });
         continue;
       }
-      const max = Math.floor(want * (1 + tolerance));
+      const slack = allowance(budget, metric, want);
+      const max = want + slack;
       const status =
-        row.size > max
-          ? "over"
-          : row.size < want * (1 - tolerance)
-            ? "slack"
-            : "ok";
+        row.size > max ? "over" : row.size < want - slack ? "slack" : "ok";
       rows.push({ ...row, max, status });
     }
   }
@@ -235,8 +247,9 @@ export function recorded(budget, measurement) {
   return {
     about:
       budget.about ??
-      "The JavaScript size ratchet of the editor build (scripts/js-budget.mjs). Per entry page, the bytes of every script its HTML names (the entry script and its modulepreloads), raw and gzip, as measured from a production build. A build more than `tolerance` over a number fails: raise it here, in the change that grows the entry, and say why in the commit. `bun scripts/js-budget.mjs --write` records the current build.",
+      "The JavaScript size ratchet of the editor build (scripts/js-budget.mjs). Per entry page, the bytes of every script its HTML names (the entry script and its modulepreloads), raw and gzip, as measured from a production build. A build more than `tolerance` over a number (or more than `floor` bytes, whichever is more) fails: raise it here, in the change that grows the entry, and say why in the commit. `bun scripts/js-budget.mjs --write` records the current build.",
     tolerance: budget.tolerance ?? DEFAULT_TOLERANCE,
+    floor: { ...DEFAULT_FLOOR, ...budget.floor },
     entries,
   };
 }
@@ -393,7 +406,7 @@ function main() {
       );
     } else if (row.status === "slack") {
       console.log(
-        `${gha ? "::notice::" : ""}js budget: ${line} — more than ${((budget.tolerance ?? DEFAULT_TOLERANCE) * 100).toFixed(0)}% under its record; lower it (bun scripts/js-budget.mjs --write).`,
+        `${gha ? "::notice::" : ""}js budget: ${line} — more than ${allowance(budget, row.metric, row.recorded)} bytes under its record; lower it (bun scripts/js-budget.mjs --write).`,
       );
     } else if (!json) console.log(`js budget: ${line} (max ${row.max}) — ok`);
   }

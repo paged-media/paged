@@ -305,6 +305,16 @@ for them.
    `apps/editor/apps/canvas/deprecated-ids.json` since the last tag). The release job refuses a
    tag that still carries an alias whose window has ended.
 
+Between releases, `.github/workflows/release-dry-run.yml` rehearses the release job every night
+(and on dispatch) at a made-up version `0.<protocol>.0-dryrun.<run>`: the fresh engine build, the
+checks, the four tarballs through `tooling/release/stage.mjs` and `verify-tarballs.mjs`, and the
+clean-room consumer test, with no secret and no publish. Its build steps are a copy of
+`release.yml`'s `npm` job: change both in one commit. A failing night opens the issue
+"Scheduled workflow failing: release / dry run"; look at it before tagging. The tarballs of
+`@paged-media/paged` and `@paged-media/viewer` carry `THIRD-PARTY-NOTICES.md`, the notices of the
+Rust crates in their wasm, written by each package's build; `verify-tarballs.mjs` refuses a tarball
+without it (`node tooling/release/verify-tarballs.selftest.mjs` proves that).
+
 A protocol bump on `main` needs its tag in the same push (core-ci's `protocol-tag-guard`), so the
 first release of a protocol is `v0.<new protocol>.0`.
 

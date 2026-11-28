@@ -66,12 +66,34 @@ jobs:
         if: ${{ !cancelled() }}
         run: node tooling/ci/test-lanes.mjs
 
-      # The checks' own tests (bun at the version in /.prototools).
+      # A decision record's number belongs to one component: a number two
+      # components use, or one uses twice, fails here (the 25 collisions that
+      # predate the ranges are listed in the script).
+      - name: ADR numbers
+        if: ${{ !cancelled() }}
+        run: node tooling/docs/adr-numbers.mjs
+
+      # Oversized source files only shrink: a first-party Rust or TypeScript
+      # file over 2,000 lines is in tooling/ci/source-size.json with its line
+      # count; one that grew, or a new one over the limit, fails.
+      - name: oversized source files only shrink
+        if: ${{ !cancelled() }}
+        run: node tooling/ci/source-size.mjs
+
+      # The release's tarball check refuses a package without its
+      # third-party notices: its self-test packs stand-ins and proves it.
+      - name: verify-tarballs self-test
+        if: ${{ !cancelled() }}
+        run: node tooling/release/verify-tarballs.selftest.mjs
+
+      # The checks' own tests (bun at the version in /.prototools): each
+      # guard under tooling/ci, tooling/js and tooling/docs is run against a
+      # violating fixture and must fail on it.
       - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
         if: ${{ !cancelled() }}
         with:
           auto-install: true
           proto-version: "0.63.1"
-      - name: tooling/ci tests
+      - name: guard self-tests (tooling/ci, tooling/js, tooling/docs)
         if: ${{ !cancelled() }}
-        run: bun test tooling/ci
+        run: bun test --timeout 30000 tooling/ci tooling/js tooling/docs

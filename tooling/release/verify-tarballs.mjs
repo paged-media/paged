@@ -18,10 +18,14 @@
 //     private), at <version> if it does;
 //   - main, types, bin and every `exports` target are files in the tarball;
 //   - @paged-media/viewer: the viewer subset audit holds for the files
-//     (engine/core/scripts/viewer-subset-audit.mjs --no-cargo);
+//     (engine/core/scripts/viewer-subset-audit.mjs --no-cargo), and the
+//     notices of the Rust crates in its session wasm are there
+//     (THIRD-PARTY-NOTICES.md);
 //   - @paged-media/paged: the `paged` bin starts with a node shebang and
 //     imports nothing but node: builtins (React only dynamically), and the
-//     notices of the code bundled into it are there;
+//     notices are there: of the code bundled into the bin
+//     (dist/THIRD-PARTY-NOTICES.md) and of the Rust crates in the engine wasm
+//     (THIRD-PARTY-NOTICES.md);
 //   - @paged-media/editor: React is a peer (>=19.3), not a dependency; it
 //     depends on @paged-media/paged at <version> and on nothing else; and
 //     its dist/ passes the package's own check
@@ -33,6 +37,8 @@
 //     nothing).
 //
 // Prints each tarball's file list with sizes. Exit 1 on any failure.
+// verify-tarballs.selftest.mjs packs small stand-ins and proves the notices
+// checks fire.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -91,6 +97,15 @@ function targets(v, out = []) {
   else if (v && typeof v === "object")
     for (const x of Object.values(v)) targets(x, out);
   return out;
+}
+
+/** A notices file that is in the tarball and is not a stub. The licences of
+ *  the crates linked into a wasm ask that their texts travel with it. */
+function notices(root, file, has, fail) {
+  if (!has(file)) return fail(`${file} is missing`);
+  const text = readFileSync(join(root, file), "utf8");
+  if (!/^## Licence texts$/m.test(text) || !/^## Crates \(\d+\)$/m.test(text))
+    fail(`${file} is not the generated notices (no crate table or no texts)`);
 }
 
 const failures = [];
@@ -165,6 +180,7 @@ for (const tgz of tarballs) {
       } catch {
         fail("the viewer subset audit failed");
       }
+      notices(root, "THIRD-PARTY-NOTICES.md", has, fail);
     }
 
     if (pkg.name === "@paged-media/paged") {
@@ -185,6 +201,7 @@ for (const tgz of tarballs) {
         fail(`the paged bin imports ${[...new Set(bad)].join(", ")}`);
       if (!has("dist/THIRD-PARTY-NOTICES.md"))
         fail("dist/THIRD-PARTY-NOTICES.md is missing");
+      notices(root, "THIRD-PARTY-NOTICES.md", has, fail);
       // The face text is set in when a run names none: without it the bin's
       // PDFs come out with blank text.
       if (!has("fonts/Inter.ttf") || !has("fonts/OFL-inter.txt"))

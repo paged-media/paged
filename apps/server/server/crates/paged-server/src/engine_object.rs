@@ -62,8 +62,9 @@ pub fn available(env: &Env) -> bool {
 }
 
 impl EngineObject {
-    fn key(&self, run: &str) -> String {
-        format!("w/{run}.paged")
+    /// Where the run's working copy is; a name that is no run's names none.
+    fn key(&self, run: &str) -> Result<String> {
+        crate::keys::working_key(run).ok_or_else(|| worker::Error::from("not a run"))
     }
 
     async fn engine(&self, call: &Value) -> Result<Value> {
@@ -104,7 +105,7 @@ impl EngineObject {
         let obj = self
             .env
             .bucket("BLOBS")?
-            .get(self.key(run))
+            .get(self.key(run)?)
             .execute()
             .await?
             .ok_or_else(|| worker::Error::from("open a document first"))?;
@@ -125,7 +126,7 @@ impl EngineObject {
         let sealed = crate::crypto::seal(&meta.key, run.as_bytes(), &paged_repo::keep_bytes(bytes));
         self.env
             .bucket("BLOBS")?
-            .put(self.key(run), sealed)
+            .put(self.key(run)?, sealed)
             .execute()
             .await?;
         Ok(())
@@ -145,6 +146,21 @@ impl DurableObject for EngineObject {
             h("x-paged-engine-op"),
         );
         let stored: Option<Run> = self.state.storage().get("run").await.ok().flatten();
+        // Erasure, from the repository this run's working copy came from (or
+        // from the host, when the repository could not be told of the run):
+        // the copy and its key go. A run that has since opened another
+        // document keeps that one.
+        if op == "erase" {
+            let Some(r) = stored else {
+                return Response::from_json(&json!({ "erased": false }));
+            };
+            if r.document != h("x-paged-document") {
+                return problem(409, "Another document", "this run holds another document");
+            }
+            self.env.bucket("BLOBS")?.delete(self.key(&run)?).await?;
+            self.state.storage().delete_all().await?;
+            return Response::from_json(&json!({ "erased": true }));
+        }
         if let Some(r) = &stored {
             if r.principal != principal {
                 return problem(403, "Refused", "this run is someone else's");

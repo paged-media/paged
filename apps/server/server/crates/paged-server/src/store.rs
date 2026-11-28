@@ -45,6 +45,7 @@ CREATE TABLE IF NOT EXISTS change_requests (id INTEGER PRIMARY KEY, source TEXT 
 CREATE TABLE IF NOT EXISTS recent (hash BLOB PRIMARY KEY, ts INTEGER NOT NULL);
 CREATE TABLE IF NOT EXISTS approvals (cr INTEGER NOT NULL, actor TEXT NOT NULL, head TEXT NOT NULL,
   ts INTEGER NOT NULL, PRIMARY KEY (cr, actor));
+CREATE TABLE IF NOT EXISTS working (run TEXT PRIMARY KEY, ts INTEGER NOT NULL);
 ";
 
 pub struct DoStore {
@@ -90,16 +91,62 @@ impl DoStore {
 
     /// Where a blob's sealed bytes are in R2.
     pub fn r2_key(&self, hash: &Hash) -> String {
-        format!("e/{}/{}", self.repo, hash.to_hex())
+        crate::keys::sealed_key(&self.repo, &hash.to_hex())
     }
 
     /// Where a blob written before repositories had keys is, in plain.
     pub fn r2_plain_key(&self, hash: &Hash) -> String {
-        format!("r/{}/{}", self.repo, hash.to_hex())
+        crate::keys::plain_key(&self.repo, &hash.to_hex())
     }
 
-    pub fn r2_prefixes(&self) -> [String; 2] {
-        [format!("e/{}/", self.repo), format!("r/{}/", self.repo)]
+    /// The bytes this repository's objects hold (SQLite and R2 together), for
+    /// its quota. Kept as a count beside the rows; a repository from before
+    /// the count existed, or one just wiped, counts its rows once.
+    pub fn used(&self) -> u64 {
+        if let Some(b) = self.meta("used").and_then(|b| <[u8; 8]>::try_from(b).ok()) {
+            return u64::from_le_bytes(b);
+        }
+        let used = match rows(
+            &self.sql,
+            "SELECT COALESCE(SUM(size), 0) FROM objects",
+            vec![],
+        )
+        .first()
+        .map(|r| &r[0])
+        {
+            Some(V::Integer(n)) => (*n).max(0) as u64,
+            Some(V::Float(n)) => n.max(0.0) as u64,
+            _ => 0,
+        };
+        self.set_used(used);
+        used
+    }
+
+    fn set_used(&self, used: u64) {
+        self.set_meta("used", &used.to_le_bytes());
+    }
+
+    /// The headless runs that opened this repository: erasure removes their
+    /// working copies.
+    pub fn note_working(&self, run: &str) {
+        rows(
+            &self.sql,
+            "INSERT OR REPLACE INTO working (run, ts) VALUES (?, ?)",
+            vec![
+                V::String(run.into()),
+                V::Integer(worker::Date::now().as_millis() as i64),
+            ],
+        );
+    }
+
+    pub fn working(&self) -> Vec<String> {
+        rows(&self.sql, "SELECT run FROM working ORDER BY run", vec![])
+            .into_iter()
+            .filter_map(|r| match &r[0] {
+                V::String(s) => Some(s.clone()),
+                _ => None,
+            })
+            .collect()
     }
 
     /// The repository's key, made on first use. Destroying it (erasure) leaves
@@ -165,6 +212,11 @@ impl DoStore {
                 V::Integer(worker::Date::now().as_millis() as i64),
             ],
         );
+        if self.has(hash) {
+            return;
+        }
+        // Counted before the row exists, so a first count includes it once.
+        let used = self.used();
         rows(
             &self.sql,
             "INSERT OR IGNORE INTO objects (hash, kind, size, data) VALUES (?, ?, ?, ?)",
@@ -175,6 +227,7 @@ impl DoStore {
                 bytes.map_or(V::Null, |b| V::Blob(b.to_vec())),
             ],
         );
+        self.set_used(crate::limit::grown(used, size));
     }
 
     /// Every object row: address, and whether its bytes are in R2.
@@ -212,6 +265,7 @@ impl DoStore {
             "change_requests",
             "approvals",
             "recent",
+            "working",
         ] {
             rows(&self.sql, &format!("DELETE FROM {t}"), vec![]);
         }
@@ -343,6 +397,19 @@ impl Store for DoStore {
     }
 
     fn remove(&mut self, hash: &Hash) {
+        let size = match rows(
+            &self.sql,
+            "SELECT size FROM objects WHERE hash = ?",
+            vec![V::Blob(hash.0.to_vec())],
+        )
+        .first()
+        .map(|r| &r[0])
+        {
+            Some(V::Integer(n)) => (*n).max(0) as u64,
+            _ => return,
+        };
+        let used = self.used();
+        self.set_used(crate::limit::shrunk(used, size));
         rows(
             &self.sql,
             "DELETE FROM objects WHERE hash = ?",

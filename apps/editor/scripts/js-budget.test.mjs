@@ -32,7 +32,13 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gzipSync } from "node:zlib";
 
-import { entryScripts, judge, measure, resolveScript } from "./js-budget.mjs";
+import {
+  allowance,
+  entryScripts,
+  judge,
+  measure,
+  resolveScript,
+} from "./js-budget.mjs";
 
 const SCRIPT = join(dirname(fileURLToPath(import.meta.url)), "js-budget.mjs");
 const scratch = mkdtempSync(join(tmpdir(), "js-budget-test-"));
@@ -87,11 +93,21 @@ const run = (...args) => {
   return { code: r.status, out: `${r.stdout}${r.stderr}` };
 };
 
-/** A recorded budget of `dist`, written by the command itself. */
-function record(dist) {
+/** A recorded budget of `dist`, written by the command itself. The fixture
+ *  builds are a few kilobytes, so the record is held by the tolerance alone
+ *  (`floor` zero) unless a test is about the floor. */
+function record(dist, floor = { raw: 0, gzip: 0 }) {
   const budget = join(scratch, `budget-${builds++}.json`);
   const r = run("--dist", dist, "--budget", budget, "--write");
   expect(r.code).toBe(0);
+  const written = JSON.parse(readFileSync(budget, "utf8"));
+  // What --write records by default is the floor the real record carries.
+  expect(written.floor).toEqual({ raw: 2000, gzip: 1000 });
+  if (floor)
+    writeFileSync(
+      budget,
+      `${JSON.stringify({ ...written, floor }, null, 2)}\n`,
+    );
   return budget;
 }
 
@@ -150,6 +166,43 @@ describe("the ratchet", () => {
     expect(over.code).toBe(1);
     expect(over.out).toContain("main raw: 6400 bytes, recorded 6000");
     expect(over.out).toContain("over");
+  });
+
+  test("a small entry is held by the floor, not by one percent of itself", () => {
+    // 1000 bytes recorded for `embed`: one percent is 10 bytes, which two
+    // builds of the same sources on different systems can differ by.
+    const budget = record(build().dist, null);
+    const files = (extra) => {
+      const b = build();
+      writeFileSync(
+        join(b.dist, "assets/embed-CCCC.js"),
+        body(1000 + extra, 3),
+      );
+      return b.dist;
+    };
+    expect(run("--dist", files(71), "--budget", budget).code).toBe(0);
+    expect(run("--dist", files(900), "--budget", budget).code).toBe(0);
+    const over = run("--dist", files(2100), "--budget", budget);
+    expect(over.code).toBe(1);
+    expect(over.out).toContain("embed raw: 3100 bytes, recorded 1000");
+    // A large entry is still held by its percentage: the floor only raises
+    // an allowance, it never replaces a larger one.
+    expect(allowance({}, "raw", 7132)).toBe(2000);
+    expect(allowance({}, "gzip", 3687)).toBe(1000);
+    expect(allowance({}, "raw", 4542469)).toBe(45424);
+    expect(allowance({ floor: { raw: 0 } }, "raw", 7132)).toBe(71);
+    // And shrinking by less than the floor is not yet slack.
+    const rows = judge(
+      { entries: { embed: { raw: 7132, gzip: 3687 } } },
+      { entries: { embed: { html: "embed.html", raw: 5200, gzip: 3687 } } },
+    );
+    expect(rows.map((r) => r.status)).toEqual(["ok", "ok"]);
+    expect(
+      judge(
+        { entries: { embed: { raw: 7132, gzip: 3687 } } },
+        { entries: { embed: { html: "embed.html", raw: 5100, gzip: 2600 } } },
+      ).map((r) => r.status),
+    ).toEqual(["slack", "slack"]);
   });
 
   test("a lazy chunk may grow: only entries are held", () => {

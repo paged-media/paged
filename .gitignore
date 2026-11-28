@@ -32,3 +32,7 @@ node_modules/
 
 # Agent worktrees (Claude Code `isolation: worktree`), local only.
 /.claude/worktrees/
+
+# @paged-media/viewer's notices of the crates in its session wasm, written by
+# its build (engine/core/web/idml-viewer/scripts/third-party-notices.mjs).
+/engine/core/web/idml-viewer/THIRD-PARTY-NOTICES.md

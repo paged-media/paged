@@ -21,6 +21,8 @@ on:
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
       - "tooling/rust/**"
+      # The lane under the freely licensed CMYK profile (its check and sizing).
+      - "tooling/ci/fidelity-profile-lane.mjs"
       # The test-resources dev-dependency (the skip convention).
       - "platform/shared/test-resources/**"
       # Prose under docs/ builds and tests nothing (test inputs are not .md there).
@@ -44,6 +46,8 @@ on:
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
       - "tooling/rust/**"
+      # The lane under the freely licensed CMYK profile (its check and sizing).
+      - "tooling/ci/fidelity-profile-lane.mjs"
       # The test-resources dev-dependency (the skip convention).
       - "platform/shared/test-resources/**"
 
@@ -182,6 +186,10 @@ jobs:
         # Give a runner a FOGRA39 profile via PAGED_CMYK_PROFILE and set
         # PAGED_REQUIRE_FOGRA39=1 on it: then 3 cannot happen, and diff.sh
         # fails instead (docs/development/testing.md).
+        #
+        # What a public runner CAN measure is the `default-cmyk` lane further
+        # down: the same diff with a freely licensed profile on both sides,
+        # against thresholds of its own.
         run: |
           set +e
           ./corpus/generated/diff.sh
@@ -281,6 +289,131 @@ jobs:
           if-no-files-found: warn
           # Longer than the heatmaps': these are the trend inputs.
           retention-days: 90
+
+      # ── The same diff under a freely licensed CMYK profile ──────────
+      # The pixel gate above is NOT MEASURED on every public runner. This
+      # lane measures what such a runner can: diff.sh again, with
+      # Ghostscript's default_cmyk.icc (scripts/fetch-profiles.sh, a pinned
+      # release) on BOTH sides. PAGED_CMYK_PROFILE makes paged-inspect
+      # convert the document's CMYK through it and pdftoppm rasterise the
+      # reference through it (the references paint almost entirely in
+      # DeviceCMYK and none embeds an ICC profile), so the two sides share
+      # one colour space. The colours are
+      # not InDesign's FOGRA39 colours and this says nothing about colour
+      # accuracy; the difference that remains is the engine's geometry, text
+      # and paint against InDesign's, which is what a regression moves.
+      #
+      # Its thresholds are NOT those of fidelity-thresholds.json: a profile
+      # moves SSIM as well as ΔE (the profile-less run of 2026-11-22 read
+      # SSIM 0.959 on pages gated at 0.977), so neither metric can borrow the
+      # FOGRA39 numbers. They live in
+      # corpus/generated/fidelity-thresholds.default-cmyk.json, bound to the
+      # profile's SHA-256, and are recorded from THIS lane's measurement on a
+      # CI runner, never estimated:
+      #
+      #   1. download the `fidelity-default-cmyk-measured` artifact of a run
+      #      on main;
+      #   2. node tooling/ci/fidelity-profile-lane.mjs record \
+      #        --measured fidelity-default-cmyk-measured.json \
+      #        --out engine/core/corpus/generated/fidelity-thresholds.default-cmyk.json
+      #   3. commit that file.
+      #
+      # STATE: that file does not exist yet, because the lane had never run
+      # when it was added and no number was invented for it. Until it
+      # exists the lane RECORDS and gates only that every fixture was
+      # measured (a fixture with a reference that produces no report, or no
+      # gated page, fails here; under the gate above the same is swallowed
+      # by NOT MEASURED). From the commit that adds the file on, every gated
+      # page is held to its thresholds and a miss fails the job, with no
+      # change to this workflow.
+      #
+      # Linux only: one runner's numbers are one baseline, and the
+      # thresholds are recorded on Linux.
+      - name: default-cmyk lane — fetch the freely licensed CMYK profile
+        id: free-profile
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          if bash scripts/fetch-profiles.sh; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+          else
+            msg="NOT MEASURED — unavailable: the freely licensed CMYK profile could not be fetched, so the default-cmyk fidelity lane compared nothing. Neither a pass nor a regression."
+            echo "::warning title=fidelity (default-cmyk) NOT MEASURED::$msg"
+            {
+              echo "### Fidelity under the freely licensed CMYK profile: NOT MEASURED"
+              echo "$msg"
+            } >> "$GITHUB_STEP_SUMMARY"
+            echo "available=false" >> "$GITHUB_OUTPUT"
+          fi
+
+      # Advisory mode and a log file: diff.sh still judges each page against
+      # the FOGRA39 thresholds, which do not apply here, so its PASS/FAIL
+      # lines mean nothing in this lane and stay out of the job log. The
+      # next step reads the per-fixture report.json files.
+      - name: default-cmyk lane — the corpus diff with the profile on both sides
+        if: steps.free-profile.outputs.available == 'true'
+        env:
+          PAGED_CMYK_PROFILE: ${{ github.workspace }}/engine/core/corpus/profiles/default_cmyk.icc
+          IDML_GENERATED_OUT: /tmp/idml-generated-diff-default-cmyk
+          IDML_DIFF_GATE: advisory
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/fidelity-default-cmyk-diff.log"
+          if ! ./corpus/generated/diff.sh > "$log" 2>&1; then
+            tail -n 60 "$log"
+            echo "::error::the corpus diff under the freely licensed profile did not run to its end"
+            exit 1
+          fi
+          echo "diff.sh ran over $(grep -c 'render + rasterise' "$log" || true) fixture(s)"
+
+      - name: fidelity under the freely licensed CMYK profile (hard once its thresholds are recorded; RECORDED, NOT GATED until then)
+        id: free-gate
+        if: steps.free-profile.outputs.available == 'true'
+        working-directory: .
+        run: |
+          set +e
+          bun tooling/ci/fidelity-profile-lane.mjs check \
+            --in /tmp/idml-generated-diff-default-cmyk \
+            --manifest engine/core/corpus/generated/fidelity-thresholds.json \
+            --references engine/core/corpus/generated \
+            --profile engine/core/corpus/profiles/default_cmyk.icc \
+            --thresholds engine/core/corpus/generated/fidelity-thresholds.default-cmyk.json \
+            --out "$RUNNER_TEMP/fidelity-default-cmyk-measured.json"
+          rc=$?
+          set -e
+          if [ "$rc" -eq 3 ]; then
+            msg="RECORDED, NOT GATED — every fixture was measured under the freely licensed profile, but no thresholds are recorded for it yet (engine/core/corpus/generated/fidelity-thresholds.default-cmyk.json), so no page was held to a number. This is not a pass of a pixel gate. The measurement is the fidelity-default-cmyk-measured artifact."
+            echo "$msg"
+            echo "::warning title=fidelity (default-cmyk) RECORDED, NOT GATED::$msg"
+            {
+              echo "### Fidelity under the freely licensed CMYK profile: RECORDED, NOT GATED"
+              echo "$msg"
+            } >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          exit "$rc"
+
+      # The measurement thresholds are recorded from (worst page and every
+      # gated page per fixture, the profile's hash, the commit).
+      - name: upload the default-cmyk measurement
+        if: ${{ !cancelled() && steps.free-profile.outputs.available == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fidelity-default-cmyk-measured
+          path: ${{ runner.temp }}/fidelity-default-cmyk-measured.json
+          if-no-files-found: warn
+          retention-days: 90
+
+      - name: upload the default-cmyk heatmaps on failure
+        if: ${{ failure() && steps.free-profile.outputs.available == 'true' }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: generated-corpus-diff-default-cmyk
+          path: |
+            /tmp/idml-generated-diff-default-cmyk
+            ${{ runner.temp }}/fidelity-default-cmyk-diff.log
+          if-no-files-found: warn
+          retention-days: 14
 
       - name: third-party sample diff (advisory)
         # Runs ./corpus/generated/render-diff.sh against any third-party

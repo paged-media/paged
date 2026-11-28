@@ -45,6 +45,8 @@ const REFRESH_TTL: i64 = 30 * 24 * 3600;
 const CODE_TTL: i64 = 120;
 const PENDING_TTL: i64 = 600;
 const CONSENT_TTL: i64 = 300;
+/// A download link is followed by the person who was just handed it.
+pub const LINK_TTL: i64 = 300;
 /// What one registration may hold.
 const MAX_REDIRECT_URIS: usize = 8;
 const MAX_REDIRECT_URI_LEN: usize = 2048;
@@ -583,29 +585,57 @@ pub fn verify_access(cfg: &Config, token: &str) -> Option<(String, String)> {
     verify_access_at(&cfg.secret, token, now_s())
 }
 
-/// A signed, short-lived download link: `{origin}/v1/dl/<claims>.<hmac>`.
-pub fn mint_link(
-    cfg: &Config,
-    origin: &str,
-    object: &str,
-    workspace: Option<&str>,
-    reference: &str,
-    actor: &str,
-) -> String {
-    let claims =
-        json!({ "o": object, "w": workspace, "r": reference, "a": actor, "exp": now_s() + 600 });
-    format!("{origin}/v1/dl/{}", sign(&cfg.secret, "dl.", &claims))
+/// What a download link names: one version of one repository, and the person
+/// whose right to read it the link borrows.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Link {
+    pub object: String,
+    pub workspace: Option<String>,
+    /// The ref the person asked for: what the export is recorded against.
+    pub reference: String,
+    /// The commit that ref was at when the link was minted. The link reads
+    /// this version, wherever the ref has moved since.
+    pub version: String,
+    pub actor: String,
 }
 
-/// What a download link names, if genuine and current: (object, workspace, ref, actor).
-pub fn verify_link(cfg: &Config, token: &str) -> Option<(String, Option<String>, String, String)> {
-    let c = verified(&cfg.secret, "dl.", token, now_s())?;
-    Some((
-        c["o"].as_str()?.to_string(),
-        c["w"].as_str().map(String::from),
-        c["r"].as_str()?.to_string(),
-        c["a"].as_str()?.to_string(),
-    ))
+fn mint_link_at(secret: &[u8], link: &Link, now: i64) -> String {
+    let claims = json!({
+        "o": link.object, "w": link.workspace, "r": link.reference, "v": link.version,
+        "a": link.actor, "exp": now + LINK_TTL,
+    });
+    sign(secret, "dl.", &claims)
+}
+
+/// A link's claims, if it is genuine, current and names a version: a commit
+/// address, 64 hex digits. A link without one reads nothing.
+fn verify_link_at(secret: &[u8], token: &str, now: i64) -> Option<Link> {
+    let c = verified(secret, "dl.", token, now)?;
+    let text = |k: &str| c[k].as_str().filter(|s| !s.is_empty()).map(String::from);
+    let version = text("v")?;
+    if version.len() != 64 || !version.bytes().all(|b| b.is_ascii_hexdigit()) {
+        return None;
+    }
+    Some(Link {
+        object: text("o")?,
+        workspace: text("w"),
+        reference: text("r")?,
+        version,
+        actor: text("a")?,
+    })
+}
+
+/// A signed, short-lived download link: `{origin}/v1/dl/<claims>.<hmac>`.
+pub fn mint_link(cfg: &Config, origin: &str, link: &Link) -> String {
+    format!(
+        "{origin}/v1/dl/{}",
+        mint_link_at(&cfg.secret, link, now_s())
+    )
+}
+
+/// What a download link names, if genuine and current.
+pub fn verify_link(cfg: &Config, token: &str) -> Option<Link> {
+    verify_link_at(&cfg.secret, token, now_s())
 }
 
 async fn issue(
@@ -869,6 +899,80 @@ mod tests {
         assert!(verify_access_at(SECRET, &format!("{TOKEN_PREFIX}{ticket}"), NOW).is_none());
         // Expiry holds for every purpose.
         assert!(verified(SECRET, "dl.", &link, NOW + 60).is_none());
+    }
+
+    #[test]
+    fn a_download_link_names_one_version_for_five_minutes() {
+        let version = "ab".repeat(32);
+        let link = Link {
+            object: "acme/report".into(),
+            workspace: Some("acme".into()),
+            reference: "main".into(),
+            version: version.clone(),
+            actor: "user:alice@idp.example".into(),
+        };
+        let token = mint_link_at(SECRET, &link, NOW);
+        assert_eq!(verify_link_at(SECRET, &token, NOW), Some(link.clone()));
+        assert!(verify_link_at(SECRET, &token, NOW + LINK_TTL - 1).is_some());
+        assert!(verify_link_at(SECRET, &token, NOW + LINK_TTL).is_none());
+        const { assert!(LINK_TTL <= 300) };
+
+        // A personal repository has no workspace.
+        let personal = Link {
+            object: "report".into(),
+            workspace: None,
+            ..link.clone()
+        };
+        let t = mint_link_at(SECRET, &personal, NOW);
+        assert_eq!(verify_link_at(SECRET, &t, NOW), Some(personal));
+
+        // It is no access token, and an access token is no link.
+        assert!(verify_access_at(SECRET, &format!("{TOKEN_PREFIX}{token}"), NOW).is_none());
+        let access = mint_access_at(SECRET, "user:alice@idp.example", "c", "paged", NOW);
+        assert!(verify_link_at(SECRET, &access, NOW).is_none());
+        assert!(verify_link_at(SECRET, &access[TOKEN_PREFIX.len()..], NOW).is_none());
+        // Forged: another secret, or other claims under this signature.
+        assert!(
+            verify_link_at(b"another secret, also thirty-two bytes long", &token, NOW).is_none()
+        );
+        let (_, tag) = token.split_once('.').unwrap();
+        let other = b64(
+            json!({ "o": "other", "r": "main", "v": version, "a": "user:alice@idp.example", "exp": NOW + 60 })
+                .to_string()
+                .as_bytes(),
+        );
+        assert!(verify_link_at(SECRET, &format!("{other}.{tag}"), NOW).is_none());
+    }
+
+    #[test]
+    fn a_link_without_a_version_reads_nothing() {
+        let base = json!({
+            "o": "report", "w": null, "r": "main", "v": "ab".repeat(32),
+            "a": "user:alice@idp.example", "exp": NOW + 60,
+        });
+        assert!(verify_link_at(SECRET, &sign(SECRET, "dl.", &base), NOW).is_some());
+        // A link from before versions were named (ref and person only), a
+        // ref name where the version belongs, and each missing claim.
+        for (claim, value) in [
+            ("v", Value::Null),
+            ("v", json!("")),
+            ("v", json!("main")),
+            ("v", json!("ab".repeat(31))),
+            ("v", json!("zz".repeat(32))),
+            ("o", Value::Null),
+            ("o", json!("")),
+            ("r", Value::Null),
+            ("a", Value::Null),
+            ("a", json!("")),
+            ("exp", Value::Null),
+        ] {
+            let mut bad = base.clone();
+            bad[claim] = value.clone();
+            assert!(
+                verify_link_at(SECRET, &sign(SECRET, "dl.", &bad), NOW).is_none(),
+                "{claim} = {value}"
+            );
+        }
     }
 
     #[test]

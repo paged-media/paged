@@ -11,3 +11,4 @@ code shows it, and what it obliges other code to do. Records in this repository 
 | [952](952-mcp-agents-and-the-live-relay.md) | MCP: one catalog, agents acting for a person, the live relay | Accepted 2026-10-18 |
 | [953](953-the-headless-engine-lane.md) | The headless engine lane | Accepted 2026-10-18 |
 | 954 | Data sources through Hyperdrive | Proposed, deferred |
+| [955](955-rate-limits-and-quotas.md) | Rate limits and storage quotas: token buckets in existing Durable Objects | Accepted 2026-11-28 |

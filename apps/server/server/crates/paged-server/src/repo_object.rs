@@ -37,9 +37,21 @@ use crate::problem::problem;
 use crate::store::{DoStore, INLINE_MAX, SCHEMA};
 use crate::workspace_object::INTERNAL_POLICY;
 use crate::{
-    ACTOR_HEADER, CLIENT_HEADER, ON_BEHALF_HEADER, REPO_HEADER, ROUTE_HEADER, RUN_HEADER,
-    WORKSPACE_HEADER,
+    ACTOR_HEADER, CLIENT_HEADER, LINK_HEADER, ON_BEHALF_HEADER, REPO_HEADER, ROUTE_HEADER,
+    RUN_HEADER, WORKSPACE_HEADER,
 };
+
+/// The route the MCP host notes a headless run's working copy on. The Worker
+/// never forwards a client path under `internal`.
+pub(crate) const INTERNAL_WORKING: &str = "internal/working";
+
+/// What a request that arrived through a signed download link may be: a GET
+/// of the file projection, nothing else, whatever role its person holds.
+pub(crate) fn link_admits(get: bool, route: &str) -> bool {
+    get && route
+        .strip_prefix("file/")
+        .is_some_and(|reference| !reference.is_empty())
+}
 
 #[durable_object]
 pub struct RepoObject {
@@ -133,7 +145,7 @@ impl RepoObject {
 
     /// Notes this repository in its directory — the workspace's, or the
     /// writer's home — so `list_documents` can find it. Best effort.
-    async fn register(&self, workspace: Option<&str>, name: &str, principal: &str) {
+    async fn register(&self, workspace: Option<&str>, name: &str, principal: &str, bytes: u64) {
         let directory = match workspace {
             Some(ws) => ws.to_string(),
             None => format!("home:{principal}"),
@@ -145,8 +157,11 @@ impl RepoObject {
             return;
         };
         let mut init = worker::RequestInit::new();
-        init.with_method(Method::Post)
-            .with_body(Some(serde_json::json!({ "name": name }).to_string().into()));
+        init.with_method(Method::Post).with_body(Some(
+            serde_json::json!({ "name": name, "bytes": bytes })
+                .to_string()
+                .into(),
+        ));
         let url = format!("https://workspace/v1/w/{directory}/internal/register");
         if let Ok(req) = Request::new_with_init(&url, &init) {
             let _ = stub.fetch_with_request(req).await;
@@ -187,9 +202,15 @@ impl RepoObject {
             .unwrap_or(3_600_000);
         let recent = store.recent(grace);
         let bucket = self.bucket()?;
-        let (mut rows, mut r2) = (0, 0);
+        let (mut rows, mut r2, mut pending) = (0, 0, 0);
         for (h, in_r2) in store.rows_all() {
-            if live.contains(&h) || recent.contains(&h) {
+            if live.contains(&h) {
+                continue;
+            }
+            // Unreachable but recent: a push in flight, or an upload nobody
+            // followed with a ref. The alarm comes back for it.
+            if recent.contains(&h) {
+                pending += 1;
                 continue;
             }
             if in_r2 {
@@ -201,30 +222,79 @@ impl RepoObject {
             s.remove(&h);
             rows += 1;
         }
-        Ok(serde_json::json!({ "removed": rows, "r2_removed": r2, "kept": live.len() }))
+        Ok(
+            serde_json::json!({ "removed": rows, "r2_removed": r2, "kept": live.len(), "pending": pending }),
+        )
     }
 
-    /// Deletes every R2 object under this repository's prefixes.
-    async fn erase_r2(&self, store: &DoStore) -> Result<usize> {
+    /// Deletes every R2 object this repository wrote: its sealed and plain
+    /// blobs and its snapshots (`keys::erasure_prefixes`). A listing is asked
+    /// for direct children only and filtered again, so the repository of a
+    /// workspace named like this one keeps its objects.
+    async fn erase_r2(&self, name: &str) -> Result<usize> {
         let bucket = self.bucket()?;
         let mut removed = 0;
-        for prefix in store.r2_prefixes() {
+        for prefix in crate::keys::erasure_prefixes(name) {
+            let mut cursor: Option<String> = None;
             loop {
-                let listed = bucket
+                let mut list = bucket
                     .list()
                     .prefix(prefix.clone())
-                    .limit(1000)
-                    .execute()
-                    .await?;
-                let keys: Vec<String> = listed.objects().iter().map(|o| o.key()).collect();
-                if keys.is_empty() {
+                    .delimiter("/")
+                    .limit(1000);
+                if let Some(c) = &cursor {
+                    list = list.cursor(c.clone());
+                }
+                let listed = list.execute().await?;
+                let keys =
+                    crate::keys::owned_keys(&prefix, listed.objects().iter().map(|o| o.key()));
+                if !keys.is_empty() {
+                    removed += keys.len();
+                    bucket.delete_multiple(keys).await?;
+                }
+                cursor = listed.cursor().filter(|_| listed.truncated());
+                if cursor.is_none() {
                     break;
                 }
-                removed += keys.len();
-                bucket.delete_multiple(keys).await?;
             }
         }
         Ok(removed)
+    }
+
+    /// Removes the working copies of the headless runs that opened this
+    /// repository: each run's engine object forgets its key and its copy.
+    async fn erase_working(&self, name: &str, runs: &[String]) -> usize {
+        let Ok(ns) = self.env.durable_object("ENGINE") else {
+            return 0;
+        };
+        let mut removed = 0;
+        for run in runs.iter().filter(|r| crate::keys::valid_run(r)) {
+            let headers = worker::Headers::new();
+            let set = [
+                ("x-paged-engine-op", "erase"),
+                ("x-paged-run", run.as_str()),
+                ("x-paged-document", name),
+            ]
+            .iter()
+            .all(|(k, v)| headers.set(k, v).is_ok());
+            let mut init = worker::RequestInit::new();
+            init.with_method(Method::Post).with_headers(headers);
+            let (Ok(stub), Ok(req), true) = (
+                ns.id_from_name(run).and_then(|id| id.get_stub()),
+                Request::new_with_init("https://engine/op", &init),
+                set,
+            ) else {
+                continue;
+            };
+            if stub
+                .fetch_with_request(req)
+                .await
+                .is_ok_and(|r| r.status_code() < 400)
+            {
+                removed += 1;
+            }
+        }
+        removed
     }
 
     async fn unregister(&self, workspace: Option<&str>, name: &str, principal: &str) {
@@ -333,11 +403,32 @@ impl DurableObject for RepoObject {
         };
         let store = DoStore::new(self.state.storage().sql(), &name);
         let report = self.collect(&store).await?;
+        // Something unreachable was too recent to collect: come back once
+        // its grace has passed, so an upload nobody followed with a ref
+        // does not stay.
+        if report["pending"].as_u64().is_some_and(|n| n > 0) {
+            let grace: u64 = self
+                .env
+                .var("PAGED_GC_GRACE_MS")
+                .ok()
+                .and_then(|v| v.to_string().parse().ok())
+                .unwrap_or(3_600_000);
+            let _ = self
+                .state
+                .storage()
+                .set_alarm(Duration::from_millis(grace.saturating_add(60_000)))
+                .await;
+        }
         let refs: BTreeMap<String, String> = store
             .refs()
             .into_iter()
             .map(|(k, v)| (k, v.to_hex()))
             .collect();
+        // A repository without a ref has nothing to snapshot, and nobody who
+        // could erase the snapshot.
+        if refs.is_empty() {
+            return Response::ok("collected");
+        }
         let evidence = store.evidence();
         let head = evidence
             .last()
@@ -346,7 +437,7 @@ impl DurableObject for RepoObject {
         let snapshot = serde_json::json!({ "repo": name, "ts": ts, "refs": refs, "evidence": { "entries": evidence.len(), "head": head }, "collected": report });
         self.bucket()?
             .put(
-                format!("b/{name}/{ts}.json"),
+                crate::keys::snapshot_key(&name, ts),
                 snapshot.to_string().into_bytes(),
             )
             .execute()
@@ -420,7 +511,62 @@ impl DurableObject for RepoObject {
             member,
         } = access(policy.as_ref(), workspace.is_some(), &principal);
 
+        // A signed download link reads one version and nothing else.
+        let link = req.headers().get(LINK_HEADER)?;
+        if let Some(version) = &link {
+            if !link_admits(req.method() == Method::Get, &route) {
+                return problem(403, "Refused", "a download link reads one version");
+            }
+            if !may_read {
+                return problem(404, "Not found", "no such repository");
+            }
+            let Some(commit) = parse(version) else {
+                return problem(400, "Bad request", "not a version");
+            };
+            let target = route.trim_start_matches("file/").to_string();
+            let wanted = match reachable(&store, &[commit], |c| *c != commit) {
+                Ok(w) => w,
+                Err(e) => return answer(e),
+            };
+            self.fetch_r2(&store, wanted.into_iter().map(|(_, h)| h))
+                .await?;
+            let mut repo = Repo::new(
+                store,
+                policy.unwrap_or_else(|| Err(Refusal::PolicyInvalid("none".into()))),
+            );
+            return match self
+                .faulting(&mut repo, |repo| {
+                    repo.export_commit(commit, &target, &ctx, false)
+                })
+                .await?
+            {
+                Ok(bytes) => {
+                    let mut resp = Response::from_bytes(bytes)?;
+                    resp.headers_mut()
+                        .set("content-type", "application/x-paged+zip")?;
+                    Ok(resp)
+                }
+                Err(e) => answer(e),
+            };
+        }
+        let quota = crate::limit::Quota::from(&self.env);
+
         match (req.method(), route.as_str()) {
+            // A headless run opened this repository: erasure removes its
+            // working copy. Only the MCP host sends this route.
+            (Method::Post, INTERNAL_WORKING) => {
+                if !may_read {
+                    return problem(404, "Not found", "no such repository");
+                }
+                let body: serde_json::Value = req.json().await?;
+                match body["run"].as_str().filter(|r| crate::keys::valid_run(r)) {
+                    Some(run) => {
+                        store.note_working(run);
+                        Response::from_json(&serde_json::json!({ "ok": true }))
+                    }
+                    None => problem(400, "Bad request", "not a run"),
+                }
+            }
             (Method::Post, "have") => {
                 if !may_write {
                     return problem(403, "Refused", "uploading needs write access");
@@ -443,6 +589,14 @@ impl DurableObject for RepoObject {
                     Ok(r) => r,
                     Err(e) => return answer(e),
                 };
+                // Admitted whole before anything is stored.
+                let new = records
+                    .iter()
+                    .filter(|(_, hash, _)| !store.has(hash))
+                    .map(|(_, _, bytes)| bytes.len() as u64);
+                if let Err(over) = quota.admit(store.used(), new) {
+                    return problem(413, "Quota", &over.to_string());
+                }
                 let bucket = self.bucket()?;
                 let mut stored = 0;
                 for (kind, hash, bytes) in records {
@@ -460,6 +614,10 @@ impl DurableObject for RepoObject {
                         store.record(kind, &hash, Some(&bytes), bytes.len() as u64);
                     }
                     stored += 1;
+                }
+                // Maintenance collects what no ref comes to reach.
+                if stored > 0 {
+                    self.schedule(&store, &name, workspace.as_deref()).await;
                 }
                 Response::from_json(&serde_json::json!({ "stored": stored }))
             }
@@ -545,7 +703,9 @@ impl DurableObject for RepoObject {
                     .await?;
                 match r {
                     Ok(()) => {
-                        self.register(workspace.as_deref(), &name, &principal).await;
+                        let bytes = repo.store.used();
+                        self.register(workspace.as_deref(), &name, &principal, bytes)
+                            .await;
                         self.schedule(&repo.store, &name, workspace.as_deref())
                             .await;
                         Response::from_json(&serde_json::json!({ "ref": ref_name, "at": mv.new }))
@@ -822,6 +982,13 @@ impl DurableObject for RepoObject {
                 if let Err(e) = tree.validate() {
                     return answer(e);
                 }
+                let new = objects
+                    .iter()
+                    .filter(|(h, _)| !store.has(h))
+                    .map(|(_, (_, bytes))| bytes.len() as u64);
+                if let Err(over) = quota.admit(store.used(), new) {
+                    return problem(413, "Quota", &over.to_string());
+                }
                 // Large blobs go to R2 before anything names them.
                 let bucket = self.bucket()?;
                 let mut small = BTreeMap::new();
@@ -853,7 +1020,9 @@ impl DurableObject for RepoObject {
                     .await?;
                 match r {
                     Ok(h) => {
-                        self.register(workspace.as_deref(), &name, &principal).await;
+                        let bytes = repo.store.used();
+                        self.register(workspace.as_deref(), &name, &principal, bytes)
+                            .await;
                         self.schedule(&repo.store, &name, workspace.as_deref())
                             .await;
                         Response::from_json(
@@ -879,11 +1048,17 @@ impl DurableObject for RepoObject {
                 // Erasure: the key first, so whatever R2 still holds is unreadable
                 // from this moment; then the bytes, the rows and the listing.
                 store.set_meta("key", &[]);
-                let removed = self.erase_r2(&store).await?;
+                let runs = store.working();
+                let removed = self.erase_r2(&name).await?;
+                let working = self.erase_working(&name, &runs).await;
                 store.wipe();
+                // No maintenance run writes a snapshot of what is gone.
+                let _ = self.state.storage().delete_alarm().await;
                 self.unregister(workspace.as_deref(), &name, &principal)
                     .await;
-                Response::from_json(&serde_json::json!({ "erased": name, "r2_objects": removed }))
+                Response::from_json(
+                    &serde_json::json!({ "erased": name, "r2_objects": removed, "working_copies": working }),
+                )
             }
             (Method::Post, "commit-file") => {
                 // A whole saved file as a version on `branch` (started at `base`
@@ -913,6 +1088,14 @@ impl DurableObject for RepoObject {
                         return answer(e);
                     }
                 }
+                let new = snap
+                    .objects
+                    .iter()
+                    .filter(|(h, _)| !repo.store.has(h))
+                    .map(|(_, (_, bytes))| bytes.len() as u64);
+                if let Err(over) = quota.admit(repo.store.used(), new) {
+                    return problem(413, "Quota", &over.to_string());
+                }
                 let bucket = self.bucket()?;
                 let mut small = BTreeMap::new();
                 for (h, (kind, bytes)) in snap.objects {
@@ -936,7 +1119,9 @@ impl DurableObject for RepoObject {
                     .await?;
                 match r {
                     Ok(h) => {
-                        self.register(workspace.as_deref(), &name, &principal).await;
+                        let bytes = repo.store.used();
+                        self.register(workspace.as_deref(), &name, &principal, bytes)
+                            .await;
                         self.schedule(&repo.store, &name, workspace.as_deref())
                             .await;
                         Response::from_json(&serde_json::json!({ "ref": branch, "at": h.to_hex() }))
@@ -1169,6 +1354,29 @@ mod tests {
         write: false,
         member: false,
     };
+
+    #[test]
+    fn a_download_link_reads_the_file_and_nothing_else() {
+        assert!(link_admits(true, "file/main"));
+        assert!(link_admits(true, "file/agent/run-1/draft"));
+        for (get, route) in [
+            (false, "file/main"),
+            (true, "file/"),
+            (true, "file"),
+            (true, ""),
+            (true, "refs"),
+            (true, "objects/00"),
+            (true, "evidence"),
+            (true, "log/main"),
+            (false, "refs/main"),
+            (false, "commit"),
+            (false, "gc"),
+            (false, ""),
+            (true, INTERNAL_WORKING),
+        ] {
+            assert!(!link_admits(get, route), "{get} {route}");
+        }
+    }
 
     #[test]
     fn someone_without_a_role_is_no_member() {

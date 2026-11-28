@@ -34,9 +34,12 @@ import {
 } from "node:fs";
 import {
   DATA_ORIGINS_ENV,
+  RESOURCE_POLICY_ENFORCED,
+  RESOURCE_POLICY_HEADER,
   connectSrc,
   parseDataOrigins,
-  rewriteHeadersCsp,
+  resourcePolicy,
+  rewriteHeaders,
 } from "./src/boot/network-policy";
 import {
   REPORT_PATH as TRUSTED_TYPES_REPORT_PATH,
@@ -131,11 +134,15 @@ type PolicyResponse = {
   getHeader(name: string): unknown;
   setHeader(name: string, value: string | string[]): void;
 };
-function addPolicy(res: PolicyResponse, policy: string) {
-  const prev = res.getHeader("Content-Security-Policy");
+function addPolicy(
+  res: PolicyResponse,
+  policy: string,
+  header = "Content-Security-Policy",
+) {
+  const prev = res.getHeader(header);
   const list = prev === undefined ? [] : [prev].flat().map(String);
   if (!list.includes(policy)) list.push(policy);
-  res.setHeader("Content-Security-Policy", list.length === 1 ? list[0] : list);
+  res.setHeader(header, list.length === 1 ? list[0] : list);
 }
 
 // ADR 240, ADR 273 — Trusted Types, enforced (src/boot/trusted-types.ts holds
@@ -221,11 +228,39 @@ const CONNECT_SRC = connectSrc(DATA_ORIGINS);
 // and the Playwright runs lose hot updates.
 const CONNECT_SRC_DEV = `${CONNECT_SRC} ws://127.0.0.1:* ws://localhost:*`;
 
+// The resource policy (src/boot/network-policy.ts holds the value and the
+// one switch between enforced and report-only; public/_headers ships the
+// same). The dev and preview servers send it under the header the switch
+// names: always once it is enforced, so a local page is bound like the
+// deployed one; while it is report-only, only in a run that collects reports
+// (PAGED_CSP_REPORT_LOG, the file the report route above appends to), since
+// a report-only violation also writes a console error on every page load.
+const SEND_RESOURCE_POLICY =
+  RESOURCE_POLICY_ENFORCED || Boolean(process.env.PAGED_CSP_REPORT_LOG);
+
 const networkConnectSrcPolicy = {
   name: "network-connect-src-policy",
   configureServer(server: import("vite").ViteDevServer) {
     server.middlewares.use((_req, res, next) => {
       addPolicy(res, CONNECT_SRC_DEV);
+      if (SEND_RESOURCE_POLICY) {
+        addPolicy(
+          res,
+          resourcePolicy({ connect: CONNECT_SRC_DEV, dev: true }),
+          RESOURCE_POLICY_HEADER,
+        );
+      }
+      next();
+    });
+  },
+  configurePreviewServer(server: import("vite").PreviewServer) {
+    if (!SEND_RESOURCE_POLICY) return;
+    server.middlewares.use((_req, res, next) => {
+      addPolicy(
+        res,
+        resourcePolicy({ connect: CONNECT_SRC }),
+        RESOURCE_POLICY_HEADER,
+      );
       next();
     });
   },
@@ -240,17 +275,18 @@ const networkConnectSrcPolicy = {
     );
   },
   // Build only: `public/_headers` carries the floor (committed, reviewed);
-  // when the build admits data origins, the copy in the output carries the
-  // same policy as the `<meta>` — the two must never disagree (they
-  // intersect, so a stale floor would silently block the listed origins).
+  // the copy in the output carries this build's policies, written from the
+  // module: the wall's line, the same policy as the `<meta>` (the two
+  // intersect, so a stale floor would silently block the listed origins),
+  // and the resource policy's line, under the header the module's switch
+  // names and with the same connect-src (enforced, it intersects too).
   writeBundle(options: { dir?: string }) {
-    if (DATA_ORIGINS.length === 0 || !options.dir) return;
+    if (!options.dir) return;
     const file = resolve(options.dir, "_headers");
     if (!existsSync(file)) return;
-    writeFileSync(
-      file,
-      rewriteHeadersCsp(readFileSync(file, "utf8"), CONNECT_SRC),
-    );
+    const shipped = readFileSync(file, "utf8");
+    const built = rewriteHeaders(shipped, CONNECT_SRC);
+    if (built !== shipped) writeFileSync(file, built);
   },
 };
 

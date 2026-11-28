@@ -6,7 +6,8 @@
 
   Where a paged.server sends the sign-in popup back. It hands the code to the
   editor over a same-origin BroadcastChannel (the editor is cross-origin
-  isolated, so this window has no opener) and closes.
+  isolated, so this window has no opener) and closes. Its script is a file
+  (oauth-callback.js): the page's script-src admits no inline script.
 -->
 <html lang="en">
   <head>
@@ -17,19 +18,6 @@
     style="font: 14px system-ui; background: #111; color: #ddd; padding: 24px"
   >
     <p id="msg">Signing in…</p>
-    <script>
-      const q = new URLSearchParams(location.search);
-      const channel = new BroadcastChannel("paged-oauth");
-      channel.postMessage({
-        state: q.get("state"),
-        code: q.get("code"),
-        error: q.get("error"),
-      });
-      channel.close();
-      document.getElementById("msg").textContent = q.get("code")
-        ? "Signed in. You can close this window."
-        : "Sign-in was not completed.";
-      setTimeout(() => window.close(), 300);
-    </script>
+    <script src="oauth-callback.js"></script>
   </body>
 </html>

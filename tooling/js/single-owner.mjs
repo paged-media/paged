@@ -21,6 +21,7 @@
 //
 //   bun tooling/js/single-owner.mjs            check (CI)
 //   bun tooling/js/single-owner.mjs --write    record the copies that exist
+//   --root <dir>   another tree (its tooling/single-owner.json): the self-test
 //
 // A capability has ONE owner. Each rule in `tooling/single-owner.json` names a
 // capability by a pattern that only its implementation contains (a lookup
@@ -34,10 +35,14 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { spawnSync } from "node:child_process";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const rootAt = process.argv.indexOf("--root");
+const ROOT =
+  rootAt !== -1 && process.argv[rootAt + 1]
+    ? resolve(process.argv[rootAt + 1])
+    : join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const CONFIG = join(ROOT, "tooling", "single-owner.json");
 const EXTENSIONS = [".rs", ".ts", ".tsx", ".mjs"];
 /** Paths no rule looks at: generated, vendored, fixtures, and this tool. */

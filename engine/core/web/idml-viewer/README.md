@@ -97,3 +97,6 @@ package at the tag's version.
 AGPL-3.0-only OR LicenseRef-PMEL — see `LICENSE.md` and `LICENSE` in this
 package. Versions published before the relicense (ADR PM-0001) remain
 available under MPL-2.0 OR LicenseRef-PMEL.
+
+The session wasm is built from Rust crates of other authors; their licences
+and notices are in `THIRD-PARTY-NOTICES.md` in this package.

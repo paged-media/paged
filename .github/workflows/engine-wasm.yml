@@ -10,7 +10,11 @@ name: engine / wasm
 # same four parts (about half an hour of fat-LTO build, a dozen times). Now
 # this workflow builds once and saves the cache; the others, on a miss, wait
 # for this run of the same commit and restore its build
-# (.github/actions/engine-wasm, "BUILD ONCE").
+# (.github/actions/engine-wasm, "BUILD ONCE"). When this run fails or is
+# cancelled they stop waiting at once and build themselves.
+#
+# Dispatched on a work branch together with other workflows, it is the
+# builder of that branch's commit: the dispatched callers wait for it.
 #
 # It runs on EVERY push to main, with no path filter: the others can only
 # wait for a run that exists, and a cache entry can also go missing without
@@ -60,6 +64,12 @@ jobs:
         with:
           wait: "false"
           artifact: "false"
+
+      # The decision the other workflows take while this one builds (wait,
+      # restore or build), against a stubbed `gh`: a few seconds. After the
+      # build, so that a failure here leaves the saved build to the others.
+      - name: wait-for-builder tests
+        run: bash .github/actions/engine-wasm/wait-for-builder.test.sh
 
       - name: built or restored
         run: |

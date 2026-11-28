@@ -11,8 +11,11 @@ concurrency:
 # paged.server's Rust workspace (apps/server/server: the Worker crate and the
 # sync client). It path-depends on the engine's paged-repo and paged-mcp
 # (engine/core/crates/), so an engine change can break it as well as a
-# server one. A minimal lane: the workspace must resolve from the committed
-# Cargo.lock and check, and must not reach flo_curves (see the guard).
+# server one. The workspace must resolve from the committed Cargo.lock, be
+# formatted, pass clippy and its native unit tests, check for wasm32 (what
+# ships), and must not reach flo_curves (see the guard). The integration tests
+# of paged-sync need a running Worker and stay an opt-in lane
+# (`#[ignore = "server: …"]`, apps/server/server/.config/nextest.toml).
 on:
   workflow_dispatch:
   push:
@@ -65,6 +68,7 @@ jobs:
         with:
           toolchain: ${{ steps.pin.outputs.channel }}
           targets: wasm32-unknown-unknown
+          components: rustfmt, clippy
       - name: mold (the Rust linker on Linux, .cargo/config.toml)
         if: runner.os == 'Linux'
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
@@ -74,6 +78,14 @@ jobs:
           prefix-key: v0-rust-server
           # Only main writes the cache; pull requests restore main's (A10).
           save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: nextest
+
+      # The workspace's own two crates: `--all` would also format the engine
+      # crates it path-depends on, which the engine's lane owns.
+      - name: fmt
+        run: cargo fmt --check -p paged-server -p paged-sync
 
       # The engine patches flo_curves (engine/core/Cargo.toml, C-21), and a
       # [patch] applies only in the workspace that declares it. Depending on
@@ -97,6 +109,15 @@ jobs:
 
       - name: check (native)
         run: cargo check --workspace --all-targets --locked
+
+      - name: clippy
+        run: cargo clippy --workspace --all-targets --locked -- -D warnings
+
+      # paged-server's unit tests (sealing, tokens and links, redirect
+      # matching, consent, membership, limits and quotas, erasure keys). They
+      # need no server; a run that executed none fails.
+      - name: test (native)
+        run: cargo nextest run --workspace --locked --no-tests=fail
 
       # paged-server ships as a Worker (wasm32).
       - name: check (wasm32)

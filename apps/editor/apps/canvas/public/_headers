@@ -50,7 +50,7 @@
   # the consented set is empty. `connect-src` only — no `default-src` — so this
   # line does NOT bound what elements load: an `<img>`, a stylesheet, a font,
   # a media element, a script element or a frame can still name another
-  # origin. The policy that bounds those is the report-only line further down.
+  # origin. The policy that bounds those is the resource policy further down.
   # Lock-step with the dev header in apps/canvas/vite.config.ts. This must stay
   # the FIRST Content-Security-Policy line: the build's rewrite replaces it.
   Content-Security-Policy: connect-src 'self' blob: data: https://modules.paged.media
@@ -58,33 +58,22 @@
   # script or script-URL sink without a policy is refused, and the violation
   # is reported to the Pages Function at /api/csp-report. A policy of its own
   # (a second Content-Security-Policy line; Pages joins the two with a comma,
-  # and the browser enforces both), so the build's connect-src rewrite above
+  # and the browser enforces both), so the build's rewrite of the wall above
   # never touches it. The value is src/boot/trusted-types.ts's
   # TRUSTED_TYPES_POLICY (the dev server sends it from there;
   # scripts/trusted-types.test.mjs keeps the two equal).
   Content-Security-Policy: require-trusted-types-for 'script'; report-uri /api/csp-report
-  # The resource policy, REPORT-ONLY: nothing is blocked by it yet; each
-  # violation is posted to /api/csp-report. It states what the editor is known
-  # to load, so the reports show what an enforced policy would break before it
-  # is enforced (and the dev server does not send it yet).
-  #   default-src  same-origin for everything not named below
-  #   script-src   the editor's own scripts, blob: workers and glue, the module
-  #                host; 'wasm-unsafe-eval' compiles the engines' wasm;
-  #                'unsafe-eval' is the scripting playground's `new Function`,
-  #                whose source Trusted Types (above) must approve
-  #   worker-src   the editor's workers, by URL or from a blob
-  #   style-src    'unsafe-inline': the entry page's <style>, style attributes,
-  #                and the sandboxed web preview (a srcdoc frame inherits this
-  #                policy and carries its own stricter one)
-  #   img/font/media-src  same-origin, blob: and data: (document bytes)
-  #   connect-src  the wall above, restated so default-src does not narrow it;
-  #                a build that admits data origins rewrites only the enforced
-  #                line, so those origins are reported here
-  #   frame-src    embed.html in the embedding demo
-  #   object-src 'none', base-uri 'self', form-action 'self'
-  # Known report: oauth-callback.html runs an inline script, which script-src
-  # here does not admit; it moves to a file before this policy is enforced.
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://modules.paged.media; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://modules.paged.media; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report
+  # The resource policy, REPORT-ONLY: nothing is blocked by it; each violation
+  # is posted to /api/csp-report. Its header name and its value are
+  # src/boot/network-policy.ts's RESOURCE_POLICY_HEADER and resourcePolicy()
+  # (the directives are explained there): the module's one switch,
+  # RESOURCE_POLICY_ENFORCED, decides between report-only and enforced,
+  # scripts/trusted-types.test.mjs holds this line to the module, the build
+  # writes the output's line from it (with the build's connect-src), and the
+  # dev and preview servers read the same switch (vite.config.ts).
+  # It stays report-only until every directive is known to admit what the
+  # editor loads; docs/design/resource-policy.md lists what is not yet.
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://modules.paged.media; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://modules.paged.media; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://modules.paged.media; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report
 
 # Embedding plan E6 — embed.html is the editor a host drives through an
 # iframe. Which pages may frame it is a deploy-time list: the floor is the

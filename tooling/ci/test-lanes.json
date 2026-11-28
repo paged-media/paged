@@ -367,10 +367,10 @@
       "files": ["modules/publish/packages/**"]
     },
     {
-      "name": "tooling / ci scripts",
+      "name": "tooling / guard scripts",
       "workflow": "fmt.yml",
-      "evidence": "bun test tooling/ci",
-      "files": ["tooling/ci/**"]
+      "evidence": "bun test --timeout 30000 tooling/ci tooling/js tooling/docs",
+      "files": ["tooling/ci/**", "tooling/js/**", "tooling/docs/**"]
     }
   ],
   "unlaned": [

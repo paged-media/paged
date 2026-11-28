@@ -17,7 +17,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 // D-03 — the page's network wall (`connect-src`), computed in ONE place
-// (ADR 218). Pure and dependency-free: vite.config.ts builds the dev header,
+// (ADR 218), with the resource policy next to it (further down). Pure and
+// dependency-free: vite.config.ts builds the dev header,
 // the injected `<meta>` and the shipped `_headers` from it, the consent
 // dialog asks it whether a consented origin is actually reachable, and
 // scripts/network-policy.test.mjs tests it under node.
@@ -99,6 +100,106 @@ export function rewriteHeadersCsp(headers: string, policy: string): string {
     throw new Error("_headers has no Content-Security-Policy line to rewrite");
   }
   return headers.replace(re, `$1${policy}`);
+}
+
+// ------------------------------------------------------ the resource policy
+//
+// The full policy: what the editor may load, element loads included (the
+// wall above bounds script-initiated requests only). ONE switch decides
+// whether the browser enforces it or only reports, and everything that sends
+// it reads the switch and the value from here: the shipped `_headers` (the
+// committed line is held to this module by scripts/trusted-types.test.mjs,
+// and the build rewrites the output's line from it), and the dev and preview
+// servers (vite.config.ts).
+
+/** Whether the resource policy is enforced. `false`: it is sent as
+ *  `Content-Security-Policy-Report-Only`, blocks nothing, and each violation
+ *  is posted to `CSP_REPORT_PATH`. Flip it only when every directive is
+ *  known to admit what the editor loads (docs/design/resource-policy.md
+ *  lists what is not yet); the committed `public/_headers` line changes its
+ *  header name with it (the test says so). */
+export const RESOURCE_POLICY_ENFORCED: boolean = false;
+
+/** The header the resource policy is sent as. */
+export const RESOURCE_POLICY_HEADER = RESOURCE_POLICY_ENFORCED
+  ? "Content-Security-Policy"
+  : "Content-Security-Policy-Report-Only";
+
+/** Where the browser posts a violation report (the same route as the
+ *  Trusted Types policy's, src/boot/trusted-types.ts `REPORT_PATH`). */
+export const CSP_REPORT_PATH = "/api/csp-report";
+
+/**
+ * The resource policy's value.
+ *
+ *   default-src  same-origin for everything not named below
+ *   script-src   the editor's own scripts, blob: workers and glue, the module
+ *                host; 'wasm-unsafe-eval' compiles the engines' wasm;
+ *                'unsafe-eval' is the scripting playground's `new Function`,
+ *                whose source Trusted Types must approve
+ *   worker-src   the editor's workers, by URL or from a blob
+ *   style-src    'unsafe-inline': the entry page's <style>, style attributes,
+ *                and the sandboxed web preview (a srcdoc frame inherits this
+ *                policy and carries its own stricter one)
+ *   img-src      same-origin, blob: and data: (document bytes), and the
+ *                module host (a sample's cover picture)
+ *   font-src, media-src  same-origin, blob: and data:
+ *   connect-src  the wall, restated so default-src does not narrow it:
+ *                `connect` is the build's `connectSrc(origins)`
+ *   frame-src    embed.html in the embedding demo
+ *   object-src 'none', base-uri 'self', form-action 'self'
+ *
+ * `dev` is the Vite dev server's page: its React refresh preamble is an
+ * inline script.
+ */
+export function resourcePolicy(
+  options: { connect?: string; dev?: boolean } = {},
+): string {
+  const connect = options.connect ?? CONNECT_SRC_FLOOR;
+  const inline = options.dev ? " 'unsafe-inline'" : "";
+  return [
+    "default-src 'self'",
+    `script-src 'self'${inline} 'wasm-unsafe-eval' 'unsafe-eval' blob: ${MODULE_HOST_ORIGIN}`,
+    "worker-src 'self' blob:",
+    "style-src 'self' 'unsafe-inline'",
+    `img-src 'self' blob: data: ${MODULE_HOST_ORIGIN}`,
+    "font-src 'self' blob: data:",
+    "media-src 'self' blob: data:",
+    connect,
+    "frame-src 'self'",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    `report-uri ${CSP_REPORT_PATH}`,
+  ].join("; ");
+}
+
+/** Replace the resource policy's line of a `_headers` file (the line whose
+ *  value starts with `default-src`, under either header name) with this
+ *  module's header and value. Throws when the file has none. */
+export function rewriteHeadersResourcePolicy(
+  headers: string,
+  connect: string = CONNECT_SRC_FLOOR,
+): string {
+  const re =
+    /^(\s*)Content-Security-Policy(?:-Report-Only)?:\s*default-src .*$/m;
+  if (!re.test(headers)) {
+    throw new Error("_headers has no resource policy line to rewrite");
+  }
+  return headers.replace(
+    re,
+    (_line, indent: string) =>
+      `${indent}${RESOURCE_POLICY_HEADER}: ${resourcePolicy({ connect })}`,
+  );
+}
+
+/** The `_headers` a build ships: the wall's line and the resource policy's
+ *  line, both from this module, for the build's `connect-src`. */
+export function rewriteHeaders(headers: string, connect: string): string {
+  return rewriteHeadersResourcePolicy(
+    rewriteHeadersCsp(headers, connect),
+    connect,
+  );
 }
 
 /** Whether the page's wall admits a consented origin. */

@@ -45,6 +45,13 @@
 //   bun scripts/third-party-notices.mjs [out file]    default: ../THIRD-PARTY-NOTICES.md
 //   bun scripts/third-party-notices.mjs --list        the crate table only, to stdout
 //
+// Another package that ships engine wasm writes its own file with the same
+// walk (@paged-media/viewer: engine/core/web/idml-viewer/scripts/third-party-notices.mjs):
+//
+//   --crate=<name>[:<feature>+<feature>]   a shipped wasm crate (repeatable); replaces the three above
+//   --title=<text>                         the file's heading
+//   --intro=<text>                         the paragraphs under the heading
+//
 // It needs cargo and the crates' sources (cargo fetches what is missing).
 
 import { execFileSync } from "node:child_process";
@@ -56,12 +63,24 @@ import { fileURLToPath } from "node:url";
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const workspace = resolve(pkg, "..", "..", "engine", "core");
 
+const args = process.argv.slice(2);
+/** The values of every `--<name>=<value>` argument. */
+const option = (name) =>
+  args
+    .filter((a) => a.startsWith(`--${name}=`))
+    .map((a) => a.slice(name.length + 3));
+
 /** The crates whose wasm this package ships, with their build features. */
-const SHIPPED = [
+const PAGED = [
   { crate: "paged-canvas-wasm", features: ["gpu"] },
   { crate: "paged-introspect-wasm", features: [] },
   { crate: "paged-repo-wasm", features: [] },
 ];
+const named = option("crate").map((spec) => {
+  const [crate, features = ""] = spec.split(":");
+  return { crate, features: features.split("+").filter(Boolean) };
+});
+const SHIPPED = named.length > 0 ? named : PAGED;
 const TARGET = "wasm32-unknown-unknown";
 const LICENCE_FILE = /^(licen[sc]e|copying|copyright|notice|unlicense)/i;
 // A licence file larger than this is not a licence text.
@@ -72,7 +91,6 @@ function fail(message) {
   process.exit(1);
 }
 
-const args = process.argv.slice(2);
 const listOnly = args.includes("--list");
 const out = resolve(
   args.find((a) => !a.startsWith("--")) ?? join(pkg, "THIRD-PARTY-NOTICES.md"),
@@ -194,9 +212,8 @@ for (const p of crates) {
   if (found === 0) without.push(p);
 }
 
-const lines = [
-  "# Third-party notices: the engine wasm",
-  "",
+const title = option("title")[0] ?? "Third-party notices: the engine wasm";
+const intro = option("intro")[0]?.split("\n") ?? [
   "`@paged-media/paged` ships the paged engine as three WebAssembly modules",
   "(`paged_canvas_wasm_bg.wasm`, `introspect/paged_introspect_wasm_bg.wasm`,",
   "`repo/paged_repo_wasm_bg.wasm`). They are built from the Rust crates below,",
@@ -208,6 +225,11 @@ const lines = [
   "it may name a crate that no shipped module links. The JavaScript in the",
   "`paged` command has its own file, `dist/THIRD-PARTY-NOTICES.md`; the bundled",
   "face is Inter, under the SIL Open Font License 1.1 (`fonts/OFL-inter.txt`).",
+];
+const lines = [
+  `# ${title}`,
+  "",
+  ...intro,
   "",
   `## Crates (${crates.length})`,
   "",

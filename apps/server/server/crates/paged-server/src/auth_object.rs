@@ -53,8 +53,10 @@ fn now() -> i64 {
 
 impl DurableObject for AuthObject {
     fn new(state: State, env: Env) -> Self {
-        if let Err(e) = state.storage().sql().exec(SCHEMA, None) {
-            worker::console_error!("auth schema: {e}");
+        for schema in [SCHEMA, crate::limit::SCHEMA] {
+            if let Err(e) = state.storage().sql().exec(schema, None) {
+                worker::console_error!("auth schema: {e}");
+            }
         }
         AuthObject { state, env }
     }
@@ -65,6 +67,15 @@ impl DurableObject for AuthObject {
         let t = now();
         sql.exec("DELETE FROM items WHERE exp < ?", vec![V::Integer(t)])?;
         match op.op.as_str() {
+            // The buckets of callers who are not signed in, keyed by network
+            // address (`limit::client`): `data` holds the charges.
+            "limit" => {
+                let Some(charges) = crate::limit::charges_of(&json!({ "charges": op.data })) else {
+                    return Response::error("no such limit", 400);
+                };
+                let verdict = crate::limit::charge(&sql, &op.key, &charges, t)?;
+                Response::from_json(&json!({ "data": crate::limit::answer(verdict) }))
+            }
             "put" => {
                 sql.exec(
                     "INSERT OR REPLACE INTO items (tbl, key, data, exp) VALUES (?, ?, ?, ?)",

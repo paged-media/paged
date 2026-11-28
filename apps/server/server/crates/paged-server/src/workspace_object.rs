@@ -42,7 +42,8 @@ use crate::{ACTOR_HEADER, ROUTE_HEADER};
 const SCHEMA: &str = "CREATE TABLE IF NOT EXISTS policy_log (seq INTEGER PRIMARY KEY,
   policy TEXT NOT NULL, actor TEXT NOT NULL, ts INTEGER NOT NULL, prev TEXT, hash TEXT NOT NULL);
 CREATE TABLE IF NOT EXISTS repos (name TEXT PRIMARY KEY, created INTEGER NOT NULL, updated INTEGER NOT NULL);
-CREATE TABLE IF NOT EXISTS live (session TEXT PRIMARY KEY, document TEXT NOT NULL, title TEXT NOT NULL, since INTEGER NOT NULL);";
+CREATE TABLE IF NOT EXISTS live (session TEXT PRIMARY KEY, document TEXT NOT NULL, title TEXT NOT NULL, since INTEGER NOT NULL);
+CREATE TABLE IF NOT EXISTS usage (name TEXT PRIMARY KEY, bytes INTEGER NOT NULL);";
 
 /// The route a repository uses to read its workspace's policy. The Worker
 /// never forwards a client path under `internal/`.
@@ -51,7 +52,6 @@ pub const INTERNAL_POLICY: &str = "internal/policy";
 #[durable_object]
 pub struct WorkspaceObject {
     state: State,
-    #[allow(dead_code)]
     env: Env,
 }
 
@@ -137,8 +137,10 @@ impl WorkspaceObject {
 
 impl DurableObject for WorkspaceObject {
     fn new(state: State, env: Env) -> Self {
-        if let Err(e) = state.storage().sql().exec(SCHEMA, None) {
-            worker::console_error!("workspace schema: {e}");
+        for schema in [SCHEMA, crate::limit::SCHEMA] {
+            if let Err(e) = state.storage().sql().exec(schema, None) {
+                worker::console_error!("workspace schema: {e}");
+            }
         }
         WorkspaceObject { state, env }
     }
@@ -169,17 +171,64 @@ impl DurableObject for WorkspaceObject {
             let ts = worker::Date::now().as_millis() as i64;
             self.state.storage().sql().exec(
                 "INSERT INTO repos (name, created, updated) VALUES (?, ?, ?) ON CONFLICT(name) DO UPDATE SET updated = excluded.updated",
-                vec![V::String(name), V::Integer(ts), V::Integer(ts)],
+                vec![V::String(name.clone()), V::Integer(ts), V::Integer(ts)],
             )?;
+            // What the repository holds, as of this ref move: the directory's
+            // total is what an identity's storage quota is measured by.
+            if let Some(bytes) = body["bytes"].as_u64() {
+                self.state.storage().sql().exec(
+                    "INSERT OR REPLACE INTO usage (name, bytes) VALUES (?, ?)",
+                    vec![
+                        V::String(name),
+                        V::Integer(bytes.min(i64::MAX as u64) as i64),
+                    ],
+                )?;
+            }
             return Response::from_json(&json!({ "ok": true }));
         }
         if route == "internal/unregister" {
             let body: Value = req.json().await?;
-            self.state.storage().sql().exec(
-                "DELETE FROM repos WHERE name = ?",
-                vec![V::String(body["name"].as_str().unwrap_or("").into())],
-            )?;
+            for table in ["repos", "usage"] {
+                self.state.storage().sql().exec(
+                    &format!("DELETE FROM {table} WHERE name = ?"),
+                    vec![V::String(body["name"].as_str().unwrap_or("").into())],
+                )?;
+            }
             return Response::from_json(&json!({ "ok": true }));
+        }
+        // The Worker charging the identity whose home this is (`limit::identity`).
+        // Bytes are also held against what the identity's repositories store.
+        if route == crate::limit::INTERNAL_LIMIT {
+            let body: Value = req.json().await?;
+            let Some(charges) = crate::limit::charges_of(&body) else {
+                return Response::error("no such limit", 400);
+            };
+            let sql = self.state.storage().sql();
+            let adding: u64 = charges
+                .iter()
+                .filter(|(l, _)| *l == crate::limit::Limit::Bytes)
+                .map(|(_, c)| *c)
+                .sum();
+            if adding > 0 {
+                let stored = match sql
+                    .exec("SELECT COALESCE(SUM(bytes), 0) FROM usage", None)?
+                    .raw()
+                    .next()
+                {
+                    Some(Ok(r)) => match r[0] {
+                        V::Integer(n) => n.max(0) as u64,
+                        V::Float(n) => n.max(0.0) as u64,
+                        _ => 0,
+                    },
+                    _ => 0,
+                };
+                if !crate::limit::Quota::from(&self.env).identity_admits(stored, adding) {
+                    return Response::from_json(&json!({ "ok": false, "quota": true }));
+                }
+            }
+            let now = worker::Date::now().as_millis() as i64;
+            let verdict = crate::limit::charge(&sql, "", &charges, now)?;
+            return Response::from_json(&crate::limit::answer(verdict));
         }
         if route == "internal/repos" {
             return Response::from_json(&self.repos()?);

@@ -276,6 +276,23 @@ impl WorkerHost<'_> {
                     .await
                 {
                     Ok((_, _, b)) => {
+                        // The repository learns of the run's working copy, so
+                        // that erasing the repository removes it. A copy the
+                        // repository does not know of is not kept.
+                        let note = self
+                            .repo(
+                                args,
+                                Method::Post,
+                                crate::repo_object::INTERNAL_WORKING,
+                                "",
+                                Some(json!({ "run": self.run })),
+                            )
+                            .await;
+                        if let Err(e) = note {
+                            let doc = [("x-paged-document", name.as_str())];
+                            let _ = self.engine_op("erase", &doc, None).await;
+                            return Outcome::error(e);
+                        }
                         Outcome::json(json!({ "opened": json(&b), "engine": "headless" }))
                     }
                     Err(e) => Outcome::error(e),
@@ -498,15 +515,34 @@ impl Host for WorkerHost<'_> {
                     Ok(d) => d,
                     Err(e) => return Outcome::error(e),
                 };
+                // The link names the version the ref is at now, read as this
+                // person: someone who may not read the repository gets no
+                // link, and the link does not follow the ref.
+                let reference = reference(&args, "ref");
+                let q = format!("ref={}", enc(&reference));
+                let version = match self.repo(&args, Method::Get, "tree", &q, None).await {
+                    Ok(b) => serde_json::from_slice::<Value>(&b)
+                        .ok()
+                        .and_then(|t| t["version"].as_str().map(String::from)),
+                    Err(e) => return Outcome::error(e),
+                };
+                let Some(version) = version else {
+                    return Outcome::error("that version could not be read");
+                };
                 let link = oauth::mint_link(
                     &cfg,
                     &self.origin,
-                    &name,
-                    ws.as_deref(),
-                    &reference(&args, "ref"),
-                    &self.principal,
+                    &oauth::Link {
+                        object: name,
+                        workspace: ws,
+                        reference,
+                        version: version.clone(),
+                        actor: self.principal.clone(),
+                    },
                 );
-                Outcome::json(json!({ "url": link, "expires_in": 600 }))
+                Outcome::json(
+                    json!({ "url": link, "version": version, "expires_in": oauth::LINK_TTL }),
+                )
             }
             "lookup_api" => {
                 Outcome::json(paged_mcp::lookup(args["query"].as_str().unwrap_or(""), 12))
@@ -573,7 +609,16 @@ pub async fn serve(mut req: Request, env: &Env) -> Result<Response> {
     let session = req.headers().get(SESSION_HEADER)?.filter(|s| {
         !s.is_empty() && s.len() <= 64 && s.bytes().all(|b| b.is_ascii_alphanumeric() || b == b'-')
     });
-    let msg: Value = match req.json().await {
+    let raw = req.bytes().await?;
+    // Every message is charged to the signed-in person, by count and by size.
+    let charges = [
+        (crate::limit::Limit::Mcp, 1),
+        (crate::limit::Limit::Bytes, raw.len() as u64),
+    ];
+    if let Some(refused) = crate::limit::identity(env, &who.id, &charges).await? {
+        return Ok(refused);
+    }
+    let msg: Value = match serde_json::from_slice(&raw) {
         Ok(m) => m,
         Err(_) => {
             return Response::from_json(

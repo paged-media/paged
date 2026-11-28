@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Every first-party dependency goes through the workspace.
 //
-//   bun tooling/js/check-workspace-deps.mjs
+//   bun tooling/js/check-workspace-deps.mjs [--root <dir>]
 //
 // The packages of the root Bun workspace (/package.json `workspaces`) reach
 // each other through `workspace:` specifiers, and nothing first-party is
@@ -18,10 +18,15 @@
 
 import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
+import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+// `--root <dir>` checks another tree: the self-test.
+const rootAt = process.argv.indexOf("--root");
+const ROOT =
+  rootAt !== -1 && process.argv[rootAt + 1]
+    ? resolve(process.argv[rootAt + 1])
+    : join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const FIELDS = [
   "dependencies",
   "devDependencies",

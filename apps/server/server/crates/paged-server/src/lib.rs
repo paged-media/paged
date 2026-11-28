@@ -42,6 +42,8 @@ mod auth_object;
 mod cors;
 mod crypto;
 mod engine_object;
+mod keys;
+mod limit;
 mod mcp;
 mod oauth;
 mod problem;
@@ -73,6 +75,9 @@ pub(crate) const WORKSPACE_HEADER: &str = "x-paged-workspace";
 pub(crate) const ON_BEHALF_HEADER: &str = "x-paged-on-behalf-of";
 pub(crate) const RUN_HEADER: &str = "x-paged-run";
 pub(crate) const CLIENT_HEADER: &str = "x-paged-client";
+/// Set only by the download route: the request came through a signed link
+/// and reads this one version.
+pub(crate) const LINK_HEADER: &str = "x-paged-link-version";
 
 fn valid_repo(name: &str) -> bool {
     !name.is_empty()
@@ -129,6 +134,15 @@ async fn route(mut req: Request, env: Env) -> Result<Response> {
                 "no identity provider or token secret",
             );
         };
+        // Nobody is signed in on these routes: they are limited by address,
+        // registration (which is stored for a year) more tightly.
+        let limit = match (req.method(), route) {
+            (Method::Post, "register") => limit::Limit::Register,
+            _ => limit::Limit::SignIn,
+        };
+        if let Some(refused) = limit::client(&env, &req, limit).await? {
+            return Ok(refused);
+        }
         return match (req.method(), route) {
             (Method::Post, "register") => oauth::register(req, &env).await,
             (Method::Get, "authorize") => oauth::authorize(req, &env, &cfg).await,
@@ -223,6 +237,15 @@ async fn route(mut req: Request, env: Env) -> Result<Response> {
     init.with_method(req.method()).with_headers(headers);
     if !matches!(req.method(), Method::Get | Method::Head) {
         let body = req.bytes().await?;
+        // Every write is charged to whoever makes it, by count and by size,
+        // before a repository or a workspace sees it.
+        let charges = [
+            (limit::Limit::Write, 1),
+            (limit::Limit::Bytes, body.len() as u64),
+        ];
+        if let Some(refused) = limit::identity(&env, &actor, &charges).await? {
+            return Ok(refused);
+        }
         init.with_body(Some(
             worker::js_sys::Uint8Array::from(body.as_slice()).into(),
         ));
@@ -232,18 +255,34 @@ async fn route(mut req: Request, env: Env) -> Result<Response> {
     stub.fetch_with_request(forwarded).await
 }
 
-/// A signed download link (`download_link`): the person it was minted for may
-/// read that version, without a token, for ten minutes.
+/// A signed download link (`download_link`): whoever holds it reads the one
+/// version it names, without a token, for five minutes, and only while the
+/// person it was minted for may still read the repository. The link carries
+/// none of that person's other rights: the repository is told the request
+/// came through a link (`LINK_HEADER`) and answers the file, nothing else.
 async fn download(token: &str, env: &Env) -> Result<Response> {
     let Some(cfg) = oauth::Config::from(env) else {
         return problem(503, "Not configured", "this server signs no links");
     };
-    let Some((object, workspace, reference, actor)) = oauth::verify_link(&cfg, token) else {
+    let Some(oauth::Link {
+        object,
+        workspace,
+        reference,
+        version,
+        actor,
+    }) = oauth::verify_link(&cfg, token)
+    else {
         return problem(403, "Link expired or forged", "ask for a new one");
     };
+    // A link can be followed any number of times while it lives: each
+    // download is charged to the person it was minted for.
+    if let Some(refused) = limit::identity(env, &actor, &[(limit::Limit::Download, 1)]).await? {
+        return Ok(refused);
+    }
     let headers = Headers::new();
     headers.set(ACTOR_HEADER, &actor)?;
     headers.set(ROUTE_HEADER, &format!("file/{reference}"))?;
+    headers.set(LINK_HEADER, &version)?;
     headers.set(REPO_HEADER, &object)?;
     if let Some(ws) = &workspace {
         headers.set(WORKSPACE_HEADER, ws)?;
@@ -282,6 +321,9 @@ async fn live(mut req: Request, env: &Env) -> Result<Response> {
             Ok(a) => a,
             Err(_) => return problem(401, "Unauthenticated", "sign in first"),
         };
+        if let Some(refused) = limit::identity(env, &actor, &[(limit::Limit::Write, 1)]).await? {
+            return Ok(refused);
+        }
         let body: serde_json::Value = req.json().await.unwrap_or_default();
         let session = crypto::random(12).to_lowercase().replace('_', "-");
         let ticket = oauth::mint_ticket(

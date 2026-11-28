@@ -16,7 +16,8 @@ run the engine. The engine is about 27 MiB of wasm and does not fit in the Worke
    brings the working document and takes back the script's output, a rendered page and the
    exported `.paged`. Any instance can answer any call, so it scales and restarts freely.
 2. **One `EngineObject` per MCP run** holds that run's working document in R2, sealed under
-   a per-run key, and only the run's person may drive it.
+   a per-run key, and only the run's person may drive it. The repository is told of each
+   run that opens it, so erasing the repository removes the run's working copy and key.
 3. **The lanes are chosen in order**: a tab the model names, else the person's connected
    tab, else the headless engine when the deployment has one. Without one, engine tools say
    so.

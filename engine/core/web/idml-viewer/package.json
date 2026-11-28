@@ -41,10 +41,11 @@
     "wasm/paged_sdk.js",
     "wasm/paged_sdk.d.ts",
     "wasm/paged_sdk_bg.wasm",
+    "THIRD-PARTY-NOTICES.md",
     "README.md"
   ],
   "scripts": {
-    "build": "tsc -p tsconfig.build.json",
+    "build": "tsc -p tsconfig.build.json && bun scripts/third-party-notices.mjs",
     "typecheck": "bun check -p tsconfig.json",
     "test": "bun test --timeout 30000 --parallel --preload ../../../../tooling/js/bun-test-setup.ts"
   },

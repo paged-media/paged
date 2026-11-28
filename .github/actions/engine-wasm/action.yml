@@ -32,13 +32,34 @@ description: >-
 # identical `engine-wasm-packages` artifacts within three minutes on
 # 2026-11-24). Now ONE workflow builds: `engine / wasm`
 # (.github/workflows/engine-wasm.yml) runs on every push to main and calls
-# this action with `wait: "false"`. Every other caller, on a miss during a
-# push, looks for that workflow's run of the same commit, waits for it to
-# finish, and restores what it saved; it builds only if there is no such run,
-# the run failed, or the wait runs out. The wait asks the Actions API, which
-# needs `actions: read` on the calling job's token; without it the caller
-# builds as before. Dispatched and scheduled runs do not wait (no builder run
-# belongs to them) and build on a miss.
+# this action with `wait: "false"`. Every other caller, on a miss, asks for
+# that workflow's run of the same commit (wait-for-builder.sh, which holds the
+# decision and its table; wait-for-builder.test.sh tests it):
+#
+#   - the run is queued or running: wait for it, then restore what it saved;
+#   - the run has completed, with ANY conclusion (success, failure,
+#     cancelled, timed out): try the cache again at once, and build here on a
+#     miss. A failed or cancelled builder never costs a caller the wait;
+#   - there is no such run: build here at once. That is every dispatched run
+#     on a work branch whose builder was not dispatched with it, every pull
+#     request and every scheduled run. Only a push to main asks again for
+#     two minutes first, because there the run is certain to be created;
+#   - the Actions API cannot be read, or the wait runs out: build here.
+#
+# A dispatched caller also waits for a builder DISPATCHED on its own branch
+# for the same commit (a branch reads its own cache entries), so a set of
+# workflows dispatched on a work branch builds once when engine-wasm.yml is
+# dispatched with them.
+#
+# The question needs `actions: read` on the calling job's token; without it
+# the caller builds as before. Pull requests and scheduled runs do not ask.
+# Only a Linux x64 caller asks: the key names the runner's OS and
+# architecture, and the builder runs on ubuntu-latest, so no other caller
+# could restore its build.
+#
+# The wait and the build it may still be followed by must both fit into the
+# calling job's `timeout-minutes`: a job that waited `wait-minutes` in vain
+# builds for about another half hour.
 
 inputs:
   artifact:
@@ -56,13 +77,16 @@ inputs:
     default: "true"
   wait:
     description: >-
-      On a cache miss during a push, wait for the `engine / wasm` workflow's
-      run of this commit and restore its build instead of building here.
-      "false" builds at once (the builder itself).
+      On a cache miss, wait for the `engine / wasm` workflow's run of this
+      commit, when there is one, and restore its build instead of building
+      here. "false" builds at once (the builder itself).
     required: false
     default: "true"
   wait-minutes:
-    description: How long to wait for the builder before building here.
+    description: >-
+      How long to wait for a builder that is queued or running before
+      building here. A builder that has failed or was cancelled is not waited
+      for.
     required: false
     default: "40"
 
@@ -105,50 +129,24 @@ runs:
           'engine/core/rust-toolchain.toml', 'engine/core/scripts/build-wasm-packages.sh',
           'engine/core/packages/*/package.json', '.cargo/config.toml') }}
 
-    # ---- a miss during a push: let the builder build -------------------------
-    # The run of `engine / wasm` for this commit: queued or running → wait for
-    # it; completed → restore below; none after two minutes (the workflow file
-    # is not on this branch, or the run was never created) → build here. Any
-    # API failure also builds here: waiting is an optimisation, never a gate.
+    # ---- a miss: let the builder build ----------------------------------------
+    # wait-for-builder.sh decides (see the table there): `restore=true` when
+    # the builder's run of this commit has completed, nothing when this job
+    # is to build. It never fails the step.
     - name: engine wasm — wait for the builder (engine / wasm) of this commit
       id: wait
       if: >-
         inputs.cache == 'true' && inputs.wait == 'true'
         && steps.restore.outputs.cache-hit != 'true'
-        && github.event_name == 'push'
+        && (github.event_name == 'push' || github.event_name == 'workflow_dispatch')
+        && runner.os == 'Linux' && runner.arch == 'X64'
       shell: bash
       env:
         GH_TOKEN: ${{ github.token }}
         WAIT_MINUTES: ${{ inputs.wait-minutes }}
       run: |
-        set -uo pipefail
-        deadline=$((SECONDS + WAIT_MINUTES * 60))
-        while [ "$SECONDS" -lt "$deadline" ]; do
-          if ! json=$(gh api "repos/${GITHUB_REPOSITORY}/actions/workflows/engine-wasm.yml/runs?head_sha=${GITHUB_SHA}&per_page=10" 2>&1); then
-            echo "::notice title=engine wasm: building here::cannot read the builder's runs (the job's token needs actions: read): ${json}"
-            exit 0
-          fi
-          state=$(jq -r '[.workflow_runs[] | select(.event == "push")] | sort_by(.run_number) | last | if . == null then "none" else "\(.status) \(.conclusion // "-")" end' <<<"$json")
-          case "$state" in
-            none)
-              if [ "$SECONDS" -gt 120 ]; then
-                echo "no engine / wasm run for ${GITHUB_SHA} after two minutes: building here"
-                exit 0
-              fi
-              sleep 20
-              ;;
-            completed*)
-              echo "the builder finished (${state#completed }): restoring its build"
-              echo "restore=true" >> "$GITHUB_OUTPUT"
-              exit 0
-              ;;
-            *)
-              echo "${SECONDS}s: the builder is ${state% -}; waiting"
-              sleep 45
-              ;;
-          esac
-        done
-        echo "::notice title=engine wasm: building here::the builder did not finish within ${WAIT_MINUTES} minutes"
+        set -euo pipefail
+        bash "$GITHUB_ACTION_PATH/wait-for-builder.sh"
 
     - name: engine wasm — restore the builder's build
       id: restore-built
@@ -161,6 +159,18 @@ runs:
           engine/core/packages/canvas-wasm/repo
           engine/core/web/idml-viewer/wasm
         key: ${{ steps.restore.outputs.cache-primary-key }}
+
+    # The builder finished and its build is still not in the cache: it failed
+    # before saving, or the two jobs computed different keys. Said out loud,
+    # because the second would defeat the whole flow silently.
+    - name: engine wasm — the builder left no build
+      if: steps.wait.outputs.restore == 'true' && steps.restore-built.outputs.cache-hit != 'true'
+      shell: bash
+      env:
+        KEY: ${{ steps.restore.outputs.cache-primary-key }}
+      run: |
+        set -euo pipefail
+        echo "::notice title=engine wasm: building here::the builder's run of ${GITHUB_SHA} has completed, but the cache has no entry for ${KEY}"
 
     # ---- a miss: build ------------------------------------------------------
     - name: engine wasm — Rust toolchain (rust-toolchain.toml pin)

@@ -27,12 +27,17 @@
 //
 //   node tooling/docs/adr-numbers.mjs          check; exit 1 on a new collision
 //   node tooling/docs/adr-numbers.mjs --list   print every collision, known ones too
+//   --root <dir>   another tree: the self-test
 
 import { execFileSync } from "node:child_process";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-const repo = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const rootAt = process.argv.indexOf("--root");
+const repo =
+  rootAt !== -1 && process.argv[rootAt + 1]
+    ? resolve(process.argv[rootAt + 1])
+    : resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** The collisions that predate the ranges: number -> the two components. */
 const KNOWN = new Map();

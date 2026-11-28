@@ -97,7 +97,10 @@ POST, no server-initiated stream; `GET` answers 405). The tools are core's
 - Store tools run here. Engine tools (`open_document`, `run_script`,
   `render_page`, `save_document`) act in the person's open editor tab, relayed
   through a Session Durable Object. `lookup_api` searches the embedded engine
-  catalog. `download_link` mints a ten-minute signed URL (`/v1/dl/…`).
+  catalog. `download_link` mints a five-minute signed URL (`/v1/dl/…`) for the one
+  version the ref is at when it is minted. The link reads that file and nothing
+  else, only while the person it was minted for may read the repository, and
+  each download is charged to that person's `download` limit.
 - Tools with a view declare `_meta.ui.resourceUri = ui://paged/view` (MCP Apps),
   served by `resources/read`.
 
@@ -118,9 +121,42 @@ POST, no server-initiated stream; `GET` answers 405). The tools are core's
 - **Snapshotted.** The same alarm writes a write-once snapshot of the refs and the
   evidence head to `b/<repo>/<ts>.json`.
 - **Erased.** `DELETE /v1/r/{repo}` (owner) destroys the key first, so whatever R2
-  still holds is unreadable from that moment. It then deletes the bytes, the rows
-  and the directory entry. This is crypto-shredding: an erasure that fails halfway
-  still erased.
+  still holds is unreadable from that moment. It then deletes everything the
+  repository wrote to the bucket (`src/keys.rs` is the one list): its sealed and
+  plain blobs (`e/<repo>/`, `r/<repo>/`), its snapshots (`b/<repo>/`) and the
+  working copies of the headless runs that opened it (`w/<run>.paged`, with each
+  run's key). Then the rows, the pending maintenance alarm and the directory
+  entry. Only the repository's own keys go: `e/acme/` is listed for direct
+  children, so the personal repository `acme` leaves the workspace `acme` alone.
+  This is crypto-shredding: an erasure that fails halfway still erased.
+
+## Limits and quotas
+
+One primitive, a token bucket, kept in the SQLite storage of Durable Objects
+that exist anyway (`src/limit.rs`, ADR 955). A refused request answers `429`
+with `Retry-After`; a refused size answers `413`.
+
+| Limit      | Who                                  | Charged for                                      | Burst, then refill   |
+| ---------- | ------------------------------------ | ------------------------------------------------ | -------------------- |
+| `register` | network address (`AuthObject`)       | `POST /oauth/register`                           | 20, 20 an hour       |
+| `sign-in`  | network address (`AuthObject`)       | every other `/oauth/*` route                     | 60, 60 a minute      |
+| `write`    | identity (its home directory object) | every non-GET under `/v1/r`, `/v1/w`, `/v1/live` | 600, 300 a minute    |
+| `bytes`    | identity                             | the body bytes of those requests and of `/mcp`   | 2 GiB, 2 GiB an hour |
+| `mcp`      | identity                             | every `/mcp` message                             | 240, 120 a minute    |
+| `download` | the person a link was minted for     | every `/v1/dl/…` download                        | 30, 30 a minute      |
+
+- A network address is an IPv4 address or an IPv6 /64, from `CF-Connecting-IP`.
+- An agent's requests are charged to the person it acts for.
+- Stored objects have three quotas: one object (`PAGED_QUOTA_OBJECT_BYTES`, 64 MiB),
+  one repository (`PAGED_QUOTA_REPO_BYTES`, 5 GiB) and the personal repositories of
+  one identity together (`PAGED_QUOTA_IDENTITY_BYTES`, 20 GiB, as each repository
+  last reported at a ref move). An upload is admitted whole before anything is
+  stored. A value that is not a whole number of bytes leaves the default.
+- An upload nobody follows with a ref is collected: uploading arms the maintenance
+  alarm, and the alarm comes back while something unreachable is still in its
+  grace period.
+- `PAGED_RATE_LIMITS=off` switches the buckets off (not the quotas). It is for a
+  local server under test, where every request comes from one address.
 
 ## Headless engine
 
@@ -172,13 +208,16 @@ cd ../.. && PAGED_SERVER_URL=http://127.0.0.1:8791 PAGED_REQUIRE_SERVER=1 \
 ```
 
 A plain `cargo test` (or `cargo nextest run`) runs what needs no server: the
-unit tests of `paged-server` (sealing, token and redirect checks, the consent
-page, who may reach a repository). The integration tests need a running Worker,
+unit tests of `paged-server` (sealing, token, link and redirect checks, the
+consent page, who may reach a repository, the limit and quota arithmetic, which
+bucket keys an erasure removes). The integration tests need a running Worker,
 so they are `#[ignore = "server: …"]`: a plain run skips them, and an ignored run without `PAGED_SERVER_URL` reports
 `unavailable: running server` (a failure under `PAGED_REQUIRE_SERVER=1`;
 `docs/development/testing.md` at the repository root).
 
-The tests also want `other-token` → `user:other` in `PAGED_TOKENS`, and for
+The tests also want `other-token` → `user:other` in `PAGED_TOKENS`,
+`PAGED_RATE_LIMITS=off` (repeated runs register more clients than one address
+may in an hour), and for
 `tests/oauth.rs` (which plays the identity provider on 127.0.0.1:8792):
 `OIDC_ISSUER=http://127.0.0.1:8792`, `OIDC_CLIENT_ID=paged-dev`,
 `OIDC_CLIENT_SECRET=fake-idp-secret` and a `PAGED_TOKEN_SECRET`.

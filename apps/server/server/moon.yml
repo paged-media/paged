@@ -43,13 +43,13 @@ fileGroups:
 tasks:
   rust-check:
     options:
-      # server-rust.yml checks (native + wasm32) and runs the flo_curves
-      # guard; `moon ci` runs no Rust task (.moon/tasks/rust.yml).
+      # server-rust.yml checks (native + wasm32), lints, tests and runs the
+      # flo_curves guard; `moon ci` runs no Rust task (.moon/tasks/rust.yml).
       runInCI: false
 
   rust-lint:
     options:
-      # No clippy baseline for the server yet.
+      # server-rust.yml runs clippy with `-D warnings`.
       runInCI: false
 
   rust-test:
@@ -61,5 +61,5 @@ tasks:
     # into a failure.
     script: "cargo nextest run && cargo nextest run --profile server --run-ignored only"
     options:
-      # There is no CI lane for them.
+      # server-rust.yml runs the unit tests; the server lane has no CI.
       runInCI: false
