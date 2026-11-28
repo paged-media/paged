@@ -164,6 +164,17 @@ jobs:
           bun scripts/sync-wire.mjs --check
           bun scripts/sync-catalog.mjs --check
           bun scripts/gen-core-commands.mjs --check
+      # The engine's generated wire types, so a drift reported above can be
+      # resynced on a machine that has not built the wasm
+      # (`sync-wire.mjs --source <file>`).
+      - name: upload the engine's wire types
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: canvas-wasm-types
+          path: engine/core/packages/canvas-wasm/paged_canvas_wasm.d.ts
+          if-no-files-found: warn
+          retention-days: 7
 
       # The contract and the SDK with its tests (plugin-sdk's tsconfig
       # includes test/), against the engine's wire types built above.
