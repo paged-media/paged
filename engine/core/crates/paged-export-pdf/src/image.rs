@@ -18,11 +18,13 @@
 
 //! Image XObjects — the quality differentiators (concept E7):
 //! placed JPEGs pass through as DCTDecode WITHOUT re-encoding (no
-//! generational loss); an 8-bit CMYK picture in another format (a
-//! TIFF, a PSD) keeps its ink values as a FlateDecode CMYK image;
+//! generational loss); an 8 or 16-bit CMYK picture in another format
+//! (a TIFF, a PSD) keeps its ink values as a FlateDecode CMYK image;
 //! everything else embeds as FlateDecode from the decoded RGBA;
-//! alpha rides as an /SMask; an embedded ICC profile (when the
-//! decode retained it) tags the colour space.
+//! alpha rides as an /SMask (with a /Matte where the file's inks are
+//! premultiplied); an embedded ICC profile (when the decode retained
+//! it) tags the colour space, and a CMYK picture without one takes the
+//! document's CMYK profile.
 
 use std::io::Write as _;
 
@@ -86,17 +88,35 @@ pub(crate) fn icc_channels(icc: &[u8]) -> Option<i32> {
     }
 }
 
-/// The samples of a picture the file holds as 8-bit CMYK, in the
-/// file's own ink values, with its alpha (straight, one byte a pixel)
-/// when it has one. `None` for every other picture: one in another
-/// colour model or depth, one whose alpha is premultiplied into the
-/// inks, one whose size is not the size the display list drew.
+/// A picture's own CMYK samples, as an image XObject takes them.
+struct NativeCmyk {
+    /// 8 or 16.
+    bits: i32,
+    /// The inks, four a pixel, big-endian at 16 bits.
+    inks: Vec<u8>,
+    /// The alpha at the same depth, one sample a pixel, when the picture
+    /// has one that is not opaque throughout.
+    alpha: Option<Vec<u8>>,
+    /// The inks are multiplied by the alpha (TIFF's associated alpha):
+    /// written as they are, with the soft mask's `/Matte` saying so.
+    premultiplied: bool,
+}
+
+/// The samples of a picture the file holds as 8 or 16-bit CMYK, in the
+/// file's own ink values, with its alpha when it has one. `None` for
+/// every other picture: one in another colour model or depth, one whose
+/// size is not the size the display list drew.
 ///
 /// The RGBA the renderer decoded for the screen went through a
 /// CMYK to RGB conversion; writing that into a print PDF would turn
 /// every ink value into another on the way back (pure black into a
 /// four-colour black).
-fn native_cmyk8(img: &DecodedImage) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
+///
+/// Inks premultiplied by the alpha stay premultiplied: dividing the
+/// alpha out would round every ink. PDF states the same thing with a
+/// soft mask's `/Matte` (the colour the image was blended with; no ink
+/// here), and the consumer divides, as paged-raster does for the screen.
+fn native_cmyk(img: &DecodedImage) -> Option<NativeCmyk> {
     use paged_raster::{Alpha, ColorModel, Samples};
     if img.encoded.is_empty() {
         return None;
@@ -104,49 +124,103 @@ fn native_cmyk8(img: &DecodedImage) -> Option<(Vec<u8>, Option<Vec<u8>>)> {
     // The header first: most pictures are not CMYK, and decoding one
     // to find that out would read it twice.
     let info = paged_raster::probe(&img.encoded).ok()?;
-    if info.color_model != ColorModel::Cmyk || info.bits_per_sample != 8 {
+    if info.color_model != ColorModel::Cmyk || !matches!(info.bits_per_sample, 8 | 16) {
         return None;
     }
     let raster = paged_raster::decode(&img.encoded, paged_raster::DecodeOptions::default()).ok()?;
-    if raster.model != ColorModel::Cmyk
-        || raster.alpha == Alpha::Associated
-        || raster.width != img.width
-        || raster.height != img.height
+    if raster.model != ColorModel::Cmyk || raster.width != img.width || raster.height != img.height
     {
         return None;
     }
-    let Samples::U8(data) = raster.data else {
-        return None;
-    };
     let n = (raster.width as usize).checked_mul(raster.height as usize)?;
-    if raster.alpha == Alpha::None {
-        return (data.len() == n.checked_mul(4)?).then_some((data, None));
-    }
-    if data.len() != n.checked_mul(5)? {
+    let channels = if raster.alpha == Alpha::None { 4 } else { 5 };
+    // The samples as bytes, big-endian, `width` bytes each.
+    let (bits, width, bytes): (i32, usize, Vec<u8>) = match raster.data {
+        Samples::U8(data) => (8, 1, data),
+        Samples::U16(data) => (16, 2, data.iter().flat_map(|s| s.to_be_bytes()).collect()),
+        Samples::F32(_) => return None,
+    };
+    if bytes.len() != n.checked_mul(channels)?.checked_mul(width)? {
         return None;
     }
-    let mut cmyk = Vec::with_capacity(n * 4);
-    let mut alpha = Vec::with_capacity(n);
-    for px in data.as_chunks::<5>().0 {
-        cmyk.extend_from_slice(&px[..4]);
-        alpha.push(px[4]);
+    if channels == 4 {
+        return Some(NativeCmyk {
+            bits,
+            inks: bytes,
+            alpha: None,
+            premultiplied: false,
+        });
+    }
+    let mut inks = Vec::with_capacity(n * 4 * width);
+    let mut alpha = Vec::with_capacity(n * width);
+    for px in bytes.chunks_exact(5 * width) {
+        inks.extend_from_slice(&px[..4 * width]);
+        alpha.extend_from_slice(&px[4 * width..]);
     }
     let alpha = alpha.iter().any(|a| *a != 255).then_some(alpha);
-    Some((cmyk, alpha))
+    Some(NativeCmyk {
+        bits,
+        inks,
+        premultiplied: raster.alpha == Alpha::Associated && alpha.is_some(),
+        alpha,
+    })
 }
 
 /// One 8-bit grey FlateDecode image holding `alpha`, for an `/SMask`.
 fn write_alpha_mask(state: &mut DocState, alpha: &[u8], width: u32, height: u32) -> Ref {
+    write_alpha_mask_at(state, alpha, width, height, 8, None)
+}
+
+/// A grey FlateDecode image holding `alpha` at `bits` a sample
+/// (big-endian at 16), for an `/SMask`. `matte` is the colour, in the
+/// parent picture's space, that picture's samples were blended with.
+fn write_alpha_mask_at(
+    state: &mut DocState,
+    alpha: &[u8],
+    width: u32,
+    height: u32,
+    bits: i32,
+    matte: Option<&[f32]>,
+) -> Ref {
     let r = state.refs.alloc();
     let data = flate(alpha);
     let mut x = state.pdf.image_xobject(r, &data);
     x.width(width as i32);
     x.height(height as i32);
-    x.bits_per_component(8);
+    x.bits_per_component(bits);
     x.color_space().device_gray();
     x.filter(pdf_writer::Filter::FlateDecode);
+    if let Some(matte) = matte {
+        x.matte(matte.iter().copied());
+    }
     x.finish();
     r
+}
+
+/// The document's CMYK profile as an `[/ICCBased stream]` colour space,
+/// written once a file: the space of its CMYK fills (`color::cmyk_space`)
+/// and of a CMYK picture that carries no profile of its own.
+pub(crate) fn cmyk_working_space(state: &mut DocState, profile: &[u8]) -> Ref {
+    if let Some(r) = state.icc_refs.get("cmyk") {
+        return *r;
+    }
+    let stream_ref = state.refs.alloc();
+    let mut s = state.pdf.icc_profile(stream_ref, profile);
+    s.n(4);
+    s.finish();
+    let array_ref = state.refs.alloc();
+    let mut arr = state.pdf.indirect(array_ref).array();
+    arr.item(Name(b"ICCBased"));
+    arr.item(stream_ref);
+    arr.finish();
+    state.icc_refs.insert("cmyk", array_ref);
+    array_ref
+}
+
+/// The document's CMYK profile, when one is configured and is a CMYK
+/// profile: what an untagged CMYK picture is tagged with.
+fn usable_cmyk_working(profile: Option<&[u8]>) -> Option<&[u8]> {
+    profile.filter(|icc| icc_channels(icc) == Some(4))
 }
 
 fn flate(data: &[u8]) -> Vec<u8> {
@@ -190,8 +264,11 @@ pub fn write_image(
     image_index: u32,
     placed_size_pt: Option<(f32, f32)>,
     options: &crate::ImageOptions,
+    // The document's CMYK profile (`ExportProfiles::cmyk_working`).
+    cmyk_working: Option<&[u8]>,
     diagnostics: &mut Vec<ExportDiagnostic>,
 ) -> Option<Ref> {
+    let cmyk_working = usable_cmyk_working(cmyk_working);
     // Downsampling (off by default): when the placed resolution
     // exceeds the target, resample and embed Flate — the DCT
     // passthrough is skipped for that image.
@@ -211,6 +288,11 @@ pub fn write_image(
             .filter(|icc| !icc.is_empty())
             .map(|icc| write_icc(state, icc));
         let components = jpeg_components(&img.encoded).unwrap_or(3);
+        // A CMYK JPEG without a profile is in the document's CMYK.
+        let working_ref = match (icc_ref, components, cmyk_working) {
+            (None, 4, Some(profile)) => Some(cmyk_working_space(state, profile)),
+            _ => None,
+        };
         let img_ref = state.refs.alloc();
         let mut x = state.pdf.image_xobject(img_ref, &img.encoded);
         x.width(img.width as i32);
@@ -225,9 +307,14 @@ pub fn write_image(
                 x.color_space().icc_based(r);
             }
             None => match components {
-                4 => {
-                    x.color_space().device_cmyk();
-                }
+                4 => match working_ref {
+                    Some(space) => {
+                        x.pair(Name(b"ColorSpace"), space);
+                    }
+                    None => {
+                        x.color_space().device_cmyk();
+                    }
+                },
                 1 => {
                     x.color_space().device_gray();
                 }
@@ -245,28 +332,37 @@ pub fn write_image(
     }
 
     // A CMYK picture keeps its inks: the file's own samples, tagged
-    // with the picture's CMYK profile when it carries one and
-    // DeviceCMYK otherwise (the output intent's space in PDF/X-4).
+    // with the picture's CMYK profile when it carries one, with the
+    // document's when that is configured, and DeviceCMYK otherwise.
     if downsample_to.is_none() {
-        if let Some((cmyk, alpha)) = native_cmyk8(img) {
-            let smask_ref =
-                alpha.map(|alpha| write_alpha_mask(state, &alpha, img.width, img.height));
+        if let Some(native) = native_cmyk(img) {
+            let matte = native.premultiplied.then_some(&[0.0f32; 4][..]);
+            let smask_ref = native.alpha.as_ref().map(|alpha| {
+                write_alpha_mask_at(state, alpha, img.width, img.height, native.bits, matte)
+            });
             let icc_ref = img
                 .icc
                 .as_ref()
                 .filter(|icc| icc_channels(icc) == Some(4))
                 .map(|icc| write_icc(state, icc));
+            let working_ref = match (icc_ref, cmyk_working) {
+                (None, Some(profile)) => Some(cmyk_working_space(state, profile)),
+                _ => None,
+            };
             let img_ref = state.refs.alloc();
-            let data = flate(&cmyk);
+            let data = flate(&native.inks);
             let mut x = state.pdf.image_xobject(img_ref, &data);
             x.width(img.width as i32);
             x.height(img.height as i32);
-            x.bits_per_component(8);
-            match icc_ref {
-                Some(r) => {
+            x.bits_per_component(native.bits);
+            match (icc_ref, working_ref) {
+                (Some(r), _) => {
                     x.color_space().icc_based(r);
                 }
-                None => {
+                (None, Some(space)) => {
+                    x.pair(Name(b"ColorSpace"), space);
+                }
+                (None, None) => {
                     x.color_space().device_cmyk();
                 }
             }

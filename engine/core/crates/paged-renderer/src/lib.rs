@@ -25,6 +25,7 @@ pub mod asset;
 pub mod container;
 pub mod diagnostics;
 pub mod flow;
+pub mod font_collection;
 pub mod pipeline;
 pub mod resource_provider;
 

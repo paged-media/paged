@@ -44,9 +44,36 @@ fn story(id: &str, text: &str) -> (String, String) {
     )
 }
 
+/// The words of the second document: a dropped "fl" before "uffy", a
+/// ruby over its base, a footnote's text.
+const CAP_WORD: &str = "fluffy";
+const RUBY_BASE: &str = "base";
+const RUBY_TEXT: &str = "office";
+const NOTE_TEXT: &str = "affine waffle";
+
+/// A story whose first paragraph drops its first two characters, whose
+/// second (set by the Japanese composer, which sets ruby) carries a ruby,
+/// and whose third holds a footnote.
+fn rich_story() -> (String, String) {
+    const RUN: &str =
+        r#"AppliedFont="Open Sans" FontStyle="Regular" PointSize="24" FillColor="Color/Black""#;
+    (
+        "Stories/Story_s1.xml".to_string(),
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<idPkg:Story xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0"><Story Self="s1"><ParagraphStyleRange DropCapCharacters="2" DropCapLines="2"><CharacterStyleRange {RUN}><Content>{CAP_WORD} end</Content><Br/></CharacterStyleRange></ParagraphStyleRange><ParagraphStyleRange Composer="HL Composer J"><CharacterStyleRange {RUN} RubyFlag="1" RubyType="GroupRuby" RubyString="{RUBY_TEXT}"><Content>{RUBY_BASE}</Content><Br/></CharacterStyleRange></ParagraphStyleRange><ParagraphStyleRange><CharacterStyleRange {RUN}><Content>note</Content><Footnote><ParagraphStyleRange><CharacterStyleRange {RUN}><Content>{NOTE_TEXT}</Content></CharacterStyleRange></ParagraphStyleRange></Footnote></CharacterStyleRange></ParagraphStyleRange></Story></idPkg:Story>"#
+        ),
+    )
+}
+
 /// One page: a text frame holding `FRAME_TEXT` and a straight open path
 /// carrying `PATH_TEXT`.
 fn package() -> Vec<u8> {
+    package_of(story("s1", FRAME_TEXT))
+}
+
+/// The page of [`package`] with `frame_story` in its text frame.
+fn package_of(frame_story: (String, String)) -> Vec<u8> {
     let mut zip = ZipWriter::new(std::io::Cursor::new(Vec::new()));
     let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);
     let deflated = SimpleFileOptions::default().compression_method(CompressionMethod::Deflated);
@@ -79,7 +106,7 @@ fn package() -> Vec<u8> {
 <idPkg:Spread xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0">
   <Spread Self="sp1">
     <Page Self="p1" GeometricBounds="0 0 400 600"/>
-    <TextFrame Self="tf1" ParentStory="s1" GeometricBounds="40 40 160 560"/>
+    <TextFrame Self="tf1" ParentStory="s1" GeometricBounds="40 40 280 560"/>
     <Polygon Self="pg1" ItemTransform="1 0 0 1 0 0" StrokeWeight="0">
       <Properties>
         <PathGeometry>
@@ -97,7 +124,7 @@ fn package() -> Vec<u8> {
 </idPkg:Spread>"#
                 .to_string(),
         ),
-        story("s1", FRAME_TEXT),
+        frame_story,
         story("s2", PATH_TEXT),
     ];
     for (name, body) in files {
@@ -108,19 +135,33 @@ fn package() -> Vec<u8> {
 }
 
 fn export() -> Vec<u8> {
+    export_of(&package())
+}
+
+fn corpus_font(name: &str) -> Vec<u8> {
+    let path = std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/fonts")
+        .join(name);
+    std::fs::read(&path).unwrap_or_else(|e| panic!("corpus/fonts/{name}: {e}"))
+}
+
+fn export_of(package: &[u8]) -> Vec<u8> {
+    export_with_fonts(package, &[("Open Sans", corpus_font("OpenSans.ttf"))])
+}
+
+/// Export `package` with each `(family, bytes)` registered as that
+/// family's font.
+fn export_with_fonts(package: &[u8], families: &[(&str, Vec<u8>)]) -> Vec<u8> {
     let mut assets = BytesResolver::new();
-    let font = std::fs::read(
-        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
-            .join("../../corpus/fonts/OpenSans.ttf"),
-    )
-    .expect("corpus/fonts/OpenSans.ttf");
-    assets.add_font("Open Sans", None, font);
+    for (family, bytes) in families {
+        assets.add_font(family, None, bytes.clone());
+    }
     let opts = PipelineOptions {
         assets: Some(&assets),
         collect_glyph_runs: true,
         ..PipelineOptions::default()
     };
-    let document = idml_import::import_idml_doc(&package()).expect("import");
+    let document = idml_import::import_idml_doc(package).expect("import");
     let fonts = FontTable::build(&document, &opts);
     let doc = {
         let o = PipelineOptions {
@@ -312,4 +353,168 @@ fn ligatures_and_text_on_a_path_extract_as_typed() {
         "every letter once: {objects:?}"
     );
     assert_eq!(got, want, "ligature mappings: {ligatures:?}");
+}
+
+/// The same for the text set apart from its line: a drop cap, a ruby and
+/// a footnote each keep every letter, a ligature's included. The note's
+/// number (in the text and before the note) is the only text not typed.
+#[test]
+fn a_drop_cap_a_ruby_and_a_footnote_extract_as_typed() {
+    let pdf = export_of(&package_of(rich_story()));
+    let (objects, ligatures) = extract(&pdf);
+    let mut got: Vec<char> = objects
+        .iter()
+        .flat_map(|o| o.chars())
+        .filter(|c| c.is_alphabetic())
+        .collect();
+    got.sort_unstable();
+    let mut want: Vec<char> = [
+        CAP_WORD, RUBY_BASE, RUBY_TEXT, "end", "note", NOTE_TEXT, PATH_TEXT,
+    ]
+    .iter()
+    .flat_map(|w| w.chars())
+    .filter(|c| c.is_alphabetic())
+    .collect();
+    want.sort_unstable();
+    assert_eq!(
+        got.iter().collect::<String>(),
+        want.iter().collect::<String>(),
+        "every letter once; text objects: {objects:?}; ligatures: {ligatures:?}"
+    );
+    // Each part is found whole: its letters stand together in one object.
+    let joined: Vec<String> = objects.iter().map(|o| letters(o)).collect();
+    for part in ["fl", "uffy", RUBY_TEXT, "affine", "waffle"] {
+        assert!(
+            joined.iter().any(|o| o.contains(part)),
+            "{part:?} is not in the text layer: {objects:?}"
+        );
+    }
+    // The dropped "fl" and the note's "ffi" ligate in this face, so the
+    // test covers what it names.
+    assert!(
+        ligatures.iter().any(|l| l == "fl") && ligatures.iter().any(|l| l == "ffi"),
+        "ligature mappings: {ligatures:?}; text objects: {objects:?}"
+    );
+}
+
+/// Runs in three faces of ONE font collection: Roboto, Roboto Bold and
+/// Open Sans.
+fn collection_story() -> (String, String) {
+    let run = |font: &str, style: &str, text: &str| {
+        format!(
+            r#"<CharacterStyleRange AppliedFont="{font}" FontStyle="{style}" PointSize="24" FillColor="Color/Black"><Content>{text}</Content></CharacterStyleRange>"#
+        )
+    };
+    (
+        "Stories/Story_s1.xml".to_string(),
+        format!(
+            r#"<?xml version="1.0" encoding="UTF-8"?>
+<idPkg:Story xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0"><Story Self="s1"><ParagraphStyleRange>{}{}{}</ParagraphStyleRange></Story></idPkg:Story>"#,
+            run("Roboto", "Regular", "plain "),
+            run("Roboto", "Bold", "heavy "),
+            run("Open Sans", "Regular", "other"),
+        ),
+    )
+}
+
+/// Every font program the file embeds, as what it draws: per glyph its
+/// advance and its outline's bounding box, the programs sorted. A
+/// subset's name is made up, so the outlines are what tells faces apart.
+fn embedded_fonts(pdf: &[u8]) -> Vec<Vec<(u16, Option<[i16; 4]>)>> {
+    struct Sink;
+    impl ttf_parser::OutlineBuilder for Sink {
+        fn move_to(&mut self, _: f32, _: f32) {}
+        fn line_to(&mut self, _: f32, _: f32) {}
+        fn quad_to(&mut self, _: f32, _: f32, _: f32, _: f32) {}
+        fn curve_to(&mut self, _: f32, _: f32, _: f32, _: f32, _: f32, _: f32) {}
+        fn close(&mut self) {}
+    }
+    let doc = lopdf::Document::load_mem(pdf).expect("re-parse");
+    let mut fonts: Vec<Vec<(u16, Option<[i16; 4]>)>> = doc
+        .objects
+        .values()
+        .filter_map(|o| o.as_dict().ok())
+        .filter_map(|d| d.get(b"FontFile2").ok())
+        .map(|file| {
+            let program = doc
+                .dereference(file)
+                .expect("font file")
+                .1
+                .as_stream()
+                .expect("stream")
+                .decompressed_content()
+                .expect("inflate");
+            let face = ttf_parser::Face::parse(&program, 0).expect("an embedded TrueType");
+            (0..face.number_of_glyphs())
+                .map(ttf_parser::GlyphId)
+                .map(|g| {
+                    (
+                        face.glyph_hor_advance(g).unwrap_or(0),
+                        face.outline_glyph(g, &mut Sink)
+                            .map(|r| [r.x_min, r.y_min, r.x_max, r.y_max]),
+                    )
+                })
+                // The glyphs a subset leaves empty say nothing.
+                .filter(|(_, bbox)| bbox.is_some())
+                .collect()
+        })
+        .collect();
+    fonts.sort();
+    fonts.dedup();
+    fonts
+}
+
+/// A font collection's later faces are reached: a run in the family and
+/// style of face 1 or 2 is set, and embedded, in that face. No
+/// licence-clear `.ttc` ships in `corpus/fonts`, so the collection is
+/// built here from three of its fonts, and the export through it is
+/// compared with the export through the three fonts themselves.
+#[test]
+fn every_face_of_a_font_collection_is_set_and_embedded() {
+    let parts = [
+        corpus_font("Roboto-Regular.ttf"),
+        corpus_font("Roboto-Bold.ttf"),
+        corpus_font("OpenSans.ttf"),
+    ];
+    let ttc = paged_renderer::font_collection::build_collection(&[&parts[0], &parts[1], &parts[2]])
+        .expect("a collection");
+    // The host registers the one file for both families.
+    let pdf = export_with_fonts(
+        &package_of(collection_story()),
+        &[("Roboto", ttc.clone()), ("Open Sans", ttc)],
+    );
+    // The text reads back through each face's own mapping.
+    let (objects, _) = extract(&pdf);
+    let got: String = objects.iter().map(|o| letters(o)).collect();
+    for word in ["plain", "heavy", "other"] {
+        assert!(got.contains(word), "{word:?} in {objects:?}");
+    }
+
+    // The three fonts registered one by one draw the same glyphs.
+    let singles = export_with_fonts(
+        &package_of(collection_story()),
+        &[
+            ("Roboto", parts[0].clone()),
+            ("Roboto Bold", parts[1].clone()),
+            ("Open Sans", parts[2].clone()),
+        ],
+    );
+    let (from_collection, from_singles) = (embedded_fonts(&pdf), embedded_fonts(&singles));
+    assert!(
+        from_collection.len() >= 3,
+        "{} fonts",
+        from_collection.len()
+    );
+    assert_eq!(from_collection, from_singles);
+
+    // And they are not what face 0 alone draws: with Roboto Regular
+    // registered for everything, the embedded outlines are others.
+    let face0 = export_with_fonts(
+        &package_of(collection_story()),
+        &[
+            ("Roboto", parts[0].clone()),
+            ("Open Sans", parts[0].clone()),
+        ],
+    );
+    assert_ne!(from_collection, embedded_fonts(&face0));
 }

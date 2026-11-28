@@ -273,7 +273,8 @@ pub(super) fn paint_equation(
                     .map(|g| {
                         let p = paged_text::PositionedGlyph {
                             glyph_id: g.glyph_id,
-                            cluster: 0,
+                            // Its place in `t` (one paint for all).
+                            cluster: g.cluster,
                             x: pen + g.x_offset,
                             y: g.y_offset,
                             x_advance: g.x_advance,
@@ -292,6 +293,9 @@ pub(super) fn paint_equation(
                         p
                     })
                     .collect();
+                if let Some(runs) = list.glyph_runs.as_mut() {
+                    runs.set_line_text(&t, 0..t.len(), glyphs.iter().map(|g| g.cluster));
+                }
                 paged_compose::emit_glyph_slice(
                     &glyphs,
                     font,
@@ -301,6 +305,9 @@ pub(super) fn paint_equation(
                     &outliner,
                     list,
                 );
+                if let Some(runs) = list.glyph_runs.as_mut() {
+                    runs.clear_line_text();
+                }
             }
             Item::Rule { x, y, w, h } => {
                 let path = PathData {

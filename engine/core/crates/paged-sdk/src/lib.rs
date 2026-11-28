@@ -42,6 +42,7 @@
 //! participate in `cargo check --workspace`.
 
 mod build;
+pub mod scene_cache;
 pub use build::viewer_build;
 
 #[cfg(all(target_arch = "wasm32", feature = "gpu"))]
@@ -190,10 +191,10 @@ mod wasm {
         page: usize,
         /// Per-page Vello scenes, built on first visibility in
         /// `present()` and immutable thereafter (the viewer never
-        /// mutates the document) — cleared on `load`. Unbounded by
-        /// design for V1; revisit with an LRU if 100+-page documents
-        /// show memory pressure.
-        scenes: std::collections::HashMap<usize, VelloScene>,
+        /// mutates the document) — cleared on `load`. Bounded: the
+        /// least recently shown pages leave past a page and a byte
+        /// budget and are rebuilt on their next visit.
+        scenes: crate::scene_cache::SceneCache<VelloScene>,
     }
 
     #[wasm_bindgen]
@@ -215,7 +216,7 @@ mod wasm {
                 presenter: GpuSlot::default(),
                 fonts: BytesResolver::new(),
                 page: 0,
-                scenes: std::collections::HashMap::new(),
+                scenes: crate::scene_cache::SceneCache::default(),
             })
         }
 
@@ -353,9 +354,11 @@ mod wasm {
         /// `presentFrame`). `zoom` is CSS px per pt; `scroll_x` /
         /// `scroll_y` place the doc origin in CSS px (positive moves
         /// content right/down); `dpr` brings CSS px to device px.
-        /// Off-viewport pages are culled; per-page scenes build once
-        /// and cache. `only_page` restricts the pass to one page laid
-        /// out at y = 0 (the wrapper's `"single"` layout mode).
+        /// Off-viewport pages are culled; per-page scenes build on a
+        /// page's first visit and are cached within a budget (the least
+        /// recently shown leave first). `only_page` restricts the pass to
+        /// one page laid out at y = 0 (the wrapper's `"single"` layout
+        /// mode).
         ///
         /// Why the GPU device was lost (a GPU-process crash, a driver
         /// reset), once it has been; `undefined` while it serves. Every
@@ -437,18 +440,28 @@ mod wasm {
                 if !on_screen {
                     continue;
                 }
-                self.scenes.entry(idx).or_insert_with(|| {
-                    SurfacePresenter::build_page_scene(&page.list, page.width_pt, page.height_pt)
+                self.scenes.ensure(idx, || {
+                    let scene = SurfacePresenter::build_page_scene(
+                        &page.list,
+                        page.width_pt,
+                        page.height_pt,
+                    );
+                    let bytes = scene_bytes(&scene);
+                    (scene, bytes)
                 });
                 visible.push((idx, at));
             }
+            // Only now, with the frame's pages known: none of them may
+            // leave before pass 2 draws it.
+            let shown: Vec<usize> = visible.iter().map(|(idx, _)| *idx).collect();
+            self.scenes.trim(&shown);
 
             // Pass 2: assemble (scene, transform) pairs from the cache
             // (shared borrows only) and present in one pass.
             let scene_list: Vec<(&VelloScene, [f32; 6])> = visible
                 .iter()
                 .filter_map(|(idx, (x_here, y_here))| {
-                    self.scenes.get(idx).map(|scene| {
+                    self.scenes.get(*idx).map(|scene| {
                         (
                             scene,
                             [
@@ -602,6 +615,18 @@ mod wasm {
             }
             Err(e) => Diagnostics::error("present", &format!("present: {e}")),
         }
+    }
+
+    /// The bytes a scene's encoded streams hold — what the scene cache
+    /// budgets. Pictures are shared with the display list and not counted.
+    fn scene_bytes(scene: &VelloScene) -> usize {
+        let e = scene.encoding();
+        std::mem::size_of_val(e.path_tags.as_slice())
+            + std::mem::size_of_val(e.path_data.as_slice())
+            + std::mem::size_of_val(e.draw_tags.as_slice())
+            + std::mem::size_of_val(e.draw_data.as_slice())
+            + std::mem::size_of_val(e.transforms.as_slice())
+            + std::mem::size_of_val(e.styles.as_slice())
     }
 
     /// Present `page` (an unscaled scene and its size in pt) fit-and-centred

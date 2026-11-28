@@ -881,12 +881,12 @@ pub(super) fn emit_text_path_into(
                 .bytes_for(resolved.font.as_deref(), resolved.font_style.as_deref())
                 .map(|(bytes, _substituted)| bytes)
                 .or_else(|| {
-                    options.assets.and_then(|r| {
-                        r.resolve_font(
-                            resolved.font.as_deref().unwrap_or(""),
-                            resolved.font_style.as_deref(),
-                        )
-                    })
+                    let family = resolved.font.as_deref().unwrap_or("");
+                    let style = resolved.font_style.as_deref();
+                    options
+                        .assets
+                        .and_then(|r| r.resolve_font(family, style))
+                        .map(|b| crate::font_collection::face_of_collection(b, family, style))
                 });
             let Some(face_bytes_b) = face_bytes_b else {
                 continue;

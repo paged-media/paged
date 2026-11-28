@@ -306,3 +306,66 @@ fn an_equation_in_a_turned_frame_turns_with_its_line() {
         rects(&built)
     );
 }
+
+/// An equation's text reaches a PDF's text layer whole: the glyph capture
+/// gives a ligature's glyph every letter it stands for.
+#[test]
+fn an_equation_ligature_keeps_its_letters_in_the_glyph_capture() {
+    let font = std::fs::read(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+            .join("../../corpus/fonts/OpenSans.ttf"),
+    )
+    .expect("corpus/fonts/OpenSans.ttf");
+    let capture = |doc: &paged_scene::Document| -> Vec<String> {
+        let opts = PipelineOptions {
+            font: Some(&font),
+            collect_glyph_runs: true,
+            ..PipelineOptions::default()
+        };
+        let built = pipeline::build_document(doc, &opts).expect("build");
+        built.pages[0]
+            .list
+            .glyph_runs
+            .as_ref()
+            .expect("glyph capture")
+            .entries
+            .iter()
+            .filter(|e| !e.is_stroke)
+            .map(|e| match (&e.text, e.unicode) {
+                (Some(t), _) => t.to_string(),
+                (None, Some(c)) => c.to_string(),
+                (None, None) => String::new(),
+            })
+            .collect()
+    };
+    let plain = document();
+    let before = capture(&plain).concat();
+
+    let mut doc = plain.clone();
+    let story = doc
+        .stories
+        .iter_mut()
+        .find(|s| s.self_id == story_id(0))
+        .expect("story 0");
+    story.story.paragraphs[0].equations.push(Equation {
+        offset: 0,
+        math: Math {
+            display: false,
+            body: vec![Node::run("office")],
+        },
+        point_size: None,
+    });
+    let entries = capture(&doc);
+    let after = entries.concat();
+    assert!(
+        entries.iter().any(|t| t.chars().count() > 1),
+        "the face set no ligature in the equation: {entries:?}"
+    );
+    // The page's text gained the equation's, letter for letter.
+    let mut gained: Vec<char> = after.chars().collect();
+    for c in before.chars() {
+        let at = gained.iter().position(|g| *g == c).expect("the old text");
+        gained.remove(at);
+    }
+    assert_eq!(gained.into_iter().collect::<String>(), "office");
+}

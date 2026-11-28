@@ -1193,6 +1193,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                             image_id.0,
                             Some(placed),
                             &input.options.images,
+                            input.profiles.cmyk_working,
                             self.diagnostics,
                         ) {
                             let name = crate::image::image_resource_name(self.xobject_counter);

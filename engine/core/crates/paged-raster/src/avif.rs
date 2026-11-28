@@ -50,7 +50,20 @@ mod imp {
     }
 
     /// One AV1 temporal unit to its picture.
+    ///
+    /// The decoder panics on a stream whose frame fails to decode: with one
+    /// frame context its error path unwraps the frame header that the frame's
+    /// exit has already taken (sqzer-rav1d 0.1.0, `rav1d_submit_frame`).
+    /// Where panics unwind the panic becomes the error it stands for; a
+    /// build that aborts on panic (wasm32) has no such net, and the failures
+    /// are found only by decoding (a symbol decoder reading past its tile),
+    /// so no check of the headers can refuse them beforehand.
     fn picture(data: &[u8]) -> Result<Picture> {
+        std::panic::catch_unwind(|| decode_unit(data))
+            .unwrap_or_else(|_| Err(malformed("the AV1 payload does not decode")))
+    }
+
+    fn decode_unit(data: &[u8]) -> Result<Picture> {
         let mut settings = Settings::new();
         // wasm32 has no threads; a still image gains little from them.
         settings.set_n_threads(1);

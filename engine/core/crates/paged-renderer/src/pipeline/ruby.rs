@@ -633,7 +633,9 @@ pub(super) fn emit_ruby_for_line<'f>(
             }
             positioned.push(paged_text::PositionedGlyph {
                 glyph_id: g.glyph_id,
-                cluster: first.cluster,
+                // Its place in the ruby's own text (the paint is the
+                // base's, picked below), so a ligature finds its letters.
+                cluster: g.cluster,
                 x: pen + scaled(g.x_offset),
                 y: g.y_offset,
                 x_advance: scaled(g.x_advance),
@@ -671,6 +673,13 @@ pub(super) fn emit_ruby_for_line<'f>(
             ruby_baseline
         };
         let paint = paint_for(first.cluster);
+        if let Some(runs) = list.glyph_runs.as_mut() {
+            runs.set_line_text(
+                &group.text,
+                0..group.text.len(),
+                positioned.iter().map(|g| g.cluster),
+            );
+        }
         emit_glyph_slice(
             &positioned,
             font,
@@ -680,6 +689,9 @@ pub(super) fn emit_ruby_for_line<'f>(
             &TtfOutliner::new(outline),
             list,
         );
+        if let Some(runs) = list.glyph_runs.as_mut() {
+            runs.clear_line_text();
+        }
     }
 }
 

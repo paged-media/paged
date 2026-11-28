@@ -65,6 +65,11 @@ impl CpuDevice {
             slab: Vec::new(),
         }
     }
+
+    /// The textures the device holds now.
+    pub fn held(&self) -> usize {
+        self.slab.len()
+    }
 }
 
 impl Textures for CpuDevice {
@@ -75,6 +80,12 @@ impl Textures for CpuDevice {
     }
     fn get(&self, t: Tex) -> &CpuTex {
         &self.slab[t.0 as usize]
+    }
+    fn mark(&self) -> u32 {
+        self.slab.len() as u32
+    }
+    fn release(&mut self, mark: u32) {
+        self.slab.truncate(mark as usize);
     }
 }
 
@@ -252,5 +263,66 @@ impl FxDevice for CpuDevice {
             h,
             px: Arc::new(px),
         })
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::draw::{source_alpha_native, FxError};
+
+    fn plate(w: u32, h: u32) -> CpuTex {
+        CpuTex::new(w, h, vec![[0.25, 0.25, 0.25, 0.5]; (w * h) as usize])
+    }
+
+    #[test]
+    fn a_native_call_leaves_no_texture_on_the_device() {
+        let mut dev = CpuDevice::new(Frame::whole(4, 4));
+        let p = plate(4, 4);
+        let first = source_alpha_native(&mut dev, &p, None).expect("source alpha");
+        assert_eq!(dev.held(), 0);
+        // The same device over many calls stays empty, and the result,
+        // cloned out before the release, stays valid and repeatable.
+        for _ in 0..50 {
+            let again = source_alpha_native(&mut dev, &p, Some(&p)).expect("source alpha");
+            assert_eq!(again.px.len(), 16);
+            assert_eq!(dev.held(), 0);
+        }
+        assert_eq!(first.px.len(), 16);
+        assert_eq!(
+            source_alpha_native(&mut dev, &p, None).expect("source alpha"),
+            first
+        );
+    }
+
+    #[test]
+    fn release_frees_back_to_the_mark_and_keeps_what_was_there() {
+        let mut dev = CpuDevice::new(Frame::whole(2, 2));
+        let kept = dev.zeros();
+        let mark = dev.mark();
+        let p = plate(2, 2);
+        let shared = Arc::clone(&p.px);
+        dev.put(p);
+        dev.zeros();
+        assert_eq!(dev.held(), 3);
+        assert_eq!(Arc::strong_count(&shared), 2);
+        dev.release(mark);
+        assert_eq!(dev.held(), 1);
+        // The device's reference is gone: the texels are freed with the
+        // last holder.
+        assert_eq!(Arc::strong_count(&shared), 1);
+        assert_eq!(dev.get(kept).w, 2);
+    }
+
+    #[test]
+    fn a_failing_native_call_frees_its_textures_too() {
+        let mut dev = CpuDevice::new(Frame::whole(2, 2));
+        let r: Result<(), FxError> = crate::draw::scoped(&mut dev, |dev| {
+            dev.zeros();
+            dev.zeros();
+            Err(FxError("refused".into()))
+        });
+        assert!(r.is_err());
+        assert_eq!(dev.held(), 0);
     }
 }

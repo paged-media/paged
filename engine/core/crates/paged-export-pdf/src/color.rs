@@ -307,22 +307,7 @@ fn cmyk_space(
     input: &ExportInput<'_>,
 ) -> Option<String> {
     let bytes = input.profiles.cmyk_working?;
-    let icc_ref = match state.icc_refs.get("cmyk") {
-        Some(r) => *r,
-        None => {
-            let stream_ref = state.refs.alloc();
-            let mut s = state.pdf.icc_profile(stream_ref, bytes);
-            s.n(4);
-            s.finish();
-            let array_ref = state.refs.alloc();
-            let mut arr = state.pdf.indirect(array_ref).array();
-            arr.item(Name(b"ICCBased"));
-            arr.item(stream_ref);
-            arr.finish();
-            state.icc_refs.insert("cmyk", array_ref);
-            array_ref
-        }
-    };
+    let icc_ref = crate::image::cmyk_working_space(state, bytes);
     Some(intern_space(resources, "CsCmyk", icc_ref))
 }
 

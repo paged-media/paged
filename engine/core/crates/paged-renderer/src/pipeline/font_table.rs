@@ -328,7 +328,16 @@ impl FontTable {
                     if rf.substituted {
                         substituted.insert(key.clone());
                     }
-                    cache.insert(key.clone(), rf.bytes);
+                    // A collection gives the one face the key asks for,
+                    // as a font of its own (`font_collection`).
+                    cache.insert(
+                        key.clone(),
+                        crate::font_collection::face_of_collection(
+                            rf.bytes,
+                            &key.0,
+                            key.1.as_deref(),
+                        ),
+                    );
                 }
             }
         }

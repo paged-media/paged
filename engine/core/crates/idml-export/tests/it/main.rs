@@ -85,6 +85,7 @@ mod text_default_and_dangling;
 mod text_frame_layout_roundtrip;
 mod text_frame_stroke_alignment;
 mod text_path_end_bracket;
+mod text_path_host_kinds;
 mod text_path_resave;
 mod text_variable_authored;
 mod text_variable_roundtrip;

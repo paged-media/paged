@@ -7810,6 +7810,8 @@ fn emit_paragraph_lines(
     //      the drop cap, then run `layout_runs` as normal.
     //   5. After layout, splice the dropped glyphs in at the
     //      paragraph origin.
+    // The dropped characters, for the glyph capture of a PDF export.
+    let mut drop_cap_text: Option<String> = None;
     let drop_cap_spec_emit: Option<(
         usize,
         paged_text::DropCapSpec,
@@ -7859,6 +7861,7 @@ fn emit_paragraph_lines(
             let cap_face_idx = unique_idx[0];
             let cap_face_ref = shaping_faces[cap_face_idx].unwrap();
             let cap_shaped = paged_text::shape_run(cap_face_ref, dropped_slice, cap_point_size);
+            drop_cap_text = Some(dropped_slice.to_string());
             // Gutter: half the body's space-glyph advance — a small
             // proxy for InDesign's `DropCapDetail` side-bearing.
             let space_shaped = paged_text::shape_run(cap_face_ref, " ", styled_runs[0].point_size);
@@ -10018,10 +10021,13 @@ fn emit_paragraph_lines(
         // one side bearing LEFT of where a normal glyph would, and its
         // ink column lands on the margin to within a 600 dpi pixel.
         let mut pen_x = -cap_spec.ink_left;
+        let cap_text = drop_cap_text.as_deref().unwrap_or("");
         for g in &cap_shaped.glyphs {
             positioned.push(paged_text::PositionedGlyph {
                 glyph_id: g.glyph_id,
-                cluster: 0, // route paint to run 0
+                // Its place in the dropped text (the paints below are run
+                // 0's whatever the cluster).
+                cluster: g.cluster,
                 x: pen_x + g.x_offset,
                 y: baseline_64 + g.y_offset,
                 x_advance: g.x_advance,
@@ -10035,7 +10041,9 @@ fn emit_paragraph_lines(
                 // Drop caps inherit run 0's skew (the cap is the head of
                 // the first run) so a skewed paragraph leans its cap too.
                 skew_deg: resolved_runs.first().and_then(|r| r.skew).unwrap_or(0.0),
-                ch: None,
+                ch: cap_text
+                    .get(g.cluster as usize..)
+                    .and_then(|s| s.chars().next()),
                 upright: None,
             });
             pen_x += g.x_advance;
@@ -10043,9 +10051,22 @@ fn emit_paragraph_lines(
         let outliner = TtfOutliner::new(&cap_outline);
         let before_cap_cmds = pages[target_page].list.commands.len();
         em.tag_glyphs(&mut pages[target_page].list, true);
+        if let Some(runs) = pages[target_page].list.glyph_runs.as_mut() {
+            runs.set_line_text(
+                cap_text,
+                0..cap_text.len(),
+                positioned.iter().map(|g| g.cluster),
+            );
+        }
+        // The cap's outlines are cached under an id of their own; its
+        // bytes are run 0's face's, so a PDF sets it as text, not shapes.
+        let cap_font = paged_compose::FontRef {
+            outline: cap_font_id,
+            bytes: em.font_table.font_ref(cap_font_id ^ 0xD0DC_AAA0u32).bytes,
+        };
         emit_glyph_slice(
             &positioned,
-            em.font_table.font_ref(cap_font_id),
+            cap_font,
             cap_point_size,
             |_cluster| cap_paint,
             text_origin_pt,
@@ -10059,13 +10080,18 @@ fn emit_paragraph_lines(
         if any_text_stroke {
             emit_glyph_slice_stroke(
                 &positioned,
-                em.font_table.font_ref(cap_font_id),
+                cap_font,
                 cap_point_size,
-                |cluster| stroke_picker.pick(cluster),
+                // Run 0's outline for every cap glyph: the picker counts
+                // from the body's first byte, not the cap's.
+                |_| stroke_picker.pick(0),
                 text_origin_pt,
                 &outliner,
                 &mut pages[target_page].list,
             );
+        }
+        if let Some(runs) = pages[target_page].list.glyph_runs.as_mut() {
+            runs.clear_line_text();
         }
         em.tag_glyphs(&mut pages[target_page].list, false);
         let after_cap_cmds = pages[target_page].list.commands.len();

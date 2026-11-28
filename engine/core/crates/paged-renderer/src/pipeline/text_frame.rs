@@ -1914,7 +1914,13 @@ impl SceneTextFaces {
                         resolver
                             .resolve_font_traced(family, key.1.as_deref())
                             .filter(|rf| !rf.substituted)
-                            .map(|rf| rf.bytes)
+                            .map(|rf| {
+                                crate::font_collection::face_of_collection(
+                                    rf.bytes,
+                                    family,
+                                    key.1.as_deref(),
+                                )
+                            })
                     })
             });
             if own.is_none() {

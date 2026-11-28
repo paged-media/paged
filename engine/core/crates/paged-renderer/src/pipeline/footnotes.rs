@@ -1191,6 +1191,7 @@ pub(super) fn emit_footnote_pools(
                     }
                     emit_footnote_paragraph(
                         laid,
+                        &c.texts[p_idx],
                         first_line,
                         &ttf_faces,
                         font_table,
@@ -1214,6 +1215,9 @@ pub(super) fn emit_footnote_pools(
 /// overset and not drawn.
 pub(super) fn emit_footnote_paragraph(
     laid: &paged_text::LaidOutParagraph,
+    // The text `laid`'s clusters are byte offsets into: a ligature's
+    // glyph takes all of its letters from it in a PDF's text layer.
+    text: &str,
     first_line: usize,
     ttf_faces: &HashMap<u32, ttf_parser::Face>,
     // Only to unmix a glyph's outline id back into a `FontRef` — see
@@ -1232,6 +1236,13 @@ pub(super) fn emit_footnote_paragraph(
             left_pt,
             baseline_pt - line.baseline_y as f32 / paged_text::shape::ADVANCE_PRECISION,
         );
+        if let Some(runs) = list.glyph_runs.as_mut() {
+            runs.set_line_text(
+                text,
+                line.byte_range.clone(),
+                line.glyphs.iter().map(|g| g.cluster),
+            );
+        }
         let mut start = 0;
         while start < line.glyphs.len() {
             // Group by (font_id, point_size): `emit_glyph_slice` applies
@@ -1264,6 +1275,9 @@ pub(super) fn emit_footnote_paragraph(
                 );
             }
             start = end;
+        }
+        if let Some(runs) = list.glyph_runs.as_mut() {
+            runs.clear_line_text();
         }
     }
 }

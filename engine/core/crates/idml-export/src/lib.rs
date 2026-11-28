@@ -323,6 +323,13 @@ pub fn write_idml_with(
 /// which also tries the sanitized entry-stem spelling a minted story
 /// takes on reopen.
 pub fn placed_story_ids(doc: &Document) -> HashSet<String> {
+    placed_story_ids_with(doc, &[])
+}
+
+/// [`placed_story_ids`], with `carried` placed as well: the stories of
+/// the `<TextPath>` elements the written spread parts carry (see
+/// [`text_path_stories`]).
+fn placed_story_ids_with(doc: &Document, carried: &[String]) -> HashSet<String> {
     use idml_import::{AnchoredFrame, Paragraph, Spread};
 
     let mut placed: HashSet<String> = HashSet::new();
@@ -360,6 +367,9 @@ pub fn placed_story_ids(doc: &Document) -> HashSet<String> {
     }
     for m in doc.master_spreads.values() {
         seed(&m.spread, &mut placed);
+    }
+    for id in carried {
+        insert(&mut placed, id);
     }
     // Anchored frames host stories of their own; a story reachable only
     // through one is placed by transitivity. Iterate to a fixpoint.
@@ -402,6 +412,37 @@ pub fn placed_story_ids(doc: &Document) -> HashSet<String> {
         }
     }
     placed
+}
+
+/// The `ParentStory` of every `<TextPath>` in a spread part as it is
+/// written. The model holds a text path on a Rectangle, a Polygon and a
+/// GraphicLine; one on an Oval or a TextFrame (type on a circle) lives in
+/// the source element alone and is carried through with it. Its story is
+/// placed all the same: counted an orphan it was dropped from the package,
+/// and the path was written naming a story that no longer existed.
+fn text_path_stories(part: &[u8], out: &mut Vec<String>) {
+    use quick_xml::events::Event;
+
+    const TAG: &[u8] = b"<TextPath";
+    if !part.windows(TAG.len()).any(|w| w == TAG) {
+        return;
+    }
+    let mut reader = quick_xml::Reader::from_reader(part);
+    let mut buf = Vec::new();
+    loop {
+        match reader.read_event_into(&mut buf) {
+            Ok(Event::Start(e)) | Ok(Event::Empty(e)) if e.name().as_ref() == b"TextPath" => {
+                if let Some(story) = rewrite::attr_value(&e, b"ParentStory") {
+                    out.push(story);
+                }
+            }
+            // A part that does not parse to its end was refused by the
+            // rewrite before this; what was read stands.
+            Ok(Event::Eof) | Err(_) => break,
+            Ok(_) => {}
+        }
+        buf.clear();
+    }
 }
 
 /// Whether the story `id` is in `placed` (see [`placed_story_ids`]),
@@ -819,7 +860,23 @@ pub(crate) fn write_package(
     // the part nor its designmap reference is written; the loss ledger
     // names each one so the drop is loud. A source whose every story is
     // placed is unaffected (byte-identical when unmutated).
-    let placed = placed_story_ids(doc);
+    let mut carried_text_paths: Vec<String> = Vec::new();
+    for part in doc
+        .spreads
+        .iter()
+        .map(|s| &s.src)
+        .chain(doc.master_spreads.values().map(|m| &m.src))
+    {
+        match patched.get(part) {
+            Some(body) => text_path_stories(body, &mut carried_text_paths),
+            None => {
+                if let Some(body) = entry_bytes(&mut src, part)? {
+                    text_path_stories(&body, &mut carried_text_paths);
+                }
+            }
+        }
+    }
+    let placed = placed_story_ids_with(doc, &carried_text_paths);
     let mut dropped_story_srcs: Vec<String> = Vec::new();
     // Engine ADR 1002 — a structure changed in paged is written from the
     // model: each story part is written from its text without the source's

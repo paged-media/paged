@@ -248,7 +248,12 @@ impl AssetResolver for BytesResolver {
 /// (`name` ID 16) and its family (ID 1), each once. Empty when the bytes
 /// do not parse as a font.
 pub fn face_family_names(bytes: &[u8]) -> Vec<String> {
-    let Ok(face) = ttf_parser::Face::parse(bytes, 0) else {
+    face_family_names_at(bytes, 0)
+}
+
+/// [`face_family_names`] of face `index` of a font collection.
+pub fn face_family_names_at(bytes: &[u8], index: u32) -> Vec<String> {
+    let Ok(face) = ttf_parser::Face::parse(bytes, index) else {
         return Vec::new();
     };
     let mut out: Vec<String> = Vec::new();
@@ -289,7 +294,17 @@ pub fn face_is_family(bytes: &[u8], family: &str) -> bool {
 /// the renderer would set the run in Regular: a substitution like any
 /// other.
 pub fn face_supplies(bytes: &[u8], family: &str, style: Option<&str>) -> bool {
-    face_is_family(bytes, family) && FaceStyles::of(bytes).is_some_and(|s| s.supplies(style))
+    // In a font collection, the face the ask picks (`font_collection`).
+    let index = if crate::font_collection::is_collection(bytes) {
+        crate::font_collection::pick_face(bytes, family, style)
+    } else {
+        0
+    };
+    let family = family.trim();
+    face_family_names_at(bytes, index)
+        .iter()
+        .any(|n| n.eq_ignore_ascii_case(family))
+        && FaceStyles::of_index(bytes, index).is_some_and(|s| s.supplies(style))
 }
 
 /// The styles one face can set, read the way the renderer uses a face:
@@ -309,7 +324,12 @@ pub struct FaceStyles {
 impl FaceStyles {
     /// `None` when the bytes do not parse as a font.
     pub fn of(bytes: &[u8]) -> Option<Self> {
-        let face = ttf_parser::Face::parse(bytes, 0).ok()?;
+        Self::of_index(bytes, 0)
+    }
+
+    /// [`Self::of`] face `index` of a font collection.
+    pub fn of_index(bytes: &[u8], index: u32) -> Option<Self> {
+        let face = ttf_parser::Face::parse(bytes, index).ok()?;
         let wght = ttf_parser::Tag::from_bytes(b"wght");
         let weight = face
             .variation_axes()

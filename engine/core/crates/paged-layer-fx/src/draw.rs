@@ -128,6 +128,27 @@ pub trait Textures {
     fn put(&mut self, t: Self::Native) -> Tex;
     /// The native texture of a handle.
     fn get(&self, t: Tex) -> &Self::Native;
+    /// How many textures the device holds: the mark [`Textures::release`]
+    /// returns to.
+    fn mark(&self) -> u32 {
+        0
+    }
+    /// Free every texture handed out since `mark`; their handles are dead.
+    /// The `*_native` entry points call it once their results are cloned
+    /// out, so a device that lives across calls holds no intermediates.
+    /// The default keeps them (a device that frees on drop).
+    fn release(&mut self, _mark: u32) {}
+}
+
+/// Run `f` and free what it left on the device, on success and on error.
+pub(crate) fn scoped<D: FxDevice + Textures, T>(
+    dev: &mut D,
+    f: impl FnOnce(&mut D) -> Result<T, FxError>,
+) -> Result<T, FxError> {
+    let mark = dev.mark();
+    let out = f(dev);
+    dev.release(mark);
+    out
 }
 
 fn put_source<D: FxDevice + Textures>(dev: &mut D, src: &Source<D::Native>) -> Source<Tex> {
@@ -148,11 +169,13 @@ pub fn draw_native<D: FxDevice + Textures>(
     src: &mut Source<D::Native>,
     e: &EffectStep,
 ) -> Result<D::Native, FxError> {
-    let mut s = put_source(dev, src);
-    let acc = dev.put(acc.clone());
-    let out = draw(dev, &acc, &mut s, e)?;
-    take_source(dev, s, src);
-    Ok(dev.get(out).clone())
+    scoped(dev, |dev| {
+        let mut s = put_source(dev, src);
+        let acc = dev.put(acc.clone());
+        let out = draw(dev, &acc, &mut s, e)?;
+        take_source(dev, s, src);
+        Ok(dev.get(out).clone())
+    })
 }
 
 /// [`paints`] over a device's own textures.
@@ -161,18 +184,20 @@ pub fn paints_native<D: FxDevice + Textures>(
     src: &mut Source<D::Native>,
     e: &EffectStep,
 ) -> Result<Vec<FxPaint<D::Native>>, FxError> {
-    let mut s = put_source(dev, src);
-    let ps = paints(dev, &mut s, e)?;
-    take_source(dev, s, src);
-    Ok(ps
-        .into_iter()
-        .map(|p| FxPaint {
-            plate: dev.get(p.plate).clone(),
-            blend: p.blend,
-            opacity: p.opacity,
-            mask: p.mask.map(|m| dev.get(m).clone()),
-        })
-        .collect())
+    scoped(dev, |dev| {
+        let mut s = put_source(dev, src);
+        let ps = paints(dev, &mut s, e)?;
+        take_source(dev, s, src);
+        Ok(ps
+            .into_iter()
+            .map(|p| FxPaint {
+                plate: dev.get(p.plate).clone(),
+                blend: p.blend,
+                opacity: p.opacity,
+                mask: p.mask.map(|m| dev.get(m).clone()),
+            })
+            .collect())
+    })
 }
 
 /// [`source_alpha`] over a device's own textures.
@@ -181,10 +206,12 @@ pub fn source_alpha_native<D: FxDevice + Textures>(
     plate: &D::Native,
     mask: Option<&D::Native>,
 ) -> Result<D::Native, FxError> {
-    let plate = dev.put(plate.clone());
-    let mask = mask.map(|m| dev.put(m.clone()));
-    let out = source_alpha(dev, &plate, mask.as_ref())?;
-    Ok(dev.get(out).clone())
+    scoped(dev, |dev| {
+        let plate = dev.put(plate.clone());
+        let mask = mask.map(|m| dev.put(m.clone()));
+        let out = source_alpha(dev, &plate, mask.as_ref())?;
+        Ok(dev.get(out).clone())
+    })
 }
 
 /// The blur a Photoshop effect SIZE is: two passes of a box `size` px

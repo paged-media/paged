@@ -114,9 +114,16 @@ impl paged_ps::FontProvider for Fonts<'_> {
                         None => family.clone(),
                     }
                 };
+                // The face of a collection the name asks for; 0 for a
+                // single font.
+                let index = if crate::font_collection::is_collection(&f.bytes) {
+                    crate::font_collection::pick_face(&f.bytes, &family, style.as_deref())
+                } else {
+                    0
+                };
                 return Some(paged_ps::Face {
                     data: std::sync::Arc::from(f.bytes.as_ref()),
-                    index: 0,
+                    index,
                     name: label,
                 });
             }
