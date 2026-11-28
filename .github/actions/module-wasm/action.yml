@@ -23,8 +23,9 @@ description: >-
 #
 # The cache key hashes the module's tracked files except its JS packages and docs
 # (git's blob ids, so it costs no reads) plus web's Rust crate under
-# packages/web-render, the engine crates publish's pdf-import builds against,
-# .cargo/config.toml, the shared build script and source hash under
+# packages/web-render, every engine crate and shared Rust crate for a module
+# built in the engine's workspace (and slide's and sheet's crates for doc and
+# slide), .cargo/config.toml, the shared build script and source hash under
 # tooling/ and the wasm-bindgen/binaryen pins.
 
 inputs:
@@ -78,15 +79,25 @@ runs:
           for d in $JS_DIRS; do EXCLUDES+=(":(exclude)modules/$M/$d"); done
           git ls-files -s -- "modules/$M" "${EXCLUDES[@]}"
           if [ "$M" = web ]; then git ls-files -s -- modules/web/packages/web-render; fi
-          # pdf-import's path dependencies into the engine.
-          if [ "$M" = publish ]; then git ls-files -s -- engine/core/crates engine/core/Cargo.toml engine/core/Cargo.lock; fi
-          # A member of the engine's workspace is built from its lock and manifest.
-          if [ "$M" = sheet ] || [ "$M" = slide ] || [ "$M" = doc ]; then
-            git ls-files -s -- engine/core/Cargo.toml engine/core/Cargo.lock platform/shared/ooxml platform/shared/dml-chart platform/shared/dml-geom platform/shared/dml-native engine/core/crates/paged-fmt platform/shared/test-resources engine/core/crates/paged-model engine/core/crates/paged-scene engine/core/crates/paged-store engine/core/crates/paged-colour-math engine/core/crates/paged-image-adjust engine/core/crates/paged-kernels engine/core/crates/paged-pixel
+          # A member of the engine's workspace is built from its lock and
+          # manifest, and against the engine crates and the shared Rust
+          # crates it depends on. The key takes ALL of them: a narrower list
+          # went stale twice (doc missed slide's and sheet's crates, draw
+          # missed paged-svg and paged-warp), and a stale restore is a wasm
+          # that does not match its sources with nothing to say so.
+          case "$M" in
+            publish | draw | data | image | sheet | slide | doc)
+              git ls-files -s -- engine/core/Cargo.toml engine/core/Cargo.lock engine/core/crates platform/shared \
+                ':(exclude)platform/shared/*/test' ':(exclude)platform/shared/*/docs'
+              ;;
+          esac
+          # doc reads charts and number formats through slide's and sheet's
+          # crates; slide reaches sheet's workbook engine.
+          if [ "$M" = doc ] || [ "$M" = slide ]; then
+            git ls-files -s -- modules/slide modules/sheet \
+              ':(exclude)modules/slide/docs' ':(exclude)modules/slide/packages' \
+              ':(exclude)modules/sheet/docs' ':(exclude)modules/sheet/packages'
           fi
-          if [ "$M" = draw ] || [ "$M" = data ] || [ "$M" = image ]; then git ls-files -s -- engine/core/Cargo.toml engine/core/Cargo.lock; fi
-          if [ "$M" = image ]; then git ls-files -s -- engine/core/crates/paged-pixel engine/core/crates/paged-psd engine/core/crates/paged-resample engine/core/crates/paged-kernels engine/core/crates/paged-raster engine/core/crates/paged-color engine/core/crates/paged-warp engine/core/crates/paged-blend engine/core/crates/paged-image-adjust engine/core/crates/paged-model; fi
-          if [ "$M" = data ]; then git ls-files -s -- 'engine/core/crates/paged-data-*' engine/core/crates/paged-action; fi
           git ls-files -s -- .cargo/config.toml
           # The shared build script and the source hash it stamps (tooling/).
           git ls-files -s -- tooling/rust/build-wasm.sh tooling/js/source-hash.mjs

@@ -33,6 +33,14 @@ on:
       # The shared DrawingML paint and effect mapper, a path dependency of
       # docx-lower (doc ADR 618).
       - "platform/shared/dml-native/**"
+      # Charts and number formats come from slide's and sheet's crates, and
+      # docx-conformance compiles slide's package check
+      # (modules/slide/pptx-export/tests/support).
+      - "modules/slide/pptx-core/**"
+      - "modules/slide/slide-chart/**"
+      - "modules/slide/pptx-export/tests/support/**"
+      - "modules/sheet/sheet-core/**"
+      - "modules/sheet/sheet-format/**"
       # docx-skeleton path-depends on the engine's model crates (ADR 606), and
       # through them on more engine crates and engine/core's workspace
       # settings, so an engine change can break it.
@@ -58,6 +66,14 @@ on:
       # The shared DrawingML paint and effect mapper, a path dependency of
       # docx-lower (doc ADR 618).
       - "platform/shared/dml-native/**"
+      # Charts and number formats come from slide's and sheet's crates, and
+      # docx-conformance compiles slide's package check
+      # (modules/slide/pptx-export/tests/support).
+      - "modules/slide/pptx-core/**"
+      - "modules/slide/slide-chart/**"
+      - "modules/slide/pptx-export/tests/support/**"
+      - "modules/sheet/sheet-core/**"
+      - "modules/sheet/sheet-format/**"
       # docx-skeleton path-depends on the engine's model crates (ADR 606), and
       # through them on more engine crates and engine/core's workspace
       # settings, so an engine change can break it.
