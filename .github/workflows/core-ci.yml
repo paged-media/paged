@@ -227,10 +227,12 @@ jobs:
       # (mesh_fill, paint_v2, effects_export, pattern_paint) rasterise the
       # exported PDF with it and compare. This job had no poppler, so on
       # every run they reported `unavailable: external program` and tested
-      # nothing (found 2026-11-28). With both programs present the lane
-      # claims them: PAGED_REQUIRE_TOOLS=1 makes a test that still finds
-      # none fail instead of skipping. apt is bounded and only runs when the
-      # tool is absent (the 2026-08-19 mirror hangs, see `export-diff`).
+      # nothing (found 2026-11-28). The step fails when either program is
+      # missing after the install. PAGED_REQUIRE_TOOLS=1 is NOT set: it also
+      # covers resources this lane cannot have (the Photoshop preset files of
+      # paged-psd's presets test), which then fail instead of reporting
+      # unavailable. apt is bounded and only runs when the tool is absent
+      # (the 2026-08-19 mirror hangs, see `export-diff`).
       - name: install poppler (pdftoppm, pdftocairo) for the PDF raster tests
         timeout-minutes: 8
         run: |
@@ -246,7 +248,6 @@ jobs:
             sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
           fi
           command -v pdftoppm && command -v pdftocairo
-          echo "PAGED_REQUIRE_TOOLS=1" >> "$GITHUB_ENV"
 
       # idml-coverage's tests run `cargo metadata --offline`, which needs
       # every crate of the graph on disk; rust-cache prunes the ones the

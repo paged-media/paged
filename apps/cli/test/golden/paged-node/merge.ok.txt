@@ -19,5 +19,5 @@ $ paged-node merge <REPO>/modules/data/conformance/indesign-merge/templates/long
 # structure
 designmap.xml
 Spreads/Spread_ucf.xml
-Spreads/Spread_u105.xml
-Spreads/Spread_u103.xml
+Spreads/Spread_udf.xml
+Spreads/Spread_udd.xml
