@@ -101,6 +101,18 @@ export interface DocumentLoaderCallbacks {
  *  editor. */
 const LOADS = scoped("documentLoads", () => ({ newest: 0 }));
 
+/**
+ * How many loads (an open, File ▸ New) this editor has begun. A caller that
+ * decides to open a document on its own (the start reopening the document
+ * open last) reads it before and after its awaits: a higher count says
+ * something else began to open a document meanwhile, and that one stays.
+ * The document handle cannot say it: it is set when a load lands, not when
+ * it begins.
+ */
+export function documentLoadsBegun(scope: EditorScope): number {
+  return scope.get(LOADS).newest;
+}
+
 /** The document the newest file load opened, and whether anything edited it
  *  while the load's tail ran (editor ADR 1203, amendment 2). */
 const OPENED = scoped("documentOpened", () => ({

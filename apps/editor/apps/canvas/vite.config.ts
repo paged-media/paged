@@ -253,14 +253,19 @@ const networkConnectSrcPolicy = {
       next();
     });
   },
+  // The preview server answers what a host reading the build's `_headers`
+  // answers: the wall as a header line, beside the `<meta>` the built page
+  // carries (the same policy twice; the two intersect to itself).
   configurePreviewServer(server: import("vite").PreviewServer) {
-    if (!SEND_RESOURCE_POLICY) return;
     server.middlewares.use((_req, res, next) => {
-      addPolicy(
-        res,
-        resourcePolicy({ connect: CONNECT_SRC }),
-        RESOURCE_POLICY_HEADER,
-      );
+      addPolicy(res, CONNECT_SRC);
+      if (SEND_RESOURCE_POLICY) {
+        addPolicy(
+          res,
+          resourcePolicy({ connect: CONNECT_SRC }),
+          RESOURCE_POLICY_HEADER,
+        );
+      }
       next();
     });
   },

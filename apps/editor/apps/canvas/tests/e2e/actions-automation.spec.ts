@@ -277,6 +277,17 @@ test.describe("Actions record what you meant (PX4, ADR 1240)", () => {
     // and took the same size, its top left corner where the move put it.
     await btn(page, "actions-run").click();
     await expect.poll(() => undoDepth(page)).toBe(history.undo + 1);
+    // The run's steps land one after the other inside that one undo step,
+    // and the depth counts it from the first: wait for the last step (the
+    // resize) before reading the rectangle. Read between the two, it has
+    // moved and still has its own width.
+    await expect
+      .poll(async () => {
+        const r = (await elementPageRectPt(page, A.back.id))!;
+        return Math.abs(r.right - r.left - width) < 0.005;
+      })
+      .toBe(true);
+    expect(await undoDepth(page)).toBe(history.undo + 1);
     const backAfter = (await elementPageRectPt(page, A.back.id))!;
     expect(backAfter.left).toBeCloseTo(backBefore.left + dx, 2);
     expect(backAfter.top).toBeCloseTo(backBefore.top + dy, 2);

@@ -30,6 +30,7 @@ import type { DocumentEntry } from "@paged-media/repository";
 import {
   createEditorScope,
   editorStorage,
+  loadDocumentFile,
   memoryStorage,
   setEditorStorage,
   setLibrary,
@@ -90,6 +91,92 @@ describe("the document open last", () => {
     const open = { scope, document: { handle: { docId: "x" } } } as never;
     expect(await reopenLastDocument(open)).toBe(false);
     expect(readLastDocument(scope)).toBe("d1");
+  });
+});
+
+describe("a load that has begun", () => {
+  /** Begin a load in `scope` that never lands: the engine does not answer,
+   *  so the editor has no handle yet. */
+  function beginLoad(scope: ReturnType<typeof createEditorScope>): void {
+    const nothing = () => {};
+    void loadDocumentFile(
+      { loadDocument: () => new Promise(() => {}) } as never,
+      new File([new Uint8Array([1])], "opened.idml"),
+      {
+        setHandle: nothing,
+        setLoading: nothing,
+        setStatus: nothing,
+        setSnapshotsReady: nothing,
+        addSnapshot: nothing,
+        resetForNewDocument: nothing,
+        pushWarning: nothing,
+        scope,
+      },
+    );
+  }
+
+  /** A library holding `d1`, the document open last, whose answers the
+   *  test releases; `exported` counts the reads of its bytes and `asked`
+   *  resolves at the first. */
+  function slowLibrary() {
+    const scope = createEditorScope();
+    setEditorStorage(scope, memoryStorage());
+    editorStorage(scope).setItem(
+      LAST_DOCUMENT_KEY,
+      JSON.stringify({ id: "d1" }),
+    );
+    const listed = Promise.withResolvers<DocumentEntry[]>();
+    const bytes = Promise.withResolvers<Uint8Array>();
+    const seen = { exported: 0 };
+    const asked = Promise.withResolvers<void>();
+    setLibrary(scope, {
+      list: () => listed.promise,
+      exportPaged: () => {
+        seen.exported++;
+        asked.resolve();
+        return bytes.promise;
+      },
+    } as never);
+    const loaded: unknown[] = [];
+    const paged = {
+      scope,
+      document: { handle: null },
+      client: {
+        loadDocument: (...args: unknown[]) => {
+          loaded.push(args);
+          return new Promise(() => {});
+        },
+      },
+    } as never;
+    return { scope, paged, listed, bytes, seen, loaded, asked: asked.promise };
+  }
+
+  test("is not reopened over: before the start asks the library", async () => {
+    const { scope, paged, seen } = slowLibrary();
+    beginLoad(scope);
+    expect(await reopenLastDocument(paged)).toBe(false);
+    expect(seen.exported).toBe(0);
+    expect(readLastDocument(scope)).toBe("d1");
+  });
+
+  test("is not reopened over: while the library lists its documents", async () => {
+    const { scope, paged, listed, seen } = slowLibrary();
+    const reopening = reopenLastDocument(paged);
+    beginLoad(scope);
+    listed.resolve([entry("d1", 1)]);
+    expect(await reopening).toBe(false);
+    expect(seen.exported).toBe(0);
+  });
+
+  test("is not reopened over: while the library reads the document", async () => {
+    const { scope, paged, listed, bytes, asked, loaded } = slowLibrary();
+    const reopening = reopenLastDocument(paged);
+    listed.resolve([entry("d1", 1)]);
+    await asked;
+    beginLoad(scope);
+    bytes.resolve(new Uint8Array([1]));
+    expect(await reopening).toBe(false);
+    expect(loaded).toEqual([]);
   });
 });
 

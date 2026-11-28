@@ -46,6 +46,10 @@ export async function openLibraryDocument(
     /** The layout variant opened (its ref, editor ADR 1235): later saves
      *  commit there. Absent: the main layout. */
     variant?: string;
+    /** Asked once the library has answered with the bytes, before the load
+     *  begins: false leaves the editor as it is (an open nobody asked for,
+     *  the start's reopening, gives way to one that began meanwhile). */
+    stillWanted?: () => boolean;
     setStatus?: (s: string) => void;
     pushWarning?: (w: string) => void;
   },
@@ -55,6 +59,7 @@ export async function openLibraryDocument(
   if (!options.confirmed && !(await confirmDiscard(editor, options.action)))
     return false;
   const bytes = await library.exportPaged(entry.id, options.target ?? "main");
+  if (options.stillWanted && !options.stillWanted()) return false;
   const doc = editor.document;
   await loadDocumentFile(
     editor.client,

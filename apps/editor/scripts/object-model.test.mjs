@@ -826,6 +826,8 @@ const { createEditorScope } = await import(shell("state/editor-scope.tsx"));
 const editorScope = createEditorScope();
 const { registry: objectRegistry, model: editorObjectModel } =
   editorObjectsOf(editorScope);
+// The SDK's source entry (its package `exports`): `dist/` exists only
+// after the SDK's own build, which no editor job runs.
 const { createBundleHost } = await import(
   pathToFileURL(
     resolvePath(
@@ -836,8 +838,8 @@ const { createBundleHost } = await import(
       "node_modules",
       "@paged-media",
       "plugin-sdk",
-      "dist",
-      "index.js",
+      "src",
+      "index.ts",
     ),
   ).href
 );

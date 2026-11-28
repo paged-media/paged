@@ -928,6 +928,7 @@ export {
 // ── Loaders ────────────────────────────────────────────────────
 export {
   loadDocumentFile,
+  documentLoadsBegun,
   editedWhileLoading,
   fetchDefaultFont,
   fetchDefaultFontFaces,

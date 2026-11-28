@@ -4,7 +4,7 @@
   "counts": {
     "chrome": 4,
     "command": 986,
-    "keybinding": 216,
+    "keybinding": 218,
     "menu": 711,
     "panel": 158,
     "tool": 123
@@ -5371,6 +5371,11 @@
       "owner": "editor"
     },
     {
+      "id": "keybinding:cmd+plus→paged.view.zoomIn",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
       "id": "keybinding:cmd+r→media.paged.doc.command.word.alignRight",
       "kind": "keybinding",
       "owner": "media.paged.doc"
@@ -5677,6 +5682,11 @@
     },
     {
       "id": "keybinding:ctrl+pageup→paged.view.navigateBack",
+      "kind": "keybinding",
+      "owner": "editor"
+    },
+    {
+      "id": "keybinding:ctrl+plus→paged.view.zoomIn",
       "kind": "keybinding",
       "owner": "editor"
     },

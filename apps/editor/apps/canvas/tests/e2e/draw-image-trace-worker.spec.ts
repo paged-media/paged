@@ -294,9 +294,11 @@ test.describe("E2E paged.draw — Image Trace off the UI thread", () => {
     ).toHaveLength(1);
     // The bundle's own module: `@paged-media/draw` where it is installed
     // as a package, its workspace source (modules/draw/packages/
-    // draw-bundle) where the dev server serves the monorepo.
+    // draw-bundle) where the dev server serves the monorepo, and the chunk
+    // the production build names after that entry (`assets/trace-worker-
+    // <hash>.js`) where Playwright runs against the built app.
     expect(traceWorkers[0]).toMatch(
-      /@paged-media\/draw\/|\/modules\/draw\/packages\/draw-bundle\//,
+      /@paged-media\/draw\/|\/modules\/draw\/packages\/draw-bundle\/|\/assets\/trace-worker-[\w-]+\.js$/,
     );
 
     // 2. THE BUNDLE SAYS SO, and does not say the opposite. "no worker"

@@ -33,6 +33,7 @@ import {
   attachFileSource,
   createValueStore,
   currentLibraryDocument,
+  documentLoadsBegun,
   editorStorage,
   getLibrary,
   libraryVersion,
@@ -149,6 +150,11 @@ const REOPEN = scoped("sessionReopen", () => ({ tried: false }));
 export async function reopenLastDocument(paged: PagedEditor): Promise<boolean> {
   const scope = paged.scope;
   if (paged.document.handle) return false;
+  // A load that has begun is a document on its way: the handle is set only
+  // when it lands. Reopening over it would take the newest load's place
+  // and the file the user opened at the start would never show.
+  const loads = documentLoadsBegun(scope);
+  if (loads > 0) return false;
   if (recoveryOffers(scope).current()) return false;
   const id = readLastDocument(scope);
   const library = getLibrary(scope);
@@ -160,10 +166,14 @@ export async function reopenLastDocument(paged: PagedEditor): Promise<boolean> {
     writeLastDocument(scope, null);
     return false;
   }
-  // Something opened while the library answered: that one stays.
-  if (paged.document.handle) return false;
+  // Something opened, or began to, while the library answered: that one
+  // stays. Asked again when the library has read the document's bytes.
+  const untouched = () =>
+    !paged.document.handle && documentLoadsBegun(scope) === loads;
+  if (!untouched()) return false;
   return openLibraryDocument(paged, entry, {
     action: t(M.reopening, { name: entry.name }),
+    stillWanted: untouched,
   });
 }
 

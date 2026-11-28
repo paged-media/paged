@@ -54,6 +54,10 @@ const HOST_KEYS = [
   "j→paged.fillStroke.toggleAffects",
   "cmd+=→paged.view.zoomIn",
   "ctrl+=→paged.view.zoomIn",
+  // The plus key itself (unshifted on a German keyboard): the registry
+  // writes it `plus`, since a combo is split at its `+`.
+  "cmd+plus→paged.view.zoomIn",
+  "ctrl+plus→paged.view.zoomIn",
   "cmd+-→paged.view.zoomOut",
   "ctrl+-→paged.view.zoomOut",
   "cmd+s→paged.file.savePaged",
@@ -229,6 +233,8 @@ function pressable(combo: string): string | null {
   const key = parts.pop()!;
   const shift = parts.includes("shift");
   if (shift && ["[", "]", "=", "-", "\\"].includes(key)) return null;
+  // "+" is Shift+= on the US layout; the binding names the unshifted key.
+  if (key === "plus") return null;
   const MODS: Record<string, string> = {
     cmd: "Meta",
     ctrl: "Control",
@@ -273,7 +279,8 @@ async function pressCombo(page: Page, combo: string): Promise<void> {
   }
   await page.evaluate((c) => {
     const parts = c.split("+");
-    const key = parts.pop()!;
+    const named = parts.pop()!;
+    const key = named === "plus" ? "+" : named;
     document.body.dispatchEvent(
       new KeyboardEvent("keydown", {
         key,
@@ -307,6 +314,8 @@ test.describe("host keybindings", () => {
       "keybinding:j→paged.fillStroke.toggleAffects",
       "keybinding:cmd+=→paged.view.zoomIn",
       "keybinding:ctrl+=→paged.view.zoomIn",
+      "keybinding:cmd+plus→paged.view.zoomIn",
+      "keybinding:ctrl+plus→paged.view.zoomIn",
       "keybinding:cmd+-→paged.view.zoomOut",
       "keybinding:ctrl+-→paged.view.zoomOut",
       "keybinding:cmd+s→paged.file.savePaged",
