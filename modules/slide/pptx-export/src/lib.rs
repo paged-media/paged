@@ -24,7 +24,9 @@
 //!
 //! * **which slides, in what order** — a slide the document no longer has is
 //!   dropped with its relationships and notes; a slide the document holds
-//!   twice (a duplicate) becomes a second slide part; `presentation.xml`'s
+//!   twice (a duplicate) becomes a second slide part with its own copies of
+//!   the parts a slide owns (notes, comments, charts, diagrams, tags;
+//!   `owned.rs`, slide ADR 726); `presentation.xml`'s
 //!   slide list follows the document's page order, and its sections stay
 //!   contiguous; a slide made in the editor becomes a new slide part on its
 //!   layout;
@@ -52,6 +54,7 @@ pub mod masters;
 pub mod media;
 pub mod native;
 pub mod outline;
+mod owned;
 pub mod presentation;
 pub mod probe;
 pub mod slide;
@@ -1486,6 +1489,23 @@ pub fn export_with(
             ),
         }
     }
+
+    // A duplicate's own parts (slide ADR 726): the chart, the diagram and
+    // the tags its source slide holds are copied for it, with what they
+    // depend on. After the charts above, so a copy is the chart
+    // as it is written.
+    let owned_types = {
+        let types = paged_ooxml::ContentTypes::parse(ct_orig.as_bytes()).unwrap_or_default();
+        let on: Vec<owned::Slide<'_>> = written
+            .iter()
+            .map(|(part, _, _, src)| owned::Slide {
+                part,
+                duplicate: !src.is_empty() && part != src,
+            })
+            .collect();
+        owned::give_duplicates_their_own(&pkg, &on, &types, &added_types, &mut out_parts)
+    };
+    added_types.extend(owned_types.iter().map(|(p, ct)| (p.clone(), ct.as_str())));
 
     // The theme the document shows (slide ADR 713), when it is not the
     // deck's: every slide master's theme part.

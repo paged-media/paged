@@ -39,6 +39,7 @@
 
 mod support;
 
+use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use paged_model::FrameRef;
@@ -102,48 +103,12 @@ fn as_is(bytes: &[u8]) -> ExportPlan {
     }
 }
 
-/// The cases PowerPoint does not take cleanly, each a writer fault that is
-/// open: the recording must show them refused (a fix records the lane
-/// again and takes the case off this list).
-///
-/// - `duplicate-chart-slide`, `duplicate-diagram-slide`: a duplicated slide
-///   shares its chart part, or its diagram's data and drawing parts, with
-///   the slide it was copied from. PowerPoint loads the deck and then
-///   refuses the next file it is given. The package check names the fault
-///   (`… shared by … and …`), so these cases are written unchecked.
-const KNOWN_REFUSED: [&str; 2] = ["duplicate-chart-slide", "duplicate-diagram-slide"];
-
 /// A fixture written after `change` to its plan.
 fn planned(name: &str, change: impl FnOnce(&mut ExportPlan)) -> Vec<u8> {
     let bytes = fixture(name);
     let mut plan = as_is(&bytes);
     change(&mut plan);
     let out = export(&bytes, &plan).unwrap();
-    assert!(out.diagnostics.is_empty(), "{name}: {:?}", out.diagnostics);
-    assert!(out.bytes != bytes, "{name}: nothing was written");
-    out.bytes
-}
-
-/// [`planned`] for a case of [`KNOWN_REFUSED`]: written without the package
-/// check, which must find the fault.
-fn planned_with_a_known_fault(
-    name: &str,
-    fault: &str,
-    change: impl FnOnce(&mut ExportPlan),
-) -> Vec<u8> {
-    let bytes = fixture(name);
-    let mut plan = as_is(&bytes);
-    change(&mut plan);
-    let out = pptx_export::export(&bytes, &plan).unwrap();
-    let found = support::package_check::introduced(
-        Some(&bytes),
-        &out.bytes,
-        support::package_check::Kind::PowerPoint,
-    );
-    assert!(
-        !found.is_empty() && found.iter().all(|p| p.contains(fault)),
-        "{name}: expected only {fault:?}, found {found:?}"
-    );
     assert!(out.diagnostics.is_empty(), "{name}: {:?}", out.diagnostics);
     assert!(out.bytes != bytes, "{name}: nothing was written");
     out.bytes
@@ -273,7 +238,7 @@ fn cases() -> Vec<(&'static str, &'static str, Vec<u8>)> {
         (
             "duplicate-chart-slide",
             "charts",
-            planned_with_a_known_fault("charts", "shared by", |plan| {
+            planned("charts", |plan| {
                 let copy = plan.slides[0].clone();
                 plan.slides.push(copy);
             }),
@@ -281,7 +246,7 @@ fn cases() -> Vec<(&'static str, &'static str, Vec<u8>)> {
         (
             "duplicate-diagram-slide",
             "smartart",
-            planned_with_a_known_fault("smartart", "shared by", |plan| {
+            planned("smartart", |plan| {
                 let copy = plan.slides[0].clone();
                 plan.slides.insert(0, copy);
             }),
@@ -402,14 +367,6 @@ fn powerpoint_opens_what_paged_writes_without_repair() {
             // PowerPoint does not take the fixture itself: recorded, not a gate.
             continue;
         }
-        if KNOWN_REFUSED.contains(name) {
-            assert_eq!(
-                (r[2], r[3]),
-                ("no", "yes"),
-                "{name}: PowerPoint takes it now; take it off KNOWN_REFUSED"
-            );
-            continue;
-        }
         gated += 1;
         assert_eq!((r[2], r[3]), ("yes", "no"), "{name}: {}", r[5]);
         // The slide count PowerPoint saw is the one Paged reads back.
@@ -420,7 +377,7 @@ fn powerpoint_opens_what_paged_writes_without_repair() {
             r[5]
         );
     }
-    assert!(gated >= 6, "{gated} cases gate");
+    assert!(gated >= 8, "{gated} cases gate");
 }
 
 /// The package check on what PowerPoint itself saved: every fixture deck is
@@ -464,4 +421,215 @@ fn the_package_check_finds_a_broken_deck() {
         found.iter().any(|p| p.ends_with("no slide layout")),
         "{found:?}"
     );
+}
+
+/// A part a slide owns under two slides is a fault of the written deck:
+/// the chart, each part of the diagram, the notes slide, and the workbook
+/// of two charts. The fixture has none of them.
+#[test]
+fn the_package_check_faults_a_part_two_slides_share() {
+    use support::package_check::{assert_written, introduced, Kind};
+    // The second slide of `name` given the first slide's relationships.
+    let shared = |name: &str| -> (Vec<u8>, Vec<u8>) {
+        let bytes = fixture(name);
+        let slides = as_is(&bytes).slides;
+        let (a, b) = (&slides[0].source_part, &slides[1].source_part);
+        let mut pkg = paged_ooxml::opc::OpcPackage::read(&bytes).unwrap();
+        let rels = pkg.part(&paged_ooxml::rels_part_name(a)).unwrap().to_vec();
+        pkg.set_part(&paged_ooxml::rels_part_name(b), rels);
+        (bytes, pkg.write().unwrap())
+    };
+    for (name, parts) in [
+        ("charts", vec!["ppt/charts/chart1.xml"]),
+        (
+            "smartart",
+            vec![
+                "ppt/diagrams/data1.xml",
+                "ppt/diagrams/layout1.xml",
+                "ppt/diagrams/quickStyle1.xml",
+                "ppt/diagrams/colors1.xml",
+                "ppt/diagrams/drawing1.xml",
+            ],
+        ),
+    ] {
+        let (bytes, faulty) = shared(name);
+        let found = introduced(Some(&bytes), &faulty, Kind::PowerPoint);
+        for part in parts {
+            let want = format!("{part}: shared by ");
+            assert!(
+                found.iter().any(|p| p.starts_with(&want)),
+                "{name}: {part} not reported in {found:?}"
+            );
+        }
+        let refused = std::panic::catch_unwind(|| {
+            assert_written(Some(&bytes), &faulty, Kind::PowerPoint);
+        });
+        assert!(refused.is_err(), "{name}: the shared part is not a fault");
+    }
+
+    // A notes slide under two slides.
+    let bytes = fixture("text");
+    let slides = as_is(&bytes).slides;
+    let with_notes = slides.iter().find(|s| s.notes.is_some()).unwrap();
+    let other = slides
+        .iter()
+        .find(|s| s.source_part != with_notes.source_part)
+        .unwrap();
+    let mut pkg = paged_ooxml::opc::OpcPackage::read(&bytes).unwrap();
+    let rels = pkg
+        .part(&paged_ooxml::rels_part_name(&with_notes.source_part))
+        .unwrap()
+        .to_vec();
+    pkg.set_part(&paged_ooxml::rels_part_name(&other.source_part), rels);
+    let found = introduced(Some(&bytes), &pkg.write().unwrap(), Kind::PowerPoint);
+    assert!(
+        found
+            .iter()
+            .any(|p| p.contains("notesSlide") && p.contains(": shared by ")),
+        "{found:?}"
+    );
+
+    // Two charts on one embedded workbook.
+    let bytes = fixture("charts");
+    let mut pkg = paged_ooxml::opc::OpcPackage::read(&bytes).unwrap();
+    let rels = pkg
+        .part("ppt/charts/_rels/chart1.xml.rels")
+        .unwrap()
+        .to_vec();
+    pkg.set_part("ppt/charts/_rels/chart2.xml.rels", rels);
+    let found = introduced(Some(&bytes), &pkg.write().unwrap(), Kind::PowerPoint);
+    assert!(
+        found
+            .iter()
+            .any(|p| p.starts_with("ppt/embeddings/") && p.contains(": shared by ")),
+        "{found:?}"
+    );
+}
+
+/// A duplicated slide owns its parts (slide ADR 726): the copy of a chart
+/// slide has its own chart and workbook, the copy of a diagram slide its own
+/// five diagram parts, each the bytes of the source's, and the layout stays
+/// shared.
+#[test]
+fn a_duplicated_slide_gets_its_own_chart_and_diagram_parts() {
+    let targets = |pkg: &paged_ooxml::opc::OpcPackage, part: &str| -> BTreeMap<String, String> {
+        paged_ooxml::Relationships::parse(pkg.part(&paged_ooxml::rels_part_name(part)).unwrap())
+            .items
+            .iter()
+            .map(|r| {
+                (
+                    r.rel_type.rsplit('/').next().unwrap().to_string(),
+                    paged_ooxml::resolve_target(paged_ooxml::part_dir(part), &r.target),
+                )
+            })
+            .collect()
+    };
+    for (name, owned) in [
+        ("charts", vec!["chart"]),
+        (
+            "smartart",
+            vec![
+                "diagramData",
+                "diagramLayout",
+                "diagramQuickStyle",
+                "diagramColors",
+                "diagramDrawing",
+            ],
+        ),
+    ] {
+        let bytes = fixture(name);
+        let mut plan = as_is(&bytes);
+        let source = plan.slides[0].source_part.clone();
+        let copy = plan.slides[0].clone();
+        plan.slides.push(copy);
+        let out = export(&bytes, &plan).unwrap();
+        let pkg = paged_ooxml::opc::OpcPackage::read(&out.bytes).unwrap();
+        let ir = pptx_import::import_pptx(&out.bytes).unwrap();
+        let dup = ir.slides.last().unwrap().part.clone();
+        assert_ne!(dup, source);
+        let (a, b) = (targets(&pkg, &source), targets(&pkg, &dup));
+        assert_eq!(a["slideLayout"], b["slideLayout"], "{name}: one layout");
+        let types =
+            paged_ooxml::ContentTypes::parse(pkg.part("[Content_Types].xml").unwrap()).unwrap();
+        for t in owned {
+            assert_ne!(a[t], b[t], "{name}: {t} is shared");
+            assert_eq!(pkg.part(&a[t]), pkg.part(&b[t]), "{name}: {t} is a copy");
+            assert_eq!(
+                types.content_type_of(&format!("/{}", a[t])),
+                types.content_type_of(&format!("/{}", b[t])),
+                "{name}: {t} has its source's content type"
+            );
+        }
+        if name == "charts" {
+            let (wa, wb) = (targets(&pkg, &a["chart"]), targets(&pkg, &b["chart"]));
+            assert_ne!(wa["package"], wb["package"], "one workbook each");
+            assert_eq!(pkg.part(&wa["package"]), pkg.part(&wb["package"]));
+        }
+        // The source slide and everything it names keep their bytes.
+        let before = paged_ooxml::opc::OpcPackage::read(&bytes).unwrap();
+        for part in a.values().chain([&source]) {
+            assert_eq!(before.part(part), pkg.part(part), "{name}: {part}");
+        }
+    }
+}
+
+/// Tags are a slide's own, an embedded object's file is not: the copy of a
+/// slide that holds both has its own tags part, with its content type, and
+/// names the same embedded file (slide ADR 726).
+#[test]
+fn a_duplicated_slide_gets_its_own_tags_and_shares_an_embedded_file() {
+    const REL: &str = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+    const CT_TAGS: &str = "application/vnd.openxmlformats-officedocument.presentationml.tags+xml";
+    let bytes = fixture("tables");
+    let source = as_is(&bytes).slides[0].source_part.clone();
+    let rels = paged_ooxml::rels_part_name(&source);
+    let mut pkg = paged_ooxml::opc::OpcPackage::read(&bytes).unwrap();
+    let text = |pkg: &paged_ooxml::opc::OpcPackage, part: &str| {
+        String::from_utf8(pkg.part(part).unwrap().to_vec()).unwrap()
+    };
+    let r = text(&pkg, &rels).replace(
+        "</Relationships>",
+        &format!(
+            r#"<Relationship Id="rId90" Type="{REL}/tags" Target="../tags/tag1.xml"/><Relationship Id="rId91" Type="{REL}/package" Target="../embeddings/sheet1.xlsx"/></Relationships>"#
+        ),
+    );
+    pkg.set_part(&rels, r.into_bytes());
+    let types = text(&pkg, "[Content_Types].xml").replace(
+        "</Types>",
+        &format!(
+            r#"<Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/><Override PartName="/ppt/tags/tag1.xml" ContentType="{CT_TAGS}"/></Types>"#
+        ),
+    );
+    pkg.set_part("[Content_Types].xml", types.into_bytes());
+    pkg.set_part(
+        "ppt/tags/tag1.xml",
+        br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?><p:tagLst xmlns:p="http://schemas.openxmlformats.org/presentationml/2006/main"><p:tag name="PROBE" val="1"/></p:tagLst>"#.to_vec(),
+    );
+    pkg.set_part("ppt/embeddings/sheet1.xlsx", b"not read".to_vec());
+    let tagged = pkg.write().unwrap();
+
+    let mut plan = as_is(&tagged);
+    let copy = plan.slides[0].clone();
+    plan.slides.push(copy);
+    let out = export(&tagged, &plan).unwrap();
+    let pkg = paged_ooxml::opc::OpcPackage::read(&out.bytes).unwrap();
+    let dup = pptx_import::import_pptx(&out.bytes)
+        .unwrap()
+        .slides
+        .last()
+        .unwrap()
+        .part
+        .clone();
+    let target = |part: &str, id: &str| {
+        let r = paged_ooxml::Relationships::parse(
+            pkg.part(&paged_ooxml::rels_part_name(part)).unwrap(),
+        );
+        paged_ooxml::resolve_target(paged_ooxml::part_dir(part), r.target_of(id).unwrap())
+    };
+    assert_eq!(target(&source, "rId90"), "ppt/tags/tag1.xml");
+    assert_eq!(target(&dup, "rId90"), "ppt/tags/tag2.xml");
+    assert_eq!(pkg.part("ppt/tags/tag1.xml"), pkg.part("ppt/tags/tag2.xml"));
+    let types = paged_ooxml::ContentTypes::parse(pkg.part("[Content_Types].xml").unwrap()).unwrap();
+    assert_eq!(types.content_type_of("/ppt/tags/tag2.xml"), Some(CT_TAGS));
+    assert_eq!(target(&source, "rId91"), target(&dup, "rId91"));
 }

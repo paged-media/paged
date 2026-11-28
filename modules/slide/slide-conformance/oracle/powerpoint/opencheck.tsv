@@ -1,8 +1,8 @@
 case	hash	opened	repaired	baseline	powerpoint
 control-broken	2a8b724deca6ccfd	no	yes	-	rc=124 BLOCKED (PowerPoint showed a dialog and did not answer in 60s)
 drop-first-slide	2c949d5f81331d81	yes	no	opens	rc=0 OK name=drop-first-slide.pptx slides=1
-duplicate-chart-slide	520a5720c06c3ac3	no	yes	opens	rc=0 UNSETTLED name=duplicate-chart-slide.pptx slides=6: opened once, then PowerPoint refused the next open (-9074)
-duplicate-diagram-slide	6f1f757925d5e8a3	no	yes	opens	rc=0 UNSETTLED name=duplicate-diagram-slide.pptx slides=9: opened once, then PowerPoint refused the next open (-9074)
+duplicate-chart-slide	45fb8167fe397243	yes	no	opens	rc=0 OK name=duplicate-chart-slide.pptx slides=6
+duplicate-diagram-slide	d91113633ff8edcf	yes	no	opens	rc=0 OK name=duplicate-diagram-slide.pptx slides=9
 hidden	bd00e360fc3894d8	yes	no	opens	rc=0 OK name=hidden.pptx slides=6
 moved-geometry	1bffffcc518163a8	yes	no	opens	rc=0 OK name=moved-geometry.pptx slides=6
 moved-text	a79abc21580c96b3	yes	no	opens	rc=0 OK name=moved-text.pptx slides=4

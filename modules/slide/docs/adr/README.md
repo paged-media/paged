@@ -8,7 +8,7 @@ Range 700–749.
 | [701](701-paged-ooxml-is-vendored.md) | `paged-ooxml` is vendored from the Word plugin until it is published | Superseded 2026-10-19 by doc ADR 607 |
 | [702](702-drawingml-is-read-as-an-element-tree.md) | PresentationML and DrawingML are read as an element tree | Accepted 2026-10-05 |
 | [703](703-slide-data-storage.md) | Where slide-only data lives | Accepted 2026-10-05; amended 2026-10-29 (ADR 713) |
-| [704](704-pptx-export-regenerates-slides.md) | PPTX export regenerates slides and carries masters, layouts and themes | Accepted 2026-10-05; amended 2026-10-24 (ADR 711), 2026-10-29 (ADR 712) |
+| [704](704-pptx-export-regenerates-slides.md) | PPTX export regenerates slides and carries masters, layouts and themes | Accepted 2026-10-05; amended 2026-10-24 (ADR 711), 2026-10-29 (ADR 712), 2026-11-29 (ADR 726) |
 | [705](705-powerpoint-is-the-oracle.md) | PowerPoint is the oracle | Accepted 2026-10-05 |
 | [706](706-transitions-run-on-webgpu-with-gl-transitions.md) | Slide transitions run on WebGPU, using the gl-transitions shader collection | Accepted 2026-10-05; amended 2026-10-25 (ADR 721) |
 | [707](707-embedded-fonts-are-decoded-and-given-to-the-document.md) | A deck's embedded fonts are decoded here and given to the document within their licences | Accepted 2026-10-14 |
@@ -30,3 +30,4 @@ Range 700–749.
 | [723](723-effects-parity-and-pictures.md) | Effects parity and pictures: bevels as the engine's bevel, patterns as tile pictures from PowerPoint's own cells, WebP/TGA/ICO/QOI written as PNG, the Format Painter | Accepted 2026-10-30 |
 | [724](724-autofit-and-chart-data-reach-audit.md) | Autofit and chart-data editing: the W7 reach audit (autofit built since on the engine's shrink-to-fit, engine ADR 1061; chart data on paged.sheet's grid through the workbook door, extensions ADR 1102) | Accepted 2026-11-08; amended 2026-11-09 (twice) |
 | [725](725-a-deck-names-its-slides.md) | A deck names its slides (the deck context's `pageNoun`, extensions ADR 1110), and a slide's actions stay on the slide in view, under the pointer or with the keyboard (F-47) | Accepted 2026-11-14 |
+| [726](726-a-duplicated-slide-owns-its-parts.md) | A duplicated slide owns its parts: its chart with the workbook, its diagram parts and its tags are copied as PowerPoint copies them; a shared one is a fault of a written deck | Accepted 2026-11-29 |

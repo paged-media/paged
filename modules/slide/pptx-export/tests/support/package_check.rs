@@ -32,7 +32,9 @@
 //! - no id twice where the format asks for one of each (comments, notes,
 //!   drawing objects and bookmarks of a Word part; slide, master and layout
 //!   ids of a deck, shape ids of a slide);
-//! - no chart or diagram part on two slides.
+//! - no part a slide owns on two slides (its chart, the parts of its
+//!   diagram, its notes slide, its comments), and no embedded workbook under
+//!   two charts.
 //!
 //! The round-trip tests of doc (`docx-conformance`) and slide (`pptx-export`)
 //! put every file they write through [`assert_written`]. A file written from
@@ -409,6 +411,7 @@ fn deck(
         out,
     );
     let mut owner: BTreeMap<String, String> = BTreeMap::new();
+    let mut charts: BTreeSet<String> = BTreeSet::new();
     for (_, rid) in &slides {
         let Some(slide) = part_of(rid, "/slide") else {
             out.insert(format!("{main}: slide {rid} is not a slide relationship"));
@@ -424,20 +427,15 @@ fn deck(
         if let Some(s) = trees.get(slide.as_str()) {
             shape_ids(&slide, s, out);
         }
-        // A chart or a diagram belongs to one slide: PowerPoint 16.115 loads
-        // a deck in which two slides share such a part and then refuses the
-        // next file it is given (the open-check lane's duplicated slides).
-        for owned in rels
-            .get(slide.as_str())
-            .into_iter()
-            .flat_map(|r| &r.items)
-            .filter(|r| {
-                ["/chart", "/diagramData", "/diagramDrawing"]
-                    .iter()
-                    .any(|t| r.is_type(t))
-            })
-            .map(|r| resolve_target(part_dir(&slide), &r.target))
-        {
+        // What a slide owns belongs to one slide: PowerPoint 16.115 loads a
+        // deck in which two slides share a chart or a diagram part and then
+        // refuses the next file it is given (the open-check lane's duplicated
+        // slides), and a copy of a slide it makes itself has its own copy of
+        // each of these parts.
+        for owned in owned_targets(rels, &slide, &OWNED_BY_A_SLIDE) {
+            if type_is(rels, &slide, &owned, "/chart") {
+                charts.insert(owned.clone());
+            }
             if let Some(first) = owner.insert(owned.clone(), slide.clone()) {
                 if first != slide {
                     out.insert(format!("{owned}: shared by {first} and {slide}"));
@@ -445,6 +443,52 @@ fn deck(
             }
         }
     }
+    // A chart's embedded workbook is that chart's.
+    let mut owner: BTreeMap<String, String> = BTreeMap::new();
+    for chart in &charts {
+        for owned in owned_targets(rels, chart, &["/package"]) {
+            if let Some(first) = owner.insert(owned.clone(), chart.clone()) {
+                out.insert(format!("{owned}: shared by {first} and {chart}"));
+            }
+        }
+    }
+}
+
+/// The relationships of a slide whose target is that slide's alone.
+const OWNED_BY_A_SLIDE: [&str; 9] = [
+    "/chart",
+    "/chartEx",
+    "/diagramData",
+    "/diagramLayout",
+    "/diagramQuickStyle",
+    "/diagramColors",
+    "/diagramDrawing",
+    "/notesSlide",
+    "/comments",
+];
+
+/// The parts `part` names through an internal relationship of one of
+/// `types`, each once.
+fn owned_targets(
+    rels: &BTreeMap<String, Relationships>,
+    part: &str,
+    types: &[&str],
+) -> BTreeSet<String> {
+    rels.get(part)
+        .into_iter()
+        .flat_map(|r| &r.items)
+        .filter(|r| r.target_mode.as_deref() != Some("External"))
+        .filter(|r| types.iter().any(|t| r.is_type(t)))
+        .map(|r| resolve_target(part_dir(part), &r.target))
+        .collect()
+}
+
+/// Whether `part` names `target` through a relationship of type `suffix`.
+fn type_is(rels: &BTreeMap<String, Relationships>, part: &str, target: &str, suffix: &str) -> bool {
+    rels.get(part)
+        .into_iter()
+        .flat_map(|r| &r.items)
+        .any(|r| r.is_type(suffix) && resolve_target(part_dir(part), &r.target) == target)
 }
 
 /// An attribute in no namespace (`id`, beside `r:id`).
