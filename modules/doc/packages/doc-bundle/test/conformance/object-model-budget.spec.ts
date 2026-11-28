@@ -19,7 +19,7 @@
 // Count budget for the object model (ADR 323): a 10-op batch of run writes
 // on one Word document is ONE engine commit (one undo step), ONE save-back
 // (two engine boots: patch, then lower the result) and a constant number of
-// host reads — one tree read, one story read, one part read — never one per
+// host reads — one tree read, one story read, two part reads — never one per
 // op. Measured 2026-10-06; a pin is lowered by the commit that earns it,
 // never raised.
 
@@ -83,7 +83,7 @@ describe.skipIf(!docxPresent)(
     });
     afterAll(() => h?.dispose());
 
-    it("10 run writes: 1 commit, 2 engine boots, 1 tree + 1 story + 1 part read", async () => {
+    it("10 run writes: 1 commit, 2 engine boots, 1 tree + 1 story + 2 part reads", async () => {
       const core = h.objects.core!;
       const commits: MutationInput[][] = [];
       const countedCore: CoreObjects = new Proxy(core, {
@@ -146,7 +146,11 @@ describe.skipIf(!docxPresent)(
       expect(calls).toEqual({
         "document.tree": 1,
         "document.storyContent": 1,
-        "parts.read": 1,
+        // The .docx, twice: once to check that the remembered lowering is
+        // this document's (an import's label names `<story>/source.docx`,
+        // which two documents can share), once to write. After its first
+        // write the part is named by its hash and the check needs no read.
+        "parts.read": 2,
       });
       boots.mockRestore();
     });

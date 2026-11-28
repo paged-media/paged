@@ -180,6 +180,9 @@ export async function readDocBytes(
 /** A content-addressed .docx part (`plannedState`): its name is its bytes'
  *  hash, so a label naming one names exactly one document. */
 const ADDRESSED = /^sources\/[0-9a-f]{64}\.docx$/;
+/** The lowering cache part is named after the same hash (`plannedState`), so
+ *  a label that names one identifies its document as well. */
+const ADDRESSED_LOWERING = /^lowered\/[0-9a-f]{64}\.json$/;
 
 /** Lowerings already read, by label value, each with the hash of the .docx
  *  it is the lowering of when the label does not carry one. An import's
@@ -200,7 +203,9 @@ export async function readLowered(
   s: DocState,
 ): Promise<LoweredDoc | null> {
   const memo = lowerings.get(s.labelText);
-  const addressed = ADDRESSED.test(s.data.part);
+  const addressed =
+    ADDRESSED.test(s.data.part) ||
+    (s.data.lowered !== undefined && ADDRESSED_LOWERING.test(s.data.lowered));
   if (memo && addressed) return memo.ir;
   // Not content-addressed: the bytes decide whether the memo is this
   // document's.
