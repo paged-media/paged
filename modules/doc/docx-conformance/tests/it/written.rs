@@ -261,11 +261,10 @@ mod the_check {
         finds(
             &doc,
             &with(&doc, "[Content_Types].xml", |x| {
-                x.replacen(
-                    "</Types>",
-                    "<Override PartName=\"/word/none.xml\" ContentType=\"application/xml\"/></Types>",
-                    1,
-                )
+                let mut types =
+                    paged_ooxml::content_types::ContentTypes::parse(x.as_bytes()).unwrap();
+                types.add_override("/word/none.xml", "application/xml");
+                types.render()
             }),
             "override for /word/none.xml, which is not in the package",
         );

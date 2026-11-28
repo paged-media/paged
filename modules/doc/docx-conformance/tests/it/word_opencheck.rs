@@ -62,11 +62,7 @@ fn recorded() -> PathBuf {
 
 /// FNV-1a, 64 bit, of a written file.
 fn hash(bytes: &[u8]) -> String {
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for b in bytes {
-        h = (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{h:016x}")
+    format!("{:016x}", paged_pixel::fnv1a_64(bytes))
 }
 
 /// One written file, and the fixture it was written from (none for a file

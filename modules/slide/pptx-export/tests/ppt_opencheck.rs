@@ -69,11 +69,7 @@ fn recorded() -> PathBuf {
 
 /// FNV-1a, 64 bit, of a written file.
 fn hash(bytes: &[u8]) -> String {
-    let mut h = 0xcbf2_9ce4_8422_2325u64;
-    for b in bytes {
-        h = (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3);
-    }
-    format!("{h:016x}")
+    format!("{:016x}", paged_pixel::fnv1a_64(bytes))
 }
 
 fn notes_of(s: &pptx_core::Slide) -> Option<String> {
@@ -594,12 +590,16 @@ fn a_duplicated_slide_gets_its_own_tags_and_shares_an_embedded_file() {
         ),
     );
     pkg.set_part(&rels, r.into_bytes());
-    let types = text(&pkg, "[Content_Types].xml").replace(
-        "</Types>",
-        &format!(
-            r#"<Default Extension="xlsx" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"/><Override PartName="/ppt/tags/tag1.xml" ContentType="{CT_TAGS}"/></Types>"#
-        ),
+    let mut types = paged_ooxml::content_types::ContentTypes::parse(
+        text(&pkg, "[Content_Types].xml").as_bytes(),
+    )
+    .unwrap();
+    types.add_default(
+        "xlsx",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
     );
+    types.add_override("/ppt/tags/tag1.xml", CT_TAGS);
+    let types = types.render();
     pkg.set_part("[Content_Types].xml", types.into_bytes());
     pkg.set_part(
         "ppt/tags/tag1.xml",

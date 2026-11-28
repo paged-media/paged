@@ -513,10 +513,7 @@ pub fn introduced(original: Option<&[u8]>, written: &[u8], kind: Kind) -> Vec<St
         Mutex::new(BTreeMap::new());
     let before = original
         .map(|o| {
-            let mut h = 0xcbf2_9ce4_8422_2325u64;
-            for b in o {
-                h = (h ^ u64::from(*b)).wrapping_mul(0x0000_0100_0000_01b3);
-            }
+            let h = paged_pixel::fnv1a_64(o);
             let key = (h, o.len(), kind);
             if let Some(p) = SEEN.lock().unwrap().get(&key) {
                 return p.clone();

@@ -20,6 +20,7 @@ zip.workspace = true
 flate2.workspace = true
 
 [dev-dependencies]
+paged-pixel = { path = "../../../engine/core/crates/paged-pixel" }
 # The zip-bomb builders and the peak-allocation counter (tests/zip_budget.rs).
 paged-ooxml = { path = "../../../platform/shared/ooxml", features = ["dom", "deflate-flate2", "testing"] }
 paged-test-resources.workspace = true
