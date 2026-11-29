@@ -284,11 +284,13 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
       return;
     }
     let cancelled = false;
-    void resolveSelectionProperty(providerHost, req.path as never, scope).then(
-      (r) => {
-        if (!cancelled) setClaim(r);
-      },
-    );
+    void resolveSelectionProperty(
+      providerHost,
+      req.path as PropertyPath,
+      scope,
+    ).then((r) => {
+      if (!cancelled) setClaim(r);
+    });
     return () => {
       cancelled = true;
     };
@@ -343,7 +345,7 @@ export function useObjectProperty(req: ObjectPropertyRequest): ObjectProperty {
       return async (value: unknown): Promise<ShellObjectWriteResult> => {
         const handled = await writeSelectionProperty(
           providerHost,
-          req.path as never,
+          req.path as PropertyPath,
           scope,
           { type: wire, value } as unknown as Value,
         );

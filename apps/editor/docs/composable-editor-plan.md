@@ -791,8 +791,9 @@ suite.
    - Module-level "current editor" setters (`setObjectModelEditor`, `setPageGoTo`,
      `setDocumentSourceSink`, `setLibrary`, …) become instance fields.
    - One audit commit lists every `let`/singleton found, and a lint-style script
-     (`scripts/instance-guard.mjs`) fails on new module-level mutable state in `apps/canvas/src`
-     and `packages/shell/src`. Allowed exceptions are listed with reasons.
+     (`scripts/instance-guard.mjs`) fails on new module-level mutable state in `apps/canvas/src`,
+     `packages/shell/src`, `packages/ui/src` and `packages/tools/src`. Allowed exceptions are
+     listed with reasons.
 3. **Globals.** `__paged`, `__canvas` and the other `__*` handles are published only by the
    app entry and only in dev or demo, never by `mountEditor` itself. Tests that use them keep
    working through the entry.

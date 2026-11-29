@@ -156,29 +156,27 @@ function useReported(
       return;
     }
     let cancelled = false;
-    void client
-      .send({ kind: "requestGet", payload: { address, path } } as never)
-      .then(
-        (reply) => {
-          const r = reply as {
-            kind: string;
-            payload?: { code?: string | null };
-          };
-          if (r.kind !== "propertyValue") return;
-          const code = r.payload?.code ?? null;
-          // No document, or an address that names nothing: no answer
-          // about the path.
-          if (
-            code === "notFound" ||
-            code === "noDocument" ||
-            code === "badAddress"
-          )
-            return;
-          engineReads.set(key, code !== "noSuchPath");
-          if (!cancelled) setReads(code !== "noSuchPath");
-        },
-        () => {},
-      );
+    void client.send({ kind: "requestGet", payload: { address, path } }).then(
+      (reply) => {
+        const r = reply as {
+          kind: string;
+          payload?: { code?: string | null };
+        };
+        if (r.kind !== "propertyValue") return;
+        const code = r.payload?.code ?? null;
+        // No document, or an address that names nothing: no answer
+        // about the path.
+        if (
+          code === "notFound" ||
+          code === "noDocument" ||
+          code === "badAddress"
+        )
+          return;
+        engineReads.set(key, code !== "noSuchPath");
+        if (!cancelled) setReads(code !== "noSuchPath");
+      },
+      () => {},
+    );
     return () => {
       cancelled = true;
     };

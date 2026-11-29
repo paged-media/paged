@@ -35,6 +35,7 @@ import {
   useSelection,
 } from "@paged-media/shell";
 import type { ElementId } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.dataPanel.issues", {
@@ -143,15 +144,7 @@ export function DataIssuesLine({ service }: { service: DataService }) {
       });
     };
     read();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded"
-      )
-        read();
-    });
+    const off = onDocumentChange(client, read);
     return () => {
       off();
       live = false;

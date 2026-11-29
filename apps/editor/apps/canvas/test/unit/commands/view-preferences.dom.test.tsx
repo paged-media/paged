@@ -16,14 +16,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// View ▸ Guides & grid preferences… opens its dialog (editor ADR 287):
-// the grid's spacing, subdivisions, colour and stacking and the smart
-// guides' options, each showing the stored preference. Rendered
-// server-side: the dialog is the open store's one reader.
+// View ▸ Guides & grid preferences… opens its dialog (editor ADR 287) in
+// the shell's modal dialog: the grid's spacing, subdivisions, colour and
+// stacking and the smart guides' options, each showing the stored
+// preference. Rendered in a DOM: the dialog portals, as every ModalDialog
+// does.
 
+import { act, cleanup, render } from "@testing-library/react";
 import { afterEach, describe, expect, test } from "bun:test";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 
 import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
 import {
@@ -42,9 +42,15 @@ import { buildViewCommands, VIEW_MENU_ITEMS } from "../../../src/view-commands";
 import { memoryStorage } from "../settings/memory-storage";
 
 afterEach(() => {
+  cleanup();
   unstubAllGlobals();
   resetViewPreferences();
 });
+
+const dialogs = () =>
+  document.querySelectorAll<HTMLElement>("[data-view-preferences-dialog]");
+const pref = (dialog: HTMLElement, key: string) =>
+  dialog.querySelector<HTMLInputElement>(`[data-view-pref="${key}"]`);
 
 describe("paged.view.guidesAndGridPreferences", () => {
   test("opens the dialog with the stored preferences; the menu row points at it", async () => {
@@ -64,21 +70,21 @@ describe("paged.view.guidesAndGridPreferences", () => {
       openPreferences: () => openViewPreferences(scope),
     }))
       registry.register(c);
-    const render = () =>
-      renderToStaticMarkup(
-        createElement(EditorScopeProvider, {
-          scope,
-          children: createElement(ViewPreferencesDialog),
-        }),
-      );
-    expect(render()).toBe("");
-    await registry.invoke("paged.view.guidesAndGridPreferences");
-    const html = render();
-    expect(html).toContain('role="dialog"');
-    expect(html).toMatch(
-      /data-view-pref="gridSubdivisions"[^>]*value="4"|value="4"[^>]*data-view-pref="gridSubdivisions"/,
+    render(
+      <EditorScopeProvider scope={scope}>
+        <ViewPreferencesDialog />
+      </EditorScopeProvider>,
     );
-    expect(html).toContain('value="#336699"');
+    expect(dialogs()).toHaveLength(0);
+    await act(() => registry.invoke("paged.view.guidesAndGridPreferences"));
+    const dialog = dialogs()[0]!;
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    expect(document.getElementById("view-preferences-title")?.textContent).toBe(
+      "Guides & grid",
+    );
+    expect(pref(dialog, "gridSubdivisions")?.value).toBe("4");
+    expect(pref(dialog, "gridColor")?.value).toBe("#336699");
     for (const key of [
       "gridEvery",
       "gridsInBack",
@@ -90,7 +96,14 @@ describe("paged.view.guidesAndGridPreferences", () => {
       "measurementLabels",
       "tolerancePx",
     ])
-      expect(html).toContain(`data-view-pref="${key}"`);
+      expect(pref(dialog, key)).not.toBeNull();
+    // Done closes it.
+    await act(async () =>
+      dialog
+        .querySelector<HTMLElement>("[data-view-preferences-done]")!
+        .click(),
+    );
+    expect(dialogs()).toHaveLength(0);
     expect(
       VIEW_MENU_ITEMS.find(
         (m) => m.command === "paged.view.guidesAndGridPreferences",

@@ -573,7 +573,7 @@ export function targetStyleOptions(
 
 /** The ADR 131 address of a style. */
 export function styleAddress(family: StyleFamily, selfId: string): string {
-  return formatAddress({ kind: "style", family, name: selfId } as never);
+  return formatAddress({ kind: "style", family, name: selfId });
 }
 
 interface StyleRow {

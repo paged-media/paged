@@ -570,7 +570,7 @@ function PluginBundles() {
   const registriesRef = useRef(registries);
   registriesRef.current = registries;
   // ADR 323 — the editor's object registry's core seam reads this editor.
-  services.objects.setEditor(paged as never);
+  services.objects.setEditor(paged);
   // The document context (setHandle + snapshot sinks) so a plugin importer that
   // opens a NEW document via host.nativeDocument.open activates it in the view,
   // exactly like File▸Open. Held in a ref — the mount-once effect below reads
@@ -1218,7 +1218,7 @@ function CanvasAppIntegration() {
         return false; // unknown story, or a range the engine refuses
       }
       if (!at) return false; // not laid out (overset)
-      const index = handle.pageIds.indexOf(at.pageId as never);
+      const index = handle.pageIds.indexOf(at.pageId);
       const [vw, vh] = viewportSize;
       // Keep the user's zoom unless it is too small to read text at.
       const scale = Math.max(camera.scale, 0.6);
@@ -1293,7 +1293,7 @@ function CanvasAppIntegration() {
       const cam = cameraForPage(
         h.pageSizesPt,
         h.pageOriginsPt,
-        h.pageIds.indexOf(pageId as never),
+        h.pageIds.indexOf(pageId),
         fit,
         vw,
         vh,

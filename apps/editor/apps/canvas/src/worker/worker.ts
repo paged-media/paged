@@ -702,7 +702,7 @@ function applyReplyEffects(reply: WorkerToMain): void {
     if (renderer && reply.payload.applied) {
       const pageIds = (reply.payload as { pageIds?: string[] | null }).pageIds;
       if (pageIds == null) renderer.markDirty([]);
-      else if (pageIds.length > 0) renderer.markDirty(pageIds as never);
+      else if (pageIds.length > 0) renderer.markDirty(pageIds);
     }
   } else if (reply.kind === "viewSettingsApplied") {
     // v77 (editor ADR 287) — the screen's view mode changed: every tile

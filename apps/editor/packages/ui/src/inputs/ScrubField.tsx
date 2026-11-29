@@ -23,7 +23,7 @@ import {
   useScrubGesture,
   type ScrubGestureOptions,
   type ScrubPhase,
-} from "@paged-media/shell";
+} from "../gestures/use-scrub-gesture";
 
 export interface ScrubFieldProps extends Omit<
   ScrubGestureOptions,

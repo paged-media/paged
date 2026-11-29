@@ -74,6 +74,7 @@ import type {
   SwatchSpec,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import { appCatalogRegistry } from "./catalog-registry";
 import { colorComposition } from "./color.composition";
@@ -271,7 +272,6 @@ function DocumentColourPanel() {
   const fillRef = hasSelection
     ? unwrapColorRef(resolved.value.value)
     : docDefaultFill;
-  const [preview, setPreview] = useState<ColorPreview | null>(null);
   // Mixer state — local channel values being authored. Seeds from
   // a neutral default; deliberately NOT slaved to the selection's
   // swatch (the mixer authors a NEW colour; the readout below
@@ -338,35 +338,6 @@ function DocumentColourPanel() {
       .catch(() => {});
   };
 
-  useEffect(() => {
-    let cancelled = false;
-    if (!fillRef) {
-      setPreview(null);
-      return;
-    }
-    void client.colorPreview(fillRef).then((p) => {
-      if (cancelled) return;
-      setPreview(p);
-    });
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        if (!fillRef) return;
-        void client.colorPreview(fillRef).then((p) => {
-          if (cancelled) return;
-          setPreview(p);
-        });
-      }
-    });
-    return () => {
-      cancelled = true;
-      off();
-    };
-  }, [client, fillRef]);
-
   return (
     <CatalogRegistryProvider registry={appCatalogRegistry()}>
       <div
@@ -417,40 +388,70 @@ function DocumentColourPanel() {
         >
           {strings.t(M.openColorWheel)}
         </button>
-        {preview ? (
-          <div
-            className="border-t border-input pt-3 flex flex-col gap-1 text-xs"
-            data-color-preview
-          >
-            <div className="flex items-center gap-2">
-              <span
-                className="inline-block w-6 h-6 border border-input rounded"
-                style={{ background: preview.rgbHex }}
-                data-color-swatch
-              />
-              <span className="font-medium">{preview.name}</span>
-              <span className="text-muted-foreground">{preview.model}</span>
-            </div>
-            <div className="grid grid-cols-[5rem_1fr] gap-x-2">
-              <span className="text-muted-foreground">RGB</span>
-              <span data-color-rgb>{preview.rgbHex}</span>
-              {preview.cmyk ? (
-                <>
-                  <span className="text-muted-foreground">CMYK</span>
-                  <span data-color-cmyk>
-                    {preview.cmyk.map((v) => `${v.toFixed(0)}%`).join(" / ")}
-                  </span>
-                </>
-              ) : (
-                <>
-                  <span className="text-muted-foreground">CMYK</span>
-                  <span className="text-muted-foreground">—</span>
-                </>
-              )}
-            </div>
-          </div>
-        ) : null}
+        <AppliedColour swatchId={fillRef} />
       </div>
     </CatalogRegistryProvider>
+  );
+}
+
+/**
+ * The applied colour's readout: the swatch the selection's fill (or the
+ * document default) names, as the engine resolves it. Read again on every
+ * change of the document — a script or a gesture recolours the swatch as
+ * surely as a panel does.
+ */
+export function AppliedColour({ swatchId }: { swatchId: string | null }) {
+  const client = useCanvasClient();
+  const [preview, setPreview] = useState<ColorPreview | null>(null);
+  useEffect(() => {
+    let cancelled = false;
+    if (!swatchId) {
+      setPreview(null);
+      return;
+    }
+    const read = () =>
+      void client.colorPreview(swatchId).then((p) => {
+        if (!cancelled) setPreview(p);
+      });
+    read();
+    const off = onDocumentChange(client, read);
+    return () => {
+      cancelled = true;
+      off();
+    };
+  }, [client, swatchId]);
+  if (!preview) return null;
+  return (
+    <div
+      className="border-t border-input pt-3 flex flex-col gap-1 text-xs"
+      data-color-preview
+    >
+      <div className="flex items-center gap-2">
+        <span
+          className="inline-block w-6 h-6 border border-input rounded"
+          style={{ background: preview.rgbHex }}
+          data-color-swatch
+        />
+        <span className="font-medium">{preview.name}</span>
+        <span className="text-muted-foreground">{preview.model}</span>
+      </div>
+      <div className="grid grid-cols-[5rem_1fr] gap-x-2">
+        <span className="text-muted-foreground">RGB</span>
+        <span data-color-rgb>{preview.rgbHex}</span>
+        {preview.cmyk ? (
+          <>
+            <span className="text-muted-foreground">CMYK</span>
+            <span data-color-cmyk>
+              {preview.cmyk.map((v) => `${v.toFixed(0)}%`).join(" / ")}
+            </span>
+          </>
+        ) : (
+          <>
+            <span className="text-muted-foreground">CMYK</span>
+            <span className="text-muted-foreground">—</span>
+          </>
+        )}
+      </div>
+    </div>
   );
 }

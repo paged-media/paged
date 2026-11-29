@@ -69,7 +69,7 @@ function TypographyLines(props: OverlayProps) {
   return (
     <g data-typography-overlay={report.storyId} pointerEvents="none">
       {report.lines.map((line) => {
-        const pr = props.pageRects.get(line.pageId as never);
+        const pr = props.pageRects.get(line.pageId);
         if (!pr) return null;
         const colour = tightnessColour(line.tightness);
         const x = pr.x + line.left;

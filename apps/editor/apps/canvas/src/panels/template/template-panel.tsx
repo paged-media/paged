@@ -279,7 +279,7 @@ function FieldEditor({
     const reply = await client.mutate({
       op: "setPluginMetadata",
       args: { elementId: id, key: KEY, value },
-    } as never);
+    });
     return reply.kind === "mutationFailed"
       ? refusalText(reply.payload.error)
       : null;
@@ -361,7 +361,7 @@ function FieldEditor({
       await client.mutate({
         op: "untagItem",
         args: { item: String(id.id) },
-      } as never);
+      });
     onDone(refused);
   };
 
@@ -547,7 +547,7 @@ function DocumentDefaults({ version }: { version: unknown }): ReactElement {
     const reply = await client.mutate({
       op: "setDocumentMetadata",
       args: { key: KEY, value: envelope({ ...current, defaults }) },
-    } as never);
+    });
     setMessage(
       reply.kind === "mutationFailed" ? refusalText(reply.payload.error) : null,
     );
@@ -598,7 +598,7 @@ function PageGrant({ version }: { version: unknown }): ReactElement | null {
     const reply = await client.mutate({
       op: "setPageMetadata",
       args: { page, key: KEY, value: envelope(next) },
-    } as never);
+    });
     setMessage(
       reply.kind === "mutationFailed" ? refusalText(reply.payload.error) : null,
     );
@@ -755,7 +755,7 @@ function RemoveAlternates({
           order: (current.order ?? []).filter((n) => n !== field),
         }),
       },
-    } as never);
+    });
   };
   return (
     <button

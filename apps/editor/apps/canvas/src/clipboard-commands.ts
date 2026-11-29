@@ -199,6 +199,7 @@ function fromBase64(s: string): string | null {
   try {
     return new TextDecoder().decode(base64ToBytes(s));
   } catch {
+    // Not base64 of UTF-8 text: not a payload this editor wrote.
     return null;
   }
 }
@@ -295,6 +296,7 @@ export function clipboardTakes(type: string): boolean {
     try {
       return CI.supports(type);
     } catch {
+      // A browser whose supports() throws for the type does not take it.
       return false;
     }
   }
@@ -333,6 +335,9 @@ export function browserClipboard(): SystemClipboard {
         await cb.writeText(text);
         return true;
       } catch {
+        // The browser refused the write (permission, focus): false is the
+        // refusal SystemClipboard.write promises; the page's own clipboard
+        // still holds the copy.
         return false;
       }
     },
@@ -357,6 +362,9 @@ export function browserClipboard(): SystemClipboard {
         }
         return { text: await cb.readText(), html: "" };
       } catch {
+        // The browser refused the read (permission, focus): null is the
+        // refusal SystemClipboard.read promises, and the paste falls back to
+        // the page's own clipboard.
         return null;
       }
     },
@@ -470,6 +478,8 @@ async function selectionSvg(
     );
     return svg || null;
   } catch {
+    // No SVG of the selection (the engine could not draw it): the copy
+    // carries its other forms.
     return null;
   }
 }

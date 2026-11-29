@@ -366,6 +366,8 @@ function CommandForm({ pending: p }: { pending: Pending }) {
             })) as string[],
           ] as const;
         } catch {
+          // A query the object registry refuses offers no choices for that
+          // field; the field still takes a typed value.
           return [name, [] as string[]] as const;
         }
       }),

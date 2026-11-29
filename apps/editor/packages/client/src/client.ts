@@ -147,6 +147,9 @@ export {
   type HostObjectsRound,
   type HostObjectsAnswerer,
   changesTheDocument,
+  documentChangeOf,
+  onDocumentChange,
+  type DocumentChange,
   type UndoGroupResult,
   type IdmlExport,
   type GesturePressResult,
@@ -306,7 +309,9 @@ export class CanvasClient {
     return gesturesImpl.whenGestureIdle(this.core, options);
   }
 
-  /** Subscribe to unsolicited worker → main notifications. */
+  /** Subscribe to every worker → main message, replies included. A view
+   *  that only re-reads when the document changed listens through
+   *  `onDocumentChange(client, …)` instead of listing reply kinds. */
   subscribe(listener: (msg: WorkerToMain) => void): () => void {
     this.core.listeners.add(listener);
     return () => this.core.listeners.delete(listener);

@@ -236,6 +236,8 @@ async function storyParagraphs(
       return null;
     return paragraphTexts(reply.payload.content);
   } catch {
+    // The story's text cannot be read: null, and a write is refused with
+    // "the story is not readable" (`format`).
     return null;
   }
 }
@@ -268,7 +270,7 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
         const reply = await deps.client.send({
           kind: "requestGet",
           payload: { address, path },
-        } as never);
+        });
         const r = reply as {
           kind: string;
           payload?: {
@@ -282,6 +284,8 @@ export function textDoorOf(deps: TextFormatDeps): TextDoor {
         if (r.payload.mixed) return "mixed";
         return r.payload.value?.value ?? null;
       } catch {
+        // A property the engine cannot read reads as no value (the verb's
+        // toggle state is then unknown, not wrong).
         return null;
       }
     },

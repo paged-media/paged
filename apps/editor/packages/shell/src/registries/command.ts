@@ -166,6 +166,8 @@ export function createCommandRegistry(
       try {
         verdict = cmd.applicability(getEditor());
       } catch {
+        // An applicability check that throws cannot say the command applies:
+        // it is disabled here, not run.
         verdict = { state: "disabled", reason: t(APPLICABILITY.notHere) };
       }
       if (verdict.state !== "here") return verdict;

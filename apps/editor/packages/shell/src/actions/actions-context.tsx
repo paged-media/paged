@@ -509,7 +509,7 @@ export function ActionsProvider({ children }: PropsWithChildren) {
               start: contentSelection.start,
               end: contentSelection.end,
             },
-          } as never)
+          })
         : null;
     liveRef.current = { selection: { elements, text }, context: activeContext };
   });

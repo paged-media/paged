@@ -39,7 +39,7 @@ interface AdapterLike {
 }
 
 export async function detectGpu(
-  nav: { gpu?: { requestAdapter(): Promise<unknown> } } = navigator as never,
+  nav: { gpu?: { requestAdapter(): Promise<unknown> } } = navigator,
 ): Promise<GpuInfo> {
   if (!nav.gpu)
     return {

@@ -145,6 +145,14 @@ describe("what an entry is", () => {
     expect(m.assets.files).toBe(4);
     expect(m.assets.raw).toBe(16000);
   });
+
+  test("the build's source maps count nowhere", () => {
+    const { dist, files } = build();
+    const before = measure(dist);
+    for (const name of Object.keys(files))
+      writeFileSync(join(dist, `${name}.map`), body(50000, 9));
+    expect(measure(dist)).toEqual(before);
+  });
 });
 
 describe("the ratchet", () => {

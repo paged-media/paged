@@ -184,7 +184,7 @@ function CommentPinsRender(props: OverlayProps) {
   return (
     <g data-comment-pins={pins.length > 0 ? "ready" : "empty"}>
       {pins.map((pin) => {
-        const pr = props.pageRects.get(pin.page as never);
+        const pr = props.pageRects.get(pin.page);
         if (!pr) return null;
         return (
           <g

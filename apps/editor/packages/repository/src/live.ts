@@ -96,6 +96,7 @@ export async function connectLive(
     try {
       msg = JSON.parse(String(e.data));
     } catch {
+      // Not JSON: not a relay call, ignored.
       return;
     }
     if (msg.type !== "call" || !msg.id) return;

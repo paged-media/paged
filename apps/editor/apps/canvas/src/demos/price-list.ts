@@ -101,7 +101,7 @@ tryTitle.addEventListener("click", async () => {
       path: "frameFillColor",
       value: { type: "colorRef", value: "Color/Sun" },
     },
-  } as never)) as unknown as { kind: string; payload: { error?: unknown } };
+  })) as unknown as { kind: string; payload: { error?: unknown } };
   refusal.textContent =
     reply.kind === "mutationApplied"
       ? "changed: the template did not protect the title"

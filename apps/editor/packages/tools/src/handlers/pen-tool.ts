@@ -64,6 +64,7 @@ import type {
 } from "@paged-media/shell";
 import { PEN_TOOL } from "../messages";
 import type { ElementId, PathAnchorsResult } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 
 import type { AnchorTable, Vec2 } from "@paged-media/vector-geometry";
 import {
@@ -558,14 +559,7 @@ export function createPenHandler(): GestureHandler {
           selection = msg.payload.ids;
           return;
         }
-        if (
-          msg.kind === "mutationApplied" ||
-          msg.kind === "undoApplied" ||
-          msg.kind === "redoApplied" ||
-          msg.kind === "documentLoaded"
-        ) {
-          tables.clear();
-        }
+        if (changesTheDocument(msg)) tables.clear();
       });
     },
     onDeactivate(reason) {

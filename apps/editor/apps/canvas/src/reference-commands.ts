@@ -104,6 +104,8 @@ export function referenceDoorOf(deps: ReferenceDeps): ReferenceDoor {
           end: contentToChar(paras, sel.end),
         };
       } catch {
+        // The story's text cannot be read: no character range, and the
+        // command asking for one applies nothing.
         return null;
       }
     },

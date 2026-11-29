@@ -107,7 +107,7 @@ async function nearestOnPage(
     const reply = (await paged.client.send({
       kind: "requestNearestPathPoint",
       payload: { id: target, point: [local[0], local[1]] },
-    } as never)) as {
+    })) as {
       kind?: string;
       payload?: {
         result?: { point: [number, number]; distance: number } | null;
@@ -145,9 +145,9 @@ export function createMeasureHandler(): GestureHandler {
       ] as [number, number][],
     };
     paged.overlaySignals.setToolPreviews(
-      (snapshot.readout
+      snapshot.readout
         ? [line, measureTextPreview(pageId, snapshot.readout)]
-        : [line]) as never,
+        : [line],
     );
   };
 

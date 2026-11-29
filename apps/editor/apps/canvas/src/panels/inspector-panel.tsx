@@ -57,6 +57,7 @@ import type {
   PropertyPath,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 const M = defineMessages("app.inspectorPanel", {
@@ -130,15 +131,7 @@ export function InspectorPanel(_: PanelProps) {
         });
     };
     fetch();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        fetch();
-      }
-    });
+    const off = onDocumentChange(client, fetch);
     return () => {
       cancelled = true;
       off();

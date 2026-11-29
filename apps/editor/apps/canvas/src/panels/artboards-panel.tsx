@@ -151,7 +151,7 @@ export function ArtboardsPanel() {
     selection.set(b.pageId);
     const [vw, vh] = viewportSize;
     if (vw < 10 || vh < 10 || !handle) return;
-    const idx = handle.pageIds.indexOf(b.pageId as never);
+    const idx = handle.pageIds.indexOf(b.pageId);
     const rect = layoutPages(handle.pageSizesPt, handle.pageOriginsPt)[idx];
     if (rect) animateCamera(fitCamera(vw, vh, rect));
   };

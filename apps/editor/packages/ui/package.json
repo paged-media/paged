@@ -16,7 +16,6 @@
     "@paged-media/client": "workspace:*",
     "@paged-media/helpers": "workspace:*",
     "@paged-media/panel-kit": "workspace:*",
-    "@paged-media/shell": "workspace:*",
     "clsx": "^2.1.1",
     "tailwind-merge": "^3.7.0"
   },

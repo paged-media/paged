@@ -133,6 +133,8 @@ export async function encodeBarcode(
   try {
     return JSON.parse(raw) as BarcodeAnswer;
   } catch {
+    // Not the JSON paged.barcode answers: null, and the command reports that
+    // the engine gave no barcode.
     return null;
   }
 }
@@ -265,7 +267,7 @@ export async function insertBarcode(
   const named = typeof payload?.page === "string" ? payload.page : null;
   const handle = paged.document.handle;
   if (named && handle) {
-    const i = handle.pageIds.indexOf(named as never);
+    const i = handle.pageIds.indexOf(named);
     const rects2 = layoutPages(handle.pageSizesPt, handle.pageOriginsPt);
     if (i >= 0 && rects2[i]) {
       pageId = handle.pageIds[i]!;

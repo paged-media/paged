@@ -62,6 +62,7 @@ import {
   type ShellSchemaReorderPayload,
 } from "@paged-media/shell";
 import type { SceneTreeNode } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import {
   defineMessages,
   t,
@@ -216,16 +217,7 @@ export function SchemaTreeDemoPanel() {
 
   useEffect(() => {
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "documentLoaded" ||
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        refresh();
-      }
-    });
+    const off = onDocumentChange(client, () => refresh());
     return off;
   }, [client, refresh]);
 

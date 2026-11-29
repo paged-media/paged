@@ -22,7 +22,7 @@
 import * as React from "react";
 import * as DropdownMenuPrimitive from "@radix-ui/react-dropdown-menu";
 
-import { Icon } from "../../icons/Icon";
+import { Icon } from "../../icons";
 import { cn } from "../../lib/utils";
 import {
   useEditorEscapeGuard,

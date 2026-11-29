@@ -40,7 +40,11 @@ import {
   type CSSProperties,
 } from "react";
 
-import { docToViewport, type Camera } from "@paged-media/client";
+import {
+  docToViewport,
+  onDocumentChange,
+  type Camera,
+} from "@paged-media/client";
 
 import { useEditorKeys } from "../state/editor-root";
 import { useEditorScope } from "../state/editor-scope";
@@ -194,15 +198,9 @@ function Loupe({ camera, width, height }: PrecisionMagnifierProps) {
     };
     // The page changed under the loupe (the Pen's own commit, an undo):
     // the same place is asked again.
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        asked = "";
-        pump();
-      }
+    const off = onDocumentChange(client, () => {
+      asked = "";
+      pump();
     });
     nudge.current = pump;
     pump();

@@ -84,6 +84,8 @@ export function createEditorAssetSource(
           style: p.style ?? undefined,
         };
       } catch {
+        // The engine cannot hand the face over (the worker gone): null, as
+        // for a face it does not have.
         return null;
       }
     },

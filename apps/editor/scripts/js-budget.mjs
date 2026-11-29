@@ -30,7 +30,8 @@
 // names carry content hashes, so the budget is keyed by ENTRY and holds its
 // total bytes, never a file name. The sum of all JavaScript under `assets/`
 // is printed as information and gates nothing: it includes every lazy chunk
-// and every worker.
+// and every worker. The build's source maps (`*.js.map`) are not
+// JavaScript the page runs and count nowhere.
 //
 // The ratchet (scripts/js-budget.json), as the engine wasm's
 // (tooling/ci/wasm-size-ratchet.mjs): an entry whose raw or gzip total is

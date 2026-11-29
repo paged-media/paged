@@ -65,7 +65,7 @@ export function createScissorsHandler(): GestureHandler {
     const door: ScissorsDoor = {
       pathAnchors: (id) => client.pathAnchors(id),
       async mutate(m) {
-        const reply = await client.mutate(m as never);
+        const reply = await client.mutate(m);
         if (reply.kind === "mutationFailed") {
           // Ovals / single-anchor contours are rejected engine-side.
           // eslint-disable-next-line no-console

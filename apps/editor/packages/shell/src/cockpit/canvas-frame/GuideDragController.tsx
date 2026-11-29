@@ -59,6 +59,7 @@ import type {
   PageId,
   SpreadSummary,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import {
   useBindingProviderHost,
@@ -221,15 +222,7 @@ export function GuideDragController() {
   }, [handle]);
 
   useEffect(() => {
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        void resyncFromSpreads();
-      }
-    });
+    const off = onDocumentChange(client, () => void resyncFromSpreads());
     return off;
   }, [client]);
 

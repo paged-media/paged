@@ -365,7 +365,7 @@ export function TablePanel() {
     void mutateReported(client, {
       op,
       args: { storyId: cell.storyId, tableId: cell.tableId, at },
-    } as never);
+    });
   };
 
   // ── Spans (v35 setCellSpan). No read-back path on the cell surface
@@ -422,7 +422,7 @@ export function TablePanel() {
     void mutateReported(client, {
       op,
       args: { storyId: cell.storyId, tableId: cell.tableId },
-    } as never);
+    });
     if (op === "insertHeaderRow") setHeaderApplied((n) => n + 1);
     else if (op === "removeHeaderRow")
       setHeaderApplied((n) => Math.max(0, n - 1));

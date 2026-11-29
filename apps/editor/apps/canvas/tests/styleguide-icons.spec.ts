@@ -20,7 +20,7 @@
 // Styleguide — icon conformance (registry level, cheap + complete).
 //
 // The clean-room icon system ships three glyph registries
-// (`tool-*` / `panel-*` / `ui-*`, shell/src/icons/) resolved by one
+// (`tool-*` / `panel-*` / `ui-*`, ui/src/icons/) resolved by one
 // `Icon` component. Brand rule: every glyph is authored on a 24×24
 // grid, inherits colour via `currentColor`, and is line/solid SVG
 // geometry — never a hardcoded hue, never a raster. Rather than open

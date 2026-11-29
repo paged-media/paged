@@ -57,6 +57,7 @@ import type {
   Mutation,
   SwatchSummary,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { usePortalContainer } from "@paged-media/shell";
 
 const M = defineMessages("app.swatchRow", {
@@ -174,16 +175,8 @@ export function SwatchRow({
     // Scoped to unresolved rows on purpose. A blanket re-read would fire
     // one `colorPreview` per row per mutation, and a document with a
     // bundled library loaded carries ~380 of them.
-    const off = client.subscribe((msg) => {
-      if (resolvedOnce) return;
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded"
-      ) {
-        read();
-      }
+    const off = onDocumentChange(client, () => {
+      if (!resolvedOnce) read();
     });
     return () => {
       cancelled = true;

@@ -29,7 +29,8 @@ import type { CSSProperties, ReactNode } from "react";
 
 import {
   createValueStore,
-  FocusScope,
+  ModalDialog,
+  ModalDialogTitle,
   scoped,
   setViewPreferences,
   useScoped,
@@ -115,127 +116,109 @@ function ViewPreferencesForm() {
     </label>
   );
 
+  // The shell's modal dialog (ADR 234, ADR 1206): focus moves in as it
+  // opens, Tab stays inside, focus returns to the opener; a press outside
+  // closes it, as the backdrop did.
   return (
-    <div
-      data-view-preferences-backdrop=""
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
-      style={backdropStyle}
+    <ModalDialog
+      onClose={close}
+      dismissOnOutside
+      data-view-preferences-dialog=""
+      data-panel-host=""
+      style={dialogStyle}
     >
-      <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="view-preferences-title"
-        data-view-preferences-dialog=""
-        data-panel-host=""
-        style={dialogStyle}
-      >
-        <FocusScope trap autoFocus restoreFocus>
-          <h2 id="view-preferences-title" style={titleStyle}>
-            {strings.t(M.title)}
-          </h2>
-          <h3 style={sectionStyle}>{strings.t(M.grid)}</h3>
-          <Row label={strings.t(M.gridEvery)}>
-            <input
-              type="text"
-              data-view-pref="gridEvery"
-              key={`every-${prefs.gridEvery}`}
-              defaultValue={formatLength(prefs.gridEvery)}
-              onBlur={(e) => {
-                const pt = parseLengthText(e.target.value);
-                if (pt != null && pt > 0) setViewPreferences({ gridEvery: pt });
-                else e.target.value = formatLength(prefs.gridEvery);
-              }}
-              onKeyDown={(e) => {
-                if (e.key === "Enter") e.currentTarget.blur();
-              }}
-              style={inputStyle}
-            />
-          </Row>
-          <Row label={strings.t(M.subdivisions)}>
-            <NumberInput
-              value={prefs.gridSubdivisions}
-              min={1}
-              max={100}
-              precision={0}
-              inputAttributes={{ "data-view-pref": "gridSubdivisions" }}
-              className="w-[96px]"
-              onChange={(n) => {
-                const v = Math.round(n);
-                if (v >= 1 && v <= 100)
-                  setViewPreferences({ gridSubdivisions: v });
-              }}
-            />
-          </Row>
-          <Row label={strings.t(M.gridColor)}>
-            <ColorInput
-              compact
-              data-view-pref="gridColor"
-              ariaLabel={strings.t(M.gridColor)}
-              value={prefs.gridColor}
-              onChange={(hex) => setViewPreferences({ gridColor: hex })}
-              style={{ ...inputStyle, padding: 0, height: 24 }}
-            />
-          </Row>
-          {check("gridsInBack", strings.t(M.gridsInBack))}
-          <h3 style={sectionStyle}>{strings.t(M.smartGuides)}</h3>
-          {check("angleGuides", strings.t(M.angleGuides))}
-          <Row label={strings.t(M.customAngle)}>
-            <NumberInput
-              value={prefs.customAngle ?? null}
-              unsetText=""
-              placeholder="–"
-              suffix="°"
-              precision={2}
-              inputAttributes={{ "data-view-pref": "customAngle" }}
-              className="w-[96px]"
-              onChange={(n) => setViewPreferences({ customAngle: n })}
-              onClear={() => setViewPreferences({ customAngle: null })}
-            />
-          </Row>
-          {check("spacing", strings.t(M.spacing))}
-          {check("rotateSnap", strings.t(M.rotateSnap))}
-          {check("intersections", strings.t(M.intersections))}
-          {check("measurementLabels", strings.t(M.measurementLabels))}
-          <Row label={strings.t(M.tolerance)}>
-            <NumberInput
-              value={prefs.tolerancePx}
-              min={1}
-              max={20}
-              precision={1}
-              suffix="px"
-              inputAttributes={{ "data-view-pref": "tolerancePx" }}
-              className="w-[96px]"
-              onChange={(n) => {
-                if (n > 0 && n <= 20) setViewPreferences({ tolerancePx: n });
-              }}
-            />
-          </Row>
-          <div style={footerStyle}>
-            <button
-              type="button"
-              data-view-preferences-done=""
-              onClick={close}
-              style={buttonStyle}
-            >
-              {strings.t(M.done)}
-            </button>
-          </div>
-        </FocusScope>
+      <ModalDialogTitle id="view-preferences-title" style={titleStyle}>
+        {strings.t(M.title)}
+      </ModalDialogTitle>
+      <h3 style={sectionStyle}>{strings.t(M.grid)}</h3>
+      <Row label={strings.t(M.gridEvery)}>
+        <input
+          type="text"
+          data-view-pref="gridEvery"
+          key={`every-${prefs.gridEvery}`}
+          defaultValue={formatLength(prefs.gridEvery)}
+          onBlur={(e) => {
+            const pt = parseLengthText(e.target.value);
+            if (pt != null && pt > 0) setViewPreferences({ gridEvery: pt });
+            else e.target.value = formatLength(prefs.gridEvery);
+          }}
+          onKeyDown={(e) => {
+            if (e.key === "Enter") e.currentTarget.blur();
+          }}
+          style={inputStyle}
+        />
+      </Row>
+      <Row label={strings.t(M.subdivisions)}>
+        <NumberInput
+          value={prefs.gridSubdivisions}
+          min={1}
+          max={100}
+          precision={0}
+          inputAttributes={{ "data-view-pref": "gridSubdivisions" }}
+          className="w-[96px]"
+          onChange={(n) => {
+            const v = Math.round(n);
+            if (v >= 1 && v <= 100) setViewPreferences({ gridSubdivisions: v });
+          }}
+        />
+      </Row>
+      <Row label={strings.t(M.gridColor)}>
+        <ColorInput
+          compact
+          data-view-pref="gridColor"
+          ariaLabel={strings.t(M.gridColor)}
+          value={prefs.gridColor}
+          onChange={(hex) => setViewPreferences({ gridColor: hex })}
+          style={{ ...inputStyle, padding: 0, height: 24 }}
+        />
+      </Row>
+      {check("gridsInBack", strings.t(M.gridsInBack))}
+      <h3 style={sectionStyle}>{strings.t(M.smartGuides)}</h3>
+      {check("angleGuides", strings.t(M.angleGuides))}
+      <Row label={strings.t(M.customAngle)}>
+        <NumberInput
+          value={prefs.customAngle ?? null}
+          unsetText=""
+          placeholder="–"
+          suffix="°"
+          precision={2}
+          inputAttributes={{ "data-view-pref": "customAngle" }}
+          className="w-[96px]"
+          onChange={(n) => setViewPreferences({ customAngle: n })}
+          onClear={() => setViewPreferences({ customAngle: null })}
+        />
+      </Row>
+      {check("spacing", strings.t(M.spacing))}
+      {check("rotateSnap", strings.t(M.rotateSnap))}
+      {check("intersections", strings.t(M.intersections))}
+      {check("measurementLabels", strings.t(M.measurementLabels))}
+      <Row label={strings.t(M.tolerance)}>
+        <NumberInput
+          value={prefs.tolerancePx}
+          min={1}
+          max={20}
+          precision={1}
+          suffix="px"
+          inputAttributes={{ "data-view-pref": "tolerancePx" }}
+          className="w-[96px]"
+          onChange={(n) => {
+            if (n > 0 && n <= 20) setViewPreferences({ tolerancePx: n });
+          }}
+        />
+      </Row>
+      <div style={footerStyle}>
+        <button
+          type="button"
+          data-view-preferences-done=""
+          onClick={close}
+          style={buttonStyle}
+        >
+          {strings.t(M.done)}
+        </button>
       </div>
-    </div>
+    </ModalDialog>
   );
 }
-
-const backdropStyle: CSSProperties = {
-  position: "fixed",
-  inset: 0,
-  zIndex: 1000,
-  display: "grid",
-  placeItems: "center",
-  background: "rgba(0,0,0,0.5)",
-};
 
 const dialogStyle: CSSProperties = {
   width: "min(340px, 92vw)",

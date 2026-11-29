@@ -83,7 +83,7 @@ export async function renderPages(
   const out: RenderedPage[] = [];
   for (const pageId of pageIds) {
     try {
-      const snap = await client.requestSnapshot(pageId as never, widthPx);
+      const snap = await client.requestSnapshot(pageId, widthPx);
       const png = Uint8Array.from(snap.pngBytes);
       const image = await decodePng(png);
       const url = URL.createObjectURL(new Blob([png], { type: "image/png" }));

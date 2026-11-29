@@ -23,15 +23,23 @@
 // of THIS editor's coordinator, whose owners roll their gesture back. A lost pointer
 // capture, a document switch and a tool switch are seen where they happen
 // (the canvas, the document and tool contexts) and end the sessions there.
+//
+// It also hands this editor's Escape arbiter (ADR 1207) to the input
+// primitives below (`@paged-media/ui`'s gestures), which cannot import the
+// shell: a scrub's Escape is one of the arbiter's gestures.
 
 import { useEffect, type PropsWithChildren } from "react";
 
+import { GestureEscapeProvider } from "@paged-media/ui";
+
 import { useOptionalCanvasClient } from "../state/canvas-client-context";
 import { useInteractionCoordinator } from "./coordinator";
+import { useEscapeArbiter } from "./escape-arbiter";
 
 export function InteractionProvider({ children }: PropsWithChildren) {
   const coordinator = useInteractionCoordinator();
   const client = useOptionalCanvasClient();
+  const escape = useEscapeArbiter();
   // A worker that can no longer answer ends every gesture: none may stay
   // pending on a reply that will never come (`UXI-ASY-005`).
   useEffect(
@@ -55,5 +63,7 @@ export function InteractionProvider({ children }: PropsWithChildren) {
       coordinator.abortAll("unmount");
     };
   }, [coordinator]);
-  return children;
+  return (
+    <GestureEscapeProvider escape={escape}>{children}</GestureEscapeProvider>
+  );
 }

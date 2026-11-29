@@ -97,6 +97,9 @@ export function createEditorNativeDocumentBackend(
       if (reply.kind !== "pagedPartRead" || !reply.payload.found) return null;
       return Uint8Array.from(reply.payload.bytes);
     } catch {
+      // The engine cannot read the part (no document, the worker gone): it
+      // reads as absent. An engine failure reaches the user through the
+      // client's fatal notice.
       return null;
     }
   }
@@ -117,6 +120,9 @@ export function createEditorNativeDocumentBackend(
         });
         return reply.kind === "pagedPartList" ? reply.payload.paths : [];
       } catch {
+        // The engine cannot list the parts (no document, the worker gone):
+        // none are listed. An engine failure reaches the user through the
+        // client's fatal notice.
         return [];
       }
     },

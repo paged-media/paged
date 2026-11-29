@@ -67,14 +67,12 @@ async function mutate(h: TemplateHost, m: unknown): Promise<Reply> {
 }
 
 async function storyIds(h: TemplateHost): Promise<string[]> {
-  const stories = await h.client.collection<{ selfId: string }>(
-    "stories" as never,
-  );
+  const stories = await h.client.collection<{ selfId: string }>("stories");
   return stories.map((s) => s.selfId);
 }
 
 async function pageIds(h: TemplateHost): Promise<string[]> {
-  const pages = await h.client.collection<{ selfId: string }>("pages" as never);
+  const pages = await h.client.collection<{ selfId: string }>("pages");
   return pages.map((p) => p.selfId);
 }
 

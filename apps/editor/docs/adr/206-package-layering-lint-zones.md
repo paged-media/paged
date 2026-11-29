@@ -81,6 +81,20 @@ keeps. The worker zone does not restate the gesture-spine patterns, so
 imports any of the three reserved gesture-spine paths; the allowance in zone (d) is exercised
 only by the self-test.
 
+## Amendment 1 (2026-11-29) — zone (e): the input primitives never import the shell
+
+The mutual dependency of `packages/shell` and `packages/ui` recorded above was an import cycle
+in the code too: `ui` took the icon resolver, the scrub gesture and the engine client's context
+from the shell, and the shell composed `ui`'s fields. It is broken toward `ui` as the lower
+package. The icon resolver and its three glyph registries (`packages/ui/src/icons/`), the scrub
+gesture (`packages/ui/src/gestures/use-scrub-gesture.ts`) and the engine client's React context
+(`packages/ui/src/canvas-client-context.tsx`) now live in `ui`, and the shell re-exports them
+under their old names. What only the shell has, its Escape arbiter, reaches the scrub through
+a context `ui` declares (`gestures/gesture-escape.tsx`) and the shell's `InteractionProvider`
+provides. Zone (e) in `/bunfig.toml` makes an import of `@paged-media/shell` from
+`packages/ui` an error, with its cases in `tooling/js/lint-selftest.mjs`. The manifest of
+`packages/ui` still names the shell until its lockfile entry is updated with it.
+
 ## Related
 
 - [ADR 202](202-render-worker-owns-the-canvas.md) — the worker whose imports zone (a) guards

@@ -36,6 +36,7 @@ import type {
   ContentSelection,
   SelectionRect,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import type * as Api from "@paged-media/plugin-api";
 
 import { activeScopeContext } from "../registries/context-bar";
@@ -296,15 +297,7 @@ export function MarginBandView(
       );
     };
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded"
-      )
-        refresh();
-    });
+    const off = onDocumentChange(client, refresh);
     return () => {
       live = false;
       off();

@@ -1058,7 +1058,7 @@ export {
   type ScrubGesture,
   type ScrubGestureOptions,
   type ScrubPhase,
-} from "./gestures/use-scrub-gesture";
+} from "@paged-media/ui";
 
 // SDK Phase 1 — gesture SAB primitives moved to `@paged-media/client`
 // alongside camera SAB and the framework-agnostic CanvasClient.

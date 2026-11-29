@@ -95,7 +95,7 @@ export async function insertStar(
   const named = typeof payload?.page === "string" ? payload.page : null;
   const handle = paged.document.handle;
   if (named && handle) {
-    const i = handle.pageIds.indexOf(named as never);
+    const i = handle.pageIds.indexOf(named);
     const rects = layoutPages(handle.pageSizesPt, handle.pageOriginsPt);
     if (i >= 0 && rects[i]) {
       pageId = handle.pageIds[i]!;

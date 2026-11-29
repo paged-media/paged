@@ -7,7 +7,8 @@
  * lives in its instance (`apps/canvas/src/app/instance.tsx`) or in its
  * scope (`packages/shell/src/state/editor-scope.tsx`), never at module
  * scope. This guard fails on NEW module-level mutable state in
- * `apps/canvas/src` and `packages/shell/src`:
+ * `apps/canvas/src`, `packages/shell/src`, `packages/ui/src` and
+ * `packages/tools/src` (the packages every editor instance runs):
  *
  *   · a `let` or `var` at module scope;
  *   · a module-level `const` holding a Map, Set, WeakMap, WeakSet, array or
@@ -34,7 +35,12 @@ import { parse } from "@babel/parser";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 const EDITOR = join(HERE, "..");
-const ROOTS = ["apps/canvas/src", "packages/shell/src"];
+const ROOTS = [
+  "apps/canvas/src",
+  "packages/shell/src",
+  "packages/ui/src",
+  "packages/tools/src",
+];
 const ALLOW = join(HERE, "instance-guard-allow.json");
 
 /** Not editor code: host pages, a worker (its own realm, one per editor),

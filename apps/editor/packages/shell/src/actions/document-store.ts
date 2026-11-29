@@ -132,7 +132,7 @@ export function useDocumentActions(
         {
           op: "setDocumentMetadata",
           args: { key: DOCUMENT_ACTIONS_LABEL, value },
-        } as never,
+        },
         { label },
       )) as { kind: string; payload?: { error?: { kind?: string } } };
       if (reply.kind === "mutationFailed")

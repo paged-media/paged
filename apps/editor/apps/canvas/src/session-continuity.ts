@@ -71,6 +71,8 @@ export function readLastDocument(scope: EditorScope): string | null {
     const id = (parsed as { id?: unknown } | null)?.id;
     return typeof id === "string" && id.length > 0 ? id : null;
   } catch {
+    // Storage unreadable or the entry malformed: there is no document to
+    // reopen.
     return null;
   }
 }
@@ -267,6 +269,8 @@ async function readPermission(handle: ReadableHandle): Promise<boolean> {
     if (state === "granted") return true;
     return (await handle.requestPermission?.({ mode: "read" })) === "granted";
   } catch {
+    // The browser would not ask: false, and the caller says it did not allow
+    // reading the file.
     return false;
   }
 }

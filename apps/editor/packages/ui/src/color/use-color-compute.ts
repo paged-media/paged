@@ -26,7 +26,7 @@
 
 import { useEffect, useEffectEvent, useRef, useState } from "react";
 
-import { useCanvasClient } from "@paged-media/shell";
+import { useCanvasClient } from "../canvas-client-context";
 
 import type { MixerValue } from "./color-space";
 

@@ -51,7 +51,8 @@ import {
   type KeyboardEvent,
 } from "react";
 import { useFieldName } from "@paged-media/panel-kit";
-import { Icon, useScrubGesture } from "@paged-media/shell";
+import { useScrubGesture } from "../gestures/use-scrub-gesture";
+import { Icon } from "../icons";
 import { useStrings, type Strings } from "@paged-media/strings";
 
 import { INPUT } from "../messages";

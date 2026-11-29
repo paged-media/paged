@@ -21,8 +21,42 @@
 
 import "./translations";
 // shared across the canvas app and (eventually) third-party
-// bundles. Curated subset of shadcn primitives (re-exported from
-// @paged-media/shell) plus DTP composites built on top.
+// bundles: inputs, the colour mixer, the code editor, the icon registry
+// and the scrub gesture. The shell composes them; nothing here imports the
+// shell (the lint boundary in /bunfig.toml).
+
+// The engine client's React context (the shell re-exports it).
+export {
+  CanvasClientProvider,
+  useCanvasClient,
+  useOptionalCanvasClient,
+} from "./canvas-client-context";
+
+// The icon resolver and the three glyph registries (the shell re-exports
+// them).
+export {
+  Icon,
+  hasIcon,
+  type IconProps,
+  TOOL_GLYPHS,
+  PANEL_GLYPHS,
+  UI_GLYPHS,
+} from "./icons";
+
+// Drag-to-scrub, and the seam through which the shell's Escape arbiter
+// reaches it.
+export {
+  useScrubGesture,
+  type ScrubGesture,
+  type ScrubGestureOptions,
+  type ScrubPhase,
+} from "./gestures/use-scrub-gesture";
+export {
+  GestureEscapeProvider,
+  useGestureEscape,
+  type GestureEscape,
+  type GestureEscapeHandler,
+} from "./gestures/gesture-escape";
 
 export {
   NumericField,

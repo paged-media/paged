@@ -23,7 +23,7 @@ import * as React from "react";
 import { type DialogProps } from "@radix-ui/react-dialog";
 import { Command as CommandPrimitive } from "cmdk";
 
-import { Icon } from "../../icons/Icon";
+import { Icon } from "../../icons";
 import { cn } from "../../lib/utils";
 import { Dialog, DialogContent } from "./dialog";
 

@@ -20,7 +20,7 @@
 // Styleguide — icon conformance, the SOURCE axis.
 //
 // The clean-room icon system ships three glyph registries
-// (`tool-*` / `panel-*` / `ui-*`, src/icons/) resolved by one `Icon`
+// (`tool-*` / `panel-*` / `ui-*`, packages/ui/src/icons/) resolved by one `Icon`
 // component. Brand rule: every glyph inherits colour via `currentColor`
 // and is line/solid SVG geometry — never a hardcoded hue. This reads the
 // three glyph `.tsx` registries as TEXT (no JSX runtime) and asserts
@@ -34,7 +34,15 @@ import { describe, expect, test } from "bun:test";
 import { readFileSync } from "node:fs";
 import { resolve } from "node:path";
 
-const ICONS_DIR = resolve(import.meta.dir, "..", "..", "src", "icons");
+const ICONS_DIR = resolve(
+  import.meta.dir,
+  "..",
+  "..",
+  "..",
+  "ui",
+  "src",
+  "icons",
+);
 
 const REGISTRIES = [
   { file: "tool-glyphs.tsx", konst: "TOOL_GLYPHS", prefix: "tool-" },

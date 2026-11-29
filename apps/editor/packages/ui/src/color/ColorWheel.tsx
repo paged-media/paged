@@ -40,7 +40,7 @@ import {
   type PointerEvent as ReactPointerEvent,
 } from "react";
 import { Segment } from "@paged-media/panel-kit";
-import { Icon } from "@paged-media/shell";
+import { Icon } from "../icons";
 import type { SwatchSpec } from "@paged-media/client";
 
 import {

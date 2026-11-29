@@ -68,6 +68,8 @@ export function createWillSaveRegistry(): WillSaveRegistry {
             const r = await Promise.race([listener(e), timeout]);
             if (r === "timeout") outcome.timedOut.push(pluginId);
           } catch {
+            // A plugin's failure is its own: the save goes on, and the
+            // outcome names the plugin.
             outcome.failed.push(pluginId);
           } finally {
             clearTimeout(timer);

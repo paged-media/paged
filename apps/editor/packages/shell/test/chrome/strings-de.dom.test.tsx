@@ -41,6 +41,10 @@ import { SmartDialMicro } from "@paged-media/ui";
 import type { PageId } from "@paged-media/client";
 
 import "../../src/translations";
+// Every shell module, as the editor loads them: some define their messages
+// beside their component, and "every shell message" means all of them. (The
+// input primitives used to pull the whole shell in; they no longer import it.)
+import "../../src/index";
 import { CommandPalette, notifyPalette } from "../../src/chrome/CommandPalette";
 import { detachedEditorScope } from "../../src/state/editor-scope";
 import { menuLabel } from "../../src/chrome/messages";

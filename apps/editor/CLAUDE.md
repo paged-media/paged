@@ -45,10 +45,14 @@ Tailwind.
   palette, `PagedShell`. Deps: client + catalog + ui, and the type-only
   `plugin-api`: its registry types extend the contract's contribution
   types instead of copying them (ADR 226).
-- `packages/ui` (`@paged-media/ui`) — input primitives. Deps: shell.
+- `packages/ui` (`@paged-media/ui`) — input primitives, the icon
+  registry, the scrub gesture and the engine client's React context.
+  Deps: client. Never the shell (the `bunfig.toml` boundary (e)): what
+  both need lives here, and the shell hands down what only it has (its
+  Escape arbiter, through `GestureEscapeProvider`).
 
 Consumer→producer: `canvas → shell → catalog → client → [wasm]`;
-`ui → shell`.
+`shell → ui → client`.
 
 ## Hard rules
 
@@ -182,7 +186,7 @@ the clean-room icon system, and the cockpit UI kit
 - **Fonts**: IBM Plex Sans/Mono self-hosted via fontsource;
   Newsreader Semibold for the `Paged.` wordmark (`.pg-wordmark`).
 - **Icons**: three registries (`tool-`/`panel-`/`ui-*`) in
-  `packages/shell/src/icons/` — 24×24 line SVG, currentColor,
+  `packages/ui/src/icons/` (the shell re-exports them) — 24×24 line SVG, currentColor,
   1.5–1.9 stroke. Author new glyphs to those rules; never emoji or
   third-party sets.
 - **Workflow modes**: six cockpit modes registered through

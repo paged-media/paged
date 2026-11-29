@@ -46,7 +46,7 @@ function onPage(
   at: { pageId: string; box: Box } | null,
 ): Rect | null {
   if (!at) return null;
-  const pr = props.pageRects.get(at.pageId as never);
+  const pr = props.pageRects.get(at.pageId);
   if (!pr) return null;
   return {
     x: pr.x + at.box[0],

@@ -64,6 +64,7 @@ import type {
   SwatchSummary,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 const M = defineMessages("app.gradientEditor", {
   empty: "No gradients in this document.",
@@ -214,20 +215,15 @@ export function GradientEditor() {
 
   useEffect(() => {
     refreshLists();
-    const off = client.subscribe((msg) => {
-      if (msg.kind === "documentLoaded") {
+    const off = onDocumentChange(client, (change) => {
+      if (change.replaced) {
         setActiveId(null);
         setSelected(null);
         refreshLists();
+        return;
       }
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        refreshLists();
-        if (activeRef.current) loadDetail(activeRef.current);
-      }
+      refreshLists();
+      if (activeRef.current) loadDetail(activeRef.current);
     });
     return off;
   }, [client, refreshLists, loadDetail]);

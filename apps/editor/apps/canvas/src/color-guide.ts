@@ -73,7 +73,7 @@ export async function readGuideBase(
     const reply = await client.send({
       kind: "requestColorPreview",
       payload: { swatchId: ref },
-    } as never);
+    });
     const r = reply as {
       kind?: string;
       payload?: { result?: { rgbHex?: string } | null };
@@ -81,6 +81,7 @@ export async function readGuideBase(
     if (r.kind !== "colorPreviewReply") return null;
     return parseCssColor(r.payload?.result?.rgbHex ?? "") ?? null;
   } catch {
+    // A swatch the engine cannot preview has no colour to build a guide from.
     return null;
   }
 }

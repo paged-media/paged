@@ -33,6 +33,7 @@ import type {
   SwatchSummary,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import { useCanvasClient } from "../state/canvas-client-context";
 import { rampCss, type RampStop } from "../color/GradientRamp";
@@ -157,7 +158,7 @@ export function FillStrokeCluster() {
   const stroke = useBindings(strokeBinding).value;
 
   // Editor-ops — document defaults (protocol v24). Loaded from
-  // `documentMeta`, refreshed on every applied mutation (the
+  // `documentMeta`, refreshed on every change of the document (the
   // `setDocumentDefaults` write itself replies `mutationApplied`).
   const client = useCanvasClient();
   const [docDefaults, setDocDefaults] = useState<DocDefaults | null>(null);
@@ -176,16 +177,7 @@ export function FillStrokeCluster() {
         })
         .catch(() => {});
     load();
-    const off = client.subscribe((m) => {
-      if (
-        m.kind === "documentLoaded" ||
-        m.kind === "mutationApplied" ||
-        m.kind === "undoApplied" ||
-        m.kind === "redoApplied"
-      ) {
-        load();
-      }
-    });
+    const off = onDocumentChange(client, load);
     return () => {
       cancelled = true;
       off();
@@ -245,9 +237,7 @@ export function FillStrokeCluster() {
         })
         .catch(() => {});
     load();
-    const off = client.subscribe((m) => {
-      if (m.kind === "documentLoaded" || m.kind === "mutationApplied") load();
-    });
+    const off = onDocumentChange(client, load);
     return () => {
       cancelled = true;
       off();
@@ -700,15 +690,7 @@ function useColorHex(ref: string | null): string | null {
           if (!cancelled) setHex(null);
         });
     load();
-    const off = client.subscribe((m) => {
-      if (
-        m.kind === "mutationApplied" ||
-        m.kind === "undoApplied" ||
-        m.kind === "redoApplied"
-      ) {
-        load();
-      }
-    });
+    const off = onDocumentChange(client, load);
     return () => {
       cancelled = true;
       off();

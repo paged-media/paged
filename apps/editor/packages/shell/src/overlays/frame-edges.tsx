@@ -34,6 +34,7 @@
 import { useEffect, useRef, useState } from "react";
 
 import type { ElementGeometryItem, ElementId } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useCanvasClient } from "../state/canvas-client-context";
@@ -105,15 +106,7 @@ function FrameEdgesRender(props: OverlayProps) {
       });
     };
     refresh();
-    return client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded"
-      )
-        refresh();
-    });
+    return onDocumentChange(client, refresh);
   }, [client]);
 
   return (

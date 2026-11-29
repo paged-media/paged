@@ -25,7 +25,7 @@
 
 import type { ReactNode, SelectHTMLAttributes } from "react";
 import { useFieldName } from "@paged-media/panel-kit";
-import { Icon } from "@paged-media/shell";
+import { Icon } from "../icons";
 
 export interface KitSelectProps extends Omit<
   SelectHTMLAttributes<HTMLSelectElement>,

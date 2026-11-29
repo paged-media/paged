@@ -61,6 +61,7 @@ import type {
   SelectionMode,
   TextCellAddr,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { ViewportCanvas } from "../ui/ViewportCanvas";
 import { EmptyCanvas } from "./empty-canvas";
 import { useGestureSpine } from "../ui/useGestureSpine";
@@ -287,7 +288,7 @@ export function CanvasPanel(_props: PanelProps) {
     const group = chain[level]!;
     if (level === 0) setActiveGroup(null);
     void client
-      .setElementSelection([{ kind: "group", id: group } as never], "replace")
+      .setElementSelection([{ kind: "group", id: group }], "replace")
       .then(async (ids) => {
         setElementSelection(ids);
         setElementGeometry(await client.elementGeometry(ids));
@@ -548,14 +549,7 @@ export function CanvasPanel(_props: PanelProps) {
   const currentSelection = useEffectEvent(() => elementSelection);
   useEffect(
     () =>
-      client.subscribe((msg) => {
-        if (
-          msg.kind !== "mutationApplied" &&
-          msg.kind !== "undoApplied" &&
-          msg.kind !== "redoApplied"
-        ) {
-          return;
-        }
+      onDocumentChange(client, () => {
         const ids = currentSelection();
         if (ids.length === 0) return;
         const asked = JSON.stringify(ids);

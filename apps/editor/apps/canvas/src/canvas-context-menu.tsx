@@ -300,9 +300,7 @@ async function cycleStack(editor: PagedEditor): Promise<ElementId[]> {
   const selection = editor.selection.elementSelection;
   if (selection.length === 0) return [];
   const area = unionBox(await editor.client.elementGeometry([...selection]));
-  return area
-    ? objectsOver(editor.client, area.pageId as never, area.box, group)
-    : [];
+  return area ? objectsOver(editor.client, area.pageId, area.box, group) : [];
 }
 
 /** IC6 (`UXI-HIT-006`) — the next object below the selection at the

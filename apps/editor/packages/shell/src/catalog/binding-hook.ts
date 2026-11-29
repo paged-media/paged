@@ -64,6 +64,7 @@ import type {
   PropertyPath,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useSelection } from "../state/selection-context";
@@ -206,15 +207,7 @@ export function useBindings(
       });
     };
     refetch();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        refetch();
-      }
-    });
+    const off = onDocumentChange(client, refetch);
     return () => {
       cancelled = true;
       off();
@@ -482,7 +475,11 @@ function buildResolved(
         plan: (next) => [
           {
             op: "setElementProperty",
-            args: { elementId: addr.id, path: sb.path as never, value: next },
+            args: {
+              elementId: addr.id,
+              path: sb.path as PropertyPath,
+              value: next,
+            },
           },
         ],
         mixed,
@@ -582,7 +579,7 @@ function makeOnCommit(
       client,
       {
         op: "setElementProperty",
-        args: { elementId: id, path: path as never, value: next },
+        args: { elementId: id, path: path as PropertyPath, value: next },
       },
       options?.coalesce !== undefined ? { coalesce: options.coalesce } : {},
     );
@@ -597,7 +594,7 @@ function planElementWrites(
 ): Mutation[] {
   return ids.map((id) => ({
     op: "setElementProperty",
-    args: { elementId: id, path: path as never, value: next },
+    args: { elementId: id, path: path as PropertyPath, value: next },
   }));
 }
 

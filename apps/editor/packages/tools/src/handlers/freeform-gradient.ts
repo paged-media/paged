@@ -36,6 +36,7 @@
 // Every gesture is ONE whole-value `frameFillMesh` write (one undo step).
 
 import type { ElementId } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 import type {
   CanvasPointerEvent,
   PagedEditor,
@@ -79,13 +80,6 @@ export type FreeformMode = "freeformPoints" | "freeformLines";
 /** Screen px: a point marker's half-diagonal and the pick radius. */
 const POINT_MARKER_PX = 5;
 const PICK_PX = 7;
-
-const REFRESH_ON = new Set([
-  "mutationApplied",
-  "undoApplied",
-  "redoApplied",
-  "documentLoaded",
-]);
 
 function freeformOf(target: MeshTarget | null): FreeformSpec | null {
   return target?.fill?.kind === "freeform" ? target.fill : null;
@@ -317,7 +311,7 @@ export function createFreeformGradientEditor(
         if (!shown) return;
         if (msg.kind === "elementSelectionApplied")
           void refresh(msg.payload.ids);
-        else if (REFRESH_ON.has(msg.kind)) void refresh();
+        else if (changesTheDocument(msg)) void refresh();
       });
     },
     deactivate() {

@@ -923,6 +923,14 @@ export default defineConfig(({ mode }) => ({
   // The editor page plus the embedding demos (`demos/*.html`), each a host
   // page that mounts the editor through `createEditor`.
   build: {
+    // Source maps as separate `.map` files beside each chunk (workers
+    // included), named by its `sourceMappingURL` comment: a stack trace
+    // from the deployed editor reads as the sources, and the page loads a
+    // map only when its devtools ask for one. The sources are public (the
+    // repository is), so the maps ship with the site; the npm package is
+    // the one build without them (packages/editor, PM-0013). The JS budget
+    // measures scripts only (scripts/js-budget.mjs).
+    sourcemap: true,
     rolldownOptions: {
       input: Object.fromEntries([
         ["main", resolve(__dirname, "index.html")],

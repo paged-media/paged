@@ -50,6 +50,7 @@ import type {
   PathAnchorsResult,
   WorkerToMain,
 } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 import {
   detachedEditorScope,
   type EditorScope,
@@ -440,16 +441,16 @@ export class DirectSelectSession implements PathEditSession {
 
   private onMessage(msg: WorkerToMain): void {
     if (this.disposed) return;
-    if (msg.kind === "undoApplied" || msg.kind === "redoApplied") {
-      void this.read(true);
+    // A mutation that is not this session's own (a panel, the Pen) changed
+    // the document under it. Its own are re-read by the send that made
+    // them.
+    if (msg.kind === "mutationApplied") {
+      if (this.inFlight === 0) void this.read(true);
       return;
     }
-    // A mutation that is not this session's own (a panel, a script, the
-    // Pen) changed the document under it. Its own are re-read by the
-    // send that made them.
-    if (msg.kind === "mutationApplied" && this.inFlight === 0) {
-      void this.read(true);
-    }
+    // Every other change is never the session's own: an undo, a redo, a
+    // script, another tool's gesture, a load.
+    if (changesTheDocument(msg)) void this.read(true);
   }
 
   /**

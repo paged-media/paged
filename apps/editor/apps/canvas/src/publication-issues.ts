@@ -49,6 +49,7 @@ import type {
   LinkSummary,
   StorySummary,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import {
   rememberReturnView,
   setIssueActivator,
@@ -302,16 +303,7 @@ export function usePublicationIssuesSource(): void {
   const gathered = JSON.stringify({ pageIds, pending });
   const [revision, setRevision] = useState(0);
   useEffect(
-    () =>
-      client.subscribe((msg) => {
-        if (
-          msg.kind === "mutationApplied" ||
-          msg.kind === "undoApplied" ||
-          msg.kind === "redoApplied" ||
-          msg.kind === "gestureCommitted"
-        )
-          setRevision((n) => n + 1);
-      }),
+    () => onDocumentChange(client, () => setRevision((n) => n + 1)),
     [client],
   );
   useEffect(() => {

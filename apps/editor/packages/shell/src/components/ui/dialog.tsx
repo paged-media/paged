@@ -22,7 +22,7 @@ import * as DialogPrimitive from "@radix-ui/react-dialog";
 
 import { useStrings } from "@paged-media/strings";
 
-import { Icon } from "../../icons/Icon";
+import { Icon } from "../../icons";
 import { DIALOG } from "../messages";
 import { cn } from "../../lib/utils";
 import {

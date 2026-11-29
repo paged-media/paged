@@ -51,7 +51,7 @@ export async function submitSceneLayer(
     // behaviour exactly (no owner recorded, nothing enforced), so
     // this is additive and needs no protocol bump.
     payload: caller ? { elementId, layer, caller } : { elementId, layer },
-  } as never);
+  });
   if (reply.kind === "sceneLayerApplied") {
     return { fontFallbacks: reply.payload.fontFallbacks ?? [] };
   }
@@ -157,7 +157,7 @@ export async function deletePagedPart(
   const reply = await client.send({
     kind: "deletePagedPart",
     payload: caller ? { path, caller } : { path },
-  } as never);
+  });
   const r = reply as unknown as {
     kind: string;
     payload: { existed?: boolean; error?: string };

@@ -214,7 +214,7 @@ function OpenAsTemplateForm(): ReactElement {
     };
     setMessage(
       reply.kind === "mutationFailed" && reply.payload?.error
-        ? refusalText(reply.payload.error as never)
+        ? refusalText(reply.payload.error)
         : strings.t(M.answered, { kind: reply.kind }),
     );
   };

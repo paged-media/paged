@@ -241,7 +241,7 @@ export function runWorkerGesture(
       if (!a) throw new Error("no page to anchor the gesture on");
       return paged.client.beginGesture(
         targets.slice() as never,
-        spec as never,
+        spec,
         a as never,
       );
     })

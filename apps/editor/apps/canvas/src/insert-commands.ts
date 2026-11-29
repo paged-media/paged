@@ -607,6 +607,8 @@ async function storyFrameWidth(
     const w = b[3] - b[1];
     return w > 0 ? w : null;
   } catch {
+    // No readable frame for the story: the table takes the engine's
+    // default column widths.
     return null;
   }
 }
@@ -743,6 +745,8 @@ async function naturalImageSize(
     bitmap.close();
     return size.width > 0 && size.height > 0 ? size : null;
   } catch {
+    // A picture the browser cannot decode has no size here: the caller
+    // tries a PSD header, then reports that it cannot decode the file.
     return null;
   }
 }
@@ -840,6 +844,8 @@ async function selectedEmptyFrame(
     const [geometry] = await paged.client.elementGeometry([id]);
     return geometry && !geometry.hasImage ? id : null;
   } catch {
+    // An item whose geometry cannot be read is not taken as an empty frame:
+    // the image is placed on its own.
     return null;
   }
 }

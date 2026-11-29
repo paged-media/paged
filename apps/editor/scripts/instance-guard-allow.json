@@ -1,5 +1,5 @@
 {
-  "description": "Module-level mutable state that stays at module scope in apps/canvas/src and packages/shell/src, one reason per name (scripts/instance-guard.mjs; docs/composable-editor-plan.md, E1). Everything an editor keeps lives in its instance (apps/canvas/src/app/instance.tsx) or its scope (packages/shell/src/state/editor-scope.tsx); what is listed here is the page's by nature, or is keyed by a per-editor object so it is per editor by construction. A new entry needs the same: say why two editors on one page may share it.",
+  "description": "Module-level mutable state that stays at module scope in apps/canvas/src, packages/shell/src, packages/ui/src and packages/tools/src, one reason per name (scripts/instance-guard.mjs; docs/composable-editor-plan.md, E1). Everything an editor keeps lives in its instance (apps/canvas/src/app/instance.tsx) or its scope (packages/shell/src/state/editor-scope.tsx); what is listed here is the page's by nature, or is keyed by a per-editor object so it is per editor by construction. A new entry needs the same: say why two editors on one page may share it.",
   "allowed": {
     "apps/canvas/src/ml/ml-worker.ts": {
       "handle": "The ML worker's message handler: module scope in a dedicated worker is that worker's own scope, and each editor spawns its own worker (editor ADR 290), so it holds nothing shared between editors."
@@ -68,9 +68,6 @@
     "packages/shell/src/ai/editor-ai.ts": {
       "catalogLoad": "A cache of the scripting API catalogue the build ships: fetched once for the page, the same for every editor."
     },
-    "packages/shell/src/icons/Icon.tsx": {
-      "warnedUnknownIcons": "Warn-once bookkeeping for the console: an unknown icon name is a build problem, said once per page."
-    },
     "packages/shell/src/lib/file-chooser.ts": {
       "pending": "The transient file inputs a picker is waiting on, each settled by its own change event: page DOM, owned by the pick that made it, gone when it settles."
     },
@@ -93,6 +90,22 @@
     },
     "packages/shell/src/state/mutate-reported.ts": {
       "SINKS": "Where an editor's refused writes are reported, a WeakMap keyed by that editor's CanvasClient: per editor by construction, and an entry goes with its client."
+    },
+    "packages/ui/src/code/CodeEditor.tsx": {
+      "cssInjected": "The code editor's highlight stylesheet is appended to the page's <head> once: a stylesheet is the page's, its rules are scoped to `.pg-code-editor`, and every editor on the page uses the same ones."
+    },
+    "packages/ui/src/inputs/document-unit.ts": {
+      "current": "The length unit preference (editor ADR 245) is the user's, kept under one key of the page's localStorage (`paged.units`): every editor on the page reads and writes that one stored value, and this is its in-memory mirror. It is read from localStorage directly, not through an editor's StorageAdapter (ADR 277), so an embed shares the page's unit.",
+      "listeners": "The subscribers to the page's length unit preference (see `current`)."
+    },
+    "packages/tools/src/artboards/selection.ts": {
+      "stores": "A WeakMap keyed by the editor's engine client: one artboard selection per editor, so per editor by construction."
+    },
+    "packages/tools/src/handlers/eyedropper-tool.ts": {
+      "lastSamples": "A WeakMap keyed by the editor's engine client: the last style each editor's eyedropper sampled, so per editor by construction."
+    },
+    "packages/ui/src/icons/Icon.tsx": {
+      "warnedUnknownIcons": "Warn-once bookkeeping for the console: an unknown icon name is a build problem, said once per page."
     }
   }
 }

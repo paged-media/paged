@@ -79,8 +79,8 @@ function objectMode(selection: ElementId[]) {
 describe("Eyedropper: object mode", () => {
   it("a click copies fill, stroke and opacity onto the selection as ONE batch @level:gesture", async () => {
     covers("tool:paged.tool.eyedropper", "setting:paged.tool.eyedropper.mode");
-    clearEyedropperSample();
     const { fake, g } = objectMode([RECT]);
+    clearEyedropperSample(fake.shell.client);
     await g.tool(createEyedropperHandler).click([300, 400]).settle();
     const writes = fake.mutations();
     expect(writes).toHaveLength(1);
@@ -115,14 +115,16 @@ describe("Eyedropper: object mode", () => {
   });
 
   it("Alt+click samples only; the source itself is never rewritten @level:gesture", async () => {
-    clearEyedropperSample();
     const alt = objectMode([RECT]);
+    clearEyedropperSample(alt.fake.shell.client);
     await alt.g
       .tool(createEyedropperHandler)
       .click([300, 400], { mods: ["alt"] })
       .settle();
     expect(alt.fake.mutations()).toEqual([]);
-    expect(getEyedropperSample()?.fillColor).toBe("Color/Red");
+    expect(getEyedropperSample(alt.fake.shell.client)?.fillColor).toBe(
+      "Color/Red",
+    );
     const self = objectMode([SOURCE]);
     await self.g.tool(createEyedropperHandler).click([300, 400]).settle();
     expect(self.fake.mutations()).toEqual([]);

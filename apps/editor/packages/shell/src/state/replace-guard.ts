@@ -307,11 +307,15 @@ export async function confirmReplace(
   try {
     await save();
   } catch {
+    // The save reports its own failure (the app's Cmd+S save publishes a file
+    // problem); here it only means the document is kept.
     return false;
   }
   try {
     return !(await client.documentMeta()).dirty && !documentNeedsSave(scope);
   } catch {
+    // An engine that cannot say the document is saved keeps it: the replace
+    // is not made.
     return false;
   }
 }

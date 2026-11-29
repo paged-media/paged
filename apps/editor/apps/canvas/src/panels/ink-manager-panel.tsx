@@ -29,6 +29,7 @@ import { useCallback, useEffect, useState } from "react";
 
 import { useCanvasClient } from "@paged-media/shell";
 import type { InkSummary } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 const M = defineMessages("app.inkManagerPanel", {
@@ -75,16 +76,7 @@ export function InkManagerPanel() {
 
   useEffect(() => {
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "documentLoaded" ||
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        refresh();
-      }
-    });
+    const off = onDocumentChange(client, () => refresh());
     return off;
   }, [client, refresh]);
 

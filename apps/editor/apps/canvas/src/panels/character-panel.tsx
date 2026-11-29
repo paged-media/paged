@@ -233,7 +233,7 @@ function useInheritedFamily(
           .send({
             kind: "requestGet",
             payload: { address, path: "characterFontFamily" },
-          } as never)
+          })
           .catch(() => null)) as {
           kind: string;
           payload?: { value?: Value | null };

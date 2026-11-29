@@ -51,7 +51,11 @@ import {
   type CSSProperties,
   type ReactNode,
 } from "react";
-import { type ElementId, type FontSummary } from "@paged-media/client";
+import {
+  onDocumentChange,
+  type ElementId,
+  type FontSummary,
+} from "@paged-media/client";
 import {
   ContributedControlBarGroups,
   currentPageIndex,
@@ -375,7 +379,7 @@ function ObjectControls({ ids }: { ids: readonly ElementId[] }) {
     ids.length === 1 &&
     (ids[0] as unknown as { kind?: string }).kind === "group";
   const run = (id: string, args?: unknown) =>
-    void commands.invoke(id, args as never).catch(() => {});
+    void commands.invoke(id, args).catch(() => {});
   // D-07 — the bar aligns against what the Align panel names (the key
   // object, the page, …), as every align route does; hovering a button
   // shows that reference on the canvas (UXI-SEL-018).
@@ -799,15 +803,7 @@ function useStyleRows(
         .then((r) => live && setRows([...r]))
         .catch(() => live && setRows([]));
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "documentLoaded" ||
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      )
-        refresh();
-    });
+    const off = onDocumentChange(client, refresh);
     return () => {
       live = false;
       off();

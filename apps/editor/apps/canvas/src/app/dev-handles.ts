@@ -27,7 +27,11 @@
 
 import moduleManifest from "virtual:paged-modules";
 
-import type { CanvasClient } from "@paged-media/client";
+import type {
+  CanvasClient,
+  CollectionName,
+  PropertyPath,
+} from "@paged-media/client";
 import {
   debugHandlesOf,
   getOpenFileHandle,
@@ -83,13 +87,15 @@ export function publishDevHandles(instance: EditorInstance): () => void {
     __bindingProviders: {
       active: () => bindingProviders.activeProviders(),
       readCollection: (collection: string) =>
-        bindingProviders.readCollection({ collection: collection as never }),
+        bindingProviders.readCollection({
+          collection: collection as CollectionName,
+        }),
       // The selection's colour as the active context reads it (an image's
       // foreground is its fill well): what the Eyedropper e2e checks.
       readSelectionProperty: (path: string) =>
         bindingProviders.readProperty({
-          path: path as never,
-          target: { kind: "selection", scope: "element" } as never,
+          path: path as PropertyPath,
+          target: { kind: "selection", scope: "element" },
         }),
       // The active context's eyedropper lane (extensions ADR 1104).
       takeEyedropperSample: (request: {

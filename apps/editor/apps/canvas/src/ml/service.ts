@@ -424,6 +424,8 @@ export class MlService {
       try {
         this.hostConfig = await this.o.host.config();
       } catch {
+        // A host that answers its health check but not its configuration runs
+        // without one.
         this.hostConfig = null;
       }
     } else this.hostConfig = null;

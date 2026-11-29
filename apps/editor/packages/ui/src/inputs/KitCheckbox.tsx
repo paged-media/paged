@@ -25,7 +25,7 @@
 // is the control's name.
 
 import type { InputHTMLAttributes, ReactNode } from "react";
-import { Icon } from "@paged-media/shell";
+import { Icon } from "../icons";
 
 export interface KitCheckboxProps extends Omit<
   InputHTMLAttributes<HTMLInputElement>,

@@ -29,6 +29,8 @@ import { useEffect, useState, type CSSProperties } from "react";
 
 import { useStrings } from "@paged-media/strings";
 
+import { changesTheDocument } from "@paged-media/client";
+
 import { useCanvasClient } from "../state/canvas-client-context";
 import { SOFT_PROOF } from "./messages";
 
@@ -51,8 +53,7 @@ export function SoftProofToggle() {
         .catch(() => {});
     refresh();
     const off = client.subscribe((msg) => {
-      if (msg.kind === "documentLoaded" || msg.kind === "mutationApplied")
-        refresh();
+      if (changesTheDocument(msg)) refresh();
       if (msg.kind === "colorProfileRegistered") {
         setProfiles((prev) =>
           prev.includes(msg.payload.name) ? prev : [...prev, msg.payload.name],

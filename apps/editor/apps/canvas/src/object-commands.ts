@@ -1454,7 +1454,7 @@ function setFlag(
 ): Mutation[] {
   return ids.map((elementId) => ({
     op: "setElementProperty" as const,
-    args: { elementId, path, value: { type: "bool", value } as never },
+    args: { elementId, path, value: { type: "bool", value } },
   }));
 }
 

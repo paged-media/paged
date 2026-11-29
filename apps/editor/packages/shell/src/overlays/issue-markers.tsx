@@ -102,7 +102,7 @@ function IssueMarkersRender(props: OverlayProps) {
   return (
     <g data-issue-markers={markers.length > 0 ? "ready" : "empty"}>
       {markers.map((m) => {
-        const pr = props.pageRects.get(m.pageId as never);
+        const pr = props.pageRects.get(m.pageId);
         if (!pr) return null;
         const first = [...m.issues].sort(
           (a, b) => rank(a.severity) - rank(b.severity),

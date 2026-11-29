@@ -269,6 +269,7 @@ function ParamField({
           try {
             onChange(JSON.parse(e.target.value));
           } catch {
+            // Not JSON: the parameter is the text as typed.
             onChange(e.target.value);
           }
         }}

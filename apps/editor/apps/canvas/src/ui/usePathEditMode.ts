@@ -167,8 +167,7 @@ export function usePathEditMode() {
       // v67 (RFI C-68) — the engine snaps a dragged anchor to everything
       // on the page; an older engine answers nothing and the session
       // keeps its local snap to this path's own anchors.
-      snapEngine: (query) =>
-        engineSnapPoint(client.send.bind(client) as never, query),
+      snapEngine: (query) => engineSnapPoint(client.send.bind(client), query),
       // An anchor edit moves the element's bounds; the selection outline
       // is drawn from cached geometry, so it is re-read with the path.
       onPathChanged: () => {

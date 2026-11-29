@@ -63,6 +63,7 @@ import type {
   PropertyPath,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -258,15 +259,7 @@ function useAnchored(): AnchoredSnapshot {
         });
     };
     refetch();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        refetch();
-      }
-    });
+    const off = onDocumentChange(client, refetch);
     return () => {
       cancelled = true;
       off();

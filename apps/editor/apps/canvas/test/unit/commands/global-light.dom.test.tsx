@@ -1,6 +1,5 @@
 /*
- * This file is part of paged (https://paged.media), the commercial editor
- * for the paged IDML engine.
+ * This file is part of paged (https://paged.media).
  *
  * paged is free software: you may redistribute it and/or modify it under the
  * terms of the GNU Affero General Public License, version 3, as published by
@@ -18,14 +17,14 @@
  */
 
 // Object ▸ Effects ▸ Global light… opens the document's global-light form
-// (angle + altitude, the two document-scope PropertyFields). The command
-// only opens it; the fields write through the object model, which the
-// PropertyField tests own. Rendered server-side: the dialog is the store's
-// one reader.
+// (angle + altitude, the two document-scope PropertyFields) in the shell's
+// modal dialog. The command only opens it; the fields write through the
+// object model, which the PropertyField tests own. Rendered in a DOM: the
+// dialog portals, as every ModalDialog does.
 
-import { describe, expect, mock, test } from "bun:test";
+import { act, cleanup, render } from "@testing-library/react";
+import { afterEach, describe, expect, mock, test } from "bun:test";
 import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 
 import { covers } from "@paged-media/test-kit";
 
@@ -40,23 +39,46 @@ const { createCommandRegistry } = shell;
 const { GLOBAL_LIGHT_COMMANDS, GLOBAL_LIGHT_MENU_ITEMS, GlobalLightDialog } =
   await import("../../../src/panels/global-light-dialog");
 
+afterEach(cleanup);
+
+const dialogs = () =>
+  document.querySelectorAll<HTMLElement>("[data-global-light-dialog]");
+
 describe("paged.effects.globalLight", () => {
   test("opens the dialog with the document's angle and altitude; the menu item points at it", async () => {
     covers("command:paged.effects.globalLight");
     const registry = createCommandRegistry(() => null);
     for (const c of GLOBAL_LIGHT_COMMANDS) registry.register(c);
-    const render = () => renderToStaticMarkup(createElement(GlobalLightDialog));
-    expect(render()).toBe("");
+    render(<GlobalLightDialog />);
+    expect(dialogs()).toHaveLength(0);
     // Ungated: it works with no document state (the fields say so).
     expect(registry.get("paged.effects.globalLight")?.when).toBeUndefined();
-    await registry.invoke("paged.effects.globalLight");
-    const html = render();
-    expect(html).toContain('role="dialog"');
-    expect(html).toContain('data-field="documentGlobalLightAngle"');
-    expect(html).toContain('data-field="documentGlobalLightAltitude"');
+    await act(() => registry.invoke("paged.effects.globalLight"));
+    const dialog = dialogs()[0]!;
+    // A named modal: the shell's dialog, labelled by its heading.
+    expect(dialog.getAttribute("role")).toBe("dialog");
+    expect(dialog.getAttribute("aria-modal")).toBe("true");
+    const title = document.getElementById("global-light-title")!;
+    expect(title.textContent).toBe("Global light");
+    expect(
+      document
+        .getElementById(dialog.getAttribute("aria-labelledby")!)
+        ?.contains(title),
+    ).toBe(true);
+    expect(
+      dialog.querySelector('[data-field="documentGlobalLightAngle"]'),
+    ).not.toBeNull();
+    expect(
+      dialog.querySelector('[data-field="documentGlobalLightAltitude"]'),
+    ).not.toBeNull();
     // A second invoke keeps one dialog open.
-    await registry.invoke("paged.effects.globalLight");
-    expect(render().match(/role="dialog"/g)).toHaveLength(1);
+    await act(() => registry.invoke("paged.effects.globalLight"));
+    expect(dialogs()).toHaveLength(1);
+    // Done closes it.
+    await act(async () =>
+      dialog.querySelector<HTMLElement>("[data-global-light-done]")!.click(),
+    );
+    expect(dialogs()).toHaveLength(0);
     expect(GLOBAL_LIGHT_MENU_ITEMS.map((m) => [m.path, m.command])).toEqual([
       ["Object/Effects/Global light…", "paged.effects.globalLight"],
     ]);

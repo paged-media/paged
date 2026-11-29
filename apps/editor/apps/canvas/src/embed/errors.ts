@@ -105,6 +105,7 @@ export function assertEmbeddable(
   try {
     framed = globalThis.top !== undefined && globalThis.top !== globalThis.self;
   } catch {
+    // A cross-origin parent refuses access to window.top: the page is framed.
     framed = true;
   }
   throw notCrossOriginIsolated(framed ? "frame" : "page");

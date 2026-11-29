@@ -28,6 +28,7 @@ import type {
   HitResult,
   LossEntry,
   ExportedLinkWire,
+  PageId,
   UndoLogEntryWire,
   WorkerToMain,
 } from "../protocol";
@@ -258,6 +259,74 @@ export function changesTheDocument(msg: WorkerToMain): boolean {
     default:
       return false;
   }
+}
+
+/**
+ * One change of the document ({@link documentChangeOf}): the reply that
+ * made it, and what it says it touched. A view that only needs to know
+ * "the document changed, read again" listens through
+ * {@link onDocumentChange} instead of listing reply kinds of its own: a
+ * list of its own misses the change a script, a gesture, a plugin's part
+ * or a font registration makes.
+ */
+export interface DocumentChange {
+  /** The reply's kind (one {@link changesTheDocument} names). */
+  readonly kind: WorkerToMain["kind"];
+  /** A load: the document was replaced, every read of the old one is
+   *  stale. */
+  readonly replaced: boolean;
+  /** The pages the change touched, when the reply names them; null when
+   *  it does not (a load, a written part, a script that reports none):
+   *  then any page may have changed. */
+  readonly pageIds: readonly PageId[] | null;
+  /** The items the change touched, when the engine names them
+   *  (`mutationApplied.changedIds`); null when it does not say. */
+  readonly changedIds: readonly ElementId[] | null;
+  /** The reply itself, for a view that reads its payload. */
+  readonly msg: WorkerToMain;
+}
+
+/** The change a worker message makes to the document, or null when it
+ *  makes none (the replies {@link changesTheDocument} names). */
+export function documentChangeOf(msg: WorkerToMain): DocumentChange | null {
+  if (!changesTheDocument(msg)) return null;
+  // Read defensively: a message relayed or faked without its payload still
+  // says the document changed, only not where.
+  const payload = (msg as { payload?: unknown }).payload as
+    | { pageIds?: readonly PageId[]; changedIds?: readonly ElementId[] }
+    | undefined;
+  const pageIds =
+    msg.kind === "documentLoaded" ? null : (payload?.pageIds ?? null);
+  const changedIds =
+    msg.kind === "mutationApplied" ? (payload?.changedIds ?? null) : null;
+  return {
+    kind: msg.kind,
+    replaced: msg.kind === "documentLoaded",
+    pageIds,
+    changedIds,
+    msg,
+  };
+}
+
+/**
+ * The one document-change signal: `listener` hears every change of the
+ * document `source` reports — an edit from a panel, a gesture's commit,
+ * a script, an undo or a redo, a load, a registered font, a written part —
+ * with the pages and items it touched when the engine names them. A typed
+ * change reaches it once the keys settle, as it reaches every subscriber.
+ * Returns the unsubscribe.
+ *
+ * It takes anything with `subscribe` (a {@link CanvasClient}, or a test's
+ * stand-in for one).
+ */
+export function onDocumentChange(
+  source: { subscribe(listener: (msg: WorkerToMain) => void): () => void },
+  listener: (change: DocumentChange) => void,
+): () => void {
+  return source.subscribe((msg) => {
+    const change = documentChangeOf(msg);
+    if (change) listener(change);
+  });
 }
 
 /** What an undo group became (`CanvasClient.endUndoGroup`). */

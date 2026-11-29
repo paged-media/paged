@@ -45,6 +45,7 @@ import {
   type ObjectField,
 } from "@paged-media/shell";
 import type { CollectionName, Mutation, Value } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import { defineMessages, useStrings } from "@paged-media/strings";
 
@@ -123,16 +124,7 @@ export function StyleApplyPanel({
 
   useEffect(() => {
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "documentLoaded" ||
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      ) {
-        refresh();
-      }
-    });
+    const off = onDocumentChange(client, () => refresh());
     return off;
   }, [client, refresh]);
 

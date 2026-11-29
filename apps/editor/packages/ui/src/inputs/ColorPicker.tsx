@@ -27,7 +27,7 @@
 import { useStrings } from "@paged-media/strings";
 import { COLOR } from "../messages";
 import { useState } from "react";
-import { Icon } from "@paged-media/shell";
+import { Icon } from "../icons";
 
 export interface ColorPickerProps {
   /** Current swatch reference (e.g. `"Color/Red"`). `null` ⇒ unset. */

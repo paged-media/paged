@@ -273,7 +273,7 @@ export async function exportAssets(
         }
       } else if (setting.format === "svg") {
         const { svg, report } = await deps.client.exportSvg(
-          asset.pageId as never,
+          asset.pageId,
           asset.elementIds,
         );
         svgNotes += report.losses.length;
@@ -296,7 +296,7 @@ export async function exportAssets(
             pageFrom: index,
             pageTo: index,
             title: asset.name,
-          } as never);
+          });
           files.push({ fileName, bytes, mimeType });
         }
       }

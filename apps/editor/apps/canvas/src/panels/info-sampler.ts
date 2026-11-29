@@ -24,7 +24,11 @@
 // reads pixels out of that. A page's snapshot is taken again only after
 // an edit names it, so moving the pointer costs no engine work.
 
-import type { CanvasClient, PageId, WorkerToMain } from "@paged-media/client";
+import {
+  onDocumentChange,
+  type CanvasClient,
+  type PageId,
+} from "@paged-media/client";
 
 import type { Raster } from "./info-readouts";
 
@@ -61,29 +65,16 @@ export interface PageSampler {
   dispose(): void;
 }
 
-function changed(msg: WorkerToMain): readonly PageId[] | "all" | null {
-  switch (msg.kind) {
-    case "mutationApplied":
-    case "undoApplied":
-    case "redoApplied":
-    case "gestureCommitted":
-      return msg.payload.pageIds;
-    case "documentLoaded":
-      return "all";
-    default:
-      return null;
-  }
-}
-
 export function createPageSampler(
   client: Pick<CanvasClient, "requestSnapshot" | "subscribe">,
   decode: DecodePng = decodePngInBrowser,
 ): PageSampler {
   const cache = new Map<PageId, Promise<Raster | null>>();
-  const off = client.subscribe((msg) => {
-    const pages = changed(msg);
-    if (pages === "all") cache.clear();
-    else if (pages) for (const id of pages) cache.delete(id);
+  // A change that names no pages (a load, a written part) may have
+  // changed any of them.
+  const off = onDocumentChange(client, (change) => {
+    if (change.replaced || !change.pageIds) cache.clear();
+    else for (const id of change.pageIds) cache.delete(id);
   });
   return {
     raster(pageId) {

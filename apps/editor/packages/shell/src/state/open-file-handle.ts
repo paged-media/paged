@@ -156,7 +156,7 @@ export async function writeBackToOpenFile(
       .getFile?.()
       .catch(() => null);
     if (written)
-      noteFileWritten(scope, handle as never, {
+      noteFileWritten(scope, handle, {
         lastModified: written.lastModified,
         size: written.size,
       });

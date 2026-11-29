@@ -153,11 +153,13 @@ export function eyedropperModeOf(paged: PagedEditor): EyedropperMode {
   return raw === "object" ? "object" : "pixel";
 }
 
-// The last style an Alt+click sampled, held for inspection.
-let lastSample: SampledStyle | null = null;
-export const getEyedropperSample = (): SampledStyle | null => lastSample;
-export const clearEyedropperSample = (): void => {
-  lastSample = null;
+// The last style an Alt+click sampled, held for inspection: one per editor,
+// keyed by its engine client (two editors on a page sample apart).
+const lastSamples = new WeakMap<object, SampledStyle>();
+export const getEyedropperSample = (client: object): SampledStyle | null =>
+  lastSamples.get(client) ?? null;
+export const clearEyedropperSample = (client: object): void => {
+  lastSamples.delete(client);
 };
 
 /** Snapshot density for a sample. Independent of zoom on purpose — see
@@ -225,7 +227,7 @@ export function createEyedropperHandler(): GestureHandler {
     if (!source) return; // nothing under the click: the documented no-op
     const style = sampledStyleFrom(await client.elementProperties(source));
     if (!style) return;
-    lastSample = style;
+    lastSamples.set(client, style);
     if (e.modifiers.alt) return; // Alt+click samples only
     // The selection, minus the source itself (rewriting it with its own
     // values would only pad the undo).
@@ -307,7 +309,7 @@ export function createEyedropperHandler(): GestureHandler {
         await client.mutate({
           op: "createSwatch",
           args: { spec: swatchSpecFor(rgb) },
-        } as never);
+        });
       }
       const after = plan.needsSwatch
         ? await client

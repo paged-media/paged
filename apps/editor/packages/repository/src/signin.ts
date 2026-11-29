@@ -191,6 +191,8 @@ export async function accessToken(server: string): Promise<string | null> {
     store(server, next);
     return next.access;
   } catch {
+    // The refresh was refused (revoked, expired): the stored token is
+    // forgotten and the user is signed out.
     store(server, null);
     return null;
   }

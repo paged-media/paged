@@ -213,7 +213,7 @@ export function createArtboardHandler(): GestureHandler {
     if (!paged) return;
     const client = paged.client;
     const reply = (await client
-      .mutate({ op: "duplicatePage", args: { page: board.pageId } } as never)
+      .mutate({ op: "duplicatePage", args: { page: board.pageId } })
       .then(warnIfFailed("duplicatePage"))
       .catch(() => null)) as Reply | null;
     if (!reply || reply.kind !== "mutationApplied") return;

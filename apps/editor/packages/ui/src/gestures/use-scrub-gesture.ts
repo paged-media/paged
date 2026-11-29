@@ -40,9 +40,8 @@ import {
   useRef,
   useState,
 } from "react";
-import { writeCursor } from "../tools/cursor";
 
-import { useEscapeArbiter } from "../interaction/escape-arbiter";
+import { useGestureEscape } from "./gesture-escape";
 
 export interface ScrubGestureOptions {
   /** Current value when the scrub begins. */
@@ -109,6 +108,12 @@ function clamp(
   return v;
 }
 
+/** The scrubbed element's cursor while a drag lasts; null clears it. */
+function writeCursor(element: HTMLElement, css: string | null): void {
+  if (css === null) element.style.removeProperty("cursor");
+  else element.style.setProperty("cursor", css);
+}
+
 function roundTo(value: number, precision: number): number {
   if (precision >= 10) return value;
   const factor = Math.pow(10, precision);
@@ -121,7 +126,7 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
   const [value, setValue] = useState<number>(initial);
   const [isScrubbing, setIsScrubbing] = useState(false);
   const dragRef = useRef<DragState | null>(null);
-  const escapeArbiter = useEscapeArbiter();
+  const escape = useGestureEscape();
   // Options + latest computed value tracked via refs so the pointer
   // handlers (registered once per element) see fresh values without
   // re-binding on every render.
@@ -228,9 +233,9 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
     const onPointerCancel = () => finish(false);
 
     // Escape mid-scrub reverts to the value the scrub began from: a
-    // gesture of the Escape arbiter (ADR 1207), so the press does nothing
-    // else (it used to reach every other window listener too).
-    const offEscape = escapeArbiter.register({
+    // gesture of the editor's Escape arbiter (ADR 1207), so the press does
+    // nothing else (it used to reach every other window listener too).
+    const offEscape = escape.register({
       id: "paged.scrub",
       tier: "gesture",
       isActive: () => dragRef.current !== null,
@@ -249,7 +254,7 @@ export function useScrubGesture(options: ScrubGestureOptions): ScrubGesture {
       element.removeEventListener("pointercancel", onPointerCancel);
       offEscape();
     };
-  }, [element, escapeArbiter]);
+  }, [element, escape]);
 
   return { bind, isScrubbing, value };
 }

@@ -192,11 +192,11 @@ function ContextSegment({ frame }: { frame: EditContextFrame }) {
   const tools = useRegistryView(useRegistries().tools);
   const tool = useOptionalTool();
   const model = contextSegmentModel(frame, (id) => {
-    const t = tools.get(id as never);
+    const t = tools.get(id);
     return t ? { title: t.title, icon: t.icon } : undefined;
   });
   const inHandId = tool?.toolState.base ?? null;
-  const inHand = inHandId ? tools.get(inHandId as never) : undefined;
+  const inHand = inHandId ? tools.get(inHandId) : undefined;
   // The host's Content level of a picture frame (editor ADR 1215): the
   // picture's placement, which never changes its pixels.
   const placement = frame.type === "paged.imageContent";

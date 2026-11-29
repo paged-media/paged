@@ -228,7 +228,7 @@ function XrayItems(props: OverlayProps) {
   return (
     <g data-xray-overlay={items.length}>
       {items.map((i) => {
-        const pr = props.pageRects.get(i.pageId as never);
+        const pr = props.pageRects.get(i.pageId);
         const points = frameEdgePointsOf(i.geometry, pr);
         if (!pr || !points) return null;
         const colour = palette.get(i.key) ?? "var(--overlay-guide)";
@@ -278,7 +278,7 @@ function XrayItems(props: OverlayProps) {
         );
       })}
       {[...byPage].map(([pageId, keys]) => {
-        const pr = props.pageRects.get(pageId as never);
+        const pr = props.pageRects.get(pageId);
         if (!pr) return null;
         const sorted = [...keys].sort();
         return (

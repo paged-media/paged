@@ -17,7 +17,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-export { Icon, hasIcon, type IconProps } from "./Icon";
-export { TOOL_GLYPHS } from "./tool-glyphs";
-export { PANEL_GLYPHS } from "./panel-glyphs";
-export { UI_GLYPHS } from "./ui-glyphs";
+// The icon resolver and the three glyph registries live in the input
+// primitives (`@paged-media/ui`), which the shell composes: the primitives
+// draw icons too, and they sit below the shell, never above it.
+export {
+  Icon,
+  hasIcon,
+  type IconProps,
+  TOOL_GLYPHS,
+  PANEL_GLYPHS,
+  UI_GLYPHS,
+} from "@paged-media/ui";

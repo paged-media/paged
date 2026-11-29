@@ -158,7 +158,7 @@ async function readStack(
     .send({
       kind: "requestGet",
       payload: { address, path: pathOf(address) },
-    } as never)
+    })
     .catch(() => null)) as {
     kind: string;
     payload?: { value?: unknown };

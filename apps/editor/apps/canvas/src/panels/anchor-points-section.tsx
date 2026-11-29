@@ -102,10 +102,7 @@ export function AnchorPointsSection({
     const target: ElementId = view.target;
     const reply = await client.pathAnchors(target).catch(() => null);
     if (!reply) return;
-    const ops = build(
-      reply.anchors as never,
-      (reply.itemTransform ?? null) as never,
-    );
+    const ops = build(reply.anchors, reply.itemTransform ?? null);
     if (ops.length === 0) return;
     const result = await client.mutate(pointBatch(target, ops) as never);
     if (result.kind === "mutationFailed") {

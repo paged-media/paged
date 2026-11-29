@@ -266,9 +266,7 @@ function FieldRow({
                 fontWeight: m.visible ? 700 : 400,
                 outline: m.visible ? "2px solid var(--pg-primary)" : undefined,
               }}
-              onClick={() =>
-                void set({ kind: "alternate", member: m.name } as never)
-              }
+              onClick={() => void set({ kind: "alternate", member: m.name })}
             >
               {m.name}
             </button>

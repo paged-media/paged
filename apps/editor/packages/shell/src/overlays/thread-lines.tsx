@@ -67,6 +67,7 @@ import {
 } from "react";
 
 import type { ElementGeometryItem, ElementId } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
 import { useCanvasClient } from "../state/canvas-client-context";
@@ -195,15 +196,9 @@ function ThreadLinesRender(props: OverlayProps) {
     }
     void refresh();
     const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded" ||
-        msg.kind === "stats"
-      ) {
-        void refresh();
-      }
+      // `stats` is the reply to a content-selection change (`setSelection`):
+      // the chain shown is the selection's.
+      if (changesTheDocument(msg) || msg.kind === "stats") void refresh();
     });
     return off;
   }, [on, client, refresh]);

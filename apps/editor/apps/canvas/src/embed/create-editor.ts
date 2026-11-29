@@ -32,6 +32,7 @@ import type {
   TemplateFieldSummary,
   TemplateFieldValue,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import {
   memoryStorage,
   mintBlankDocument,
@@ -212,13 +213,6 @@ function toValues(
   }));
 }
 
-const DOCUMENT_KINDS = new Set([
-  "mutationApplied",
-  "undoApplied",
-  "redoApplied",
-  "documentLoaded",
-]);
-
 /** The feature store with a host's deprecated ids read as their
  *  replacements (PM-0013, amendment 2); an id with none switches nothing. */
 export function aliasedFeatures(
@@ -313,8 +307,9 @@ export async function createEditor(
     emit({ type: "idDeprecated", ...d }),
   );
   let lastFields = "";
-  const offClient = client.subscribe((msg) => {
-    if (!DOCUMENT_KINDS.has(msg.kind)) return;
+  // Every change of the document: a gesture's or a script's as much as a
+  // panel's.
+  const offClient = onDocumentChange(client, () => {
     emit({ type: "change" });
     void client.templateFields().then((rows) => {
       const key = JSON.stringify(rows.map((r) => [r.field.name, r.value]));

@@ -386,7 +386,7 @@ function SwatchColorEditor({ address }: { address: string }) {
 }
 
 const swatchAddress = (selfId: string): string =>
-  formatAddress({ kind: "swatch", name: selfId } as never);
+  formatAddress({ kind: "swatch", name: selfId });
 
 export function SwatchOptionsPanel() {
   const strings = useStrings();
@@ -672,7 +672,7 @@ export function SectionOptionsPanel() {
       ? pick
       : (sections?.[0]?.selfId ?? "");
   const address = selfId
-    ? formatAddress({ kind: "section", id: selfId } as never)
+    ? formatAddress({ kind: "section", id: selfId })
     : null;
   const targets = address ? [address] : [];
   return (

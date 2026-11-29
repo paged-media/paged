@@ -51,6 +51,7 @@
 
 import { useCallback, useEffect, useState } from "react";
 import type { ElementId, Mutation } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { useCanvasClient, useSelection } from "@paged-media/shell";
 
 import {
@@ -170,16 +171,7 @@ export function usePagePosition(): PagePosition {
       if (!cancelled) setState(next);
     };
     void refetch();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "gestureCommitted"
-      ) {
-        void refetch();
-      }
-    });
+    const off = onDocumentChange(client, () => void refetch());
     return () => {
       cancelled = true;
       off();

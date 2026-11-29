@@ -233,7 +233,7 @@ const ALL = "__all__";
 
 /** The page address the object model resolves (`page:<self id>`). */
 export function pageAddress(selfId: string): string {
-  return formatAddress({ kind: "page", id: selfId } as never);
+  return formatAddress({ kind: "page", id: selfId });
 }
 
 export function MarginsColumnsPanel() {

@@ -62,6 +62,7 @@ import type {
   PropertyEntry,
   SceneTreeNode,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { PAGED_ELEMENTS_MIME } from "../asset-export/model";
@@ -472,21 +473,13 @@ export function useObjectTree(enabled: boolean) {
         });
     };
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "documentLoaded" ||
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "gestureCommitted"
-      ) {
-        pending = widen(pending, reachOf(msg));
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(() => {
-          timer = null;
-          refresh();
-        }, 60);
-      }
+    const off = onDocumentChange(client, (change) => {
+      pending = widen(pending, reachOf(change.msg));
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(() => {
+        timer = null;
+        refresh();
+      }, 60);
     });
     return () => {
       live = false;

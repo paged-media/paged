@@ -63,6 +63,7 @@ import type {
   SceneTreeNode,
   SelectionMode,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { defineMessages, useStrings, type Strings } from "@paged-media/strings";
 
 const M = defineMessages("app.objectTree", {
@@ -372,17 +373,9 @@ function useSceneTree(): { roots: SceneTreeNode[]; rev: number } | null {
         .catch(() => land([]));
     };
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "documentLoaded" ||
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "gestureCommitted"
-      ) {
-        if (timer) clearTimeout(timer);
-        timer = setTimeout(refresh, 60);
-      }
+    const off = onDocumentChange(client, () => {
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(refresh, 60);
     });
     return () => {
       live = false;

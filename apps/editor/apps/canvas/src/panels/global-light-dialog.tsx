@@ -29,7 +29,8 @@ import type { CSSProperties } from "react";
 
 import {
   createValueStore,
-  FocusScope,
+  ModalDialog,
+  ModalDialogTitle,
   PropertyField,
   scoped,
   scopeOf,
@@ -109,81 +110,64 @@ function GlobalLightForm() {
     resolve: () => close(),
   });
 
+  // The shell's modal dialog (ADR 234, ADR 1206): focus moves in as it
+  // opens, Tab stays inside, focus returns to the opener; a press outside
+  // closes it, as the backdrop did.
   return (
-    <div
-      data-global-light-backdrop=""
-      onMouseDown={(e) => {
-        if (e.target === e.currentTarget) close();
-      }}
+    <ModalDialog
+      onClose={close}
+      dismissOnOutside
+      data-global-light-dialog=""
+      data-panel-host=""
       style={{
-        position: "fixed",
-        inset: 0,
-        zIndex: 1000,
-        display: "grid",
-        placeItems: "center",
-        background: "rgba(0,0,0,0.5)",
+        width: "min(320px, 92vw)",
+        padding: 16,
+        borderRadius: radius.lg,
+        border: `1px solid ${color.border}`,
+        background: color.elevated,
+        color: color.fg,
+        boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
       }}
     >
+      <ModalDialogTitle
+        id="global-light-title"
+        style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
+      >
+        {strings.t(M.title)}
+      </ModalDialogTitle>
+      <div className="flex flex-col gap-1.5">
+        <PropertyField
+          path="documentGlobalLightAngle"
+          label={strings.t(M.angle)}
+          targets={DOC_TARGETS}
+          schemaKind="doc"
+          chrome={{ suffix: "°" }}
+        />
+        <PropertyField
+          path="documentGlobalLightAltitude"
+          label={strings.t(M.altitude)}
+          targets={DOC_TARGETS}
+          schemaKind="doc"
+          chrome={{ suffix: "°" }}
+        />
+      </div>
       <div
-        role="dialog"
-        aria-modal="true"
-        aria-labelledby="global-light-title"
-        data-global-light-dialog=""
-        data-panel-host=""
         style={{
-          width: "min(320px, 92vw)",
-          padding: 16,
-          borderRadius: radius.lg,
-          border: `1px solid ${color.border}`,
-          background: color.elevated,
-          color: color.fg,
-          boxShadow: "0 16px 48px rgba(0,0,0,0.5)",
+          display: "flex",
+          justifyContent: "flex-end",
+          marginTop: 14,
         }}
       >
-        {/* ADR 234 — focus moves in on open, Tab stays inside, and
-            focus returns to the opener on close. */}
-        <FocusScope trap autoFocus restoreFocus>
-          <h2
-            id="global-light-title"
-            style={{ margin: "0 0 12px", fontSize: 14, fontWeight: 600 }}
-          >
-            {strings.t(M.title)}
-          </h2>
-          <div className="flex flex-col gap-1.5">
-            <PropertyField
-              path="documentGlobalLightAngle"
-              label={strings.t(M.angle)}
-              targets={DOC_TARGETS}
-              schemaKind="doc"
-              chrome={{ suffix: "°" }}
-            />
-            <PropertyField
-              path="documentGlobalLightAltitude"
-              label={strings.t(M.altitude)}
-              targets={DOC_TARGETS}
-              schemaKind="doc"
-              chrome={{ suffix: "°" }}
-            />
-          </div>
-          <div
-            style={{
-              display: "flex",
-              justifyContent: "flex-end",
-              marginTop: 14,
-            }}
-          >
-            <button
-              type="button"
-              data-global-light-done=""
-              onClick={close}
-              style={buttonStyle}
-            >
-              {strings.t(M.done)}
-            </button>
-          </div>
-        </FocusScope>
+        <button
+          type="button"
+          data-global-light-done=""
+          onClick={close}
+          style={buttonStyle}
+        >
+          {strings.t(M.done)}
+        </button>
       </div>
-    </div>
+    </ModalDialog>
   );
 }
 

@@ -67,6 +67,7 @@ import type {
   Mutation,
   Value,
 } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import { cornerPresetOps, type CornerStyleToken } from "@paged-media/helpers";
 import {
   useCanvasClient,
@@ -323,16 +324,7 @@ class LiveShapeModel {
   }
 
   attach(): () => void {
-    const off = this.client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded"
-      ) {
-        void this.refresh();
-      }
-    });
+    const off = onDocumentChange(this.client, () => void this.refresh());
     return off;
   }
 

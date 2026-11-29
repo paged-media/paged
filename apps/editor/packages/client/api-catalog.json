@@ -5,7 +5,7 @@
   "counts": {
     "clientMembers": 121,
     "wireKinds": 76,
-    "exports": 100
+    "exports": 103
   },
   "wireKinds": [
     "amendMutation",
@@ -156,7 +156,7 @@
           "name": "CanvasClient.subscribe",
           "kind": "method",
           "signature": "subscribe(listener: (msg: WorkerToMain)",
-          "summary": "Subscribe to unsolicited worker → main notifications."
+          "summary": "Subscribe to every worker → main message, replies included."
         },
         {
           "name": "CanvasClient.loadDocument",
@@ -828,6 +828,24 @@
           "name": "changesTheDocument",
           "kind": "value",
           "signature": "changesTheDocument",
+          "summary": null
+        },
+        {
+          "name": "documentChangeOf",
+          "kind": "value",
+          "signature": "documentChangeOf",
+          "summary": null
+        },
+        {
+          "name": "onDocumentChange",
+          "kind": "value",
+          "signature": "onDocumentChange",
+          "summary": null
+        },
+        {
+          "name": "DocumentChange",
+          "kind": "type",
+          "signature": "DocumentChange",
           "summary": null
         },
         {

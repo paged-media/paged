@@ -50,7 +50,12 @@
 import { useMemo, useState } from "react";
 
 import type { Binding, CompositionNode } from "@paged-media/catalog";
-import type { CollectionName, ElementId, Value } from "@paged-media/client";
+import type {
+  CollectionName,
+  ElementId,
+  PropertyPath,
+  Value,
+} from "@paged-media/client";
 
 import { useCanvasClient } from "../state/canvas-client-context";
 import { useContentSelection } from "../state/content-selection-context";
@@ -318,7 +323,7 @@ function SchemaListRow({
       } as ElementId;
       void mutateReported(client, {
         op: "setElementProperty",
-        args: { elementId: id, path: action.path as never, value },
+        args: { elementId: id, path: action.path as PropertyPath, value },
       });
       return;
     }
@@ -327,7 +332,7 @@ function SchemaListRow({
     for (const id of elementSelection) {
       void mutateReported(client, {
         op: "setElementProperty",
-        args: { elementId: id, path: action.path as never, value },
+        args: { elementId: id, path: action.path as PropertyPath, value },
       });
     }
   };

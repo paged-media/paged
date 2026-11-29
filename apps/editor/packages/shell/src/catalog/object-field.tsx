@@ -269,7 +269,7 @@ export function useBindToData(
         await client.mutate({
           op: "setPluginMetadata",
           args: { elementId: element, key: OID_LABEL_KEY, value: envelope },
-        } as never);
+        });
       },
       mintOid,
     });

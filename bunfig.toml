@@ -207,6 +207,9 @@ nursery = "off"
 #       and the worker imports its entry point.
 #   (c) everything but the shell: no deep imports of shell internals.
 #   (d) the gesture-spine deep paths: only packages/tools and packages/client.
+#   (e) packages/ui: never @paged-media/shell. The input primitives sit
+#       below the shell, which composes them; an import of the shell from
+#       here is the package cycle the two had.
 
 # (c) + (d): the whole editor except the shell itself.
 [[lint.overrides]]
@@ -232,6 +235,19 @@ files = [
   "error",
   { patterns = [
     { group = ["@paged-media/shell/components/*", "@paged-media/shell/src/*"], message = "Do not deep-import shell internals (components/ui/*, src/*). Import the public symbol from the @paged-media/shell barrel; the internals are not a stable API." },
+  ] },
+]
+
+# (e): packages/ui never imports the shell (the (c) and (d) patterns are
+# repeated: an override's list replaces the one above it).
+[[lint.overrides]]
+files = ["apps/editor/packages/ui/**/*.{ts,tsx}"]
+[lint.overrides.rules]
+"no-restricted-imports" = [
+  "error",
+  { patterns = [
+    { group = ["@paged-media/shell", "@paged-media/shell/*"], message = "@paged-media/ui is the input primitives the shell composes: it must not import the shell (a package cycle). Move what both need down into packages/ui, or take it through a context the shell provides (gestures/gesture-escape.tsx)." },
+    { group = ["@paged-media/client/sab/gesture"], message = "The gesture-spine deep paths are reserved for packages/tools + packages/client. Everyone else uses the GestureSpine re-export from the @paged-media/shell barrel." },
   ] },
 ]
 

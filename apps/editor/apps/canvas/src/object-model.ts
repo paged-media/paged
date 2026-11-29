@@ -235,7 +235,7 @@ function createEditorObjects(): EditorObjects {
           .client.send({
             kind: "requestElementProperties",
             payload: { id },
-          } as never)
+          })
           .catch(() => null)) as {
           kind: string;
           payload?: {
@@ -294,7 +294,7 @@ function createEditorObjects(): EditorObjects {
         };
       },
       async elementIdOf(a) {
-        if (isTable(a)) return tableElementId(a) as never;
+        if (isTable(a)) return tableElementId(a);
         return core.elementIdOf(a);
       },
     };
@@ -317,7 +317,7 @@ function createEditorObjects(): EditorObjects {
     if (id.kind === "tableCell" || id.kind === "table") {
       noteTableStory(id.id.table_id, id.id.story_id);
     }
-    return fromElementId(id as never);
+    return fromElementId(id);
   }
 
   // The structural assertion: the SDK registry IS the shell's mirror. A
@@ -354,5 +354,5 @@ function createEditorObjects(): EditorObjects {
 /** `layer:<id>` with the id escaped as the grammar requires (a self id
  *  like `Layer/u0` carries a slash). */
 export function layerAddress(id: string): string {
-  return formatAddress({ kind: "layer", id } as never);
+  return formatAddress({ kind: "layer", id });
 }

@@ -25,6 +25,7 @@
 import { useEffect, useState } from "react";
 
 import type { ElementId } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import {
   useCanvasClient,
   useRegistries,
@@ -103,14 +104,7 @@ export function useShapeFacts(id: ElementId | null): ShapeFacts | null {
         });
     };
     read();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      )
-        read();
-    });
+    const off = onDocumentChange(client, read);
     return () => {
       alive = false;
       off();

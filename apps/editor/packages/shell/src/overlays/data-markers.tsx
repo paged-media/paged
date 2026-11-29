@@ -39,6 +39,7 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
 
 import type { ElementGeometryItem, ElementId } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 import type { DataPlacement, DataService } from "@paged-media/plugin-api";
 
 import type { OverlayContribution, OverlayProps } from "../registries/overlay";
@@ -203,15 +204,7 @@ function DataMarkersRender(props: OverlayProps) {
       });
     };
     refresh();
-    const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded"
-      )
-        refresh();
-    });
+    const off = onDocumentChange(client, refresh);
     return () => {
       off();
       live = false;

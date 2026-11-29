@@ -27,6 +27,9 @@
 export {
   CanvasClient,
   changesTheDocument,
+  documentChangeOf,
+  onDocumentChange,
+  type DocumentChange,
   GestureInProgressError,
   gestureInProgressOf,
   TYPING_HOLD_MAX_MS,

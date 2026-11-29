@@ -47,6 +47,7 @@ import {
 } from "@paged-media/vector-tools";
 import { gradientSpecWithStop } from "@paged-media/helpers";
 import type { ElementId } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 import type {
   CanvasPointerEvent,
   PagedEditor,
@@ -58,13 +59,6 @@ import { pxToPt } from "./shared";
 /** Screen px: a stop marker's half-size, and how near a press must be. */
 const STOP_MARKER_PX = 4;
 const STOP_HIT_PX = 7;
-
-const REFRESH_ON = new Set([
-  "mutationApplied",
-  "undoApplied",
-  "redoApplied",
-  "documentLoaded",
-]);
 
 interface AxisState {
   pageId: string;
@@ -233,7 +227,7 @@ export function createGradientAnnotation(): GradientAnnotation {
       unsubscribe?.();
       unsubscribe = p.client.subscribe((msg) => {
         if (!on) return;
-        if (msg.kind === "elementSelectionApplied" || REFRESH_ON.has(msg.kind))
+        if (msg.kind === "elementSelectionApplied" || changesTheDocument(msg))
           void render();
       });
     },
@@ -303,7 +297,7 @@ export function createGradientAnnotation(): GradientAnnotation {
         .mutate({
           op: "editGradient",
           args: { gradientId: at.detail!.selfId, spec },
-        } as never)
+        })
         .catch(() => undefined)
         .finally(() => void render());
     },

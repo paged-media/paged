@@ -60,6 +60,7 @@ import type {
   PageId,
   StorySummary,
 } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 
 import { useCamera } from "../../state/camera-context";
 import { useCanvasClient } from "../../state/canvas-client-context";
@@ -594,13 +595,9 @@ export function ThreadingController() {
     void refreshOverset();
     void refreshChain();
     const off = client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied" ||
-        msg.kind === "documentLoaded" ||
-        msg.kind === "stats"
-      ) {
+      // `stats` is the reply to a content-selection change (`setSelection`):
+      // the chain shown is the selection's.
+      if (changesTheDocument(msg) || msg.kind === "stats") {
         void refreshOverset();
         void refreshChain();
       }

@@ -143,7 +143,7 @@ export function MenuBar() {
     }
     const tool = item.command.match(/^paged\.tool\.activate\.(.+)$/)?.[1];
     if (tool) {
-      const icon = tools.get(tool as never)?.icon;
+      const icon = tools.get(tool)?.icon;
       if (icon && hasIcon(icon)) return icon;
     }
     return null;
@@ -929,6 +929,8 @@ function renderLeaf(
     try {
       on = item.checked(ctx.state);
     } catch {
+      // A toggle whose state cannot be read shows unchecked; the item still
+      // runs its command.
       on = false;
     }
     return (

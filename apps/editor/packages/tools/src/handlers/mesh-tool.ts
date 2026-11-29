@@ -45,6 +45,7 @@
 // selection change.
 
 import type { ElementId } from "@paged-media/client";
+import { changesTheDocument } from "@paged-media/client";
 import type {
   CanvasPointerEvent,
   GestureHandler,
@@ -116,13 +117,6 @@ type Drag =
       slot: HandleSlot;
       start: Vec2;
     };
-
-const REFRESH_ON = new Set([
-  "mutationApplied",
-  "undoApplied",
-  "redoApplied",
-  "documentLoaded",
-]);
 
 function meshOf(target: MeshTarget | null): Mesh | null {
   return target?.fill?.kind === "mesh" ? target.fill : null;
@@ -397,7 +391,7 @@ export function createMeshHandler(): GestureHandler {
       unsubscribe = p.client.subscribe((msg) => {
         if (msg.kind === "elementSelectionApplied") {
           void refresh(msg.payload.ids);
-        } else if (REFRESH_ON.has(msg.kind)) {
+        } else if (changesTheDocument(msg)) {
           void refresh();
         }
       });

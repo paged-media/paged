@@ -25,6 +25,7 @@
 import { useEffect, useState } from "react";
 
 import type { ElementId } from "@paged-media/client";
+import { onDocumentChange } from "@paged-media/client";
 
 import { useOptionalCanvasClient } from "./canvas-client-context";
 
@@ -54,14 +55,7 @@ export function useLockedKeys(ids: readonly ElementId[]): ReadonlySet<string> {
   const asked = ids.map(keyOf).join("|");
   useEffect(() => {
     if (!client) return;
-    return client.subscribe((msg) => {
-      if (
-        msg.kind === "mutationApplied" ||
-        msg.kind === "undoApplied" ||
-        msg.kind === "redoApplied"
-      )
-        setRevision((n) => n + 1);
-    });
+    return onDocumentChange(client, () => setRevision((n) => n + 1));
   }, [client]);
   useEffect(() => {
     // The ids again, from their keys: the effect depends on the keys only
