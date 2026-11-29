@@ -42,6 +42,20 @@ is either under the `paged/` prefix or the top-level `manifest.json`.
   pinned revision. `paged_store::package::wrap_document` is a second writer, for documents
   with no IDML source: the model part plus a one-page IDML skeleton.
 
+## Amendment — 2026-11-29: one writer, in the store
+
+"Which half lives where" above no longer holds. The container has one writer,
+`paged_store::package` (`write_container_parts`, `wrap_document`, `wrap_document_with_parts`):
+it owns the names (`PAGED_PREFIX`, `MANIFEST_NAME`, the native part's path), the manifest merge
+and its parts index, the IDML-parts hash, and the rule that pictures and media are stored while
+every other part is deflated. `idml_export::write_paged` now writes only the IDML half (the
+carried-through source entries) and hands the rest to the store; it re-exports the old names, so
+callers did not change. Two differences in the bytes written followed, both deliberate: a
+document saved without an IDML source now carries `manifest.json` like every other save, and
+new picture and media parts are stored rather than deflated. A third writer fails CI: the
+single-owner rule `paged-container-writer` (`tooling/single-owner.json`). Evidence:
+`crates/paged-store/tests/it/container.rs`, `crates/idml-export/tests/it/paged_container.rs`.
+
 ## Evidence
 
 - `crates/paged-canvas/src/channel.rs:331-339` — protocol 51: the four messages, "valid IDML + the paged/ parts + manifest.json"
