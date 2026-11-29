@@ -927,14 +927,12 @@ function PluginBundles() {
  * specifics (page rect math, IDML mutation API). Renders nothing —
  * mounted inside PagedShell as a side-effect-only child.
  */
-/** File-command failures the user must see.
- *
- *  Save and export both end in a browser download, so "nothing happened"
- *  is indistinguishable from "it went to your Downloads folder" — and
- *  there is no autosave behind either. A console.error is invisible to
- *  the person who just lost the save. Routes to the same Problems
- *  channel the insert refusals use, and keeps the console line for a
- *  developer reading a trace. */
+/** File-command failures the user must see. Save and export both end in
+ *  a browser download, so "nothing happened" looks like "it went to your
+ *  Downloads folder", and there is no autosave behind either: a
+ *  console.error alone is invisible to the person who just lost the save.
+ *  Routes to the Problems channel the insert refusals use, and keeps the
+ *  console line for a developer reading a trace. */
 const FILE_DIAGNOSTIC_SOURCE = "paged.file";
 
 const M = defineMessages("app.main", {

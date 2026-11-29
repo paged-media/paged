@@ -46,7 +46,7 @@
  *           node scripts/client-api-catalog.mjs --check   # gate
  */
 
-import { readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { resolve } from "node:path";
 import process from "node:process";
@@ -304,8 +304,10 @@ function exportOrigins(indexSrc) {
 /**
  * The wire kinds this client NAMES — its column of the parity matrix.
  *
- * Scraped from `this.send({ kind: "…" })` call sites (and `this.post`,
- * the primitive under `send` the font registry posts through)
+ * Scraped from `send({ kind: "…" })` call sites on the client (and `post`,
+ * the primitive under `send` the font registry posts through), in the
+ * class and in the modules of `src/client-impl/` that hold its methods'
+ * bodies (`this.send`, `client.send`, `core.post`),
  * specifically, NOT from every `kind:` in the file: the worker shell
  * takes its own envelope (`{ kind: "channel" }`, `{ kind: "gestureSab" }`) on the
  * same postMessage port, and counting those would inflate this column
@@ -316,7 +318,7 @@ function exportOrigins(indexSrc) {
 function wireKinds(src) {
   const kinds = new Set();
   for (const m of src.matchAll(
-    /this\.(?:send|post)\(\s*\{\s*kind:\s*"([a-z][A-Za-z0-9]*)"/g,
+    /\b(?:this|client|core)\.(?:send|post)\(\s*\{\s*kind:\s*"([a-z][A-Za-z0-9]*)"/g,
   )) {
     kinds.add(m[1]);
   }
@@ -348,7 +350,14 @@ const protocolSrc = read("src/protocol.ts");
 
 const members = clientMembers(clientSrc);
 const undocumented = members.filter((m) => !m.summary).map((m) => m.name);
-const kinds = wireKinds(clientSrc);
+// The class's method bodies live in `src/client-impl/`: the wire kinds are
+// read from the class and from those modules together.
+const implSrc = readdirSync(resolve(PKG_DIR, "src/client-impl"))
+  .filter((name) => name.endsWith(".ts"))
+  .sort()
+  .map((name) => read(`src/client-impl/${name}`))
+  .join("\n");
+const kinds = wireKinds(`${clientSrc}\n${implSrc}`);
 const origins = exportOrigins(indexSrc);
 const barrelExports = exportedNames(indexSrc);
 
