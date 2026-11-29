@@ -1554,6 +1554,7 @@ mod paragraph;
 pub(crate) use helpers::CORNER_OPTION_NAMES;
 pub use paragraph::caret_paragraphs;
 pub(crate) use paragraph::COMPOSER_EXPECTED;
+mod field_runs;
 mod path_topology;
 mod place_image;
 mod planar_ops;
