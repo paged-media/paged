@@ -46,6 +46,7 @@ import {
   samplesEnabled,
   type Sample,
 } from "../samples/catalog";
+import { SampleCover } from "../samples/SampleCover";
 import { SampleCredit, SampleNotice } from "../samples/SampleNotice";
 import { useOptionalEditorInstance } from "../app/instance";
 
@@ -249,10 +250,8 @@ export function EmptyCanvas() {
                     }
                   >
                     {s.thumbnail && (
-                      <img
+                      <SampleCover
                         src={resolve(s.thumbnail)}
-                        alt=""
-                        crossOrigin="anonymous"
                         style={thumbStyle}
                       />
                     )}

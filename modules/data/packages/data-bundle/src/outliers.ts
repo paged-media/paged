@@ -20,11 +20,20 @@
 // most likely to break a layout, so the user previews those instead of
 // paging through hundreds. It ranks what the bound fields' values (as the
 // engine formats them, `evaluate_at`) say: the longest value of each text
-// field against its usual length, a value that is missing, a picture whose
-// proportions differ from the others', and — once the user asks to render
+// field against its usual length, a value that is missing, a picture that
+// cannot be had (a missing link), a picture whose proportions differ from
+// the others', and — once the user asks to render
 // them — the records whose preview oversets. Pure: values in, findings out.
 
 export type OutlierKind = "long" | "missing" | "ratio" | "overflow";
+
+/** Why the picture a value names cannot be had, so it is a missing link:
+ *  its origin has no consent, the editor's network wall does not admit it,
+ *  or it did not give the picture. */
+export interface MissingPicture {
+  by: "consent" | "wall" | "unreachable";
+  origin: string;
+}
 
 /** One bound field's values over the records (index = record). */
 export interface FieldValues {
@@ -35,6 +44,8 @@ export interface FieldValues {
   values: ReadonlyArray<string | null>;
   /** An image field's width ÷ height per record, where it was read. */
   ratios?: ReadonlyArray<number | null>;
+  /** An image field's pictures that cannot be had, per record. */
+  missing?: ReadonlyArray<MissingPicture | null>;
 }
 
 export interface Outlier {
@@ -48,6 +59,8 @@ export interface Outlier {
   usual: number;
   /** How far out it is (1 = usual); the list's order. */
   score: number;
+  /** A missing picture's cause. */
+  cause?: MissingPicture;
 }
 
 function median(xs: readonly number[]): number {
@@ -63,10 +76,11 @@ const blank = (v: string | null) => v === null || v.trim() === "";
 const LONG_PER_FIELD = 3;
 
 /**
- * The outliers of `fields`, worst first: every missing value; per text
- * field, its longest values when they are at least 1.5 times the median
- * length and 8 characters longer; per image field, a ratio more than 35 %
- * off the median ratio. Records `rendered` names as overset come first.
+ * The outliers of `fields`, worst first: every missing value, and every
+ * picture that cannot be had; per text field, its longest values when they
+ * are at least 1.5 times the median length and 8 characters longer; per
+ * image field, a ratio more than 35 % off the median ratio. Records
+ * `rendered` names as overset come first.
  */
 export function findOutliers(
   fields: readonly FieldValues[],
@@ -109,6 +123,20 @@ export function findOutliers(
           score: usual > 0 ? n / usual : n,
         });
     }
+    if (f.kind === "image")
+      f.missing?.forEach((cause, record) => {
+        if (!cause || blank(f.values[record] ?? null)) return;
+        out.push({
+          record,
+          kind: "missing",
+          bindingId: f.bindingId,
+          field: f.label,
+          measure: 0,
+          usual: 0,
+          score: 3,
+          cause,
+        });
+      });
     if (f.kind === "image" && f.ratios) {
       const present = f.ratios.filter(
         (r): r is number => r !== null && r > 0 && Number.isFinite(r),

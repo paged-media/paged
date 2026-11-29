@@ -25,11 +25,26 @@
 // clicked; a click on a playing medium pauses it and another resumes it.
 // Trim, loop, volume and fades are the medium's. Leaving the slide stops
 // every medium.
+//
+// The element plays local bytes only (the editor's resource policy admits
+// same-origin, `blob:` and `data:` media): a medium the document carries is
+// its bytes, and a linked one on another origin is read through the
+// editor's network wall into a `blob:` URL (`readThroughWall`). One the
+// wall refuses, or that does not answer, is missing, as a part the document
+// lacks is. The whole file is read before it plays: a `blob:` URL has no
+// range requests to stream from, and Media Source Extensions would play
+// only fragmented files of codecs named up front.
 
+import { readThroughWall, type WallReadOptions } from "@paged-media/helpers";
 import type { MediaItem, MediaRead } from "@paged-media/plugin-api";
 
 import type { MediaReader, ShowMedia } from "../media.js";
 import type { ShowSlide } from "./show-model.js";
+
+/** Why a medium does not play (`data-media-missing`): the document lacks
+ *  its part or names no URL, the editor's network wall refuses its origin,
+ *  or it did not answer. */
+export type MissingMedium = "absent" | "refused" | "unreachable";
 
 /** The page area the slide is drawn in, CSS px of the container. */
 export interface StageBox {
@@ -42,7 +57,8 @@ export interface StageBox {
 interface Playing {
   m: ShowMedia;
   el: HTMLMediaElement;
-  url: string | null;
+  /** Frees the `blob:` URL the element plays. */
+  release: (() => void) | null;
   started: boolean;
   /** Played to its end (and not looping). */
   done: boolean;
@@ -73,12 +89,16 @@ export class MediaPlayer {
   private seq = 0;
   private readonly timers = new Set<number>();
   private readonly layer: HTMLElement;
+  /** Cancels the linked media still being read for the slide up. */
+  private reading: AbortController | null = null;
 
   constructor(
     container: HTMLElement,
     private readonly win: Window,
     private readonly read: MediaReader,
     private readonly box: () => StageBox,
+    /** How a linked medium is fetched (tests inject one). */
+    private readonly fetchVia?: WallReadOptions["fetch"],
   ) {
     const doc = container.ownerDocument;
     this.layer = doc.createElement("div");
@@ -105,6 +125,8 @@ export class MediaPlayer {
     const seq = ++this.seq;
     const list = slide?.media ?? [];
     if (list.length === 0) return;
+    const reading = new AbortController();
+    this.reading = reading;
     const doc = this.layer.ownerDocument;
     for (const m of list) {
       const el = doc.createElement(
@@ -124,14 +146,22 @@ export class MediaPlayer {
         pointerEvents: "none",
       });
       this.layer.appendChild(el);
-      const p: Playing = { m, el, url: null, started: false, done: false };
+      const p: Playing = { m, el, release: null, started: false, done: false };
       this.playing.push(p);
       el.addEventListener("timeupdate", () => this.tick(p));
       el.addEventListener("ended", () => this.finish(p));
-      void this.read(m.element).then((r) => {
-        if (seq !== this.seq) return;
-        this.load(p, r);
-      });
+      void this.read(m.element)
+        .then((r) =>
+          seq === this.seq ? this.source(p, r, reading.signal) : null,
+        )
+        .then((got) => {
+          if (!got) return;
+          if (seq !== this.seq) {
+            if ("release" in got) got.release();
+            return;
+          }
+          this.load(p, got);
+        });
     }
     this.layout();
   }
@@ -193,6 +223,8 @@ export class MediaPlayer {
   /** Stop and drop every medium (the slide is left). */
   stopAll(): void {
     this.seq++;
+    this.reading?.abort();
+    this.reading = null;
     for (const t of this.timers) this.win.clearTimeout(t);
     this.timers.clear();
     for (const p of this.playing) {
@@ -203,7 +235,7 @@ export class MediaPlayer {
       }
       p.el.removeAttribute("src");
       p.el.remove();
-      if (p.url) this.realm().URL.revokeObjectURL(p.url);
+      p.release?.();
     }
     this.playing = [];
   }
@@ -219,21 +251,50 @@ export class MediaPlayer {
     this.layer.remove();
   }
 
-  private load(p: Playing, r: MediaRead | null): void {
-    let src: string | null = null;
+  /** The local URL a medium plays from: its bytes, or its linked URL read
+   *  through the network wall in this surface's window; or why it has none. */
+  private async source(
+    p: Playing,
+    r: MediaRead | null,
+    signal: AbortSignal,
+  ): Promise<
+    { url: string; release(): void } | { missing: MissingMedium } | null
+  > {
+    const realm = this.realm();
+    const type = p.m.media.mime ?? "";
     if (r?.bytes && r.bytes.length > 0) {
-      p.url = this.realm().URL.createObjectURL(
-        new (this.realm().Blob)([r.bytes as Uint8Array<ArrayBuffer>], {
-          type: p.m.media.mime ?? "",
-        }),
+      const url = realm.URL.createObjectURL(
+        new realm.Blob([r.bytes as Uint8Array<ArrayBuffer>], { type }),
       );
-      src = p.url;
-    } else if (r?.url) src = r.url;
-    if (!src) {
+      return { url, release: () => realm.URL.revokeObjectURL(url) };
+    }
+    if (!r?.url) return { missing: "absent" };
+    const got = await readThroughWall(r.url, {
+      realm,
+      type,
+      signal,
+      ...(this.fetchVia ? { fetch: this.fetchVia } : {}),
+    });
+    if (signal.aborted) {
+      if (got.kind === "fetched") got.release();
+      return null;
+    }
+    if (got.kind === "refused") return { missing: "refused" };
+    if (got.kind === "unreachable") return { missing: "unreachable" };
+    return got;
+  }
+
+  private load(
+    p: Playing,
+    got: { url: string; release(): void } | { missing: MissingMedium },
+  ): void {
+    if ("missing" in got) {
       p.el.setAttribute("data-media-state", "missing");
+      p.el.setAttribute("data-media-missing", got.missing);
       return;
     }
-    p.el.src = src;
+    p.release = got.release;
+    p.el.src = got.url;
     p.el.volume = volumeAt(p.m.media, 0, Number.POSITIVE_INFINITY);
     const start = num(p.m.media.trimStartMs) / 1000;
     const seek = () => {

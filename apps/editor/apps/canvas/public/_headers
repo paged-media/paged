@@ -73,7 +73,7 @@
   # dev and preview servers read the same switch (vite.config.ts).
   # It stays report-only until every directive is known to admit what the
   # editor loads; docs/design/resource-policy.md lists what is not yet.
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://modules.paged.media; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://modules.paged.media; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://modules.paged.media; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report
+  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://modules.paged.media; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://modules.paged.media; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report
 
 # Embedding plan E6 — embed.html is the editor a host drives through an
 # iframe. Which pages may frame it is a deploy-time list: the floor is the

@@ -23,7 +23,7 @@
 
 import { afterEach, describe, expect, it } from "bun:test";
 
-import type { MediaItem } from "@paged-media/plugin-api";
+import type { MediaItem, MediaRead } from "@paged-media/plugin-api";
 
 import type { ShowMedia } from "../../src/media";
 import { MediaPlayer } from "../../src/show/media-player";
@@ -65,7 +65,14 @@ const slide = (list: ShowMedia[]): ShowSlide => ({
   media: list,
 });
 
-function mount() {
+function mount(
+  answer: (id: string) => MediaRead | null = () => ({
+    media: {} as MediaItem,
+    bytes: new Uint8Array([1, 2, 3]),
+    url: null,
+  }),
+  fetchVia?: (url: string, init: RequestInit) => Promise<Response>,
+) {
   const el = document.createElement("div");
   document.body.appendChild(el);
   const reads: string[] = [];
@@ -74,20 +81,30 @@ function mount() {
     window as unknown as Window,
     async (id) => {
       reads.push(String(id.id));
-      return {
-        media: {} as MediaItem,
-        bytes: new Uint8Array([1, 2, 3]),
-        url: null,
-      };
+      return answer(String(id.id));
     },
     // The slide drawn at half size, 10 px in.
     () => ({ x: 10, y: 0, width: 480, height: 270 }),
+    fetchVia,
   );
   players.push(p);
   return { el, p, reads };
 }
 
+/** A linked medium's read: no bytes, its URL. */
+const linked = (url: string): MediaRead => ({
+  media: {} as MediaItem,
+  bytes: null,
+  url,
+});
+
 const tick = () => new Promise((r) => setTimeout(r, 0));
+
+/** Wait (a few ticks at most) until `ok`. */
+async function until(ok: () => boolean): Promise<void> {
+  for (let i = 0; i < 50 && !ok(); i++) await tick();
+  expect(ok()).toBe(true);
+}
 
 describe("the show's media (slide ADR 718)", () => {
   it("lays each medium over its frame, reads its bytes, starts the one of step 0", async () => {
@@ -128,6 +145,108 @@ describe("the show's media (slide ADR 718)", () => {
     expect(p.click(10, 10)).toBe(false);
     expect(p.click(200, 100)).toBe(true);
     expect(p.elements()[0]!.getAttribute("data-media-state")).toBe("playing");
+  });
+
+  it("a linked medium on another origin plays from bytes read through the wall", async () => {
+    const asked: string[] = [];
+    const { p } = mount(
+      () => linked("https://media.example/talk.mp4"),
+      async (url) => {
+        asked.push(url);
+        return new Response(new Uint8Array([0, 0, 0, 24]), {
+          headers: { "content-type": "application/octet-stream" },
+        });
+      },
+    );
+    p.show(slide([media("v1", { play: "auto" }, 0)]));
+    const [v] = p.elements();
+    await until(() => v!.getAttribute("data-media-state") === "playing");
+    expect(asked).toEqual(["https://media.example/talk.mp4"]);
+    // The element plays local bytes, never the remote URL.
+    expect(v!.getAttribute("src")!.startsWith("blob:")).toBe(true);
+  });
+
+  it("a linked medium the wall refuses is missing, as one that does not answer is", async () => {
+    const { p } = mount(
+      (id) =>
+        linked(
+          id === "v1"
+            ? "https://far.example/a.mp4"
+            : "https://media.example/b.mp4",
+        ),
+      async (url) => {
+        if (url.startsWith("https://far.example")) {
+          // The browser refuses the request and fires the violation.
+          const e = Object.assign(new Event("securitypolicyviolation"), {
+            effectiveDirective: "connect-src",
+            blockedURI: url,
+            disposition: "enforce",
+          });
+          queueMicrotask(() => globalThis.dispatchEvent(e));
+          throw new TypeError("Failed to fetch");
+        }
+        return new Response("", { status: 404 });
+      },
+    );
+    p.show(slide([media("v1", { play: "auto" }, 0), media("v2", {}, null)]));
+    const [v1, v2] = p.elements();
+    await until(() => v1!.getAttribute("data-media-state") === "missing");
+    await until(() => v2!.getAttribute("data-media-state") === "missing");
+    expect(v1!.getAttribute("data-media-missing")).toBe("refused");
+    expect(v2!.getAttribute("data-media-missing")).toBe("unreachable");
+    expect(v1!.getAttribute("src")).toBeNull();
+    // A click on a missing medium plays nothing.
+    p.click(200, 100);
+    expect(v1!.getAttribute("data-media-state")).toBe("missing");
+  });
+
+  it("a medium the document lacks is missing; a same-origin link plays as it is", async () => {
+    const page = (
+      window as unknown as { happyDOM: { setURL(u: string): void } }
+    ).happyDOM;
+    const was = location.href;
+    page.setURL("https://editor.test/");
+    try {
+      const asked: string[] = [];
+      const { p } = mount(
+        (id) =>
+          id === "v1"
+            ? { media: {} as MediaItem, bytes: null, url: null }
+            : linked("/media/local.mp4"),
+        async (url) => {
+          asked.push(url);
+          return new Response("");
+        },
+      );
+      p.show(slide([media("v1", {}, null), media("v2", {}, null)]));
+      const [v1, v2] = p.elements();
+      await until(() => v2!.getAttribute("data-media-state") === "ready");
+      expect(v1!.getAttribute("data-media-state")).toBe("missing");
+      expect(v1!.getAttribute("data-media-missing")).toBe("absent");
+      expect(v2!.getAttribute("src")).toBe("/media/local.mp4");
+      expect(asked).toEqual([]);
+    } finally {
+      page.setURL(was);
+    }
+  });
+
+  it("leaving the slide while a linked medium is read cancels the read", async () => {
+    let signal: AbortSignal | undefined;
+    const { p } = mount(
+      () => linked("https://media.example/long.mp4"),
+      (_url, init) =>
+        new Promise<Response>((_, reject) => {
+          signal = init.signal ?? undefined;
+          signal?.addEventListener("abort", () =>
+            reject(new DOMException("aborted", "AbortError")),
+          );
+        }),
+    );
+    p.show(slide([media("v1", { play: "auto" }, 0)]));
+    await until(() => signal !== undefined);
+    p.show(null);
+    expect(signal!.aborted).toBe(true);
+    expect(p.elements()).toHaveLength(0);
   });
 
   it("a sound has no box on the slide, and leaving the slide stops every medium", async () => {

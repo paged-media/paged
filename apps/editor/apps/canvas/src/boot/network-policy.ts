@@ -141,9 +141,11 @@ export const CSP_REPORT_PATH = "/api/csp-report";
  *   style-src    'unsafe-inline': the entry page's <style>, style attributes,
  *                and the sandboxed web preview (a srcdoc frame inherits this
  *                policy and carries its own stricter one)
- *   img-src      same-origin, blob: and data: (document bytes), and the
- *                module host (a sample's cover picture)
- *   font-src, media-src  same-origin, blob: and data:
+ *   img-src, media-src  same-origin, blob: and data: (document bytes). A
+ *                picture or medium on another origin (a bound picture, a
+ *                linked medium, a sample's cover) is read through the wall
+ *                into a blob: URL (@paged-media/helpers `readThroughWall`)
+ *   font-src     same-origin, blob: and data:
  *   connect-src  the wall, restated so default-src does not narrow it:
  *                `connect` is the build's `connectSrc(origins)`
  *   frame-src    embed.html in the embedding demo
@@ -162,7 +164,7 @@ export function resourcePolicy(
     `script-src 'self'${inline} 'wasm-unsafe-eval' 'unsafe-eval' blob: ${MODULE_HOST_ORIGIN}`,
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: ${MODULE_HOST_ORIGIN}`,
+    "img-src 'self' blob: data:",
     "font-src 'self' blob: data:",
     "media-src 'self' blob: data:",
     connect,

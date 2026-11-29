@@ -23,11 +23,12 @@
 
 import { useEffect, useRef, useState, type CSSProperties } from "react";
 
+import { readThroughWall, type WallReadOptions } from "@paged-media/helpers";
 import type { NumericFieldProps } from "@paged-media/plugin-api";
 import { useStrings } from "@paged-media/strings";
 
 import { WORKFLOW } from "../messages";
-import { ratioText, type Outlier } from "../outliers";
+import { ratioText, type MissingPicture, type Outlier } from "../outliers";
 import {
   WORKFLOW_STEPS,
   type WorkflowStepId,
@@ -41,6 +42,11 @@ const STEP_LABEL = {
   preview: WORKFLOW.preview,
   validate: WORKFLOW.validate,
   publish: WORKFLOW.publish,
+} as const;
+const MISSING_PICTURE = {
+  consent: WORKFLOW.outlierNoConsent,
+  wall: WORKFLOW.outlierWall,
+  unreachable: WORKFLOW.outlierUnreachable,
 } as const;
 const STEP_HINT = {
   connect: WORKFLOW.connectHint,
@@ -218,6 +224,11 @@ export function OutlierFinder({
   const describe = (o: Outlier): string => {
     switch (o.kind) {
       case "missing":
+        if (o.cause)
+          return t(MISSING_PICTURE[o.cause.by], {
+            field: o.field,
+            origin: o.cause.origin,
+          });
         return t(WORKFLOW.outlierMissing, { field: o.field });
       case "long":
         return t(WORKFLOW.outlierLong, {
@@ -385,15 +396,54 @@ const badge: CSSProperties = {
   fontVariantNumeric: "tabular-nums",
 };
 
-/** A picture's width ÷ height, read by the browser from a URL it can load
- *  (http, https, data, blob); null for a path it cannot resolve or a
- *  picture that does not load within a few seconds. */
-export function measureImageRatio(src: string): Promise<number | null> {
+/** What reading a bound picture found: its width ÷ height (null for a path
+ *  it cannot resolve or a picture that does not decode within a few
+ *  seconds), or why the picture cannot be had. */
+export interface PictureRatio {
+  ratio: number | null;
+  missing?: MissingPicture;
+}
+
+/** The most bytes a picture is read with to measure it. */
+const PICTURE_MAX_BYTES = 64 * 1024 * 1024;
+const PICTURE_MS = 4000;
+
+/** A picture's width ÷ height, from a URL (http, https, data, blob). The
+ *  picture is decoded from local bytes: another origin's is read through
+ *  the editor's network wall (`readThroughWall`), and only for an origin
+ *  `admits` (the user's consent, as the asset pipeline asks it); one that
+ *  is refused or does not answer is a missing picture. */
+export async function measureImageRatio(
+  src: string,
+  options: Pick<WallReadOptions, "admits" | "fetch"> = {},
+): Promise<PictureRatio> {
   if (
     !/^(https?:|data:image\/|blob:)/i.test(src.trim()) ||
     typeof Image === "undefined"
   )
-    return Promise.resolve(null);
+    return { ratio: null };
+  const read = await readThroughWall(src, {
+    ...options,
+    maxBytes: PICTURE_MAX_BYTES,
+    timeoutMs: PICTURE_MS,
+  });
+  if (read.kind === "refused")
+    return {
+      ratio: null,
+      missing: {
+        by: read.by === "caller" ? "consent" : "wall",
+        origin: read.origin,
+      },
+    };
+  if (read.kind === "unreachable")
+    return { ratio: null, missing: { by: "unreachable", origin: read.origin } };
+  const ratio = await decodedRatio(read.url);
+  read.release();
+  return { ratio };
+}
+
+/** The width ÷ height of the picture at a local URL, or null. */
+function decodedRatio(src: string): Promise<number | null> {
   return new Promise((resolve) => {
     const img = new Image();
     const done = (r: number | null) => {
@@ -402,7 +452,7 @@ export function measureImageRatio(src: string): Promise<number | null> {
       img.onerror = null;
       resolve(r);
     };
-    const timer = setTimeout(() => done(null), 4000);
+    const timer = setTimeout(() => done(null), PICTURE_MS);
     img.onload = () =>
       done(
         img.naturalWidth > 0 && img.naturalHeight > 0
