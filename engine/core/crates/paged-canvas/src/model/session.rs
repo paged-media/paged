@@ -1,0 +1,156 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Session settings: snapping, view, policy and selectability.
+
+use super::*;
+
+impl CanvasModel {
+    /// v67 — the session's snapping preferences.
+    pub fn snap_settings(&self) -> crate::snap_point::SnapSettings {
+        self.snap_settings
+    }
+
+    /// v67 — replace the snapping preferences. Session state: not saved,
+    /// not undoable.
+    pub fn set_snap_settings(&mut self, settings: crate::snap_point::SnapSettings) {
+        self.snap_settings = settings;
+    }
+
+    /// v77 — how the screen draws the document (editor ADR 287).
+    pub fn view_settings(&self) -> crate::view::ViewSettings {
+        self.view_settings
+    }
+
+    /// v77 — replace the view settings. Session state: not saved, not
+    /// undoable. The view mode is drawn at raster time; hiding
+    /// nonprinting items and a proof's markers are options of the live
+    /// build (v81, engine ADR 1306), so a change to either rebuilds every
+    /// page, dropping the cross-build emit caches that were filled under
+    /// the other options. Returns whether it rebuilt.
+    pub fn set_view_settings(
+        &mut self,
+        settings: crate::view::ViewSettings,
+    ) -> Result<bool, crate::channel::LoadError> {
+        let rebuild = self.view_settings.build_differs(&settings);
+        self.view_settings = settings;
+        if rebuild {
+            self.commit_and_rebuild(Invalidation::Everything)?;
+        }
+        Ok(rebuild)
+    }
+
+    /// v75 — the session's role and overrides (engine ADR 1000).
+    pub fn session_policy(&self) -> &paged_template::SessionPolicy {
+        &self.session_policy
+    }
+
+    /// v75 — replace the session's role and overrides. Session state: not
+    /// saved, not undoable.
+    pub fn set_session_policy(&mut self, policy: paged_template::SessionPolicy) {
+        self.session_policy = policy;
+    }
+
+    /// Which page items this session may select: the hit test skips the
+    /// rest, so a filler's click passes through scenery to the field
+    /// beneath.
+    pub(crate) fn selectability(&self) -> Selectability {
+        use paged_template::Permission;
+        match self.session_policy.unbound() {
+            Some(set) if set.has(Permission::Select) => Selectability::All,
+            Some(_) => Selectability::None,
+            None => Selectability::ByItem(
+                Box::new(paged_template::PolicyIndex::build(&self.scene).0),
+                self.session_policy.clone(),
+            ),
+        }
+    }
+
+    /// Refuses the writes that never become an `Operation` when the
+    /// session may not make them: text insertion and deletion, and the
+    /// document settings (engine ADR 1000). Everything else is checked
+    /// where it applies (`apply_operation`).
+    pub(super) fn refuse_unpermitted(
+        &self,
+        mutation: &Mutation,
+    ) -> Result<(), crate::channel::WorkerError> {
+        use paged_mutate::apply::permit::{check_requirements, Requirement};
+        use paged_template::Permission as P;
+        let requirements = match mutation {
+            Mutation::InsertText { story_id, .. } | Mutation::DeleteRange { story_id, .. } => {
+                vec![Requirement::on_story(P::TextEdit, story_id)]
+            }
+            Mutation::SetDocumentDefaults { .. }
+            | Mutation::SetColorSettings { .. }
+            | Mutation::SetInkSetting { .. }
+            | Mutation::SetUseStandardLabForSpots { .. } => {
+                vec![Requirement::on_document(P::DocumentStyles)]
+            }
+            _ => return Ok(()),
+        };
+        check_requirements(&self.scene, &requirements, &self.session_policy)
+            .map_err(frame_mutation_error)?;
+        // Engine ADR 1017: a text field takes only the breaks its author
+        // allows, typed or filled.
+        if let Mutation::InsertText {
+            story_id,
+            text,
+            cell: None,
+            ..
+        } = mutation
+        {
+            paged_mutate::apply::permit::check_breaks(
+                &self.scene,
+                story_id,
+                text,
+                &self.session_policy,
+            )
+            .map_err(frame_mutation_error)?;
+        }
+        Ok(())
+    }
+
+    /// v67 — (re)build the snap index when the document has been rebuilt
+    /// since it was taken. `hold` keeps whatever index exists — a gesture's
+    /// preview rebuilds every tick, and the items it moves are excluded
+    /// from its own targets anyway.
+    pub(crate) fn ensure_snap_index(&mut self, hold: bool) {
+        let fresh = self
+            .snap_index
+            .as_ref()
+            .is_some_and(|i| hold || i.generation == self.build_generation);
+        if !fresh {
+            self.snap_index = Some(crate::snap_point::build_index(
+                &self.scene,
+                &self.built,
+                self.build_generation,
+            ));
+        }
+    }
+
+    /// v67 (RFI C-68) — `RequestSnapPoint`: snap one page-local point to
+    /// the points, alignment lines and outlines around it.
+    pub fn snap_point(
+        &mut self,
+        query: &crate::snap_point::SnapPointQuery,
+    ) -> crate::snap_point::SnapPointResult {
+        self.ensure_snap_index(self.active_gesture.is_some());
+        let index = self.snap_index.as_ref().expect("just ensured");
+        crate::snap_point::resolve(index, &self.snap_settings, query)
+    }
+}
