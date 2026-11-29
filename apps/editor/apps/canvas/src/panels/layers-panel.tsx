@@ -118,7 +118,7 @@ import {
 } from "@paged-media/shell";
 
 import type { ElementId, LayerSummary, Mutation } from "@paged-media/client";
-import type { ShellObjectOp } from "@paged-media/shell";
+import type { ShellObjectModelHost, ShellObjectOp } from "@paged-media/shell";
 
 import {
   defineMessages,
@@ -179,6 +179,9 @@ const M = defineMessages("app.layersPanel", {
   printableToggle: "Include or exclude this layer when printing",
   lockOrUnlock: "Lock or unlock layer",
   deleteLayer: "Delete layer",
+  deleteConfirm:
+    "Delete “{name}” and the {count, plural, one {# object} other {# objects}} on it? Undo brings them back.",
+  cancel: "Cancel",
   newLayer: "New layer",
   defaultName: "Layer",
   document: "Document",
@@ -316,6 +319,45 @@ const layersSchema = (strings: Strings): ShellPanelSchema => ({
  *  is exactly what lets one renderer draw both. */
 type LayerRow = LayerSummary;
 
+/** A delete that waits for the user: the layer and its objects. */
+interface PendingRemoval {
+  id: string;
+  name: string;
+  count: number;
+}
+
+/** The writes a panel command goes through (`run` below). */
+type RunWrite = (
+  mutation: Mutation,
+  what: string,
+  objectOps?: readonly ShellObjectOp[],
+) => Promise<void>;
+
+/** Delete layer `id`; the engine deletes the page items on it with it,
+ *  in one undo step. */
+function removeLayer(run: RunWrite, id: string): Promise<void> {
+  return run(
+    { op: "layerRemove", args: { layerId: id } } as Mutation,
+    "layerRemove",
+    [{ op: "delete", address: layerAddress(id) }],
+  );
+}
+
+/** How many page items are on layer `id`, on the pages and the masters,
+ *  as the engine's selector answers it. A group is not counted: its
+ *  members are. 0 when there is no object model or the query fails, so
+ *  the delete then goes ahead unasked (undo still brings it back). */
+function objectsOnLayer(
+  model: ShellObjectModelHost | null,
+  id: string,
+): Promise<number> {
+  if (!model) return Promise.resolve(0);
+  return model.objects.query(`${layerAddress(id)} > frame`).then(
+    (found) => found.filter((a) => !/(^|> )group:/.test(a)).length,
+    () => 0,
+  );
+}
+
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
 type PanelProps = any;
 
@@ -366,6 +408,17 @@ export function LayersPanel(_: PanelProps) {
   useLayoutEffect(() => {
     selectionRef.current = selectedElements;
   });
+
+  // The provider answering the rows, read by the delete command (built
+  // once, like the rest).
+  const providerRef = useRef<string | null>(null);
+  useLayoutEffect(() => {
+    providerRef.current = provider ?? null;
+  });
+  // A delete waiting for its answer: the layer holds objects.
+  const [pendingRemoval, setPendingRemoval] = useState<PendingRemoval | null>(
+    null,
+  );
 
   // eslint-disable-next-line no-restricted-syntax -- keeps an effect dependency stable (ADR 229)
   const rowById = useCallback(
@@ -567,13 +620,23 @@ export function LayersPanel(_: PanelProps) {
       {
         id: LAYERS_REMOVE_COMMAND,
         title: t(M.deleteLayer),
-        run: (payload?: unknown) => {
+        run: async (payload?: unknown) => {
           if (typeof payload !== "string") return;
-          return run(
-            { op: "layerRemove", args: { layerId: payload } } as Mutation,
-            "layerRemove",
-            [{ op: "delete", address: layerAddress(payload) }],
-          );
+          // The engine deletes a layer's objects with it, so a layer that
+          // holds any asks first, as InDesign does. A provider's rows are
+          // its own realm: it answers for what deleting one takes.
+          const count = providerRef.current
+            ? 0
+            : await objectsOnLayer(objectModel, payload);
+          if (count > 0) {
+            setPendingRemoval({
+              id: payload,
+              name: rowById(payload)?.name || payload,
+              count,
+            });
+            return;
+          }
+          return removeLayer(run, payload);
         },
       },
       {
@@ -650,6 +713,44 @@ export function LayersPanel(_: PanelProps) {
           bindings={layersBindings}
         />
       </CatalogRegistryProvider>
+      {/* The inline question the variants and checkpoint panels ask
+          before an edit that takes more than it names. */}
+      {pendingRemoval && (
+        <div
+          data-layer-remove-confirm={pendingRemoval.id}
+          role="group"
+          aria-label={strings.t(M.deleteLayer)}
+          className="flex flex-col gap-1.5 border-b border-input p-2"
+        >
+          <span>
+            {strings.t(M.deleteConfirm, {
+              name: pendingRemoval.name,
+              count: pendingRemoval.count,
+            })}
+          </span>
+          <div className="flex gap-1.5">
+            <button
+              type="button"
+              data-layer-remove-go=""
+              className="rounded px-2 py-0.5 hover:bg-muted/60"
+              onClick={() => {
+                setPendingRemoval(null);
+                void removeLayer(run, pendingRemoval.id);
+              }}
+            >
+              {strings.t(M.deleteLayer)}
+            </button>
+            <button
+              type="button"
+              data-layer-remove-cancel=""
+              className="rounded px-2 py-0.5 hover:bg-muted/60"
+              onClick={() => setPendingRemoval(null)}
+            >
+              {strings.t(M.cancel)}
+            </button>
+          </div>
+        </div>
+      )}
       {/* WP4.6 — the page items on each layer (sublayers, select by row,
           locate, target circles, drag reorder). Core's rows only: an edit
           context answering the layer list owns its own items. */}

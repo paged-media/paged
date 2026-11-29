@@ -25,9 +25,9 @@
 // pixel-proved: the exhibit disappears and returns.
 //
 // One engine behaviour is recorded rather than assumed: layerRemove
-// does NOT refuse while the layer still holds an item. The layer
-// record goes and the engine clears the survivor's itemLayer (it is on
-// no layer); this module re-homes it to Content.
+// deletes the items on the layer with it, as InDesign does. The exhibit
+// is moved to Content first, the way an item outlives its layer; a
+// second plate stays on the scratch layer and is proved gone with it.
 //
 // Geometry is page-space (x0, y0, x1, y1) per the driver helpers.
 
@@ -72,7 +72,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         style: STYLE.bodyFirst,
       },
       {
-        text: "The removal is worth reading twice. The engine does not refuse to remove an occupied layer: the layer record goes, and the item keeps a reference to a layer that no longer exists until someone re-homes it — which this page did, to Content, where the exhibit now lives. The overlapping pair beside it demonstrates the other half of stacking: Arrange, front and back, with no geometry change at all.",
+        text: "The removal is worth reading twice. Removing a layer removes what is on it, as InDesign does: a plate left on the scratch layer went with it. An item outlives its layer only by leaving it first, as the exhibit did, for Content, where it lives now. The overlapping pair beside it demonstrates the other half of stacking: Arrange, front and back, with no geometry change at all.",
         style: STYLE.body,
       },
     ],
@@ -147,19 +147,39 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   });
   await doc.mutate("layerMove", { layerId: scratch.selfId, newIndex: 0 });
 
-  // Remove WHILE OCCUPIED — the engine allows it; record that, then
-  // re-home the orphaned exhibit to Content.
+  // Remove WHILE OCCUPIED — the layer's items go with it. The exhibit
+  // leaves for Content first; a second plate, where the Arrange pair
+  // goes later, stays on the scratch layer and must go with it.
+  await doc.setProperty("rectangle", exhibit, "itemLayer", {
+    type: "text",
+    value: await doc.layerId(LAYER.content),
+  });
+  const casualty = await plate(
+    ctx,
+    p(17),
+    [left + 152, top + 244, left + 282, top + 316],
+    SWATCH.vermilionTint,
+    LAYER.content,
+  );
+  await doc.setProperty("rectangle", casualty, "itemLayer", {
+    type: "text",
+    value: scratch.selfId,
+  });
+  const rectanglesBefore = await doc.designer.count("rectangle");
   await doc.mutate("layerRemove", { layerId: scratch.selfId });
   all = await layersNamed();
   if (all.some((l) => l.name === SCRATCH_RENAMED)) {
     throw new Error("layerRemove left the scratch layer in the layers read");
   }
-  await doc.setProperty("rectangle", exhibit, "itemLayer", {
-    type: "text",
-    value: await doc.layerId(LAYER.content),
-  });
+  const rectanglesAfter = await doc.designer.count("rectangle");
+  if (rectanglesAfter !== rectanglesBefore - 1) {
+    throw new Error(
+      `layerRemove: the plate on the scratch layer should have gone with it ` +
+        `(${rectanglesBefore} rectangles before, ${rectanglesAfter} after)`,
+    );
+  }
   notes.push(
-    "layerRemove succeeds while the layer is occupied — the item's itemLayer is cleared (it is on no layer); re-homed to Content here",
+    "layerRemove deletes the items on the layer with it, as InDesign does; the exhibit moved to Content first and stays",
   );
 
   // ── Arrange: the overlapping pair ───────────────────────────────
@@ -193,7 +213,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     [left, top + 344, right, top + 372],
     [
       {
-        text: "Left: the exhibit that survived its layer. Right: the marigold plate was sent to back, then brought to front — reorderElement, both directions.",
+        text: "Left: the exhibit that outlived its layer. Right: the marigold plate was sent to back, then brought to front — reorderElement, both directions.",
         style: STYLE.caption,
       },
     ],
@@ -234,7 +254,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       "Specimen No. 11",
       "layerInsert / SetName / Move",
       "SetVisible / SetLocked / SetPrintable",
-      "layerRemove: allowed occupied",
+      "layerRemove: takes its items",
       "itemLayer · reorderElement",
     ]),
   );

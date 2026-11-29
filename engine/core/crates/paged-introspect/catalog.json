@@ -915,7 +915,7 @@
       "params": "(layerId)",
       "returns": "bool",
       "kind": "author",
-      "summary": "Remove a layer."
+      "summary": "Remove a layer and every page item on it, as InDesign does; one undo restores both."
     },
     {
       "name": "paged.layerMove",

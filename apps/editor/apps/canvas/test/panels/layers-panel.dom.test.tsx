@@ -27,6 +27,7 @@
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { fireEvent } from "@testing-library/react";
+import type { ElementId, Mutation, SceneTreeNode } from "@paged-media/client";
 import { covers } from "@paged-media/test-kit";
 
 import { LayersPanel } from "../../src/panels/layers-panel";
@@ -78,6 +79,26 @@ const LAYER_COMMANDS = [
   "paged.layers.remove",
   "paged.layers.add",
 ];
+
+/** Put a page item on a layer (setup, through the engine). */
+const putOn = (h: AnyH, el: ElementId, layerId: string) =>
+  h.mutate({
+    op: "setElementProperty",
+    args: { elementId: el, path: "itemLayer", value: text(layerId) },
+  } as Mutation);
+
+/** Every page-item address the scene tree carries. */
+async function sceneIds(h: AnyH): Promise<string[]> {
+  const out: string[] = [];
+  const walk = (nodes: readonly SceneTreeNode[]) => {
+    for (const n of nodes) {
+      if (n.id) out.push(addr(n.id));
+      if (n.children) walk(n.children);
+    }
+  };
+  walk(await h.client.sceneTree());
+  return out;
+}
 
 /** Drag one row onto another (the HTML5 drag events the list handles). */
 async function drag(h: AnyH, from: string, to: string) {
@@ -215,6 +236,54 @@ describe("Layers panel: every action, through its control", () => {
     ] as never);
     expect(await layers(h)).toEqual([]);
     expect(rows(h)).toEqual([]);
+  });
+
+  test("Delete a layer holding objects: the panel asks first, and Cancel keeps both", async () => {
+    covers("panel:paged.layers", "command:paged.layers.remove");
+    const h = await mount();
+    const id = h.scene.layer;
+    await putOn(h, h.scene.rect, id);
+    const from = h.mark();
+    await h.click(labelled(h, id, "Delete")!);
+    expect(h.mutations(from)).toEqual([]);
+    const ask = h.root.querySelector(`[data-layer-remove-confirm]`);
+    expect(ask?.getAttribute("data-layer-remove-confirm")).toBe(id);
+    expect(ask?.textContent).toContain(
+      "Delete “Artwork” and the 1 object on it?",
+    );
+    await h.click(ask!.querySelector("[data-layer-remove-cancel]")!);
+    expect(h.root.querySelector("[data-layer-remove-confirm]")).toBeNull();
+    expect(h.mutations(from)).toEqual([]);
+    expect((await layer(h, id))?.name).toBe("Artwork");
+    expect(await sceneIds(h)).toContain(addr(h.scene.rect));
+  });
+
+  test("Delete a layer holding objects, confirmed: the layer and its objects go, and one undo brings both back", async () => {
+    covers("panel:paged.layers", "command:paged.layers.remove");
+    const h = await mount();
+    const id = h.scene.layer;
+    await putOn(h, h.scene.rect, id);
+    await putOn(h, h.scene.oval, id);
+    await h.click(labelled(h, id, "Delete")!);
+    expect(
+      h.root.querySelector("[data-layer-remove-confirm]")?.textContent,
+    ).toContain("the 2 objects on it");
+    const from = h.mark();
+    await h.click(h.root.querySelector("[data-layer-remove-go]")!);
+    expect(h.mutations(from)).toEqual([
+      { op: "layerRemove", args: { layerId: id } },
+    ] as never);
+    expect(h.root.querySelector("[data-layer-remove-confirm]")).toBeNull();
+    expect(await layers(h)).toEqual([]);
+    const after = await sceneIds(h);
+    expect(after).not.toContain(addr(h.scene.rect));
+    expect(after).not.toContain(addr(h.scene.oval));
+    expect(after).toContain(addr(h.scene.textFrame));
+
+    await h.act(() => h.client.undo());
+    expect((await layer(h, id))?.name).toBe("Artwork");
+    expect(await sceneIds(h)).toContain(addr(h.scene.rect));
+    expect(await h.get(addr(h.scene.rect), "itemLayer")).toEqual(text(id));
   });
 
   test("Move selection here: the selected frame's itemLayer becomes the layer", async () => {

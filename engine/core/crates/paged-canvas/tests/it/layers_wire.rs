@@ -201,3 +201,30 @@ fn a_group_has_no_layer_of_its_own() {
     });
     assert!(err.is_err(), "a group must not accept an ItemLayer write");
 }
+
+/// Removing a layer removes the items on it, as InDesign does: the
+/// rectangle on the removed layer goes and the other stays; one undo
+/// brings back the layer and the rectangle, and redo takes both again.
+#[test]
+fn removing_a_layer_removes_its_items_and_one_undo_brings_them_back() {
+    let mut m = CanvasModel::load("d", &layered_doc(), CanvasOptions::default()).unwrap();
+    let before = rect_layers(&m);
+    let (gone, layer) = before[0].clone();
+    let layer = layer.expect("fixture rect starts on a named layer");
+    m.apply_mutation(&Mutation::LayerRemove {
+        layer_id: layer.clone(),
+    })
+    .expect("layer removed");
+    assert_eq!(
+        rect_layers(&m),
+        before[1..],
+        "only the other layer's rectangle stays"
+    );
+    assert!(m.layers().iter().all(|l| l.self_id != layer));
+
+    assert!(m.undo().is_some(), "undo produced no outcome");
+    assert_eq!(rect_layers(&m), before, "one undo restores the rectangle");
+    assert!(m.layers().iter().any(|l| l.self_id == layer));
+    assert!(m.redo().is_some(), "redo produced no outcome");
+    assert!(rect_layers(&m).iter().all(|(id, _)| *id != gone));
+}
