@@ -25,14 +25,26 @@
 //! RGB, with alpha (straight, or premultiplied when the header says so),
 //! at 8 bits for an 8-bit image and 16 bits otherwise. CMYK images are
 //! refused.
+//!
+//! jxl-oxide allocates its frame buffers from the header's size without a
+//! check of its own, so it decodes under an allocation tracker of
+//! [`MAX_DECODE_BYTES`], and a header whose frame alone would take more
+//! is refused before rendering starts.
 
 use crate::{DecodeOptions, Error, Format, RasterImage, RasterInfo, Result};
+
+/// What jxl-oxide may hold at once while it decodes one image: 1 GiB, the
+/// TIFF decoder's buffer limit. It keeps every channel in 32 bits (a
+/// lossless image measured 15.4 bytes a pixel for RGB, 20.5 for RGBA), so
+/// about 70 megapixels of RGB or 50 of RGBA.
+#[cfg(feature = "jxl")]
+const MAX_DECODE_BYTES: usize = 1 << 30;
 
 #[cfg(feature = "jxl")]
 mod imp {
     use super::*;
     use crate::{Alpha, ColorModel, SampleFormat, Samples};
-    use jxl_oxide::{EnumColourEncoding, JxlImage, PixelFormat, RenderingIntent};
+    use jxl_oxide::{AllocTracker, EnumColourEncoding, JxlImage, PixelFormat, RenderingIntent};
 
     fn malformed(detail: impl std::fmt::Display) -> Error {
         Error::Malformed {
@@ -47,7 +59,10 @@ mod imp {
     }
 
     pub(super) fn open(bytes: &[u8]) -> Result<Opened> {
-        let mut image = JxlImage::builder().read(bytes).map_err(malformed)?;
+        let mut image = JxlImage::builder()
+            .alloc_tracker(AllocTracker::with_limit(MAX_DECODE_BYTES))
+            .read(bytes)
+            .map_err(malformed)?;
         let icc = image.original_icc().map(<[u8]>::to_vec);
         if icc.is_none() {
             image.request_color_encoding(EnumColourEncoding::srgb(RenderingIntent::Relative));
@@ -107,12 +122,34 @@ mod imp {
         Ok(open(bytes)?.info)
     }
 
+    /// A frame of `info`'s size in 32-bit samples, refused when it alone
+    /// is past [`MAX_DECODE_BYTES`].
+    fn within_limits(info: &RasterInfo) -> Result<()> {
+        let bytes = u64::from(info.width)
+            .saturating_mul(u64::from(info.height))
+            .saturating_mul(u64::from(info.channels.max(1)) * 4);
+        if bytes > MAX_DECODE_BYTES as u64 {
+            return Err(Error::Unsupported {
+                format: Format::Jxl,
+                what: format!(
+                    "a {} x {} image (larger than the decode limits)",
+                    info.width, info.height
+                ),
+            });
+        }
+        Ok(())
+    }
+
     pub(super) fn decode(bytes: &[u8]) -> Result<RasterImage> {
         let Opened { image, mut info } = open(bytes)?;
+        within_limits(&info)?;
         let render = image.render_frame(0).map_err(malformed)?;
         let mut stream = render.stream();
         let (w, h, ch) = (stream.width(), stream.height(), stream.channels() as usize);
-        let n = w as usize * h as usize * ch;
+        let n = (w as usize)
+            .checked_mul(h as usize)
+            .and_then(|n| n.checked_mul(ch))
+            .ok_or_else(|| malformed("a rendered frame larger than memory"))?;
         let data = if info.bits_per_sample <= 8 {
             let mut buf = vec![0u8; n];
             stream.write_to_buffer(&mut buf);

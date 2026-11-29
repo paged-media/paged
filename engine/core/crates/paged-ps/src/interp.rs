@@ -140,6 +140,10 @@ pub enum Frame {
 }
 
 pub struct Interp<'a> {
+    /// What this interpreter makes, emptied when it is dropped (its
+    /// reference cycles with it: `heap`). The first field, so it is
+    /// dropped first, while the stacks still hold what they hold.
+    _heap: crate::heap::Scope,
     pub ostack: Vec<Obj>,
     pub dstack: Vec<PsDict>,
     pub estack: Vec<Frame>,
@@ -181,8 +185,10 @@ pub struct Interp<'a> {
 
 impl<'a> Interp<'a> {
     pub fn new(limits: Limits, fonts: Option<&'a dyn FontProvider>, page: [f64; 4]) -> Self {
+        let heap = crate::heap::Scope::open();
         let systemdict = PsDict::new(512);
         let mut me = Interp {
+            _heap: heap,
             ostack: Vec::new(),
             dstack: Vec::new(),
             estack: Vec::new(),

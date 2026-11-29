@@ -316,6 +316,45 @@ fn a_tiling_pattern_expands_its_cell__feat__editor_shell_import_svg_pdf_vectors(
     assert!(paths(&page.items).len() >= 4, "{:?}", page.items);
 }
 
+/// The fuzzer's finding (`fuzz/regressions/pdf_import-tiling-singular-matrix.pdf`):
+/// a pattern matrix that does not invert has an inverse of NaN, so the
+/// cell span came out from `i64::MAX` to `i64::MIN` (the casts saturate)
+/// and counting its cells overflowed: a panic natively, an abort in wasm.
+/// Such a span holds no cell, and a cell of no area paints nothing. A step
+/// far under the region spans more cells than `max_tiles`: the path is
+/// filled with the cell's colour, as any other too many.
+#[test]
+#[allow(non_snake_case)]
+fn a_tiling_pattern_whose_matrix_does_not_invert_paints_nothing__feat__editor_shell_import_svg_pdf_vectors(
+) {
+    let c = "/Pattern cs /P0 scn 0 0 40 40 re f";
+    for (matrix, step, flattened) in [
+        ("[0 0 0 -1 100 250]", "/XStep 20 /YStep 40", 0),
+        ("[0 0 0 0 0 0]", "/XStep 20 /YStep 40", 0),
+        ("[1 0 0 1 0 0]", "/XStep 0.01 /YStep 0.01", 1),
+    ] {
+        let pattern = format!("<< /Type /Pattern /PatternType 1 /PaintType 1 /TilingType 1 /BBox [0 0 20 40] {step} /Matrix {matrix} /Resources << >> /Length 21 >>\nstream\n0 0 1 rg 0 0 10 10 re f\nendstream");
+        let page = read(&pdf(
+            200.0,
+            200.0,
+            &format!("/Pattern << /P0 {} 0 R >>", obj(1, 0)),
+            c,
+            &[Obj(pattern)],
+        ));
+        assert_eq!(
+            loss(&page, "pattern.tiling_flattened"),
+            flattened,
+            "{matrix} {step}"
+        );
+        assert_eq!(loss(&page, "pattern.tiling_expanded"), 0, "{matrix} {step}");
+        assert_eq!(
+            paths(&page.items).len(),
+            flattened as usize,
+            "{matrix} {step}"
+        );
+    }
+}
+
 #[test]
 #[allow(non_snake_case)]
 fn a_function_shading_is_sampled__feat__editor_shell_import_svg_pdf_vectors() {

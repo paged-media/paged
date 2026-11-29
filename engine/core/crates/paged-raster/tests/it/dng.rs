@@ -396,6 +396,24 @@ fn twelve_bit_packed_samples_unpack() {
     );
 }
 
+/// The raw buffer is width x height x SamplesPerPixel: a header that
+/// keeps the pixels within the limit and claims 65535 samples a pixel is
+/// refused before the buffer is allocated (it was not: 65 x 64 such
+/// pixels asked for 545 MB, 4096 x 4096 of them for 2 TB).
+#[test]
+fn a_raw_image_of_too_many_samples_is_refused() {
+    let mut tags = dng_tags(65, 64, 32803, 1);
+    raw_tiff::set(&mut tags, 277, V::Short(vec![65535]));
+    let bytes = raw_tiff::write(&[Page::strips(tags, vec![vec![0; 16]])], true);
+    match decode(&bytes, DecodeOptions::default()) {
+        Err(Error::Unsupported { format, what }) => {
+            assert_eq!(format, Format::Dng);
+            assert!(what.contains("decode limits"), "{what}");
+        }
+        other => panic!("{other:?}"),
+    }
+}
+
 #[test]
 fn unsupported_compressions_are_named() {
     let mut tags = dng_tags(W as u32, H as u32, 32803, 1);

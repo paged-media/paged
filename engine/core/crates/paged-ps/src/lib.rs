@@ -54,6 +54,7 @@ mod font;
 mod function;
 pub mod geom;
 mod graphics;
+mod heap;
 mod image;
 mod interp;
 mod object;

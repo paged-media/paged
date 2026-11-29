@@ -356,7 +356,7 @@ impl Collector {
         let i1 = ((hi_x - tp.bbox.x0) / sx).ceil() as i64;
         let j0 = ((lo_y - tp.bbox.y1) / sy).floor() as i64;
         let j1 = ((hi_y - tp.bbox.y0) / sy).ceil() as i64;
-        let count = (i1 - i0 + 1).max(0) as u64 * (j1 - j0 + 1).max(0) as u64;
+        let count = cell_count(i0, i1).saturating_mul(cell_count(j0, j1));
         if count == 0 {
             return None;
         }
@@ -463,6 +463,15 @@ fn clipped(contours: Vec<Contour>, fill_rule: &'static str, items: Vec<Item>) ->
         knockout: false,
         mask: None,
     })
+}
+
+/// The cells from `lo` to `hi`, both included: none when `hi < lo`, and
+/// taken in 128 bits, since a span's ends can be `i64::MIN` and
+/// `i64::MAX` either way round (a float cast saturates): a pattern whose
+/// matrix does not invert has an inverse of NaN, which the corner folds
+/// turn into a span from +inf to -inf. [`u64::MAX`] stands for more.
+fn cell_count(lo: i64, hi: i64) -> u64 {
+    (i128::from(hi) - i128::from(lo) + 1).clamp(0, i128::from(u64::MAX)) as u64
 }
 
 fn first_solid(items: &[Item]) -> Option<[f32; 3]> {
@@ -1140,6 +1149,26 @@ fn part_text(part: &str) -> Option<String> {
         .iter()
         .find(|(n, _)| *n == part)
         .map(|(_, t)| t.to_string())
+}
+
+#[cfg(test)]
+mod tiling_tests {
+    use super::cell_count;
+
+    #[test]
+    fn a_span_of_cells_never_overflows() {
+        assert_eq!(cell_count(0, 0), 1);
+        assert_eq!(cell_count(-2, 3), 6);
+        assert_eq!(cell_count(3, -2), 0);
+        // The ends a singular pattern matrix gives (the fuzzer's finding:
+        // `i1 - i0 + 1` overflowed), and the other way round.
+        assert_eq!(cell_count(i64::MAX, i64::MIN), 0);
+        assert_eq!(cell_count(i64::MIN, i64::MAX), u64::MAX);
+        assert_eq!(
+            cell_count(i64::MIN, i64::MAX).saturating_mul(cell_count(0, 1)),
+            u64::MAX
+        );
+    }
 }
 
 #[cfg(test)]

@@ -260,6 +260,11 @@ impl<'b> Dng<'b> {
     fn samples(&self) -> Result<Vec<u16>> {
         let (w, h) = self.size()?;
         let spp = self.spp();
+        // The pixel limit of `size` holds for the samples too: the file's
+        // SamplesPerPixel (up to 65535) would multiply the buffer below.
+        if w.saturating_mul(h).saturating_mul(spp) > 1 << 28 {
+            return Err(unsupported("a raw image larger than the decode limits"));
+        }
         let bits = self.short(self.raw, BITS).unwrap_or(16);
         if !(1..=16).contains(&bits) {
             return Err(unsupported(format!("{bits}-bit raw samples")));

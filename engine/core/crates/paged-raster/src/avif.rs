@@ -28,8 +28,22 @@
 //! values are taken as sRGB: other primaries and transfer functions (PQ,
 //! HLG) and a container ICC profile are not converted. A sequence
 //! (`avis`) decodes its first frame.
+//!
+//! The container's sizes and counts are checked before `avif-parse`
+//! reserves them ([`boxes`]), and a frame is decoded only within
+//! [`MAX_FRAME_PIXELS`].
 
 use crate::{DecodeOptions, Error, Format, RasterImage, RasterInfo, Result};
+
+#[cfg(feature = "avif")]
+mod boxes;
+
+/// The largest AV1 frame decoded, in pixels: 8192 x 8192, the limit the
+/// decoder applies by itself on a 32-bit target (wasm32), so a native
+/// build refuses the same files. Checked against the sequence header
+/// before the decoder starts, and handed to it for every frame.
+#[cfg(feature = "avif")]
+const MAX_FRAME_PIXELS: u32 = 8192 * 8192;
 
 #[cfg(feature = "avif")]
 mod imp {
@@ -73,6 +87,7 @@ mod imp {
         settings.set_n_threads(1);
         settings.set_max_frame_delay(1);
         settings.set_apply_grain(true);
+        settings.set_frame_size_limit(MAX_FRAME_PIXELS);
         let mut dec = Decoder::with_settings(&settings).map_err(av1)?;
         match dec.send_data(data.to_vec().into_boxed_slice(), None, None, None) {
             Ok(()) | Err(Rav1dError::TryAgain) => {}
@@ -94,12 +109,12 @@ mod imp {
     }
 
     /// Sample `x` of row `y` of a plane, at the picture's depth.
-    fn sample(plane: &[u8], stride: usize, wide: bool, x: usize, y: usize) -> u32 {
+    fn sample(plane: &[u8], stride: usize, wide: bool, x: usize, y: usize) -> u16 {
         if wide {
             let at = y * stride + x * 2;
-            u32::from(u16::from_le_bytes([plane[at], plane[at + 1]]))
+            u16::from_le_bytes([plane[at], plane[at + 1]])
         } else {
-            u32::from(plane[y * stride + x])
+            u16::from(plane[y * stride + x])
         }
     }
 
@@ -116,8 +131,9 @@ mod imp {
     }
 
     /// The image as interleaved full-scale samples: RGB, or gray for a
-    /// monochrome stream, `max` the full scale.
-    fn pixels(p: &Picture) -> Result<(Vec<u32>, bool, u32)> {
+    /// monochrome stream, `max` the full scale (at most 12 bits, so a
+    /// sample fits 16).
+    fn pixels(p: &Picture) -> Result<(Vec<u16>, bool, u32)> {
         let (w, h) = (p.width() as usize, p.height() as usize);
         let bpc = p.bit_depth() as u32;
         if !(8..=12).contains(&bpc) {
@@ -137,7 +153,8 @@ mod imp {
         if !need(&y_plane, h, w) {
             return Err(malformed("a luma plane shorter than the picture"));
         }
-        let luma = |v: u32| -> f32 {
+        let luma = |v: u16| -> f32 {
+            let v = u32::from(v);
             if full {
                 v as f32 / max as f32
             } else {
@@ -150,7 +167,7 @@ mod imp {
             for y in 0..h {
                 for x in 0..w {
                     let v = luma(sample(y_plane.data, y_plane.stride, wide, x, y));
-                    out.push((v.clamp(0.0, 1.0) * max as f32).round() as u32);
+                    out.push((v.clamp(0.0, 1.0) * max as f32).round() as u16);
                 }
             }
             return Ok((out, true, max));
@@ -168,7 +185,8 @@ mod imp {
         if !need(&u, ch, cw) || !need(&v, ch, cw) {
             return Err(malformed("a chroma plane shorter than the picture"));
         }
-        let chroma = |c: u32| -> f32 {
+        let chroma = |c: u16| -> f32 {
+            let c = u32::from(c);
             let mid = (max + 1) as f32 / 2.0;
             if full {
                 (c as f32 - mid) / max as f32
@@ -186,7 +204,7 @@ mod imp {
             _ => (0.299, 0.114),
         };
         let kg = 1.0 - kr - kb;
-        let q = |v: f32| (v.clamp(0.0, 1.0) * max as f32).round() as u32;
+        let q = |v: f32| (v.clamp(0.0, 1.0) * max as f32).round() as u16;
         let mut out = Vec::with_capacity(w * h * 3);
         for y in 0..h {
             for x in 0..w {
@@ -208,22 +226,40 @@ mod imp {
         Ok((out, false, max))
     }
 
-    fn to_samples(v: Vec<u32>, max: u32) -> Samples {
+    fn to_samples(v: Vec<u16>, max: u32) -> Samples {
         if max == 255 {
             Samples::U8(v.into_iter().map(|s| s as u8).collect())
         } else {
             Samples::U16(
                 v.into_iter()
-                    .map(|s| ((s * 65535 + max / 2) / max) as u16)
+                    .map(|s| ((u32::from(s) * 65535 + max / 2) / max) as u16)
                     .collect(),
             )
         }
     }
 
+    /// The container, read once its sizes and counts are checked.
+    fn read(bytes: &[u8]) -> Result<avif_parse::AvifData> {
+        boxes::check(bytes)?;
+        avif_parse::read_avif(&mut &bytes[..]).map_err(|e| malformed(e.to_string()))
+    }
+
+    /// The frame size the sequence header declares, refused past
+    /// [`MAX_FRAME_PIXELS`] before the decoder allocates for it.
+    fn within_limits(w: u32, h: u32) -> Result<()> {
+        if u64::from(w) * u64::from(h) > u64::from(MAX_FRAME_PIXELS) {
+            return Err(Error::Unsupported {
+                format: Format::Avif,
+                what: format!("a {w} x {h} AV1 frame (larger than the decode limits)"),
+            });
+        }
+        Ok(())
+    }
+
     /// Header facts from the container and the AV1 sequence header; the
     /// size is the sequence's maximum frame size, a still image's size.
     pub(super) fn probe(bytes: &[u8]) -> Result<RasterInfo> {
-        let avif = avif_parse::read_avif(&mut &bytes[..]).map_err(|e| malformed(e.to_string()))?;
+        let avif = read(bytes)?;
         let meta = avif
             .primary_item_metadata()
             .map_err(|e| malformed(e.to_string()))?;
@@ -270,7 +306,12 @@ mod imp {
     }
 
     pub(super) fn decode(bytes: &[u8]) -> Result<RasterImage> {
-        let avif = avif_parse::read_avif(&mut &bytes[..]).map_err(|e| malformed(e.to_string()))?;
+        let avif = read(bytes)?;
+        // A sequence header the container's reader cannot parse is left to
+        // the decoder, which holds every frame to the same limit.
+        if let Ok(meta) = avif.primary_item_metadata() {
+            within_limits(meta.max_frame_width.get(), meta.max_frame_height.get())?;
+        }
         let colour = picture(&avif.primary_item)?;
         let (w, h) = (colour.width(), colour.height());
         let (rgb, gray, max) = pixels(&colour)?;
@@ -290,7 +331,11 @@ mod imp {
             for (i, px) in data.chunks_exact(colour_channels).enumerate() {
                 merged.extend_from_slice(px);
                 let a = av[i * step];
-                merged.push(if amax == max { a } else { a * max / amax });
+                merged.push(if amax == max {
+                    a
+                } else {
+                    (u32::from(a) * max / amax) as u16
+                });
             }
             data = merged;
             alpha = if avif.premultiplied_alpha {
@@ -317,6 +362,20 @@ mod imp {
     #[cfg(test)]
     mod tests {
         use super::*;
+
+        /// The frame limit is the 32-bit decoder's own: 8192 x 8192 and
+        /// anything of as many pixels decodes, one pixel more does not,
+        /// up to the 65536 x 65536 a sequence header can declare.
+        #[test]
+        fn a_frame_past_the_limit_is_refused_before_decoding() {
+            for (w, h) in [(8192, 8192), (16384, 4096), (1, 1)] {
+                assert!(within_limits(w, h).is_ok(), "{w} x {h}");
+            }
+            for (w, h) in [(8193, 8192), (65536, 65536), (u32::MAX, u32::MAX)] {
+                let err = within_limits(w, h).unwrap_err().to_string();
+                assert!(err.contains("larger than the decode limits"), "{err}");
+            }
+        }
 
         /// The decoder itself, without the unwind net of `picture`: every
         /// damaged byte of an AV1 payload (the colour and the alpha item) is

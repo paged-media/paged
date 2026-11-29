@@ -88,8 +88,10 @@ pub struct PsArray {
 impl PsArray {
     pub fn new(items: Vec<Obj>) -> PsArray {
         let len = items.len();
+        let buf = Rc::new(RefCell::new(items));
+        crate::heap::note_array(&buf);
         PsArray {
-            buf: Rc::new(RefCell::new(items)),
+            buf,
             start: 0,
             len,
             packed: false,
@@ -146,10 +148,12 @@ pub struct PsDict(pub Rc<RefCell<DictInner>>);
 
 impl PsDict {
     pub fn new(cap: usize) -> PsDict {
-        PsDict(Rc::new(RefCell::new(DictInner {
+        let d = Rc::new(RefCell::new(DictInner {
             map: HashMap::new(),
             cap,
-        })))
+        }));
+        crate::heap::note_dict(&d);
+        PsDict(d)
     }
     pub fn get(&self, k: &Key) -> Option<Obj> {
         self.0.borrow().map.get(k).map(|(_, v)| v.clone())
