@@ -1,0 +1,26 @@
+{
+  "name": "10-request-query",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 10,
+    "protocol": 84,
+    "kind": "requestQuery",
+    "payload": {
+      "selector": "frame"
+    }
+  },
+  "reply": {
+    "seq": 10,
+    "protocol": 84,
+    "kind": "queryResult",
+    "payload": {
+      "addresses": [
+        "rectangle:u1",
+        "textFrame:u2"
+      ],
+      "error": null
+    }
+  }
+}

@@ -1,0 +1,24 @@
+{
+  "name": "hand-export-paged-detached",
+  "source": "hand-written",
+  "from": "wire.d.ts CanvasWorker.handleMessageDetached / takeDetachedBytes; engine/core/crates/paged-canvas-wasm/src/dispatch.rs handle_message_detached and detach_reply_bytes (the byte field EMPTY, a top-level detached { field, len }). len is the inline export's length for the recorded session's document. The recorder's engine has no detached door.",
+  "door": "handleMessageDetached",
+  "request": {
+    "seq": 103,
+    "protocol": 84,
+    "kind": "exportPaged",
+    "payload": {}
+  },
+  "reply": {
+    "seq": 103,
+    "protocol": 84,
+    "kind": "pagedExported",
+    "payload": {
+      "bytes": []
+    },
+    "detached": {
+      "field": "bytes",
+      "len": 6612
+    }
+  }
+}

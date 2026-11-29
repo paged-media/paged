@@ -21,5 +21,7 @@ options:
   --ml-host <url>                    the local image model host (paged-ml-host; default PAGED_ML_HOST_URL or http://127.0.0.1:7861)
   --text                             human-readable output instead of JSON
   -h, --help                         show help
+
+Exit codes: 0 ok · 1 rejected write or failed check · 2 usage or IO error.
 # stderr
 (empty)

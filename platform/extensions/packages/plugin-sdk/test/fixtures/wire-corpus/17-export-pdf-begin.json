@@ -1,0 +1,23 @@
+{
+  "name": "17-export-pdf-begin",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 17,
+    "protocol": 84,
+    "kind": "exportPdfBegin",
+    "payload": {
+      "options": {}
+    }
+  },
+  "reply": {
+    "seq": 17,
+    "protocol": 84,
+    "kind": "exportPdfBegun",
+    "payload": {
+      "session": 1,
+      "pageCount": 1
+    }
+  }
+}

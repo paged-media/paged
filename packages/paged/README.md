@@ -37,6 +37,10 @@ npx paged export brochure.idml -o brochure.pdf
 The verbs read and write any property core or an installed plugin bundle publishes, run
 scripts, and export (`.paged`, `.idml`, `.pdf`).
 
+Every verb exits 0 when it did what it was asked, 1 when a write was refused or a check
+failed (an `apply` whose binding did not resolve, a `merge` that made nothing), and 2 for a
+usage or input error, so a script or a build step never takes a failed run for a done one.
+
 Text a document sets in a face that is not given is set in **Inter**, which the package
 ships (`fonts/Inter.ttf`, SIL Open Font License 1.1 in `fonts/OFL-inter.txt`), the face core's
 Rust `paged` bundles: `--font <file.ttf>` names another fallback, `--no-default-font` goes

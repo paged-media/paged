@@ -1,0 +1,8 @@
+{
+  "id": "com.example.later",
+  "name": "Later",
+  "version": "1.0.0",
+  "apiVersion": "^0.2.99999",
+  "capabilities": { "document": { "read": "broad" } },
+  "contributes": { "commands": ["com.example.later.command.hello"] }
+}

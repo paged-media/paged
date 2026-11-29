@@ -29,10 +29,17 @@ import { join } from "node:path";
 
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
+import { explainApiMismatch } from "@paged-media/plugin-sdk";
+
 import { parseArgs } from "../src/args";
 import { openSession, type CliSession } from "../src/session";
 import { GLOBAL_OPTIONS, sessionOptions, VERBS } from "../src/verbs";
-import { cli, FIXTURES, tempDir, writeFixture } from "./helpers";
+import { cli, FIXTURES, REPO_ROOT, tempDir, writeFixture } from "./helpers";
+
+const THIRD_PARTY = join(
+  REPO_ROOT,
+  "platform/extensions/packages/plugin-sdk/test/fixtures/third-party",
+);
 
 /** One session shared by several verb runs (opened by the first). */
 function keptSession() {
@@ -160,6 +167,36 @@ describe("plugin object kinds", () => {
         .value,
     ).toBe("made");
     (await sess.get()).dispose();
+  });
+
+  // The SDK's third-party fixtures (plugin-sdk test/third-party-load.spec.ts):
+  // written against the published SDK's `./api` alone, loaded by path.
+  it("a third-party extension loads by path, and its typed command runs through invoke", async () => {
+    const hello = `--plugins=${join(THIRD_PARTY, "hello", "src", "index.ts")}`;
+    const listed = await cli(["plugins", hello]);
+    expect(listed.code, listed.out).toBe(0);
+    expect(listed.json.plugins).toEqual([
+      expect.objectContaining({ id: "com.example.hello" }),
+    ]);
+    const r = await cli([
+      "invoke",
+      fx.paged,
+      "com.example.hello.command.hello",
+      "{}",
+      "--no-save",
+      hello,
+    ]);
+    expect(r.code, r.out).toBe(0);
+    expect(r.json.result).toBe("hello from com.example.hello: 1 page(s)");
+  });
+
+  it("a third-party extension that needs a newer plugin API is refused, saying so (usage error)", async () => {
+    const r = await cli([
+      "plugins",
+      `--plugins=${join(THIRD_PARTY, "needs-newer-host", "src", "index.ts")}`,
+    ]);
+    expect(r.code).toBe(2);
+    expect(r.json.error.message).toContain(explainApiMismatch("^0.2.99999")!);
   });
 
   it("an explicit plugin that cannot load is a usage error", async () => {

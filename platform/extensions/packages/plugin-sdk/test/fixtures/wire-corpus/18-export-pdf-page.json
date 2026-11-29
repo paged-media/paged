@@ -1,0 +1,24 @@
+{
+  "name": "18-export-pdf-page",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 18,
+    "protocol": 84,
+    "kind": "exportPdfPage",
+    "payload": {
+      "session": 1
+    }
+  },
+  "reply": {
+    "seq": 18,
+    "protocol": 84,
+    "kind": "exportPdfProgress",
+    "payload": {
+      "session": 1,
+      "done": 1,
+      "total": 1
+    }
+  }
+}

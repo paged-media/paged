@@ -1,0 +1,40 @@
+{
+  "name": "21-export-paged",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 21,
+    "protocol": 84,
+    "kind": "exportPaged",
+    "payload": {}
+  },
+  "reply": {
+    "seq": 21,
+    "protocol": 84,
+    "kind": "pagedExported",
+    "payload": {
+      "bytes": [
+        80,
+        75,
+        3,
+        4,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        33,
+        0,
+        203,
+        118
+      ]
+    }
+  },
+  "trimmed": [
+    "reply.payload.bytes"
+  ]
+}

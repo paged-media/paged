@@ -1,0 +1,19 @@
+{
+  "name": "01-hello",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 1,
+    "protocol": 84,
+    "kind": "hello"
+  },
+  "reply": {
+    "seq": 1,
+    "protocol": 84,
+    "kind": "ready",
+    "payload": {
+      "protocol": 84
+    }
+  }
+}

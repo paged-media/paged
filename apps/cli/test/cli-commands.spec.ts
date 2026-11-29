@@ -30,17 +30,15 @@ import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 
 import { CORE_COMMAND_OPS } from "@paged-media/plugin-sdk";
 
-import { cli, laneProtocol, tempDir, writeFixture } from "./helpers";
+import { cli, tempDir, writeFixture } from "./helpers";
 
 const NP = "--no-plugins";
 
 let tmp: ReturnType<typeof tempDir>;
 let fx: Awaited<ReturnType<typeof writeFixture>>;
-let lane = 0;
 beforeAll(async () => {
   tmp = tempDir();
   fx = await writeFixture(tmp.dir);
-  lane = await laneProtocol();
 });
 afterAll(() => tmp.done());
 
@@ -93,10 +91,9 @@ describe("paged invoke", () => {
     expect((await cli(["query", out, "table", NP])).json.addresses).toEqual([
       table,
     ]);
-    if (lane >= 71)
-      expect(
-        (await cli(["get", out, table!, "tableColumnCount", NP])).json.value,
-      ).toBe(3);
+    expect(
+      (await cli(["get", out, table!, "tableColumnCount", NP])).json.value,
+    ).toBe(3);
   });
 
   it("duplicates and moves a page (args from a file)", async () => {
@@ -129,7 +126,6 @@ describe("paged invoke", () => {
   });
 
   it("a core command joins `paged batch` beside a set: one undo step", async () => {
-    if (lane < 71) return; // a $h: address in a Set needs protocol 71
     const ops = join(tmp.dir, "ops.json");
     writeFileSync(
       ops,

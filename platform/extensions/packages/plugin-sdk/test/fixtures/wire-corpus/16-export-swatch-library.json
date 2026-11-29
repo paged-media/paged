@@ -1,0 +1,33 @@
+{
+  "name": "16-export-swatch-library",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 16,
+    "protocol": 84,
+    "kind": "exportSwatchLibrary",
+    "payload": {}
+  },
+  "reply": {
+    "seq": 16,
+    "protocol": 84,
+    "kind": "swatchLibraryExported",
+    "payload": {
+      "aseBytes": [
+        65,
+        83,
+        69,
+        70,
+        0,
+        1,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0
+      ]
+    }
+  }
+}

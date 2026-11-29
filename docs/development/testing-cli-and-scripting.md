@@ -116,7 +116,16 @@ endpoint, and its no-credential case runs as a child process with an empty home;
 `modules-upload` sees an unroutable module host and a fake `npx` on `PATH`; `preflight` loads
 the workspace's paged.publish bundle by path; the `apply`, `merge` and `generate` successes
 need the paged.data engine wasm (`modules/data`: `scripts/build-wasm.sh`), print `unavailable: <resource>: <reason>` without it, and
-fail under `PAGED_REQUIRE_DATA_ENGINE=1`.
+fail under `PAGED_REQUIRE_DATA_ENGINE=1`. Every verb's `--help` ends with the exit codes
+(0 ok, 1 a rejected write or failed check, 2 a usage or IO error), as the root help does.
+
+An extension as a community author writes it is loaded too: the plugin SDK's
+`test/fixtures/third-party/` holds two, written against the published SDK's `./api` entry
+alone. `test/third-party-load.spec.ts` copies them out of the repository, type-checks them
+with the author's `tsc` against the published package shape (`dist/api`, needs `bun run
+build`), and loads them through the headless host and through `loadBundle`; the one whose
+manifest names a newer plugin API revision is refused in `explainApiMismatch`'s words.
+`apps/cli/test/cli-plugins.spec.ts` loads the same two with `--plugins <path>`.
 
 ## The Boa `paged.*` bridge
 

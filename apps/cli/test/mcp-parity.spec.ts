@@ -53,9 +53,10 @@ import {
   toolJson,
 } from "../src/mcp/tools";
 import { tempDir, writeFixture } from "./helpers";
-
-// The surface-conformance marker (a no-op; the gate reads it statically).
-const covers = (..._ids: string[]): void => {};
+// The surface-conformance marker the editor's tests use: a no-op at run time
+// that the gate (apps/editor/scripts/surface-coverage.mjs) reads statically;
+// typed, so an id without a known kind does not compile.
+import { covers } from "../../../platform/shared/test-kit/src/covers";
 
 const REPO = fileURLToPath(new URL("../../../", import.meta.url));
 const GOLDEN = join(

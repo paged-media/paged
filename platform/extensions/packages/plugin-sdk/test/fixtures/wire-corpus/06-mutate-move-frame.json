@@ -1,0 +1,54 @@
+{
+  "name": "06-mutate-move-frame",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 6,
+    "protocol": 84,
+    "kind": "mutate",
+    "payload": {
+      "op": "moveFrame",
+      "args": {
+        "frameId": "u1",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          5,
+          5
+        ]
+      }
+    }
+  },
+  "reply": {
+    "seq": 6,
+    "protocol": 84,
+    "kind": "mutationApplied",
+    "payload": {
+      "clientSeq": 6,
+      "appliedSeq": 6,
+      "pageIds": [
+        "usp"
+      ],
+      "cacheStats": {
+        "hits": 0,
+        "misses": 0,
+        "len": 0,
+        "capacity": 10000,
+        "rebuildMs": 1,
+        "opApplyMs": 1,
+        "pages": 1,
+        "paragraphs": 1,
+        "rebuilds": 5,
+        "appliedLogLen": 4
+      },
+      "createdId": null,
+      "minted": [],
+      "pageStructureChanged": false,
+      "pageSizesPt": null,
+      "reflow": null
+    }
+  }
+}

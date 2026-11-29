@@ -1,0 +1,37 @@
+{
+  "name": "09-redo",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 9,
+    "protocol": 84,
+    "kind": "redo"
+  },
+  "reply": {
+    "seq": 9,
+    "protocol": 84,
+    "kind": "redoApplied",
+    "payload": {
+      "redoneSeq": 6,
+      "appliedSeq": 8,
+      "pageIds": [
+        "usp"
+      ],
+      "cacheStats": {
+        "hits": 0,
+        "misses": 0,
+        "len": 0,
+        "capacity": 10000,
+        "rebuildMs": 1,
+        "opApplyMs": 0,
+        "pages": 1,
+        "paragraphs": 1,
+        "rebuilds": 7,
+        "appliedLogLen": 4
+      },
+      "pageStructureChanged": false,
+      "pageSizesPt": null
+    }
+  }
+}

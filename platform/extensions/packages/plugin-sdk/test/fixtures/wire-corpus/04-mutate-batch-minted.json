@@ -1,0 +1,85 @@
+{
+  "name": "04-mutate-batch-minted",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 4,
+    "protocol": 84,
+    "kind": "mutate",
+    "payload": {
+      "op": "batch",
+      "args": {
+        "ops": [
+          {
+            "op": "insertTextFrame",
+            "args": {
+              "pageId": "usp",
+              "bounds": [
+                60,
+                10,
+                90,
+                190
+              ]
+            }
+          },
+          {
+            "op": "bindCreated",
+            "args": {
+              "handle": "t"
+            }
+          },
+          {
+            "op": "insertText",
+            "args": {
+              "storyId": "$h:t",
+              "offset": 0,
+              "text": "Hello"
+            }
+          }
+        ]
+      }
+    }
+  },
+  "reply": {
+    "seq": 4,
+    "protocol": 84,
+    "kind": "mutationApplied",
+    "payload": {
+      "clientSeq": 4,
+      "appliedSeq": 4,
+      "pageIds": [
+        "usp"
+      ],
+      "cacheStats": {
+        "hits": 0,
+        "misses": 0,
+        "len": 0,
+        "capacity": 10000,
+        "rebuildMs": 2,
+        "opApplyMs": 0,
+        "pages": 1,
+        "paragraphs": 1,
+        "rebuilds": 3,
+        "appliedLogLen": 2
+      },
+      "createdId": {
+        "kind": "textFrame",
+        "id": "u2"
+      },
+      "minted": [
+        {
+          "handle": "t",
+          "element": {
+            "kind": "textFrame",
+            "id": "u2"
+          },
+          "storyId": "Story/u0"
+        }
+      ],
+      "pageStructureChanged": false,
+      "pageSizesPt": null,
+      "reflow": null
+    }
+  }
+}

@@ -1,0 +1,43 @@
+{
+  "name": "hand-mutation-failed-non-finite",
+  "source": "hand-written",
+  "from": "wire.d.ts WorkerError { kind: \"nonFinite\"; details: { field: string } } in mutationFailed; engine/core/crates/paged-mutate/src/finite.rs (an f32 reads 1e39 as infinity; the walk names the innermost serialized field, here the value's) and paged-canvas-wasm tests/it/edit_reports.rs. The recorder's engine applies this write instead of refusing it.",
+  "door": "handleMessage",
+  "request": {
+    "seq": 102,
+    "protocol": 84,
+    "kind": "mutate",
+    "payload": {
+      "op": "setElementProperty",
+      "args": {
+        "elementId": {
+          "kind": "rectangle",
+          "id": "u1"
+        },
+        "path": "frameBounds",
+        "value": {
+          "type": "bounds",
+          "value": [
+            10,
+            1e+39,
+            50,
+            80
+          ]
+        }
+      }
+    }
+  },
+  "reply": {
+    "seq": 102,
+    "protocol": 84,
+    "kind": "mutationFailed",
+    "payload": {
+      "error": {
+        "kind": "nonFinite",
+        "details": {
+          "field": "value"
+        }
+      }
+    }
+  }
+}

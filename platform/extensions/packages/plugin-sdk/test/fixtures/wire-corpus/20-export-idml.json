@@ -1,0 +1,42 @@
+{
+  "name": "20-export-idml",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 20,
+    "protocol": 84,
+    "kind": "exportIdml",
+    "payload": {}
+  },
+  "reply": {
+    "seq": 20,
+    "protocol": 84,
+    "kind": "idmlExported",
+    "payload": {
+      "idmlBytes": [
+        80,
+        75,
+        3,
+        4,
+        10,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        0,
+        33,
+        0,
+        203,
+        118
+      ],
+      "lost": [],
+      "links": []
+    }
+  },
+  "trimmed": [
+    "reply.payload.idmlBytes"
+  ]
+}

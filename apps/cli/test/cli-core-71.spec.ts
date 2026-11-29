@@ -21,9 +21,7 @@
 // The CLI on the protocol-71 core seam (DESIGN.md §21.9): `paged create` /
 // `paged delete` for core objects, and `paged get` / `paged set` on EVERY
 // core address kind, each write saved to a .paged file and read back from
-// it by a fresh session. Protocol-aware: on a protocol-70 engine (the
-// published lane) a core create answers `unmapped` and the every-kind sweep
-// does not apply.
+// it by a fresh session.
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -208,15 +206,6 @@ describe("paged create / delete — core objects", () => {
       out,
       NP,
     ]);
-    if (lane < 71) {
-      // the pre-71 seam has no wire form for a core create
-      expect(made.code).toBe(1);
-      expect(made.json.result).toMatchObject({
-        applied: false,
-        code: "unmapped",
-      });
-      return;
-    }
     expect(made.code).toBe(0);
     expect(made.json.created).toEqual(["swatch:Color/Brand"]);
     expect(made.json.result).toMatchObject({ applied: true, undoSteps: 1 });
@@ -245,7 +234,6 @@ describe("paged create / delete — core objects", () => {
   });
 
   it("creates a text frame within a page (props from a file), and deletes by selector", async () => {
-    if (lane < 71) return;
     const props = join(tmp.dir, "frame.json");
     writeFileSync(
       props,
@@ -297,7 +285,7 @@ describe("paged create / delete — core objects", () => {
     ]);
     expect(bad.code).toBe(1);
     expect(bad.json.result).toMatchObject({ applied: false });
-    if (lane >= 71) expect(bad.json.result.code).toBe("invalidValue");
+    expect(bad.json.result.code).toBe("invalidValue");
     expect(
       (await cli(["create", fx.paged, "swatch", "{not json", "--no-save", NP]))
         .code,
@@ -325,7 +313,6 @@ describe("paged create / delete — core objects", () => {
 
 describe("paged get / set — every core address kind on the protocol-71 seam", () => {
   it("each write is saved to the file and read back by a fresh session", async () => {
-    if (lane < 71) return;
     const o = await writeEverything(tmp.dir);
     const cases: Array<[address: string, path: string, value: unknown]> = [
       ["doc", "documentBleedTop", 9],
@@ -400,7 +387,6 @@ describe("paged get / set — every core address kind on the protocol-71 seam", 
 
 describe("paged get / set — the closure rows (core 15f51e3)", () => {
   it("imageBytes (asset), a thread link, an opacity mask and indexed path points survive the file", async () => {
-    if (lane < 71) return;
     const o = await writeEverything(tmp.dir);
     const png =
       "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -451,10 +437,13 @@ describe("paged get / set — the closure rows (core 15f51e3)", () => {
 });
 
 describe("the engine lane", () => {
-  it("the session boots the INSTALLED engine (70 or 71) and reports its protocol", async () => {
+  // Every assertion above is unconditional: they need the protocol-71 seam,
+  // which every engine this repository builds has. One clear failure here,
+  // not a page of confusing ones, if an older engine is installed.
+  it("the session boots the INSTALLED engine (protocol 71 or later) and reports its protocol", async () => {
     const r = await cli(["plugins", NP]);
     expect(r.code).toBe(0);
     expect(r.json.protocol).toBe(lane);
-    expect(lane).toBeGreaterThanOrEqual(70);
+    expect(lane).toBeGreaterThanOrEqual(71);
   });
 });

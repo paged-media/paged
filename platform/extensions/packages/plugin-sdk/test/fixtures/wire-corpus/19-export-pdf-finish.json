@@ -1,0 +1,44 @@
+{
+  "name": "19-export-pdf-finish",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 19,
+    "protocol": 84,
+    "kind": "exportPdfFinish",
+    "payload": {
+      "session": 1
+    }
+  },
+  "reply": {
+    "seq": 19,
+    "protocol": 84,
+    "kind": "pdfExported",
+    "payload": {
+      "pdfBytes": [
+        37,
+        80,
+        68,
+        70,
+        45,
+        49,
+        46,
+        55,
+        10,
+        37,
+        128,
+        128,
+        128,
+        128,
+        10,
+        10
+      ],
+      "diagnostics": [],
+      "findings": []
+    }
+  },
+  "trimmed": [
+    "reply.payload.pdfBytes"
+  ]
+}

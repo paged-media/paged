@@ -1,0 +1,54 @@
+{
+  "name": "15-request-scene-tree",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 15,
+    "protocol": 84,
+    "kind": "requestSceneTree"
+  },
+  "reply": {
+    "seq": 15,
+    "protocol": 84,
+    "kind": "sceneTree",
+    "payload": {
+      "roots": [
+        {
+          "id": null,
+          "kind": "Spread",
+          "label": "Spread us",
+          "children": [
+            {
+              "id": null,
+              "kind": "Page",
+              "label": "1",
+              "children": [
+                {
+                  "id": {
+                    "kind": "rectangle",
+                    "id": "u1"
+                  },
+                  "kind": "Rectangle",
+                  "label": "Rectangle u1",
+                  "children": [],
+                  "pluginMetadata": []
+                },
+                {
+                  "id": {
+                    "kind": "textFrame",
+                    "id": "u2"
+                  },
+                  "kind": "TextFrame",
+                  "label": "TextFrame u2",
+                  "children": [],
+                  "pluginMetadata": []
+                }
+              ]
+            }
+          ]
+        }
+      ]
+    }
+  }
+}

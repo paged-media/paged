@@ -1,0 +1,60 @@
+{
+  "name": "hand-mutation-applied-changed-ids",
+  "source": "hand-written",
+  "from": "05-mutate-set-element-property as recorded, with the changedIds a current engine adds: wire.d.ts WorkerToMainKind mutationApplied.changedIds (ElementId[]); engine/core/crates/paged-canvas/src/model/apply.rs changed_element_ids (a setProperty on a page item names it). The recorder's engine (canvas-wasm 0.84.0-dev built before it) answers without the field.",
+  "door": "handleMessage",
+  "request": {
+    "seq": 101,
+    "protocol": 84,
+    "kind": "mutate",
+    "payload": {
+      "op": "setElementProperty",
+      "args": {
+        "elementId": {
+          "kind": "rectangle",
+          "id": "u1"
+        },
+        "path": "frameOpacity",
+        "value": {
+          "type": "number",
+          "value": 50
+        }
+      }
+    }
+  },
+  "reply": {
+    "seq": 101,
+    "protocol": 84,
+    "kind": "mutationApplied",
+    "payload": {
+      "clientSeq": 101,
+      "appliedSeq": 5,
+      "pageIds": [
+        "usp"
+      ],
+      "cacheStats": {
+        "hits": 0,
+        "misses": 0,
+        "len": 0,
+        "capacity": 10000,
+        "rebuildMs": 1,
+        "opApplyMs": 0,
+        "pages": 1,
+        "paragraphs": 1,
+        "rebuilds": 4,
+        "appliedLogLen": 3
+      },
+      "createdId": null,
+      "minted": [],
+      "changedIds": [
+        {
+          "kind": "rectangle",
+          "id": "u1"
+        }
+      ],
+      "pageStructureChanged": false,
+      "pageSizesPt": null,
+      "reflow": null
+    }
+  }
+}

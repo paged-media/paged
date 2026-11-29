@@ -74,8 +74,8 @@ export async function cli(
   return { code, json, out: text, err: err.join("\n") };
 }
 
-/** Harness options that boot the INSTALLED engine (70 or 71 lane), the way
- *  the CLI's session does. */
+/** Harness options that boot the INSTALLED engine, the way the CLI's
+ *  session does. */
 export async function engineOptions(): Promise<{
   resolveFrom: string;
   expectedProtocol: number;

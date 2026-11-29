@@ -138,6 +138,26 @@ is `apps/editor/apps/canvas/tests/headless/harness.ts`
 The fixture builder takes `stories` (paragraph lists) and a `textFrame`
 helper for documents with text.
 
+### The recorded wire corpus
+
+`test/record-wire-corpus.ts` drives `headlessEngineModule()` through a short
+session (a blank document, mutations applied and refused, undo and redo,
+reads, the PDF, IDML and `.paged` exports) and writes each request with the
+reply the engine answered into
+`platform/extensions/packages/plugin-sdk/test/fixtures/wire-corpus/`, one
+JSON file per exchange; a long byte field is cut to its first 16 bytes and
+named in `trimmed`. Entries marked `"source": "hand-written"` (kinds the
+recording engine did not produce, written from the vendored typings) are kept,
+and `corpus.generated.ts` is rewritten from the whole corpus. The check is the
+plugin SDK's: `test/wire-corpus.spec.ts` (every mutation against the engine's
+JSON Schema, the generated typings in sync) and its `bun run typecheck`
+(every request `satisfies MainToWorker`, every reply `satisfies
+WorkerToMain`).
+
+```sh
+bun test/record-wire-corpus.ts   # in platform/shared/test-kit; needs the engine wasm
+```
+
 ## Where it runs
 
 - Unit, no engine: `apps/editor/packages/tools/test` (every built-in tool),

@@ -1,0 +1,48 @@
+{
+  "name": "14-request-undo-log",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 14,
+    "protocol": 84,
+    "kind": "requestUndoLog",
+    "payload": {
+      "limit": 10
+    }
+  },
+  "reply": {
+    "seq": 14,
+    "protocol": 84,
+    "kind": "undoLog",
+    "payload": {
+      "undo": [
+        {
+          "appliedSeq": 1,
+          "label": "Insert frame",
+          "key": "insertFrame"
+        },
+        {
+          "appliedSeq": 4,
+          "label": "Multiple changes",
+          "key": "batch"
+        },
+        {
+          "appliedSeq": 5,
+          "label": "Change opacity",
+          "key": "set:frame.opacity"
+        },
+        {
+          "appliedSeq": 6,
+          "label": "Move",
+          "key": "moveFrame"
+        }
+      ],
+      "redo": [],
+      "undoLen": 4,
+      "redoLen": 0,
+      "depth": 10000,
+      "evicted": 0
+    }
+  }
+}

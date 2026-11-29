@@ -80,6 +80,14 @@ jobs:
         if: ${{ !cancelled() }}
         run: node tooling/ci/source-size.mjs
 
+      # Every loss and diagnostic code the engine and the modules emit is in
+      # docs/reference/loss-codes.json with its component, severity and
+      # meaning, and every listed code is still emitted
+      # (tooling/ci/loss-codes.mjs; `--write` brings the list to the tree).
+      - name: loss codes are registered
+        if: ${{ !cancelled() }}
+        run: node tooling/ci/loss-codes.mjs
+
       # The release's tarball check refuses a package without its
       # third-party notices: its self-test packs stand-ins and proves it.
       - name: verify-tarballs self-test

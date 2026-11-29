@@ -1,0 +1,55 @@
+{
+  "name": "03-mutate-insert-frame",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 3,
+    "protocol": 84,
+    "kind": "mutate",
+    "payload": {
+      "op": "insertFrame",
+      "args": {
+        "pageId": "usp",
+        "bounds": [
+          10,
+          10,
+          50,
+          80
+        ]
+      }
+    }
+  },
+  "reply": {
+    "seq": 3,
+    "protocol": 84,
+    "kind": "mutationApplied",
+    "payload": {
+      "clientSeq": 3,
+      "appliedSeq": 1,
+      "pageIds": [
+        "usp"
+      ],
+      "cacheStats": {
+        "hits": 0,
+        "misses": 0,
+        "len": 0,
+        "capacity": 10000,
+        "rebuildMs": 0,
+        "opApplyMs": 0,
+        "pages": 1,
+        "paragraphs": 0,
+        "rebuilds": 2,
+        "appliedLogLen": 1
+      },
+      "createdId": {
+        "kind": "rectangle",
+        "id": "u1"
+      },
+      "minted": [],
+      "pageStructureChanged": false,
+      "pageSizesPt": null,
+      "reflow": null
+    }
+  }
+}

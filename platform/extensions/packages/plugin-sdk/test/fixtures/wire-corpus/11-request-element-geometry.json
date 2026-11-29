@@ -1,0 +1,55 @@
+{
+  "name": "11-request-element-geometry",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 11,
+    "protocol": 84,
+    "kind": "requestElementGeometry",
+    "payload": {
+      "ids": [
+        {
+          "kind": "rectangle",
+          "id": "u1"
+        }
+      ]
+    }
+  },
+  "reply": {
+    "seq": 11,
+    "protocol": 84,
+    "kind": "elementGeometry",
+    "payload": {
+      "items": [
+        {
+          "id": {
+            "kind": "rectangle",
+            "id": "u1"
+          },
+          "pageId": "usp",
+          "spreadId": "us",
+          "bounds": [
+            10,
+            10,
+            50,
+            80
+          ],
+          "itemTransform": [
+            1,
+            0,
+            0,
+            1,
+            5,
+            5
+          ],
+          "pageOrigin": [
+            0,
+            0
+          ],
+          "hasImage": false
+        }
+      ]
+    }
+  }
+}

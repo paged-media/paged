@@ -1,0 +1,19 @@
+{
+  "name": "12-request-layers",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 12,
+    "protocol": 84,
+    "kind": "requestLayers"
+  },
+  "reply": {
+    "seq": 12,
+    "protocol": 84,
+    "kind": "layers",
+    "payload": {
+      "items": []
+    }
+  }
+}

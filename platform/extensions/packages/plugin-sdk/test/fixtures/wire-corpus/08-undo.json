@@ -1,0 +1,37 @@
+{
+  "name": "08-undo",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 8,
+    "protocol": 84,
+    "kind": "undo"
+  },
+  "reply": {
+    "seq": 8,
+    "protocol": 84,
+    "kind": "undoApplied",
+    "payload": {
+      "undoneSeq": 6,
+      "appliedSeq": 7,
+      "pageIds": [
+        "usp"
+      ],
+      "cacheStats": {
+        "hits": 0,
+        "misses": 0,
+        "len": 0,
+        "capacity": 10000,
+        "rebuildMs": 0,
+        "opApplyMs": 0,
+        "pages": 1,
+        "paragraphs": 1,
+        "rebuilds": 6,
+        "appliedLogLen": 3
+      },
+      "pageStructureChanged": false,
+      "pageSizesPt": null
+    }
+  }
+}

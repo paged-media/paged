@@ -1,0 +1,20 @@
+{
+  "id": "com.example.hello",
+  "name": "Hello",
+  "version": "1.0.0",
+  "apiVersion": "^0.2",
+  "capabilities": { "document": { "read": "broad" } },
+  "contributes": {
+    "commands": ["com.example.hello.command.hello"],
+    "objectModel": {
+      "kinds": [],
+      "commands": [
+        {
+          "id": "com.example.hello.command.hello",
+          "title": "Say hello",
+          "args": { "kind": "struct", "fields": {} }
+        }
+      ]
+    }
+  }
+}

@@ -1,0 +1,51 @@
+{
+  "name": "02-new-blank-document",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 2,
+    "protocol": 84,
+    "kind": "newBlankDocument",
+    "payload": {
+      "widthPt": 200,
+      "heightPt": 100
+    }
+  },
+  "reply": {
+    "seq": 2,
+    "protocol": 84,
+    "kind": "documentLoaded",
+    "payload": {
+      "docId": "doc-2",
+      "pageCount": 1,
+      "pageIds": [
+        "usp"
+      ],
+      "pageSizesPt": [
+        [
+          200,
+          100
+        ]
+      ],
+      "pageOriginsPt": [
+        [
+          0,
+          0
+        ]
+      ],
+      "stats": {
+        "spreads": 1,
+        "pages": 1,
+        "frames": 0,
+        "stories": 0,
+        "paragraphs": 0,
+        "runs": 0,
+        "glyphs": 0,
+        "lines": 0,
+        "overset_stories": 0
+      },
+      "rulerGuides": []
+    }
+  }
+}

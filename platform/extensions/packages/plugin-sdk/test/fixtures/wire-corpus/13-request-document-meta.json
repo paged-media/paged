@@ -1,0 +1,44 @@
+{
+  "name": "13-request-document-meta",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 13,
+    "protocol": 84,
+    "kind": "requestDocumentMeta"
+  },
+  "reply": {
+    "seq": 13,
+    "protocol": 84,
+    "kind": "documentMetaReply",
+    "payload": {
+      "meta": {
+        "pageCount": 1,
+        "activePage": null,
+        "units": "",
+        "colorMode": "",
+        "documentName": "",
+        "dirty": true,
+        "defaultFillColor": null,
+        "defaultStrokeColor": null,
+        "defaultStrokeWeight": null,
+        "cmykProfileName": null,
+        "cmykProfileActive": false,
+        "rgbPolicy": null,
+        "renderingIntent": "RelativeColorimetric",
+        "blackPointCompensation": true,
+        "proofProfileName": null,
+        "proofSimulatePaperWhite": null,
+        "useStandardLabForSpots": false,
+        "facingPages": false,
+        "baselineGridStart": null,
+        "baselineGridDivision": null,
+        "baselineGridShown": null,
+        "baselineGridRelativeTo": null,
+        "baselineGridColor": null,
+        "pluginMetadata": []
+      }
+    }
+  }
+}

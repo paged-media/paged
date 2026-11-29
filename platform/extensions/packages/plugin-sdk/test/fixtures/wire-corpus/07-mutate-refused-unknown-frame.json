@@ -1,0 +1,38 @@
+{
+  "name": "07-mutate-refused-unknown-frame",
+  "source": "recorded",
+  "engine": "0.84.0-dev",
+  "door": "handleMessage",
+  "request": {
+    "seq": 7,
+    "protocol": 84,
+    "kind": "mutate",
+    "payload": {
+      "op": "moveFrame",
+      "args": {
+        "frameId": "no-such-frame",
+        "transform": [
+          1,
+          0,
+          0,
+          1,
+          5,
+          5
+        ]
+      }
+    }
+  },
+  "reply": {
+    "seq": 7,
+    "protocol": 84,
+    "kind": "mutationFailed",
+    "payload": {
+      "error": {
+        "kind": "notFound",
+        "details": {
+          "what": "no-such-frame"
+        }
+      }
+    }
+  }
+}

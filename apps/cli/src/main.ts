@@ -51,6 +51,12 @@ const processIO: MainIO = {
 const optionLine = (o: OptionSpec): string =>
   `  ${[o.short ? `-${o.short}` : null, `--${o.name}${o.value ? ` <${o.value}>` : ""}`].filter(Boolean).join(", ").padEnd(34)} ${o.help}${o.repeat ? " (repeatable)" : ""}`;
 
+/** The exit status every verb answers with (ADR 324 §3), said in the root
+ *  help and in each verb's: a script reads it, so a failed write, binding or
+ *  merge is never an exit 0. */
+const EXIT_CODES =
+  "Exit codes: 0 ok · 1 rejected write or failed check · 2 usage or IO error.";
+
 /** `paged-node --help`, generated from the verb table. */
 export function helpText(): string {
   const width = Math.max(
@@ -72,7 +78,7 @@ export function helpText(): string {
     "Plugin bundles load only on request: --plugins <a,b> names them, --plugins auto (or PAGED_PLUGINS=auto)",
     "  discovers the ones installed in the current directory. Use auto only in a directory whose packages you trust.",
     "Output is JSON; --text (or --format text where --format is not a file format) is for humans.",
-    "Exit codes: 0 ok · 1 rejected write or failed check · 2 usage or IO error.",
+    EXIT_CODES,
     "Addresses: doc, page:#1, textFrame:<id>, story:<id>, storyRange:<id>@a..b, swatch:<name>, style:<family>/<name>,",
     "  layer:<id>, plugin:<pluginId>/<kind>/<id>. Selectors: swatch[name=Black], frame[label.<key>=v], page:#1 > frame.",
     `Run \`${BIN} <verb> --help\` for a verb's options.`,
@@ -88,6 +94,8 @@ export function verbHelp(v: Verb): string {
     "options:",
     ...v.options.map(optionLine),
     ...GLOBAL_OPTIONS.map(optionLine),
+    "",
+    EXIT_CODES,
   ].join("\n");
 }
 

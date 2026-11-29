@@ -323,6 +323,14 @@ its tests beside it in `tooling/ci/`.
   `private-paths-allow.json`): no home directory, named local volume, per-user
   tool state or private-repository citation in a tracked file. The pre-commit
   hook runs it on the staged files.
+- **Every loss code is registered** (`tooling/ci/loss-codes.mjs`): each code
+  the engine and the modules put on a loss entry or a diagnostic is in
+  [`docs/reference/loss-codes.json`](../reference/loss-codes.json) with its
+  component, severity and meaning (the page
+  [`loss-codes.md`](../reference/loss-codes.md) is written from it). A code
+  the source emits that the list lacks fails, and so does a listed code
+  emitted nowhere; `--write` brings the list to the tree and leaves a new
+  code's meaning empty, which fails until it is written.
 
 Three more hold what CI does with its results:
 

@@ -1,0 +1,28 @@
+{
+  "name": "hand-export-pdf-finish-detached",
+  "source": "hand-written",
+  "from": "as hand-export-paged-detached, for exportPdfFinish: the reply's pdfBytes EMPTY and detached { field: \"pdfBytes\", len } (dispatch.rs detach_reply_bytes). len is the inline export's length for the recorded session's document.",
+  "door": "handleMessageDetached",
+  "request": {
+    "seq": 104,
+    "protocol": 84,
+    "kind": "exportPdfFinish",
+    "payload": {
+      "session": 1
+    }
+  },
+  "reply": {
+    "seq": 104,
+    "protocol": 84,
+    "kind": "pdfExported",
+    "payload": {
+      "pdfBytes": [],
+      "diagnostics": [],
+      "findings": []
+    },
+    "detached": {
+      "field": "pdfBytes",
+      "len": 740
+    }
+  }
+}
