@@ -588,7 +588,7 @@ function activateDoc(
     host.contribute.command({
       id: "media.paged.doc.command.placeDoc",
       title: t(INSERT_LABEL),
-      handler: () => void pickAndIngest(),
+      handler: () => pickAndIngest(),
     }).dispose,
   );
 

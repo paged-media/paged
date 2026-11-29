@@ -224,8 +224,10 @@ export function activate(host: BundleHost): BundleHandle {
     title: t(COMMANDS.importXlsx),
     category: "Sheet",
     // S-11: the command now opens the HOST file picker (and falls back to
-    // the panel's own input when no picker is wired).
-    handler: () => void pickAndImport(host, session, PANEL_ID),
+    // the panel's own input when no picker is wired). It returns the import,
+    // so whoever runs the command (a script, the palette, a test) can wait
+    // for the workbook to be open.
+    handler: () => pickAndImport(host, session, PANEL_ID),
   });
   // Sheet ADR 521 — the active sheet as CSV through the host's save door;
   // the R1C1 reference style (kept in the workbook).
@@ -298,7 +300,9 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.sheet.command.showGridInFrame",
     title: t(COMMANDS.showGridInFrame),
     category: "Sheet",
-    handler: () => void session.showGridInFrame(),
+    handler: async () => {
+      await session.showGridInFrame();
+    },
   });
   host.contribute.command({
     id: "media.paged.sheet.command.hideGridInFrame",
