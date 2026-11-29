@@ -195,3 +195,10 @@ overflow-checks = true
 [profile.release]
 debug = 1
 overflow-checks = true
+
+# The dependencies (the whole engine) without debug info: optimised and
+# instrumented with AddressSanitizer, paged-mutate alone outgrew the 16 GB of
+# a hosted runner with it (2026-11-29). The targets keep their line tables,
+# so a crash still points at the parser's code through its frames.
+[profile.release.package."*"]
+debug = 0

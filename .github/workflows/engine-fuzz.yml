@@ -70,6 +70,16 @@ jobs:
         run: |
           sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
           df -h /
+      # Memory, not disk, ended the build when only the disk was freed: the
+      # runner was shut down compiling paged-mutate instrumented (16 GB). Swap
+      # on the freed disk lets the largest crates finish, more slowly.
+      - name: add swap
+        run: |
+          sudo fallocate -l 16G /swap-fuzz
+          sudo chmod 600 /swap-fuzz
+          sudo mkswap /swap-fuzz
+          sudo swapon /swap-fuzz
+          free -h
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
         with:
           toolchain: nightly
