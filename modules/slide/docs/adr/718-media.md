@@ -87,9 +87,10 @@ made in the surface's own window, and frees it when the slide is left. A same-or
 as it is. A medium the wall refuses, or that does not answer (offline, an HTTP error, a server
 that does not allow the read: CORS), is missing like a part the document lacks:
 `data-media-state="missing"`, with `data-media-missing` saying which (`absent`, `refused`,
-`unreachable`); the poster stays. The whole file is read before it plays: a `blob:` URL has no
-range requests to stream from, and Media Source Extensions would play only fragmented files of
-codecs named up front. Leaving the slide cancels a read in progress. The bundle declares no
+`unreachable`); the poster stays. The whole file is read before it plays: a `blob:` URL is bytes
+already read, so the element cannot ask the remote host for the range it plays next, and Media
+Source Extensions, which could stream, play only fragmented files of codecs named up front.
+Leaving the slide cancels a read in progress. The bundle declares no
 `network` capability and asks no consent: the reach is the deployment's wall, as the element's
 was the page's. The video export is unchanged: it plays the media the document carries, and a
 linked medium shows its poster.

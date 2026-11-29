@@ -31,9 +31,10 @@
 // its bytes, and a linked one on another origin is read through the
 // editor's network wall into a `blob:` URL (`readThroughWall`). One the
 // wall refuses, or that does not answer, is missing, as a part the document
-// lacks is. The whole file is read before it plays: a `blob:` URL has no
-// range requests to stream from, and Media Source Extensions would play
-// only fragmented files of codecs named up front.
+// lacks is. The whole file is read before it plays: a `blob:` URL is bytes
+// already read, so the element cannot ask the remote host for the range it
+// plays next, and Media Source Extensions, which could stream, play only
+// fragmented files of codecs named up front.
 
 import { readThroughWall, type WallReadOptions } from "@paged-media/helpers";
 import type { MediaItem, MediaRead } from "@paged-media/plugin-api";

@@ -63,11 +63,12 @@ carries no cookies.
 | ------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | paged.data's outlier scan (`data-bundle/src/panels/data-workflow.tsx`, `measureImageRatio`) | reads a bound picture on another origin only for an origin the user consented to (the gate `assets.ts` asks before it places one), decodes it from a `blob:` URL and frees it. One that cannot be had is a **missing** outlier with its cause: no consent, the wall, no answer. Data ADR 566, amendment 2026-11-29.                                                                                                                                  |
 | paged.slide's show (`slide-bundle/src/show/media-player.ts`)                                | reads a linked medium through the wall into a `blob:` URL of the surface's own window (the presentation popup's, when it plays there), frees it when the slide is left and cancels a read in progress. One refused or unanswered is missing (`data-media-state="missing"`, `data-media-missing`), the poster stays. The bundle declares no `network` capability: its reach is the deployment's wall, as the element's was. Slide ADR 718, amendment. |
-| the sample cover (`apps/canvas/src/samples/SampleCover.tsx`)                                | read through the wall like the catalog, the faces and the document it comes with; `img-src` no longer lists the module host, and a `VITE_SAMPLES_URL` or an embedder's `samplesUrl` on another host needs no entry of its own. Editor ADR 1243, amendment 2.                                                                                                                                                                                         |
+| the sample cover (`apps/canvas/src/samples/SampleCover.tsx`)                                | read through the wall like the catalog, the faces and the document it comes with; `img-src` no longer lists the module host, and a `VITE_SAMPLES_URL` or an embedder's `samplesUrl` on another host needs no entry beyond the wall's, which its catalog needs anyway. Editor ADR 1243, amendment 2.                                                                                                                                                  |
 
-**Large media.** The show reads a linked medium's whole file before it plays. A `blob:` URL has
-no range requests to stream from, and Media Source Extensions would play only fragmented files
-of codecs named up front. A presentation that links a long film waits for its bytes; one that
+**Large media.** The show reads a linked medium's whole file before it plays. A `blob:` URL is
+bytes already read, so the element cannot ask the remote host for the range it plays next, and
+Media Source Extensions, which could stream, play only fragmented files of codecs named up front.
+A presentation that links a long film waits for its bytes; one that
 carries the medium (Insert ▸ Video…, or a deck whose media are embedded) plays from its part as
 before.
 
@@ -122,13 +123,13 @@ resource policy's restated `connect-src`.
 | ------------------------------------------------------------------- | --------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | main before this change, report-only (`editor / tests` 46271932366) | 1,834 passed, 30 skipped          | 4: `enforce require-trusted-types-for` 3 (the Trusted Types spec's own probes: `innerHTML`, a string timer, a foreign worker URL); `report connect-src` 1 (`network-consent.spec.ts`'s probe of the wall, `https://example.com/d03-probe`)                                          |
 | this change, report-only (46271804731)                              | 1,836 passed, 1 flaky, 30 skipped | 6: the same 3 and 1; `report img-src` 1 (`resource-policy.spec.ts` AC-RP-1's own probe, `https://elsewhere.example/picture.png`); `report connect-src` 1 (the linked-medium journey's link to `https://far.example/talk.mp4`, fetched by `readThroughWall` and refused by the wall) |
-| this change, enforced                                               | (running)                         | (running)                                                                                                                                                                                                                                                                           |
+| this change, enforced (46275599921)                                 | 1,837 passed, 30 skipped          | 6: the same six, each now `enforce`: `require-trusted-types-for` 3, `connect-src` 2 (the wall's probe, the journey's refused link), `img-src` 1 (AC-RP-1's probe, refused)                                                                                                          |
 
 Every report comes from a test's own probe; no picture, medium, face, style, script, worker or
-frame the editor loads was reported, in the page, in the web preview's `srcdoc` frame (the web
+frame the editor loads was reported or, enforced, refused, in the page, in the web preview's `srcdoc` frame (the web
 specs and AC-RP-2 drive it) or in the audience window (the `slide-presenter` journey opens it).
-The flaky test is `page-lenses.spec.ts` (the camera's way back, compared before a zoom had
-settled), which passed on its retry and loads nothing the policy bounds. The linked-medium
+The flaky test is `page-lenses.spec.ts` (a camera compared after the lens's way back), which
+passed on its retry and loads nothing the policy bounds. The linked-medium
 journey is the browser's evidence for the reader: in Chromium, under the real wall, a link to an
 origin no build lists comes back refused by the wall, and one on the module host (answered by
 the test, with CORS) plays from a `blob:` URL.
@@ -145,12 +146,11 @@ resource policy's.
 - **The Vite dev page under enforcement ran only in part.** The dev server sends the three
   policies enforced (checked locally: the headers, and the dev page's own scripts, the Vite
   client and the React refresh preamble, run in headless Chromium without a violation), but the
-  editor could not boot there without the engine's wasm, which this machine could not build;
-  CI's suite runs the production build. A violation in development now fails where the page
-  loads it, as Trusted Types' do.
+  editor did not boot in that run, which had no engine wasm; CI's suite runs the production
+  build. A violation in development now fails where the page loads it, as Trusted Types' do.
 - **A remote host needs CORS.** A picture or medium on a listed origin whose server sends no
   `Access-Control-Allow-Origin` was shown by an element before and is unreachable now (the data
-  asset pipeline already required it).
+  asset pipeline already required it, and the sample cover asked for it with `crossOrigin`).
 - **Linked media stream no longer.** The show reads a linked medium's whole file first (above);
   streaming one through the wall would need a Service Worker that answers range requests from
   fetched bytes.
