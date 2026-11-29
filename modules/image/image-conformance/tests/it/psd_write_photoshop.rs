@@ -359,7 +359,7 @@ fn hash(bytes: &[u8]) -> String {
 /// Writes the cases for a recording (`PAGED_PSD_READBACK_OUT`), with the
 /// manifest the probe reads: `file name<TAB>content hash` per line.
 #[test]
-#[ignore = "writes the psd-readback probe's inputs; set PAGED_PSD_READBACK_OUT"]
+#[ignore = "maintainer: writes the psd-readback probe's inputs: PAGED_PSD_READBACK_OUT=<dir> cargo nextest run -p image-conformance --run-ignored only write_psd_readback_inputs, then tooling/oracle/photoshop/probes/psd-readback.jsx"]
 fn write_psd_readback_inputs() {
     let Ok(dir) = std::env::var("PAGED_PSD_READBACK_OUT") else {
         paged_test_resources::skip!(

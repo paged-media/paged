@@ -12,23 +12,18 @@ import { covers } from "@paged-media/test-kit";
 
 import type { FilterId } from "../../src/filters";
 import { at, BLUE, bundleOnHeadless, C, imageShape, RED } from "../command-kit";
+import { opensTheFilterDialog } from "../filter-dialog-cases";
 
 async function ingested() {
   const k = await bundleOnHeadless();
   await k.ingest();
-  return k;
+  return { ...k, sentNothing: () => expect(k.changes()).toBe(0) };
 }
 
+/** The shared case (../filter-dialog-cases.ts) on the real document. */
 async function opensAndDeclines(suffix: string, id: FilterId) {
   const k = await ingested();
-  const before = imageShape(k.session);
-  await k.run(`${C}.${suffix}`);
-  const d = k.session.state().dialog;
-  expect(d?.kind === "filter" && d.filter.id).toBe(id);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(await k.session.cancelFilterDialog()).toBe(true);
-  expect(imageShape(k.session)).toEqual(before);
-  expect(k.changes()).toBe(0);
+  await opensTheFilterDialog(k, suffix, id);
   k.dispose();
 }
 

@@ -756,26 +756,18 @@ fn cpu_check(ctx: &GpuContext, s: &mut LayerStack, step: &str) -> Result<(), Tes
             let d = diffs(&c, &g);
             let worst = d.iter().copied().max().unwrap_or(0);
             let off = d.iter().filter(|&&v| v > CPU_LEVELS).count();
-            // A dividing blend magnifies an ulp without bound where its
-            // divisor nears zero (Divide, the dodges and burns, Vivid
-            // Light; the non-separable four divide by a colour's range
-            // and by its distance from its luminosity); there only the
-            // 99 % holds.
-            let divides = s.layers().iter().any(|l| {
-                [
-                    "compose.divide",
-                    "compose.color_dodge",
-                    "compose.color_burn",
-                    "compose.vivid_light",
-                    "compose.hue",
-                    "compose.saturation",
-                    "compose.color",
-                    "compose.luminosity",
-                ]
-                .contains(&l.blend.id)
-            });
+            // Every blend keeps both bounds. The dividing blends (Divide,
+            // the dodges and burns, Vivid Light, and the non-separable
+            // four, which divide by a colour's range and by its distance
+            // from its luminosity) were excused from the worst-texel bound
+            // while the CPU fold rounded its f16 stores to nearest on a
+            // round-toward-zero device. With the device's rounding
+            // mirrored, each of the eight forced onto 1,000 random stacks
+            // of this generator (about 3,000 compared folds per mode, on
+            // Metal) stayed within it: Saturation 4 levels at worst, Color
+            // Burn and Vivid Light 3, the other five 2.
             prop_assert!(
-                (worst <= CPU_WORST || divides) && off * 100 <= d.len(),
+                worst <= CPU_WORST && off * 100 <= d.len(),
                 "{step}: the CPU fold is {worst} levels from the GPU fold, {off} of {} texels \
                  more than {CPU_LEVELS}",
                 d.len()
@@ -875,8 +867,7 @@ fn a_blend_if_ramp_over_an_exposed_blur_folds_as_on_the_device__feat__image_io_d
 /// the backdrop's luminosity, which the exposures pushed past 1; with
 /// round-to-nearest stores on a round-toward-zero device 137 texels of
 /// 3,150 were more than 2 levels apart (8 at worst), with the device's
-/// rounding mirrored 27 (4 at worst), inside the 99 % a dividing blend
-/// keeps.
+/// rounding mirrored 27 (4 at worst), inside both bounds.
 #[test]
 fn a_hue_layer_over_two_exposures_folds_as_on_the_device__feat__image_io_depth_color_modes() {
     let Some(ctx) = device() else { return };

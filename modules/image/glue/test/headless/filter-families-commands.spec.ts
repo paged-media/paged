@@ -10,34 +10,36 @@ import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
 import type { FilterId } from "../../src/filters";
-import { bundleOnHeadless, C, imageShape } from "../command-kit";
+import type { BlurKind } from "../../src/filters-blur-gallery";
+import { bundleOnHeadless, C } from "../command-kit";
+import {
+  opensTheBlurGallery,
+  opensTheFilterDialog,
+  refusesWithoutGpu,
+} from "../filter-dialog-cases";
 
 async function ingested() {
   const k = await bundleOnHeadless();
   await k.ingest();
-  return k;
+  return { ...k, sentNothing: () => expect(k.changes()).toBe(0) };
 }
 
+/** The shared cases (../filter-dialog-cases.ts) on the real document. */
 async function opensAndDeclines(suffix: string, id: FilterId) {
   const k = await ingested();
-  const before = imageShape(k.session);
-  await k.run(`${C}.${suffix}`);
-  const d = k.session.state().dialog;
-  expect(d?.kind === "filter" && d.filter.id).toBe(id);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(await k.session.cancelFilterDialog()).toBe(true);
-  expect(imageShape(k.session)).toEqual(before);
-  expect(k.changes()).toBe(0);
+  await opensTheFilterDialog(k, suffix, id);
+  k.dispose();
+}
+
+async function blurGallery(suffix: string, kind: BlurKind) {
+  const k = await ingested();
+  await opensTheBlurGallery(k, suffix, kind);
   k.dispose();
 }
 
 async function refuses(suffix: string) {
   const k = await ingested();
-  const before = imageShape(k.session);
-  await k.run(`${C}.${suffix}`);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(imageShape(k.session)).toEqual(before);
-  expect(k.changes()).toBe(0);
+  await refusesWithoutGpu(k, suffix);
   k.dispose();
 }
 
@@ -339,27 +341,27 @@ describe("WP5.2 Filter ▸ … over the real document [image.editor.filter-dialo
 
   it("filterFieldBlur", async () => {
     covers("command:media.paged.image.command.filterFieldBlur");
-    await opensAndDeclines("filterFieldBlur", "blurGallery");
+    await blurGallery("filterFieldBlur", "field");
   });
 
   it("filterIrisBlur", async () => {
     covers("command:media.paged.image.command.filterIrisBlur");
-    await opensAndDeclines("filterIrisBlur", "blurGallery");
+    await blurGallery("filterIrisBlur", "iris");
   });
 
   it("filterTiltShift", async () => {
     covers("command:media.paged.image.command.filterTiltShift");
-    await opensAndDeclines("filterTiltShift", "blurGallery");
+    await blurGallery("filterTiltShift", "tilt");
   });
 
   it("filterPathBlur", async () => {
     covers("command:media.paged.image.command.filterPathBlur");
-    await opensAndDeclines("filterPathBlur", "blurGallery");
+    await blurGallery("filterPathBlur", "path");
   });
 
   it("filterSpinBlur", async () => {
     covers("command:media.paged.image.command.filterSpinBlur");
-    await opensAndDeclines("filterSpinBlur", "blurGallery");
+    await blurGallery("filterSpinBlur", "spin");
   });
 
   it("solarize", async () => {

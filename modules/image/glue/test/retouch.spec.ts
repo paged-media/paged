@@ -21,9 +21,9 @@
 // The pixels are Rust's half (device tests in `image-js/src/stroke.rs`,
 // including the one that measures a heal landing nearer its destination
 // than a clone does). What lives here is the part that is glue: the
-// anchor's lifecycle, the refusal to paint without one, the alt-click
-// that must NOT start a stroke, and what the panel says about the
-// healing brush's limit.
+// anchor's lifecycle, the refusal to paint without one, and the alt-click
+// that must NOT start a stroke. What the panel says about the healing
+// brush's limit is retouch-section.dom.test.tsx.
 //
 // Node has no WebGPU, so every stroke here declines at the GPU gate, and
 // the ORDER of the two refusals turns out to be a real decision. It is
@@ -51,7 +51,6 @@ import manifestJson from "@paged-media/image-manifest/manifest.json";
 
 import { makeBrushGesture } from "../src/brush-tool";
 import { SAMPLING_TOOLS, STROKE_TOOLS } from "../src/engine";
-import { RetouchSection } from "../src/panels/image-panel";
 import { createImageSession } from "../src/session";
 import {
   makeFakeEditor,
@@ -220,82 +219,3 @@ describe("the alt-click anchor gesture", () => {
     handle.dispose();
   });
 });
-
-describe("the panel's Retouch section", () => {
-  const render = (over: Partial<Parameters<typeof RetouchSection>[0]> = {}) =>
-    textOf(
-      RetouchSection({
-        source: { x: 12, y: 34, aligned: true },
-        hasSelection: true,
-        onAligned: () => {},
-        onContentAwareFill: () => {},
-        ...over,
-      }),
-    )
-      .join(" ")
-      .replace(/\s+/g, " ");
-
-  it("shows the anchor, or says there is none", () => {
-    expect(render()).toContain("12, 34");
-    expect(render({ source: null })).toContain("not set");
-  });
-
-  it("describes what the healing brush actually does, and where it stops", () => {
-    // This text used to warn that a mean match still seams across a
-    // ramp. The solve removed that limit, so the warning had to go —
-    // leaving it would be a different kind of lie. What remains is the
-    // real edge case: no boundary, no correction.
-    const text = render();
-    expect(text).toContain("follows a ramp");
-    expect(text).toContain("falls back to a plain clone");
-    expect(text).not.toContain("still shows a seam");
-  });
-
-  it("offers content-aware fill, and states what it does and does not do", () => {
-    // This section used to say the feature was absent. It ships now, so
-    // the note describes the real thing — including the two limits that
-    // are genuinely there rather than the absence that no longer is.
-    const text = render();
-    expect(text).toContain("Content-aware fill");
-    expect(text).toContain("texture copied from elsewhere in the image");
-    // WP5.8: PatchMatch, coarse to fine, over the whole image — the
-    // windowed search and its stated limit are gone.
-    expect(text).toContain("coarse to fine");
-    expect(text).toContain("the search reaches the whole image");
-    expect(text).not.toContain("limited to a window");
-    expect(text).not.toContain("is not offered");
-  });
-
-  it("asks for a selection before it will fill", () => {
-    // The fill synthesises the SELECTION; with none there is no hole,
-    // and a button that did nothing would read as broken.
-    expect(render({ hasSelection: false })).toContain("Select an area first");
-  });
-
-  it("explains alt-click and aligned", () => {
-    const text = render();
-    expect(text).toContain("Alt-click");
-    expect(text).toContain("fixed offset");
-  });
-});
-
-/** Render a pure element tree to its text, executing the (hook-free)
- *  function components it contains. No react-dom needed. */
-function textOf(node: unknown, out: string[] = []): string[] {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return out;
-  if (typeof node === "string" || typeof node === "number") {
-    out.push(String(node));
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) textOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return textOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) textOf(el.props.children, out);
-  return out;
-}

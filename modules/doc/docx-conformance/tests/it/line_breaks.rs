@@ -25,11 +25,11 @@
 //!   `<w:cr/>` into U+2028 (a line break INSIDE the paragraph), never `\n`;
 //! - each Word paragraph lowers to ONE paragraph, and a blank line carries a
 //!   paragraph style with its pitch;
-//! - those paragraphs, laid out by the engine's rules (a U+2028 starts a new
-//!   line, a trailing one an empty line; a blank line is one line at its
-//!   style's leading; blank lines at one offset take the last caret's style),
-//!   put every line where Word does — except the one documented case, the
-//!   blank lines with different pitches, which is diagnosed;
+//! - the document opened as the bundle opens it (the prefilled skeleton on
+//!   the editor's engine model, with the section stories' grow rules) has
+//!   every visible line where Word put it, on both pages, by the engine's
+//!   own layout; the blank lines with different pitches are still
+//!   diagnosed by the lowering, for the open path that pours them;
 //! - save-back writes U+2028 back as `<w:br/>` where it was, and a zero-edit
 //!   save stays byte-identical.
 
@@ -39,10 +39,11 @@ use std::collections::HashMap;
 
 use crate::written::DocSession;
 use docx_conformance::{line_breaks_docx, LINE_BREAK_CASES};
-use docx_core::{Block, LINE_BREAK};
+use docx_core::Block;
 use docx_export::{ParagraphContentIn, RunContentIn, StoryContentIn};
 use docx_import::import_docx;
 use docx_lower::ir::{LoweredBlock, LoweredDoc, LoweredParagraph, PropValue};
+use paged_canvas::{CanvasModel, CanvasOptions, Mutation};
 use paged_ooxml::OpcPackage;
 
 fn word_map() -> serde_json::Value {
@@ -139,63 +140,134 @@ fn one_word_paragraph_is_one_native_paragraph_and_blank_lines_are_styled() {
     }
 }
 
-/// Lay the lowered paragraphs out on the engine's rules: page breaks from
-/// the break-before rule, a line per U+2028-separated part (a trailing break
-/// leaves an empty last line), a blank line one line at its leading, and
-/// blank lines that share an offset all at the LAST one's leading (the caret
-/// the pour sends last). Returns, per page, each visible line's label and
-/// its top in 12 pt grid lines.
+/// The engine's own layout of `line_breaks_docx()`, opened the way the
+/// bundle's standalone open does (`packages/doc-bundle/src/open.ts`,
+/// `openStandalone`): the prefilled skeleton (`DocSession::skeleton_prefilled`,
+/// the wasm door `skeleton_paged_prefilled`) loaded by the editor's engine
+/// model (`CanvasModel::load`, what `host.nativeDocument.open` runs), then
+/// every section story's grow rule as one batch, spelled as `growRuleOp` and
+/// `storySections` spell it. The body is in the skeleton, so the bundle
+/// pours nothing after that.
 ///
-/// This is the layout the lowering ASKS for. The engine on core-p64
-/// (`df63a5f`) does not yet give it for blank lines: an empty paragraph with
-/// no runs is laid at auto leading (1.2 × its style's point size) instead of
-/// its paragraph style's leading — the editor spec `doc-line-breaks.spec.ts`
-/// AC-DOCLB-2 measures that and stays red until core honours the style.
-fn engine_layout(ir: &LoweredDoc) -> Vec<Vec<(String, u32)>> {
-    let paras = paragraphs(ir);
-    let mut pitch: Vec<f32> = paras
+/// Returns, per page, each visible line's label (its first word) and its
+/// line on the 12 pt grid below the page's first visible line: the measure
+/// `line-breaks.word.json` records for Word. Every visible line is Inter
+/// 10 pt, so baselines step as the line tops Word's PDF gives.
+fn engine_layout() -> Vec<Vec<(String, u32)>> {
+    let session = DocSession::load(&line_breaks_docx()).expect("load");
+    let skeleton = session
+        .skeleton_prefilled("line-breaks.docx")
+        .expect("skeleton")
+        .expect("the native builder takes the fixture whole (no pour)");
+    let stories = session.skeleton_stories();
+    let inter = std::fs::read(
+        std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+            .join("../../../engine/core/corpus/fonts/Inter.ttf"),
+    )
+    .expect("engine/core/corpus/fonts/Inter.ttf");
+    let mut model = CanvasModel::load(
+        "line-breaks",
+        &skeleton.paged,
+        CanvasOptions {
+            fonts: vec![inter],
+            ..CanvasOptions::default()
+        },
+    )
+    .expect("the engine opens the skeleton");
+    // `storySections`: the section that opens each story.
+    let ir = serde_json::to_value(session.lowered()).expect("the lowering as JSON");
+    let sections = match ir["sections"].as_array() {
+        Some(s) if !s.is_empty() => s.clone(),
+        _ => vec![ir["section"].clone()],
+    };
+    let mut opening: Vec<Option<&serde_json::Value>> = vec![None; stories.len()];
+    for s in &sections {
+        let k = s["story"].as_u64().unwrap_or(0) as usize;
+        if k < opening.len() && opening[k].is_none() {
+            opening[k] = Some(s);
+        }
+    }
+    // `growRuleOp`, per story.
+    let ops: Vec<serde_json::Value> = stories
         .iter()
-        .map(|p| leading(ir, p.para_style_id.as_deref()))
-        .collect();
-    // Blank lines at one offset: the last caret wins.
-    let mut k = 0;
-    while k < paras.len() {
-        let mut j = k;
-        while j < paras.len() && paras[j].runs.is_empty() {
-            j += 1;
-        }
-        if j > k {
-            let last = pitch[j - 1];
-            pitch[k..j].iter_mut().for_each(|v| *v = last);
-            k = j;
-        } else {
-            k += 1;
-        }
-    }
-    let mut pages: Vec<Vec<(String, u32)>> = vec![vec![]];
-    let mut y = 0.0f32;
-    for (p, lead) in paras.iter().zip(pitch) {
-        let starts_page = matches!(
-            resolved(ir, p.para_style_id.as_deref(), "paragraphStartParagraph"),
-            Some(PropValue::Text(t)) if t == "NextPage"
-        );
-        if starts_page && y > 0.0 {
-            pages.push(vec![]);
-            y = 0.0;
-        }
-        let t = text(p);
-        for line in t.split(LINE_BREAK) {
-            if let Some(label) = line.split_whitespace().next() {
-                pages
-                    .last_mut()
-                    .unwrap()
-                    .push((label.to_string(), (y / 12.0).round() as u32));
+        .zip(&opening)
+        .map(|(id, section)| {
+            let mut args = serde_json::json!({
+                "storyId": id,
+                "grow": true,
+                "maxPages": null,
+                "copyFrameOptions": true,
+            });
+            let masters = section.map(|s| &s["masters"]);
+            for key in ["master", "firstMaster", "evenMaster"] {
+                if let Some(m) = masters.and_then(|m| m[key].as_str()) {
+                    args[key] = m.into();
+                }
             }
-            y += lead;
-        }
-        assert!(y <= 240.0, "the fixture never overflows a page");
-    }
-    pages
+            if let Some(start) = section.and_then(|s| s["sectionStart"].as_str()) {
+                if start != "newPage" {
+                    args["sectionStart"] = start.into();
+                }
+            }
+            serde_json::json!({ "op": "setFlowGrowRule", "args": args })
+        })
+        .collect();
+    let batch: Mutation =
+        serde_json::from_value(serde_json::json!({ "op": "batch", "args": { "ops": ops } }))
+            .expect("the grow rules on the wire");
+    model
+        .apply_mutation(&batch)
+        .expect("the engine takes the grow rules");
+
+    let texts: HashMap<(&str, u32), String> = model
+        .scene()
+        .stories
+        .iter()
+        .filter(|s| stories.contains(&s.self_id))
+        .flat_map(|s| {
+            s.story.paragraphs.iter().enumerate().map(|(k, p)| {
+                let t: String = p.runs.iter().map(|r| r.text.as_str()).collect();
+                ((s.self_id.as_str(), k as u32), t)
+            })
+        })
+        .collect();
+    let built = model.built();
+    built
+        .pages
+        .iter()
+        .map(|page| {
+            let mut lines: Vec<_> = page
+                .story_layout
+                .iter()
+                .filter(|l| l.cell.is_none() && stories.contains(&l.story_id))
+                .collect();
+            lines.sort_by_key(|l| {
+                (
+                    stories.iter().position(|s| *s == l.story_id),
+                    l.paragraph_idx,
+                    l.line_idx,
+                )
+            });
+            let mut first: Option<f32> = None;
+            let mut out = Vec::new();
+            for l in lines {
+                let text = &texts[&(l.story_id.as_str(), l.paragraph_idx)];
+                let range = l.byte_range.start as usize..l.byte_range.end as usize;
+                let line = text.get(range.clone()).unwrap_or_else(|| {
+                    panic!("line {range:?} of paragraph {}: {text:?}", l.paragraph_idx)
+                });
+                let Some(label) = line.split_whitespace().next() else {
+                    continue; // an empty line: Word's PDF has nothing to record
+                };
+                let top = *first.get_or_insert(l.baseline_y_pt);
+                out.push((
+                    label.to_string(),
+                    ((l.baseline_y_pt - top) / 12.0).round() as u32,
+                ));
+            }
+            out
+        })
+        .collect()
 }
 
 fn word_layout() -> Vec<Vec<(String, u32)>> {
@@ -219,25 +291,15 @@ fn word_layout() -> Vec<Vec<(String, u32)>> {
         .collect()
 }
 
+/// Word's recording is the expected side, the engine's layout the actual
+/// one, line by line on both pages. They agree on every line (no
+/// disagreement to record): a new difference fails here, and so does a
+/// line the engine adds, drops or moves to another page.
 #[test]
 fn the_engine_lays_every_line_where_word_does() {
-    let ir = lowered();
-    let engine = engine_layout(&ir);
     let word = word_layout();
-    assert_eq!(engine.len(), word.len(), "page count");
-    // Page 1: every line break and every same-style blank line, exactly.
-    assert_eq!(engine[0], word[0]);
-    // Page 2: B04 (24 pt) + B05 (12 pt) take 3 lines in Word, but blank
-    // lines at one offset share the last caret's style: 2 lines here, so L10
-    // sits one line higher. Diagnosed, below.
-    assert_eq!(
-        word[1],
-        vec![("L09".to_string(), 0), ("L10".to_string(), 4)]
-    );
-    assert_eq!(
-        engine[1],
-        vec![("L09".to_string(), 0), ("L10".to_string(), 3)]
-    );
+    assert_eq!(word.len(), 2, "Word laid the fixture on two pages");
+    assert_eq!(engine_layout(), word, "the engine's lines vs Word's");
 }
 
 #[test]

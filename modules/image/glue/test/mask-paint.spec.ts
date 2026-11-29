@@ -14,7 +14,7 @@
 
 // PAINTING ON LAYER MASKS — the glue over the REAL image-js wasm: Add
 // Layer Mask (reveal all / hide all), the Pixels/Mask edit target, its
-// one-undo-list step, and the panel toggle.
+// one-undo-list step. The panel toggle is mask-paint-section.dom.test.tsx.
 //
 // What is NOT here: a painted mask. A stroke is a WGSL dispatch and Node
 // has no GPU, so the stroke-into-mask proofs (eraser reveals, preview ==
@@ -27,8 +27,7 @@ import { createBundleHost } from "@paged-media/plugin-sdk";
 import type { PluginManifest } from "@paged-media/plugin-api";
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
-import { EMPTY_LAYER_STACK, PLAIN_LAYER_PARITY } from "../src/engine";
-import { LayersSection } from "../src/panels/image-panel";
+import { EMPTY_LAYER_STACK } from "../src/engine";
 import { createImageSession } from "../src/session";
 import {
   makeFakeEditor,
@@ -125,112 +124,5 @@ describe("layer masks as an edit target", () => {
       expect(cmds).toContain(`media.paged.image.command.${suffix}`);
       expect(MENU_ENTRIES.some(([, s]) => s === suffix)).toBe(true);
     }
-  });
-});
-
-describe("the panel's Pixels/Mask toggle", () => {
-  const base = {
-    history: null,
-    blendModes: ["normal"],
-    layersNote: null,
-    gpu: true,
-    disabled: false,
-    groups: [],
-  };
-  const noop = () => {};
-  const handlers = {
-    onSelect: noop,
-    onAdd: noop,
-    onDuplicate: noop,
-    onRemove: noop,
-    onMove: noop,
-    onVisible: noop,
-    onOpacity: noop,
-    onBlend: noop,
-    onLock: noop,
-    onAddAdjustment: noop,
-    onMaskFromSelection: noop,
-    onMaskToggle: noop,
-    onClip: noop,
-    onGroup: noop,
-    onUngroup: noop,
-    onGroupVisible: noop,
-    onGroupOpacity: noop,
-    onGroupPassThrough: noop,
-    onMaskClear: noop,
-    onBake: noop,
-    onUndo: noop,
-    onRedo: noop,
-    onAddMask: noop,
-    onEditTarget: noop,
-  };
-  const layer = (index: number, hasMask: boolean) => ({
-    index,
-    id: index + 1,
-    name: `L${index}`,
-    visible: true,
-    locked: false,
-    opacity: 1,
-    blend: "normal",
-    hasMask,
-    maskEnabled: true,
-    clipped: false,
-    group: null,
-    kind: "pixels" as const,
-    ...PLAIN_LAYER_PARITY,
-    locks: { ...PLAIN_LAYER_PARITY.locks },
-  });
-
-  /** Every element's props in a React tree, without a DOM (pure
-   *  components only; hooks are not run). */
-  function propsOf(node: unknown, out: Record<string, unknown>[] = []) {
-    if (node === null || node === undefined || typeof node !== "object")
-      return out;
-    if (Array.isArray(node)) {
-      for (const n of node) propsOf(n, out);
-      return out;
-    }
-    const el = node as { type?: unknown; props?: Record<string, unknown> };
-    if (typeof el.type === "function") {
-      return propsOf((el.type as (p: unknown) => unknown)(el.props), out);
-    }
-    if (el.props) {
-      out.push(el.props);
-      propsOf(el.props.children, out);
-    }
-    return out;
-  }
-
-  it("a masked layer shows the M toggle carrying the target; a maskless one offers Add mask", () => {
-    const calls: unknown[][] = [];
-    const all = propsOf(
-      LayersSection({
-        ...base,
-        ...handlers,
-        onAddMask: (i, reveal) => calls.push(["add", i, reveal]),
-        onEditTarget: (i, t) => calls.push(["target", i, t]),
-        layers: [layer(0, false), layer(1, true)],
-        active: 1,
-        editTarget: "mask",
-      }),
-    );
-    const toggle = all.find((p) => p["data-image-layer-edit-target"] === 1);
-    expect(toggle?.["data-target"]).toBe("mask");
-    expect(all.some((p) => p["data-image-layer-edit-target"] === 0)).toBe(
-      false,
-    );
-    const add = all.find((p) => p["data-image-layer-mask-new"] === 0);
-    expect(add).toBeDefined();
-    expect(all.some((p) => p["data-image-layer-mask-new"] === 1)).toBe(false);
-    // Clicking the toggle on the mask target goes back to pixels; Add
-    // mask is reveal-all, Alt-click hide-all.
-    (toggle?.onClick as () => void)();
-    (add?.onClick as (e: { altKey: boolean }) => void)({ altKey: false });
-    (add?.onClick as (e: { altKey: boolean }) => void)({ altKey: true });
-    expect(calls).toEqual([
-      ["target", 1, "pixels"],
-      ["add", 0, true],
-      ["add", 0, false],
-    ]);
   });
 });

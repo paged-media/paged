@@ -12,6 +12,7 @@ import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
 import { bundleOnFake, C, imageShape } from "./command-kit";
+import { addsTheEffect } from "./layer-style-cases";
 
 async function ingested() {
   const k = await bundleOnFake();
@@ -92,22 +93,13 @@ describe("Layer ▸ Layer Style [image.layers.styles]", () => {
     it(`${suffix} adds the effect with Photoshop's defaults and opens its pane (one undo step)`, async () => {
       cover();
       const k = await ingested();
-      const d0 = depth(k);
-      await k.run(`${C}.${suffix}`);
-      expect(k.session.state().dialog).toEqual({
-        kind: "layerStyle",
-        index: 0,
+      // The shared case (layer-style-cases.ts).
+      await addsTheEffect(
+        { ...k, sentNothing: () => expect(k.docOps()).toEqual([]) },
+        suffix,
         pane,
-      });
-      const row = k.session.state().layers.layers[0]!;
-      expect(row.style).toContain(key);
-      expect(depth(k)).toBe(d0 + 1);
-      // Running it again only opens the pane: the effect is there.
-      await k.run(`${C}.${suffix}`);
-      expect(depth(k)).toBe(d0 + 1);
-      await k.session.undo();
-      await expect(k.session.layerStyle(0)).toBeNull();
-      expect(k.docOps()).toEqual([]);
+        key,
+      );
       k.dispose();
     });
   }

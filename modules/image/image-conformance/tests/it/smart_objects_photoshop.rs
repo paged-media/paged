@@ -372,7 +372,7 @@ fn hash(b: &[u8]) -> String {
 /// `PAGED_SMART_READBACK_OUT=<stage>/smart-readback cargo nextest run -p image-conformance
 /// --run-ignored only write_smart_readback_inputs`.
 #[test]
-#[ignore = "maintainer: stages the smart-readback probe's inputs"]
+#[ignore = "maintainer: stages the smart-readback probe's inputs: PAGED_SMART_READBACK_OUT=<stage>/smart-readback cargo nextest run -p image-conformance --run-ignored only write_smart_readback_inputs, then tooling/oracle/photoshop/probes/smart-readback.jsx"]
 fn write_smart_readback_inputs() {
     let Ok(dir) = std::env::var("PAGED_SMART_READBACK_OUT") else {
         paged_test_resources::skip!(

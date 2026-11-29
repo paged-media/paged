@@ -16,19 +16,14 @@ import { describe, expect, it } from "bun:test";
 
 import { covers } from "@paged-media/test-kit";
 
-import { filterDef, filterDefaults, type FilterId } from "../src/filters";
-import {
-  bundleOnFake,
-  C,
-  imageShape,
-  PANEL_ID,
-  sourcePixels,
-} from "./command-kit";
+import type { FilterId } from "../src/filters";
+import { bundleOnFake, C, imageShape, PANEL_ID } from "./command-kit";
+import { opensTheFilterDialog } from "./filter-dialog-cases";
 
 async function ingested() {
   const k = await bundleOnFake();
   await k.ingest();
-  return k;
+  return { ...k, sentNothing: () => expect(k.docOps()).toEqual([]) };
 }
 
 /** The filter command for `id`: refuses without an image; with one it
@@ -45,26 +40,12 @@ async function opensTheDialog(id: FilterId, label: RegExp) {
   expect(none.fake.mutations).toEqual([]);
   none.dispose();
 
+  // With one: the shared case (filter-dialog-cases.ts), and the panel the
+  // fake editor saw opened.
   const k = await ingested();
-  const before = imageShape(k.session);
-  const pixels = await sourcePixels(k.session);
   k.opened.length = 0;
-  await k.run(`${C}.${suffix}`);
+  await opensTheFilterDialog(k, suffix, id);
   expect(k.opened).toEqual([PANEL_ID]);
-  const d = k.session.state().dialog;
-  expect(d?.kind).toBe("filter");
-  if (d?.kind !== "filter") throw new Error("no filter dialog");
-  expect(d.filter.id).toBe(id);
-  expect(d.filter.values).toEqual(filterDefaults(filterDef(id)));
-  expect(d.filter.applied).toBe(false);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(imageShape(k.session)).toEqual(before);
-  expect(await sourcePixels(k.session)).toEqual(pixels);
-  expect(await k.session.commitFilterDialog()).toBe(false);
-  expect(await k.session.cancelFilterDialog()).toBe(true);
-  expect(k.session.state().dialog).toBeNull();
-  expect(imageShape(k.session)).toEqual(before);
-  expect(k.docOps()).toEqual([]);
   k.dispose();
 }
 

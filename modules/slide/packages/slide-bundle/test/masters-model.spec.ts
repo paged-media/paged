@@ -429,6 +429,48 @@ describe("masters and layouts", () => {
       "batch",
       "batch",
     ]);
+    expect(sent[0]!.args).toEqual({ master: "m2", name: "Empty" });
+    // Preserve is the layout's own label, written on its master page.
+    const preserve = sent[1]!.args as {
+      master: string;
+      mutation: { op: string; args: { page: string; value: string } };
+    };
+    expect(preserve.master).toBe("m2");
+    expect(preserve.mutation.op).toBe("setPageMetadata");
+    expect(preserve.mutation.args.page).toBe("m2pg");
+    expect(JSON.parse(preserve.mutation.args.value).data.master).toEqual({
+      kind: "layout",
+      preserve: true,
+    });
+    expect(sent[2]!.args).toEqual({ master: "m2" });
+    // The picture placeholder: a frame on the layout, labelled as one.
+    const placed = sent[3]!.args.ops as {
+      op: string;
+      args: { mutation?: { op: string; args: { value?: string } } };
+    }[];
+    expect(placed.map((o) => o.args.mutation?.op ?? o.op)).toEqual([
+      "insertTextFrame",
+      "bindCreated",
+      "insertText",
+      "setPluginMetadata",
+    ]);
+    expect(
+      JSON.parse(placed[3]!.args.mutation!.args.value!).data.placeholder,
+    ).toEqual({ type: "pic", idx: 1 });
+    // The title placeholder's style: its text at the new size.
+    expect(sent[4]!.args.ops).toEqual([
+      {
+        op: "setElementProperty",
+        args: {
+          elementId: {
+            kind: "storyRange",
+            id: { story_id: "Story/1", start: 0, end: 5 },
+          },
+          path: "characterFontSize",
+          value: { type: "length", value: 60 },
+        },
+      },
+    ]);
     const change = sent[5]!.args.ops as { op: string }[];
     expect(change[0]!.op).toBe("applyMasterToPage");
     expect(change.at(-2)!.op).toBe("setPageOverrides");

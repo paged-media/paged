@@ -1,6 +1,24 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
 use image_psd::PsdFile;
 #[test]
-#[ignore = "tool: dumps the named layer of one PSD (PAGED_FILE, PAGED_LAYER)"]
+#[ignore = "tool: dumps the named layer of one PSD: PAGED_FILE=<file.psd> PAGED_LAYER=<name> cargo nextest run -p image-conformance --run-ignored only zz_layerdump::layerdump --no-capture"]
 fn layerdump() {
     let path = std::env::var("PAGED_FILE").unwrap();
     let want = std::env::var("PAGED_LAYER").unwrap();

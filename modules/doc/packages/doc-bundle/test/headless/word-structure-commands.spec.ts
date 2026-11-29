@@ -45,10 +45,13 @@ requireDocx("doc headless — Word structure commands");
 
 const STORY = "docx_s0";
 
+type Outcome = { applied: boolean; error?: string };
+
 describe.skipIf(!docxPresent)(
   "doc headless — Word structure commands @feat:doc-word-fields",
   () => {
     let h: HeadlessHost;
+    const opened: unknown[][] = [];
     const command = (id: string) =>
       (
         h.contributions.find((c) => c.kind === "command" && c.id === id)!
@@ -79,6 +82,11 @@ describe.skipIf(!docxPresent)(
       h = await createHeadlessHost({
         resolveFrom: ENGINE_ANCHOR,
         console: silent,
+        shell: {
+          openPanel: (...args: unknown[]) => void opened.push(args),
+          closePanel: () => {},
+          pickFile: async () => [],
+        },
       });
       h.loadBundle(docBundle);
       const importer = h
@@ -120,6 +128,8 @@ describe.skipIf(!docxPresent)(
 
     it("inserts a page number, a page count and a date at the caret", async () => {
       covers("command:media.paged.doc.command.word.insertPageNumber");
+      covers("command:media.paged.doc.command.word.insertPageCount");
+      covers("command:media.paged.doc.command.word.insertDate");
       const before = await codes();
       await run("insertPageNumber", await at("Body text"));
       await run("insertPageCount", await at("Body text"));
@@ -132,6 +142,7 @@ describe.skipIf(!docxPresent)(
     });
 
     it("Cmd+Alt+F puts a footnote at the caret", async () => {
+      covers("command:media.paged.doc.command.word.footnote");
       const notes = () => h.host.document.collection("footnotes");
       const n = (await notes()).length;
       await run("footnote", await at("A closing"));
@@ -142,15 +153,15 @@ describe.skipIf(!docxPresent)(
       // The fields already show the layout's values: F9 writes what
       // changed, and with nothing to change the engine refuses, as Word
       // does nothing.
+      covers("command:media.paged.doc.command.word.updateFields");
+      covers("command:media.paged.doc.command.word.toggleFieldCodes");
       const r = (await run(
         "updateFields",
         await at("Body text"),
-      )) as unknown as { applied: boolean; error?: string } | undefined;
-      expect(
-        r === undefined ||
-          r.applied ||
-          /already shows its result/.test(r.error ?? ""),
-      ).toBe(true);
+      )) as unknown as Outcome;
+      expect(r.applied || /already shows its result/.test(r.error ?? "")).toBe(
+        true,
+      );
       await run("toggleFieldCodes", await at("Body text"));
       expect(
         await h.objects.get("doc", "documentShowFieldCodes"),
@@ -162,6 +173,7 @@ describe.skipIf(!docxPresent)(
     });
 
     it("a table of contents is built from the heading styles", async () => {
+      covers("command:media.paged.doc.command.word.insertToc");
       const paras = async () =>
         (await h.host.document.storyContent(STORY))!.paragraphs.length;
       const n = await paras();
@@ -170,6 +182,7 @@ describe.skipIf(!docxPresent)(
     });
 
     it("a page break starts the text after the caret on a new page", async () => {
+      covers("command:media.paged.doc.command.word.pageBreak");
       const paras = async () =>
         (await h.host.document.storyContent(STORY))!.paragraphs.length;
       const n = await paras();
@@ -208,63 +221,106 @@ describe.skipIf(!docxPresent)(
       expect(after.marginLeftPt).toBe(36);
     });
 
-    it("every structure command runs on the open document", async () => {
-      const names = [
-        "sectionNextPage",
-        "sectionOddPage",
-        "sectionEvenPage",
-        "sectionContinuous",
-        "endnote",
-        "updateToc",
-        "editHeader",
-        "differentFirstPage",
-        "differentOddEven",
-        "linkToPrevious",
-        "closeHeaderFooter",
-        "editFooter",
-        "closeHeaderFooter",
-        "crossReference",
-        "field",
-        "bookmark",
-        "indexEntry",
-        "pageSetup",
-      ] as const;
+    it("every structure command does what it says on the open document", async () => {
+      const paras = async () =>
+        (await h.host.document.storyContent(STORY))!.paragraphs.length;
+      const ran = async (name: keyof typeof WORD_COMMAND, where = "remark") =>
+        (await run(name, await at(where))) as unknown as Outcome;
+      const startRule = async (where: string) => {
+        h.setTextSelection(await at(where));
+        const p = await h.host.text.properties([
+          "paragraphStartParagraph" as never,
+        ]);
+        const r = p?.["paragraphStartParagraph" as never];
+        return r === "mixed" ? "mixed" : (r?.value ?? null);
+      };
+      const rule = async () =>
+        (
+          await h.host.document.collection<{
+            selfId: string;
+            growRule?: { firstMaster?: string; evenMaster?: string } | null;
+          }>("stories")
+        ).find((s) => s.selfId === STORY)?.growRule;
+
+      // Section breaks: a paragraph break at the caret (inside a
+      // paragraph), the text after it starting over as the break says.
       covers("command:media.paged.doc.command.word.sectionNextPage");
       covers("command:media.paged.doc.command.word.sectionOddPage");
       covers("command:media.paged.doc.command.word.sectionEvenPage");
+      for (const [name, where, start] of [
+        ["sectionNextPage", "closing", "NextPage"],
+        ["sectionOddPage", "remark", "NextOddPage"],
+        ["sectionEvenPage", "with a note", "NextEvenPage"],
+      ] as const) {
+        const n = await paras();
+        expect(await ran(name, where)).toEqual({ applied: true });
+        expect(await paras()).toBe(n + 1);
+        expect(await startRule(where)).toBe(start);
+      }
       covers("command:media.paged.doc.command.word.sectionContinuous");
+      const n = await paras();
+      expect(await ran("sectionContinuous", "a note")).toEqual({
+        applied: true,
+      });
+      expect(await paras()).toBe(n + 1);
+
       covers("command:media.paged.doc.command.word.endnote");
+      const endnotes = (await h.host.document.collection("endnotes")).length;
+      expect(await ran("endnote")).toEqual({ applied: true });
+      expect((await h.host.document.collection("endnotes")).length).toBe(
+        endnotes + 1,
+      );
+
       covers("command:media.paged.doc.command.word.updateToc");
+      const toc = await ran("updateToc");
+      expect(toc.applied || /already/.test(toc.error ?? "")).toBe(true);
+
+      // The header and footer bands: entered, toggled, left.
       covers("command:media.paged.doc.command.word.editHeader");
+      expect(await ran("editHeader")).toEqual({ applied: true });
+      expect(h.subContext()?.kind).toBe("header");
       covers("command:media.paged.doc.command.word.differentFirstPage");
+      const first = (await rule())?.firstMaster;
+      expect(await ran("differentFirstPage")).toEqual({ applied: true });
+      expect((await rule())?.firstMaster ?? null).not.toBe(first ?? null);
       covers("command:media.paged.doc.command.word.differentOddEven");
+      expect(await ran("differentOddEven")).toEqual({ applied: true });
+      // The header bar's toggle rewrote the first story's rule.
+      expect((await rule())?.evenMaster).toBeTruthy();
       covers("command:media.paged.doc.command.word.linkToPrevious");
+      // The header band is the first section's: it has no previous one.
+      expect(await ran("linkToPrevious")).toEqual({
+        applied: false,
+        error: "the first section has no previous one",
+      });
       covers("command:media.paged.doc.command.word.closeHeaderFooter");
+      expect(await ran("closeHeaderFooter")).toEqual({ applied: true });
+      expect(h.subContext()).toBeNull();
       covers("command:media.paged.doc.command.word.editFooter");
+      expect(await ran("editFooter")).toEqual({ applied: true });
+      expect(h.subContext()?.kind).toBe("footer");
+      expect(await ran("closeHeaderFooter")).toEqual({ applied: true });
+      expect(h.subContext()).toBeNull();
+
+      // Word's dialogs: their section of the References panel.
       covers("command:media.paged.doc.command.word.crossReference");
       covers("command:media.paged.doc.command.word.field");
       covers("command:media.paged.doc.command.word.bookmark");
       covers("command:media.paged.doc.command.word.indexEntry");
       covers("command:media.paged.doc.command.word.pageSetup");
-      covers("command:media.paged.doc.command.word.pageBreak");
-      covers("command:media.paged.doc.command.word.footnote");
-      covers("command:media.paged.doc.command.word.updateFields");
-      covers("command:media.paged.doc.command.word.toggleFieldCodes");
-      covers("command:media.paged.doc.command.word.insertToc");
-      covers("command:media.paged.doc.command.word.insertPageNumber");
-      covers("command:media.paged.doc.command.word.insertPageCount");
-      covers("command:media.paged.doc.command.word.insertDate");
-      for (const name of names) {
-        await run(name, await at("A closing"));
+      for (const name of [
+        "crossReference",
+        "field",
+        "bookmark",
+        "indexEntry",
+        "pageSetup",
+      ] as const) {
+        opened.length = 0;
+        expect(await ran(name)).toEqual({ applied: true });
+        expect(opened).toEqual([
+          ["media.paged.doc.panel.references", { target: name }],
+        ]);
       }
-      // The header bar's toggles rewrote the first story's rule.
-      const stories = await h.host.document.collection<{
-        selfId: string;
-        growRule?: { evenMaster?: string } | null;
-      }>("stories");
-      expect(
-        stories.find((s) => s.selfId === STORY)?.growRule?.evenMaster,
-      ).toBeTruthy();
     });
   },
 );

@@ -10,6 +10,7 @@ import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 
 import { bundleOnHeadless, C } from "../command-kit";
+import { addsTheEffect } from "../layer-style-cases";
 
 async function ingested() {
   const k = await bundleOnHeadless();
@@ -22,18 +23,15 @@ const depth = (k: K) => k.session.state().history?.depth ?? 0;
 
 /** Run an effect command: it adds the effect (one undo step), opens its
  *  pane, and sends nothing to the document. */
+/** The shared case (../layer-style-cases.ts) on the real document. */
 async function addsEffect(suffix: string, pane: string, key: string) {
   const k = await ingested();
-  const d0 = depth(k);
-  await k.run(`${C}.${suffix}`);
-  expect(k.session.state().dialog).toEqual({
-    kind: "layerStyle",
-    index: 0,
+  await addsTheEffect(
+    { ...k, sentNothing: () => expect(k.changes()).toBe(0) },
+    suffix,
     pane,
-  });
-  expect(k.session.state().layers.layers[0]!.style).toContain(key);
-  expect(depth(k)).toBe(d0 + 1);
-  expect(k.changes()).toBe(0);
+    key,
+  );
   k.dispose();
 }
 

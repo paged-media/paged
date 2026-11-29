@@ -529,10 +529,13 @@ fn saved_cases() -> Vec<(&'static str, Vec<u8>, Pixels)> {
 /// Writes the saved documents for a recording (`PAGED_MODE_READBACK_OUT`,
 /// then `tooling/oracle/photoshop/probes/mode-readback.jsx`).
 #[test]
-#[ignore = "writes the mode-readback probe's inputs; run by hand with PAGED_MODE_READBACK_OUT"]
+#[ignore = "maintainer: writes the mode-readback probe's inputs: PAGED_MODE_READBACK_OUT=<dir> cargo nextest run -p image-conformance --run-ignored only write_mode_readback_inputs, then tooling/oracle/photoshop/probes/mode-readback.jsx"]
 fn write_mode_readback_inputs() {
     let Ok(out) = std::env::var("PAGED_MODE_READBACK_OUT") else {
-        return;
+        paged_test_resources::skip!(
+            paged_test_resources::Resource::Tools,
+            "mode-readback inputs: PAGED_MODE_READBACK_OUT is not set"
+        );
     };
     let out = PathBuf::from(out);
     std::fs::create_dir_all(&out).expect("out dir");

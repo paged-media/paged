@@ -370,7 +370,7 @@ fn written(ctx: &image_gpu::GpuContext) -> Vec<u8> {
 /// nextest run -p image-conformance write_probe_input --run-ignored only`
 /// writes `<dir>/paged-vectors.psd` (README, "vector-paths").
 #[test]
-#[ignore = "writes the Photoshop probe's input"]
+#[ignore = "maintainer: writes the vector-paths probe's input: PAGED_VECTOR_PROBE_INPUT=<dir> cargo nextest run -p image-conformance --run-ignored only write_probe_input, then tooling/oracle/photoshop/probes/vector-paths.jsx"]
 fn write_probe_input() {
     let dir = std::env::var("PAGED_VECTOR_PROBE_INPUT").expect("PAGED_VECTOR_PROBE_INPUT");
     let ctx = image_conformance::device::test_device().expect("a GPU");

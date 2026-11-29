@@ -41,7 +41,6 @@ import type {
 
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
-import { ChannelsSection } from "../src/panels/image-panel";
 import { createImageSession } from "../src/session";
 import {
   makeFakeEditor,
@@ -149,80 +148,3 @@ describe("the channels readout (real engine wasm)", () => {
     handle.dispose();
   });
 });
-
-describe("the panel's Channels section", () => {
-  const render = (over: Partial<Parameters<typeof ChannelsSection>[0]> = {}) =>
-    textOf(
-      ChannelsSection({
-        channels: [
-          { name: "red", min: 10, max: 20, mean: 15 },
-          { name: "green", min: 30, max: 40, mean: 35 },
-          { name: "blue", min: 50, max: 60, mean: 55 },
-          { name: "alpha", min: 255, max: 255, mean: 255 },
-          { name: "luma", min: 27, max: 37, mean: 32 },
-        ],
-        disabled: false,
-        onLoadSelection: () => {},
-        ...over,
-      }),
-    )
-      .join(" ")
-      .replace(/\s+/g, " ");
-
-  it("lists every channel with its range and mean", () => {
-    const text = render();
-    for (const n of ["red", "green", "blue", "alpha", "luma"]) {
-      expect(text).toContain(n);
-    }
-    expect(text).toContain("10–20 · mean 15.0");
-    expect(text).toContain("27–37 · mean 32.0");
-  });
-
-  it("states that a load is a copy, not a threshold", () => {
-    // The property that makes luminosity masking work at all, said where
-    // the designer is when they use it.
-    expect(render()).toContain("no threshold");
-  });
-
-  it("points at where a channel is viewed on its own (WP5.5)", () => {
-    // The view is a display transform now (ADR 470): the note says where
-    // it lives and that the document is untouched.
-    const text = render();
-    expect(text).toContain("use the eye beside it");
-    expect(text).toContain("without changing the document");
-  });
-
-  it("before an ingest it asks for one, rather than showing zeros", () => {
-    const text = render({ channels: null });
-    expect(text).toContain("Choose Use selected frame");
-    expect(text).not.toContain("mean 0");
-  });
-
-  it("an unmeasured channel says so instead of reading as flat black", () => {
-    const text = render({
-      channels: [{ name: "red", min: null, max: null, mean: null }],
-    });
-    expect(text).toContain("unmeasured");
-  });
-});
-
-/** Render a pure element tree to its text, executing the (hook-free)
- *  function components it contains. No react-dom needed. */
-function textOf(node: unknown, out: string[] = []): string[] {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return out;
-  if (typeof node === "string" || typeof node === "number") {
-    out.push(String(node));
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) textOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return textOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) textOf(el.props.children, out);
-  return out;
-}

@@ -337,27 +337,62 @@ describe("[image.ml.generate-image] the Tier B commands (payload carries the pro
     covers("command:media.paged.image.command.skyReplacement");
     covers("command:media.paged.image.command.colorize");
     covers("command:media.paged.image.command.skinSmoothing");
-    const { k } = await ingested({ script: true });
+    const { k, fake } = await ingested({ script: true });
+    const asked = () => fake.calls.map((c) => c.capability);
     selectLeft(k);
     const d0 = depth(k);
+    // Remove fills the selection in place: no new layer.
     await k.run(`${C}.removeHq`);
     expect(depth(k)).toBe(d0 + 1);
+    expect(layers(k)).toHaveLength(1);
+    expect(asked()).toEqual(["inpaint"]);
+    // Remove Background masks the layer (the scripted matting).
     await k.run(`${C}.removeBackground`);
+    expect(depth(k)).toBe(d0 + 2);
+    expect(layers(k)).toHaveLength(1);
     expect(layers(k)[0]!.hasMask).toBe(true);
-    await k.run(`${C}.skyReplacement`, { prompt: "dusk" });
-    await k.run(`${C}.colorize`);
-    await k.run(`${C}.skinSmoothing`);
-    expect(layers(k)).toHaveLength(4);
+    // Each preset is one edit that adds one layer, named after its prompt.
+    for (const [id, args, prompt, capabilities] of [
+      [
+        "skyReplacement",
+        { prompt: "dusk" },
+        "replace the sky with dusk",
+        ["edit"],
+      ],
+      ["colorize", undefined, "colorize this image", ["edit"]],
+      ["skinSmoothing", undefined, "smooth the skin", ["landmarks", "edit"]],
+    ] as const) {
+      const n = layers(k).length;
+      const calls = asked().length;
+      await k.run(`${C}.${id}`, args);
+      expect(layers(k)).toHaveLength(n + 1);
+      expect(layers(k)[n]!.name.startsWith(prompt)).toBe(true);
+      expect(asked().slice(calls)).toEqual([...capabilities]);
+      expect(k.session.state().status).toMatch(/added a layer .*one undo step/);
+    }
+    expect(depth(k)).toBe(d0 + 5);
     k.dispose();
   });
 
   it("superZoom and jpegArtifacts", async () => {
     covers("command:media.paged.image.command.superZoom");
     covers("command:media.paged.image.command.jpegArtifacts");
-    const { k } = await ingested();
+    const { k, fake } = await ingested();
+    const d0 = depth(k);
     await k.run(`${C}.superZoom`, { scale: 4 });
+    expect(layers(k).map((l) => l.name)).toEqual(["Background", "Super Zoom"]);
     await k.run(`${C}.jpegArtifacts`);
-    expect(layers(k)).toHaveLength(3);
+    expect(layers(k).map((l) => l.name)).toEqual([
+      "Background",
+      "Super Zoom",
+      "JPEG Artifact Removal",
+    ]);
+    // Both run on the super-resolution capability, one undo step each.
+    expect(fake.calls.map((c) => c.capability)).toEqual([
+      "superres",
+      "superres",
+    ]);
+    expect(depth(k)).toBe(d0 + 2);
     k.dispose();
   });
 });

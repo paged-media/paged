@@ -439,9 +439,26 @@ describe("renderSelectedWebFrame — the command handler", () => {
 
   it("no-ops with a guidance log when the selection isn't a single element", async () => {
     covers("command:media.paged.web.command.renderWebFrame");
-    const { host } = makeHost({ metadata: envelopeFor(DEFAULT_SOURCE) });
-    (host as unknown as { selection: { get(): ElementId[] } }).selection.get =
-      () => [];
-    await expect(renderSelectedWebFrame(host)).resolves.toBeUndefined();
+    const { host, sceneLayer, diags } = makeHost({
+      metadata: envelopeFor(DEFAULT_SOURCE),
+      supportsSceneLayer: true,
+    });
+    const said: string[] = [];
+    (host as unknown as { log: unknown }).log = {
+      ...silent,
+      info: (m: string) => void said.push(m),
+    };
+    for (const selection of [[], [WEB_ID, WEB_ID]]) {
+      said.length = 0;
+      (host as unknown as { selection: { get(): ElementId[] } }).selection.get =
+        () => selection;
+      await expect(renderSelectedWebFrame(host)).resolves.toBeUndefined();
+      expect(said).toEqual([
+        "renderWebFrame: select a single web frame to render",
+      ]);
+    }
+    // Nothing rendered, nothing reported against a frame.
+    expect(sceneLayer).not.toHaveBeenCalled();
+    expect(diags).toEqual([]);
   });
 });

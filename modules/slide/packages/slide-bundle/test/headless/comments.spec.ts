@@ -134,10 +134,11 @@ describe("[plugin-slide.comments] comments, headless", () => {
   }, 120_000);
 
   it("the typed commands add, reply, resolve and delete on a slide of an opened deck", async () => {
+    // Asserted here: the reply's id and the delete (a second one refuses).
+    // What add, reply and resolve leave in the deck is asserted by the
+    // export round trip below, which claims them.
     covers(
-      "command:media.paged.slide.command.addComment",
       "command:media.paged.slide.command.replyComment",
-      "command:media.paged.slide.command.resolveComment",
       "command:media.paged.slide.command.deleteComment",
     );
     const d = await open(fixture("placeholders"), "placeholders.pptx");
@@ -165,6 +166,11 @@ describe("[plugin-slide.comments] comments, headless", () => {
 
   it("an untouched deck exports its own bytes; comments added, replied and resolved come back on import", async () => {
     covers("exporter:media.paged.slide.exporter.pptx");
+    covers(
+      "command:media.paged.slide.command.addComment",
+      "command:media.paged.slide.command.replyComment",
+      "command:media.paged.slide.command.resolveComment",
+    );
     const original = fixture("placeholders");
     const d = await open(original, "placeholders.pptx");
     // Kept comments (every slide's list, empty) are not an edit.

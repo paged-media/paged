@@ -15,7 +15,8 @@
 // The RETOUCH tools' glue (wave 6): dodge / burn / sponge, blur /
 // sharpen, the spot healing brush and patch — the facade's wire, the
 // session's options and its honest decline in Node, and the doors
-// executed on the REAL image-js wasm (booted with initSync, no GPU).
+// executed on the REAL image-js wasm (booted with initSync, no GPU). The
+// Tone section is retouch-tools-section.dom.test.tsx.
 //
 // What is NOT here: retouched pixels. Every one of these strokes is a
 // WGSL dispatch; the pixel proofs live in Rust (image-js/src/stroke.rs
@@ -38,7 +39,6 @@ import {
   wrapEngine,
   type ImageWasmModule,
 } from "../src/engine";
-import { ToneSection } from "../src/panels/sections/tone-section";
 import { patchOffset } from "../src/patch-tool";
 import { createImageSession } from "../src/session";
 import {
@@ -99,25 +99,6 @@ async function ingest() {
   return { handle, session };
 }
 
-/** Every element's props in a React tree, without a DOM. */
-function propsOf(node: unknown, out: Record<string, unknown>[] = []) {
-  if (node === null || node === undefined || typeof node !== "object")
-    return out;
-  if (Array.isArray(node)) {
-    for (const n of node) propsOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return propsOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) {
-    out.push(el.props);
-    propsOf(el.props.children, out);
-  }
-  return out;
-}
-
 describe("dodge / burn / sponge", () => {
   it("the three are stroke tools that take tone options", () => {
     for (const t of ["dodge", "burn", "sponge"] as const) {
@@ -173,33 +154,6 @@ describe("dodge / burn / sponge", () => {
     }
     session.dispose();
     handle.dispose();
-  });
-
-  it("the panel section edits range, exposure and the sponge mode", () => {
-    const patches: unknown[] = [];
-    const all = propsOf(
-      ToneSection({
-        tone: DEFAULT_TONE,
-        disabled: false,
-        onChange: (p) => patches.push(p),
-      }),
-    );
-    const find = (k: string) =>
-      all.find((p) => k in p) as Record<string, unknown>;
-    (find("data-image-tone-range").onChange as (e: unknown) => void)({
-      target: { value: "highlights" },
-    });
-    (find("data-image-tone-exposure").onChange as (e: unknown) => void)({
-      target: { value: "0.3" },
-    });
-    (find("data-image-tone-sponge").onChange as (e: unknown) => void)({
-      target: { value: "saturate" },
-    });
-    expect(patches).toEqual([
-      { range: "highlights" },
-      { exposure: 0.3 },
-      { saturate: true },
-    ]);
   });
 
   it("the tools are in the manifest", () => {

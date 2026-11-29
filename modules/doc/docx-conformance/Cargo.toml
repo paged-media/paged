@@ -36,4 +36,7 @@ dml-native.workspace = true
 # draws them, and the turn the lowering gives a shape.
 paged-model.workspace = true
 paged-preset-geom = { path = "../../../engine/core/crates/paged-preset-geom" }
+# The editor's engine model: the line-break test opens the prefilled skeleton
+# with it and reads the engine's own lines (tests/it/line_breaks.rs).
+paged-canvas = { path = "../../../engine/core/crates/paged-canvas" }
 dml-geom = { path = "../../../platform/shared/dml-geom" }

@@ -25,7 +25,6 @@ import manifestJson from "@paged-media/image-manifest/manifest.json";
 
 import { wrapEngine, type ImageWasmModule } from "../src/engine";
 import { createImageSession } from "../src/session";
-import { BrushPresetsSection } from "../src/panels/image-panel";
 import {
   makeFakeEditor,
   mapBacking,
@@ -49,65 +48,6 @@ const ONE_PRESET_WIRE =
   '"transfer":null,"pose":null,"wetEdges":null,"noise":null,' +
   '"buildUp":null,"protectTexture":null,"pressureOverridesSize":null,' +
   '"pressureOverridesOpacity":null,"smoothing":null,"toolOptions":null}}]}';
-
-/** A library whose presets exercise every "cannot apply that" branch. */
-const AWKWARD_WIRE = JSON.stringify({
-  version: 6,
-  minorVersion: 2,
-  presetCount: 4,
-  sampleCount: 1,
-  warnings: ["HierarchyUnbalanced { opens: 2, closes: 1 }"],
-  presets: [
-    {
-      index: 0,
-      name: "Bitmap 64",
-      kind: "sampled",
-      diameter: 64,
-      diameterUnit: "#Pxl",
-      hardness: null,
-      spacing: 0.4,
-      spacingEnabled: true,
-      roundness: 1,
-      angle: 0,
-    },
-    {
-      index: 1,
-      name: "Angled ellipse",
-      kind: "computed",
-      diameter: 40,
-      diameterUnit: "#Pxl",
-      hardness: 0.9,
-      spacing: 0.2,
-      spacingEnabled: false,
-      roundness: 0.4,
-      angle: 45,
-    },
-    {
-      index: 2,
-      name: "Percent size",
-      kind: "computed",
-      diameter: 50,
-      diameterUnit: "#Prc",
-      hardness: 0.1,
-      spacing: 0.3,
-      spacingEnabled: true,
-      roundness: 1,
-      angle: 0,
-    },
-    {
-      index: 3,
-      name: "Exotic",
-      kind: "unsupported",
-      diameter: null,
-      diameterUnit: null,
-      hardness: null,
-      spacing: null,
-      spacingEnabled: null,
-      roundness: null,
-      angle: null,
-    },
-  ],
-});
 
 /** A wasm stub whose only job is to answer `abr_presets`. */
 function fakeWasm(answer: string | (() => string)) {
@@ -158,72 +98,6 @@ describe("the engine facade's .abr door", () => {
     expect(() => engine.abrPresets(new Uint8Array([1]))).toThrow(
       /legacy \.abr version 1/,
     );
-  });
-});
-
-describe("the panel's Brush presets section", () => {
-  const render = (
-    over: Partial<Parameters<typeof BrushPresetsSection>[0]> = {},
-  ) =>
-    textOf(
-      BrushPresetsSection({
-        library: null,
-        libraryName: null,
-        activePreset: null,
-        disabled: false,
-        onLoad: () => {},
-        onApply: () => {},
-        onClose: () => {},
-        ...over,
-      }),
-    )
-      .join(" ")
-      .replace(/\s+/g, " ");
-
-  const lib = (wire: string) =>
-    JSON.parse(wire) as Parameters<typeof BrushPresetsSection>[0]["library"];
-
-  it("offers the loader and explains what an .abr is before one is loaded", () => {
-    const text = render();
-    expect(text).toContain("Load .abr…");
-    expect(text).toContain("No library loaded");
-    // The framing that stops a designer expecting Photoshop's pixels.
-    expect(text).toContain("parameters, not pixels");
-  });
-
-  it("lists presets with the parameters each one actually carries", () => {
-    const text = render({ library: lib(ONE_PRESET_WIRE) });
-    expect(text).toContain("Soft Round 30");
-    expect(text).toContain("30 px");
-    expect(text).toContain("hardness 0.50");
-    expect(text).toContain("spacing 0.25");
-  });
-
-  it("says on screen what it cannot apply, rather than in a changelog", () => {
-    const text = render({ library: lib(AWKWARD_WIRE) });
-    expect(text).toContain("Roundness and angle are shown but not applied");
-    expect(text).toContain("sampled (bitmap) tip");
-    // A preset whose spacing the file DISABLED reads as disabled, not as
-    // a number the engine is about to use.
-    expect(text).toContain("spacing off");
-    // A non-pixel diameter keeps its unit in the readout.
-    expect(text).toContain("#Prc");
-  });
-
-  it("surfaces the reader's warnings instead of swallowing them", () => {
-    const text = render({ library: lib(AWKWARD_WIRE) });
-    expect(text).toContain("parsed this file with 1 warning");
-    expect(text).toContain("HierarchyUnbalanced");
-  });
-
-  it("distinguishes an empty library from a failed read", () => {
-    const empty = lib(
-      '{"version":6,"minorVersion":2,"presetCount":0,"sampleCount":0,' +
-        '"warnings":[],"presets":[]}',
-    );
-    const text = render({ library: empty, libraryName: "empty.abr" });
-    expect(text).toContain("contains no presets");
-    expect(text).toContain("not the same as a file that failed to read");
   });
 });
 
@@ -371,24 +245,3 @@ describe("the brush-library session lane (real reader, real bytes)", () => {
     handle.dispose();
   });
 });
-
-/** Render a pure element tree to its text, executing the (hook-free)
- *  function components it contains. No react-dom needed. */
-function textOf(node: unknown, out: string[] = []): string[] {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return out;
-  if (typeof node === "string" || typeof node === "number") {
-    out.push(String(node));
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) textOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return textOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) textOf(el.props.children, out);
-  return out;
-}

@@ -28,7 +28,8 @@
 //
 // So the font-shaped assertions live here, where a committed test face
 // (the engine's corpus fonts) is supplied to the door the way the host would,
-// and the honest ones that need no glyphs live in Rust.
+// and the honest ones that need no glyphs live in Rust. The panel's Type
+// section is type-section.dom.test.tsx.
 
 import { describe, expect, it } from "bun:test";
 import { readFileSync } from "node:fs";
@@ -41,7 +42,6 @@ import type {
 
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
-import { TypeSection } from "../src/panels/image-panel";
 import { createImageSession } from "../src/session";
 import {
   makeFakeEditor,
@@ -229,65 +229,3 @@ describe("the raster type lane", () => {
     handle.dispose();
   });
 });
-
-describe("the panel's Type section", () => {
-  const render = (over: Partial<Parameters<typeof TypeSection>[0]> = {}) =>
-    textOf(
-      TypeSection({
-        type: { text: "", family: "Helvetica", sizePx: 48 },
-        disabled: false,
-        onChange: () => {},
-        ...over,
-      }),
-    )
-      .join(" ")
-      .replace(/\s+/g, " ");
-
-  it("tells the user what a click does", () => {
-    expect(render()).toContain("Click the canvas for point type");
-  });
-
-  it("states that glyphs are SHAPED, not merely advanced", () => {
-    // The property that separates correct type from plausible type, said
-    // where a designer setting Arabic or Devanagari will read it.
-    const text = render();
-    expect(text).toContain("shaped by the font");
-    expect(text).toContain("joining, reordering, ligatures");
-  });
-
-  it("states where faces come from and what a missing glyph does", () => {
-    const text = render();
-    expect(text).toContain("fonts the document already");
-    expect(text).toContain("nothing is fetched from the network");
-    expect(text).toContain("left undrawn rather than replaced with a box");
-  });
-
-  it("says what a type layer keeps and how to make pixels of it", () => {
-    // The scope sentence. Without it the tool reads as a worse version
-    // of the host's text frame instead of a different thing.
-    const text = render();
-    expect(text).toContain("A type layer keeps its text");
-    expect(text).toContain("text frame");
-  });
-});
-
-/** Render a pure element tree to its text, executing the (hook-free)
- *  function components it contains. No react-dom needed. */
-function textOf(node: unknown, out: string[] = []): string[] {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return out;
-  if (typeof node === "string" || typeof node === "number") {
-    out.push(String(node));
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) textOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return textOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) textOf(el.props.children, out);
-  return out;
-}

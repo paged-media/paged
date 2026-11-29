@@ -18,8 +18,9 @@
 
 // The PAINT lane's glue: the pure sampling machine (no engine, no host),
 // the engine facade's brush wire, the tool gesture's begin → extend* →
-// commit pump over a stubbed session, and the panel's Brush section —
-// including the SCOPE NOTE, pinned so it cannot be edited away silently.
+// commit pump over a stubbed session, and the Brush section's SCOPE NOTE,
+// pinned so it cannot be edited away silently (the section itself, mounted,
+// is brush-section.dom.test.tsx).
 //
 // What is NOT here: painted pixels. Every dab composite is a WGSL
 // dispatch and Node has no navigator.gpu, so the pixel proofs live in
@@ -53,7 +54,7 @@ import {
   type ImageWasmModule,
 } from "../src/engine";
 import { createImageSession, type ImageSession } from "../src/session";
-import { BRUSH_SCOPE_NOTE, BrushSection } from "../src/panels/image-panel";
+import { BRUSH_SCOPE_NOTE } from "../src/panels/image-panel";
 import {
   makeFakeEditor,
   mapBacking,
@@ -592,89 +593,11 @@ describe("the paint session (real engine wasm, no GPU in Node)", () => {
   });
 });
 
-// ── the panel's Brush section + the scope note ───────────────────────
+// ── the Brush section's scope note ──────────────────────────────────
+// (The section itself, mounted, is brush-section.dom.test.tsx, which
+// also checks that it renders this note.)
 
-/** Render a pure element tree to its text, executing the (hook-free)
- *  function components it contains. No react-dom needed. */
-function textOf(node: unknown, out: string[] = []): string[] {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return out;
-  if (typeof node === "string" || typeof node === "number") {
-    out.push(String(node));
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) textOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return textOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) textOf(el.props.children, out);
-  return out;
-}
-
-describe("the panel's Brush section", () => {
-  const render = (over: Partial<Parameters<typeof BrushSection>[0]> = {}) =>
-    textOf(
-      BrushSection({
-        brush: DEFAULT_BRUSH_PARAMS,
-        blendModes: ["normal", "multiply"],
-        strokeActive: false,
-        strokeStats: null,
-        masked: false,
-        gpu: true,
-        disabled: false,
-        onChange: () => {},
-        ...over,
-      }),
-    ).join(" ");
-
-  it("offers the frozen-at-begin parameters", () => {
-    const text = render();
-    for (const label of [
-      "Size (px)",
-      "Hardness",
-      "Opacity",
-      "Flow",
-      "Spacing (× diameter)",
-      "Blend",
-      "Color",
-      "Pen pressure drives",
-    ]) {
-      expect(text).toContain(label);
-    }
-  });
-
-  it("populates the blend picker from the engine list it is handed", () => {
-    expect(render({ blendModes: ["normal", "vivid-light"] })).toContain(
-      "vivid-light",
-    );
-    // …and says so honestly when the engine has not booted, rather than
-    // showing a plausible-looking hardcoded list.
-    expect(render({ blendModes: [] })).toContain("engine not started");
-  });
-
-  it("names the selection clip and the in-flight stroke readout", () => {
-    expect(render({ masked: true })).toContain("clipped to the selection");
-    expect(
-      render({
-        strokeActive: true,
-        strokeStats: { dabs: 12, x: 3, y: 4, w: 20, h: 30 },
-      }),
-    ).toContain("12 dabs · 3,4 20×30");
-  });
-
-  it("states the GPU-only rule when there is no device", () => {
-    expect(render({ gpu: false })).toContain("Painting needs WebGPU");
-    expect(render({ gpu: true })).not.toContain("Painting needs WebGPU");
-  });
-
-  it("RENDERS the scope note (an honesty note nobody reads is not one)", () => {
-    expect(render()).toContain(BRUSH_SCOPE_NOTE);
-  });
-
+describe("the panel's Brush section scope note", () => {
   it("the scope note states what the layer graph did and did NOT change", () => {
     // What changed: a stroke lands in the ACTIVE LAYER and is undoable.
     expect(BRUSH_SCOPE_NOTE).toContain("A stroke paints the active layer");

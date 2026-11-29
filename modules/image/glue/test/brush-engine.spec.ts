@@ -265,6 +265,11 @@ describe("brush engine tools", () => {
     const calls = await strokeSequence(k, `${T}.brush`);
     expect(calls[0]).toMatch(/^brushBegin\("brush",\{"smoothingRadiusPx":\d/);
     k.dispose();
+    const plain = await ingested();
+    const plainCalls = await strokeSequence(plain, `${T}.brush`);
+    expect(plainCalls[0]).toMatch(/^brushBegin\("brush"/);
+    expect(plainCalls[0]).not.toContain("smoothingRadiusPx");
+    plain.dispose();
   });
 });
 

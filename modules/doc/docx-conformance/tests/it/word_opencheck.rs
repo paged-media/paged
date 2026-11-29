@@ -207,7 +207,7 @@ fn broken_control() -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "maintainer: writes the open-check lane's Paged files"]
+#[ignore = "maintainer: writes the open-check lane's Paged files: PAGED_ORACLE_BUILD=<dir> cargo nextest run -p docx-conformance --run-ignored only word_opencheck::write_the_paged_files, then modules/doc/scripts/word-opencheck.sh <dir>"]
 fn write_the_paged_files() {
     let dir = build_dir();
     std::fs::create_dir_all(&dir).unwrap();
@@ -223,7 +223,7 @@ fn write_the_paged_files() {
 }
 
 #[test]
-#[ignore = "maintainer: records the open-check lane after word-opencheck.sh"]
+#[ignore = "maintainer: records the open-check lane after modules/doc/scripts/word-opencheck.sh <dir>: PAGED_ORACLE_BUILD=<dir> cargo nextest run -p docx-conformance --run-ignored only word_opencheck::record_what_word_made_of_them"]
 fn record_what_word_made_of_them() {
     let dir = build_dir();
     let mut rows = vec!["case\thash\topened\trepaired\tbaseline\tword".to_string()];

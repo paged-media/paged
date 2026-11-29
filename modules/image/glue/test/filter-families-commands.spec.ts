@@ -16,24 +16,24 @@ import { describe, expect, it } from "bun:test";
 import { covers } from "@paged-media/test-kit";
 import { t } from "@paged-media/strings";
 
-import { filterDef, filterDefaults, type FilterId } from "../src/filters";
-import { BLUR_KINDS, type BlurKind } from "../src/filters-blur-gallery";
+import { filterDef, type FilterId } from "../src/filters";
+import type { BlurKind } from "../src/filters-blur-gallery";
+import { bundleOnFake, C, PANEL_ID } from "./command-kit";
 import {
-  bundleOnFake,
-  C,
-  imageShape,
-  PANEL_ID,
-  sourcePixels,
-} from "./command-kit";
+  opensTheBlurGallery as sharedBlurGallery,
+  opensTheFilterDialog,
+  refusesWithoutGpu as sharedRefusal,
+} from "./filter-dialog-cases";
 
 async function ingested() {
   const k = await bundleOnFake();
   await k.ingest();
-  return k;
+  return { ...k, sentNothing: () => expect(k.docOps()).toEqual([]) };
 }
 
-/** The command opens `id`'s dialog at its defaults (refusing without an
- *  image), the GPU preview declines, Cancel leaves the image as it was. */
+/** Without an image the command says so, names its filter and opens
+ *  nothing; with one, the shared case (filter-dialog-cases.ts) and the
+ *  panel the fake editor saw opened. */
 async function opensTheDialog(suffix: string, id: FilterId) {
   const label = t(filterDef(id).label);
   const none = await bundleOnFake({ select: false });
@@ -44,39 +44,17 @@ async function opensTheDialog(suffix: string, id: FilterId) {
   none.dispose();
 
   const k = await ingested();
-  const before = imageShape(k.session);
-  const pixels = await sourcePixels(k.session);
   k.opened.length = 0;
-  await k.run(`${C}.${suffix}`);
+  await opensTheFilterDialog(k, suffix, id);
   expect(k.opened).toEqual([PANEL_ID]);
-  const d = k.session.state().dialog;
-  if (d?.kind !== "filter") throw new Error("no filter dialog");
-  expect(d.filter.id).toBe(id);
-  expect(d.filter.values).toEqual(filterDefaults(filterDef(id)));
-  expect(d.filter.applied).toBe(false);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(await sourcePixels(k.session)).toEqual(pixels);
-  expect(await k.session.cancelFilterDialog()).toBe(true);
-  expect(k.session.state().dialog).toBeNull();
-  expect(imageShape(k.session)).toEqual(before);
-  expect(k.docOps()).toEqual([]);
   k.dispose();
 }
 
 /** The Blur Gallery command opens the workspace with only `kind` on. */
 async function opensTheBlurGallery(suffix: string, kind: BlurKind) {
   const k = await ingested();
-  const before = imageShape(k.session);
-  await k.run(`${C}.${suffix}`);
+  await sharedBlurGallery(k, suffix, kind);
   expect(k.opened).toContain(PANEL_ID);
-  const d = k.session.state().dialog;
-  if (d?.kind !== "filter") throw new Error("no filter dialog");
-  expect(d.filter.id).toBe("blurGallery");
-  for (const b of BLUR_KINDS) expect(d.filter.values[b]).toBe(b === kind);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(await k.session.cancelFilterDialog()).toBe(true);
-  expect(imageShape(k.session)).toEqual(before);
-  expect(k.docOps()).toEqual([]);
   k.dispose();
 }
 
@@ -88,13 +66,7 @@ async function refusesWithoutGpu(suffix: string) {
   expect(none.session.state().status).toMatch(/Open an image/);
   none.dispose();
   const k = await ingested();
-  const pixels = await sourcePixels(k.session);
-  const steps = k.session.state().history?.undoSteps ?? [];
-  await k.run(`${C}.${suffix}`);
-  expect(k.session.state().status).toMatch(/GPU-only/);
-  expect(await sourcePixels(k.session)).toEqual(pixels);
-  expect(k.session.state().history?.undoSteps ?? []).toEqual(steps);
-  expect(k.docOps()).toEqual([]);
+  await sharedRefusal(k, suffix);
   k.dispose();
 }
 

@@ -37,7 +37,6 @@ import type {
 
 import manifestJson from "@paged-media/image-manifest/manifest.json";
 
-import { PathsSection } from "../src/panels/image-panel";
 import { createImageSession } from "../src/session";
 import {
   makeFakeEditor,
@@ -267,64 +266,3 @@ describe("path → selection (real engine wasm)", () => {
     handle.dispose();
   });
 });
-
-describe("the panel's Paths section", () => {
-  const render = (over: Partial<Parameters<typeof PathsSection>[0]> = {}) =>
-    textOf(
-      PathsSection({
-        hasSelection: true,
-        threshold: 128,
-        disabled: false,
-        onThreshold: () => {},
-        onToPath: () => {},
-        onFromPath: () => {},
-        ...over,
-      }),
-    )
-      .join(" ")
-      .replace(/\s+/g, " ");
-
-  it("offers both directions and exposes the threshold", () => {
-    const text = render();
-    expect(text).toContain("Selection → path");
-    expect(text).toContain("Path → selection");
-    expect(text).toContain("Trace at coverage ≥");
-  });
-
-  it("says a traced path becomes a real host element", () => {
-    // The property that makes this worth having rather than a private
-    // path list: once traced, the whole vector toolchain applies.
-    const text = render();
-    expect(text).toContain("ordinary page shape");
-    expect(text).toContain("Pathfinder");
-  });
-
-  it("states that holes are separate paths", () => {
-    expect(render()).toContain("a ring is two paths");
-  });
-
-  it("explains why the anchors have no handles", () => {
-    expect(render()).toContain("corners carry no handles");
-  });
-});
-
-/** Render a pure element tree to its text, executing the (hook-free)
- *  function components it contains. No react-dom needed. */
-function textOf(node: unknown, out: string[] = []): string[] {
-  if (node === null || node === undefined || typeof node === "boolean")
-    return out;
-  if (typeof node === "string" || typeof node === "number") {
-    out.push(String(node));
-    return out;
-  }
-  if (Array.isArray(node)) {
-    for (const n of node) textOf(n, out);
-    return out;
-  }
-  const el = node as { type?: unknown; props?: Record<string, unknown> };
-  if (typeof el.type === "function") {
-    return textOf((el.type as (p: unknown) => unknown)(el.props), out);
-  }
-  if (el.props) textOf(el.props.children, out);
-  return out;
-}

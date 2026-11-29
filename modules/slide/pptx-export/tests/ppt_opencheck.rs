@@ -291,7 +291,7 @@ fn broken_control() -> Vec<u8> {
 }
 
 #[test]
-#[ignore = "maintainer: writes the open-check lane's Paged decks"]
+#[ignore = "maintainer: writes the open-check lane's Paged decks: PAGED_ORACLE_BUILD=<dir> cargo nextest run -p pptx-export --run-ignored only write_the_paged_files, then modules/slide/scripts/ppt-opencheck.sh <dir>"]
 fn write_the_paged_files() {
     let dir = build_dir();
     std::fs::create_dir_all(&dir).unwrap();
@@ -305,7 +305,7 @@ fn write_the_paged_files() {
 }
 
 #[test]
-#[ignore = "maintainer: records the open-check lane after ppt-opencheck.sh"]
+#[ignore = "maintainer: records the open-check lane after modules/slide/scripts/ppt-opencheck.sh <dir>: PAGED_ORACLE_BUILD=<dir> cargo nextest run -p pptx-export --run-ignored only record_what_powerpoint_made_of_them"]
 fn record_what_powerpoint_made_of_them() {
     let dir = build_dir();
     let mut rows = vec!["case\thash\topened\trepaired\tbaseline\tpowerpoint".to_string()];
