@@ -54,7 +54,7 @@ const ICONS_DIR = resolve(
   "..",
   "..",
   "packages",
-  "shell",
+  "ui",
   "src",
   "icons",
 );

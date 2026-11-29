@@ -608,6 +608,11 @@ fn simplify_contour_with_corners(
 /// fit answers nothing for, as it is. The run's last anchor is hit
 /// exactly, so the next run starts on it.
 fn append_smooth_run(path: &mut BezPath, run: &[PathAnchor], tol: f64) {
+    // RDP decimation first, as the plain simplify does: fitted as it is, a
+    // polyline zig-zag comes back with more segments than it had, and the
+    // run would be kept unchanged although nothing in it is a corner. RDP
+    // keeps the run's two ends, so the next run still starts on its last.
+    let (run, ..) = rdp_decimate(run, &[0], &[true], tol);
     let verbatim = |path: &mut BezPath| {
         for w in run.windows(2) {
             emit_segment(path, &w[0], &w[1]);
@@ -617,7 +622,7 @@ fn append_smooth_run(path: &mut BezPath, run: &[PathAnchor], tol: f64) {
         verbatim(path);
         return;
     }
-    let source = anchors_to_bezpath(run, &[0], &[true]);
+    let source = anchors_to_bezpath(&run, &[0], &[true]);
     let smooth = SimplifyOptions::default().angle_thresh(f64::INFINITY);
     let fitted: Vec<PathSeg> = simplify_bezpath(source, tol, &smooth).segments().collect();
     let Some(last) = fitted.len().checked_sub(1) else {
@@ -1224,6 +1229,24 @@ mod tests {
         // A corner angle past them (150°) keeps every zig: nothing to do.
         let all = simplify_path_with_corners(&zig, &[0], &[true], 30.0, 150.0).expect("all");
         assert_eq!(all.0.len(), zig.len());
+    }
+
+    #[test]
+    fn an_open_zigzag_blunter_than_the_corner_angle_simplifies() {
+        // Draw's Path Options test path: 40 pt runs, 8 pt of wobble, so
+        // every inner anchor turns by about 23 degrees (an interior angle of
+        // about 157). At a corner angle of 120 none of them is a corner, and
+        // a tolerance past the wobble leaves fewer anchors.
+        let anchors: Vec<PathAnchor> = [80.0, 88.0, 80.0, 88.0, 80.0, 88.0, 80.0]
+            .iter()
+            .enumerate()
+            .map(|(i, y)| corner(250.0 + 40.0 * i as f32, *y))
+            .collect();
+        let plain = simplify_path(&anchors, &[0], &[true], 20.0).expect("plain");
+        let (out, _, _) =
+            simplify_path_with_corners(&anchors, &[0], &[true], 20.0, 120.0).expect("corners");
+        assert!(plain.0.len() < 7, "plain: {}", plain.0.len());
+        assert!(out.len() < 7, "with corners at 120: {} anchors", out.len());
     }
 
     #[test]
