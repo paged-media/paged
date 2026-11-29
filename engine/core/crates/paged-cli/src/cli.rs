@@ -443,7 +443,9 @@ pub enum DataCommand {
     /// document asset id (`asset:<id>`) is placed from the bytes a `.paged`
     /// container carries. Bindings the headless lane cannot write (a
     /// remote image of an unlisted origin, an asset id the document does
-    /// not carry) are listed, not skipped.
+    /// not carry) are listed, not skipped. A binding that fails makes the
+    /// command exit non-zero, after the report is printed and `--out`
+    /// written, naming each failed binding.
     Apply {
         /// IDML or `.paged` document.
         doc: PathBuf,
