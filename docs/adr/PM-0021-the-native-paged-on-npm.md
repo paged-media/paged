@@ -68,7 +68,7 @@ The other shapes, and why not:
   `--ignore-scripts`, behind registry mirrors and proxies that only proxy npm, and offline; the
   file it fetches has no npm provenance; and an install would reach a second host.
 - **Every binary in the one package**: each install would download five binaries to run one
-  (about 100 MB each unpacked, section 6).
+  (95 to 134 MiB each unpacked, section 6).
 - **The CLI as `wasm32-wasip1` under Node's WASI**: one artifact for every platform, but no
   sockets (`paged engine-serve`) and no network client (`data apply --allow-origin`), no
   threads, slower, and Node's WASI is experimental.
@@ -168,9 +168,20 @@ npm takes a Trusted Publisher entry only for a package that exists, so the relea
 carries the five publishes them with a token, as the earlier new names did
 ([the runbook](../migration/npm-release-runbook.md), step 1b); then the owner registers each.
 
-Measured on 2026-11-29 (darwin-arm64, built locally): the stripped binary is 96.5 MB, 40 MB
-gzipped, about what one platform package adds to an install. Link-time optimisation is the
-lever left for its size.
+Measured on 2026-11-29, the first build of the five (`release / dry run` on a work branch, at
+`0.84.0-dryrun.5`):
+
+| Platform package | Binary | Tarball |
+|---|---|---|
+| darwin-arm64 | 96.5 MiB | 38.3 MiB |
+| darwin-x64 | 103.8 MiB | 40.7 MiB |
+| linux-arm64 | 94.6 MiB | 38.4 MiB |
+| linux-x64 | 112.7 MiB | 42.3 MiB |
+| win32-x64 | 133.7 MiB | 43.2 MiB |
+
+An install downloads one of them beside `@paged-media/paged` itself (24.6 MiB). A cold build
+took 11 to 20 minutes on the Linux and Apple silicon runners and 32 to 35 on Windows and Intel
+macOS, before the `npm` job starts. Link-time optimisation is the lever left for the size.
 
 ## Consequences
 
