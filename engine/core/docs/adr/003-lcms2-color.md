@@ -66,3 +66,25 @@ different samples: the image module's Photoshop readback (`psd_write_photoshop.r
 turns on lcms2's `static` feature, so every native build compiles the lcms2 that `Cargo.lock`
 pins and no host library takes part. Moving to a newer lcms2 is a `lcms2-sys` update, and an
 update that changes converted samples asks for that readback to be recorded again.
+
+## Note — 2026-11-29: the pinned lcms2 is yanked, and the next one changes perceptual output
+
+`Cargo.lock` pins `lcms2` 6.2.0 / `lcms2-sys` 4.0.7 (Little CMS 2.19); both crate versions are
+yanked on crates.io, which the supply-chain audit reports as a warning. Moving to `lcms2` 6.3.0 /
+`lcms2-sys` 4.2.0 (Little CMS 2.20) was measured on grids through Photoshop's CMYK profile (from
+the fixture `mode-conversions/cmyk-8.cmyk.psd`) and Ghostscript's `default_cmyk.icc`:
+
+| Conversion                                           | Largest change, 8-bit levels |
+| ---------------------------------------------------- | ---------------------------- |
+| relative colorimetric with BPC (the render default)  | 1, in under 100 of 22 M samples |
+| absolute colorimetric; relative without BPC          | 0                            |
+| perceptual and saturation, Photoshop's profile       | 0                            |
+| perceptual and saturation, `default_cmyk.icc`        | 4 (mean 0.35, darker colours most) |
+
+The update is therefore not a lockfile change alone. It makes
+`cmyk_transforms_match_lcms2_per_intent_and_bpc` fail (the engine's software BPC path is ΔE 1.76
+from lcms2's direct perceptual pipeline on `default_cmyk.icc`, bound 1.0), and it changes the two
+`converted-cmyk-*` cases of the Photoshop readback by rounding noise. Open decision: follow
+Little CMS 2.20's black-point behaviour in `paged-color/src/cms/bpc.rs`, or widen that bound and
+accept the difference. Either way the readback is recorded again in the same change. Until then
+the pinned versions stay.
