@@ -126,6 +126,17 @@ function recordingHost(sub: SubContextState | null = null) {
     },
     viewport: { activePage: () => "g1" },
     document: {
+      // The caret (content offset 12, character 11) at the start of the
+      // second paragraph.
+      async storyContent() {
+        return {
+          selfId: "docx_s0",
+          paragraphs: [
+            { runs: [{ text: "Hello world" }] },
+            { runs: [{ text: "A closing remark." }] },
+          ],
+        };
+      },
       async collection(name: string) {
         if (name === "pages") return PAGES;
         if (name === "masterPages")
@@ -151,7 +162,7 @@ function recordingHost(sub: SubContextState | null = null) {
 }
 
 describe("the structure commands write one mutation at the caret", () => {
-  it("page and section breaks split the paragraph and start the new one over", async () => {
+  it("page and section breaks split the paragraph and start the new one over, named by its index", async () => {
     covers("command:media.paged.doc.command.word.pageBreak");
     covers("command:media.paged.doc.command.word.sectionNextPage");
     covers("command:media.paged.doc.command.word.sectionOddPage");
@@ -162,7 +173,7 @@ describe("the structure commands write one mutation at the caret", () => {
       ["sectionNextPage", "NextPage"],
       ["sectionOddPage", "NextOddPage"],
       ["sectionEvenPage", "NextEvenPage"],
-      ["sectionContinuous", null],
+      ["sectionContinuous", ""],
     ] as const) {
       const { host, mutations } = recordingHost();
       await runWordCommand(host, name, { copied: null });
@@ -171,15 +182,20 @@ describe("the structure commands write one mutation at the caret", () => {
         op: "insertText",
         args: { storyId: "docx_s0", offset: 12, text: "\n", cell: null },
       });
-      if (rule) {
-        expect(ops[1]!.args).toMatchObject({
+      // The caret is at the start of paragraph 1: the break leaves it
+      // empty, and the text after the caret, paragraph 2, takes the rule.
+      expect(ops[1]).toEqual({
+        op: "setElementProperty",
+        args: {
+          elementId: {
+            kind: "storyRange",
+            id: { story_id: "docx_s0", start: 11, end: 11, paragraph: 2 },
+          },
           path: "paragraphStartParagraph",
           value: { type: "text", value: rule },
-          elementId: { id: { story_id: "docx_s0", start: 11, end: 11 } },
-        });
-      } else {
-        expect(ops).toHaveLength(1);
-      }
+        },
+      });
+      expect(ops).toHaveLength(2);
     }
   });
 

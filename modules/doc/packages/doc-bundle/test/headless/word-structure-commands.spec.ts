@@ -242,27 +242,26 @@ describe.skipIf(!docxPresent)(
           }>("stories")
         ).find((s) => s.selfId === STORY)?.growRule;
 
-      // Section breaks: a paragraph break at the caret (inside a
-      // paragraph), the text after it starting over as the break says.
+      // Section breaks, one after another at the start of "A closing
+      // remark.": each a paragraph break at the caret, the paragraph after
+      // it starting over as the break says, as Word starts the section
+      // after each break (section-breaks.spec.ts holds every paragraph to
+      // Word's sections).
       covers("command:media.paged.doc.command.word.sectionNextPage");
       covers("command:media.paged.doc.command.word.sectionOddPage");
       covers("command:media.paged.doc.command.word.sectionEvenPage");
-      for (const [name, where, start] of [
-        ["sectionNextPage", "closing", "NextPage"],
-        ["sectionOddPage", "remark", "NextOddPage"],
-        ["sectionEvenPage", "with a note", "NextEvenPage"],
+      covers("command:media.paged.doc.command.word.sectionContinuous");
+      for (const [name, start] of [
+        ["sectionNextPage", "NextPage"],
+        ["sectionOddPage", "NextOddPage"],
+        ["sectionEvenPage", "NextEvenPage"],
+        ["sectionContinuous", ""],
       ] as const) {
         const n = await paras();
-        expect(await ran(name, where)).toEqual({ applied: true });
+        expect(await ran(name, "A closing")).toEqual({ applied: true });
         expect(await paras()).toBe(n + 1);
-        expect(await startRule(where)).toBe(start);
+        expect(await startRule("A closing")).toBe(start);
       }
-      covers("command:media.paged.doc.command.word.sectionContinuous");
-      const n = await paras();
-      expect(await ran("sectionContinuous", "a note")).toEqual({
-        applied: true,
-      });
-      expect(await paras()).toBe(n + 1);
 
       covers("command:media.paged.doc.command.word.endnote");
       const endnotes = (await h.host.document.collection("endnotes")).length;

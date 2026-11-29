@@ -40,6 +40,8 @@ import type {
   TextSelection,
 } from "@paged-media/plugin-api";
 
+import { paragraphAt } from "./word-state.js";
+
 /** What the bundle knows of an open Word document's structure: its
  *  section stories, the masters the skeleton wrote and what each section's
  *  pages take. `null` for a document not opened from Word in this
@@ -220,7 +222,12 @@ export async function insertWordField(
 }
 
 /** A paragraph break at the caret whose new paragraph starts over as
- *  `rule` says (a page, an odd or even page; `null`: continuous). */
+ *  `rule` says (a page, an odd or even page; `null`: continuous, the rule
+ *  cleared). As in Word, the section after the break takes the break's
+ *  start and the text before it keeps its own: at a paragraph's start the
+ *  new empty paragraph before the caret carries the paragraph's rule on.
+ *  The new paragraph is named by its index, not by its character offset,
+ *  which the empty paragraphs before it share. */
 async function breakAtCaret(
   host: BundleHost,
   rule: string | null,
@@ -229,25 +236,31 @@ async function breakAtCaret(
   if (!sel) return { applied: false, error: "no caret" };
   const chars = await host.text.characterRange();
   if (!chars) return { applied: false, error: "no caret" };
+  const content = await host.document.storyContent(sel.storyId);
+  if (!content) return { applied: false, error: "the story is not readable" };
+  const after = paragraphAt(content, sel.start) + 1;
   const ops: unknown[] = [
     {
       op: "insertText",
       args: { storyId: sel.storyId, offset: sel.start, text: "\n", cell: null },
     },
-  ];
-  if (rule) {
-    ops.push({
+    {
       op: "setElementProperty",
       args: {
         elementId: {
           kind: "storyRange",
-          id: { story_id: sel.storyId, start: chars.start, end: chars.start },
+          id: {
+            story_id: sel.storyId,
+            start: chars.start,
+            end: chars.start,
+            paragraph: after,
+          },
         },
         path: "paragraphStartParagraph",
-        value: { type: "text", value: rule },
+        value: { type: "text", value: rule ?? "" },
       },
-    });
-  }
+    },
+  ];
   return mutate(host, { op: "batch", args: { ops } });
 }
 

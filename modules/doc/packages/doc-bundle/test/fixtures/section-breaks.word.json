@@ -1,0 +1,303 @@
+{
+  "oracle": "Microsoft Word for Mac 16.115.2",
+  "recorded": "2026-11-29",
+  "document": "structure.docx",
+  "how": "Word opened structure.docx; each edit was made at the start of the paragraph that begins with `at` (AppleScript `insert paragraph` for enter, `insert break ... section break next page/odd page/even page/continuous` for the section breaks, at a collapsed range at the paragraph's start, found again before each edit); Word saved it as .docx. `paragraphs` are the saved body's paragraphs: their text (w:t, w:tab as a tab) and the w:type of the section break their mark carries (absent w:type read as nextPage, ECMA-376 17.6.22), or null.",
+  "cases": [
+    {
+      "label": "two breaks in a row at a paragraph's start",
+      "at": "A closing",
+      "edits": [
+        "sectionNextPage",
+        "sectionOddPage"
+      ],
+      "paragraphs": [
+        [
+          "Contents",
+          null
+        ],
+        [
+          "Introduction\t2",
+          null
+        ],
+        [
+          "Background\t2",
+          null
+        ],
+        [
+          "Results\t1",
+          null
+        ],
+        [
+          "",
+          null
+        ],
+        [
+          "Introduction",
+          null
+        ],
+        [
+          "Body text with a note.",
+          null
+        ],
+        [
+          "Background",
+          null
+        ],
+        [
+          "See Background on page 2.",
+          null
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "A closing remark.",
+          "oddPage"
+        ],
+        [
+          "Results",
+          null
+        ],
+        [
+          "Second section.",
+          null
+        ],
+        [
+          "Figure 1",
+          null
+        ]
+      ]
+    },
+    {
+      "label": "four breaks in a row at a paragraph's start",
+      "at": "A closing",
+      "edits": [
+        "sectionNextPage",
+        "sectionOddPage",
+        "sectionEvenPage",
+        "sectionContinuous"
+      ],
+      "paragraphs": [
+        [
+          "Contents",
+          null
+        ],
+        [
+          "Introduction\t2",
+          null
+        ],
+        [
+          "Background\t2",
+          null
+        ],
+        [
+          "Results\t1",
+          null
+        ],
+        [
+          "",
+          null
+        ],
+        [
+          "Introduction",
+          null
+        ],
+        [
+          "Body text with a note.",
+          null
+        ],
+        [
+          "Background",
+          null
+        ],
+        [
+          "See Background on page 2.",
+          null
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "",
+          "oddPage"
+        ],
+        [
+          "",
+          "evenPage"
+        ],
+        [
+          "A closing remark.",
+          "continuous"
+        ],
+        [
+          "Results",
+          null
+        ],
+        [
+          "Second section.",
+          null
+        ],
+        [
+          "Figure 1",
+          null
+        ]
+      ]
+    },
+    {
+      "label": "two breaks in a row at the start of the document",
+      "at": "Contents",
+      "edits": [
+        "sectionNextPage",
+        "sectionOddPage"
+      ],
+      "paragraphs": [
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "Contents",
+          null
+        ],
+        [
+          "Introduction\t2",
+          null
+        ],
+        [
+          "Background\t2",
+          null
+        ],
+        [
+          "Results\t1",
+          null
+        ],
+        [
+          "",
+          null
+        ],
+        [
+          "Introduction",
+          null
+        ],
+        [
+          "Body text with a note.",
+          null
+        ],
+        [
+          "Background",
+          null
+        ],
+        [
+          "See Background on page 2.",
+          null
+        ],
+        [
+          "A closing remark.",
+          "oddPage"
+        ],
+        [
+          "Results",
+          null
+        ],
+        [
+          "Second section.",
+          null
+        ],
+        [
+          "Figure 1",
+          null
+        ]
+      ]
+    },
+    {
+      "label": "two breaks in a row after an empty paragraph",
+      "at": "A closing",
+      "edits": [
+        "enter",
+        "sectionNextPage",
+        "sectionOddPage"
+      ],
+      "paragraphs": [
+        [
+          "Contents",
+          null
+        ],
+        [
+          "Introduction\t2",
+          null
+        ],
+        [
+          "Background\t2",
+          null
+        ],
+        [
+          "Results\t1",
+          null
+        ],
+        [
+          "",
+          null
+        ],
+        [
+          "Introduction",
+          null
+        ],
+        [
+          "Body text with a note.",
+          null
+        ],
+        [
+          "Background",
+          null
+        ],
+        [
+          "See Background on page 2.",
+          null
+        ],
+        [
+          "",
+          null
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "",
+          "nextPage"
+        ],
+        [
+          "A closing remark.",
+          "oddPage"
+        ],
+        [
+          "Results",
+          null
+        ],
+        [
+          "Second section.",
+          null
+        ],
+        [
+          "Figure 1",
+          null
+        ]
+      ]
+    }
+  ]
+}
