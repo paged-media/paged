@@ -1698,6 +1698,7 @@ dependencies = [
  "paged-fmt",
  "paged-model",
  "paged-ocf",
+ "paged-pixel",
  "paged-scene",
  "serde",
  "serde_json",
