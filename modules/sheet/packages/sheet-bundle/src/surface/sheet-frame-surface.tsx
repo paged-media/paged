@@ -48,13 +48,10 @@ import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
 import {
   DEFAULT_HEADING_STYLE,
   applyCompletion,
-  cellRect as viewportCellRect,
   colAt,
-  colBand,
   completionTokenAt,
   hitCell,
   rowAt,
-  rowBand,
   matchFunctions,
   a1OfRange,
   MAX_COL,
@@ -69,6 +66,7 @@ import {
 import type { WorkbookSession } from "../session";
 import type { DataToolsApi } from "../data-tools";
 import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
+import { boundaryNear, cellRect, rangeRect, trackAt } from "./grid-geometry";
 import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
 import { SURFACE } from "../messages";
@@ -138,8 +136,6 @@ export type FrameSurfaceSession = Pick<
 
 /** Points per xlsx width character (the page lowering's constant). */
 const CHAR_TO_PT = 5.25;
-/** A heading border is grabbed within this many points. */
-const GRAB_PT = 3;
 /** The size the engine composes text no style sizes at (InDesign's). */
 const DOCUMENT_DEFAULT_SIZE_PT = 12;
 /** The cell editor's text, as the painter draws cell text. */
@@ -157,54 +153,6 @@ function useSessionView<T>(session: FrameSurfaceSession, read: () => T): T {
     () => JSON.stringify(read() ?? null),
   );
   return useMemo(() => JSON.parse(json) as T, [json]);
-}
-
-/** A cell's rectangle `[x0, y0, x1, y1]` in cell-area points, or null
- *  when its row or column is not shown. */
-function cellRect(
-  scene: GridScene,
-  row: number,
-  col: number,
-): [number, number, number, number] | null {
-  const r = viewportCellRect(scene.viewport, row, col);
-  return r ? [r[0], r[1], r[0] + r[2], r[1] + r[3]] : null;
-}
-
-/** The shown part of a cell range as `[x0, y0, x1, y1]`, or null. */
-function rangeRect(
-  scene: GridScene,
-  top: number,
-  left: number,
-  bottom: number,
-  right: number,
-): [number, number, number, number] | null {
-  const vp = scene.viewport;
-  const [r0, r1] = rowBand(vp, top, bottom - top + 1);
-  const [c0, c1] = colBand(vp, left, right - left + 1);
-  if (r0 >= r1 || c0 >= c1) return null;
-  return [
-    vp.xOffsets[c0]!,
-    vp.yOffsets[r0]!,
-    vp.xOffsets[c1]!,
-    vp.yOffsets[r1]!,
-  ];
-}
-
-/** Which track boundary (index into offsets, ≥ 1) lies within GRAB_PT of
- *  `at`, or -1. */
-function boundaryNear(offsets: readonly number[], at: number): number {
-  for (let i = 1; i < offsets.length; i++) {
-    if (Math.abs(offsets[i]! - at) <= GRAB_PT) return i;
-  }
-  return -1;
-}
-
-/** The track index under `at` along `offsets`, or -1. */
-function trackAt(offsets: readonly number[], at: number): number {
-  for (let i = 0; i + 1 < offsets.length; i++) {
-    if (at >= offsets[i]! && at < offsets[i + 1]!) return i;
-  }
-  return -1;
 }
 
 export interface SheetFrameSurface {
