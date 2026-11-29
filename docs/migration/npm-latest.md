@@ -101,7 +101,7 @@ named catalog is gone.
 |---|---|---|---|
 | `@duckdb/duckdb-wasm` | 1.29.0 (engine v1.1.1) | 1.32.0 (engine v1.4.x; npm's `latest` tag is a dev build) | Vendored on purpose (`modules/data/scripts/vendor-duckdb.sh`, ADR 015). A bump changes the engine, so the json/parquet extensions need new SHA-256 pins and manifest paths, and the SQL oracle (`conformance/duckdb-sql`) must be re-recorded with the matching native `duckdb` CLI (`record.mjs` refuses any other engine). That CLI is not on this machine. |
 | `apache-arrow` | 17.0.0 | 21.2.0 | DuckDB-WASM's own dependency is `apache-arrow ^17` in every release up to 1.32.0, and the editor resolves DuckDB's bare `apache-arrow` import onto this copy. It moves when DuckDB-WASM does. |
-| pdfium (`modules/publish/packages/pdf-bundle/bin/pdfium.esm.*`) | the committed prebuilt | n/a | A third-party prebuilt, not an npm package; ADR 655 records that its upstream release is not known, so there is nothing to compare against. |
+| pdfium (`modules/publish/packages/pdf-bundle/bin/pdfium.esm.*`) | the committed prebuilt | n/a | A third-party prebuilt, not an npm package: release `7902` of `pdfium-lib` (2026-06-20), established on 2026-11-29 by checksum (`PDFIUM.md` beside it; ADR 655, amendment). Not compared with later releases here. |
 | `@types/node` | 24.19.2 | 26.6.5 | Its major follows Node's; the repository runs Node 24. It moves with the `.prototools` pin. |
 | `tailwindcss` | 3.4.19 | 4.3.3 | See [Tailwind](#tailwind). |
 | `@babel/parser` (apps/editor, exact) | 7.29.8 | 8.0.7 | Added by the surface-conformance work (`scripts/surface/static-eval.mjs`) while this series ran; 8 is a new major of the AST it walks, so it moves with that script. |

@@ -83,6 +83,35 @@ Comments elsewhere still name pdf.js as the reader:
 `packages/pdf-bundle/src/io/pdf.ts:26`, `packages/pdf-bundle/src/activate.ts:19-23`,
 `scripts/build-wasm.sh:5-6`.
 
+## Amendment — 2026-11-29: the release is established, the licence texts are added
+
+The Consequences above say that no release is recorded and that no licence file is in the
+repository. Both are settled.
+
+- **The release.** The two committed files are byte for byte `release/node/pdfium.esm.wasm`
+  and `release/node/pdfium.esm.js` of `wasm.tgz` in release `7902` of
+  `paulocoutinhox/pdfium-lib`, published 2026-06-20 (SHA-256 of the wasm `f3fe52ae…0981`, of
+  the glue `2dfd76ea…39f0`; the archive `153871da…57a2`). The two releases before it, `7623`
+  and `7442c`, were hashed as well and differ. That release builds PDFium's branch
+  `chromium/7902` with Emscripten 6.0.0, without V8 and XFA. A release names the branch, not
+  a commit: the head of the branch, `7053128ea390e462a97ce00f15ddb92986502db6` of 2026-06-18,
+  is taken as the revision.
+- **The licence texts.** `packages/pdf-bundle/bin/PDFIUM-LICENSES.txt` holds, unchanged,
+  PDFium's `LICENSE` at that commit (3-clause BSD and Apache 2.0), the build project's (MIT),
+  those of the libraries PDFium's build files name for such a build at the revisions its
+  `DEPS` pins (Anti-Grain Geometry, FreeType, Little CMS, OpenJPEG, libjpeg-turbo, zlib, ICU,
+  Abseil, fast_float), and Emscripten's with its system libraries (musl, libc++, libc++abi,
+  compiler-rt). PDFium's `LICENSE` lists no third-party library, so the list was read from
+  the build files; it was not checked against a link map.
+- **They travel with the binary.** The package's `files` lists `bin`. The reader refers to
+  the texts as it refers to the wasm (`pdfiumLicencesUrl` in `packages/pdf-bundle/src/pdfium.ts`),
+  so a bundler build that emits the one emits the other, and
+  `tooling/release/verify-tarballs.mjs` refuses a `@paged-media/editor` tarball with the
+  binary and without the texts. `@paged-media/paged` does not contain the binary.
+
+`packages/pdf-bundle/bin/PDFIUM.md` is the record to keep current when the binary is
+replaced.
+
 ## Related
 
 - [ADR 654](654-pdf-ir-and-mapper.md) — the representation this reader fills

@@ -31,7 +31,9 @@
 //     its dist/ passes the package's own check
 //     (apps/editor/packages/editor/scripts/check-dist.mjs: no private
 //     package imported, every file it names present, no engine wasm, no
-//     source map, the size budget);
+//     source map, the size budget); and where it ships the PDF module's
+//     reader, the third-party PDFium binary, the licence texts of that binary
+//     are beside it (modules/publish/packages/pdf-bundle/bin/PDFIUM.md);
 //   - @paged-media/plugin-sdk: nothing in it imports the private
 //     @paged-media/plugin-api, and ./api is type-only (its index.js exports
 //     nothing).
@@ -230,6 +232,26 @@ for (const tgz of tarballs) {
       } catch {
         fail("the packed dist/ fails check-dist.mjs");
       }
+      // PDFium is other authors' code under licences that ask for their
+      // texts beside a binary: the build emits both from the reader's
+      // references (pdf-bundle's src/pdfium.ts).
+      const pdfium = files.filter((f) =>
+        /(^|\/)pdfium\.esm-[^/]*\.wasm$/.test(f),
+      );
+      const licences = files.filter((f) =>
+        /(^|\/)PDFIUM-LICENSES-[^/]*\.txt$/.test(f),
+      );
+      if (pdfium.length > 0 && licences.length === 0)
+        fail(
+          `${pdfium[0]} is PDFium without its licence texts (PDFIUM-LICENSES-<hash>.txt is missing)`,
+        );
+      for (const f of licences)
+        if (
+          !readFileSync(join(root, f), "utf8").startsWith(
+            "LICENCE TEXTS FOR pdfium.esm.wasm",
+          )
+        )
+          fail(`${f} is not PDFium's licence texts`);
     }
     if (pkg.name === "@paged-media/plugin-sdk") {
       for (const f of files.filter((x) => /\.(js|mjs|d\.ts)$/.test(x))) {

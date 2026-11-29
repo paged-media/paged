@@ -91,6 +91,17 @@ const pdfiumWasmBytes = (): Promise<Uint8Array> =>
     wasmFile: () => new URL("../bin/pdfium.esm.wasm", import.meta.url),
   });
 
+/** The URL of the licence texts of the PDFium binary
+ *  (`bin/PDFIUM-LICENSES.txt`: PDFium's, its build project's, and those of
+ *  the libraries linked into it). This reference is what makes a bundler
+ *  copy the file into a build beside the wasm, so a build that ships the
+ *  binary ships its notices. BROWSER only, like the `?url` asset above. */
+export const pdfiumLicencesUrl = (): Promise<string> =>
+  // @ts-ignore — `?url` asset the bundler serves.
+  import("../bin/PDFIUM-LICENSES.txt?url").then(
+    (m: { default: string }) => m.default,
+  );
+
 /** Load + memoize the PDFium wasm engine, or `null` if it can't load (one
  *  load per realm: every caller shares it). */
 export function loadPdfium(): Promise<Fpdf | null> {
