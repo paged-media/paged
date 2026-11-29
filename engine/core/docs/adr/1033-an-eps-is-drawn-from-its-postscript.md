@@ -111,3 +111,15 @@ interpreter refuses.
 - Not covered: smooth shadings 4–7, composite fonts, ImageType 3, CCITTFax, `CIEBased`
   conversions, Level 3 operators beyond `shfill`. Each is reported when met.
 - An "open EPS as native vectors" import door can build on the same `Art` later.
+
+## Amendment — 2026-11-29: an interpretation frees what it built
+
+`ops::install` puts `systemdict` inside itself, with `userdict` and the other dictionaries,
+and a program can make any dictionary or array hold itself, so reference counting alone never
+freed an interpretation: the fuzzer's LeakSanitizer found nine objects left per run, plus
+whatever the program stored. `src/heap.rs` now records every dictionary and array by weak
+handle in a scope the interpreter owns; when the interpreter is dropped, after a result, an
+error or a limit, the scope empties every one still alive, which breaks every cycle (a deep
+chain frees without recursion). In the browser that memory used to grow with every EPS placed.
+Evidence: `heap::tests`, the reproducer `engine/core/fuzz/regressions/postscript-leak-loop.eps`.
+

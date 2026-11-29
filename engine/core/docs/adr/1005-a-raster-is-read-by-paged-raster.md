@@ -258,3 +258,22 @@ of both fixtures' colour and alpha payloads; the fuzz reproducer
 AVIF seeds again. The patch goes when a release of the decoder returns the error itself.
 `avif-parse` still has `debug_assert`s a damaged container trips: they are absent from a build
 without debug assertions, which is what ships and what the fuzz profile builds.
+
+## Amendment — 2026-11-29: every decoder reads under a budget
+
+The engine's fuzzer found an AVIF of 558 bytes whose `mdat` box declares 2.2 GB, which
+`avif-parse` reserves before reading. A raster is now held to what its file can hold before
+any dependency allocates from it:
+
+- **AVIF:** `src/avif/boxes.rs` checks the container first. Every box fits inside the box or
+  file that holds it, `iinf` and `iloc` counts fit their remaining bytes, and `iloc` extents
+  name no more bytes than the file has. The AV1 decoder gets `set_frame_size_limit(8192 ×
+  8192)` on native too (it applies that limit on wasm32 by itself).
+- **JPEG XL:** decodes under jxl-oxide's allocation tracker at 1 GiB, TIFF's buffer limit,
+  with a header check before rendering; measured at 15.4 bytes a pixel for lossless RGB and
+  20.5 for RGBA, about 70 and 50 megapixels.
+- **DNG:** width × height × samples per pixel is capped, not only the pixel count.
+- TIFF, the `image` crate formats, EPS previews and the PSD composite already had limits.
+
+Evidence: `tests/budget.rs` (an allocator that records the largest request), the reproducer
+`engine/core/fuzz/regressions/raster-avif-mdat-past-end.avif`.
