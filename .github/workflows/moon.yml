@@ -56,8 +56,10 @@ jobs:
   moon-ci:
     name: moon ci (affected projects)
     runs-on: ubuntu-latest
-    # Without the Rust tasks the broadest diff so far ran its tasks in 4 min.
-    timeout-minutes: 30
+    # Without the Rust tasks the broadest diff so far ran its tasks in 4 min;
+    # a dispatched run may first wait for the engine's builder and then build
+    # (tooling/ci/engine-wasm-callers.test.mjs).
+    timeout-minutes: 75
     # Advisory for people, binding for Renovate: a dependency PR merges
     # itself only when every check is green (.github/renovate.json5), and
     # this is the check that runs what the update affects.

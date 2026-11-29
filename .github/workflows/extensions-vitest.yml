@@ -128,8 +128,10 @@ jobs:
   vitest:
     name: bun test
     runs-on: ubuntu-latest
-    # A cold engine wasm build (a cache miss) takes most of this.
-    timeout-minutes: 45
+    # The wait for the engine's builder (40 minutes at most), a cold build
+    # here when the wait runs out (about half an hour) and the suite
+    # (tooling/ci/engine-wasm-callers.test.mjs).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Bun and Node at the versions in /.prototools, installed by proto.

@@ -422,8 +422,9 @@ jobs:
     name: idml-viewer bun test
     runs-on: ubuntu-latest
     # Minutes on a cache hit; the typecheck reads the session's generated
-    # .d.ts, so a miss waits for (or builds) the engine wasm packages.
-    timeout-minutes: 60
+    # .d.ts, so a miss waits for (or builds) the engine wasm packages: the
+    # wait, a build after it and the suite (tooling/ci/engine-wasm-callers.test.mjs).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # Bun and Node at the versions in /.prototools, installed by proto.

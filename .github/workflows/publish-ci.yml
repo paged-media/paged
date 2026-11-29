@@ -227,8 +227,9 @@ jobs:
   tests:
     name: tests (evidence)
     runs-on: ubuntu-latest
-    # A cold engine wasm build (a cache miss) adds most of the time.
-    timeout-minutes: 50
+    # The wait for the engine's builder, a cold build here when it runs out
+    # and the suite (tooling/ci/engine-wasm-callers.test.mjs).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28

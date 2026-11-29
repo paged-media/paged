@@ -59,7 +59,8 @@ description: >-
 #
 # The wait and the build it may still be followed by must both fit into the
 # calling job's `timeout-minutes`: a job that waited `wait-minutes` in vain
-# builds for about another half hour.
+# builds for about another half hour (tooling/ci/engine-wasm-callers.test.mjs
+# holds every caller to that sum).
 
 inputs:
   artifact:

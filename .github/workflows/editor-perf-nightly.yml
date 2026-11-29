@@ -27,7 +27,9 @@ jobs:
   budgets:
     name: performance budgets (selection, typing, first paint, memory)
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    # A dispatched run may wait for the engine's builder and then build
+    # (tooling/ci/engine-wasm-callers.test.mjs).
+    timeout-minutes: 75
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
