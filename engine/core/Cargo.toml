@@ -201,6 +201,7 @@ moxcms = "0.8"
 # published as `sqzer-rav1d`, upstream main with the safe Rust API and a
 # wasm32-unknown-unknown build (rav1d 1.1 and re_rav1d do not compile for
 # wasm32). No assembly (no nasm), so the default features stay off.
+# Built from `vendor/sqzer-rav1d` (`[patch.crates-io]` below).
 rav1d = { package = "sqzer-rav1d", version = "0.1", default-features = false, features = ["bitdepth_8", "bitdepth_16"] }
 # The AVIF (HEIF) container (MPL-2.0).
 avif-parse = "2.1"
@@ -362,6 +363,13 @@ flo_curves = { git = "https://github.com/drietsch/flo_curves", rev = "b351df8" }
 # offset grows. REMOVE THIS BLOCK when a vello_shaders release samples in
 # image space: drop it and `vendor/vello_shaders`, then re-lock.
 vello_shaders = { path = "vendor/vello_shaders" }
+# sqzer-rav1d 0.1.0 with one change to `src/decode.rs`: a frame that fails to
+# decode returns its error. The published crate unwraps a frame header its
+# own error path has already taken, and a panic ends the wasm worker (panic =
+# abort), so one damaged AVIF would take the engine down (ADR 1005, the
+# amendment of 2026-11-29). The change is `vendor/sqzer-rav1d.patch`;
+# `vendor/README.md` says how to refresh and when to drop it.
+sqzer-rav1d = { path = "vendor/sqzer-rav1d" }
 
 # Bench builds keep line tables, so `samply` / Instruments name the
 # engine's functions (crates/paged-perf/README.md). Optimisation is

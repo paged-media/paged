@@ -53,10 +53,6 @@ const MUTATE_UP_TO: usize = 64 << 10;
 const AS_IT_IS: &[&str] = &[
     // dxf-empty-block-arrays.dxf: a block array's cells are not budgeted.
     "hostile-nested-arrays.dxf",
-    // raster-avif-rav1d-unwrap.avif: the AV1 decoder unwraps a frame header
-    // a damaged stream does not have.
-    "bars-420-10bit.avif",
-    "bars-lossless.avif",
 ];
 
 fn root() -> PathBuf {

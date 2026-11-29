@@ -232,3 +232,29 @@ bit-identical to the transform above on native.
 `avif-encode`, off by default), and `encode_layered_tiff` / `psd_to_layered_tiff` a TIFF with
 Photoshop's layers in tag 37724. An OpenEXR alpha is associated, and a deep or non-RGB OpenEXR
 is refused by name.
+
+## Amendment — 2026-11-29: the AV1 decoder is built from `vendor/sqzer-rav1d`
+
+**Context.** A damaged AVIF panicked inside the decoder: with one frame context, a frame that
+fails to decode runs `rav1d_decode_frame_exit`, which takes the frame header, and
+`rav1d_submit_frame`'s error path then unwraps it (`sqzer-rav1d` 0.1.0, `src/decode.rs`). The
+wasm build aborts on a panic, so one such picture ended the engine worker. The failures are
+found only by running the entropy decoder, so no check of the headers can refuse the file first,
+and the decoder has no setting that avoids the path (the frame-threaded path needs threads,
+which wasm32 lacks).
+
+**Decision.** The engine builds the decoder from `vendor/sqzer-rav1d`, the published 0.1.0 with
+that error path changed to return the decode error, through `[patch.crates-io]` in
+`engine/core/Cargo.toml` and `fuzz/Cargo.toml`. The change is recorded as
+`vendor/sqzer-rav1d.patch`; `vendor/README.md` names the upstream, what the copy leaves out (the
+assembly, which no build here uses) and how to refresh or drop it. The copy keeps the crate's
+BSD-2-Clause `COPYING`, and the third-party notices list a vendored crate like a registry one.
+`paged-raster` refuses an empty AV1 payload itself (a debug build of the decoder aborts on one)
+and keeps `catch_unwind` around the decode as a second line where panics unwind.
+
+**Consequences.** A unit test runs the decoder without the net over every damaged byte and cut
+of both fixtures' colour and alpha payloads; the fuzz reproducer
+`fuzz/regressions/raster-avif-rav1d-unwrap.avif` left `KNOWN`, and the smoke run mutates the
+AVIF seeds again. The patch goes when a release of the decoder returns the error itself.
+`avif-parse` still has `debug_assert`s a damaged container trips: they are absent from a build
+without debug assertions, which is what ships and what the fuzz profile builds.

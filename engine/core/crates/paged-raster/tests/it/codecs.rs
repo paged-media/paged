@@ -210,11 +210,12 @@ fn a_build_without_a_decoder_names_the_feature() {
     }
 }
 
-/// A damaged AV1 stream is an error, not a panic, where panics unwind: the
-/// decoder's own error path panics (see `avif.rs`). Byte 441 is the first
-/// byte of the frame header; the sweep damages every byte of the payload in
-/// turn, and each result is a picture or an error.
-#[cfg(all(feature = "avif", panic = "unwind"))]
+/// A damaged AV1 stream is an error, not a panic: the decoder the engine
+/// builds returns a failed frame as an error (see `avif.rs`; the published
+/// one panicked here). Byte 441 is the first byte of the frame header; the
+/// sweep damages every byte of the payload in turn, and each result is a
+/// picture or an error.
+#[cfg(feature = "avif")]
 #[test]
 fn a_damaged_avif_is_an_error_not_a_panic() {
     let good = fixture("bars-420-10bit.avif");
@@ -233,6 +234,6 @@ fn a_damaged_avif_is_an_error_not_a_panic() {
         }
     }
     assert!(errors > 0, "no damaged byte was refused");
-    // The decoder is still usable after a caught failure.
+    // The decoder is still usable after a failure.
     assert!(decode_rgba8(&good, None).is_ok());
 }

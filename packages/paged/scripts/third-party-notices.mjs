@@ -31,7 +31,9 @@
 //   2. the crates the three wasm crates reach through normal dependencies.
 //      Build scripts, dev-dependencies and proc-macro crates are left out:
 //      they run at build time and are not in the binary. First-party crates
-//      (no registry or git source) are the package's own licence;
+//      (no registry or git source) are the package's own licence; a patched
+//      copy of another author's crate under engine/core/vendor has no source
+//      either and is listed like a registry crate;
 //   3. for each crate its name, version, licence expression and repository,
 //      and the licence and notice files in its source directory, each
 //      distinct text printed once with the crates it belongs to.
@@ -57,7 +59,7 @@
 import { execFileSync } from "node:child_process";
 import { createHash } from "node:crypto";
 import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -157,9 +159,13 @@ while (queue.length > 0) {
   }
 }
 
+// A path crate is first-party unless it is a vendored copy (engine/core/vendor).
+const vendorDir = join(workspace, "vendor") + sep;
+const thirdParty = (p) =>
+  p.source !== null || resolve(p.manifest_path).startsWith(vendorDir);
 const crates = [...linked]
   .map((id) => packages.get(id))
-  .filter((p) => p.source !== null)
+  .filter(thirdParty)
   .sort(
     (a, b) =>
       a.name.localeCompare(b.name) || a.version.localeCompare(b.version),
@@ -172,7 +178,7 @@ const table = [
   "| --- | --- | --- | --- |",
   ...crates.map(
     (p) =>
-      `| ${p.name} | ${p.version} | ${p.license ?? (p.license_file ? `see ${p.license_file}` : "not declared")} | ${p.repository ?? p.homepage ?? (p.source.startsWith("registry+") ? `https://crates.io/crates/${p.name}` : p.source)} |`,
+      `| ${p.name} | ${p.version} | ${p.license ?? (p.license_file ? `see ${p.license_file}` : "not declared")} | ${p.repository ?? p.homepage ?? (p.source === null || p.source.startsWith("registry+") ? `https://crates.io/crates/${p.name}` : p.source)} |`,
   ),
 ];
 

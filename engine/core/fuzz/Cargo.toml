@@ -175,11 +175,12 @@ bench = false
 name = "smoke"
 path = "tests/smoke.rs"
 
-# The engine workspace's patch of this crate (engine/core/Cargo.toml): a
-# `[patch]` belongs to a workspace root, so this root repeats it to build
-# the path crates against the same source.
+# The engine workspace's patches (engine/core/Cargo.toml): a `[patch]`
+# belongs to a workspace root, so this root repeats them to build the path
+# crates against the same source.
 [patch.crates-io]
 flo_curves = { git = "https://github.com/drietsch/flo_curves", rev = "b351df8" }
+sqzer-rav1d = { path = "../vendor/sqzer-rav1d" }
 
 # What ships is a release build: no debug assertions. A dependency's
 # `debug_assert!` on a malformed file (avif-parse has them) is not a crash a

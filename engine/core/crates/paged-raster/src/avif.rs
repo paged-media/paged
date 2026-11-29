@@ -51,19 +51,23 @@ mod imp {
 
     /// One AV1 temporal unit to its picture.
     ///
-    /// The decoder panics on a stream whose frame fails to decode: with one
-    /// frame context its error path unwraps the frame header that the frame's
-    /// exit has already taken (sqzer-rav1d 0.1.0, `rav1d_submit_frame`).
-    /// Where panics unwind the panic becomes the error it stands for; a
-    /// build that aborts on panic (wasm32) has no such net, and the failures
-    /// are found only by decoding (a symbol decoder reading past its tile),
-    /// so no check of the headers can refuse them beforehand.
+    /// A stream whose frame fails to decode is an error of the decoder: the
+    /// engine builds `vendor/sqzer-rav1d`, whose error path returns it (the
+    /// published 0.1.0 unwraps a frame header the frame's exit has already
+    /// taken; ADR 1005). That matters where a panic aborts (wasm32): the
+    /// failures are found only by decoding, so no check of the headers can
+    /// refuse them beforehand. Where panics unwind, a panic the decoder
+    /// still has becomes the error it stands for.
     fn picture(data: &[u8]) -> Result<Picture> {
         std::panic::catch_unwind(|| decode_unit(data))
             .unwrap_or_else(|_| Err(malformed("the AV1 payload does not decode")))
     }
 
     fn decode_unit(data: &[u8]) -> Result<Picture> {
+        // The decoder takes no empty unit (a debug build of it aborts).
+        if data.is_empty() {
+            return Err(malformed("an empty AV1 payload"));
+        }
         let mut settings = Settings::new();
         // wasm32 has no threads; a still image gains little from them.
         settings.set_n_threads(1);
@@ -308,6 +312,44 @@ mod imp {
             alpha,
             data: to_samples(data, max),
         })
+    }
+
+    #[cfg(test)]
+    mod tests {
+        use super::*;
+
+        /// The decoder itself, without the unwind net of `picture`: every
+        /// damaged byte of an AV1 payload (the colour and the alpha item) is
+        /// a picture or an error, and so is every cut of it. Byte 441 of the
+        /// 10-bit file, the first byte of its alpha item's frame header, is
+        /// the one the published decoder panicked on.
+        #[test]
+        fn a_damaged_payload_is_an_error_of_the_decoder() {
+            let ten_bit = include_bytes!("../tests/fixtures/bars-420-10bit.avif");
+            let lossless = include_bytes!("../tests/fixtures/bars-lossless.avif");
+            for file in [&ten_bit[..], &lossless[..]] {
+                let avif = avif_parse::read_avif(&mut &file[..]).unwrap();
+                let items = [Some(&avif.primary_item), avif.alpha_item.as_ref()];
+                for good in items.into_iter().flatten() {
+                    assert!(decode_unit(good).is_ok());
+                    let mut errors = 0;
+                    for at in 0..good.len() {
+                        for flip in [0x01, 0x10, 0x80, 0xff] {
+                            let mut bad = good.to_vec();
+                            bad[at] ^= flip;
+                            errors += usize::from(decode_unit(&bad).is_err());
+                        }
+                        errors += usize::from(decode_unit(&good[..at]).is_err());
+                    }
+                    assert!(errors > 0, "no damaged payload was refused");
+                }
+            }
+            let mut bad = ten_bit.to_vec();
+            bad[441] ^= 0xff;
+            let avif = avif_parse::read_avif(&mut &bad[..]).unwrap();
+            assert!(decode_unit(&avif.primary_item).is_ok());
+            assert!(decode_unit(avif.alpha_item.as_ref().unwrap()).is_err());
+        }
     }
 }
 
