@@ -44,6 +44,7 @@ import type {
   PageId,
 } from "@paged-media/plugin-api";
 
+import { policyRefusal } from "@paged-media/helpers";
 import { t as tr } from "@paged-media/strings";
 
 import {
@@ -179,18 +180,17 @@ function catalogueOf(page: PageRow): string | null {
   return typeof c === "string" ? c : null;
 }
 
-/** A refusal as a sentence (a permission the template withholds is named). */
+/** A refusal as a sentence (a permission the template withholds is named,
+ *  read from the engine's typed refusal). */
 function refusal(outcome: MutationOutcome): string {
+  const denied = policyRefusal(outcome);
+  if (denied)
+    return tr(TEMPLATE.notPermitted, {
+      target: denied.target,
+      permission: denied.permission,
+    });
   const e = outcome.applied ? "" : outcome.error;
-  const text = typeof e === "string" ? e : JSON.stringify(e ?? "");
-  const m =
-    /NotPermitted \{ permission: \\?"([^"\\]+)\\?", target: \\?"([^"\\]+)/.exec(
-      text,
-    ) ??
-    /"permission":"([^"]+)","target":"([^"]+)"/.exec(text.replace(/\\/g, ""));
-  return m
-    ? tr(TEMPLATE.notPermitted, { target: m[2]!, permission: m[1]! })
-    : text;
+  return typeof e === "string" ? e : JSON.stringify(e ?? "");
 }
 
 const problemText = (code: string, detail: string): string =>

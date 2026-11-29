@@ -400,7 +400,7 @@
   "draw.pathOptionsPanel.segmentsPerTurn": "Segmente pro Windung",
   "draw.pathOptionsPanel.selectMatching": "Passende auswählen",
   "draw.pathOptionsPanel.selectSameNote": "Findet jedes Objekt, dessen Konturstärke höchstens so viele Punkt von der des ersten ausgewählten Objekts abweicht, das Referenzobjekt eingeschlossen; 0 bedeutet exakt gleich. Farben haben keine Toleranz: Fläche und Kontur eines Objekts werden als Farbfeldverweise gelesen, und dieses Plug-in kann die Farbwerte eines Farbfelds noch nicht vergleichen.",
-  "draw.pathOptionsPanel.simplifyEngineNote": "Die gestrichelte Kontur zeigt das Ergebnis als Vorschau. Ohne Eckenwinkel führt „Anwenden“ die Vereinfachung der Engine aus, die etwas andere Ankerpunktzahlen behalten kann; mit Eckenwinkel bleiben Ankerpunkte, die mindestens so spitz sind, Ecken, und „Anwenden“ schreibt genau die Vorschau.",
+  "draw.pathOptionsPanel.simplifyEngineNote": "Die gestrichelte Kontur zeigt das Ergebnis als Vorschau, und „Anwenden“ schreibt genau die Vorschau. Mit Eckenwinkel bleiben Ankerpunkte, die mindestens so spitz sind, Ecken.",
   "draw.pathOptionsPanel.simplifyPreview": "Vorschau: {before} → {after} Ankerpunkte",
   "draw.pathOptionsPanel.spokes": "Speichen",
   "draw.pathOptionsPanel.startAngle": "Startwinkel (°)",

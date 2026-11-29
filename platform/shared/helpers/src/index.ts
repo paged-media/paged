@@ -206,3 +206,4 @@ export {
 } from "./text-references.ts";
 
 export { snapBypassHeld } from "./snap-bypass.ts";
+export { policyRefusal, type PolicyRefusal } from "./refusal.ts";

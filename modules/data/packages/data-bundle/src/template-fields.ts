@@ -51,6 +51,7 @@ import type {
   ValueType,
 } from "@paged-media/plugin-api";
 
+import { policyRefusal } from "@paged-media/helpers";
 import { t as tr } from "@paged-media/strings";
 
 import { TEMPLATE as M } from "./messages";
@@ -66,15 +67,17 @@ const DATA_GRANTS = ["text.edit", "image.replace", "item.visibility"];
 
 class Problem extends Error {}
 
-/** A refusal as a sentence: a permission the template withholds is named,
- *  anything else is passed on. */
-function why(reason: string): string {
-  const m =
-    /NotPermitted \{ permission: \\?"([^"\\]+)\\?", target: \\?"([^"\\]+)/.exec(
-      reason,
-    ) ??
-    /"permission":"([^"]+)","target":"([^"]+)"/.exec(reason.replace(/\\/g, ""));
-  return m ? tr(M.notPermitted, { target: m[2]!, permission: m[1]! }) : reason;
+/** A refusal as a sentence: a permission the template withholds is named
+ *  (read from the engine's typed refusal in `refused`, a write result or a
+ *  lane's reason), anything else is passed on as `text`. */
+function why(refused: unknown, text = String(refused)): string {
+  const denied = policyRefusal(refused);
+  return denied
+    ? tr(M.notPermitted, {
+        target: denied.target,
+        permission: denied.permission,
+      })
+    : text;
 }
 
 function defOf<T>(field: TemplateFieldRef, needs: string): T {
@@ -216,7 +219,7 @@ async function writeBinding(
     return {
       ok: false,
       problem: tr(M.notWritten, {
-        reason: why(out.reason ?? out.code ?? "refused"),
+        reason: why(out, out.reason ?? out.code ?? "refused"),
       }),
     };
   }

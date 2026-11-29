@@ -123,26 +123,4 @@ export function useCursorController(): CursorController {
   return useScoped(CURSOR_CONTROLLER);
 }
 
-/** Write `css` as `element`'s cursor; null clears it. `important` outranks
- *  the cursors the chrome's own subtrees set. One of the two writes. */
-export function writeCursor(
-  element: HTMLElement,
-  css: string | null,
-  important = false,
-): void {
-  if (css === null) element.style.removeProperty("cursor");
-  else element.style.setProperty("cursor", css, important ? "important" : "");
-}
-
-/** Show `css` on `element` over everything below it (a mode that owns
- *  every press: a loaded thread, an armed placement) until the returned
- *  function puts back what was there. The other write. */
-export function holdCursor(element: HTMLElement, css: string): () => void {
-  const previous = element.style.getPropertyValue("cursor");
-  const priority = element.style.getPropertyPriority("cursor");
-  writeCursor(element, css, true);
-  return () => {
-    if (previous) writeCursor(element, previous, priority === "important");
-    else writeCursor(element, null);
-  };
-}
+export { holdCursor, writeCursor } from "@paged-media/ui";

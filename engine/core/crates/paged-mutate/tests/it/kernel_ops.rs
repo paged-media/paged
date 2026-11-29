@@ -193,6 +193,7 @@ fn simplify_path_removes_a_redundant_anchor_and_round_trips() {
             path: PropertyPath::SimplifyPath,
             value: Value::SimplifyPath {
                 tolerance: 0.5,
+                corner_angle: None,
                 prev_anchors: None,
                 prev_subpath_starts: None,
                 prev_subpath_open: None,
@@ -206,6 +207,50 @@ fn simplify_path_removes_a_redundant_anchor_and_round_trips() {
     );
     apply(&mut doc, &applied.inverse).expect("inverse");
     assert_eq!(anchors_of(&doc, &id), enriched, "inverse restores bytewise");
+}
+
+/// Draw's Simplify `cornerAngle`: at 180° every anchor is a corner kept
+/// where it is, so nothing moves; the inverse carries the angle (redo
+/// replays the same simplify) and restores the path bytewise.
+#[test]
+fn simplify_with_a_corner_angle_keeps_its_corners_and_undoes() {
+    let mut doc = idml_import::import_idml_doc(&fixture_bytes()).expect("open");
+    let id = first_polygon(&doc);
+    let before = anchors_of(&doc, &id);
+    let applied = apply(
+        &mut doc,
+        &Operation::SetProperty {
+            node: NodeId::Polygon(id.clone()),
+            path: PropertyPath::SimplifyPath,
+            value: Value::SimplifyPath {
+                tolerance: 50.0,
+                corner_angle: Some(180.0),
+                prev_anchors: None,
+                prev_subpath_starts: None,
+                prev_subpath_open: None,
+            },
+        },
+    )
+    .expect("simplify");
+    let points = |a: &[AnchorKey]| a.iter().map(|k| k.0).collect::<Vec<_>>();
+    assert_eq!(points(&anchors_of(&doc, &id)), points(&before));
+    match &applied.inverse {
+        Operation::SetProperty {
+            value:
+                Value::SimplifyPath {
+                    corner_angle,
+                    prev_anchors,
+                    ..
+                },
+            ..
+        } => {
+            assert_eq!(*corner_angle, Some(180.0));
+            assert!(prev_anchors.is_some(), "the inverse restores");
+        }
+        other => panic!("inverse is not a simplify: {other:?}"),
+    }
+    apply(&mut doc, &applied.inverse).expect("inverse");
+    assert_eq!(anchors_of(&doc, &id), before, "inverse restores bytewise");
 }
 
 #[test]

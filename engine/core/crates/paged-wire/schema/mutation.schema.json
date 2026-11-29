@@ -2141,7 +2141,7 @@
           ]
         },
         {
-          "description": "B-05 (protocol v30) — re-express the path within `tolerance`\npt max deviation with fewer anchors.",
+          "description": "B-05 (protocol v30) — re-express the path within `tolerance`\npt max deviation with fewer anchors. `corner_angle` (degrees,\n0–180): anchors whose interior angle is at most this stay sharp\ncorners and the runs between them are re-fitted smooth; absent or\n0 is the plain simplify. An engine before it ignores the field.",
           "type": "object",
           "properties": {
             "op": {
@@ -2157,6 +2157,14 @@
                 "tolerance": {
                   "type": "number",
                   "format": "float"
+                },
+                "cornerAngle": {
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "default": null
                 }
               },
               "required": [
@@ -10292,6 +10300,15 @@
                 "tolerance": {
                   "type": "number",
                   "format": "float"
+                },
+                "cornerAngle": {
+                  "description": "Degrees, 0–180: anchors whose interior angle is at most this\nstay sharp corners and the runs between them are re-fitted\nsmooth (`paged_geom::kurbo_kernel::simplify_path_with_corners`).\nAbsent or 0: the plain simplify, as before.",
+                  "type": [
+                    "number",
+                    "null"
+                  ],
+                  "format": "float",
+                  "default": null
                 },
                 "prevAnchors": {
                   "type": [

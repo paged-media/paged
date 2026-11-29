@@ -452,10 +452,10 @@ describe("Path options panel — rendered against the engine", () => {
       expect(panel.get("[data-draw-pathopts-simplify-note]").textContent).toBe(
         t(SIMPLIFY_PREVIEW_ENGINE_NOTE),
       );
-      // A corner angle: the TS fit, written as framePath + frameBounds.
+      // A corner angle: the engine's simplifyPath with its cornerAngle.
       panel.change(field("simplify.cornerAngle"), "120");
       await panel.click(apply("simplify"));
-      expect(panel.work.mutations).toEqual([{ op: "batch", ops: 2 }]);
+      expect(panel.work.mutations).toEqual([{ op: "simplifyPath", ops: 1 }]);
       expect((await tableOf(WOB)).anchors.length).toBeLessThan(7);
       await drive(() => h.host.document.undo(), panel.work);
       expect((await tableOf(WOB)).anchors).toHaveLength(7);

@@ -455,6 +455,197 @@ pub fn simplify_path(
     Some((a, s, o))
 }
 
+/// Simplify with a CORNER ANGLE (degrees, 0–180: Illustrator's "Corner
+/// Point Angle Threshold", draw's Simplify `cornerAngle`): an anchor whose
+/// interior angle (`interior_angle_at`) is at most `corner_angle` stays
+/// a sharp corner where it is, and every run between two kept corners (an
+/// open contour's ends count as kept) is re-fitted SMOOTH within
+/// `tolerance` pt by kurbo's `simplify_bezpath`, the corners it holds
+/// included (no corner threshold inside a run). A run of one segment is
+/// kept as it is, and a contour the fit would give more anchors than it
+/// has is kept as it is: a simplify never adds anchors. A closed contour
+/// with no kept corner is one run round it, cut at its straightest anchor
+/// so the seam bends least.
+///
+/// `corner_angle <= 0` (or not a number) is [`simplify_path`] unchanged:
+/// RDP decimation, then kurbo's fit, which keeps every corner it meets.
+pub fn simplify_path_with_corners(
+    anchors: &[PathAnchor],
+    subpath_starts: &[usize],
+    subpath_open: &[bool],
+    tolerance: f32,
+    corner_angle: f32,
+) -> Option<(Vec<PathAnchor>, Vec<usize>, Vec<bool>)> {
+    // Not above 0, NaN included: the plain simplify.
+    if corner_angle.partial_cmp(&0.0) != Some(std::cmp::Ordering::Greater) {
+        return simplify_path(anchors, subpath_starts, subpath_open, tolerance);
+    }
+    if anchors.len() < 3 || tolerance <= 0.0 {
+        return None;
+    }
+    let threshold = f64::from(corner_angle.min(180.0));
+    let tol = f64::from(tolerance);
+    let n = anchors.len();
+    let starts: Vec<usize> = if subpath_starts.is_empty() {
+        vec![0]
+    } else {
+        subpath_starts.to_vec()
+    };
+    let mut out_anchors: Vec<PathAnchor> = Vec::new();
+    let mut out_starts: Vec<usize> = Vec::new();
+    let mut out_open: Vec<bool> = Vec::new();
+    for (si, &from) in starts.iter().enumerate() {
+        let to = starts.get(si + 1).copied().unwrap_or(n);
+        if to <= from {
+            continue;
+        }
+        let open = subpath_open.get(si).copied().unwrap_or(false);
+        out_starts.push(out_anchors.len());
+        out_open.push(open);
+        out_anchors.extend(simplify_contour_with_corners(
+            &anchors[from..to],
+            !open,
+            tol,
+            threshold,
+        ));
+    }
+    if out_anchors.len() < 2 {
+        return None;
+    }
+    Some((out_anchors, out_starts, out_open))
+}
+
+/// The interior angle at anchor `i` of one contour, in degrees: 180 is a
+/// straight continuation, 90 a square corner, 0 the path doubling back.
+/// Each direction is its segment's own tangent at the anchor (towards the
+/// first control point that is not on the anchor); an open contour's ends
+/// and an anchor with no direction on a side answer 180.
+fn interior_angle_at(contour: &[PathAnchor], closed: bool, i: usize) -> f64 {
+    let n = contour.len();
+    let here = pt(contour[i].anchor);
+    let unit = |v: kurbo::Vec2| {
+        let l = v.hypot();
+        (l >= EPS).then(|| v / l)
+    };
+    let incoming = if n < 2 || (!closed && i == 0) {
+        None
+    } else {
+        let prev = &contour[(i + n - 1) % n];
+        [pt(contour[i].left), pt(prev.right), pt(prev.anchor)]
+            .into_iter()
+            .find(|q| (here - *q).hypot() >= EPS)
+            .and_then(|q| unit(here - q))
+    };
+    let outgoing = if n < 2 || (!closed && i + 1 >= n) {
+        None
+    } else {
+        let next = &contour[(i + 1) % n];
+        [pt(contour[i].right), pt(next.left), pt(next.anchor)]
+            .into_iter()
+            .find(|q| (*q - here).hypot() >= EPS)
+            .and_then(|q| unit(q - here))
+    };
+    match (incoming, outgoing) {
+        (Some(a), Some(b)) => 180.0 - a.dot(b).clamp(-1.0, 1.0).acos().to_degrees(),
+        _ => 180.0,
+    }
+}
+
+/// One contour of [`simplify_path_with_corners`].
+fn simplify_contour_with_corners(
+    contour: &[PathAnchor],
+    closed: bool,
+    tol: f64,
+    threshold: f64,
+) -> Vec<PathAnchor> {
+    let m = contour.len();
+    let segs = if closed { m } else { m.saturating_sub(1) };
+    if segs < 2 {
+        return contour.to_vec();
+    }
+    let mut breaks: Vec<usize> = (0..m)
+        .filter(|&i| {
+            (!closed && (i == 0 || i == m - 1))
+                || interior_angle_at(contour, closed, i) <= threshold
+        })
+        .collect();
+    if breaks.is_empty() {
+        // Closed, no kept corner: one run round the contour from its
+        // straightest anchor back to it.
+        let seam = (0..m)
+            .max_by(|&a, &b| {
+                interior_angle_at(contour, true, a).total_cmp(&interior_angle_at(contour, true, b))
+            })
+            .unwrap_or(0);
+        breaks.push(seam);
+    }
+    let runs = if closed {
+        breaks.len()
+    } else {
+        breaks.len() - 1
+    };
+    let mut path = BezPath::new();
+    path.move_to(pt(contour[breaks[0]].anchor));
+    for r in 0..runs {
+        let from = breaks[r];
+        let to = breaks.get(r + 1).copied().unwrap_or(breaks[0] + m);
+        let run: Vec<PathAnchor> = (from..=to).map(|k| contour[k % m]).collect();
+        append_smooth_run(&mut path, &run, tol);
+    }
+    if closed {
+        path.close_path();
+    }
+    let (out, ..) = bezpath_to_anchors(&path);
+    if out.len() < 2 || out.len() > m {
+        contour.to_vec()
+    } else {
+        out
+    }
+}
+
+/// Append `run` (an open run of anchors, its first one the path's current
+/// point) re-fitted smooth within `tol`; a run of one segment, or one the
+/// fit answers nothing for, as it is. The run's last anchor is hit
+/// exactly, so the next run starts on it.
+fn append_smooth_run(path: &mut BezPath, run: &[PathAnchor], tol: f64) {
+    let verbatim = |path: &mut BezPath| {
+        for w in run.windows(2) {
+            emit_segment(path, &w[0], &w[1]);
+        }
+    };
+    if run.len() < 3 {
+        verbatim(path);
+        return;
+    }
+    let source = anchors_to_bezpath(run, &[0], &[true]);
+    let smooth = SimplifyOptions::default().angle_thresh(f64::INFINITY);
+    let fitted: Vec<PathSeg> = simplify_bezpath(source, tol, &smooth).segments().collect();
+    let Some(last) = fitted.len().checked_sub(1) else {
+        verbatim(path);
+        return;
+    };
+    let end = pt(run[run.len() - 1].anchor);
+    for (k, seg) in fitted.into_iter().enumerate() {
+        let at = |p: Point| if k == last { end } else { p };
+        match seg {
+            PathSeg::Line(l) => path.line_to(at(l.p1)),
+            PathSeg::Quad(q) => path.quad_to(q.p1, at(q.p2)),
+            PathSeg::Cubic(c) => path.curve_to(c.p1, c.p2, at(c.p3)),
+        }
+    }
+}
+
+/// One original segment `a → b`, as [`anchors_to_bezpath`] writes it.
+fn emit_segment(path: &mut BezPath, a: &PathAnchor, b: &PathAnchor) {
+    let straight =
+        (pt(a.right) - pt(a.anchor)).hypot() < EPS && (pt(b.left) - pt(b.anchor)).hypot() < EPS;
+    if straight {
+        path.line_to(pt(b.anchor));
+    } else {
+        path.curve_to(pt(a.right), pt(b.left), pt(b.anchor));
+    }
+}
+
 /// Offset Path (§13.3) for a SINGLE closed contour. `delta > 0`
 /// outsets, `delta < 0` insets.
 ///
@@ -954,6 +1145,122 @@ mod tests {
         let sharp = vec![corner(0.0, 0.0), corner(50.0, 80.0), corner(100.0, 0.0)];
         let (c, ..) = simplify_path(&sharp, &[0], &[true], 5.0).expect("simplify sharp");
         assert_eq!(c.len(), 3, "a real corner past tolerance is kept");
+    }
+
+    /// A smooth handle pair through `(x, y)`, tangent along +x.
+    fn smooth(x: f32, y: f32, h: f32) -> PathAnchor {
+        PathAnchor {
+            anchor: (x, y),
+            left: (x - h, y),
+            right: (x + h, y),
+        }
+    }
+
+    #[test]
+    fn simplify_with_no_corner_angle_is_the_plain_simplify() {
+        let dense: Vec<PathAnchor> = (0..9)
+            .map(|i| corner(i as f32 * 20.0, if i % 2 == 0 { 0.0 } else { 1.0 }))
+            .collect();
+        // `PathAnchor` derives no `PartialEq`: compare as tuples.
+        let key = |r: Option<(Vec<PathAnchor>, Vec<usize>, Vec<bool>)>| {
+            r.map(|(a, s, o)| {
+                let a: Vec<_> = a.iter().map(|p| (p.anchor, p.left, p.right)).collect();
+                (a, s, o)
+            })
+        };
+        for angle in [0.0, -5.0, f32::NAN] {
+            assert_eq!(
+                key(simplify_path_with_corners(
+                    &dense,
+                    &[0],
+                    &[true],
+                    10.0,
+                    angle
+                )),
+                key(simplify_path(&dense, &[0], &[true], 10.0)),
+                "corner angle {angle}"
+            );
+        }
+    }
+
+    #[test]
+    fn simplify_keeps_corners_at_least_as_sharp_as_the_corner_angle() {
+        // A closed square: four 90° corners.
+        let (a, s, o) = square();
+        let (k, ks, ko) = simplify_path_with_corners(&a, &s, &o, 50.0, 100.0).expect("kept");
+        assert_eq!((ks, ko), (vec![0], vec![false]));
+        assert_eq!(
+            k.iter().map(|p| p.anchor).collect::<Vec<_>>(),
+            a.iter().map(|p| p.anchor).collect::<Vec<_>>(),
+            "every 90° corner stays where it is"
+        );
+        // A V whose tip is far inside a 100 pt tolerance: the plain
+        // simplify drops it, a 120° corner angle keeps it (its interior
+        // angle is about 103°).
+        let v = vec![corner(0.0, 0.0), corner(50.0, 40.0), corner(100.0, 0.0)];
+        let plain = simplify_path(&v, &[0], &[true], 100.0).expect("plain");
+        assert_eq!(plain.0.len(), 2, "the plain simplify drops the tip");
+        let kept = simplify_path_with_corners(&v, &[0], &[true], 100.0, 120.0).expect("kept");
+        assert_eq!(kept.0.len(), 3);
+        assert_eq!(kept.0[1].anchor, (50.0, 40.0));
+        assert!((interior_angle_at(&v, false, 1) - 102.7).abs() < 0.1);
+        assert_eq!(interior_angle_at(&v, false, 0), 180.0, "an open end");
+    }
+
+    #[test]
+    fn simplify_refits_the_corners_below_the_angle_smooth() {
+        // An open zig-zag of 8 pt wobble: its interior angles are about
+        // 136°, so a 120° corner angle keeps only the ends, and a 30 pt
+        // tolerance re-fits the run as one smooth segment.
+        let zig: Vec<PathAnchor> = (0..7)
+            .map(|i| corner(i as f32 * 20.0, if i % 2 == 0 { 0.0 } else { 8.0 }))
+            .collect();
+        assert!(interior_angle_at(&zig, false, 1) > 120.0);
+        let (a, s, o) = simplify_path_with_corners(&zig, &[0], &[true], 30.0, 120.0).expect("fit");
+        assert_eq!((s, o), (vec![0], vec![true]));
+        assert!(a.len() < zig.len(), "got {} anchors", a.len());
+        assert_eq!(a[0].anchor, (0.0, 0.0), "the ends stay exact");
+        assert_eq!(a[a.len() - 1].anchor, (120.0, 0.0));
+        // A corner angle past them (150°) keeps every zig: nothing to do.
+        let all = simplify_path_with_corners(&zig, &[0], &[true], 30.0, 150.0).expect("all");
+        assert_eq!(all.0.len(), zig.len());
+    }
+
+    #[test]
+    fn simplify_with_a_corner_angle_never_adds_anchors_and_keeps_contours() {
+        // A smooth closed contour of many anchors on a circle, and a
+        // second contour (the square): the circle loses anchors, the
+        // square keeps its corners, the table keeps both contours.
+        let r = 50.0_f32;
+        let k = 4.0 / 3.0 * (std::f32::consts::PI / 32.0).tan() * r;
+        let circle: Vec<PathAnchor> = (0..16)
+            .map(|i| {
+                let t = i as f32 * std::f32::consts::PI / 8.0;
+                let (sin, cos) = t.sin_cos();
+                let (x, y) = (200.0 + r * cos, r * sin);
+                PathAnchor {
+                    anchor: (x, y),
+                    left: (x + k * sin, y - k * cos),
+                    right: (x - k * sin, y + k * cos),
+                }
+            })
+            .collect();
+        let (sq, ..) = square();
+        let both: Vec<PathAnchor> = circle.iter().chain(sq.iter()).copied().collect();
+        let (a, s, o) =
+            simplify_path_with_corners(&both, &[0, 16], &[false, false], 0.5, 100.0).expect("fit");
+        assert_eq!(o, vec![false, false]);
+        assert!(s[1] < 16, "the circle simplified to {} anchors", s[1]);
+        assert_eq!(a.len() - s[1], 4, "the square keeps its four corners");
+        // A tolerance too tight to re-fit a short smooth run keeps it.
+        let gentle = vec![
+            smooth(0.0, 0.0, 5.0),
+            smooth(20.0, 1.0, 5.0),
+            smooth(40.0, 0.0, 5.0),
+        ];
+        let (g, ..) =
+            simplify_path_with_corners(&gentle, &[0], &[true], 0.001, 30.0).expect("gentle");
+        assert!(g.len() <= gentle.len());
     }
 
     #[test]

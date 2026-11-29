@@ -3362,6 +3362,7 @@ fn paged_simplify_path(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> 
     Ok(apply_bool(&Mutation::SimplifyPath {
         element_id,
         tolerance,
+        corner_angle: None,
     }))
 }
 

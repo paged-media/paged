@@ -18,8 +18,9 @@
  */
 
 // Canvas operations on a stored layer stack (PGIL), headless: rotate by a
-// quarter turn, flip, crop and Canvas Size, over every layer, mask and
-// group mask at once — what the editor's Image ▸ Rotate / Flip / Canvas
+// quarter turn, flip, crop and Canvas Size, over every layer (at any
+// sample depth), mask and group mask at once, dropping the layer comps'
+// recorded positions — what the editor's Image ▸ Rotate / Flip / Canvas
 // Size do to the interactive stack (image-js `transform_canvas`).
 //
 // These move pixels; they compute none. Every output pixel is one input
@@ -171,12 +172,16 @@ function canvasMask(l: PgilLayer, W: number, H: number) {
   return out;
 }
 
+/** Bytes per pixel at a layer's sample depth: RGBA of u8, u16 or f32, as
+ *  the engine stores them (image-js `Pixels::bytes_per_pixel`). */
+const BYTES_PER_PIXEL = { 8: 4, 16: 8, 32: 16 } as const;
+
 /** Apply `op` to `stack` in place (call `canvasOpProblem` first). */
 export function applyCanvasOp(stack: PgilStack, op: CanvasOp): void {
   const { width: W, height: H } = stack;
   const { width, height, at } = plan(W, H, op);
   for (const l of stack.layers) {
-    const bpp = l.depth === 16 ? 8 : 4;
+    const bpp = BYTES_PER_PIXEL[l.depth];
     l.pixels = remap(canvasPixels(l, W, H, bpp), bpp, W, width, height, at, 0);
     l.rect = null;
     if (l.mask) {
@@ -187,6 +192,17 @@ export function applyCanvasOp(stack: PgilStack, op: CanvasOp): void {
   }
   for (const g of stack.groups)
     if (g.mask) g.mask = remap(g.mask, 1, W, width, height, at, 255);
+  // A layer comp's recorded positions are pixels at the old extent: they
+  // are dropped, and the comp's visibility and appearance still apply, as
+  // the engine's `transform_canvas` does (`after_canvas_op`). An entry
+  // without pixels is written as the engine writes one: depth 8, no
+  // rectangle.
+  for (const c of stack.comps)
+    for (const e of c.entries) {
+      e.pixels = null;
+      e.depth = 8;
+      e.rect = null;
+    }
   stack.width = width;
   stack.height = height;
 }

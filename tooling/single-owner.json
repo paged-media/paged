@@ -513,15 +513,18 @@
         "(addEventListener|\\.listen|listenForEditorKeys)\\(\\s*(\\w+\\s*,\\s*)?[\"']keydown[\"']"
       ],
       "extensions": [".ts", ".tsx"],
-      "baseline": []
+      "baseline": [],
+      "allow": ["apps/editor/packages/ui/src/gestures/gesture-escape.tsx"],
+      "allowReason": "gesture-escape.tsx: the context through which the shell hands its Escape arbiter down to the input primitives (packages/ui cannot import the shell); its window listener is the fallback for a primitive mounted outside any editor, where no arbiter exists"
     },
     {
       "name": "raw-window-key-listener",
       "description": "listen for an editor's keys through listenForEditorKeys / useEditorKeys (editor ADR 277), which hears only the keys meant for that editor, never with window.addEventListener or document.addEventListener: a second editor on the page must not react",
-      "allowReason": "the keybinding registry is created with its editor's `owns` filter (ownsEvent) and applies it to every key; useModifierState reads the modifier flags, a physical key state the whole page shares, and acts on no key",
+      "allowReason": "the keybinding registry is created with its editor's `owns` filter (ownsEvent) and applies it to every key; useModifierState reads the modifier flags, a physical key state the whole page shares, and acts on no key; gesture-escape.tsx: the context through which the shell hands its Escape arbiter down to the input primitives (packages/ui cannot import the shell); its window listener is the fallback for a primitive mounted outside any editor, where no arbiter exists",
       "allow": [
         "apps/editor/packages/shell/src/registries/keybinding.ts",
-        "apps/editor/packages/shell/src/hooks/useModifierState.ts"
+        "apps/editor/packages/shell/src/hooks/useModifierState.ts",
+        "apps/editor/packages/ui/src/gestures/gesture-escape.tsx"
       ],
       "owner": ["apps/editor/packages/shell/src/state/editor-root.tsx"],
       "patterns": [
@@ -537,7 +540,10 @@
       "allow": [
         "apps/editor/packages/shell/test/stores/pending-placement.dom.test.ts"
       ],
-      "owner": ["apps/editor/packages/shell/src/tools/cursor.ts"],
+      "owner": [
+        "apps/editor/packages/ui/src/cursor-write.ts",
+        "apps/editor/packages/shell/src/tools/cursor.ts"
+      ],
       "patterns": [
         "\\.style\\.cursor\\s*=",
         "style\\.setProperty\\(\\s*[\"']cursor[\"']",
@@ -567,7 +573,7 @@
     },
     {
       "name": "rdp-polyline",
-      "description": "reduce a polyline's points (Ramer-Douglas-Peucker) with @paged-media/vector-geometry's simplifyRdp / simplifyRdpIndices (TS) or paged-geom's decimation in kurbo_kernel (Rust); simplifying a path at a tolerance is the engine's simplifyPath op, or vector-geometry's simplify-fit where a corner angle is set (capability register, geometry); the patterns are the function names",
+      "description": "reduce a polyline's points (Ramer-Douglas-Peucker) with @paged-media/vector-geometry's simplifyRdp / simplifyRdpIndices (TS) or paged-geom's decimation in kurbo_kernel (Rust); simplifying a path at a tolerance, with or without a corner angle, is the engine's simplifyPath op (capability register, geometry); the patterns are the function names",
       "owner": [
         "platform/shared/vector-geometry/src/rdp.ts",
         "engine/core/crates/paged-geom/src/kurbo_kernel.rs"

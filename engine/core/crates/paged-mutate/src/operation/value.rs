@@ -214,6 +214,15 @@ pub enum Value {
     /// Snapshot-inverse like `PathOpenAt`.
     SimplifyPath {
         tolerance: f32,
+        /// Degrees, 0–180: anchors whose interior angle is at most this
+        /// stay sharp corners and the runs between them are re-fitted
+        /// smooth (`paged_geom::kurbo_kernel::simplify_path_with_corners`).
+        /// Absent or 0: the plain simplify, as before.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        // schemars drops a default that `skip_serializing_if` skips; say it,
+        // so the schema reads this as optional, not as required-or-null.
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+        corner_angle: Option<f32>,
         #[serde(default)]
         prev_anchors: Option<Vec<PathAnchorSpec>>,
         #[serde(default)]

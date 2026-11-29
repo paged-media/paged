@@ -110,7 +110,7 @@ const M = defineMessages("draw.pathOptionsPanel", {
   cornerAngle: "Corner angle (°, 0 = none)",
   simplifyPreview: "Preview: {before} → {after} anchors",
   simplifyEngineNote:
-    "The dashed outline previews the result. With no corner angle, Apply runs the engine's own simplify, which can keep a slightly different number of anchors; with a corner angle, anchors at least that sharp stay corners and Apply writes exactly what is previewed.",
+    "The dashed outline previews the result, and Apply writes exactly what is previewed. With a corner angle, anchors at least that sharp stay corners.",
   overrideWidth: "Override the width",
   width: "Width (pt)",
   caps: "Caps",

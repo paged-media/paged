@@ -146,11 +146,13 @@ impl CanvasModel {
             Mutation::SimplifyPath {
                 element_id,
                 tolerance,
+                corner_angle,
             } => Some(Operation::SetProperty {
                 node: path_node_id_for(element_id)?,
                 path: PropertyPath::SimplifyPath,
                 value: Value::SimplifyPath {
                     tolerance: *tolerance,
+                    corner_angle: *corner_angle,
                     prev_anchors: None,
                     prev_subpath_starts: None,
                     prev_subpath_open: None,

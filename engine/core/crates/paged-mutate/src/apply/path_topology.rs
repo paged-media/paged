@@ -521,9 +521,17 @@ pub(super) fn apply_path_kernel_op(
                     side_k,
                 )
             }
-            Value::SimplifyPath { tolerance, .. } => {
-                kurbo_kernel::simplify_path(anchors, subpath_starts, subpath_open, *tolerance)
-            }
+            Value::SimplifyPath {
+                tolerance,
+                corner_angle,
+                ..
+            } => kurbo_kernel::simplify_path_with_corners(
+                anchors,
+                subpath_starts,
+                subpath_open,
+                *tolerance,
+                corner_angle.unwrap_or(0.0),
+            ),
             _ => unreachable!("matched above"),
         };
         let (na, ns, no) = result.ok_or_else(|| {
@@ -586,8 +594,13 @@ pub(super) fn apply_path_kernel_op(
                 prev_subpath_starts: Some(snap_starts.clone()),
                 prev_subpath_open: Some(snap_open.clone()),
             },
-            Value::SimplifyPath { tolerance, .. } => Value::SimplifyPath {
+            Value::SimplifyPath {
                 tolerance,
+                corner_angle,
+                ..
+            } => Value::SimplifyPath {
+                tolerance,
+                corner_angle,
                 prev_anchors: Some(snap_anchors.clone()),
                 prev_subpath_starts: Some(snap_starts.clone()),
                 prev_subpath_open: Some(snap_open.clone()),

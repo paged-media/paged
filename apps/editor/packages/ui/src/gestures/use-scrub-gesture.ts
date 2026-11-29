@@ -42,6 +42,7 @@ import {
 } from "react";
 
 import { useGestureEscape } from "./gesture-escape";
+import { writeCursor } from "../cursor-write";
 
 export interface ScrubGestureOptions {
   /** Current value when the scrub begins. */
@@ -106,12 +107,6 @@ function clamp(
   if (min !== undefined && v < min) v = min;
   if (max !== undefined && v > max) v = max;
   return v;
-}
-
-/** The scrubbed element's cursor while a drag lasts; null clears it. */
-function writeCursor(element: HTMLElement, css: string | null): void {
-  if (css === null) element.style.removeProperty("cursor");
-  else element.style.setProperty("cursor", css);
 }
 
 function roundTo(value: number, precision: number): number {

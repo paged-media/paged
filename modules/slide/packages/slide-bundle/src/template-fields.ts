@@ -47,6 +47,7 @@ import type {
   TemplateFieldRef,
   TemplateFieldWrite,
 } from "@paged-media/plugin-api";
+import { policyRefusal } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import { TEMPLATE } from "./messages.js";
@@ -134,36 +135,6 @@ async function placeholderOf(
   );
 }
 
-/** The engine's policy refusal inside a write's reason, in either shape it
- *  arrives in (`NotPermitted { permission, target }` in a batch child's
- *  error text, or the `notPermitted` error JSON). */
-function denial(reason: string): { permission: string; target: string } | null {
-  const inText =
-    /NotPermitted \{ permission: \\?"([^"\\]+)\\?", target: \\?"([^"\\]+)\\?"/.exec(
-      reason,
-    );
-  if (inText) return { permission: inText[1]!, target: inText[2]! };
-  try {
-    const e = (
-      JSON.parse(reason) as {
-        error?: {
-          kind?: string;
-          details?: { permission?: unknown; target?: unknown };
-        };
-      }
-    ).error;
-    if (
-      e?.kind === "notPermitted" &&
-      typeof e.details?.permission === "string" &&
-      typeof e.details.target === "string"
-    )
-      return { permission: e.details.permission, target: e.details.target };
-  } catch {
-    // not JSON: an ordinary reason
-  }
-  return null;
-}
-
 /** A refusal the engine's policy made, as a sentence. */
 function deniedSentence(d: { permission: string; target: string }): string {
   return d.target === "the document"
@@ -171,12 +142,16 @@ function deniedSentence(d: { permission: string; target: string }): string {
     : t(TEMPLATE.deniedTarget, { permission: d.permission, target: d.target });
 }
 
-/** A refused write's reason, as a sentence a form shows. */
-function refused(reason: string | undefined): TemplateFieldWrite {
-  const r = reason ?? t(TEMPLATE.refused);
-  const denied = denial(r);
+/** A refused write as a sentence a form shows: a refusal of the
+ *  template's policy is read from the engine's typed refusal in the
+ *  result, any other reason is shown as it is. */
+function refused(out: {
+  reason?: string;
+  outcome?: unknown;
+}): TemplateFieldWrite {
+  const denied = policyRefusal(out);
   if (denied) return { ok: false, problem: deniedSentence(denied) };
-  const s = r.trim();
+  const s = (out.reason ?? t(TEMPLATE.refused)).trim();
   const capital = s.charAt(0).toUpperCase() + s.slice(1);
   return {
     ok: false,
@@ -248,7 +223,7 @@ export function slideTemplateFields(
           "content",
           value.replace(/\r\n?/g, "\n"),
         );
-        return out.applied ? { ok: true } : refused(out.reason);
+        return out.applied ? { ok: true } : refused(out);
       }),
   };
 
@@ -271,12 +246,12 @@ export function slideTemplateFields(
           !value,
         );
         if (out.applied) return { ok: true };
-        if (denial(out.reason ?? "")?.permission === "document.metadata")
+        if (policyRefusal(out)?.permission === "document.metadata")
           return {
             ok: false,
             problem: t(TEMPLATE.cannotHide),
           };
-        return refused(out.reason);
+        return refused(out);
       }),
   };
 

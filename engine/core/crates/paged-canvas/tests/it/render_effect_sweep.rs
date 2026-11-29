@@ -3061,6 +3061,7 @@ fn path_cases(c: &mut Vec<Case>) {
         Mutation::SimplifyPath {
             element_id: ElementId::Polygon(id),
             tolerance: 40.0,
+            corner_angle: None,
         }
     }));
 }

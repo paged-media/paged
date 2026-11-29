@@ -33,6 +33,10 @@
 //                                  1019)
 //   · simplifyPath  `tolerance`  — pt (max deviation a removed anchor
 //                                  may introduce — RDP semantics)
+//                   `cornerAngle` — degrees, 0–180: anchors at least
+//                                  that sharp stay corners, the runs
+//                                  between them are re-fitted smooth
+//                                  (sent only when > 0)
 //   · `miterLimit`               — the usual unitless ratio
 //   · `cap`  ∈ "butt" | "round" | "square"
 //   · `join` ∈ "miter" | "round" | "bevel"
@@ -58,11 +62,8 @@ import type {
   Value,
 } from "@paged-media/plugin-api";
 
-import { simplifyAnchorTable } from "@paged-media/vector-geometry";
-
 import { registerCommand } from "../command-registry";
-import { batchMutationFor, oneBatchFor } from "./batch-handles";
-import { readEditablePath, rewritePathOps, tableOfRead } from "./path-rewrite";
+import { oneBatchFor } from "./batch-handles";
 import { defineMessages } from "@paged-media/strings";
 
 /** Command titles, message keys `registerCommand` reads in the editor's locale. */
@@ -92,7 +93,8 @@ export type StrokeJoinToken = "miter" | "round" | "bevel";
 export const DEFAULT_OUTLINE_WIDTH_PT = 1;
 export const DEFAULT_OFFSET_DELTA_PT = 6;
 export const DEFAULT_SIMPLIFY_TOLERANCE_PT = 1;
-/** Simplify's corner angle: 0 keeps no corners — the engine's own op. */
+/** Simplify's corner angle: 0 is the engine's plain simplify (no
+ *  `cornerAngle` on the op). */
 export const DEFAULT_SIMPLIFY_CORNER_ANGLE_DEG = 0;
 export const DEFAULT_MITER_LIMIT = 4;
 
@@ -168,11 +170,26 @@ export function offsetPathMutationFor(
   };
 }
 
+/** `simplifyPath`'s args with the corner angle: `cornerAngle` is an
+ *  optional engine wire field the vendored wire types gain at their next
+ *  sync (an engine before it ignores it). */
+interface SimplifyPathArgs {
+  elementId: ElementId;
+  tolerance: number;
+  cornerAngle?: number;
+}
+
 export function simplifyPathMutationFor(
   elementId: ElementId,
   tolerance: number,
+  cornerAngle = 0,
 ): Mutation {
-  return { op: "simplifyPath", args: { elementId, tolerance } };
+  // Sent only when set, so the op at 0 stays what it always was.
+  const args: SimplifyPathArgs =
+    cornerAngle > 0
+      ? { elementId, tolerance, cornerAngle }
+      : { elementId, tolerance };
+  return { op: "simplifyPath", args } as Mutation;
 }
 
 // ---------------------------------------------------- payload parsing
@@ -267,18 +284,25 @@ function pathTargets(host: BundleHost, commandId: string): ElementId[] {
   return targets;
 }
 
-/** Commit a command's per-element mutations as ONE batch: one undo step
- *  for the whole selection (DRW-3). A refused element refuses the batch
- *  whole, so the selection is never left half changed. */
+/** The ONE mutation a command commits for its per-element mutations:
+ *  the one itself, or one flat batch — one undo step for the whole
+ *  selection (DRW-3). Null for none. */
+function oneMutationFor(mutations: readonly Mutation[]): Mutation | null {
+  if (mutations.length === 0) return null;
+  return mutations.length === 1 ? mutations[0]! : oneBatchFor(mutations);
+}
+
+/** Commit a command's per-element mutations as ONE batch. A refused
+ *  element refuses the batch whole, so the selection is never left half
+ *  changed. */
 async function commitEach(
   host: BundleHost,
   commandId: string,
   mutations: Mutation[],
 ): Promise<void> {
-  if (mutations.length === 0) return;
-  const outcome = await host.document.mutate(
-    mutations.length === 1 ? mutations[0]! : oneBatchFor(mutations),
-  );
+  const mutation = oneMutationFor(mutations);
+  if (!mutation) return;
+  const outcome = await host.document.mutate(mutation);
   if (!outcome.applied) {
     host.log.warn(
       `${commandId} rejected by engine: ${JSON.stringify(outcome.error)}`,
@@ -331,46 +355,43 @@ export async function applyOffsetPath(
   );
 }
 
+/** What Simplify writes for `targets` (the path-bearing ones) at
+ *  `tolerance` and `cornerAngle`: the engine's `simplifyPath` per path, as
+ *  ONE mutation. Apply commits exactly this, and the Path Options preview
+ *  asks the engine's dry run for exactly this
+ *  (`./simplify-preview.ts`), so what is previewed is what is written:
+ *  one implementation, the engine's, at every setting. Null with no
+ *  target. */
+export function simplifyMutationFor(
+  targets: readonly ElementId[],
+  tolerance: number,
+  cornerAngle: number,
+): Mutation | null {
+  return oneMutationFor(
+    targets
+      .filter(supportsPathOps)
+      .map((id) =>
+        simplifyPathMutationFor(id, tolerance, clampCornerAngle(cornerAngle)),
+      ),
+  );
+}
+
 /** Simplify Path: default tolerance 1 pt, payload `{ tolerance?,
- *  cornerAngle? }`.
- *
- *  TWO LANES. With no corner angle (0, the default — and what every
- *  caller before WP6.1 sent) it is the engine's `simplifyPath`, exactly as
- *  before. The wire op has no corner field, so a CORNER ANGLE (degrees,
- *  0–180: anchors at least that sharp stay sharp) is applied by
- *  vector-geometry's `simplifyAnchorTable` — the fit the Path Options
- *  preview draws — and written as each path's new table (`framePath` +
- *  `frameBounds`, `./path-rewrite.ts`). Either lane is ONE batch for the
- *  whole selection: one undo step. */
+ *  cornerAngle? }` (degrees, 0–180: anchors at least that sharp stay
+ *  corners; 0, the default, is the plain simplify). The engine's
+ *  `simplifyPath` for every setting (`simplifyMutationFor`), ONE batch for
+ *  the whole selection: one undo step. */
 export async function applySimplifyPath(
   host: BundleHost,
   payload?: PathOpPayload,
 ): Promise<void> {
-  const tolerance = num(payload?.tolerance) ?? DEFAULT_SIMPLIFY_TOLERANCE_PT;
-  const cornerAngle = clampCornerAngle(num(payload?.cornerAngle));
-  const targets = pathTargets(host, SIMPLIFY_PATH_COMMAND_ID);
-  if (cornerAngle <= 0) {
-    await commitEach(
-      host,
-      SIMPLIFY_PATH_COMMAND_ID,
-      targets.map((id) => simplifyPathMutationFor(id, tolerance)),
-    );
-    return;
-  }
-  const ops: Mutation[] = [];
-  for (const id of targets) {
-    const read = await readEditablePath(host, id);
-    if (!read || read.anchors.length < 3) continue;
-    const { table } = tableOfRead(read);
-    ops.push(
-      ...(rewritePathOps(
-        id,
-        simplifyAnchorTable(table, { tolerance, cornerAngleDeg: cornerAngle }),
-      ) as Mutation[]),
-    );
-  }
-  if (ops.length === 0) return;
-  const outcome = await host.document.mutate(batchMutationFor(ops));
+  const mutation = simplifyMutationFor(
+    pathTargets(host, SIMPLIFY_PATH_COMMAND_ID),
+    num(payload?.tolerance) ?? DEFAULT_SIMPLIFY_TOLERANCE_PT,
+    clampCornerAngle(num(payload?.cornerAngle)),
+  );
+  if (!mutation) return;
+  const outcome = await host.document.mutate(mutation);
   if (!outcome.applied) {
     host.log.warn(
       `${SIMPLIFY_PATH_COMMAND_ID} rejected by engine: ${JSON.stringify(outcome.error)}`,

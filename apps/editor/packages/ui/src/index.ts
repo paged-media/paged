@@ -137,3 +137,4 @@ export {
   type CodeLanguage,
   type Token as CodeToken,
 } from "./code/highlight";
+export { holdCursor, writeCursor } from "./cursor-write";

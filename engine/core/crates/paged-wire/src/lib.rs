@@ -1804,10 +1804,18 @@ pub enum Mutation {
         side: Option<String>,
     },
     /// B-05 (protocol v30) — re-express the path within `tolerance`
-    /// pt max deviation with fewer anchors.
+    /// pt max deviation with fewer anchors. `corner_angle` (degrees,
+    /// 0–180): anchors whose interior angle is at most this stay sharp
+    /// corners and the runs between them are re-fitted smooth; absent or
+    /// 0 is the plain simplify. An engine before it ignores the field.
     SimplifyPath {
         element_id: ElementId,
         tolerance: f32,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        // schemars drops a default that `skip_serializing_if` skips; say it,
+        // so the schema reads this as optional, not as required-or-null.
+        #[cfg_attr(feature = "schema", schemars(extend("default" = null)))]
+        corner_angle: Option<f32>,
     },
     /// v56 (Wave B) — close an OPEN subpath of a path element: the
     /// inverse gesture of `PathOpenAt`'s scissors cut. `subpath`

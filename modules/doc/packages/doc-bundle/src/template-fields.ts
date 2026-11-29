@@ -51,6 +51,7 @@ import type {
 } from "@paged-media/plugin-api";
 import type { LoweredDoc, LoweredParagraph } from "@paged-media/doc-host-model";
 
+import { policyRefusal } from "@paged-media/helpers";
 import { t } from "@paged-media/strings";
 
 import { discoverDocs, readLowered } from "./doc-state.js";
@@ -249,36 +250,6 @@ async function readValue(
   return v.kind === "value" ? v.value : null;
 }
 
-/** The engine's policy refusal inside a write's reason, in either shape it
- *  arrives in (`NotPermitted { permission, target }` in a batch child's
- *  error text, or the `notPermitted` error JSON). */
-function denial(reason: string): { permission: string; target: string } | null {
-  const inText =
-    /NotPermitted \{ permission: \\?"([^"\\]+)\\?", target: \\?"([^"\\]+)\\?"/.exec(
-      reason,
-    );
-  if (inText) return { permission: inText[1]!, target: inText[2]! };
-  try {
-    const e = (
-      JSON.parse(reason) as {
-        error?: {
-          kind?: string;
-          details?: { permission?: unknown; target?: unknown };
-        };
-      }
-    ).error;
-    if (
-      e?.kind === "notPermitted" &&
-      typeof e.details?.permission === "string" &&
-      typeof e.details.target === "string"
-    )
-      return { permission: e.details.permission, target: e.details.target };
-  } catch {
-    // not JSON: an ordinary reason
-  }
-  return null;
-}
-
 /** A refusal the engine's policy made, as a sentence. */
 function deniedSentence(d: { permission: string; target: string }): string {
   return d.target === "the document"
@@ -286,15 +257,20 @@ function deniedSentence(d: { permission: string; target: string }): string {
     : t(TEMPLATE.deniedTarget, { permission: d.permission, target: d.target });
 }
 
-/** A write's outcome as the form's answer. */
+/** A write's outcome as the form's answer: a refusal of the template's
+ *  policy is read from the engine's typed refusal in the result. */
 function answer(out: {
   applied: boolean;
   reason?: string;
+  outcome?: unknown;
 }): TemplateFieldWrite {
   if (out.applied) return ok;
-  const reason = out.reason ?? t(TEMPLATE.refused);
-  const denied = denial(reason);
-  return refuse(denied ? deniedSentence(denied) : sentence(reason));
+  const denied = policyRefusal(out);
+  return refuse(
+    denied
+      ? deniedSentence(denied)
+      : sentence(out.reason ?? t(TEMPLATE.refused)),
+  );
 }
 
 /** The engine's and the planner's reasons are clauses; a form shows a
