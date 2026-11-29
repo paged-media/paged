@@ -61,6 +61,7 @@ mod object_style_roundtrip;
 mod orphan_story;
 mod package_diff_probe;
 mod page_number_markers;
+mod paged_container;
 mod paragraph_alignment;
 mod paragraph_edits_saveback;
 mod paragraph_mark_resave;

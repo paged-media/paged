@@ -34,8 +34,7 @@
 //! * a centred cell centres the block from the first line's top (its
 //!   offset above the baseline) to its baseline, whatever the policy;
 //! * a cell style's policy applies exactly as the cell's own (page 2 =
-//!   page 1 in InDesign); the IDML reader does not take it off a
-//!   `<CellStyle>` yet, so page 2 is pinned behind `#[ignore]`.
+//!   page 1 in InDesign); the IDML reader takes it off the `<CellStyle>`.
 
 use std::path::PathBuf;
 
@@ -143,7 +142,6 @@ fn a_cell_sets_its_first_baseline_by_its_own_policy() {
 }
 
 #[test]
-#[ignore = "plugin-publish idml-import does not read CellStyle@FirstBaselineOffset"]
 fn a_cell_style_sets_the_first_baseline_as_the_cell_would() {
     assert_eq!(sample::PAGES[1], sample::Source::CellStyle);
     assert_cells_as_indesign(1);

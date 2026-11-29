@@ -20,19 +20,23 @@
 //! model truth when it carries one this engine reads; otherwise the IDML
 //! parts are imported, a stale part never failing the load.
 
+use std::collections::BTreeMap;
 use std::io::{Read, Write};
 
 use paged_renderer::container::open_document;
+use paged_store::package;
 use zip::{write::SimpleFileOptions, CompressionMethod, ZipArchive, ZipWriter};
 
 fn idml() -> Vec<u8> {
     paged_gen::write_idml(&paged_gen::samples::geometry::build()).expect("idml")
 }
 
-/// The package's parts, plus `pgm` as the native model part.
+/// The package's parts, plus `pgm` as the native model part, written by
+/// the container's one writer.
 fn container(idml: &[u8], pgm: &[u8]) -> Vec<u8> {
     let mut src = ZipArchive::new(std::io::Cursor::new(idml)).expect("zip");
     let mut out = ZipWriter::new(std::io::Cursor::new(Vec::new()));
+    let mut parts = Vec::new();
     for i in 0..src.len() {
         let mut f = src.by_index(i).expect("entry");
         let method = if f.name().unwrap() == "mimetype" {
@@ -44,15 +48,22 @@ fn container(idml: &[u8], pgm: &[u8]) -> Vec<u8> {
         let mut body = Vec::new();
         f.read_to_end(&mut body).expect("read");
         out.start_file(
-            name,
+            name.as_str(),
             SimpleFileOptions::default().compression_method(method),
         )
         .expect("start");
         out.write_all(&body).expect("write");
+        parts.push((name, body));
     }
-    out.start_file(paged_store::DOCUMENT_PGM_PATH, SimpleFileOptions::default())
-        .expect("start");
-    out.write_all(pgm).expect("write");
+    let hash = package::hash_idml_parts(parts.iter().map(|(n, b)| (n.as_str(), b.as_slice())));
+    let fields = package::ManifestFields {
+        paged_protocol: None,
+        idml_parts_hash: &hash,
+        dom_version: "20.0",
+    };
+    let model = BTreeMap::from([(paged_store::DOCUMENT_PGM_PATH, pgm)]);
+    package::write_container_parts(&mut out, None, &fields, &BTreeMap::new(), &model)
+        .expect("container parts");
     out.finish().expect("finish").into_inner()
 }
 

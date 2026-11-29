@@ -16,65 +16,41 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The `.paged` container writer (file-format.md).
+//! The `.paged` container for a document with an IDML source
+//! (file-format.md).
 //!
-//! A `.paged` file is, at all times, a structurally-valid IDML package:
-//! the IDML parts stay canonical (written by [`crate::write_idml`]), and each
-//! plugin owns a namespace of extra parts under `paged/<plugin>/<id>/…`
-//! that ride alongside as ZIP entries UNREFERENCED by `designmap.xml`
-//! (the EPUB/ODF private-parts idiom — InDesign ignores them on open).
-//!
-//! [`write_paged`] layers two things over the IDML write:
-//!   1. it appends the model-held `paged/` parts the source archive does
-//!      not already carry (existing `paged/` parts round-trip untouched
-//!      via the carry-through writer — see the `paged_namespace_*` test),
-//!   2. it (re)writes the top-level `manifest.json` — Paged self-identity,
+//! The FORMAT is paged-store's (`paged_store::package`, the one writer):
+//! the names, the `manifest.json` merge and its `parts` index, the
+//! IDML-parts hash, which parts are stored and the order the container's
+//! parts are written in. This module writes the IDML half: the canonical
+//! IDML parts through the carry-through writer ([`crate::write_idml`]'s),
+//! keeping the source's `paged/` parts and manifest, which a pure `.idml`
+//! drops. [`write_paged`] then hands the rest to
+//! [`paged_store::package::write_container_parts`]:
+//!   1. the model-held `paged/` parts the source archive does not already
+//!      carry (existing `paged/` parts round-trip untouched via the
+//!      carry-through writer — see the `paged_namespace_*` test),
+//!   2. the (re)written top-level `manifest.json` — Paged self-identity,
 //!      the wire-protocol version, and a CONTENT HASH of the IDML parts
 //!      (the §3.1 data-loss guard: on reopen, if the IDML parts changed
-//!      but the `paged/` parts vanished, the file went through InDesign).
-//!
-//! `manifest.json` is built with `serde_json` (the existing dep) and also
-//! carries a `parts` INDEX — a faithful, recomputed-each-save record of every
-//! `paged/` part the container holds: its path, the owning plugin (the first
-//! namespace segment), its byte length, and a content hash (file-format.md
-//! §7/§8). That index is the staleness/integrity substrate: a reader can spot
-//! a truncated/corrupted part by its hash, attribute parts to plugins without
-//! unzipping, and (with a future per-plugin version passed at write time)
-//! decide trust/recompute on open. The object↔page-item bindings layer on the
-//! same way in a later phase.
+//!      but the `paged/` parts vanished, the file went through InDesign),
+//!      plus the `parts` index of every `paged/` part the container holds.
 
 use std::collections::BTreeMap;
-use std::io::{Cursor, Write};
+use std::io::Cursor;
 
 use idml_import::zip_budget::{ReadBudget, ReadLimits};
 use paged_scene::Document;
+use paged_store::package::ManifestFields;
 
 use crate::WriteError;
 
-/// The top-level container metadata entry name.
-pub const MANIFEST_NAME: &str = "manifest.json";
-/// The plugin-parts namespace prefix.
-pub const PAGED_PREFIX: &str = "paged/";
-
-/// Whether a package entry is a `.paged` CONTAINER part rather than an
-/// IDML part: the `manifest.json` identity entry or anything under the
-/// `paged/` namespace (plugin parts, the native `document.pgm`). This is
-/// the same partition [`idml_parts_hash`] hashes by; [`crate::write_idml`] drops
-/// exactly these so an `.idml` never smuggles the container along.
-pub fn is_container_part(name: &str) -> bool {
-    name == MANIFEST_NAME || name.starts_with(PAGED_PREFIX)
-}
-
-/// FNV-1a 64-bit over a byte slice (the same family as
-/// `DisplayList::digest` — a fast change-detector, NOT a cryptographic or
-/// cross-version-persistent hash; it backs the data-loss guard, which only
-/// needs "did the IDML parts change since the last Paged save").
-use paged_pixel::{fnv1a_64_update as fnv1a, FNV1A_64_OFFSET as FNV_OFFSET};
+pub use paged_store::package::{is_container_part, MANIFEST_NAME, PAGED_PREFIX};
 
 /// Content hash of the IDML parts of a package — every entry that is NOT a
-/// `paged/` part, NOT the `manifest.json`, and NOT the `mimetype` magic.
-/// Order-independent (entries are folded in sorted order, each prefixed by
-/// its name + length) so a re-zip that reorders entries hashes the same.
+/// `paged/` part, NOT the `manifest.json`, and NOT the `mimetype` magic
+/// ([`paged_store::package::hash_idml_parts`] over the package's entries,
+/// each read within the zip-bomb budget).
 pub fn idml_parts_hash(package: &[u8]) -> Result<String, WriteError> {
     let mut zip = zip::ZipArchive::new(Cursor::new(package))?;
     let mut budget = ReadBudget::open(&zip, package.len() as u64, ReadLimits::default())?;
@@ -85,48 +61,26 @@ pub fn idml_parts_hash(package: &[u8]) -> Result<String, WriteError> {
             continue;
         }
         let name = e.name()?.into_owned();
-        if name == MANIFEST_NAME || name == "mimetype" || name.starts_with(PAGED_PREFIX) {
+        if !paged_store::package::is_idml_part(&name) {
             continue;
         }
         let declared = e.size();
         let buf = budget.read::<WriteError>(&name, declared, &mut e)?;
         parts.insert(name, buf);
     }
-    let mut h = FNV_OFFSET;
-    for (name, body) in &parts {
-        h = fnv1a(h, name.as_bytes());
-        h = fnv1a(h, &(body.len() as u64).to_le_bytes());
-        h = fnv1a(h, body);
-    }
-    Ok(format!("fnv1a64:{h:016x}"))
+    Ok(paged_store::package::hash_idml_parts(
+        parts
+            .iter()
+            .map(|(name, body)| (name.as_str(), body.as_slice())),
+    ))
 }
 
-/// The owning plugin of a `paged/<plugin>/…` part path — the first namespace
-/// segment after the `paged/` prefix. `""` for a malformed/prefix-less path
-/// (defensive; callers only pass `paged/` entries here).
-fn plugin_of(path: &str) -> &str {
-    path.strip_prefix(PAGED_PREFIX)
-        .and_then(|rest| rest.split('/').next())
-        .unwrap_or("")
-}
-
-/// Build the manifest's `parts` index: one entry per `paged/` part, sorted by
-/// path (the `BTreeMap` order), each carrying its owning plugin, byte length,
-/// and content hash. A pure description of data that is definitely in the
-/// container — the integrity/staleness record, NOT a new write surface.
-fn parts_index(final_parts: &BTreeMap<String, Vec<u8>>) -> serde_json::Value {
-    let arr: Vec<serde_json::Value> = final_parts
+/// Parts by name, borrowed, as the container writer takes them.
+fn as_parts(parts: &BTreeMap<String, Vec<u8>>) -> BTreeMap<&str, &[u8]> {
+    parts
         .iter()
-        .map(|(path, body)| {
-            serde_json::json!({
-                "path": path,
-                "plugin": plugin_of(path),
-                "bytes": body.len(),
-                "hash": format!("fnv1a64:{:016x}", fnv1a(FNV_OFFSET, body)),
-            })
-        })
-        .collect();
-    serde_json::Value::Array(arr)
+        .map(|(name, body)| (name.as_str(), body.as_slice()))
+        .collect()
 }
 
 /// Read one entry's decompressed bytes from a package, or `None` if absent.
@@ -141,52 +95,9 @@ fn read_entry(package: &[u8], name: &str) -> Result<Option<Vec<u8>>, WriteError>
     crate::read_bounded(name, declared, &mut e).map(Some)
 }
 
-/// Build the `manifest.json` body by MERGING the core-owned fields into the
-/// EXISTING manifest (when present), so unknown top-level keys and unknown
-/// third-party plugin metadata round-trip untouched — the same preserve-
-/// unknown principle the carry-through writer applies to the IDML parts.
-/// Only the fields THIS build owns (identity + protocol + the data-loss
-/// hash + dom version) are (re)written; everything else (e.g. a `plugins`
-/// map keyed by other plugins, or a future schema field) is preserved.
-///
-/// `manifest.json` is the file's "this is also a Paged document" marker:
-/// Paged detects its own identity by this part + the `paged/` namespace,
-/// never by the mimetype (which stays the Adobe IDML magic so InDesign
-/// opens the file). Objects serialise with sorted keys (serde_json's
-/// default), so a re-save with the same inputs is byte-stable.
-fn build_manifest(
-    existing: Option<&[u8]>,
-    paged_protocol: u32,
-    idml_hash: &str,
-    dom_version: &str,
-    parts: serde_json::Value,
-) -> Vec<u8> {
-    let mut obj: serde_json::Map<String, serde_json::Value> = existing
-        .and_then(|b| serde_json::from_slice::<serde_json::Value>(b).ok())
-        .and_then(|v| match v {
-            serde_json::Value::Object(m) => Some(m),
-            _ => None,
-        })
-        .unwrap_or_default();
-    obj.insert("v".to_string(), serde_json::json!(1));
-    obj.insert("format".to_string(), serde_json::json!("paged-container"));
-    obj.insert(
-        "pagedProtocol".to_string(),
-        serde_json::json!(paged_protocol),
-    );
-    obj.insert("idmlPartsHash".to_string(), serde_json::json!(idml_hash));
-    obj.insert("domVersion".to_string(), serde_json::json!(dom_version));
-    // The `parts` index is core-owned and recomputed each save (it must mirror
-    // the actual container contents), so it is REPLACED, not merged — unlike a
-    // third party's own `plugins`/`x-*` keys, which round-trip untouched.
-    obj.insert("parts".to_string(), parts);
-    // Serialising a plain object Value is infallible.
-    serde_json::to_vec_pretty(&serde_json::Value::Object(obj)).unwrap_or_else(|_| b"{}".to_vec())
-}
-
 /// Write `doc` as a `.paged` container: a valid IDML package (via
-/// [`crate::write_idml`]) plus the model-held `paged/` parts and a refreshed
-/// `manifest.json`.
+/// [`crate::write_idml`]'s carry-through writer) plus the model-held
+/// `paged/` parts and a refreshed `manifest.json`.
 ///
 /// `new_parts` are `paged/<…>` entries the model holds that the source
 /// archive does not already carry; they are appended. Any entry whose name
@@ -214,10 +125,9 @@ pub fn write_paged(
         .clone()
         .unwrap_or_else(|| "20.0".to_string());
 
-    // The FINAL set of `paged/` parts the output will hold — existing ones
-    // carried through `idml` (minus those `new_parts` replaces) plus the new
-    // ones — folded into the manifest's content index.
-    let mut final_parts: BTreeMap<String, Vec<u8>> = BTreeMap::new();
+    // The `paged/` parts carried through `idml` (minus those `new_parts`
+    // replaces), which the manifest's index covers beside the new ones.
+    let mut carried: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     {
         let mut zip = zip::ZipArchive::new(Cursor::new(&idml))?;
         let mut budget = ReadBudget::open(&zip, idml.len() as u64, ReadLimits::default())?;
@@ -232,24 +142,13 @@ pub fn write_paged(
             }
             let declared = e.size();
             let buf = budget.read::<WriteError>(&name, declared, &mut e)?;
-            final_parts.insert(name, buf);
+            carried.insert(name, buf);
         }
     }
-    for (name, body) in new_parts {
-        final_parts.insert(name.clone(), body.clone());
-    }
-
     let existing_manifest = read_entry(&idml, MANIFEST_NAME)?;
-    let manifest = build_manifest(
-        existing_manifest.as_deref(),
-        paged_protocol,
-        &idml_hash,
-        &dom_version,
-        parts_index(&final_parts),
-    );
 
     // 3. Re-zip: copy every entry except those we are (re)writing, then
-    //    append the fresh manifest + the new parts.
+    //    the container's own parts, written by the format's owner.
     let mut replace: std::collections::HashSet<&str> =
         new_parts.keys().map(|s| s.as_str()).collect();
     replace.insert(MANIFEST_NAME);
@@ -257,9 +156,6 @@ pub fn write_paged(
     let mut src = zip::ZipArchive::new(Cursor::new(&idml))?;
     let out = Cursor::new(Vec::<u8>::new());
     let mut zip = zip::write::ZipWriter::new(out);
-    let deflated = zip::write::SimpleFileOptions::default()
-        .compression_method(zip::CompressionMethod::Deflated);
-
     for i in 0..src.len() {
         let raw = src.by_index_raw(i)?;
         if raw.is_dir() || replace.contains(raw.name()?.as_ref()) {
@@ -267,11 +163,17 @@ pub fn write_paged(
         }
         crate::zip_layout::copy_entry(&mut zip, raw)?;
     }
-    zip.start_file(MANIFEST_NAME, deflated)?;
-    zip.write_all(&manifest)?;
-    for (name, body) in new_parts {
-        zip.start_file(name.as_str(), deflated)?;
-        zip.write_all(body)?;
-    }
+    let fields = ManifestFields {
+        paged_protocol: Some(paged_protocol),
+        idml_parts_hash: &idml_hash,
+        dom_version: &dom_version,
+    };
+    paged_store::package::write_container_parts(
+        &mut zip,
+        existing_manifest.as_deref(),
+        &fields,
+        &as_parts(&carried),
+        &as_parts(new_parts),
+    )?;
     Ok(crate::zip_layout::finish(zip)?)
 }

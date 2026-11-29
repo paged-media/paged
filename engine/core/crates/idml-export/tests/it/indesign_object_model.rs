@@ -50,7 +50,7 @@ fn item<'a>(spread: &'a idml_import::Spread, name: &str) -> &'a str {
 /// The model-side half of the probe. Ignored: it needs the InDesign-made
 /// `base.idml` that `probe.sh` writes into `$PAGED_INDESIGN_PROBE`.
 #[test]
-#[ignore]
+#[ignore = "the model half of tests/indesign/probe.sh: reads base.idml from, and writes out.idml to, PAGED_INDESIGN_PROBE"]
 fn write_probe() {
     let Some(dir) = std::env::var_os("PAGED_INDESIGN_PROBE").map(PathBuf::from) else {
         eprintln!("SKIP: PAGED_INDESIGN_PROBE unset (run indesign/probe.sh)");

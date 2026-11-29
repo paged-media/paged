@@ -40,6 +40,26 @@
       ]
     },
     {
+      "name": "paged-container-writer",
+      "description": "write a .paged container through paged_store::package (wrap_document for a native document; write_container_parts after an IDML half, which idml_export::write_paged runs): the one owner of the manifest, the IDML-parts hash, which parts are stored and their order",
+      "allowReason": "tests that seed a manifest another build wrote, or check the writer's output against the literal identity (test oracles)",
+      "allow": [
+        "apps/editor/apps/canvas/tests/save-paged.spec.ts",
+        "apps/editor/apps/canvas/tests/showcase/chapters/900-assemble.spec.ts",
+        "engine/core/crates/idml-export/tests/it/pure_idml_export.rs",
+        "engine/core/crates/paged-canvas/tests/it/idml_export_saveback.rs",
+        "engine/core/crates/paged-store/tests/it/container.rs"
+      ],
+      "owner": ["engine/core/crates/paged-store/src/package.rs"],
+      "patterns": [
+        "\"paged-container\"",
+        "\"idmlPartsHash\"\\s*(\\.to_string\\(\\)|\\.to_owned\\(\\)|\\.into\\(\\)|:)",
+        "\\b(start_file|put|put_part|stored|deflated)\\w*\\(\\s*&?(\\w+::)*DOCUMENT_PGM_PATH\\b"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": []
+    },
+    {
       "name": "roman-numerals",
       "description": "number with paged_model::roman (InDesign's forms, past 3999)",
       "owner": ["engine/core/crates/paged-model/src/lib.rs"],
@@ -525,6 +545,67 @@
       ],
       "extensions": [".ts", ".tsx"],
       "baseline": ["modules/slide/packages/slide-bundle/src/show/ink.ts"]
+    },
+    {
+      "name": "a1-column-letters",
+      "description": "name spreadsheet columns and parse A1 addresses with sheet_core::refs (col_to_a1, a1_to_col, parse_a1, format_a1; sheet_xlsx::minimal::a1 and sheet-js a1_of call it) in Rust and @paged-media/sheet-host-model's a1.ts (columnLetters, columnIndex, cellOfA1) in the sheet bundle; the engine's alphabetic list numbering (paged_model::alpha) is the same bijective base-26 over 1-based numbers, held equal to col_to_a1 over every column by sheet-js's column_labels_equal_engine_alpha_numbering; the patterns are the base-26 digit step and the decode",
+      "owner": [
+        "modules/sheet/sheet-core/src/refs.rs",
+        "modules/sheet/packages/sheet-host-model/src/a1.ts",
+        "engine/core/crates/paged-model/src/lib.rs"
+      ],
+      "patterns": [
+        "\\(\\w+ - 1\\) % 26",
+        "/ 26\\)? - 1\\b",
+        "checked_mul\\(26\\)",
+        "\\* 26 \\+ \\(?\\w+(\\.charCodeAt\\(0\\))? - (64|b'A'|b'@')"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": [
+        "apps/editor/apps/canvas/tests/showcase/pages/220-ledger/00-support.ts"
+      ]
+    },
+    {
+      "name": "rdp-polyline",
+      "description": "reduce a polyline's points (Ramer-Douglas-Peucker) with @paged-media/vector-geometry's simplifyRdp / simplifyRdpIndices (TS) or paged-geom's decimation in kurbo_kernel (Rust); simplifying a path at a tolerance is the engine's simplifyPath op, or vector-geometry's simplify-fit where a corner angle is set (capability register, geometry); the patterns are the function names",
+      "owner": [
+        "platform/shared/vector-geometry/src/rdp.ts",
+        "engine/core/crates/paged-geom/src/kurbo_kernel.rs"
+      ],
+      "patterns": [
+        "fn (rdp|rdp_\\w+|douglas_peucker\\w*|ramer_douglas_peucker\\w*)\\s*[<(]",
+        "function (rdp\\w*|simplifyRdp\\w*|douglasPeucker\\w*|ramerDouglasPeucker\\w*)\\s*[<(]"
+      ],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": ["modules/draw/crates/draw-trace/src/centerline.rs"]
+    },
+    {
+      "name": "curve-fit-tolerance",
+      "description": "fit cubics to points at a tolerance (Schneider, with corner cuts) with @paged-media/vector-geometry's simplify-fit (fitCubics, simplifyContour, simplifyAnchorTable); the patterns are the fitter's function names",
+      "owner": ["platform/shared/vector-geometry/src/simplify-fit.ts"],
+      "patterns": [
+        "function (fitCubics?|reparameterize|generateBezier|newtonRaphson\\w*)\\s*[<(]"
+      ],
+      "extensions": [".ts", ".tsx", ".mjs"],
+      "baseline": []
+    },
+    {
+      "name": "refusal-debug-text",
+      "description": "read an engine refusal from its typed form, never from Rust Debug text: a policy refusal is the contract's WorkerError { kind: \"notPermitted\", details: { permission, target } } (plugin-api wire.d.ts), which a batch child keeps typed since engine ADR 1001 (paged-canvas model/apply.rs); @paged-media/helpers' policyRefusal reads it from whatever a mutate or batch call answers; the pattern is a regular expression over a Debug-printed struct variant (`NotPermitted \\{ permission: `)",
+      "owner": ["platform/shared/helpers/src/refusal.ts"],
+      "patterns": ["\\b[A-Z]\\w+ \\\\\\{ \\w+: "],
+      "extensions": [".ts", ".tsx", ".mjs"],
+      "baseline": []
+    },
+    {
+      "name": "layer-manifest-codec",
+      "description": "read and write paged.image's layer manifest (PGIL) with image-js layers_persist.rs (LayerStack::export / import); the object model's field-level mirror pgil.ts is held to it by the fixtures the owner writes (image-js src/layers/pgil_parity.rs -> glue/test/fixtures/pgil-parity.json, glue/test/pgil-parity.spec.ts); the patterns are the format's magic",
+      "owner": ["modules/image/image-js/src/layers_persist.rs"],
+      "allowReason": "the object model edits a stored stack headless, field by field, without the realm's one stack slot, and the engine's reader normalises into the session model (a one-stage chain opens as its typed op); the mirror is held byte for byte to fixtures the owner writes",
+      "allow": ["modules/image/glue/src/object-model/pgil.ts"],
+      "patterns": ["b\"PGIL\"", "0x50, 0x47, 0x49, 0x4c"],
+      "extensions": [".rs", ".ts", ".tsx", ".mjs"],
+      "baseline": []
     }
   ]
 }

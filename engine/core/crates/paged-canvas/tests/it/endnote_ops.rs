@@ -260,7 +260,7 @@ fn a_first_endnote_saves_its_story_and_frame() {
 /// with a note inserted and one deleted) and `first.idml` (a first endnote
 /// in a document that had none).
 #[test]
-#[ignore]
+#[ignore = "writes the saved endnotes for tooling/oracle/indesign/endnote-probe.sh: needs PAGED_ENDNOTES_IDML"]
 fn writes_the_saved_endnotes_for_indesign() {
     let dir = std::path::PathBuf::from(std::env::var("PAGED_ENDNOTES_IDML").expect("dir"));
     let mut m = model();

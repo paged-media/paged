@@ -144,7 +144,7 @@ fn language_names_map_to_bcp47() {
 /// `PAGED_TAGGED_PDF=<path> cargo test -p paged-canvas --test tagged_pdf
 /// -- --ignored`.
 #[test]
-#[ignore]
+#[ignore = "writes the tagged export for tooling/oracle/indesign/tagged-pdf-probe.sh: needs PAGED_TAGGED_PDF"]
 fn writes_the_tagged_pdf() {
     let path = std::env::var("PAGED_TAGGED_PDF").expect("PAGED_TAGGED_PDF");
     let font = std::fs::read(

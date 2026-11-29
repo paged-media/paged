@@ -180,10 +180,11 @@ fn hidden_anchor_marker_takes_its_object() {
 }
 
 /// The same through the fixture's own spelling. `idml-import` drops the
-/// TEXT inside `<HiddenText>` but still attaches an anchored object
-/// written there to its paragraph, so the hidden square is drawn.
+/// TEXT inside `<HiddenText>` but still keeps an anchored object written
+/// there, so the hidden square is drawn: two squares where InDesign
+/// prints one.
 #[test]
-#[ignore = "plugin-publish idml-import attaches an anchored object inside <HiddenText>"]
+#[ignore = "idml-import keeps an anchored object written inside <HiddenText>: 2 squares drawn, InDesign prints 1"]
 fn hidden_text_takes_its_anchored_object() {
     let built = build(conditions::build());
     assert_eq!(anchored_squares(&built), anchors_printing());

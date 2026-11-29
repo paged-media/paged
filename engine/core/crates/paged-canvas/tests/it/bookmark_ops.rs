@@ -300,7 +300,7 @@ fn the_tree_saves_as_idml_and_is_the_pdfs_outline() {
 /// `PAGED_BOOKMARKS_IDML=<path> cargo test -p paged-canvas --test
 /// bookmark_ops -- --ignored`.
 #[test]
-#[ignore]
+#[ignore = "writes the saved tree for tooling/oracle/indesign/bookmarks-probe.sh: needs PAGED_BOOKMARKS_IDML"]
 fn writes_the_saved_tree_for_indesign() {
     let path = std::env::var("PAGED_BOOKMARKS_IDML").expect("PAGED_BOOKMARKS_IDML");
     let mut m = model();
