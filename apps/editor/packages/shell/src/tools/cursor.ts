@@ -33,6 +33,7 @@
 
 import type * as Api from "@paged-media/plugin-api";
 
+import { holdCursor, writeCursor } from "@paged-media/ui";
 import { scoped, useScoped } from "../state/editor-scope";
 
 /** CSS cursor keywords we use. Cheapest option — no asset, DPR-free. */
@@ -123,4 +124,5 @@ export function useCursorController(): CursorController {
   return useScoped(CURSOR_CONTROLLER);
 }
 
-export { holdCursor, writeCursor } from "@paged-media/ui";
+// The two writes live with the input primitives (packages/ui/src/cursor-write.ts).
+export { holdCursor, writeCursor };
