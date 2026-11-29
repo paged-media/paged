@@ -115,7 +115,11 @@ export function buildHeader(version) {
     `// GENERATED — do not edit. Vendored verbatim from the published\n` +
     `// ${PKG} .d.ts (tsify output from paged-media/core,\n` +
     `// AGPL-3.0-only OR PMEL). Sync: node scripts/sync-wire.mjs · Check: --check.\n` +
-    `${VERSION_PREFIX}${version}\n`
+    `${VERSION_PREFIX}${version}\n` +
+    // wasm-bindgen's classes declare `[Symbol.dispose]()`. A plugin author
+    // whose tsconfig names only `lib: ["es2022", "dom"]` (no Node types)
+    // would get TS2550 on it; the reference makes the types stand alone.
+    `/// <reference lib="esnext.disposable" />\n`
   );
 }
 

@@ -2,6 +2,7 @@
 // @paged-media/canvas-wasm .d.ts (tsify output from paged-media/core,
 // AGPL-3.0-only OR PMEL). Sync: node scripts/sync-wire.mjs · Check: --check.
 // Synced from @paged-media/canvas-wasm@0.84.0-dev
+/// <reference lib="esnext.disposable" />
 /* tslint:disable */
 /* eslint-disable */
 

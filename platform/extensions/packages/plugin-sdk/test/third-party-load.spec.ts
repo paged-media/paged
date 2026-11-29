@@ -94,9 +94,9 @@ const ext = (name: string) => join(out, name);
 
 /** The fixture as its author's package: its files, a package.json that
  *  takes the SDK from npm (a range, never `workspace:`), and the
- *  tsconfig `paged-plugin init` writes. (Its `types: ["node"]` is load-
- *  bearing: the published wire types name `Symbol.dispose`, which
- *  `lib: ["es2022", "dom"]` alone does not declare.) */
+ *  tsconfig `paged-plugin init` writes, without Node's types: the
+ *  published types must stand alone under `lib: ["es2022", "dom"]` (the
+ *  wire types reference the lib that declares `Symbol.dispose`). */
 function authorPackage(name: string): void {
   cpSync(join(FIXTURES, name), ext(name), { recursive: true });
   writeFileSync(
@@ -123,7 +123,7 @@ function authorPackage(name: string): void {
           module: "nodenext",
           moduleResolution: "nodenext",
           lib: ["es2022", "dom"],
-          types: ["node"],
+          types: [],
           strict: true,
           noEmit: true,
           allowImportingTsExtensions: true,
