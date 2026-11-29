@@ -1,0 +1,1447 @@
+{
+  "_comment": [
+    "Per-fixture worst-page thresholds of the generated corpus under a freely licensed CMYK profile (the same profile on both sides), gated by the `default-cmyk` lane of .github/workflows/core-fidelity.yml through tooling/ci/fidelity-profile-lane.mjs.",
+    "These are NOT the Coated FOGRA39 numbers of fidelity-thresholds.json and say nothing about colour accuracy against InDesign: they hold the engine's geometry, text and paint to the last recorded state.",
+    "Written by `node tooling/ci/fidelity-profile-lane.mjs record` from a measurement on a CI runner; never edited by hand. Sizing: worst page x 1.20 (mean at least +0.01, p99 at least 0.3, ink mean at least 1.0), SSIM worst - 0.005.",
+    "Re-record after a change that moves the numbers on purpose, in the same commit, from that commit's measurement."
+  ],
+  "profile": {
+    "file": "default_cmyk.icc",
+    "sha256": "8472fa1493a024b800b67dee9424835ec0c41ab79490200ae8ec4a689fd1b9a9"
+  },
+  "recorded_from": {
+    "commit": "65f71698e1268da85ec000a89983d22f2dfadd31",
+    "run_id": "46214543208",
+    "os": "Linux"
+  },
+  "fixtures": [
+    {
+      "name": "anchored",
+      "pages": 12,
+      "worst": {
+        "mean_de": 0.177684,
+        "p99_de": 0.630165,
+        "ssim": 0.99081,
+        "ink_mean_de": 12.419403
+      },
+      "max_mean_de": 0.214,
+      "max_p99_de": 0.76,
+      "min_ssim": 0.9858,
+      "max_ink_mean_de": 14.904
+    },
+    {
+      "name": "inline-objects",
+      "pages": 7,
+      "worst": {
+        "mean_de": 0.088041,
+        "p99_de": 1.195057,
+        "ssim": 0.998912,
+        "ink_mean_de": 1.795996
+      },
+      "max_mean_de": 0.106,
+      "max_p99_de": 1.44,
+      "min_ssim": 0.9939,
+      "max_ink_mean_de": 2.156
+    },
+    {
+      "name": "annual-base",
+      "pages": 134,
+      "worst": {
+        "mean_de": 0.055001,
+        "p99_de": 0.428909,
+        "ssim": 0.998592,
+        "ink_mean_de": 13.629294
+      },
+      "max_mean_de": 0.067,
+      "max_p99_de": 0.52,
+      "min_ssim": 0.9935,
+      "max_ink_mean_de": 16.356
+    },
+    {
+      "name": "conditions",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.420053,
+        "p99_de": 0.649843,
+        "ssim": 0.985152,
+        "ink_mean_de": 28.993316
+      },
+      "max_mean_de": 0.505,
+      "max_p99_de": 0.78,
+      "min_ssim": 0.9801,
+      "max_ink_mean_de": 34.792
+    },
+    {
+      "name": "composer",
+      "pages": 8,
+      "worst": {
+        "mean_de": 0.794718,
+        "p99_de": 28.712099,
+        "ssim": 0.962351,
+        "ink_mean_de": 17.601495
+      },
+      "max_mean_de": 0.954,
+      "max_p99_de": 34.46,
+      "min_ssim": 0.9573,
+      "max_ink_mean_de": 21.122
+    },
+    {
+      "name": "corners",
+      "pages": 5,
+      "worst": {
+        "mean_de": 0.407259,
+        "p99_de": 0,
+        "ssim": 0.99141,
+        "ink_mean_de": 8.619815
+      },
+      "max_mean_de": 0.489,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9864,
+      "max_ink_mean_de": 10.344
+    },
+    {
+      "name": "effects",
+      "pages": 12,
+      "worst": {
+        "mean_de": 0.111905,
+        "p99_de": 0.867154,
+        "ssim": 0.994109,
+        "ink_mean_de": 58.937365
+      },
+      "max_mean_de": 0.135,
+      "max_p99_de": 1.05,
+      "min_ssim": 0.9891,
+      "max_ink_mean_de": 70.725
+    },
+    {
+      "name": "footnotes",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.03448,
+        "p99_de": 0,
+        "ssim": 0.999433,
+        "ink_mean_de": 3.099577
+      },
+      "max_mean_de": 0.045,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9944,
+      "max_ink_mean_de": 3.72
+    },
+    {
+      "name": "geometry",
+      "pages": 20,
+      "worst": {
+        "mean_de": 0.122602,
+        "p99_de": 0,
+        "ssim": 0.99205,
+        "ink_mean_de": 4.874172
+      },
+      "max_mean_de": 0.148,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.987,
+      "max_ink_mean_de": 5.85
+    },
+    {
+      "name": "geometry-groups",
+      "pages": 6,
+      "worst": {
+        "mean_de": 0.15831,
+        "p99_de": 0,
+        "ssim": 0.99037,
+        "ink_mean_de": 9.410434
+      },
+      "max_mean_de": 0.19,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9853,
+      "max_ink_mean_de": 11.293
+    },
+    {
+      "name": "gradients",
+      "pages": 5,
+      "worst": {
+        "mean_de": 0.168851,
+        "p99_de": 0.963928,
+        "ssim": 0.992343,
+        "ink_mean_de": 1.902386
+      },
+      "max_mean_de": 0.203,
+      "max_p99_de": 1.16,
+      "min_ssim": 0.9873,
+      "max_ink_mean_de": 2.283
+    },
+    {
+      "name": "image-clipping",
+      "pages": 4,
+      "worst": {
+        "mean_de": 0.528119,
+        "p99_de": 34.178334,
+        "ssim": 0.993729,
+        "ink_mean_de": 3.667387
+      },
+      "max_mean_de": 0.634,
+      "max_p99_de": 41.02,
+      "min_ssim": 0.9887,
+      "max_ink_mean_de": 4.401
+    },
+    {
+      "name": "images",
+      "pages": 5,
+      "worst": {
+        "mean_de": 0.084323,
+        "p99_de": 0,
+        "ssim": 0.994817,
+        "ink_mean_de": 35.334471
+      },
+      "max_mean_de": 0.102,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9898,
+      "max_ink_mean_de": 42.402
+    },
+    {
+      "name": "layers-z",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0,
+        "p99_de": 0,
+        "ssim": 1,
+        "ink_mean_de": 0
+      },
+      "max_mean_de": 0.01,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.995,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "layout",
+      "pages": 11,
+      "worst": {
+        "mean_de": 0.529724,
+        "p99_de": 47.289361,
+        "ssim": 0.973698,
+        "ink_mean_de": 18.943102
+      },
+      "max_mean_de": 0.636,
+      "max_p99_de": 56.75,
+      "min_ssim": 0.9686,
+      "max_ink_mean_de": 22.732
+    },
+    {
+      "name": "keeps",
+      "pages": 8,
+      "worst": {
+        "mean_de": 0.00898,
+        "p99_de": 0,
+        "ssim": 0.999902,
+        "ink_mean_de": 1.073089
+      },
+      "max_mean_de": 0.019,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1.288
+    },
+    {
+      "name": "reflow",
+      "pages": 3,
+      "worst": {
+        "mean_de": 0.25743,
+        "p99_de": 9.911888,
+        "ssim": 0.99666,
+        "ink_mean_de": 2.426332
+      },
+      "max_mean_de": 0.309,
+      "max_p99_de": 11.9,
+      "min_ssim": 0.9916,
+      "max_ink_mean_de": 2.912
+    },
+    {
+      "name": "keeps-reflow",
+      "pages": 9,
+      "worst": {
+        "mean_de": 0.99656,
+        "p99_de": 37.393509,
+        "ssim": 0.96824,
+        "ink_mean_de": 13.208857
+      },
+      "max_mean_de": 1.196,
+      "max_p99_de": 44.88,
+      "min_ssim": 0.9632,
+      "max_ink_mean_de": 15.851
+    },
+    {
+      "name": "links-broken",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.004976,
+        "p99_de": 0,
+        "ssim": 0.999874,
+        "ink_mean_de": 0.591001
+      },
+      "max_mean_de": 0.015,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "links-ok",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.001919,
+        "p99_de": 0,
+        "ssim": 0.999925,
+        "ink_mean_de": 0.365383
+      },
+      "max_mean_de": 0.012,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "markers",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.018464,
+        "p99_de": 0,
+        "ssim": 0.999761,
+        "ink_mean_de": 2.974976
+      },
+      "max_mean_de": 0.029,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9947,
+      "max_ink_mean_de": 3.57
+    },
+    {
+      "name": "masters",
+      "pages": 3,
+      "worst": {
+        "mean_de": 0,
+        "p99_de": 0,
+        "ssim": 1,
+        "ink_mean_de": 0
+      },
+      "max_mean_de": 0.01,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.995,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "navigation",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.032394,
+        "p99_de": 0,
+        "ssim": 0.999371,
+        "ink_mean_de": 6.75866
+      },
+      "max_mean_de": 0.043,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9943,
+      "max_ink_mean_de": 8.111
+    },
+    {
+      "name": "nested-groups",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.049948,
+        "p99_de": 0,
+        "ssim": 0.997969,
+        "ink_mean_de": 2.061334
+      },
+      "max_mean_de": 0.06,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9929,
+      "max_ink_mean_de": 2.474
+    },
+    {
+      "name": "numbering",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.004146,
+        "p99_de": 0,
+        "ssim": 0.999982,
+        "ink_mean_de": 0.624177
+      },
+      "max_mean_de": 0.015,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "paste-into",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.029891,
+        "p99_de": 0,
+        "ssim": 0.999567,
+        "ink_mean_de": 0.195125
+      },
+      "max_mean_de": 0.04,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9945,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "preflight",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.243805,
+        "p99_de": 0,
+        "ssim": 0.989504,
+        "ink_mean_de": 24.659637
+      },
+      "max_mean_de": 0.293,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9845,
+      "max_ink_mean_de": 29.592
+    },
+    {
+      "name": "showcase-base",
+      "pages": 16,
+      "worst": {
+        "mean_de": 0.099057,
+        "p99_de": 0,
+        "ssim": 0.993274,
+        "ink_mean_de": 53.908599
+      },
+      "max_mean_de": 0.119,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9882,
+      "max_ink_mean_de": 64.691
+    },
+    {
+      "name": "gradient-geometry",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.15734,
+        "p99_de": 3.830907,
+        "ssim": 0.997286,
+        "ink_mean_de": 0.620428
+      },
+      "max_mean_de": 0.189,
+      "max_p99_de": 4.6,
+      "min_ssim": 0.9922,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "tints",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.141169,
+        "p99_de": 0.926456,
+        "ssim": 0.997961,
+        "ink_mean_de": 0.82857
+      },
+      "max_mean_de": 0.17,
+      "max_p99_de": 1.12,
+      "min_ssim": 0.9929,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "strokes-fills",
+      "pages": 25,
+      "worst": {
+        "mean_de": 0.03895,
+        "p99_de": 0,
+        "ssim": 0.998759,
+        "ink_mean_de": 8.337865
+      },
+      "max_mean_de": 0.049,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9937,
+      "max_ink_mean_de": 10.006
+    },
+    {
+      "name": "styles-cascade",
+      "pages": 5,
+      "worst": {
+        "mean_de": 0.382746,
+        "p99_de": 1.058479,
+        "ssim": 0.983207,
+        "ink_mean_de": 34.372812
+      },
+      "max_mean_de": 0.46,
+      "max_p99_de": 1.28,
+      "min_ssim": 0.9782,
+      "max_ink_mean_de": 41.248
+    },
+    {
+      "name": "swatches",
+      "pages": 3,
+      "worst": {
+        "mean_de": 0.121943,
+        "p99_de": 0.212304,
+        "ssim": 0.999981,
+        "ink_mean_de": 0.212304
+      },
+      "max_mean_de": 0.147,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "tables",
+      "pages": 13,
+      "worst": {
+        "mean_de": 0.135403,
+        "p99_de": 3.549562,
+        "ssim": 0.993919,
+        "ink_mean_de": 15.33275
+      },
+      "max_mean_de": 0.163,
+      "max_p99_de": 4.26,
+      "min_ssim": 0.9889,
+      "max_ink_mean_de": 18.4
+    },
+    {
+      "name": "tables-overset",
+      "pages": 6,
+      "worst": {
+        "mean_de": 0.008047,
+        "p99_de": 0,
+        "ssim": 0.999838,
+        "ink_mean_de": 3.511095
+      },
+      "max_mean_de": 0.019,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 4.214
+    },
+    {
+      "name": "tables-rows",
+      "pages": 12,
+      "worst": {
+        "mean_de": 0.050777,
+        "p99_de": 0.314495,
+        "ssim": 0.997904,
+        "ink_mean_de": 3.065606
+      },
+      "max_mean_de": 0.061,
+      "max_p99_de": 0.38,
+      "min_ssim": 0.9929,
+      "max_ink_mean_de": 3.679
+    },
+    {
+      "name": "text",
+      "pages": 19,
+      "worst": {
+        "mean_de": 0.335703,
+        "p99_de": 0,
+        "ssim": 0.983607,
+        "ink_mean_de": 41.283775
+      },
+      "max_mean_de": 0.403,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9786,
+      "max_ink_mean_de": 49.541
+    },
+    {
+      "name": "text-advanced",
+      "pages": 17,
+      "worst": {
+        "mean_de": 0.521841,
+        "p99_de": 9.670103,
+        "ssim": 0.974206,
+        "ink_mean_de": 65.231198
+      },
+      "max_mean_de": 0.627,
+      "max_p99_de": 11.61,
+      "min_ssim": 0.9692,
+      "max_ink_mean_de": 78.278
+    },
+    {
+      "name": "text-autosize",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.146163,
+        "p99_de": 0,
+        "ssim": 0.995361,
+        "ink_mean_de": 1.614367
+      },
+      "max_mean_de": 0.176,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9903,
+      "max_ink_mean_de": 1.938
+    },
+    {
+      "name": "text-in-shape",
+      "pages": 3,
+      "worst": {
+        "mean_de": 1.016739,
+        "p99_de": 46.265267,
+        "ssim": 0.950064,
+        "ink_mean_de": 44.468139
+      },
+      "max_mean_de": 1.221,
+      "max_p99_de": 55.52,
+      "min_ssim": 0.945,
+      "max_ink_mean_de": 53.362
+    },
+    {
+      "name": "text-letterspacing",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.019029,
+        "p99_de": 0,
+        "ssim": 0.999809,
+        "ink_mean_de": 1.582388
+      },
+      "max_mean_de": 0.03,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 1.899
+    },
+    {
+      "name": "text-on-path",
+      "pages": 6,
+      "worst": {
+        "mean_de": 0.073172,
+        "p99_de": 0,
+        "ssim": 0.997587,
+        "ink_mean_de": 27.669583
+      },
+      "max_mean_de": 0.088,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9925,
+      "max_ink_mean_de": 33.204
+    },
+    {
+      "name": "text-overset",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.017604,
+        "p99_de": 0,
+        "ssim": 0.999793,
+        "ink_mean_de": 1.86725
+      },
+      "max_mean_de": 0.028,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9947,
+      "max_ink_mean_de": 2.241
+    },
+    {
+      "name": "text-wrap",
+      "pages": 6,
+      "worst": {
+        "mean_de": 0.338715,
+        "p99_de": 11.116262,
+        "ssim": 0.994,
+        "ink_mean_de": 2.889823
+      },
+      "max_mean_de": 0.407,
+      "max_p99_de": 13.34,
+      "min_ssim": 0.989,
+      "max_ink_mean_de": 3.468
+    },
+    {
+      "name": "text-wrap-sides",
+      "pages": 14,
+      "worst": {
+        "mean_de": 0.362602,
+        "p99_de": 12.677976,
+        "ssim": 0.992755,
+        "ink_mean_de": 3.67005
+      },
+      "max_mean_de": 0.436,
+      "max_p99_de": 15.22,
+      "min_ssim": 0.9877,
+      "max_ink_mean_de": 4.405
+    },
+    {
+      "name": "transparency",
+      "pages": 12,
+      "worst": {
+        "mean_de": 0.024186,
+        "p99_de": 0.870094,
+        "ssim": 0.999263,
+        "ink_mean_de": 1.233591
+      },
+      "max_mean_de": 0.035,
+      "max_p99_de": 1.05,
+      "min_ssim": 0.9942,
+      "max_ink_mean_de": 1.481
+    },
+    {
+      "name": "variables",
+      "pages": 5,
+      "worst": {
+        "mean_de": 0.071228,
+        "p99_de": 0.684115,
+        "ssim": 0.998317,
+        "ink_mean_de": 3.330464
+      },
+      "max_mean_de": 0.086,
+      "max_p99_de": 0.83,
+      "min_ssim": 0.9933,
+      "max_ink_mean_de": 3.997
+    },
+    {
+      "name": "start-paragraph",
+      "pages": 40,
+      "worst": {
+        "mean_de": 0.008956,
+        "p99_de": 0,
+        "ssim": 0.999918,
+        "ink_mean_de": 1.663687
+      },
+      "max_mean_de": 0.019,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1.997
+    },
+    {
+      "name": "forced-line-break",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.018518,
+        "p99_de": 0,
+        "ssim": 0.999802,
+        "ink_mean_de": 0.945725
+      },
+      "max_mean_de": 0.029,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 1.135
+    },
+    {
+      "name": "soft-hyphens",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.126304,
+        "p99_de": 0.909303,
+        "ssim": 0.994525,
+        "ink_mean_de": 4.119128
+      },
+      "max_mean_de": 0.152,
+      "max_p99_de": 1.1,
+      "min_ssim": 0.9895,
+      "max_ink_mean_de": 4.943
+    },
+    {
+      "name": "list-markers",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.035063,
+        "p99_de": 0.597589,
+        "ssim": 0.999624,
+        "ink_mean_de": 1.081786
+      },
+      "max_mean_de": 0.046,
+      "max_p99_de": 0.72,
+      "min_ssim": 0.9946,
+      "max_ink_mean_de": 1.299
+    },
+    {
+      "name": "list-overrides",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.038347,
+        "p99_de": 0.746919,
+        "ssim": 0.99959,
+        "ink_mean_de": 0.871856
+      },
+      "max_mean_de": 0.049,
+      "max_p99_de": 0.9,
+      "min_ssim": 0.9945,
+      "max_ink_mean_de": 1.047
+    },
+    {
+      "name": "list-marker-styles",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.041165,
+        "p99_de": 0.73061,
+        "ssim": 0.999508,
+        "ink_mean_de": 0.948312
+      },
+      "max_mean_de": 0.052,
+      "max_p99_de": 0.88,
+      "min_ssim": 0.9945,
+      "max_ink_mean_de": 1.138
+    },
+    {
+      "name": "span-columns",
+      "pages": 17,
+      "worst": {
+        "mean_de": 0.014875,
+        "p99_de": 0,
+        "ssim": 0.999827,
+        "ink_mean_de": 1.408436
+      },
+      "max_mean_de": 0.025,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 1.691
+    },
+    {
+      "name": "split-boundaries",
+      "pages": 24,
+      "worst": {
+        "mean_de": 0.009596,
+        "p99_de": 0,
+        "ssim": 0.999915,
+        "ink_mean_de": 1.247825
+      },
+      "max_mean_de": 0.02,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1.498
+    },
+    {
+      "name": "tab-breaks",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.122286,
+        "p99_de": 0.869793,
+        "ssim": 0.995684,
+        "ink_mean_de": 5.210713
+      },
+      "max_mean_de": 0.147,
+      "max_p99_de": 1.05,
+      "min_ssim": 0.9906,
+      "max_ink_mean_de": 6.253
+    },
+    {
+      "name": "stroke-inset",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.103075,
+        "p99_de": 0.87151,
+        "ssim": 0.996677,
+        "ink_mean_de": 1.208229
+      },
+      "max_mean_de": 0.124,
+      "max_p99_de": 1.05,
+      "min_ssim": 0.9916,
+      "max_ink_mean_de": 1.45
+    },
+    {
+      "name": "shaped-bands",
+      "pages": 3,
+      "worst": {
+        "mean_de": 0.273976,
+        "p99_de": 8.716792,
+        "ssim": 0.994198,
+        "ink_mean_de": 3.078684
+      },
+      "max_mean_de": 0.329,
+      "max_p99_de": 10.47,
+      "min_ssim": 0.9891,
+      "max_ink_mean_de": 3.695
+    },
+    {
+      "name": "blank-paragraphs",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.003689,
+        "p99_de": 0,
+        "ssim": 0.999842,
+        "ink_mean_de": 7.144795
+      },
+      "max_mean_de": 0.014,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 8.574
+    },
+    {
+      "name": "mixed-leading",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.029528,
+        "p99_de": 0,
+        "ssim": 0.998361,
+        "ink_mean_de": 10.171298
+      },
+      "max_mean_de": 0.04,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9933,
+      "max_ink_mean_de": 12.206
+    },
+    {
+      "name": "hard-hyphen",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.016714,
+        "p99_de": 0.350757,
+        "ssim": 0.99986,
+        "ink_mean_de": 0.879306
+      },
+      "max_mean_de": 0.027,
+      "max_p99_de": 0.43,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 1.056
+    },
+    {
+      "name": "line-ends",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.133595,
+        "p99_de": 0,
+        "ssim": 0.995948,
+        "ink_mean_de": 3.289474
+      },
+      "max_mean_de": 0.161,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9909,
+      "max_ink_mean_de": 3.948
+    },
+    {
+      "name": "line-shadows",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.052115,
+        "p99_de": 1.825317,
+        "ssim": 0.999102,
+        "ink_mean_de": 1.146291
+      },
+      "max_mean_de": 0.063,
+      "max_p99_de": 2.2,
+      "min_ssim": 0.9941,
+      "max_ink_mean_de": 1.376
+    },
+    {
+      "name": "rect-shadows",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.14379,
+        "p99_de": 3.869719,
+        "ssim": 0.997333,
+        "ink_mean_de": 0.941165
+      },
+      "max_mean_de": 0.173,
+      "max_p99_de": 4.65,
+      "min_ssim": 0.9923,
+      "max_ink_mean_de": 1.13
+    },
+    {
+      "name": "table-cell-baseline",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.125194,
+        "p99_de": 0.756239,
+        "ssim": 0.996466,
+        "ink_mean_de": 3.093481
+      },
+      "max_mean_de": 0.151,
+      "max_p99_de": 0.91,
+      "min_ssim": 0.9914,
+      "max_ink_mean_de": 3.713
+    },
+    {
+      "name": "table-start-row",
+      "pages": 36,
+      "worst": {
+        "mean_de": 0.007135,
+        "p99_de": 0,
+        "ssim": 0.99992,
+        "ink_mean_de": 1.071176
+      },
+      "max_mean_de": 0.018,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1.286
+    },
+    {
+      "name": "table-nested",
+      "pages": 6,
+      "worst": {
+        "mean_de": 0.003651,
+        "p99_de": 0,
+        "ssim": 0.999953,
+        "ink_mean_de": 0.556242
+      },
+      "max_mean_de": 0.014,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "table-fit",
+      "pages": 6,
+      "worst": {
+        "mean_de": 0.00162,
+        "p99_de": 0,
+        "ssim": 0.999956,
+        "ink_mean_de": 0.314408
+      },
+      "max_mean_de": 0.012,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "table-cell-tints",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.02258,
+        "p99_de": 0.858621,
+        "ssim": 0.999915,
+        "ink_mean_de": 0.617118
+      },
+      "max_mean_de": 0.033,
+      "max_p99_de": 1.04,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "footnote-references",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.02818,
+        "p99_de": 0.314888,
+        "ssim": 0.999685,
+        "ink_mean_de": 2.00915
+      },
+      "max_mean_de": 0.039,
+      "max_p99_de": 0.38,
+      "min_ssim": 0.9946,
+      "max_ink_mean_de": 2.411
+    },
+    {
+      "name": "table-inline-text",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.956445,
+        "p99_de": 54.056225,
+        "ssim": 0.952967,
+        "ink_mean_de": 41.42986
+      },
+      "max_mean_de": 1.148,
+      "max_p99_de": 64.87,
+      "min_ssim": 0.9479,
+      "max_ink_mean_de": 49.716
+    },
+    {
+      "name": "transparency-targets",
+      "pages": 4,
+      "worst": {
+        "mean_de": 0.266708,
+        "p99_de": 3.646646,
+        "ssim": 0.991097,
+        "ink_mean_de": 1.416896
+      },
+      "max_mean_de": 0.321,
+      "max_p99_de": 4.38,
+      "min_ssim": 0.986,
+      "max_ink_mean_de": 1.701
+    },
+    {
+      "name": "effects-attrs",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.884233,
+        "p99_de": 21.44442,
+        "ssim": 0.983191,
+        "ink_mean_de": 2.426777
+      },
+      "max_mean_de": 1.062,
+      "max_p99_de": 25.74,
+      "min_ssim": 0.9781,
+      "max_ink_mean_de": 2.913
+    },
+    {
+      "name": "feather-strokes",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.518492,
+        "p99_de": 16.784343,
+        "ssim": 0.988373,
+        "ink_mean_de": 2.525923
+      },
+      "max_mean_de": 0.623,
+      "max_p99_de": 20.15,
+      "min_ssim": 0.9833,
+      "max_ink_mean_de": 3.032
+    },
+    {
+      "name": "justification",
+      "pages": 3,
+      "worst": {
+        "mean_de": 0.257976,
+        "p99_de": 3.072614,
+        "ssim": 0.988079,
+        "ink_mean_de": 4.961342
+      },
+      "max_mean_de": 0.31,
+      "max_p99_de": 3.69,
+      "min_ssim": 0.983,
+      "max_ink_mean_de": 5.954
+    },
+    {
+      "name": "kerning",
+      "pages": 1,
+      "worst": {
+        "mean_de": 1.199539,
+        "p99_de": 50.283391,
+        "ssim": 0.961366,
+        "ink_mean_de": 19.399145
+      },
+      "max_mean_de": 1.44,
+      "max_p99_de": 60.35,
+      "min_ssim": 0.9563,
+      "max_ink_mean_de": 23.279
+    },
+    {
+      "name": "nested-styles",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.069183,
+        "p99_de": 0.73061,
+        "ssim": 0.998162,
+        "ink_mean_de": 2.29701
+      },
+      "max_mean_de": 0.084,
+      "max_p99_de": 0.88,
+      "min_ssim": 0.9931,
+      "max_ink_mean_de": 2.757
+    },
+    {
+      "name": "opentype",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.052573,
+        "p99_de": 0.797723,
+        "ssim": 0.99925,
+        "ink_mean_de": 1.713539
+      },
+      "max_mean_de": 0.064,
+      "max_p99_de": 0.96,
+      "min_ssim": 0.9942,
+      "max_ink_mean_de": 2.057
+    },
+    {
+      "name": "paragraph-attrs",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.117104,
+        "p99_de": 0.980743,
+        "ssim": 0.995555,
+        "ink_mean_de": 3.614793
+      },
+      "max_mean_de": 0.141,
+      "max_p99_de": 1.18,
+      "min_ssim": 0.9905,
+      "max_ink_mean_de": 4.338
+    },
+    {
+      "name": "object-style-frames",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.020001,
+        "p99_de": 0.444215,
+        "ssim": 0.999822,
+        "ink_mean_de": 1.056946
+      },
+      "max_mean_de": 0.031,
+      "max_p99_de": 0.54,
+      "min_ssim": 0.9948,
+      "max_ink_mean_de": 1.269
+    },
+    {
+      "name": "baseline-grid",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.081313,
+        "p99_de": 1.174986,
+        "ssim": 0.999052,
+        "ink_mean_de": 1.610753
+      },
+      "max_mean_de": 0.098,
+      "max_p99_de": 1.41,
+      "min_ssim": 0.994,
+      "max_ink_mean_de": 1.933
+    },
+    {
+      "name": "baseline-grid-margin",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.042085,
+        "p99_de": 0.835106,
+        "ssim": 0.999482,
+        "ink_mean_de": 1.54521
+      },
+      "max_mean_de": 0.053,
+      "max_p99_de": 1.01,
+      "min_ssim": 0.9944,
+      "max_ink_mean_de": 1.855
+    },
+    {
+      "name": "object-style-options",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.079142,
+        "p99_de": 1.190208,
+        "ssim": 0.999265,
+        "ink_mean_de": 1.443456
+      },
+      "max_mean_de": 0.095,
+      "max_p99_de": 1.43,
+      "min_ssim": 0.9942,
+      "max_ink_mean_de": 1.733
+    },
+    {
+      "name": "justified-breaks",
+      "pages": 2,
+      "worst": {
+        "mean_de": 1.503236,
+        "p99_de": 58.09499,
+        "ssim": 0.927654,
+        "ink_mean_de": 18.34114
+      },
+      "max_mean_de": 1.804,
+      "max_p99_de": 69.72,
+      "min_ssim": 0.9226,
+      "max_ink_mean_de": 22.01
+    },
+    {
+      "name": "stroke-styles",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.157561,
+        "p99_de": 4.741292,
+        "ssim": 0.997012,
+        "ink_mean_de": 4.839544
+      },
+      "max_mean_de": 0.19,
+      "max_p99_de": 5.69,
+      "min_ssim": 0.992,
+      "max_ink_mean_de": 5.808
+    },
+    {
+      "name": "placed-pdf",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.038521,
+        "p99_de": 0.482761,
+        "ssim": 0.999,
+        "ink_mean_de": 0.671655
+      },
+      "max_mean_de": 0.049,
+      "max_p99_de": 0.58,
+      "min_ssim": 0.994,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "column-rules",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.109886,
+        "p99_de": 1.575608,
+        "ssim": 0.999033,
+        "ink_mean_de": 1.134209
+      },
+      "max_mean_de": 0.132,
+      "max_p99_de": 1.9,
+      "min_ssim": 0.994,
+      "max_ink_mean_de": 1.362
+    },
+    {
+      "name": "footnote-numbering",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.033209,
+        "p99_de": 0,
+        "ssim": 0.999184,
+        "ink_mean_de": 4.671641
+      },
+      "max_mean_de": 0.044,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9941,
+      "max_ink_mean_de": 5.606
+    },
+    {
+      "name": "footnote-restart",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.040953,
+        "p99_de": 0,
+        "ssim": 0.998681,
+        "ink_mean_de": 6.029929
+      },
+      "max_mean_de": 0.051,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9936,
+      "max_ink_mean_de": 7.236
+    },
+    {
+      "name": "numbering-multilevel",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.007306,
+        "p99_de": 0,
+        "ssim": 0.999938,
+        "ink_mean_de": 0.761871
+      },
+      "max_mean_de": 0.018,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1
+    },
+    {
+      "name": "footnote-columns",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.105126,
+        "p99_de": 0.733516,
+        "ssim": 0.996297,
+        "ink_mean_de": 5.222772
+      },
+      "max_mean_de": 0.127,
+      "max_p99_de": 0.89,
+      "min_ssim": 0.9912,
+      "max_ink_mean_de": 6.268
+    },
+    {
+      "name": "footnote-straddle",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.1164,
+        "p99_de": 0.83985,
+        "ssim": 0.995941,
+        "ink_mean_de": 5.736591
+      },
+      "max_mean_de": 0.14,
+      "max_p99_de": 1.01,
+      "min_ssim": 0.9909,
+      "max_ink_mean_de": 6.884
+    },
+    {
+      "name": "chain-widths",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.090123,
+        "p99_de": 1.058479,
+        "ssim": 0.9987,
+        "ink_mean_de": 2.298222
+      },
+      "max_mean_de": 0.109,
+      "max_p99_de": 1.28,
+      "min_ssim": 0.9937,
+      "max_ink_mean_de": 2.758
+    },
+    {
+      "name": "footnote-split-narrow",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.17637,
+        "p99_de": 5.363334,
+        "ssim": 0.997828,
+        "ink_mean_de": 2.629979
+      },
+      "max_mean_de": 0.212,
+      "max_p99_de": 6.44,
+      "min_ssim": 0.9928,
+      "max_ink_mean_de": 3.156
+    },
+    {
+      "name": "footnote-keeps",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.120478,
+        "p99_de": 2.336992,
+        "ssim": 0.998537,
+        "ink_mean_de": 2.348016
+      },
+      "max_mean_de": 0.145,
+      "max_p99_de": 2.81,
+      "min_ssim": 0.9935,
+      "max_ink_mean_de": 2.818
+    },
+    {
+      "name": "footnote-split",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.185459,
+        "p99_de": 6.111945,
+        "ssim": 0.997623,
+        "ink_mean_de": 2.780179
+      },
+      "max_mean_de": 0.223,
+      "max_p99_de": 7.34,
+      "min_ssim": 0.9926,
+      "max_ink_mean_de": 3.337
+    },
+    {
+      "name": "footnote-nosplit",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.179698,
+        "p99_de": 5.348886,
+        "ssim": 0.997656,
+        "ink_mean_de": 2.693091
+      },
+      "max_mean_de": 0.216,
+      "max_p99_de": 6.42,
+      "min_ssim": 0.9926,
+      "max_ink_mean_de": 3.232
+    },
+    {
+      "name": "toc",
+      "pages": 4,
+      "worst": {
+        "mean_de": 0.140216,
+        "p99_de": 0.513928,
+        "ssim": 0.99588,
+        "ink_mean_de": 11.078417
+      },
+      "max_mean_de": 0.169,
+      "max_p99_de": 0.62,
+      "min_ssim": 0.9908,
+      "max_ink_mean_de": 13.295
+    },
+    {
+      "name": "index",
+      "pages": 4,
+      "worst": {
+        "mean_de": 0.005974,
+        "p99_de": 0,
+        "ssim": 0.999962,
+        "ink_mean_de": 1.287977
+      },
+      "max_mean_de": 0.016,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9949,
+      "max_ink_mean_de": 1.546
+    },
+    {
+      "name": "xref",
+      "pages": 3,
+      "worst": {
+        "mean_de": 0.024707,
+        "p99_de": 0.198558,
+        "ssim": 0.999777,
+        "ink_mean_de": 3.644834
+      },
+      "max_mean_de": 0.035,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9947,
+      "max_ink_mean_de": 4.374
+    },
+    {
+      "name": "endnotes",
+      "pages": 2,
+      "worst": {
+        "mean_de": 0.01967,
+        "p99_de": 0,
+        "ssim": 0.999778,
+        "ink_mean_de": 2.062846
+      },
+      "max_mean_de": 0.03,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9947,
+      "max_ink_mean_de": 2.476
+    },
+    {
+      "name": "notes",
+      "pages": 1,
+      "worst": {
+        "mean_de": 0.01621,
+        "p99_de": 0,
+        "ssim": 0.999765,
+        "ink_mean_de": 1.284252
+      },
+      "max_mean_de": 0.027,
+      "max_p99_de": 0.3,
+      "min_ssim": 0.9947,
+      "max_ink_mean_de": 1.542
+    }
+  ]
+}
