@@ -126,6 +126,15 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
 // — its last-ulp f32 divergence between WGSL and Rust is absorbed by
 // the f16 output quantization (tolerance ChannelEpsF16(4)).
 //
+// The convolution is the CENTRE plus the weighted differences from it,
+// x_0 + Σ w_i·(x_i − x_0): equal to Σ w_i·x_i while the weights sum to 1,
+// and exact on a flat field whatever their f32 sum is. As Σ w_i·x_i, the
+// sum fell short of 1 on Metal, and its rgba16float store, which rounds
+// toward zero, then kept a flat field one f16 step lower at every pass:
+// an opaque layer came out of a blur at alpha 0.99902, and a channel
+// constant along a pass a step lower per pass, where the CPU twin kept
+// both (image-conformance prop_tiled_fold.rs, the Color Burn case).
+//
 // MAX RADIUS: the `KernelClass::Windowed` radius is the ROI-planning
 // MAX bound; we fix it at 24 at compile time. The module ALWAYS treats
 // in0 as `out + 2·(24,0)` (h) / `out + 2·(0,24)` (v) — sample offsets
@@ -216,16 +225,17 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
         let fi = f32(i);
         s = s + exp(-(fi * fi) * inv2s2);
     }
-    // Weighted convolution, ascending i; weight = w_i / S.
+    // Weighted convolution, ascending i; weight = w_i / S, on the
+    // differences from the centre (a flat field stays exact).
+    let center = textureLoad(in0, c, 0);
     var acc = vec4<f32>(0.0);
     for (var i = -r; i <= r; i = i + 1) {
         let fi = f32(i);
         let w = exp(-(fi * fi) * inv2s2) / s;
-        acc = acc + textureLoad(in0, c + vec2<i32>(i, 0), 0) * w;
+        acc = acc + (textureLoad(in0, c + vec2<i32>(i, 0), 0) - center) * w;
     }
-    let center = textureLoad(in0, c, 0);
     let m = textureLoad(mask, xy, 0).r;
-    textureStore(outp, xy, mix(center, acc, vec4<f32>(m)));
+    textureStore(outp, xy, mix(center, center + acc, vec4<f32>(m)));
 }
 ";
 
@@ -260,16 +270,17 @@ fn main(@builtin(global_invocation_id) gid : vec3<u32>) {
         let fi = f32(i);
         s = s + exp(-(fi * fi) * inv2s2);
     }
-    // Weighted convolution, ascending i; weight = w_i / S.
+    // Weighted convolution, ascending i; weight = w_i / S, on the
+    // differences from the centre (a flat field stays exact).
+    let center = textureLoad(in0, c, 0);
     var acc = vec4<f32>(0.0);
     for (var i = -r; i <= r; i = i + 1) {
         let fi = f32(i);
         let w = exp(-(fi * fi) * inv2s2) / s;
-        acc = acc + textureLoad(in0, c + vec2<i32>(0, i), 0) * w;
+        acc = acc + (textureLoad(in0, c + vec2<i32>(0, i), 0) - center) * w;
     }
-    let center = textureLoad(in0, c, 0);
     let m = textureLoad(mask, xy, 0).r;
-    textureStore(outp, xy, mix(center, acc, vec4<f32>(m)));
+    textureStore(outp, xy, mix(center, center + acc, vec4<f32>(m)));
 }
 ";
 

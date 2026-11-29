@@ -899,6 +899,43 @@ fn a_hue_layer_over_two_exposures_folds_as_on_the_device__feat__image_io_depth_c
     .unwrap();
 }
 
+/// A found case (Metal): an opaque plate under an exposure with a blur and
+/// a sharpen, and an opaque plate above it in Color Burn, clipped. One
+/// column of 45 texels (x = 60, where the top plate's blue is 28 of 255)
+/// came out 3 levels apart, 1.43 % of the canvas past the 1 % share.
+/// `compose.color_burn` and its twin agree texel for texel on opaque
+/// plates; Color Burn's slope there, `1/Cs` ≈ 9, magnified a backdrop the
+/// device had folded a third of a level low. The device's Gaussian passes
+/// summed `w_i·x_i` with weights whose f32 sum fell short of 1, and its
+/// store, rounding toward zero, kept a flat field one f16 step lower at
+/// each pass: the opaque plate left the blur at alpha 0.99902, and its
+/// blue, the same down every column, one to three steps low. The passes
+/// now sum the differences from the centre (`conv.gaussian_h`/`_v` and
+/// their twin), so a flat field comes back exact.
+#[test]
+fn a_color_burn_layer_over_a_sharpened_exposure_folds_as_on_the_device__feat__image_io_depth_color_modes(
+) {
+    let Some(ctx) = device() else { return };
+    cpu_case(
+        ctx,
+        &[
+            LayerGen::Pixel {
+                seed: 518572478,
+                alpha: 0,
+            },
+            LayerGen::Adjust {
+                exposure: 0.394,
+                blur: true,
+                sharpen: true,
+            },
+            LayerGen::Pixel { seed: 0, alpha: 0 },
+        ],
+        // Color Burn on the top plate (index 7 of ALL_BLENDS), then Clip.
+        &[CpuEdit::AnyBlend(3, 7), CpuEdit::Base(Edit::Clip(3, true))],
+    )
+    .unwrap();
+}
+
 /// Without a device a plain stack and a styled one fold (the CPU fold is
 /// what a headless template gets), and a mode without a CPU twin is named.
 #[test]

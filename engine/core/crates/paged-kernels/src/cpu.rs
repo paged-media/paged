@@ -415,15 +415,18 @@ pub fn gaussian_weights(p: &ConvGaussianParams) -> Vec<f32> {
 /// One output of `conv.gaussian_h` or `conv.gaussian_v`: `sample(i)` is
 /// the input `i` texels along the pass's axis from the centre (the
 /// caller clamps to the image edge, as the pipeline's window does);
-/// `weights` from [`gaussian_weights`]. Accumulated ascending.
+/// `weights` from [`gaussian_weights`]. The centre plus the weighted
+/// differences from it, accumulated ascending, as the shader does: a flat
+/// field comes back exactly, whatever the f32 sum of the weights is.
 pub fn gaussian_axis(sample: impl Fn(i32) -> Px, weights: &[f32]) -> Px {
     let r = (weights.len() / 2) as i32;
+    let center = sample(0);
     let mut acc = Px([0.0; 4]);
     for (k, &w) in weights.iter().enumerate() {
         let px = sample(k as i32 - r);
-        acc = acc + px.map(|c| c * w);
+        acc = acc + (px - center).map(|c| c * w);
     }
-    acc
+    center + acc
 }
 
 /// `conv.unsharp`: `a + amount·(a − b)` per channel where `|a − b|`
