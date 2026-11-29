@@ -126,11 +126,16 @@ test.describe("W0.17 — worker boot + cross-origin isolation", () => {
     const seq = await page.evaluate(
       () =>
         new Promise<number | null | "none">((resolve) => {
-          const worker = (
+          // The client keeps its worker on its internal core
+          // (packages/client/src/client-impl/core.ts).
+          const client = (
             globalThis as unknown as {
-              __canvas: { client: { worker: Worker } };
+              __canvas: {
+                client: { core?: { worker: Worker }; worker?: Worker };
+              };
             }
-          ).__canvas.client.worker;
+          ).__canvas.client;
+          const worker = (client.core?.worker ?? client.worker)!;
           const onMessage = (event: MessageEvent) => {
             const m = event.data as {
               kind?: string;

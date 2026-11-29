@@ -16,8 +16,8 @@
 #      session, introspection and repository wasm, read
 #      ./introspect/catalog.json, and run the paged-plugin bin's `validate`;
 #   2. run the `paged` bin: --help and --version (its engine is the package's
-#      own), and `paged mcp` with a scripted initialize, tools/list (the 15
-#      tools of the Rust `paged mcp`), lookup_api and list_documents;
+#      own), and `paged mcp` with a scripted initialize, tools/list (the
+#      tools of the Rust `paged mcp`, read from its golden), lookup_api and list_documents;
 #   3. typecheck a small TypeScript consumer of all four (types from
 #      @paged-media/plugin-sdk/api, values from @paged-media/plugin-sdk;
 #      createEditor, connectEditor and PRESETS from @paged-media/editor) with
@@ -35,6 +35,10 @@
 set -euo pipefail
 
 TGZ_DIR=$(cd "${1:?usage: consumer-test.sh <dir with the four .tgz> [<work dir>]}" && pwd)
+# The repository this script is in: the MCP check reads the Rust CLI's tool
+# list from it, the one the CLI's own parity test holds it to.
+REPO=$(cd "$(dirname "$0")/../.." && pwd)
+MCP_TOOLS_GOLDEN="$REPO/engine/core/crates/paged-cli/tests/golden/paged.mcp/tools-list.txt"
 WORK=${2:-$(mktemp -d "${TMPDIR:-/tmp}/paged-consumer-XXXXXX")}
 mkdir -p "$WORK"
 WORK=$(cd "$WORK" && pwd)
@@ -147,8 +151,8 @@ JS
   # `paged mcp` over stdio: initialize, tools/list, lookup_api, list_documents.
   cat >"$dir/mcp.mjs" <<'JS'
 import { spawnSync } from "node:child_process";
-import { mkdirSync } from "node:fs";
-const [runtime, bin] = process.argv.slice(2);
+import { mkdirSync, readFileSync } from "node:fs";
+const [runtime, bin, golden] = process.argv.slice(2);
 mkdirSync("library", { recursive: true });
 const call = (id, name, args) => ({ jsonrpc: "2.0", id, method: "tools/call", params: { name, arguments: args } });
 const input = [
@@ -166,7 +170,10 @@ const fail = (m) => { console.error(`FAIL paged mcp: ${m}\n${p.stdout}`); proces
 if (replies.length !== 4) fail(`${replies.length} replies to 4 requests`);
 if (by(1).result.protocolVersion !== "2025-06-18") fail("initialize");
 const tools = by(2).result.tools.map((t) => t.name);
-const expected = ["list_documents", "describe_document", "read_part", "history", "diff", "create_branch", "commit_parts", "propose_change", "list_changes", "download_link", "open_document", "run_script", "render_page", "save_document", "lookup_api"];
+// The Rust `paged mcp`'s tools, in its order (its golden transcript).
+const text = readFileSync(golden, "utf8");
+const start = text.indexOf("--- stdout\n") + "--- stdout\n".length;
+const expected = JSON.parse(text.slice(start, text.indexOf("\n--- stderr", start))).result.tools.map((t) => t.name);
 if (tools.join() !== expected.join()) fail(`tools/list: ${tools.join()}`);
 if (!(by(3).result.structuredContent.matches > 0)) fail("lookup_api found nothing");
 if (by(4).result.structuredContent.documents.length !== 0) fail("list_documents");
@@ -309,7 +316,7 @@ paged_bin() {
     exit 1
   fi
   echo "== $runtime: paged mcp"
-  (cd "$dir" && node mcp.mjs "$runtime" "$bin")
+  (cd "$dir" && node mcp.mjs "$runtime" "$bin" "$MCP_TOOLS_GOLDEN")
 }
 
 echo "consumer-test: $WORK"

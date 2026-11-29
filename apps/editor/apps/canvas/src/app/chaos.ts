@@ -132,11 +132,16 @@ export function createReplyChaos(
     failWorker() {
       const error = new Error("canvas worker failed: simulated");
       // The client's own handler of an uncaught worker error (private: a
-      // test seam reached only on a `?debug=chaos` page).
-      (
-        client() as unknown as
-          { onWorkerError?: (e: { message: string }) => void } | undefined
-      )?.onWorkerError?.({ message: "simulated" });
+      // test seam reached only on a `?debug=chaos` page). It lives on the
+      // client's internal core (packages/client/src/client-impl/core.ts).
+      type OnWorkerError = (e: { message: string }) => void;
+      const c = client() as unknown as
+        | {
+            core?: { onWorkerError?: OnWorkerError };
+            onWorkerError?: OnWorkerError;
+          }
+        | undefined;
+      (c?.core?.onWorkerError ?? c?.onWorkerError)?.({ message: "simulated" });
       const held = [...(order?.held ?? []), ...waiting.keys()];
       for (const timer of waiting.values()) clearTimeout(timer);
       waiting.clear();
