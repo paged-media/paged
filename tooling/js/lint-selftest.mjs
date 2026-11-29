@@ -14,8 +14,9 @@
 // there is no second copy of the rules to drift.
 //
 // The cases cover:
-//   - the editor's four zones (apps/editor ADR 206), from the fixtures in
-//     lint-selftest/ (moved from the editor's ESLint self-test);
+//   - the editor's zones (apps/editor ADR 206), from the fixtures in
+//     lint-selftest/ (moved from the editor's ESLint self-test), and (e):
+//     packages/ui never imports the shell;
 //   - the built-in module contract (docs/adr/PM-0002): every module's
 //     allow-list, its test-file exemption, and imports it must not make;
 //   - the extension contract: platform/extensions imports only the public
@@ -57,6 +58,7 @@ const CLIENT = "apps/editor/packages/client/src/__fixture__.ts";
 const TOOLS = "apps/editor/packages/tools/src/__fixture__.ts";
 const APP = "apps/editor/apps/canvas/src/__fixture__.ts";
 const SHELL = "apps/editor/packages/shell/src/__fixture__.ts";
+const UI = "apps/editor/packages/ui/src/__fixture__.ts";
 
 add(
   "editor (a): worker imports the @paged-media/shell barrel",
@@ -123,6 +125,36 @@ add(
   WORKER,
   importOf("@paged-media/shell/src/state/x"),
   true,
+);
+add(
+  "editor (e): packages/ui imports the @paged-media/shell barrel",
+  UI,
+  importOf("@paged-media/shell"),
+  true,
+);
+add(
+  "editor (e): packages/ui deep-imports shell internals",
+  UI,
+  importOf("@paged-media/shell/src/state/x"),
+  true,
+);
+add(
+  "editor (e): packages/ui deep-imports the gesture spine",
+  UI,
+  importOf("@paged-media/client/sab/gesture"),
+  true,
+);
+add(
+  "editor (e): packages/ui imports the @paged-media/client barrel (allowed)",
+  UI,
+  importOf("@paged-media/client"),
+  false,
+);
+add(
+  "editor (e): the shell imports @paged-media/ui (allowed)",
+  SHELL,
+  importOf("@paged-media/ui"),
+  false,
 );
 
 // --- the built-in modules ----------------------------------------------------

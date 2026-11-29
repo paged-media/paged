@@ -1,0 +1,2185 @@
+{
+  "$comment": "The loss and diagnostic codes the engine and the modules emit (engine ADR 1097). Checked against the source by tooling/ci/loss-codes.mjs; loss-codes.md is written from this file.",
+  "codes": [
+    {
+      "code": "docx.tier<tier>",
+      "component": "doc/docx-lower",
+      "kind": "family",
+      "severity": ["info", "approximated", "dropped"],
+      "meaning": "A Word construct not lowered natively, coded by the fidelity tier it belongs to (0 structure and direct formatting, 1 flow and sections, 2 tables and other structures, 3 notes, fields and the rest of the apparatus, 4 fidelity convergence); the message words it. The import's held counters (tracked changes, hidden runs, content controls, smart tags, direction wrappers, kept deleted marks) are reported this way, as tier 3."
+    },
+    {
+      "code": "a break's paragraph has other character properties",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (a break's paragraph has other character properties); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "a stack of InDesign effects alone",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (a stack of InDesign effects alone); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "an effect parameter is not a finite number",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (an effect parameter is not a finite number); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "an effect with no native form here",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (an effect with no native form here); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "an InDesign effect twice in the stack",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (an InDesign effect twice in the stack); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "bookmark",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (bookmark); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "bookmark, note or comment in a text box",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (bookmark, note or comment in a text box); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "break inside a field",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (break inside a field); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "break inside a paragraph",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (break inside a paragraph); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "break inside a table cell's paragraph",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (break inside a table cell's paragraph); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "chart",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (chart); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "content control",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (content control); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "drop cap",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (drop cap); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "endnote in a table cell",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (endnote in a table cell); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "floating objects placed on the page",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (floating objects placed on the page); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "line feed in a table cell",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (line feed in a table cell); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "link, field or comment",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (link, field or comment); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "list item",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (list item); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "note",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (note); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "picture",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (picture); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "picture look",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (picture look); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "shape",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (shape); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "SmartArt diagram",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (SmartArt diagram); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "table cell outside the grid",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (table cell outside the grid); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "table cell span outside the grid",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (table cell span outside the grid); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "table grid too large",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (table grid too large); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "table poured as text",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (table poured as text); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "text box",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (text box); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "text boxes",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (text boxes); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "the document has an endnote story",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (the document has an endnote story); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "tracked change",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (tracked change); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "tracked paragraph change",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (tracked paragraph change); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "tracked paragraph change on a paragraph a break splits",
+      "component": "doc/docx-skeleton",
+      "kind": "deferral",
+      "severity": "info",
+      "meaning": "The native skeleton defers this block (tracked paragraph change on a paragraph a break splits); the general lowering path pours it, so nothing is dropped."
+    },
+    {
+      "code": "blend",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A blend mode is left out."
+    },
+    {
+      "code": "clip",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "Clipped content is written whole: DXF has no clipping."
+    },
+    {
+      "code": "entity.<name>",
+      "component": "draw/draw-dxf",
+      "kind": "family",
+      "severity": "dropped",
+      "meaning": "A DXF entity type the reader does not import (the code carries the entity's name, `entity.SPLINE`, …), left out and counted."
+    },
+    {
+      "code": "entity.notPlanar",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "An entity drawn in a plane other than the drawing's is left out."
+    },
+    {
+      "code": "fill.outline",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A fill is written as its outline: DXF lines carry no fill."
+    },
+    {
+      "code": "filter",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A filter effect is left out."
+    },
+    {
+      "code": "hatch.gradient",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A gradient hatch is filled with its color."
+    },
+    {
+      "code": "hatch.pattern",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A pattern hatch (hatching lines) is left out; solid fills are imported."
+    },
+    {
+      "code": "hatch.unreadable",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A hatch whose boundary the reader cannot read is left out (the message says why)."
+    },
+    {
+      "code": "image",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "An image is left out: DXF images link to files."
+    },
+    {
+      "code": "insert.array",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A block array of more than 10 000 copies is left out."
+    },
+    {
+      "code": "insert.budget",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "Block references that place more than 500 000 entities in all are cut short."
+    },
+    {
+      "code": "insert.depth",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "Blocks nested more than eight deep are left out."
+    },
+    {
+      "code": "insert.mirrored",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A block inserted upside down (negative extrusion) is drawn as seen from above."
+    },
+    {
+      "code": "insert.missing",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A reference to a block the file does not define is left out."
+    },
+    {
+      "code": "layer.off",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "Entities on a layer that is off are left out."
+    },
+    {
+      "code": "mask",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "An opacity mask is left out."
+    },
+    {
+      "code": "opacity",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "Opacity is left out: DXF entities are opaque."
+    },
+    {
+      "code": "paint.gradient",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A gradient is written as its first color: DXF entities have one color."
+    },
+    {
+      "code": "paint.pattern",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A pattern paint is written as black: DXF entities have one color."
+    },
+    {
+      "code": "paperSpace",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "Paper space (layout) entities are left out; model space is imported."
+    },
+    {
+      "code": "polyline.3d",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A 3-D polyline is drawn flat, seen from above."
+    },
+    {
+      "code": "polyline.mesh",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A polygon or polyface mesh is left out."
+    },
+    {
+      "code": "polyline.width",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A polyline whose width varies along it is drawn at one width."
+    },
+    {
+      "code": "spline.fitPoints",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A spline stored by its fit points alone is drawn as a smooth curve through them."
+    },
+    {
+      "code": "spline.malformed",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A spline with inconsistent knots is left out."
+    },
+    {
+      "code": "spline.rational",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A rational spline or one above degree 3 is drawn as cubic curves through its points and tangents."
+    },
+    {
+      "code": "stroke.dash",
+      "component": "draw/draw-dxf",
+      "severity": "dropped",
+      "meaning": "A dash pattern is left out: the line is solid."
+    },
+    {
+      "code": "stroke.weight",
+      "component": "draw/draw-dxf",
+      "severity": "approximated",
+      "meaning": "A stroke width is snapped to the nearest DXF line weight."
+    },
+    {
+      "code": "idml.blendMode.photoshop",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Blend mode <value> on `<value>` (<key>) is a Photoshop mode InDesign cannot store — IDML gets <value>. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.comment.replies",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Comment thread `<value>` on story `<value>`: its <replies> repl<value> fold into the IDML note's text as paragraphs (`Author: text`) — a note has no replies. Save as `.paged` to keep the thread."
+    },
+    {
+      "code": "idml.comment.resolved",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Comment thread `<value>` on story `<value>` is resolved — an IDML note has no resolved state, so it opens as an ordinary note."
+    },
+    {
+      "code": "idml.comment.textGone",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Comment thread `<value>` on a text range of story `<value>` is dropped — its text is gone, so it has no point to stand at as an IDML note. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.comment.unanchored",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Comment thread `<value>` (<what><replies>) on <kind><target> is dropped — IDML's only comment is the note, a point in a story's text, and this thread has none. Save as `.paged` to keep it, or export PDF with comments."
+    },
+    {
+      "code": "idml.condition.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Condition `<value>` (`<value>`) is missing from the export — the IDML exporter does not yet serialise a <Condition> the source archive lacks."
+    },
+    {
+      "code": "idml.condition.stale",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Condition `<id>` exports Visible=\"<got>\" but the model says Visible=\"<want>\" — the IDML exporter does not yet patch a changed <Condition>."
+    },
+    {
+      "code": "idml.conditionSet.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Condition set `<id>` is missing from the export — the IDML exporter does not yet serialise a <ConditionSet> the source archive lacks."
+    },
+    {
+      "code": "idml.effect.order",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "The order of the InDesign effects on <kind> `<id>`<on> differs from InDesign's fixed order — InDesign draws them in its own; the order is kept in the item's `paged:effectStack` label."
+    },
+    {
+      "code": "idml.effect.unsupported",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Effect `<value>` on <kind> `<id>`<on> has no IDML form — InDesign has its nine effects only; it is kept in the item's `paged:effectStack` label, which InDesign preserves and does not draw. Save as `.paged` to keep it visible ev…"
+    },
+    {
+      "code": "idml.export.failed",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The IDML export itself failed (<e>) — no construct below it could be measured."
+    },
+    {
+      "code": "idml.export.unreadable",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The exported IDML does not re-parse (<e>) — every construct is at risk and none below could be measured."
+    },
+    {
+      "code": "idml.fillRule.evenOdd",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Even-odd fill rule on <kind> `<value>` is a paged-native property — IDML fills non-zero and its contours cross, so no re-winding fills the same area; it exports filled non-zero. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.gradient.conic",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Conic gradient `<gid>` is a paged-native paint — IDML has no conic gradient, so it exports as a linear one of the same stops. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.gradient.opacityStops",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The opacity stops of gradient `<value>` on <value> `<id>` are a paged-native paint — IDML stops have no opacity and no equivalent gradient feather was written, so the fill exports opaque. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.gradient.stopColor",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Stop <value> of gradient `<gid>` carries its own color, which the exported gradient does not — the IDML exporter writes a changed source gradient as it was. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.gradient.strokeMode",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "The stroke gradient of <value> `<id>` runs <value> its path, a paged-native mapping — IDML strokes a gradient within the frame only, so it exports that way. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.gradient.strokeOpacityStops",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The opacity stops of gradient `<value>` on the stroke of <value> `<id>` are a paged-native paint — IDML stops have no opacity (a feather would fade the whole object), so the stroke exports opaque. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.group.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Group `<value>` (<value> member(s)) on spread `<value>` is missing from the export — the IDML exporter does not yet serialise <Group> on a minted spread."
+    },
+    {
+      "code": "idml.guide.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Guide (<value>) on spread `<value>` is missing from the export — the IDML exporter does not yet serialise <Guide> elements the source spread lacks."
+    },
+    {
+      "code": "idml.guide.stale",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Guide (<value>) on spread `<value>` was removed from the model but the export still carries it — the IDML exporter does not yet drop deleted <Guide> elements."
+    },
+    {
+      "code": "idml.hyperlink.destinationMissing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Hyperlink destination `<value>` (<value>) is missing from the exported designmap.xml — the IDML exporter does not yet serialise a <Hyperlink*Destination> the source archive lacks."
+    },
+    {
+      "code": "idml.hyperlink.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Hyperlink `<value>` (source `<value>`, destination `<value>`) is missing from the exported designmap.xml — the IDML exporter does not yet serialise a <Hyperlink> the source archive lacks."
+    },
+    {
+      "code": "idml.hyperlink.sourceMissing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Hyperlink `<value>`'s text source `<value>` wraps no run in the exported stories — the IDML exporter does not yet serialise <HyperlinkTextSource> around the linked run."
+    },
+    {
+      "code": "idml.hyperlink.stale",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Hyperlink `<value>` exports pointing at `<value>` instead of `<value>` — the IDML exporter does not yet patch a changed <Hyperlink>."
+    },
+    {
+      "code": "idml.image.bytes",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Image placed from bytes on `<value>` (<value> bytes) is not in the export — an image placed from bytes has no IDML link to point at (IDML cannot embed pixels), so the frame exports empty."
+    },
+    {
+      "code": "idml.image.bytesLinked",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Image bytes on `<value>` (<value> bytes) are not in the export — IDML cannot embed pixels; the frame links to `<value>` instead, so InDesign re-reads the asset and any edit to the pixels is lost."
+    },
+    {
+      "code": "idml.image.link",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Image link `<value>` on `<value>` is missing from the export — the IDML exporter does not yet serialise <Image>/<Link> for a placed image."
+    },
+    {
+      "code": "idml.imageAdjustment.anchored",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "An image filter stack on an anchored frame is a paged-native construct IDML cannot carry; InDesign shows the picture unadjusted and the stack is not kept."
+    },
+    {
+      "code": "idml.imageAdjustment.label",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Image filter stack on <kind> `<value>` (<value>) is a paged-native construct — IDML has no adjustment on a placed picture, so InDesign shows it unadjusted."
+    },
+    {
+      "code": "idml.import.clippingPath",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "A placed image's clipping path is not applied; the image is drawn unclipped."
+    },
+    {
+      "code": "idml.import.contentUnrenderable",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Placed content has no interpreter here (a format the engine cannot draw), so it is not shown."
+    },
+    {
+      "code": "idml.import.drawnFromPreview",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Placed art is drawn from its embedded preview, not from the art itself."
+    },
+    {
+      "code": "idml.import.fontSubstituted",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "A font the document sets text in is not available; a substitute face sets it."
+    },
+    {
+      "code": "idml.import.imageUndecoded",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "A placed graphic's bytes do not decode, so the frame shows no image."
+    },
+    {
+      "code": "idml.import.linkMissing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "A placed graphic's link resolves to nothing, so the frame shows no image."
+    },
+    {
+      "code": "idml.import.nestedFrame",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "A frame nested in another frame in a way this editor cannot hold was left out."
+    },
+    {
+      "code": "idml.import.pageNumbering",
+      "component": "engine/paged-canvas",
+      "severity": "info",
+      "meaning": "Page numbers are computed by a fallback rule, not the section's own numbering."
+    },
+    {
+      "code": "idml.legacy",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "A loss an older version kept as a plain sentence (before the codes); the sentence is the message."
+    },
+    {
+      "code": "idml.lineEnd.office",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Office line ends on `<value>` have no IDML form — they are written as InDesign's nearest arrowheads."
+    },
+    {
+      "code": "idml.lineEnd.officeAnchored",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Office line ends on anchored frame `<id>` have no IDML form — the anchored frame keeps no line end, so InDesign shows the line without its heads."
+    },
+    {
+      "code": "idml.liveShape.pie",
+      "component": "engine/paged-canvas",
+      "severity": "info",
+      "meaning": "Pie angles (<value>° to <value>°) on oval `<value>` are a paged-native live shape — IDML draws the wedge as the oval's path, and the angles ride its `paged:liveShape` label: InDesign shows the pie but cannot edit its angles."
+    },
+    {
+      "code": "idml.mask.opacity",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Opacity mask on `<target>` (artwork `<value>`) is a paged-native construct — IDML has no opacity-mask element, so the mask is dropped and its artwork exports as an ordinary item. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.media.poster",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "A video or audio frame is a paged-native construct: InDesign is given the picture frame of its poster, with the medium in the frame's label, which paged reads back on reopen."
+    },
+    {
+      "code": "idml.meshFill.label",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "The <value> of <kind> `<id>` is a paged-native paint — IDML has none, so InDesign shows the frame's swatch; the fill rides in the frame's label and a paged import restores it. Save as `.paged` to keep it everywhere."
+    },
+    {
+      "code": "idml.meshFill.lost",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The <value> of <kind> `<id>` is a paged-native paint — IDML has none, and the label meant to carry it did not survive the export. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.page.canvasPlacement",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Page `<id>` is placed at [<x>, <y>] pt on the canvas (an artboard position) — IDML has no free page placement: InDesign stacks the spreads, so the page keeps its place in the page order<shared> and opens in its default slot."
+    },
+    {
+      "code": "idml.pageItem.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Page item `<value>` on spread `<value>` is missing from the export — the placed image it carried is lost with it."
+    },
+    {
+      "code": "idml.pattern.label",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "The <slot> of <kind> `<id>` is the pattern swatch `<pid>`, a paged-native paint — IDML has none, so InDesign shows a stand-in swatch; the pattern rides in the frame's label and a paged import restores it. Save as `.paged` to ke…"
+    },
+    {
+      "code": "idml.pattern.lost",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The <slot> of <kind> `<id>` is the pattern swatch `<pid>`, a paged-native paint — IDML has none, and the label meant to carry it did not survive the export. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.pattern.unused",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The pattern swatch `<pid>` is used by no frame — IDML has no pattern swatch, so it is not written. Save as `.paged` to keep it."
+    },
+    {
+      "code": "idml.section.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Section `<value>` (PageStart `<value>`) is missing from the exported designmap.xml — the IDML exporter does not yet serialise a <Section> the source archive lacks."
+    },
+    {
+      "code": "idml.section.stale",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Section `<value>` exports with stale attributes (<value>) — the IDML exporter does not yet patch a changed <Section>."
+    },
+    {
+      "code": "idml.spread.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Spread `<value>` is missing from the export — its <value> guide(s) are lost with it."
+    },
+    {
+      "code": "idml.story.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Story `<value>` is missing from the export entirely (<value> characters, <value> table(s)) — its text, tables and links are all lost."
+    },
+    {
+      "code": "idml.story.text",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Story `<value>` exports with different text: <value> paragraph(s) / <value> character(s) in the model, <value> / <value> in the export — the IDML exporter re-serialised a run it could not match (a split run, a lost paragraph mark)."
+    },
+    {
+      "code": "idml.story.unplaced",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Story `<value>` (<value> chars, <value> tables) is referenced by no frame — dropped from the export; delete it or place it."
+    },
+    {
+      "code": "idml.table.cellText",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "A table cell exports with text different from the model's; the message names the cell."
+    },
+    {
+      "code": "idml.table.missing",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "Table `<value>` (<value>×<value>) in story `<value>` is missing from the export — the IDML exporter does not yet serialise a table inside a <value>."
+    },
+    {
+      "code": "idml.table.shape",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "Table `<value>` in story `<value>` exports as <value>×<value> but the model has <value>×<value> — the IDML exporter does not yet patch table structure."
+    },
+    {
+      "code": "idml.vectorEffect.baked",
+      "component": "engine/paged-canvas",
+      "severity": "approximated",
+      "meaning": "A live vector effect has no IDML form: the effected outline is written, the source and the live stack ride the item's labels and come back when paged reopens the file."
+    },
+    {
+      "code": "idml.vectorEffect.unwritten",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "The Pathfinder effect on group `<value>` is not written — the group holds a text frame, a group or a symbol instance, which IDML cannot replace by one outline."
+    },
+    {
+      "code": "psd.layer",
+      "component": "engine/paged-canvas",
+      "severity": "dropped",
+      "meaning": "A Photoshop layer could not be placed; the message names the layer and why."
+    },
+    {
+      "code": "blend_mode_rasterized",
+      "component": "engine/paged-export-pdf",
+      "severity": "dropped",
+      "meaning": "A blend mode has no PDF equivalent; the group is drawn as a raster of its composite with what lies under it."
+    },
+    {
+      "code": "effect_not_rasterized",
+      "component": "engine/paged-export-pdf",
+      "severity": "dropped",
+      "meaning": "An object's blur, noise or color adjustment has no PDF form and this build cannot rasterise it; the object is written without it."
+    },
+    {
+      "code": "effect_rasterized",
+      "component": "engine/paged-export-pdf",
+      "severity": "dropped",
+      "meaning": "An object's blur, noise or color adjustment has no PDF form; it is drawn as an image at the effect resolution."
+    },
+    {
+      "code": "font_not_embeddable",
+      "component": "engine/paged-export-pdf",
+      "severity": "dropped",
+      "meaning": "A font's licence forbids embedding; its runs are written as vector outlines (visually faithful, not selectable or searchable)."
+    },
+    {
+      "code": "image_missing_bytes",
+      "component": "engine/paged-export-pdf",
+      "severity": "dropped",
+      "meaning": "A placed image had no usable bytes; a placeholder is drawn."
+    },
+    {
+      "code": "idml.appearance.baked",
+      "component": "engine/paged-model",
+      "severity": "approximated",
+      "meaning": "An appearance with more paints than IDML's one fill and one stroke is written as its first paints; the full appearance rides a label for paged to read back."
+    },
+    {
+      "code": "idml.symbol.empty",
+      "component": "engine/paged-mutate",
+      "severity": "dropped",
+      "meaning": "Symbol instance `<id>` of \"<value>\" has no artwork to write."
+    },
+    {
+      "code": "idml.symbol.expanded",
+      "component": "engine/paged-mutate",
+      "severity": "dropped",
+      "meaning": "Symbol instance `<id>` of \"<value>\" is written as its artwork — IDML has no symbols; the link is kept in a label and comes back when paged reopens the file<extra>."
+    },
+    {
+      "code": "idml.symbol.missing",
+      "component": "engine/paged-mutate",
+      "severity": "dropped",
+      "meaning": "Symbol instance `<id>` names a symbol the document lacks (`<value>`) — it draws nothing and is not written."
+    },
+    {
+      "code": "idml.theme.flattened",
+      "component": "engine/paged-mutate",
+      "severity": "info",
+      "meaning": "Theme \"<value>\" is written as plain swatches — IDML has no theme; the link of <n_links> swatch(es) and <n_fonts> style(s) to it is kept in the document label <value> and comes back when paged reopens the file."
+    },
+    {
+      "code": "idml.theme.sourceTooLarge",
+      "component": "engine/paged-mutate",
+      "severity": "dropped",
+      "meaning": "The theme's original part is over 64 KiB and is not kept in the IDML (the format scheme it holds is lost on a round trip through IDML)."
+    },
+    {
+      "code": "idml.theme.unlinkedSwatch",
+      "component": "engine/paged-mutate",
+      "severity": "dropped",
+      "meaning": "Swatches that follow a theme slot but are not process RGB or CMYK swatches lose that link in IDML."
+    },
+    {
+      "code": "(no subtype)",
+      "component": "engine/paged-pdf-annots",
+      "severity": "dropped",
+      "meaning": "A PDF annotation with no /Subtype, which the comment import does not read."
+    },
+    {
+      "code": "<annotation subtype>",
+      "component": "engine/paged-pdf-annots",
+      "kind": "family",
+      "severity": "dropped",
+      "meaning": "A PDF annotation of a type the comment import does not read (the code is its /Subtype: Link, Stamp, Widget, …), or one that has no place on the page."
+    },
+    {
+      "code": "reply:Group",
+      "component": "engine/paged-pdf-annots",
+      "severity": "dropped",
+      "meaning": "An annotation grouped with another (/RT /Group) is not a reply; its text is not imported."
+    },
+    {
+      "code": "state",
+      "component": "engine/paged-pdf-annots",
+      "severity": "dropped",
+      "meaning": "A state annotation whose target is not an imported comment."
+    },
+    {
+      "code": "state:<model>",
+      "component": "engine/paged-pdf-annots",
+      "kind": "family",
+      "severity": "dropped",
+      "meaning": "A review state of a state model the comment model has no field for (only /Review is carried); the annotation is kept in the thread's source."
+    },
+    {
+      "code": "eps.color.cieBased",
+      "component": "engine/paged-ps",
+      "severity": "approximated",
+      "meaning": "CIE-based color (approximated)."
+    },
+    {
+      "code": "eps.filter",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "A PostScript decode filter the interpreter does not implement (the message names it); the art that needs it is not drawn."
+    },
+    {
+      "code": "eps.font.type0",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "A composite (Type 0) font, which the interpreter does not draw."
+    },
+    {
+      "code": "eps.font.type1Charstring",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "Malformed Type 1 charstring."
+    },
+    {
+      "code": "eps.font.type3Charpath",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "Charpath of a Type 3 font."
+    },
+    {
+      "code": "eps.function.type4",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "A PostScript calculator function (type 4), which the interpreter does not evaluate."
+    },
+    {
+      "code": "eps.image.patternMask",
+      "component": "engine/paged-ps",
+      "severity": "approximated",
+      "meaning": "Imagemask with a pattern."
+    },
+    {
+      "code": "eps.image.type",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "An image dictionary type the interpreter does not read (the message names it)."
+    },
+    {
+      "code": "eps.paint.patternStroke",
+      "component": "engine/paged-ps",
+      "severity": "approximated",
+      "meaning": "A stroke painted with a pattern, which the interpreter does not draw."
+    },
+    {
+      "code": "eps.path.encodedRects",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "Encoded number string rectangles."
+    },
+    {
+      "code": "eps.pattern.tooManyCells",
+      "component": "engine/paged-ps",
+      "severity": "approximated",
+      "meaning": "Tiling pattern with too many cells."
+    },
+    {
+      "code": "eps.shading.type",
+      "component": "engine/paged-ps",
+      "severity": "dropped",
+      "meaning": "A shading type the interpreter does not draw (the message names it)."
+    },
+    {
+      "code": "eps.text.encodedPositions",
+      "component": "engine/paged-ps",
+      "severity": "approximated",
+      "meaning": "Encoded number string positions."
+    },
+    {
+      "code": "Bevel & Emboss",
+      "component": "engine/paged-psd-fx",
+      "severity": "approximated",
+      "meaning": "The Texture pane of a Bevel & Emboss is kept but not drawn."
+    },
+    {
+      "code": "psd.adjustment",
+      "component": "engine/paged-psd-fx",
+      "severity": "dropped",
+      "meaning": "A Photoshop adjustment layer: a frame has no adjustment of what lies under it, so it is not carried."
+    },
+    {
+      "code": "psd.blending-options",
+      "component": "engine/paged-psd-fx",
+      "severity": "dropped",
+      "meaning": "A layer's advanced blending options have no native form (the message names which, and the layer)."
+    },
+    {
+      "code": "psd.clipping",
+      "component": "engine/paged-psd-fx",
+      "severity": "approximated",
+      "meaning": "A clipping-mask layer is placed unclipped."
+    },
+    {
+      "code": "psd.group",
+      "component": "engine/paged-psd-fx",
+      "severity": "approximated",
+      "meaning": "A layer group's opacity and blend mode are not carried; its layers are placed on their own."
+    },
+    {
+      "code": "psd.group-mask",
+      "component": "engine/paged-psd-fx",
+      "severity": "dropped",
+      "meaning": "A layer group's mask is not carried."
+    },
+    {
+      "code": "psd.hidden",
+      "component": "engine/paged-psd-fx",
+      "severity": "info",
+      "meaning": "A hidden layer (not placed)."
+    },
+    {
+      "code": "psd.vector-mask",
+      "component": "engine/paged-psd-fx",
+      "severity": "dropped",
+      "meaning": "A layer's vector mask is not carried."
+    },
+    {
+      "code": "blend.group",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A clipped or masked group's blend mode is applied to each of its items."
+    },
+    {
+      "code": "blend.nested",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A blend mode over an item that blends itself keeps the inner one."
+    },
+    {
+      "code": "clip.compound",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A clip path of several even-odd shapes clips by their non-zero union."
+    },
+    {
+      "code": "clip.empty",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A clip path with no shape is ignored (the content shows unclipped)."
+    },
+    {
+      "code": "clip.group",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A clip over a group could not be applied; the group shows unclipped."
+    },
+    {
+      "code": "clip.nested",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A clip path inside a clip path is ignored."
+    },
+    {
+      "code": "effect.bevel",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A bevel and emboss is left out."
+    },
+    {
+      "code": "effect.dropShadow",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A drop shadow's spread and noise are not written."
+    },
+    {
+      "code": "effect.feather",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A feather (soft edge) is left out."
+    },
+    {
+      "code": "effect.gradientFeather",
+      "component": "engine/paged-svg",
+      "severity": ["approximated", "dropped"],
+      "meaning": "An elliptical radial gradient feather is written as a circle."
+    },
+    {
+      "code": "effect.innerGlow",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "An inner glow is left out."
+    },
+    {
+      "code": "effect.innerShadow",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "An inner shadow is left out."
+    },
+    {
+      "code": "effect.outerGlow",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "An outer glow is left out."
+    },
+    {
+      "code": "effect.satin",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A satin effect is left out."
+    },
+    {
+      "code": "filter",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A filter effect (blur, shadow, color matrix, …) is left out; the content is kept."
+    },
+    {
+      "code": "gradient.conic",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A conic (sweep) gradient is written as its mean color (SVG has no conic gradient)."
+    },
+    {
+      "code": "gradient.focal",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A radial gradient's focal point is moved to its centre."
+    },
+    {
+      "code": "gradient.radialSkew",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A radial gradient under a skew or an uneven scale is drawn as a circle."
+    },
+    {
+      "code": "gradient.spread",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A gradient that reflects or repeats is drawn padded."
+    },
+    {
+      "code": "gradient.stopOpacity",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A gradient's stop opacity is drawn as a gradient feather, which fades the stroke too."
+    },
+    {
+      "code": "gradient.stroke",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A stroke gradient keeps its angle and length; its start is the shape's default."
+    },
+    {
+      "code": "group.knockout",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A knockout group is written as an ordinary group (SVG has no knockout)."
+    },
+    {
+      "code": "image.external",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "An image that links to a file outside the SVG is left out (only embedded data: images import)."
+    },
+    {
+      "code": "image.undecoded",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "An image with no pixels is left out."
+    },
+    {
+      "code": "list.unbalanced",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A clip, group or mask that does not close where it opened is closed early."
+    },
+    {
+      "code": "mask.complex",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A mask of several shapes or of text is left out; the content shows unmasked."
+    },
+    {
+      "code": "mask.empty",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "An empty mask is ignored (the content shows unmasked)."
+    },
+    {
+      "code": "mask.invert",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "An inverted mask is written with an inverting filter on its artwork; where the artwork paints nothing, the content stays hidden."
+    },
+    {
+      "code": "mask.nested",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A mask on a mask is ignored."
+    },
+    {
+      "code": "mask.perItem",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A mask over several items masks each item on its own (overlaps differ where the mask is partial)."
+    },
+    {
+      "code": "mask.target",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A mask over text or a group could not be applied; the content shows unmasked."
+    },
+    {
+      "code": "mesh.rasterized",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A gradient mesh or freeform gradient is written as a picture of it."
+    },
+    {
+      "code": "opacity.group",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A clipped or masked group's opacity is applied to each of its items (overlaps show through)."
+    },
+    {
+      "code": "overprint",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "Overprint is written as ordinary paint."
+    },
+    {
+      "code": "paintOrder",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A stroke painted under its fill (paint-order) is drawn over it."
+    },
+    {
+      "code": "path.nonFinite",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A path with a coordinate that is not a number is left out."
+    },
+    {
+      "code": "path.openCompound",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A filled shape with several contours, some open, draws its open contours closed."
+    },
+    {
+      "code": "pattern",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "A pattern paint is left out (the engine has no pattern paint yet)."
+    },
+    {
+      "code": "stroke.dashOffset",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A dash offset is dropped: the dashes start at the path's start."
+    },
+    {
+      "code": "stroke.marks",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A stroke style's marks are written as dashes."
+    },
+    {
+      "code": "stroke.miterClip",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A miter-clip join is drawn as a miter join."
+    },
+    {
+      "code": "stroke.nonUniform",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A stroke under a skew or an uneven scale is drawn at its mean width."
+    },
+    {
+      "code": "text.noFont",
+      "component": "engine/paged-svg",
+      "severity": "dropped",
+      "meaning": "Text is left out: no font is available to lay it out (register a document font)."
+    },
+    {
+      "code": "text.outlined",
+      "component": "engine/paged-svg",
+      "severity": "approximated",
+      "meaning": "A glyph whose font or character is not known is written as its outline."
+    },
+    {
+      "code": "aiPrivate",
+      "component": "publish/pdf-bundle",
+      "severity": "dropped",
+      "meaning": "An Illustrator file's own data (live effects, symbols, appearance, type on a path) is not read; it arrives as the file's PDF part draws it."
+    },
+    {
+      "code": "colours",
+      "component": "publish/pdf-bundle",
+      "severity": "dropped",
+      "meaning": "Every placement: colors arrive as RGB; the file's CMYK, spot and Lab colors were converted."
+    },
+    {
+      "code": "outlinedFonts",
+      "component": "publish/pdf-bundle",
+      "severity": "dropped",
+      "meaning": "Fonts the document does not have, so the text set in them is drawn as outlines (the message names them)."
+    },
+    {
+      "code": "gradient.nonuniform",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A gradient was placed under an uneven scale."
+    },
+    {
+      "code": "image.stencil_pattern",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A pattern-painted image mask was painted grey."
+    },
+    {
+      "code": "image.undecodable",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A image could not be decoded and was left out."
+    },
+    {
+      "code": "mask.backdrop",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A soft mask's backdrop color was not carried."
+    },
+    {
+      "code": "mask.complex_dropped",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A soft mask of several objects was left out; the masked artwork shows unmasked."
+    },
+    {
+      "code": "mask.nested_dropped",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A mask under another mask was left out."
+    },
+    {
+      "code": "mask.per_item",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A soft mask over several objects was applied to each object on its own."
+    },
+    {
+      "code": "mask.text_target",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A masked text frame shows unmasked (a text frame cannot take an opacity mask)."
+    },
+    {
+      "code": "mask.too_deep",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A nested soft mask was left out."
+    },
+    {
+      "code": "mask.transfer",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A soft mask's transfer function was not carried."
+    },
+    {
+      "code": "pattern.tiling_expanded",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A pattern fill was expanded into copies of its tile."
+    },
+    {
+      "code": "pattern.tiling_flattened",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A pattern fill with too many tiles was filled with the tile's color."
+    },
+    {
+      "code": "pattern.too_deep",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A nested pattern was left out."
+    },
+    {
+      "code": "shading.degenerate",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A gradient without a length was sampled to an image."
+    },
+    {
+      "code": "shading.focal_sampled",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A radial gradient with a moved centre was sampled to an image."
+    },
+    {
+      "code": "shading.function_sampled",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A function shading was sampled to an image."
+    },
+    {
+      "code": "shading.mesh_background",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A mesh shading has a background color the native mesh does not paint."
+    },
+    {
+      "code": "shading.mesh_function",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A mesh shading maps its colors through a curve; the native mesh blends the corner colors."
+    },
+    {
+      "code": "shading.mesh_patches",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A mesh arrives as separate patches, not as one editable grid."
+    },
+    {
+      "code": "shading.mesh_sampled",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A mesh shading was sampled to an image."
+    },
+    {
+      "code": "shading.mesh_too_large",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A mesh shading with too many patches was sampled to an image."
+    },
+    {
+      "code": "shading.no_extend",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A gradient stops at its ends in the PDF; the native gradient continues its end colors."
+    },
+    {
+      "code": "shading.skewed_sampled",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A skewed radial gradient was sampled to an image."
+    },
+    {
+      "code": "stroke.dash_phase",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A dash pattern starts at an offset that native dashes do not carry."
+    },
+    {
+      "code": "stroke.gradient",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A gradient stroke was given its first color."
+    },
+    {
+      "code": "stroke.hairline",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A hairline was given a width of 0.25 pt."
+    },
+    {
+      "code": "stroke.nonuniform",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A stroke was drawn under an uneven scale; the width is an average."
+    },
+    {
+      "code": "stroke.pattern",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A patterned stroke was given a solid color."
+    },
+    {
+      "code": "text.invisible",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A run of invisible text (a scan's text layer) was left out."
+    },
+    {
+      "code": "text.missing_font",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A text frame is set in a font the document lacks and will show a substitute."
+    },
+    {
+      "code": "text.missing_font_outlined",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A text frame in a font the document lacks was placed as outlines."
+    },
+    {
+      "code": "text.nonuniform_scale",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A text frame was placed under an uneven scale; the type is scaled evenly."
+    },
+    {
+      "code": "text.pattern_fill",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A run of pattern-filled text was set in black."
+    },
+    {
+      "code": "text.rotated_outlined",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A rotated text frame was placed as outlines."
+    },
+    {
+      "code": "text.stroked",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A run of outlined text keeps only its fill."
+    },
+    {
+      "code": "text.type3_as_paths",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A Type 3 glyph run arrived as paths."
+    },
+    {
+      "code": "text.unmatched_outlined",
+      "component": "publish/pdf-import",
+      "severity": "dropped",
+      "meaning": "A text run the text reader did not recover was placed as outlines."
+    },
+    {
+      "code": "pdf",
+      "component": "publish/publish-bundle",
+      "severity": "info",
+      "meaning": "A PDF export diagnostic the typed findings do not already state, shown as an info row."
+    },
+    {
+      "code": "dml.3d.bevelBottom",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A bottom bevel or an extrusion seen at an angle is not drawn."
+    },
+    {
+      "code": "dml.3d.camera",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A 3-D rotation or perspective camera is not carried: the shape is drawn seen from the front."
+    },
+    {
+      "code": "dml.3d.contour",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A 3-D contour is not drawn."
+    },
+    {
+      "code": "dml.blur.grow",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A:blur grow=\"0\" is drawn past the shape's edge (the engine's blur grows)."
+    },
+    {
+      "code": "dml.effect.unread",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A DrawingML effect the mapper does not read is not carried (the message names it)."
+    },
+    {
+      "code": "dml.fill.picture",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A picture fill of a shape is not carried (drawn unfilled)."
+    },
+    {
+      "code": "dml.fillRule.evenOdd",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A geometry of several paths, one of which fills even-odd, is filled non-zero."
+    },
+    {
+      "code": "dml.gradient.path",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A DrawingML path gradient is drawn another way (the resolver's note words it)."
+    },
+    {
+      "code": "dml.gradient.tile",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A DrawingML gradient's tile rectangle is not applied; the gradient fills the shape."
+    },
+    {
+      "code": "dml.line.gradient",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A gradient line is drawn in its first color (lines take no gradient yet)."
+    },
+    {
+      "code": "dml.line.translucent",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A translucent line is drawn opaque (no stroke opacity carried yet)."
+    },
+    {
+      "code": "dml.line.triple",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A triple line (cmpd=\"tri\") is drawn single."
+    },
+    {
+      "code": "dml.overlay.gradient",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A gradient fill overlay is not carried (PowerPoint does not draw it)."
+    },
+    {
+      "code": "dml.overlay.pattern",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A pattern fill overlay is drawn as the mix of its two colors (no pattern paint yet)."
+    },
+    {
+      "code": "dml.overlay.picture",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A picture fill overlay is not carried."
+    },
+    {
+      "code": "dml.pattern.mix",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "Pattern fill drawn as the mix of its two colors (no pattern paint yet)."
+    },
+    {
+      "code": "dml.pattern.tiles",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "Pattern fill drawn as a picture of its tiles (no pattern paint on main); written back as it was."
+    },
+    {
+      "code": "dml.picture.adjustment",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A picture adjustment element is not carried on the native lane (the message names it)."
+    },
+    {
+      "code": "dml.picture.blur",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "Picture effect a:blur is not carried (the picture's pixel size is not known here)."
+    },
+    {
+      "code": "dml.picture.blurScale",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A picture blur is not saved (the picture's pixel size is not known)."
+    },
+    {
+      "code": "dml.picture.blurWide",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A picture blur wider than 64 pixels (σ) is drawn at 64."
+    },
+    {
+      "code": "dml.picture.clrChangeTolerance",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A color replace's tolerance is not saved (a:clrChange matches one color)."
+    },
+    {
+      "code": "dml.picture.clrReplAlpha",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A:clrRepl's transparency is not carried (the color replaces opaquely, the picture's alpha kept)."
+    },
+    {
+      "code": "dml.picture.effect",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A picture effect with no image adjustment for it is not carried (the message names it)."
+    },
+    {
+      "code": "dml.picture.grayWeights",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A black & white with its own range weights is saved as a:grayscl (Office's luma weights)."
+    },
+    {
+      "code": "dml.picture.hslRanges",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A hue/saturation's color ranges and colorize are not saved (a:hsl is the master row)."
+    },
+    {
+      "code": "dml.picture.tint",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "Picture effect a:tint is not carried (no equivalent image adjustment)."
+    },
+    {
+      "code": "dml.picture.unsaved",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A picture adjustment with no DrawingML form is shown but not saved back."
+    },
+    {
+      "code": "dml.reflection.distorted",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A reflection's direction, scale, skew or fade start are not carried: drawn as a mirror image below."
+    },
+    {
+      "code": "dml.resolve",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A DrawingML paint the resolver draws another way (its note words how)."
+    },
+    {
+      "code": "dml.shadow.distorted",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A shadow's scale and skew are not carried: drawn undistorted."
+    },
+    {
+      "code": "dml.shadow.preset",
+      "component": "shared/dml-native",
+      "severity": "approximated",
+      "meaning": "A preset shadow is drawn as a plain drop shadow."
+    },
+    {
+      "code": "dml.shadow.presetBeside",
+      "component": "shared/dml-native",
+      "severity": "dropped",
+      "meaning": "A preset shadow beside an outer shadow is not drawn."
+    },
+    {
+      "code": "dml.line.gradient",
+      "component": "sheet/sheet-chart",
+      "severity": "approximated",
+      "meaning": "A gradient line is drawn in its first color (lines take no gradient yet)."
+    },
+    {
+      "code": "xlsx.chart.patternLine",
+      "component": "sheet/sheet-chart",
+      "severity": "approximated",
+      "meaning": "A pattern line is drawn in its foreground color."
+    },
+    {
+      "code": "xlsx.shape.lineEnd",
+      "component": "sheet/sheet-js",
+      "severity": "dropped",
+      "meaning": "A shape's line end of a type the engine has no head for is not drawn."
+    },
+    {
+      "code": "xlsx.shape.text",
+      "component": "sheet/sheet-js",
+      "severity": "dropped",
+      "meaning": "The text of a shape is not drawn on the page yet."
+    },
+    {
+      "code": "pptx.legacy",
+      "component": "slide/pptx-core",
+      "severity": "dropped",
+      "meaning": "A loss an older paged.slide kept as a plain sentence (before the codes); the sentence is the message, its `(×n)` the count."
+    },
+    {
+      "code": "pptx.export.chart",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A chart that is not in this deck is not exported."
+    },
+    {
+      "code": "pptx.export.chartData",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A chart's edited data could not be written; its data is written as the deck had it."
+    },
+    {
+      "code": "pptx.export.contentEdits",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "Edits to what is on a slide are not exported; the slide is written as the deck had it."
+    },
+    {
+      "code": "pptx.export.copy",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A shape copied in the editor is not written (the message names it)."
+    },
+    {
+      "code": "pptx.export.deadLinks",
+      "component": "slide/pptx-export",
+      "severity": "approximated",
+      "meaning": "Links to a deleted slide are removed from a part."
+    },
+    {
+      "code": "pptx.export.document",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "The document could not be read; slides are written as the deck had them."
+    },
+    {
+      "code": "pptx.export.editorSlide",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A slide made in the editor is not exported (the export needs the document)."
+    },
+    {
+      "code": "pptx.export.foreignSlide",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A page whose slide is not in this deck is not exported."
+    },
+    {
+      "code": "pptx.export.group",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A group whose placement cannot be written as a transform is not written."
+    },
+    {
+      "code": "pptx.export.layoutDelete",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A deleted layout is kept because a slide still uses it."
+    },
+    {
+      "code": "pptx.export.link",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A text link the export cannot write is left out."
+    },
+    {
+      "code": "pptx.export.masterDelete",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "Deleting a slide master is not exported; the master is kept."
+    },
+    {
+      "code": "pptx.export.masterShapes",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A master's shapes could not be written from the document; they are written as the deck had them."
+    },
+    {
+      "code": "pptx.export.media",
+      "component": "slide/pptx-export",
+      "severity": ["approximated", "dropped"],
+      "meaning": "A medium of a kind the export cannot write is left out."
+    },
+    {
+      "code": "pptx.export.mediaPlay",
+      "component": "slide/pptx-export",
+      "severity": "approximated",
+      "meaning": "A medium that plays automatically on a slide with animations plays when it is clicked."
+    },
+    {
+      "code": "pptx.export.mediaTiming",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "The timing of a medium could not be written."
+    },
+    {
+      "code": "pptx.export.notes",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A notes slide has no body placeholder, so the notes are not written."
+    },
+    {
+      "code": "pptx.export.pictureFrame",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A picture frame reshaped in the editor is written as the deck had it."
+    },
+    {
+      "code": "pptx.export.placeholderStyle",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "The text style of a placeholder is not written."
+    },
+    {
+      "code": "pptx.export.properties",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "Edited shape properties the export cannot write are left as the deck had them (the message lists them)."
+    },
+    {
+      "code": "pptx.export.shape",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A shape the export could not write is left out (the message says why)."
+    },
+    {
+      "code": "pptx.export.slide",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A slide could not be written from the document; it is written as the deck had it."
+    },
+    {
+      "code": "pptx.export.smartartText",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A SmartArt node's formatting edit is not written; its text is."
+    },
+    {
+      "code": "pptx.export.tableGrid",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A table whose rows, columns or merges changed is written with the deck's grid."
+    },
+    {
+      "code": "pptx.export.text",
+      "component": "slide/pptx-export",
+      "severity": "approximated",
+      "meaning": "Text formatting the export cannot write is approximated (the message names what)."
+    },
+    {
+      "code": "pptx.export.theme",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A theme has no color or font scheme to write; it is written as the deck had it."
+    },
+    {
+      "code": "pptx.export.timing",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "Animation timing of a shape that is no longer on the slide is dropped."
+    },
+    {
+      "code": "pptx.export.unreadablePart",
+      "component": "slide/pptx-export",
+      "severity": "dropped",
+      "meaning": "A written part does not read back; the part is kept as it was."
+    },
+    {
+      "code": "pptx.chart.sheetLayout",
+      "component": "slide/pptx-import",
+      "severity": "approximated",
+      "meaning": "A chart type drawn by paged.sheet's chart engine, not by PowerPoint's own layout."
+    },
+    {
+      "code": "pptx.comments.authors",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "The comment authors part could not be read."
+    },
+    {
+      "code": "pptx.comments.unreadable",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A slide's comments part could not be read."
+    },
+    {
+      "code": "pptx.effect.unsupported",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A DrawingML effect the import does not carry (the message names it)."
+    },
+    {
+      "code": "pptx.font.embedded",
+      "component": "slide/pptx-import",
+      "severity": "approximated",
+      "meaning": "An embedded font could not be used; text set in it is drawn in a substitute."
+    },
+    {
+      "code": "pptx.frame.unknown",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A graphic frame of a kind the import does not model (the message gives its URI)."
+    },
+    {
+      "code": "pptx.media.noMedium",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A video or audio picture names no medium."
+    },
+    {
+      "code": "pptx.part.chart",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A chart part could not be read; the chart is not drawn."
+    },
+    {
+      "code": "pptx.part.diagram",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A SmartArt diagram part could not be read; the diagram is not drawn."
+    },
+    {
+      "code": "pptx.part.layout",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A slide layout part could not be read; slides on it lose what it gives them."
+    },
+    {
+      "code": "pptx.part.master",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A slide master part could not be read; its layouts and what it gives the slides are lost."
+    },
+    {
+      "code": "pptx.part.slide",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A slide part could not be read; the slide is not imported."
+    },
+    {
+      "code": "pptx.part.tableStyles",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "The table styles part could not be read; tables are drawn without their styles."
+    },
+    {
+      "code": "pptx.part.theme",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A theme part could not be read; theme colors and fonts fall back to defaults."
+    },
+    {
+      "code": "pptx.rel.master",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A slide master relationship does not resolve."
+    },
+    {
+      "code": "pptx.rel.slide",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A slide's relationship does not resolve."
+    },
+    {
+      "code": "pptx.shape.unknown",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A shape element the import does not model (the message names it)."
+    },
+    {
+      "code": "pptx.smartart.noDrawing",
+      "component": "slide/pptx-import",
+      "severity": "dropped",
+      "meaning": "A SmartArt diagram has no drawing; not drawn."
+    },
+    {
+      "code": "pptx.legacy",
+      "component": "slide/slide-bundle",
+      "severity": "dropped",
+      "meaning": "A loss an older paged.slide kept as a plain sentence, read by the bundle the same way as the Rust reader."
+    },
+    {
+      "code": "pptx.link.target",
+      "component": "slide/slide-native",
+      "severity": "dropped",
+      "meaning": "A text link to something that is not a slide of the deck is dropped."
+    },
+    {
+      "code": "pptx.media.missing",
+      "component": "slide/slide-native",
+      "severity": "dropped",
+      "meaning": "A medium the slide names is missing from the deck."
+    },
+    {
+      "code": "pptx.picture.empty",
+      "component": "slide/slide-native",
+      "severity": "dropped",
+      "meaning": "A picture of no pixels is not placed."
+    },
+    {
+      "code": "pptx.picture.format",
+      "component": "slide/slide-native",
+      "severity": "dropped",
+      "meaning": "A picture in a format the engine does not read is not placed."
+    },
+    {
+      "code": "pptx.picture.missing",
+      "component": "slide/slide-native",
+      "severity": "dropped",
+      "meaning": "A picture's image bytes are missing from the deck."
+    },
+    {
+      "code": "pptx.chart.missing",
+      "component": "slide/slide-resolve",
+      "severity": "dropped",
+      "meaning": "A chart's part is missing from the deck."
+    },
+    {
+      "code": "pptx.effect.resolved",
+      "component": "slide/slide-resolve",
+      "severity": ["approximated", "dropped"],
+      "meaning": "A DrawingML effect the shared resolver draws another way (or not at all); the message words it."
+    },
+    {
+      "code": "pptx.frame.notDrawn",
+      "component": "slide/slide-resolve",
+      "severity": "dropped",
+      "meaning": "A graphic frame of a kind the resolver does not draw."
+    },
+    {
+      "code": "pptx.paint.resolved",
+      "component": "slide/slide-resolve",
+      "severity": ["approximated", "dropped"],
+      "meaning": "A DrawingML paint the shared resolver draws another way (or not at all); the message words it."
+    },
+    {
+      "code": "pptx.picture.noImage",
+      "component": "slide/slide-resolve",
+      "severity": "dropped",
+      "meaning": "A picture has no embedded image."
+    },
+    {
+      "code": "pptx.shape.notDrawn",
+      "component": "slide/slide-resolve",
+      "severity": "dropped",
+      "meaning": "A shape element the resolver does not draw (the message names it)."
+    },
+    {
+      "code": "pptx.smartart.noDrawing",
+      "component": "slide/slide-resolve",
+      "severity": "dropped",
+      "meaning": "A SmartArt diagram has no stored drawing, so it is not drawn."
+    },
+    {
+      "code": "pptx.table.styleUnknown",
+      "component": "slide/slide-resolve",
+      "severity": "approximated",
+      "meaning": "A table names a style the deck does not define; it is drawn as No Style, Table Grid."
+    },
+    {
+      "code": "pptx.chart.notLive",
+      "component": "slide/slide-sheet",
+      "severity": "approximated",
+      "meaning": "A chart could not be made live on paged.sheet's engine; it is drawn as stored."
+    },
+    {
+      "code": "backgroundBlendMode",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "A CSS background-blend-mode: the bake keeps each background layer as its own item, so the blend is not carried."
+    },
+    {
+      "code": "clipPath.unsupported",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "A CSS clip-path shape the capture does not map is not applied."
+    },
+    {
+      "code": "clipPath.url",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "A CSS clip-path that references an SVG element (url(…)) is not applied."
+    },
+    {
+      "code": "cssEffect.inline",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "CSS effects on an inline box cannot be attached to what it paints (no layer of its own), so they are not carried."
+    },
+    {
+      "code": "cssEffect.unattributed",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "An element's CSS effects could not be attached to its layer (an override of the tag, or too many tagged elements), so they are not carried."
+    },
+    {
+      "code": "mask.unpainted",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "A CSS mask that paints nothing."
+    },
+    {
+      "code": "mixBlendMode.<value>",
+      "component": "web/web-render",
+      "kind": "family",
+      "severity": "dropped",
+      "meaning": "A CSS mix-blend-mode with no InDesign blend mode (the code carries it in camelCase: mixBlendMode.plusLighter), not carried."
+    },
+    {
+      "code": "paint.nonSolid",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "An image-pattern or transformed-image paint is not renderable on the page."
+    },
+    {
+      "code": "shadow",
+      "component": "web/web-render",
+      "severity": "dropped",
+      "meaning": "A shadow or blur with no page form is left out."
+    }
+  ]
+}
