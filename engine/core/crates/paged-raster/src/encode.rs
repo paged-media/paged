@@ -657,11 +657,41 @@ fn encode_avif(_: &RasterImage, _: &EncodeOptions) -> Result<Vec<u8>> {
     ))
 }
 
-/// The sRGB profile (moxcms's), for an export whose pixels are sRGB.
+/// The sRGB profile (moxcms's), for an export whose pixels are sRGB. The
+/// same bytes every time: the encoder stamps the header's creation date
+/// with the clock, which made two exports of one document differ, so the
+/// date is set to a fixed one (2000-01-01 00:00:00).
 pub fn srgb_icc() -> Vec<u8> {
-    moxcms::ColorProfile::new_srgb()
+    let mut icc = moxcms::ColorProfile::new_srgb()
         .encode()
-        .unwrap_or_default()
+        .unwrap_or_default();
+    // ICC header bytes 24..36: year, month, day, hour, minute, second, each
+    // a big-endian u16.
+    if let Some(date) = icc.get_mut(24..36) {
+        for (slot, value) in date.chunks_exact_mut(2).zip([2000u16, 1, 1, 0, 0, 0]) {
+            slot.copy_from_slice(&value.to_be_bytes());
+        }
+    }
+    icc
+}
+
+#[cfg(test)]
+mod srgb_icc_tests {
+    /// The profile's bytes do not carry the clock.
+    #[test]
+    fn the_srgb_profile_has_a_fixed_creation_date() {
+        let icc = super::srgb_icc();
+        assert!(icc.len() > 128, "a profile with a header");
+        assert_eq!(
+            &icc[24..36],
+            &[0x07, 0xd0, 0, 1, 0, 1, 0, 0, 0, 0, 0, 0],
+            "2000-01-01 00:00:00"
+        );
+        // Bytes 84..100 are the profile ID; zero means "not computed", so a
+        // changed date does not leave a wrong checksum behind.
+        assert_eq!(&icc[84..100], &[0u8; 16]);
+        assert_eq!(icc, super::srgb_icc());
+    }
 }
 
 /// sRGB pixels converted to CMYK bytes (0 = no ink): through `profile`

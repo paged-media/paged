@@ -67,9 +67,28 @@ fn recorded() -> PathBuf {
         .join("../slide-conformance/oracle/powerpoint/opencheck.tsv")
 }
 
-/// FNV-1a, 64 bit, of a written file.
+/// FNV-1a, 64 bit, of a written deck's CONTENT: each part's name, length
+/// and bytes, in name order. Not of the zip's bytes: those depend on the
+/// deflate implementation the build links, which differs between a build of
+/// this crate alone and one of the whole workspace, so a hash of them names
+/// the build as much as the deck. A file that is no package (the broken
+/// control) is hashed as it is.
 fn hash(bytes: &[u8]) -> String {
-    format!("{:016x}", paged_pixel::fnv1a_64(bytes))
+    use paged_pixel::{fnv1a_64, fnv1a_64_update, FNV1A_64_OFFSET};
+    let Ok(pkg) = paged_ooxml::opc::OpcPackage::read(bytes) else {
+        return format!("{:016x}", fnv1a_64(bytes));
+    };
+    let mut names: Vec<&str> = pkg.names().collect();
+    names.sort_unstable();
+    let mut h = FNV1A_64_OFFSET;
+    for name in names {
+        let part = pkg.part(name).unwrap_or_default();
+        h = fnv1a_64_update(h, name.as_bytes());
+        h = fnv1a_64_update(h, &[0]);
+        h = fnv1a_64_update(h, &(part.len() as u64).to_le_bytes());
+        h = fnv1a_64_update(h, part);
+    }
+    format!("{h:016x}")
 }
 
 fn notes_of(s: &pptx_core::Slide) -> Option<String> {
@@ -350,6 +369,15 @@ fn powerpoint_opens_what_paged_writes_without_repair() {
     );
     let cases = cases();
     assert!(cases.len() >= 8);
+    // Maintainer: the hash of every case as written now, to compare with
+    // the recording when the hash itself changes and the decks do not.
+    if std::env::var_os("PAGED_PPT_OPENCHECK_HASHES").is_some() {
+        for (name, from, bytes) in &cases {
+            println!("HASH\t{name}\t{}", hash(bytes));
+            println!("HASH\torig-{from}\t{}", hash(&fixture(from)));
+        }
+        println!("HASH\tcontrol-broken\t{}", hash(&broken_control()));
+    }
     let mut gated = 0;
     for (name, _, bytes) in &cases {
         let r = row(name).unwrap_or_else(|| panic!("{name}: not recorded"));
