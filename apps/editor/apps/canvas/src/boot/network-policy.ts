@@ -112,13 +112,14 @@ export function rewriteHeadersCsp(headers: string, policy: string): string {
 // and the build rewrites the output's line from it), and the dev and preview
 // servers (vite.config.ts).
 
-/** Whether the resource policy is enforced. `false`: it is sent as
- *  `Content-Security-Policy-Report-Only`, blocks nothing, and each violation
- *  is posted to `CSP_REPORT_PATH`. Flip it only when every directive is
- *  known to admit what the editor loads (docs/design/resource-policy.md
- *  lists what is not yet); the committed `public/_headers` line changes its
- *  header name with it (the test says so). */
-export const RESOURCE_POLICY_ENFORCED: boolean = false;
+/** Whether the resource policy is enforced (since 2026-11-29: the test
+ *  suites' reports were clean, docs/design/resource-policy.md). `true`: it
+ *  is sent as `Content-Security-Policy`, and what it refuses is posted to
+ *  `CSP_REPORT_PATH`. `false` would send it as
+ *  `Content-Security-Policy-Report-Only`, blocking nothing. The committed
+ *  `public/_headers` line carries the header name the switch gives (the
+ *  test says so). */
+export const RESOURCE_POLICY_ENFORCED: boolean = true;
 
 /** The header the resource policy is sent as. */
 export const RESOURCE_POLICY_HEADER = RESOURCE_POLICY_ENFORCED

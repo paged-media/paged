@@ -273,6 +273,14 @@ describe("readThroughWall", () => {
     expect(ftp.kind === "unreachable" && ftp.reason).toBe(
       "ftp: is not fetched",
     );
+    // A file: URL's origin is opaque, like a sandboxed page's: not its own.
+    const file = await readThroughWall("file:///Users/a/talk.mp4", {
+      self: "null",
+      fetch: f.fetch,
+    });
+    expect(file.kind === "unreachable" && file.reason).toBe(
+      "file: is not fetched",
+    );
     expect(f.asked).toHaveLength(0);
   });
 });

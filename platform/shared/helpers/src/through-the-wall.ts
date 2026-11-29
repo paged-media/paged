@@ -160,6 +160,9 @@ function deadline(signal: AbortSignal | undefined, ms: number | undefined) {
 
 const MB = 1024 * 1024;
 
+/** How many 10 ms turns a failed fetch waits for the wall's violation. */
+const VIOLATION_TURNS = 5;
+
 /**
  * Read `src` through the page's network wall for an element: a local URL
  * as it is, another origin's bytes as a `blob:` URL the caller releases
@@ -179,10 +182,13 @@ export async function readThroughWall(
   if (url.protocol === "blob:" || url.protocol === "data:")
     return { kind: "local", url: raw, release: none };
   const self = options.self ?? globalThis.location?.origin;
-  if (url.origin === self) return { kind: "local", url: raw, release: none };
+  const web = url.protocol === "https:" || url.protocol === "http:";
+  // An opaque origin ("null": `file:`, a sandboxed page) is nobody's own.
+  if (web && url.origin === self)
+    return { kind: "local", url: raw, release: none };
   const origin = url.origin;
   const href = url.href;
-  if (url.protocol !== "https:" && url.protocol !== "http:")
+  if (!web)
     return {
       kind: "unreachable",
       url: href,
@@ -214,8 +220,10 @@ export async function readThroughWall(
         signal: time.signal,
       });
     } catch (err) {
-      // The violation event is a task of its own: let it arrive.
-      await new Promise((r) => setTimeout(r, 0));
+      // The violation event is a task of its own, on another task source
+      // than the fetch's rejection: give it a few turns to arrive.
+      for (let i = 0; i < VIOLATION_TURNS && !watch.refused; i++)
+        await new Promise((r) => setTimeout(r, 10));
       if (watch.refused)
         return { kind: "refused", url: href, origin, by: "wall" };
       if (time.timedOut)

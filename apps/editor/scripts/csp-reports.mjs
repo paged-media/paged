@@ -107,7 +107,11 @@ export function markdown(s) {
     out.push("No report: nothing was refused or reported.");
     return out.join("\n") + "\n";
   }
-  out.push(`${s.total} reports.`, "", "| disposition, directive | reports |");
+  out.push(
+    `${s.total} ${s.total === 1 ? "report" : "reports"}.`,
+    "",
+    "| disposition, directive | reports |",
+  );
   out.push("| --- | ---: |");
   for (const [k, n] of Object.entries(s.byDirective))
     out.push(`| ${cell(k)} | ${n} |`);

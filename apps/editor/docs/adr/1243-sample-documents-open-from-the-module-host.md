@@ -1,6 +1,6 @@
 # ADR 1243 — Sample documents open from the module host
 
-- **Status:** Accepted 2026-11-17.
+- **Status:** Accepted 2026-11-17; amended 2026-11-20 and 2026-11-29 (a cover is read through the network wall).
 - **Scope:** `apps/canvas/src/samples/catalog.ts` (the catalog, its parser, `openSample`),
   `samples/SampleLink.tsx` (the `?sample=<id>` link), `panels/empty-canvas.tsx` (the Sample
   documents list), `app/mount.tsx` (mounting the link), `locales/de.json`;
@@ -67,3 +67,13 @@ own (`src/samples/SampleNotice.tsx`, `test/unit/sample-notice.dom.test.tsx`).
 The notice is text beside the pictures, never part of a cover, a still or a film frame; a page
 that shows a sample (the website, the documentation, a film's disclosure) carries the same notice
 in its own text. The editor names no sample: the words come with the catalog.
+
+## Amendment 2 (2026-11-29): a cover is read through the network wall
+
+The cover was an `<img>` of the catalog's host, which the resource policy had to list in its
+`img-src` (the module host; a `VITE_SAMPLES_URL` or an embedder's `samplesUrl` on another host
+was not). It is now read like the catalog, the faces and the document: a fetch through the
+editor's network wall (`readThroughWall`, `@paged-media/helpers`), shown from a `blob:` URL that
+is freed with the cover (`src/samples/SampleCover.tsx`). A catalog the wall admits has covers it
+admits, and `img-src` names no other origin. A cover that cannot be had keeps its box, marked
+`data-empty-sample-cover="missing"`. Tests: `test/unit/sample-cover.dom.test.tsx`.
