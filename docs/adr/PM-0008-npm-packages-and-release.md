@@ -2,8 +2,9 @@
 
 - **Status:** Accepted 2026-10-18. Amended 2026-10-18 (amendment 1: one version for the four
   packages, and how a release is cut), 2026-10-19 (amendment 2: the contract moves to
-  React 19), 2026-10-19 (amendment 3: three public packages, before the first release) and
-  2026-10-23 (amendment 4: a fourth, `@paged-media/editor`, by PM-0013).
+  React 19), 2026-10-19 (amendment 3: three public packages, before the first release),
+  2026-10-23 (amendment 4: a fourth, `@paged-media/editor`, by PM-0013) and 2026-11-29
+  (amendment 6: `paged` is the engine's native CLI, in five platform packages, by PM-0021).
 - **Supersedes:** apps/editor ADR 201 (first-party plugins compiled in as pinned published
   packages).
 - **Amends:** apps/editor ADR 205 (the client packaged as the write SDK): the client is a
@@ -190,3 +191,15 @@ version; the editor's first publish goes through the token path, as `paged` and 
 with Turso compiled into paged.data's own engine wasm (about 11 MiB). The reason given above for
 leaving paged.data out of `paged` (the 34 MiB of DuckDB) is gone; whether `paged` carries it is
 decided with the `data@1` door (extensions record 343).
+
+## Amendment 6 (2026-11-29): `paged` is the native CLI
+
+[PM-0021](PM-0021-the-native-paged-on-npm.md) replaces amendment 3's `paged` bin. On npm `paged`
+is the engine's Rust CLI (`engine/core/crates/paged-cli`), built per platform by the release and
+published in five platform packages, `@paged-media/paged-{darwin-arm64,darwin-x64,linux-arm64,linux-x64,win32-x64}`,
+which `@paged-media/paged` lists as optional dependencies at its own version; its `bin.paged` is
+a launcher that runs the installed one. The Node CLI of `apps/cli` stays in the package, under
+the name it has in the repository, `paged-node`. "The Rust CLI is not on npm" no longer holds.
+The rule above is unchanged: nine public packages, one version, none depending on a private one;
+the release scripts (`stage.mjs`, `verify-tarballs.mjs`, `assert-dist-tags.mjs`,
+`consumer-test.sh`) and `release.yml` handle the nine.

@@ -3,16 +3,22 @@ name: release
 # The repository's one release workflow (docs/adr/PM-0008). Two jobs, chosen
 # by what triggered the run (`deploy` behind its gate job, `checks`):
 #
+#   binaries  The same tag: the native `paged` for each platform it ships
+#           on (paged-binaries.yml, one runner per platform; PM-0021),
+#           built and run where it was built, uploaded for `npm`.
 #   npm     A tag v0.<protocol>.<patch>[-prerelease] (pushed, or a dispatch
-#           on the tag's ref): the four public npm packages at the tag's
-#           version (PM-0008, amendment 3; PM-0013) — @paged-media/paged
-#           (the engine and the `paged` bin), @paged-media/editor (the
-#           embeddable editor), @paged-media/viewer and
-#           @paged-media/plugin-sdk (with the contract as ./api). It builds
-#           the engine and module wasm fresh, runs the checks, assembles and
-#           packs the packages with the workspace resolved, installs the
-#           tarballs in a clean room, hosts the module wasm the editor does
-#           not ship, and publishes them with provenance.
+#           on the tag's ref), after `binaries`: the public npm packages at
+#           the tag's version (PM-0008, amendment 3; PM-0013; PM-0021) —
+#           the five platform packages @paged-media/paged-<platform> (the
+#           native `paged` each), @paged-media/paged (the engine, the
+#           `paged` launcher and the `paged-node` Node CLI),
+#           @paged-media/editor (the embeddable editor), @paged-media/viewer
+#           and @paged-media/plugin-sdk (with the contract as ./api). It
+#           builds the engine and module wasm fresh, runs the checks,
+#           assembles and packs the packages with the workspace resolved,
+#           installs the tarballs in a clean room, hosts the module wasm the
+#           editor does not ship, and publishes them with provenance, the
+#           platform packages first.
 #   deploy  A push to main that changes what the editor consumes, a dispatch
 #           on main, or the engine-updated repository_dispatch: the editor
 #           playground (apps/canvas `demo` build) to Cloudflare Pages
@@ -25,13 +31,14 @@ name: release
 # each package's Trusted Publisher entry. Renaming this file, or publishing the
 # packages from another workflow, breaks it. npm takes a Trusted Publisher
 # entry only for a package that exists, so the FIRST release of a new name
-# (paged and viewer at v0.74.2; editor at its first release, PM-0013) goes
-# through the NPM_TOKEN secret: the auth gate below needs trusted publishing
-# ready for all four, or a token that authenticates. After that publish the
-# owner registers the new entry and deletes the secret
+# (paged and viewer at v0.74.2; editor at its first release, PM-0013; the
+# five platform packages at theirs, PM-0021) goes through the NPM_TOKEN
+# secret: the auth gate below needs trusted publishing ready for every
+# package, or a token that authenticates. After that publish the owner
+# registers the new entries and deletes the secret
 # (docs/migration/npm-release-runbook.md).
 #
-# Versions: the tag is the version of all four packages. Its minor must be the
+# Versions: the tag is the version of every package. Its minor must be the
 # engine's protocol (packages/paged's committed 0.<protocol>.0-dev); the release
 # version exists only in this run's checkout, never in a commit. A `-suffix`
 # publishes under the `next` dist-tag, anything else under `latest`. Check the
@@ -92,9 +99,22 @@ permissions:
   contents: read
 
 jobs:
-  npm:
-    name: npm (the four public packages)
+  # The native `paged` per platform, uploaded as paged-cli-<platform>. No
+  # secret and no publish right: what it builds is published by `npm`, after
+  # that job's checks, from the tarballs it verified.
+  binaries:
+    name: native paged
     if: github.ref_type == 'tag'
+    permissions:
+      contents: read
+    uses: ./.github/workflows/paged-binaries.yml
+    with:
+      version: ${{ github.ref_name }}
+
+  npm:
+    name: npm (the public packages)
+    if: github.ref_type == 'tag'
+    needs: binaries
     runs-on: ubuntu-latest
     # A cold build of the engine and every module wasm, the checks, the
     # packing and the clean-room test: about an hour. Two is a hang.
@@ -102,6 +122,12 @@ jobs:
     permissions:
       contents: read
       id-token: write # the OIDC token trusted publishing exchanges, and provenance
+    env:
+      # Every public package, in publish order: the platform packages before
+      # @paged-media/paged, which names them as optional dependencies; paged
+      # before the editor, which depends on it (tooling/release/stage.mjs
+      # PUBLIC_PACKAGES).
+      PACKAGES: paged-darwin-arm64 paged-darwin-x64 paged-linux-arm64 paged-linux-x64 paged-win32-x64 paged editor viewer plugin-sdk
     # One release at a time, never cancelled: a second tag waits.
     concurrency:
       group: release-npm
@@ -181,7 +207,7 @@ jobs:
           set -euo pipefail
           V="${{ steps.ver.outputs.version }}"
           MISSING=0
-          for PKG in paged editor viewer plugin-sdk; do
+          for PKG in $PACKAGES; do
             if npm view "@paged-media/$PKG@$V" version >/dev/null 2>&1; then
               echo "already on npm: @paged-media/$PKG@$V"
             else
@@ -191,7 +217,7 @@ jobs:
           done
           echo "missing=$MISSING" >> "$GITHUB_OUTPUT"
           if [ "$MISSING" = 0 ]; then
-            echo "::notice::all four packages are on npm at $V — nothing to publish."
+            echo "::notice::every package is on npm at $V — nothing to publish."
           fi
 
       # OIDC trusted publishing needs npm >= 11.5.1. The Node of /.prototools
@@ -234,7 +260,7 @@ jobs:
       # token), which once made "trusted publishing never happened" read as
       # npm's E404-on-PUT, "package missing". The claims it prints are the
       # values the npmjs.com form must match. Claims only, never the token.
-      - name: trusted publishing — readiness of the four packages
+      - name: trusted publishing — readiness of every package
         id: oidc
         if: steps.have.outputs.missing != '0'
         run: |
@@ -253,7 +279,7 @@ jobs:
             | jq '{repository, repository_owner, workflow_ref, job_workflow_ref, event_name, ref, environment, sub, aud}' \
             || echo "  (could not decode claims)"
           READY=true
-          for PKG in paged editor viewer plugin-sdk; do
+          for PKG in $PACKAGES; do
             CODE="$(curl -sS -o /tmp/exch.json -w '%{http_code}' -X POST \
               -H "Authorization: Bearer ${ID_TOKEN}" \
               "https://registry.npmjs.org/-/npm/v1/oidc/token/exchange/package/@paged-media%2f${PKG}")"
@@ -270,13 +296,13 @@ jobs:
           done
           echo "ready=$READY" >> "$GITHUB_OUTPUT"
           if [ "$READY" = true ]; then
-            echo "::notice::All four packages authenticate via OIDC. Once this release is on npm, the NPM_TOKEN secret can be deleted."
+            echo "::notice::Every package authenticates via OIDC. Once this release is on npm, the NPM_TOKEN secret can be deleted."
           else
             echo "::notice::Each package needs its own Trusted Publisher entry: organization paged-media, repository paged, workflow release.yml, no environment. A package not on npm yet (the first release of a new name, as @paged-media/editor before its first) cannot have one: that release publishes with NPM_TOKEN."
           fi
 
       # THE AUTH GATE, before anything expensive: trusted publishing ready for
-      # all four, or a token that authenticates (the first release of a new
+      # every package, or a token that authenticates (the first release of a new
       # name: it has no Trusted Publisher entry yet). A bad token costs two seconds
       # and names itself (E401) instead of arriving as E404-on-PUT after the
       # build (four releases went missing that way). A throwaway userconfig
@@ -288,7 +314,7 @@ jobs:
         run: |
           set -euo pipefail
           if [ "${{ steps.oidc.outputs.ready }}" = "true" ]; then
-            echo "trusted publishing is ready for all four packages."
+            echo "trusted publishing is ready for every package."
             if [ -n "${NPM_TOKEN}" ]; then
               echo "::notice::NPM_TOKEN is still set; npm uses OIDC first. Delete the secret after this release."
             fi
@@ -360,9 +386,10 @@ jobs:
           bun scripts/sync-wire.mjs --check
           bun scripts/sync-catalog.mjs --check
 
-      # The paged package: the engine's built files and the CLI bundled into
-      # dist/paged.js (one file, node: builtins only, its notices beside it),
-      # and the CLI's own checks of `paged mcp` and of that bundle.
+      # The paged package: the engine's built files and the Node CLI bundled
+      # into dist/paged-node.js (one file, node: builtins only, its notices
+      # beside it), and the Node CLI's own checks of `paged-node mcp` and of
+      # that bundle.
       - name: "@paged-media/paged — the CLI's mcp parity and bundle specs, assemble"
         if: steps.have.outputs.missing != '0'
         run: |
@@ -420,19 +447,35 @@ jobs:
           # no alias outlives the release its removeIn names.
           bun ../../scripts/feature-ids.mjs --check --release "${{ steps.ver.outputs.version }}"
 
-      # The four tarballs at the release version, with workspace: and catalog:
+      # The native `paged` of `binaries`, into the five platform packages:
+      # each binary's header checked against its platform, made executable,
+      # with the licence files and the notices of the crates it links
+      # (packages/paged/scripts/assemble-platforms.mjs; cargo metadata).
+      - name: the native paged — download, assemble the platform packages
+        if: steps.have.outputs.missing != '0'
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: paged-cli-*
+          path: ${{ runner.temp }}/cli
+      - name: the native paged — the platform packages
+        if: steps.have.outputs.missing != '0'
+        run: bun packages/paged/scripts/assemble-platforms.mjs "$RUNNER_TEMP/cli"
+
+      # Every tarball at the release version, with workspace: and catalog:
       # resolved; stage.mjs runs verify-tarballs.mjs (names, versions, licence,
       # repository, access, every entry point present, nothing private
-      # depended on, the bin's imports, ./api type-only, the viewer subset
-      # audit of the packed files, and the editor's check-dist).
-      - name: pack the four packages at the release version
+      # depended on, the bins' imports, paged's optional dependencies, each
+      # platform package's os, cpu and binary, ./api type-only, the viewer
+      # subset audit of the packed files, and the editor's check-dist).
+      - name: pack the public packages at the release version
         if: steps.have.outputs.missing != '0'
         run: bun tooling/release/stage.mjs "${{ steps.ver.outputs.version }}" "$RUNNER_TEMP/npm" --keep
 
       # Install the tarballs into empty projects under Node (npm) and Bun,
-      # import every entry and subpath, run the paged bin (paged mcp
-      # included) and the paged-plugin bin (init included), typecheck a
-      # consumer with nodenext and bundler resolution.
+      # import every entry and subpath, run the paged bin (the native one of
+      # linux-x64, installed through paged's optional dependency; paged mcp
+      # included), the paged-node bin and the paged-plugin bin (init
+      # included), typecheck a consumer with nodenext and bundler resolution.
       - name: clean-room consumer test
         if: steps.have.outputs.missing != '0'
         run: bash tooling/release/consumer-test.sh "$RUNNER_TEMP/npm" "$RUNNER_TEMP/consumer"
@@ -457,7 +500,9 @@ jobs:
           if-no-files-found: error
           retention-days: 30
 
-      # In dependency order, each skipped when npm has it already. npm tries
+      # In dependency order ($PACKAGES: the platform packages first, so
+      # @paged-media/paged never names an optional dependency npm does not
+      # have yet), each skipped when npm has it already. npm tries
       # OIDC first and, when that is not configured, falls back to the token
       # (written to the userconfig only when the secret is set). --loglevel
       # verbose because npm reports every OIDC failure at verbose and falls
@@ -476,7 +521,7 @@ jobs:
           if [ -n "${NODE_AUTH_TOKEN}" ]; then
             printf '%s\n' "//registry.npmjs.org/:_authToken=\${NODE_AUTH_TOKEN}" >> "$NPM_CONFIG_USERCONFIG"
           fi
-          for PKG in paged editor viewer plugin-sdk; do
+          for PKG in $PACKAGES; do
             if npm view "@paged-media/$PKG@$V" version >/dev/null 2>&1; then
               echo "skip @paged-media/$PKG@$V (already on npm)"
               continue
@@ -487,7 +532,7 @@ jobs:
             npm publish --provenance --access public --tag "$TAG" --loglevel verbose "$TGZ"
           done
 
-      - name: dist-tags of the four packages
+      - name: dist-tags of every package
         run: node tooling/release/assert-dist-tags.mjs "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.tag }}"
 
   # THE DEPLOY GATE. A deploy publishes only a commit whose checks succeeded:

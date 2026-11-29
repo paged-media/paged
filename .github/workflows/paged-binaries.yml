@@ -1,0 +1,206 @@
+name: paged / native binaries
+
+# The native `paged` (engine/core/crates/paged-cli) for every platform npm
+# ships it on (docs/adr/PM-0021): one job per platform, on a runner of that
+# platform, so each binary is built by its own toolchain and RUN where it was
+# built before anything packs it. The rows are packages/paged/scripts/
+# platforms.mjs's (tooling/ci/paged-platforms.test.mjs holds the matrix to
+# them):
+#
+#   darwin-arm64  macos-latest      aarch64-apple-darwin
+#   darwin-x64    macos-15-intel    x86_64-apple-darwin
+#   linux-arm64   ubuntu-24.04-arm  aarch64-unknown-linux-musl   static
+#   linux-x64     ubuntu-latest     x86_64-unknown-linux-musl    static
+#   win32-x64     windows-latest    x86_64-pc-windows-msvc       static CRT
+#
+# Linux is musl and static: one binary per architecture runs on every
+# distribution, glibc of any age and Alpine's musl. The C the binary carries
+# (Little CMS through lcms2-sys `static`, ring's) is compiled by musl-gcc for
+# it. macOS targets 11 and links nothing outside the system. Windows links the
+# C runtime statically (no Visual C++ redistributable needed).
+#
+# Each job uploads `paged-cli-<platform>`, the one file; release.yml's `npm`
+# job and the release dry run download them and assemble the platform
+# packages (packages/paged/scripts/assemble-platforms.mjs). Called by
+# release.yml (on a tag) and release-dry-run.yml; dispatchable on its own,
+# to build every platform from a branch. No secret, no publish right.
+#
+# The build is the `cli-dist` profile (engine/core/Cargo.toml: release's code,
+# stripped), fresh: like a release's wasm, never from a cache.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The release version the binary reports (`paged --version`), with or without a leading v."
+        required: true
+        type: string
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version the binaries report (default 0.0.0-dispatch.<run number>)."
+        required: false
+        type: string
+        default: ""
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    name: paged (${{ matrix.platform }})
+    runs-on: ${{ matrix.runner }}
+    # A cold release build of the engine and the CLI, about half an hour on
+    # the slower runners. Two hours is a hang.
+    timeout-minutes: 120
+    strategy:
+      # Every platform reports, so one broken target does not hide another.
+      fail-fast: false
+      matrix:
+        include:
+          - platform: darwin-arm64
+            runner: macos-latest
+            target: aarch64-apple-darwin
+            binary: paged
+          - platform: darwin-x64
+            runner: macos-15-intel
+            target: x86_64-apple-darwin
+            binary: paged
+          - platform: linux-arm64
+            runner: ubuntu-24.04-arm
+            target: aarch64-unknown-linux-musl
+            binary: paged
+          - platform: linux-x64
+            runner: ubuntu-latest
+            target: x86_64-unknown-linux-musl
+            binary: paged
+          - platform: win32-x64
+            runner: windows-latest
+            target: x86_64-pc-windows-msvc
+            binary: paged.exe
+    defaults:
+      run:
+        shell: bash
+    env:
+      CARGO_TERM_COLOR: always
+      CARGO_INCREMENTAL: "0"
+      # The repository's rustc wrapper (.cargo/config.toml) is a bash script,
+      # which Windows cannot execute; an empty value turns it off (the build
+      # runs no sccache here anyway).
+      RUSTC_WRAPPER: ""
+      # macOS 11 is the oldest Apple silicon runs, and the floor for both.
+      MACOSX_DEPLOYMENT_TARGET: "11.0"
+    steps:
+      # The tree's bytes on Windows too: without this, git checks text files
+      # without an eol attribute out with CRLF.
+      - name: keep line endings (Windows)
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+
+      - name: the version the binary reports
+        id: ver
+        env:
+          INPUT: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          V="${INPUT#v}"
+          if [ -z "$V" ]; then V="0.0.0-dispatch.${GITHUB_RUN_NUMBER}"; fi
+          if ! printf '%s' "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::version $V is not MAJOR.MINOR.PATCH[-prerelease]."
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "paged $V for ${{ matrix.target }}"
+
+      - name: free runner disk
+        if: runner.os == 'Linux'
+        run: |
+          sudo rm -rf /usr/share/dotnet /usr/local/lib/android /opt/ghc /opt/hostedtoolcache/CodeQL
+          df -h /
+
+      - id: pin
+        run: echo "channel=$(bash engine/core/scripts/rust-channel.sh)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
+        with:
+          toolchain: ${{ steps.pin.outputs.channel }}
+          targets: ${{ matrix.target }}
+
+      # musl-gcc compiles the C the binary carries against musl's headers:
+      # glibc's would leave references (fortified or versioned symbols) that
+      # musl's libc.a cannot satisfy.
+      - name: musl-gcc (Linux)
+        if: runner.os == 'Linux'
+        run: |
+          set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq musl-tools
+          T="${{ matrix.target }}"
+          echo "CC_${T//-/_}=musl-gcc" >> "$GITHUB_ENV"
+          musl-gcc --version | head -1
+
+      - name: build (cli-dist, ${{ matrix.target }})
+        working-directory: engine/core
+        env:
+          PAGED_RELEASE_VERSION: ${{ steps.ver.outputs.version }}
+          # Windows: the static C runtime, and the 8 MiB main-thread stack
+          # Linux and macOS give (Windows' default is 1 MiB; a script or a
+          # deep document recurses on it). No config file sets rustflags for
+          # these targets, so this replaces nothing.
+          RUSTFLAGS: ${{ runner.os == 'Windows' && '-C target-feature=+crt-static -C link-arg=/STACK:8388608' || '' }}
+        run: |
+          set -euo pipefail
+          cargo build --locked --profile cli-dist -p paged-cli --bin paged --target "${{ matrix.target }}"
+          ls -l "target/${{ matrix.target }}/cli-dist/${{ matrix.binary }}"
+
+      # The binary runs where it was built, and is what its package says it
+      # is: the version it was told, a document made, exported and rendered,
+      # `paged mcp` answering, and nothing linked that a user's machine may
+      # lack (the header check verify-tarballs.mjs repeats on the tarball).
+      - name: run it
+        env:
+          BIN: engine/core/target/${{ matrix.target }}/cli-dist/${{ matrix.binary }}
+          V: ${{ steps.ver.outputs.version }}
+          PLATFORM: ${{ matrix.platform }}
+        run: |
+          set -euo pipefail
+          GOT=$("$BIN" --version | tr -d '\r')
+          [ "$GOT" = "paged $V" ] || { echo "::error::paged --version says '$GOT', expected 'paged $V'"; exit 1; }
+          echo "$GOT"
+          W="$RUNNER_TEMP/smoke"
+          mkdir -p "$W"
+          "$BIN" new --size a4 -o "$W/smoke.paged"
+          "$BIN" export "$W/smoke.paged" --format pdf -o "$W/smoke.pdf"
+          "$BIN" render "$W/smoke.paged" -o "$W/smoke.png"
+          head -c 5 "$W/smoke.pdf" | grep -q '%PDF-' || { echo "::error::the export is not a PDF"; exit 1; }
+          [ -s "$W/smoke.png" ] || { echo "::error::the render wrote nothing"; exit 1; }
+          printf '%s\n' \
+            '{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{}}}' \
+            '{"jsonrpc":"2.0","method":"notifications/initialized"}' \
+            '{"jsonrpc":"2.0","id":2,"method":"tools/list"}' \
+            | "$BIN" mcp --library "$W/library" > "$W/mcp.out"
+          node -e '
+            const lines = require("fs").readFileSync(process.argv[1], "utf8").trim().split(/\r?\n/).map(JSON.parse);
+            const [init, list] = [lines.find((l) => l.id === 1), lines.find((l) => l.id === 2)];
+            if (init?.result?.serverInfo?.version !== process.argv[2]) throw new Error("serverInfo: " + JSON.stringify(init));
+            const tools = list?.result?.tools ?? [];
+            if (tools.length < 10) throw new Error("tools/list: " + JSON.stringify(list));
+            console.log(`paged mcp: initialize (${init.result.serverInfo.name} ${init.result.serverInfo.version}), tools/list (${tools.length} tools)`);
+          ' "$W/mcp.out" "$V"
+          node --input-type=module -e '
+            import { readFileSync } from "node:fs";
+            import { pathToFileURL } from "node:url";
+            const { PLATFORMS, binaryFormat } = await import(pathToFileURL("packages/paged/scripts/platforms.mjs").href);
+            const row = PLATFORMS.find((p) => p.key === process.argv[2]);
+            const got = binaryFormat(readFileSync(process.argv[1]));
+            if (got !== row.format) { console.error(`::error::${process.argv[1]} is "${got}", expected "${row.format}"`); process.exit(1); }
+            console.log(`header: ${got}`);
+          ' "$BIN" "$PLATFORM"
+          ls -l "$BIN"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paged-cli-${{ matrix.platform }}
+          path: engine/core/target/${{ matrix.target }}/cli-dist/${{ matrix.binary }}
+          if-no-files-found: error
+          retention-days: 7

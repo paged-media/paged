@@ -1,0 +1,27 @@
+{
+  "name": "@paged-media/paged-win32-x64",
+  "version": "0.84.0-dev",
+  "description": "The native `paged` command of @paged-media/paged for Windows on x64. Install @paged-media/paged, which depends on it.",
+  "homepage": "https://docs.paged.media/cli/npm/",
+  "license": "AGPL-3.0-only OR LicenseRef-PMEL",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paged-media/paged.git",
+    "directory": "packages/paged-win32-x64"
+  },
+  "files": [
+    "bin/paged.exe",
+    "THIRD-PARTY-NOTICES.md",
+    "README.md"
+  ],
+  "preferUnplugged": true,
+  "publishConfig": {
+    "access": "public",
+    "os": [
+      "win32"
+    ],
+    "cpu": [
+      "x64"
+    ]
+  }
+}

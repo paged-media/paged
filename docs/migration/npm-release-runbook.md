@@ -1,8 +1,9 @@
 # npm release runbook
 
 What the package owner does on npm and GitHub to finish [PM-0008](../adr/PM-0008-npm-packages-and-release.md)
-(three public packages since amendment 3, four since [PM-0013](../adr/PM-0013-editor-package.md), one
-release workflow) and to cut a release. The
+(three public packages since amendment 3, four since [PM-0013](../adr/PM-0013-editor-package.md), and
+the five platform packages of the native `paged` since [PM-0021](../adr/PM-0021-the-native-paged-on-npm.md);
+one release workflow) and to cut a release. The
 repository side is done: `.github/workflows/release.yml` publishes, and nothing in the repository
 publishes anything else. The inventory these steps act on is [npm.md](npm.md).
 
@@ -14,17 +15,19 @@ the owner's account is a member of it. Scoped packages publish as `restricted` u
 otherwise, so every public package says `"publishConfig": { "access": "public" }` and
 `release.yml` passes `--access public` (both are checked: `tooling/release/verify-tarballs.mjs`).
 
-## The four packages
+## The packages
 
 | Package | Directory | Entries | What it carries |
 |---|---|---|---|
-| `@paged-media/paged` | `packages/paged` | `.`, `./introspect`, `./introspect/catalog.json`, `./repo`, each wasm by its own subpath; bin `paged` | the engine (the editing canvas, the introspection, the document repository), assembled from the private `canvas-wasm`, and the `paged` command line (`apps/cli` bundled), with `paged mcp` |
+| `@paged-media/paged` | `packages/paged` | `.`, `./introspect`, `./introspect/catalog.json`, `./repo`, each wasm by its own subpath; bins `paged` and `paged-node` | the engine (the editing canvas, the introspection, the document repository), assembled from the private `canvas-wasm`; `paged`, the launcher of the native command line (since PM-0021), with `paged mcp`; `paged-node`, the Node command line (`apps/cli` bundled) that hosts plugins |
+| `@paged-media/paged-<platform>`, five: `darwin-arm64`, `darwin-x64`, `linux-arm64`, `linux-x64`, `win32-x64` | `packages/paged-<platform>` | none (`bin/paged`, `bin/paged.exe` on Windows) | the native `paged` (`engine/core/crates/paged-cli`) for one platform, built on its runner by `paged-binaries.yml`; optional dependencies of `@paged-media/paged`, which npm installs by `os` and `cpu` (PM-0021) |
 | `@paged-media/editor` | `apps/editor/packages/editor` | `.`, `./iframe`, `./presets`, `./style.css`, `./feature-ids.json`, `./theme-tokens.json` | the embeddable editor (`createEditor`, `mountEditor`; `connectEditor` for a frame), every private package bundled; depends on `@paged-media/paged` for the engine, React is a peer (PM-0013) |
 | `@paged-media/viewer` | `engine/core/web/idml-viewer` | `.`, `./session`, `./session/paged_sdk_bg.wasm` | the viewer, and the renderer-only `ViewerSession` it wraps |
 | `@paged-media/plugin-sdk` | `platform/extensions/packages/plugin-sdk` | `.`, `./gesture-kit`, `./api` (type-only), `./api/manifest.schema.json`; bin `paged-plugin` | the extension runtime, the contract (the private `plugin-api`, inlined) and the manifest CLI (`init`, `validate`, …) |
 
-All four are `AGPL-3.0-only OR LicenseRef-PMEL`. A tag `v0.<protocol>.<patch>` publishes all four
-at `0.<protocol>.<patch>` (PM-0008, amendment 1); a tag with a `-suffix` publishes under `next`.
+All nine are `AGPL-3.0-only OR LicenseRef-PMEL`. A tag `v0.<protocol>.<patch>` publishes all nine
+at `0.<protocol>.<patch>` (PM-0008, amendment 1), the platform packages first; a tag with a
+`-suffix` publishes under `next`.
 
 Measured on 2026-10-19 at a test version (`bun tooling/release/stage.mjs 0.74.1 <dir>`, which
 `npm pack --dry-run` and `bun pm pack --dry-run` agree with):
@@ -44,7 +47,7 @@ Two releases have raced before. Check both, every time, before naming a version:
 git fetch origin --tags
 git ls-remote --tags origin 'v0.*' | grep -v '\^{}' | awk '{print $2}' | sed 's#refs/tags/##' | sort -V | tail -5
 grep -oE 'ProtocolVersion\([0-9]+\)' engine/core/crates/paged-canvas/src/channel.rs | head -1
-for p in paged editor viewer plugin-sdk; do
+for p in paged-darwin-arm64 paged-darwin-x64 paged-linux-arm64 paged-linux-x64 paged-win32-x64 paged editor viewer plugin-sdk; do
   printf '%s: ' "$p"; npm view "@paged-media/$p" dist-tags --json 2>/dev/null | tr -d ' \n' || printf '(not on npm)'; echo
 done
 node tooling/release/assert-dist-tags.mjs --audit   # read-only
@@ -128,10 +131,35 @@ again, once:
 3. Register the Trusted Publisher of `@paged-media/editor` as in step 3 (same four fields), then
    delete the secret and revoke the token. The next release prints `OK` for all four.
 
+## 1b. The platform packages' first release (PM-0021)
+
+The release that first carries the native `paged` publishes five new names:
+`@paged-media/paged-darwin-arm64`, `@paged-media/paged-darwin-x64`,
+`@paged-media/paged-linux-arm64`, `@paged-media/paged-linux-x64` and
+`@paged-media/paged-win32-x64`. None exists on npm, so none can have a Trusted Publisher entry
+before it, and that release goes through the token once more:
+
+1. Before tagging, look at the last night of `release / dry run`: its `native paged` jobs build
+   and run all five binaries on their runners, and its consumer test installs the linux-x64 one
+   beside `@paged-media/paged`. A dispatch of `paged-binaries.yml` on `main` builds the five
+   alone.
+2. Mint a granular token as in step 1 (read and write on `@paged-media`, 7 days) and
+   `gh secret set NPM_TOKEN -R paged-media/paged`.
+3. Tag and push as in step 2. The readiness step prints `NOT READY` for the five; the auth gate
+   accepts the token; `paged`, `editor`, `viewer` and `plugin-sdk` still publish through OIDC.
+   The five publish first, then `@paged-media/paged`, which names them.
+4. For each of the five, register the Trusted Publisher as in step 3 (same four fields:
+   `paged-media`, `paged`, `release.yml`, no environment), then delete the secret and revoke
+   the token. The next release prints `OK` for all nine.
+5. Check an install on a machine of your own: `npx -y @paged-media/paged@<version> --version`
+   prints `paged <version>`, and `npx -y -p @paged-media/paged@<version> paged-node --version`
+   the Node CLI's.
+
 ## 3. Trusted publishers, then retire the token
 
 After the first release, for each of `@paged-media/paged`, `@paged-media/viewer`,
-`@paged-media/plugin-sdk` and (after its first release, step 1a) `@paged-media/editor`, on npmjs.com: the package → **Settings** → **Trusted Publisher** →
+`@paged-media/plugin-sdk`, (after its first release, step 1a) `@paged-media/editor` and (after
+theirs, step 1b) the five `@paged-media/paged-<platform>`, on npmjs.com: the package → **Settings** → **Trusted Publisher** →
 **GitHub Actions**, with exactly:
 
 | Field | Value |
@@ -306,9 +334,10 @@ for them.
    tag that still carries an alias whose window has ended.
 
 Between releases, `.github/workflows/release-dry-run.yml` rehearses the release job every night
-(and on dispatch) at a made-up version `0.<protocol>.0-dryrun.<run>`: the fresh engine build, the
-checks, the four tarballs through `tooling/release/stage.mjs` and `verify-tarballs.mjs`, and the
-clean-room consumer test, with no secret and no publish. Its build steps are a copy of
+(and on dispatch) at a made-up version `0.<protocol>.0-dryrun.<run>`: the native `paged` built and
+run on each of its five platforms (`paged-binaries.yml`, the same reusable workflow the release
+calls), the fresh engine build, the checks, the nine tarballs through `tooling/release/stage.mjs`
+and `verify-tarballs.mjs`, and the clean-room consumer test, with no secret and no publish. Its build steps are a copy of
 `release.yml`'s `npm` job: change both in one commit. A failing night opens the issue
 "Scheduled workflow failing: release / dry run"; look at it before tagging. The tarballs of
 `@paged-media/paged` and `@paged-media/viewer` carry `THIRD-PARTY-NOTICES.md`, the notices of the

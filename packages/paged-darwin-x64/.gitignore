@@ -1,0 +1,6 @@
+# Written by packages/paged/scripts/assemble-platforms.mjs from the release's
+# build of the native paged (.github/workflows/paged-binaries.yml): build outputs.
+/bin/
+/LICENSE
+/LICENSE.md
+/THIRD-PARTY-NOTICES.md
