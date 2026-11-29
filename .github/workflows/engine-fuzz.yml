@@ -49,10 +49,55 @@ jobs:
         uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
       - run: cargo test --locked
 
-  fuzz:
+  # The instrumented build, once. Seventeen jobs each compiling the whole
+  # engine with AddressSanitizer ran the runners out of memory (they were
+  # shut down mid-compile, 2026-11-29): one job builds every target with
+  # limited parallelism, caches the build between nights, and hands the
+  # binaries to the jobs below, which only run them.
+  build:
+    name: build the fuzz targets (nightly, AddressSanitizer)
     runs-on: ubuntu-latest
-    # A bound on a hang (the default is six hours); generous for a cold cache.
-    timeout-minutes: 90
+    timeout-minutes: 150
+    env:
+      CARGO_BUILD_JOBS: "2"
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
+        with:
+          toolchain: nightly
+      - name: mold (the Rust linker on Linux, .cargo/config.toml)
+        if: runner.os == 'Linux'
+        uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - name: cache cargo-fuzz and the instrumented build
+        uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
+        with:
+          path: |
+            ~/.cargo/bin/cargo-fuzz
+            ~/.cargo/registry
+            engine/core/fuzz/target
+          key: engine-fuzz-${{ runner.os }}-${{ hashFiles('engine/core/fuzz/Cargo.lock', 'engine/core/Cargo.lock') }}
+          restore-keys: engine-fuzz-${{ runner.os }}-
+      - name: cargo-fuzz
+        run: command -v cargo-fuzz >/dev/null || cargo install cargo-fuzz --locked
+      - name: build every target
+        run: cargo +nightly fuzz build --release --fuzz-dir .
+      - name: collect the binaries
+        run: |
+          mkdir -p "$RUNNER_TEMP/fuzz-bin"
+          for t in $(cargo +nightly fuzz list --fuzz-dir .); do
+            cp "target/x86_64-unknown-linux-gnu/release/$t" "$RUNNER_TEMP/fuzz-bin/"
+          done
+          ls -la "$RUNNER_TEMP/fuzz-bin"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: fuzz-binaries
+          path: ${{ runner.temp }}/fuzz-bin/
+          retention-days: 2
+
+  fuzz:
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
@@ -76,13 +121,10 @@ jobs:
           - pdf_import
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
         with:
-          toolchain: nightly
-      - name: mold (the Rust linker on Linux, .cargo/config.toml)
-        if: runner.os == 'Linux'
-        uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
-      - run: cargo install cargo-fuzz --locked
+          name: fuzz-binaries
+          path: ${{ runner.temp }}/fuzz-bin
       - name: seed corpus
         env:
           TARGET: ${{ matrix.target }}
@@ -92,11 +134,7 @@ jobs:
           for f in regressions/"$TARGET"-*; do
             if [ -e "$f" ]; then cp "$f" "corpus/$TARGET/"; fi
           done
-          ls "corpus/$TARGET" | wc -l
-      # A reproducer listed in regressions/KNOWN is an open finding: it
-      # stays out of the corpus (libFuzzer stops at the first crash, and
-      # would find nothing new) until the parser is fixed. The fuzzer may
-      # still reach it again on its own; the run then fails, as it should.
+          find "corpus/$TARGET" -type f | wc -l
       - name: leave the open findings out of the corpus
         env:
           TARGET: ${{ matrix.target }}
@@ -106,25 +144,21 @@ jobs:
       - name: fuzz ${{ matrix.target }} (10 min)
         env:
           TARGET: ${{ matrix.target }}
-        # --release: no debug assertions, as in what ships (cargo-fuzz turns
-        # them on otherwise, and a dependency's debug_assert on a malformed
-        # file stops the target at once). Overflow checks stay on
-        # (engine/core/fuzz/Cargo.toml).
-        run: >
-          cargo +nightly fuzz run --release --fuzz-dir . "$TARGET" --
-          -max_total_time=600 -timeout=60 -rss_limit_mb=2048 -max_len=1048576
+          BIN: ${{ runner.temp }}/fuzz-bin
+        run: |
+          chmod +x "$BIN/$TARGET"
+          mkdir -p "artifacts/$TARGET"
+          "$BIN/$TARGET" "corpus/$TARGET" -artifact_prefix="artifacts/$TARGET/" \
+            -max_total_time=600 -timeout=60 -rss_limit_mb=2048 -max_len=1048576
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
           name: fuzz-${{ matrix.target }}
           path: engine/core/fuzz/artifacts/
 
-  # A scheduled run that fails has no commit to turn red: it opens (or
-  # updates) an issue instead, and the first green night closes it
-  # (.github/workflows/scheduled-failure-issue.yml). Scheduled runs only.
   notify:
     name: issue on a failing scheduled run
-    needs: [smoke, fuzz]
+    needs: [smoke, build, fuzz]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
       issues: write
