@@ -971,7 +971,8 @@ function CanvasAppIntegration() {
   const { camera, setCamera, viewportSize, peekViewportSize, navigation } =
     useCamera();
   const { handle, sourceName } = useDocument();
-  const { contentSelection, setContentSelection } = useContentSelection();
+  const { contentSelection, setContentSelection, contentSelectionRef } =
+    useContentSelection();
   const registries = useRegistries();
   const { pages } = instance.services;
   const problemsSink = problemsOf(instance.scope);
@@ -1133,6 +1134,7 @@ function CanvasAppIntegration() {
   useTextEditing({
     client,
     selection: contentSelection,
+    currentSelection: () => contentSelectionRef.current,
     setSelection: setContentSelection,
     // useTextEditing calls these through the latest render's context.
     undoOwnedByContext: () => !!editContextStack?.activeContribution?.onUndo,

@@ -85,6 +85,7 @@ function Integration({
   useTextEditing({
     client,
     selection: contentSelection,
+    currentSelection: () => contentSelectionRef.current,
     setSelection: setContentSelection,
   });
   useEffect(() => {
@@ -537,5 +538,29 @@ describe("text entry with a caret in a story", () => {
     await t.storyIs(`\t\u2028${before}`);
     await t.dispatch(t.surface(), keydown({ key: "Enter" }));
     await t.storyIs(`\t\u2028\n${before}`);
+  });
+
+  test("a key pressed before the render that follows a selection set from outside acts on that selection", async () => {
+    // A panel, Find or a script sets a range; the key that follows can
+    // arrive before React has rendered it. Delete then took one character
+    // at the old caret instead of the range.
+    const t = await mount();
+    await t.caretAt(0);
+    await t.dispatch(t.surface(), typed("insertText", "X"));
+    await t.storyIs(`X${t.scene.text}`);
+    expect(t.probe.selection()?.start).toBe(1);
+    // One act: the selection's render is flushed only after the key.
+    await act(async () => {
+      t.probe.setSelection({
+        storyId: t.scene.storyId,
+        start: 1,
+        end: 1 + "Hello ".length,
+        affinity: false,
+      });
+      t.surface().dispatchEvent(keydown({ key: "Delete" }));
+    });
+    await t.settle();
+    await t.storyIs(`X${t.scene.text.slice("Hello ".length)}`);
+    expect(t.probe.selection()).toMatchObject({ start: 1, end: 1 });
   });
 });

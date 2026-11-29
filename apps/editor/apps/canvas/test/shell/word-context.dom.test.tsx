@@ -68,10 +68,12 @@ function Integration({
   onProbe(p: Probe): void;
 }) {
   const registries = useRegistries();
-  const { contentSelection, setContentSelection } = useContentSelection();
+  const { contentSelection, setContentSelection, contentSelectionRef } =
+    useContentSelection();
   useTextEditing({
     client,
     selection: contentSelection,
+    currentSelection: () => contentSelectionRef.current,
     setSelection: setContentSelection,
   });
   useEffect(() => {

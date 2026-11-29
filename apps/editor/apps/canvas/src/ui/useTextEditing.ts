@@ -129,6 +129,10 @@ import { mutateReported } from "@paged-media/shell";
 export interface TextEditingContext {
   client: CanvasClient | null;
   selection: ContentSelection | null;
+  /** The selection as it is NOW: what the last `setSelection` set, from
+   *  this handler or from anywhere else, whether or not a render has
+   *  shown it yet. A key acts on this one. */
+  currentSelection: () => ContentSelection | null;
   setSelection: (
     s: ContentSelection | null,
     opts?: { typing?: boolean },
@@ -255,6 +259,21 @@ export function useTextEditing(ctx: TextEditingContext) {
       }
       return typing.coalescer.client;
     };
+    // The selection a key acts on. Something outside this handler (a
+    // panel, Find, a script) may have set a selection that no render has
+    // delivered as the prop yet: a key pressed in that gap acted on the
+    // old caret, so a Delete over a range just set took one character
+    // at the caret instead. The newer selection is taken up here, as the
+    // layout effect above takes it up from the prop.
+    const current = (): ContentSelection | null => {
+      const now = latest().currentSelection();
+      if (now !== selRef.current) {
+        caretSessionRef.current += 1;
+        selRef.current = now;
+        leavingRef.current = false;
+      }
+      return selRef.current;
+    };
     const after = (work: () => unknown) => {
       queueRef.current = queueRef.current.then(async () => {
         try {
@@ -266,14 +285,14 @@ export function useTextEditing(ctx: TextEditingContext) {
     };
     const enqueue = (task: Task) =>
       after(async () => {
-        const sel = selRef.current;
+        const sel = current();
         const client = latest().client;
         if (!sel || !client) return;
         await task(sel, typed(client));
       });
     /** An engine answer still applies only if nothing outside this
      *  handler moved the selection while the question was in flight. */
-    const stillAt = (sel: ContentSelection) => selRef.current === sel;
+    const stillAt = (sel: ContentSelection) => current() === sel;
     // The composition under way, and the text its commit inserted
     // (composition sessions, below).
     let composition: { session: number } | null = null;
@@ -317,7 +336,8 @@ export function useTextEditing(ctx: TextEditingContext) {
       }
 
       // The remaining shortcuts require an active selection.
-      if (!selRef.current || leavingRef.current) return;
+      const held = current();
+      if (!held || leavingRef.current) return;
 
       // Escape is the arbiter's (ADR 1207): `leave` below.
       if (isEscapeKey(e)) return;
@@ -342,8 +362,7 @@ export function useTextEditing(ctx: TextEditingContext) {
         !e.shiftKey &&
         (letter === "c" || letter === "x")
       ) {
-        const sel = selRef.current;
-        if (sel.start === sel.end) return;
+        if (held.start === held.end) return;
         e.preventDefault();
         const cut = letter === "x";
         enqueue(async (s, c) => {
@@ -426,10 +445,7 @@ export function useTextEditing(ctx: TextEditingContext) {
               args: { storyId: sel.storyId, start, end, cell },
             }),
           );
-          if (
-            stayed &&
-            (selRef.current === sel || selRef.current?.start === start)
-          ) {
+          if (stayed && (current() === sel || current()?.start === start)) {
             setSel({ ...sel, start: end, end, affinity: false });
           }
         });
@@ -463,7 +479,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       // Tab: a tab character in body text (InDesign). In a table cell it
       // is left to move focus until cell navigation exists.
       if (key === "Tab" && !cmd && !e.altKey && !e.shiftKey) {
-        if (selRef.current.cell) return;
+        if (held.cell) return;
         e.preventDefault();
         e.stopPropagation();
         anchorRef.current = null;
@@ -566,7 +582,7 @@ export function useTextEditing(ctx: TextEditingContext) {
     // is replaced in ONE batch, so one undo takes the whole paste back.
     const onPaste = (e: ClipboardEvent) => {
       if (isFormField(e.target) || insideKeyOwningContainer(e.target)) return;
-      if (!selRef.current || leavingRef.current || !latest().client) return;
+      if (!current() || leavingRef.current || !latest().client) return;
       const raw = e.clipboardData?.getData("text/plain") ?? "";
       if (!raw) return;
       e.preventDefault();
@@ -590,7 +606,7 @@ export function useTextEditing(ctx: TextEditingContext) {
         case "insertReplacementText": {
           e.preventDefault();
           const text = e.data ?? e.dataTransfer?.getData("text/plain") ?? "";
-          if (!text || !selRef.current || leavingRef.current) return;
+          if (!text || !current() || leavingRef.current) return;
           anchorRef.current = null;
           enqueue((sel, c) => insertAt(c, sel, text, setTypedSel));
           return;
@@ -599,7 +615,7 @@ export function useTextEditing(ctx: TextEditingContext) {
         case "insertParagraph": {
           // Keydown takes Enter; this is a soft keyboard's.
           e.preventDefault();
-          if (!selRef.current || leavingRef.current) return;
+          if (!current() || leavingRef.current) return;
           anchorRef.current = null;
           enqueue((sel, c) => insertAt(c, sel, "\n", setSel));
           return;
@@ -630,8 +646,9 @@ export function useTextEditing(ctx: TextEditingContext) {
       const began = composition;
       composition = null;
       const text = e.data;
+      const held = current();
       if (began && began.session !== caretSessionRef.current) return;
-      if (!text || !selRef.current || leavingRef.current) return;
+      if (!text || !held || leavingRef.current) return;
       committed = text;
       anchorRef.current = null;
       enqueue((sel, c) => insertAt(c, sel, text, setSel));
@@ -653,7 +670,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       }
       if (!text) return;
       area.value = "";
-      if (!selRef.current || leavingRef.current) return;
+      if (!current() || leavingRef.current) return;
       anchorRef.current = null;
       enqueue((sel, c) => insertAt(c, sel, text, setSel));
     };
@@ -664,7 +681,7 @@ export function useTextEditing(ctx: TextEditingContext) {
       if (canvasSurfaceOf(e.target) !== "text") return;
       if (e.relatedTarget !== null) return;
       queueMicrotask(() => {
-        if (!selRef.current || !document.hasFocus()) return;
+        if (!current() || !document.hasFocus()) return;
         const active = document.activeElement;
         if (active === null || active === document.body || active === root)
           focusTextSurface(root);
@@ -678,7 +695,7 @@ export function useTextEditing(ctx: TextEditingContext) {
     // inactive, so its Escape is this one, ADR 301), and before a group or
     // the selection, so one press does one of them.
     const leave = () => {
-      const left = selRef.current;
+      const left = current();
       leavingRef.current = false;
       if (!left) return;
       setSel(null);
