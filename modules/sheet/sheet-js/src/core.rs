@@ -2480,18 +2480,10 @@ fn cell_input_text(model: &SheetModel, sheet: SheetId, row: u32, col: u32) -> St
 
 // ───────────────────────────────────── bulk-edit helpers (sort / find)
 
-/// A1 label for a 0-based `(row, col)` — error-message formatting only.
+/// A1 label for a 0-based `(row, col)`, without `$` flags: sheet-core's
+/// [`sheet_core::format_a1`], the one implementation.
 pub(crate) fn a1_of(row: u32, col: u32) -> String {
-    let mut n = col as i64;
-    let mut label = String::new();
-    loop {
-        label.insert(0, (b'A' + (n % 26) as u8) as char);
-        n = n / 26 - 1;
-        if n < 0 {
-            break;
-        }
-    }
-    format!("{label}{}", row + 1)
+    sheet_core::format_a1(row, col, false, false).to_string()
 }
 
 /// Compare two sort KEYS (the `sheet.edit.sort.*` rulings): blanks sink
@@ -2742,5 +2734,37 @@ impl SheetNames for ModelSheetNames<'_> {
     }
     fn defined_name(&self, id: sheet_core::NameId) -> Option<&str> {
         self.model.names.get(id).map(|d| d.name.as_str())
+    }
+}
+
+#[cfg(test)]
+mod a1_tests {
+    use super::a1_of;
+
+    #[test]
+    fn a1_of_is_sheet_core_labels_past_z() {
+        assert_eq!(a1_of(0, 0), "A1");
+        assert_eq!(a1_of(2, 25), "Z3");
+        assert_eq!(a1_of(0, 26), "AA1");
+        assert_eq!(a1_of(9, 701), "ZZ10");
+        assert_eq!(a1_of(0, 702), "AAA1");
+        assert_eq!(
+            a1_of(sheet_core::MAX_ROW, sheet_core::MAX_COL),
+            "XFD1048576"
+        );
+    }
+
+    /// Spreadsheet column labels (`sheet_core::col_to_a1`, 0-based) and the
+    /// engine's alphabetic list numbering (`paged_model::alpha`, 1-based) are
+    /// the same bijective base-26; sheet-core is a leaf crate and the engine
+    /// cannot depend on a module, so the two are held equal here, over every
+    /// column of the grid and back through `a1_to_col`.
+    #[test]
+    fn column_labels_equal_engine_alpha_numbering() {
+        for col in 0..=sheet_core::MAX_COL {
+            let label = sheet_core::col_to_a1(col);
+            assert_eq!(label, paged_model::alpha(col + 1, false), "column {col}");
+            assert_eq!(sheet_core::a1_to_col(&label), Some(col), "label {label}");
+        }
     }
 }

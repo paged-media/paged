@@ -282,22 +282,27 @@ fn write_smart(w: &mut W, s: &SmartSource, slot: &mut impl FnMut(Arc<[u8]>) -> u
         }
         None => w.str(""),
     }
-    match &s.vector {
-        Some(v) => w.str(
-            &serde_json::json!({
-                "items": v.items, "region": v.region.to_vec(), "pxPerPt": v.px_per_pt,
-            })
-            .to_string(),
-        ),
-        None => w.str(""),
-    }
-    w.u8(u8::from(s.warped) | u8::from(s.pending_filters) << 1);
+    w.str(&s.vector.as_deref().map(vector_json).unwrap_or_default());
+    w.u8(smart_flags(s));
     match &s.record {
         Some(r) => w.i64(i64::from(slot(Arc::from(
             r.to_payload().into_boxed_slice(),
         )))),
         None => w.i64(-1),
     }
+}
+
+/// A vector smart object's source as the manifest stores it (JSON).
+fn vector_json(v: &crate::smart::VectorSource) -> String {
+    serde_json::json!({
+        "items": v.items, "region": v.region.to_vec(), "pxPerPt": v.px_per_pt,
+    })
+    .to_string()
+}
+
+/// A smart object's flag byte: 1 warped, 2 filters pending.
+fn smart_flags(s: &SmartSource) -> u8 {
+    u8::from(s.warped) | u8::from(s.pending_filters) << 1
 }
 
 fn read_smart(
@@ -478,6 +483,30 @@ fn needs_ops_json(a: &AdjustmentOps) -> bool {
     }
 }
 
+/// The layer kind code a manifest of `version` stores `kind` under.
+fn kind_code(kind: &LayerKind, version: u32) -> u8 {
+    match kind {
+        LayerKind::Pixels => 0,
+        LayerKind::Adjustment(a) if version >= 10 && needs_ops_json(a) => 6,
+        LayerKind::Adjustment(a) if version >= 4 && a.kind_name() != "chain" => 4,
+        // An older version writes what it can: the chain it evaluates
+        // as (code 1).
+        LayerKind::Adjustment(_) => 1,
+        LayerKind::Smart(_) => 2,
+        LayerKind::Fill(_) if version >= 4 => 3,
+        // An older reader takes a fill layer's render as pixels.
+        LayerKind::Fill(_) => 0,
+        LayerKind::Type(_) if version >= 7 => 5,
+        // An older reader takes a type layer's render as pixels.
+        LayerKind::Type(_) => 0,
+    }
+}
+
+/// A layer comp's flag byte: 1 visibility, 2 position, 4 appearance.
+fn comp_flags(c: &LayerComp) -> u8 {
+    u8::from(c.visibility) | u8::from(c.position) << 1 | u8::from(c.appearance) << 2
+}
+
 impl LayerStack {
     /// The stack as a manifest plus the buffers it refers to by slot.
     pub fn export(&self) -> (Vec<u8>, Vec<Arc<[u8]>>) {
@@ -535,21 +564,7 @@ impl LayerStack {
             w.u8(l.clipped as u8);
             w.i64(l.group.map_or(-1, i64::from));
             w.u8(l.mask_enabled as u8);
-            w.u8(match &l.kind {
-                LayerKind::Pixels => 0,
-                LayerKind::Adjustment(a) if version >= 10 && needs_ops_json(a) => 6,
-                LayerKind::Adjustment(a) if version >= 4 && a.kind_name() != "chain" => 4,
-                // An older version writes what it can: the chain it evaluates
-                // as (code 1).
-                LayerKind::Adjustment(_) => 1,
-                LayerKind::Smart(_) => 2,
-                LayerKind::Fill(_) if version >= 4 => 3,
-                // An older reader takes a fill layer's render as pixels.
-                LayerKind::Fill(_) => 0,
-                LayerKind::Type(_) if version >= 7 => 5,
-                // An older reader takes a type layer's render as pixels.
-                LayerKind::Type(_) => 0,
-            });
+            w.u8(kind_code(&l.kind, version));
             w.u8(depth_code(l.rgba.depth()));
             // A bounded layer is stored as it lives — expanding it here
             // would cost every untouched layer its canvas on each save.
@@ -720,9 +735,7 @@ impl LayerStack {
             for c in &self.comps {
                 w.u32(c.id);
                 w.str(&c.name);
-                w.u8(u8::from(c.visibility)
-                    | u8::from(c.position) << 1
-                    | u8::from(c.appearance) << 2);
+                w.u8(comp_flags(c));
                 w.u32(c.entries.len() as u32);
                 for e in &c.entries {
                     w.u32(e.id);
@@ -1360,6 +1373,11 @@ fn depth_code(d: SampleDepth) -> u8 {
         _ => 8,
     }
 }
+
+// The TypeScript codec's fixtures (glue/test/fixtures/pgil-parity.json).
+#[cfg(test)]
+#[path = "layers/pgil_parity.rs"]
+mod pgil_parity;
 
 #[cfg(test)]
 mod tests {

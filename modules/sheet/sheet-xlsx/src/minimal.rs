@@ -25,23 +25,16 @@
 
 use paged_ooxml::xml::escape_attr as esc;
 
-/// Column letters for a 0-based index (`0` -> `A`, `26` -> `AA`).
-pub fn col_name(mut c: u32) -> String {
-    let mut s = Vec::new();
-    loop {
-        s.push(b'A' + (c % 26) as u8);
-        if c < 26 {
-            break;
-        }
-        c = c / 26 - 1;
-    }
-    s.reverse();
-    String::from_utf8(s).expect("ascii")
+/// Column letters for a 0-based index (`0` -> `A`, `26` -> `AA`): sheet-core's
+/// column label ([`sheet_core::col_to_a1`]), the one implementation.
+pub fn col_name(c: u32) -> String {
+    sheet_core::col_to_a1(c).to_string()
 }
 
-/// The A1 reference of a 0-based `(row, col)`.
+/// The A1 reference of a 0-based `(row, col)`, without `$` flags
+/// ([`sheet_core::format_a1`]).
 pub fn a1(row: u32, col: u32) -> String {
-    format!("{}{}", col_name(col), row + 1)
+    sheet_core::format_a1(row, col, false, false).to_string()
 }
 
 /// An inline-string cell (`t="inlineStr"`), optionally with a style index;
@@ -114,6 +107,9 @@ mod tests {
         assert_eq!(col_name(26), "AA");
         assert_eq!(col_name(27), "AB");
         assert_eq!(col_name(701), "ZZ");
+        assert_eq!(col_name(702), "AAA");
+        assert_eq!(col_name(sheet_core::MAX_COL), "XFD");
         assert_eq!(a1(2, 1), "B3");
+        assert_eq!(a1(1_048_575, 16_383), "XFD1048576");
     }
 }

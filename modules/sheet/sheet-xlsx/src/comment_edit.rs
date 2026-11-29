@@ -38,6 +38,7 @@
 
 use crate::error::XlsxError;
 use crate::links::NS_REL;
+use crate::minimal::a1;
 use crate::rels::{part_dir, rels_part_name, resolve_target, REL_COMMENTS};
 use crate::xtree::XNode;
 use crate::XlsxDocument;
@@ -53,10 +54,6 @@ pub const CT_COMMENTS: &str =
     "application/vnd.openxmlformats-officedocument.spreadsheetml.comments+xml";
 pub const CT_VML: &str = "application/vnd.openxmlformats-officedocument.vmlDrawing";
 const NS_MAIN: &str = "http://schemas.openxmlformats.org/spreadsheetml/2006/main";
-
-fn a1(row: u32, col: u32) -> String {
-    sheet_core::format_a1(row, col, false, false).to_string()
-}
 
 /// One VML note shape for `(row, col)` with shape number `n`.
 fn note_shape(n: u32, row: u32, col: u32) -> String {

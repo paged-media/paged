@@ -34,6 +34,7 @@
 //! crate stays wasm-clean), and `dT` is stored as given.
 
 use crate::error::XlsxError;
+use crate::minimal::a1;
 use crate::rels::{part_dir, resolve_target};
 use crate::xtree::XNode;
 use crate::XlsxDocument;
@@ -148,10 +149,6 @@ impl GuidGen {
             }
         }
     }
-}
-
-fn a1(row: u32, col: u32) -> String {
-    sheet_core::format_a1(row, col, false, false).to_string()
 }
 
 fn persons_of_node(root: &XNode) -> Vec<Person> {

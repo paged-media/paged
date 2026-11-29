@@ -4,18 +4,18 @@
 // wasm's one-stack-per-realm slot (which the interactive session owns)
 // nor a GPU.
 //
-// The format is the engine's (image-js/src/layers_persist.rs): a compact
-// manifest plus the buffers it names by slot. Versions 1–7 are read;
-// version 7 is written (fill layers, typed adjustment layers, the
-// Photoshop-parity properties and layer comps since 4, the styles' state
-// since 5, the colour mode since 6, image ADR 479; a smart object's
-// placement, file, filters and record since 7, image ADR 482; a
-// 32-bit float layer (depth 32) and the single-image modes' table since 9,
-// image ADR 484; an adjustment layer's engine ops as JSON, kind code 6,
-// since 10, engine ADR 1037 amendment 2026-11-11). `writePgil(readPgil(m, b))` reproduces the
-// engine's own export byte for byte, including the slot order — the
-// object-model spec proves that against the real wasm, so a drift in
-// either codec fails there rather than in a document.
+// The format is the engine's: image-js/src/layers_persist.rs owns it (its
+// version, its layout, what an older version migrates to). This is a
+// field-level mirror of that codec, held to it by fixtures the engine
+// writes (glue/test/fixtures/pgil-parity.json, from image-js
+// src/layers/pgil_parity.rs): glue/test/pgil-parity.spec.ts requires the
+// same fields out of the engine's bytes and the same bytes back. The engine
+// cannot stand in for it here: its reader builds the session's model and
+// normalises on the way (a one-stage chain opens as its typed op), where an
+// edit here must keep every field as stored. Versions 1–10 are read;
+// version 10 is written. What follows the manifest's last field (the
+// channels and paths block, the workspace block) is kept as bytes and
+// written back while the canvas is the one it was read on.
 
 const MAGIC = [0x50, 0x47, 0x49, 0x4c]; // "PGIL"
 export const PGIL_VERSION = 10;
@@ -123,7 +123,9 @@ export const DEFAULT_EXT: Readonly<PgilExt> = {
   color: 0,
   link: null,
   blendIf: null,
-  tail: new Uint8Array(0),
+  /** What the engine writes for a new layer: the style options' default
+   *  bits (blend clipped, transparency shapes), no style, no vector mask. */
+  tail: new Uint8Array([6, 0, 0, 0, 0, 0]),
 };
 
 export interface PgilSmart {
@@ -221,6 +223,23 @@ export interface PgilStack {
    *  1 Grayscale, 2 CMYK, 3 Lab, 4 Indexed, 5 Multichannel, 6 Duotone — and the CMYK profile it converts
    *  through (`null`: none). */
   mode: PgilMode;
+  /** The blocks after the manifest's fields (channels and paths, the
+   *  workspace), kept as stored; absent or null: none. */
+  trailer?: PgilTrailer | null;
+}
+
+/** The trailing blocks of a manifest (`PGMK` channels and paths, `PGWS`
+ *  guides, count marks, notes and slices), as bytes. A channel names its
+ *  buffer by slot; `channels` holds where (`at`, a u32 inside `bytes`)
+ *  and the buffer, so a write can number the slots afresh. */
+export interface PgilTrailer {
+  bytes: Uint8Array;
+  channels: { at: number; id: number; name: string; data: Uint8Array }[];
+  /** The canvas the blocks were read on (they are positions on it) and
+   *  its layers' pixels then: a canvas operation replaces every layer's
+   *  pixels and does not move these blocks, so after one they are not
+   *  written. */
+  canvas: { width: number; height: number; pixels: ReadonlySet<Uint8Array> };
 }
 
 export interface PgilMode {
@@ -297,6 +316,7 @@ class Reader {
   /** A length-prefixed block, read as a manifest of its own. */
   block = () => new Reader(this.bytes(this.u32()));
   rest = () => this.bytes(this.b.length - this.at);
+  pos = () => this.at;
   blendIf = () => (this.u8() === 0 ? null : this.bytes(32).slice());
 }
 
@@ -680,6 +700,7 @@ export function readPgil(
       mode.table = t >= 0 ? buf(t) : null;
     }
   }
+  const trailer = readTrailer(r.rest().slice(), buf, width, height, layers);
   return {
     version,
     width,
@@ -691,12 +712,57 @@ export function readPgil(
     comps,
     styles,
     mode,
+    trailer,
   };
 }
 
-/** Encode a stack as the engine's version-9 export: the manifest first,
- *  then the buffers, slots assigned in the engine's order (group masks,
- *  then per layer: pixels, mask, smart source). */
+const MASKING_MAGIC = [0x50, 0x47, 0x4d, 0x4b]; // "PGMK"
+
+/** The trailing blocks, and the buffer each channel names. Only a
+ *  channel's slot is read here: the rest of the blocks is the engine's
+ *  (masking.rs, workspace.rs) and is written back as it was. */
+function readTrailer(
+  bytes: Uint8Array,
+  buf: (slot: number) => Uint8Array,
+  width: number,
+  height: number,
+  layers: readonly PgilLayer[],
+): PgilTrailer | null {
+  if (bytes.length === 0) return null;
+  const channels: PgilTrailer["channels"] = [];
+  if (MASKING_MAGIC.every((m, i) => bytes[i] === m)) {
+    const r = new Reader(bytes);
+    r.bytes(4);
+    r.u32(); // the block's version: its channels read the same in 1 and 2
+    r.u32(); // next id
+    for (let n = r.u32(), i = 0; i < n; i++) {
+      const id = r.u32();
+      const name = r.str();
+      r.bytes(1 + 3 + 4); // kind, colour, solidity
+      const at = r.pos();
+      channels.push({ at, id, name, data: buf(r.u32()) });
+    }
+  }
+  return {
+    bytes,
+    channels,
+    canvas: { width, height, pixels: new Set(layers.map((l) => l.pixels)) },
+  };
+}
+
+/** Whether the trailing blocks still describe `stack`'s canvas. */
+function trailerHolds(stack: PgilStack, t: PgilTrailer): boolean {
+  return (
+    t.canvas.width === stack.width &&
+    t.canvas.height === stack.height &&
+    stack.layers.some((l) => t.canvas.pixels.has(l.pixels))
+  );
+}
+
+/** Encode a stack as the engine's version-10 export: the manifest first,
+ *  then the buffers, slots assigned in the engine's order (as each field
+ *  that names one is written: group masks, per layer its pixels, mask and
+ *  kind's buffers, then comps, patterns, the mode's, the channels). */
 export function writePgil(stack: PgilStack): Uint8Array[] {
   const w = new Writer();
   const buffers: Uint8Array[] = [];
@@ -870,6 +936,13 @@ export function writePgil(stack: PgilStack): Uint8Array[] {
   w.u8(stack.mode.color);
   w.i64(stack.mode.profile ? slot(stack.mode.profile) : -1);
   w.i64(stack.mode.table ? slot(stack.mode.table) : -1);
+  const t = stack.trailer;
+  if (t && trailerHolds(stack, t)) {
+    const bytes = t.bytes.slice();
+    const view = new DataView(bytes.buffer);
+    for (const c of t.channels) view.setUint32(c.at, slot(c.data), true);
+    w.raw(bytes);
+  }
   return [w.done(), ...buffers];
 }
 
@@ -942,5 +1015,6 @@ export function stackFromImage(
     comps: [],
     styles: { ...DEFAULT_STYLES, patterns: [] },
     mode: { ...DEFAULT_MODE },
+    trailer: null,
   };
 }

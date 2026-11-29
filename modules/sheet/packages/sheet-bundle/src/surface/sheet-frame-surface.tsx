@@ -27,6 +27,7 @@
 
 import {
   useEffect,
+  useId,
   useLayoutEffect,
   useMemo,
   useSyncExternalStore,
@@ -58,6 +59,7 @@ import {
   a1OfRange,
   MAX_COL,
   MAX_ROW,
+  a1OfCell,
   paintGridScene,
   rowHeadingWidthPt,
   themeSwatchId,
@@ -66,6 +68,7 @@ import {
 } from "../../../sheet-host-model/src";
 import type { WorkbookSession } from "../session";
 import type { DataToolsApi } from "../data-tools";
+import { AccessibleGrid, accessibleGridOf } from "./accessible-grid";
 import { DataCards } from "./data-cards";
 import { EditCellsStrip } from "./edit-cells-strip";
 import { SURFACE } from "../messages";
@@ -830,6 +833,17 @@ function SheetFrameSurfaceView({
     textDefault?.family ?? null,
   );
   const edit = useSessionView(session, () => session.cellEditState());
+  // The accessible grid's state: the active cell, the selected areas and
+  // the sheet's name (accessible-grid.tsx).
+  const gridId = useId();
+  const cellsView = useSessionView(session, () => {
+    const st = session.state();
+    return {
+      active: session.activeCell(),
+      areas: session.selectionAreas(),
+      sheet: session.sheets().find((x) => x.id === st.activeSheet)?.name,
+    };
+  });
   // Sheet ADR 517 — what sits on the cells: the active cell's input
   // message and list, the AutoFilter's buttons, the invalid-data circles.
   const data = useSessionView(session, () => ({
@@ -1523,6 +1537,9 @@ function SheetFrameSurfaceView({
 
   const active = edit ?? session.activeCell();
   const rect = scene && active ? cellRect(scene, active.row, active.col) : null;
+  const cells = scene
+    ? accessibleGridOf(scene, gridId, cellsView.active, cellsView.areas)
+    : null;
   const editorStyle: CSSProperties = rect
     ? {
         position: "absolute",
@@ -1565,7 +1582,9 @@ function SheetFrameSurfaceView({
   return (
     <div
       ref={rootRef}
-      role="grid"
+      // The cells' grid is the accessible grid below; this is the surface
+      // around it (the canvas, the cell editor, the cell's buttons).
+      role="group"
       aria-label="Sheet"
       data-testid="sheet-frame-surface"
       // The heading strips, pt (tests line the cells up with the page).
@@ -1618,12 +1637,20 @@ function SheetFrameSurfaceView({
     >
       <canvas
         ref={canvasRef}
+        aria-hidden="true"
         style={{
           display: "block",
           width: props.widthPt,
           height: props.heightPt,
         }}
       />
+      {cells ? (
+        <AccessibleGrid
+          id={gridId}
+          label={cellsView.sheet ?? "Sheet"}
+          model={cells}
+        />
+      ) : null}
       {scene ? (
         <OverlayScrollbars
           session={session}
@@ -1637,7 +1664,13 @@ function SheetFrameSurfaceView({
       <textarea
         ref={editorRef}
         data-testid="sheet-cell-editor"
-        aria-label="Cell"
+        aria-label={edit ? `Cell ${a1OfCell(edit.row, edit.col)}` : "Cell"}
+        // The field controls the accessible grid and names its active cell
+        // while no edit is open; an open edit is read as the text typed.
+        aria-controls={cells ? gridId : undefined}
+        aria-activedescendant={
+          !edit && cells?.activeId ? cells.activeId : undefined
+        }
         spellCheck={false}
         autoComplete="off"
         rows={1}

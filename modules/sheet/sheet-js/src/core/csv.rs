@@ -38,7 +38,7 @@ use sheet_core::{CellError, CellValue, DateSystem, Locale};
 use sheet_format::entry::{parse_entry, EntryCtx, FormatHint};
 use sheet_format::locale::locale_data;
 
-use sheet_xlsx::minimal::{self, col_name};
+use sheet_xlsx::minimal;
 
 use super::{SessionError, SheetSession};
 
@@ -239,7 +239,7 @@ pub fn csv_to_xlsx_at(
     for (r, rec) in records.iter().enumerate() {
         let mut cells = String::new();
         for (c, field) in rec.iter().enumerate() {
-            let a1 = format!("{}{}", col_name(c as u32), r + 1);
+            let a1 = minimal::a1(r as u32, c as u32);
             match type_field_at(field, locale, sys, now_serial) {
                 Typed::Empty => {}
                 Typed::Number(n) => cells.push_str(&format!(r#"<c r="{a1}"><v>{n}</v></c>"#)),

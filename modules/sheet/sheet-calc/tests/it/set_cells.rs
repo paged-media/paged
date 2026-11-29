@@ -35,7 +35,7 @@ fn engine() -> Engine {
 }
 
 fn a1(row: u32, col: u32) -> String {
-    format!("{}{}", (b'A' + col as u8) as char, row + 1)
+    sheet_core::format_a1(row, col, false, false).to_string()
 }
 
 /// One input on a 6×4 grid: a number, a blank, a cell reference, a sum over

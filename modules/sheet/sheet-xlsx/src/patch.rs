@@ -50,6 +50,7 @@ use sheet_core::value::{CellError, CellValue};
 use sheet_core::{col_to_a1, ColMeta, RowMeta, SheetId, SheetModel, Worksheet};
 
 use crate::error::XlsxError;
+use crate::minimal::a1;
 use crate::parts::worksheet::{parse_cols, parse_range, resolve_value};
 use crate::sheet_doc::SheetBinding;
 use crate::splice::{attr_local, attrs_of, children_of, render_tag, root_children, set_attr, Span};
@@ -385,7 +386,7 @@ fn render_cell(
     broken: &BTreeSet<u32>,
 ) {
     let mut attrs: Vec<(String, String)> = o.map(|o| o.attrs.clone()).unwrap_or_default();
-    let addr = format!("{}{}", col_to_a1(c), r + 1);
+    let addr = a1(r, c);
     if attrs.is_empty() {
         attrs.push(("r".into(), addr.clone()));
     } else {
@@ -750,10 +751,6 @@ fn merges_of(xml: &[u8], span: &Span) -> Result<Vec<(u32, u32, u32, u32)>, XlsxE
         }
     }
     Ok(out)
-}
-
-fn a1(r: u32, c: u32) -> String {
-    format!("{}{}", col_to_a1(c), r + 1)
 }
 
 /// Patch a dirty worksheet part (see the module docs). `None` when the part

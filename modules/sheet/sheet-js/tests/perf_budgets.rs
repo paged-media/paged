@@ -107,7 +107,7 @@ fn perf_sort_1k_rows_with_sum__feat__sheet_edit_ops() {
 fn perf_paste_100x10_under_totals__feat__sheet_edit_ops() {
     let mut s = SheetSession::new();
     for c in 0..10u32 {
-        let col = (b'A' + c as u8) as char;
+        let col = sheet_core::col_to_a1(c);
         s.set_cell(0, 100, c, &format!("=SUM({col}1:{col}100)"))
             .unwrap();
     }
@@ -149,7 +149,7 @@ fn perf_paste_100x10_batched__feat__sheet_edit_ops() {
     use sheet_js::core::CellInput;
     let mut s = SheetSession::new();
     for c in 0..10u32 {
-        let col = (b'A' + c as u8) as char;
+        let col = sheet_core::col_to_a1(c);
         s.set_cell(0, 100, c, &format!("=SUM({col}1:{col}100)"))
             .unwrap();
     }

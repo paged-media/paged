@@ -31,7 +31,7 @@ use std::collections::BTreeSet;
 use sheet_format::entry::{resolve_format, FormatHint};
 use sheet_xlsx::{EdgePatch, StylePatch};
 
-use super::{Restyle, SessionError, SheetSession, T0_LOWER_CELL_CAP};
+use super::{a1_of as a1, Restyle, SessionError, SheetSession, T0_LOWER_CELL_CAP};
 use sheet_lower::CellRange;
 
 /// One border edge across the wasm door: `{ style, color? }` (`style`
@@ -868,11 +868,6 @@ pub struct SheetLayoutInfo {
     pub merges: Vec<String>,
     pub freeze_rows: u32,
     pub freeze_cols: u32,
-}
-
-/// `A1` text of a 0-based cell.
-fn a1(row: u32, col: u32) -> String {
-    format!("{}{}", sheet_core::col_to_a1(col), row + 1)
 }
 
 /// Excel's column-width ceiling (characters) and row-height ceiling (pt).

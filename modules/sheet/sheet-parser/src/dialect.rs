@@ -208,23 +208,6 @@ pub fn function_names(lang: FormulaLang) -> &'static [(&'static str, &'static st
     names(lang)
 }
 
-/// Column letters of a 0-based column.
-fn col_letters(mut c: u32, out: &mut String) {
-    let mut buf = [0u8; 4];
-    let mut n = 0;
-    loop {
-        buf[n] = b'A' + (c % 26) as u8;
-        n += 1;
-        if c < 26 {
-            break;
-        }
-        c = c / 26 - 1;
-    }
-    for b in buf[..n].iter().rev() {
-        out.push(*b as char);
-    }
-}
-
 /// One R1C1 coordinate: absolute (`R5`), relative (`R[-2]`) or `R` alone.
 fn r1c1_coord(out: &mut String, letter: char, d: &LangData, idx: u32, abs: bool, here: u32) {
     out.push(letter);
@@ -481,7 +464,7 @@ fn push_col(out: &mut String, (c, abs): (u32, bool)) {
     if abs {
         out.push('$');
     }
-    col_letters(c, out);
+    out.push_str(&sheet_core::col_to_a1(c));
 }
 
 /// Display-dialect text (no leading `=`) → canonical text, for a formula
@@ -794,6 +777,16 @@ mod tests {
             "SUMME(Table1[[#Kopfzeilen];[Col]])",
         );
         both("Table1[@Col]*2", DE_A1, 0, 0, "Table1[@Col]*2");
+    }
+
+    #[test]
+    fn r1c1_columns_past_z_print_sheet_core_letters__feat__sheet_parser_dialect() {
+        // The A1 side of an R1C1 coordinate is sheet-core's column label, so
+        // the two-letter, three-letter and last columns read back exactly.
+        both("$AA$1", EN_R1C1, 0, 0, "R1C27");
+        both("$ZZ$2", EN_R1C1, 0, 0, "R2C702");
+        both("$AAA$3", EN_R1C1, 0, 0, "R3C703");
+        both("$XFD$1", EN_R1C1, 0, 0, "R1C16384");
     }
 
     #[test]

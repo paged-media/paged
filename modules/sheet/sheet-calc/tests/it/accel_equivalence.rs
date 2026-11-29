@@ -94,8 +94,8 @@ fn key(r: &mut Rng) -> String {
     }
 }
 
-fn col(c: u32) -> char {
-    (b'A' + c as u8) as char
+fn col(c: u32) -> String {
+    sheet_core::col_to_a1(c).to_string()
 }
 
 /// One random formula over the key/value columns A (keys) and B (values)
