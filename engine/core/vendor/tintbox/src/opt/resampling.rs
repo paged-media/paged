@@ -27,7 +27,9 @@ use crate::compat::floor::{FloorStrategy, Lcms2Floor};
 use crate::curve::{build_tabulated_16, reverse_tone_curve_ex, ToneCurve};
 use crate::fixed::{from_8_to_16, to_fixed_domain};
 use crate::format::decode::{PixelFormat, PT_CMYK, PT_GRAY, PT_RGB};
-use crate::interp::{interp_factory, Interp16, InterpFn, InterpParams, MAX_STAGE_CHANNELS};
+use crate::interp::{
+    interp_factory, tetra_path_16, Interp16, InterpFn, InterpParams, TetraPath, MAX_STAGE_CHANNELS,
+};
 use crate::pipeline::{Pipeline, Stage};
 
 /// lcms2 `PRELINEARIZATION_POINTS` (cmsopt.c:418).
@@ -135,7 +137,19 @@ pub struct Prelin16Eval {
 
 impl Prelin16Eval {
     /// lcms2 `PrelinEval16`.
+    #[inline]
     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
+        if self.curve_in.is_none() && self.curve_out.is_none() {
+            // Both curve sets are `Eval16nop1D`: the CLUT reads the input and
+            // writes the output, without the two scratch copies.
+            self.clut_interp.eval(
+                &input[..self.n_inputs],
+                &mut output[..self.n_outputs],
+                &self.clut_table,
+                &self.clut_params,
+            );
+            return;
+        }
         let mut abc = [0u16; MAX_STAGE_CHANNELS];
         for i in 0..self.n_inputs {
             abc[i] = match &self.curve_in {
@@ -230,6 +244,12 @@ impl Prelin8Eval {
 
     /// lcms2 `PrelinEval8` (cmsopt.c:929-1016). `input` carries 3 u16 channels
     /// from an 8-bit format (`>> 8` recovers the byte).
+    ///
+    /// The six cases are lcms2's, tested in its order; each one's `c1`/`c2`/`c3`
+    /// differences are the steps of a path through the cell, so the case is
+    /// chosen once per pixel and the channels run the shared path kernel
+    /// (`interp::tetra_path_16`, which says why the sum is the same value).
+    #[inline]
     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
         let r = (input[0] >> 8) as usize;
         let g = (input[1] >> 8) as usize;
@@ -243,59 +263,60 @@ impl Prelin8Eval {
         let ry = self.ry[g] as i32;
         let rz = self.rz[b] as i32;
 
-        let x1 = x0 + if rx == 0 { 0 } else { self.opta[2] as i32 };
-        let y1 = y0 + if ry == 0 { 0 } else { self.opta[1] as i32 };
-        let z1 = z0 + if rz == 0 { 0 } else { self.opta[0] as i32 };
+        // X1 - X0, Y1 - Y0, Z1 - Z0.
+        let dx = if rx == 0 { 0 } else { self.opta[2] as usize };
+        let dy = if ry == 0 { 0 } else { self.opta[1] as usize };
+        let dz = if rz == 0 { 0 } else { self.opta[0] as usize };
+        let far = dx + dy + dz;
 
-        let total_out = self.n_outputs;
-        let t = &self.table;
-        // DENS(i,j,k) = LutTable[i + j + k + OutChan]
-        let dens = |i: i32, j: i32, k: i32, out_chan: i32| -> i32 {
-            t[(i + j + k + out_chan) as usize] as i32
+        // DENS(i,j,k) = LutTable[i + j + k + OutChan]; the path's nodes are
+        // offsets from DENS(X0, Y0, Z0).
+        let path = if rx >= ry && ry >= rz {
+            // c1 = X1Y0Z0 - c0, c2 = X1Y1Z0 - X1Y0Z0, c3 = X1Y1Z1 - X1Y1Z0.
+            TetraPath {
+                node: [dx, dx + dy, far],
+                rest: [rx, ry, rz],
+            }
+        } else if rx >= rz && rz >= ry {
+            // c1 = X1Y0Z0 - c0, c3 = X1Y0Z1 - X1Y0Z0, c2 = X1Y1Z1 - X1Y0Z1.
+            TetraPath {
+                node: [dx, dx + dz, far],
+                rest: [rx, rz, ry],
+            }
+        } else if rz >= rx && rx >= ry {
+            // c3 = X0Y0Z1 - c0, c1 = X1Y0Z1 - X0Y0Z1, c2 = X1Y1Z1 - X1Y0Z1.
+            TetraPath {
+                node: [dz, dz + dx, far],
+                rest: [rz, rx, ry],
+            }
+        } else if ry >= rx && rx >= rz {
+            // c2 = X0Y1Z0 - c0, c1 = X1Y1Z0 - X0Y1Z0, c3 = X1Y1Z1 - X1Y1Z0.
+            TetraPath {
+                node: [dy, dy + dx, far],
+                rest: [ry, rx, rz],
+            }
+        } else if ry >= rz && rz >= rx {
+            // c2 = X0Y1Z0 - c0, c3 = X0Y1Z1 - X0Y1Z0, c1 = X1Y1Z1 - X0Y1Z1.
+            TetraPath {
+                node: [dy, dy + dz, far],
+                rest: [ry, rz, rx],
+            }
+        } else if rz >= ry && ry >= rx {
+            // c3 = X0Y0Z1 - c0, c2 = X0Y1Z1 - X0Y0Z1, c1 = X1Y1Z1 - X0Y1Z1.
+            TetraPath {
+                node: [dz, dz + dy, far],
+                rest: [rz, ry, rx],
+            }
+        } else {
+            // c1 = c2 = c3 = 0: every output is c0.
+            TetraPath {
+                node: [0, 0, 0],
+                rest: [0, 0, 0],
+            }
         };
 
-        for out_chan in 0..total_out as i32 {
-            let c0 = dens(x0, y0, z0, out_chan);
-            let (c1, c2, c3);
-
-            if rx >= ry && ry >= rz {
-                c1 = dens(x1, y0, z0, out_chan) - c0;
-                c2 = dens(x1, y1, z0, out_chan) - dens(x1, y0, z0, out_chan);
-                c3 = dens(x1, y1, z1, out_chan) - dens(x1, y1, z0, out_chan);
-            } else if rx >= rz && rz >= ry {
-                c1 = dens(x1, y0, z0, out_chan) - c0;
-                c2 = dens(x1, y1, z1, out_chan) - dens(x1, y0, z1, out_chan);
-                c3 = dens(x1, y0, z1, out_chan) - dens(x1, y0, z0, out_chan);
-            } else if rz >= rx && rx >= ry {
-                c1 = dens(x1, y0, z1, out_chan) - dens(x0, y0, z1, out_chan);
-                c2 = dens(x1, y1, z1, out_chan) - dens(x1, y0, z1, out_chan);
-                c3 = dens(x0, y0, z1, out_chan) - c0;
-            } else if ry >= rx && rx >= rz {
-                c1 = dens(x1, y1, z0, out_chan) - dens(x0, y1, z0, out_chan);
-                c2 = dens(x0, y1, z0, out_chan) - c0;
-                c3 = dens(x1, y1, z1, out_chan) - dens(x1, y1, z0, out_chan);
-            } else if ry >= rz && rz >= rx {
-                c1 = dens(x1, y1, z1, out_chan) - dens(x0, y1, z1, out_chan);
-                c2 = dens(x0, y1, z0, out_chan) - c0;
-                c3 = dens(x0, y1, z1, out_chan) - dens(x0, y1, z0, out_chan);
-            } else if rz >= ry && ry >= rx {
-                c1 = dens(x1, y1, z1, out_chan) - dens(x0, y1, z1, out_chan);
-                c2 = dens(x0, y1, z1, out_chan) - dens(x0, y0, z1, out_chan);
-                c3 = dens(x0, y0, z1, out_chan) - c0;
-            } else {
-                c1 = 0;
-                c2 = 0;
-                c3 = 0;
-            }
-
-            let rest = c1
-                .wrapping_mul(rx)
-                .wrapping_add(c2.wrapping_mul(ry))
-                .wrapping_add(c3.wrapping_mul(rz))
-                .wrapping_add(0x8001);
-            output[out_chan as usize] =
-                (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
-        }
+        let base = (x0 + y0 + z0) as usize;
+        tetra_path_16(&self.table[base..], path, &mut output[..self.n_outputs]);
     }
 }
 
@@ -311,6 +332,7 @@ pub enum BakedEval {
 }
 
 impl BakedEval {
+    #[inline]
     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
         match self {
             BakedEval::Prelin16(p) => p.eval(input, output),

@@ -39,6 +39,7 @@
 
 use crate::color::CIEXYZ;
 use crate::context::Context;
+use crate::fixed::{from_16_to_8, from_8_to_16};
 use crate::format::{
     self, formatter_is_float, get_input_formatter, get_input_formatter_float, get_output_formatter,
     get_output_formatter_float, AlphaCopyPlan, PackFloatFn, PackFn, UnpackFloatFn, UnpackFn,
@@ -961,6 +962,16 @@ impl Transform {
         // curve through the builtin path, so output is byte-for-byte unchanged.
         let ctx = Context::new();
 
+        if self.gamut_check.is_none() && !fmts.is_float && fmts.alpha_copy.is_none() {
+            if let (Some(n_in), Some(n_out)) = (
+                plain_8bit_channels(fmts.in_fmt),
+                plain_8bit_channels(fmts.out_fmt),
+            ) {
+                self.do_transform_plain_8(&ctx, input, output, n_pixels, n_in, n_out);
+                return;
+            }
+        }
+
         // Reusable per-pixel eval output + gamut-marker buffers, allocated ONCE here
         // and overwritten per pixel — the `_into` evals write straight into these,
         // so the per-pixel `eval_*` no longer heap-allocates a `Vec`.
@@ -1026,39 +1037,7 @@ impl Transform {
                         self.lut.eval_16_in_into(&ctx, &win[..in_ch], &mut wout);
                     }
                 } else {
-                    match &self.opt_eval {
-                        // lcms2 `MatShaperEval16`: the 1.14-fixed RGB matrix-shaper
-                        // evaluator (Lcms2Compat). Replaces the float pipeline eval.
-                        OptimizedEval::MatShaper(data) => {
-                            let res = data.eval(&[win[0], win[1], win[2]]);
-                            wout[..3].copy_from_slice(&res);
-                        }
-                        // lcms2 `FastEvaluateCurves8/16` / `FastIdentity16`
-                        // (OptimizeByJoiningCurves).
-                        OptimizedEval::Curves(c) => {
-                            c.eval(&win[..in_ch], &mut wout[..out_ch]);
-                        }
-                        // lcms2 `PrelinEval16` / `PrelinEval8` (the baked CLUT from
-                        // OptimizeByComputingLinearization / OptimizeByResampling).
-                        OptimizedEval::Baked(b) => {
-                            b.eval(&win[..in_ch], &mut wout[..out_ch]);
-                        }
-                        // The LOSSLESS matrix-shaper fast path (AccurateFast):
-                        // byte-for-byte identical to the Pipeline arm, but the
-                        // per-pixel input-curve eval is a table lookup.
-                        OptimizedEval::LosslessMatShaper(data) => {
-                            let res = data.eval(&[win[0], win[1], win[2]]);
-                            wout[..3].copy_from_slice(&res);
-                        }
-                        // The accurate in-place pipeline eval. The Batched general
-                        // fast path is handled by the early-return chunked loop in
-                        // `do_transform`, so reaching it here (only possible with a
-                        // gamut-check pipeline, which batched declines) falls back
-                        // to the bit-identical in-place eval.
-                        OptimizedEval::Pipeline | OptimizedEval::Batched(_) => {
-                            self.lut.eval_16_in_into(&ctx, &win[..in_ch], &mut wout);
-                        }
-                    }
+                    self.eval_16_optimized(&ctx, &win, &mut wout, in_ch, out_ch);
                 }
                 {
                     let out = &mut output[i * out_stride..i * out_stride + out_stride];
@@ -1074,6 +1053,134 @@ impl Transform {
             }
         }
     }
+
+    /// One pixel through the installed optimizer: the 16-bit `do_transform` loop
+    /// without a gamut check.
+    #[inline(always)]
+    fn eval_16_optimized(
+        &self,
+        ctx: &Context,
+        win: &[u16; MAX_CHANNELS],
+        wout: &mut [u16; MAX_CHANNELS],
+        in_ch: usize,
+        out_ch: usize,
+    ) {
+        match &self.opt_eval {
+            // lcms2 `MatShaperEval16`: the 1.14-fixed RGB matrix-shaper
+            // evaluator (Lcms2Compat). Replaces the float pipeline eval.
+            OptimizedEval::MatShaper(data) => {
+                let res = data.eval(&[win[0], win[1], win[2]]);
+                wout[..3].copy_from_slice(&res);
+            }
+            // lcms2 `FastEvaluateCurves8/16` / `FastIdentity16`
+            // (OptimizeByJoiningCurves).
+            OptimizedEval::Curves(c) => {
+                c.eval(&win[..in_ch], &mut wout[..out_ch]);
+            }
+            // lcms2 `PrelinEval16` / `PrelinEval8` (the baked CLUT from
+            // OptimizeByComputingLinearization / OptimizeByResampling).
+            OptimizedEval::Baked(b) => {
+                b.eval(&win[..in_ch], &mut wout[..out_ch]);
+            }
+            // The LOSSLESS matrix-shaper fast path (AccurateFast):
+            // byte-for-byte identical to the Pipeline arm, but the
+            // per-pixel input-curve eval is a table lookup.
+            OptimizedEval::LosslessMatShaper(data) => {
+                let res = data.eval(&[win[0], win[1], win[2]]);
+                wout[..3].copy_from_slice(&res);
+            }
+            // The accurate in-place pipeline eval. The Batched general
+            // fast path is handled by the early-return chunked loop in
+            // `do_transform`, so reaching it here (only possible with a
+            // gamut-check pipeline, which batched declines) falls back
+            // to the bit-identical in-place eval.
+            OptimizedEval::Pipeline | OptimizedEval::Batched(_) => {
+                self.lut.eval_16_in_into(ctx, &win[..in_ch], wout);
+            }
+        }
+    }
+
+    /// The 16-bit `do_transform` loop for the plain 8-bit formats (see
+    /// [`plain_8bit_channels`]), with the formatters inlined and lcms2's
+    /// one-pixel cache (`CachedXFORM`, cmsxform.c:476-523).
+    ///
+    /// The unpack and pack are the ones `get_input_formatter` and
+    /// `get_output_formatter` select for these formats (lcms2's `Unroll1Byte`,
+    /// `Unroll3Bytes`, `Unroll4Bytes`, `Pack3Bytes`, `Pack4Bytes` and the one-channel
+    /// `PackChunkyBytes`): `FROM_8_TO_16` into the same `wIn` slots (a gray
+    /// sample fills the first three, as `Unroll1Byte` does), `FROM_16_TO_8` out of
+    /// a zeroed `wOut`. A pixel equal to the one before it takes that pixel's
+    /// output, as `CachedXFORM` does; the evaluation is a function of the input
+    /// bytes, so the output is the same with the cache or without it.
+    fn do_transform_plain_8(
+        &self,
+        ctx: &Context,
+        input: &[u8],
+        output: &mut [u8],
+        n_pixels: usize,
+        n_in: usize,
+        n_out: usize,
+    ) {
+        let (i, o, n) = (input, output, n_pixels);
+        match (n_in, n_out) {
+            (1, 1) => self.plain_8::<1, 1>(ctx, i, o, n),
+            (1, 3) => self.plain_8::<1, 3>(ctx, i, o, n),
+            (1, 4) => self.plain_8::<1, 4>(ctx, i, o, n),
+            (3, 1) => self.plain_8::<3, 1>(ctx, i, o, n),
+            (3, 3) => self.plain_8::<3, 3>(ctx, i, o, n),
+            (3, 4) => self.plain_8::<3, 4>(ctx, i, o, n),
+            (4, 1) => self.plain_8::<4, 1>(ctx, i, o, n),
+            (4, 3) => self.plain_8::<4, 3>(ctx, i, o, n),
+            (4, 4) => self.plain_8::<4, 4>(ctx, i, o, n),
+            _ => unreachable!("plain_8bit_channels admits 1, 3 or 4 channels"),
+        }
+    }
+
+    /// [`Self::do_transform_plain_8`] for `NI` input and `NO` output channels.
+    fn plain_8<const NI: usize, const NO: usize>(
+        &self,
+        ctx: &Context,
+        input: &[u8],
+        output: &mut [u8],
+        n_pixels: usize,
+    ) {
+        let in_ch = self.lut.input_channels;
+        let out_ch = self.lut.output_channels;
+        let mut win = [0u16; MAX_CHANNELS];
+        let (src, _) = input.as_chunks::<NI>();
+        let (dst, _) = output.as_chunks_mut::<NO>();
+        // The previous pixel and its output.
+        let mut cached: Option<([u8; NI], [u8; NO])> = None;
+        for (src, dst) in src.iter().zip(dst).take(n_pixels) {
+            if let Some((prev, out)) = &cached {
+                if prev == src {
+                    *dst = *out;
+                    continue;
+                }
+            }
+            if NI == 1 {
+                win[..3].fill(from_8_to_16(src[0]));
+            } else {
+                for c in 0..NI {
+                    win[c] = from_8_to_16(src[c]);
+                }
+            }
+            let mut wout = [0u16; MAX_CHANNELS];
+            self.eval_16_optimized(ctx, &win, &mut wout, in_ch, out_ch);
+            *dst = core::array::from_fn(|c| from_16_to_8(wout[c]));
+            cached = Some((*src, *dst));
+        }
+    }
+}
+
+/// The colour channels of `fmt` when it is a plain 8-bit chunky format of one,
+/// three or four channels: `CHANNELS_SH(n) | BYTES_SH(1)` in any colour space,
+/// without extra channels, swaps, flavour, endian, planar, premultiplied or
+/// float bits (`TYPE_GRAY_8`, `TYPE_RGB_8`, `TYPE_CMYK_8`, …).
+fn plain_8bit_channels(fmt: u32) -> Option<usize> {
+    const COLORSPACE_BITS: u32 = 31 << 16;
+    let n = format::PixelFormat(fmt).channels();
+    (matches!(n, 1 | 3 | 4) && fmt & !COLORSPACE_BITS == (n << 3) | 1).then_some(n as usize)
 }
 
 // ============================================================================
