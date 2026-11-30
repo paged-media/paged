@@ -78,7 +78,9 @@ pub struct LinearRgb(pub [f32; 3]);
 /// Wraps a CMYK → linear-RGB ICC transform. Build once per render and
 /// reuse — transforms are expensive to create.
 pub struct IccTransform {
-    transform: tintbox::transform::Transform,
+    // Boxed: the transform carries its device link and formatters inline
+    // (several hundred bytes), and callers hold the handle in enums.
+    transform: Box<tintbox::transform::Transform>,
 }
 
 impl IccTransform {
@@ -130,7 +132,9 @@ impl IccTransform {
         let transform =
             cms::tint::transform(&src, TYPE_CMYK_8, &dst, TYPE_RGB_8, intent, bpc, optimized)
                 .map_err(|e| IccError::Transform(e.to_string()))?;
-        Ok(IccTransform { transform })
+        Ok(IccTransform {
+            transform: Box::new(transform),
+        })
     }
 
     /// Convert a single CMYK percentage triple to linear RGB.
