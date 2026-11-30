@@ -1,7 +1,7 @@
 // GENERATED — do not edit. Vendored verbatim from the published
 // @paged-media/canvas-wasm .d.ts (tsify output from paged-media/core,
 // AGPL-3.0-only OR PMEL). Sync: node scripts/sync-wire.mjs · Check: --check.
-// Synced from @paged-media/canvas-wasm@0.84.0-dev
+// Synced from @paged-media/canvas-wasm@unknown
 /// <reference lib="esnext.disposable" />
 /* tslint:disable */
 /* eslint-disable */
@@ -7015,7 +7015,7 @@ export class CanvasWorker {
      * JS Numbers can't represent the full u64 range cleanly.
      * `modifier_bits`: bit 0 = shift, bit 1 = alt, bit 2 =
      * disable_snap (Ctrl, plan-2 §8.4). Matches the SAB layout
-     * in `packages/shell/src/gestures/gesture-sab.ts`.
+     * in the editor's `packages/client/src/sab/gesture.ts`.
      *
      * v79 (engine ADR 125, amendment 2) — `camera_scale` is the
      * camera scale (px/pt) the worker's camera buffer holds now, so
