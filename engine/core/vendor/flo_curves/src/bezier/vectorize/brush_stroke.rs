@@ -29,6 +29,7 @@ pub trait DaubBrush {
 ///
 /// Creates a range contour from a set of brush daubs
 ///
+#[allow(dead_code)]
 fn contour_from_daubs<'a, TBrush>(daubs: impl 'a + Iterator<Item=(TBrush::DaubDistanceField, ContourPosition)>, _offset: Coord2) -> ColumnRangeContour 
 where 
     TBrush:                     'a + DaubBrush,

@@ -135,7 +135,7 @@ members = [
 ]
 # A vendored copy that is not a member: `cargo fmt --all` and clippy leave it
 # alone (vendor/README.md).
-exclude = ["vendor/vello_shaders"]
+exclude = ["vendor/vello_shaders", "vendor/flo_curves"]
 
 [workspace.package]
 version = "0.0.0"

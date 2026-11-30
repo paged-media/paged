@@ -107,7 +107,10 @@ Logicalshift/flo_curves#33.
 it: its `include` list, the bench targets dropped. Against the published 0.8.1
 the patch therefore holds upstream's changes after that release as well as the
 two fixes (six files under `src/bezier/` and `THANKS.md`); the manifest is
-the release's. Cargo's `.cargo_vcs_info.json` and `Cargo.lock` are left out.
+the release's. Cargo's `.cargo_vcs_info.json` and `Cargo.lock` are left out. Three files
+also drop their `use std::f64;`, through which `f64::EPSILON` and its siblings named the
+deprecated module constants (the same values), and one unused function is allowed: a path
+dependency's warnings are not capped as a git one's were, and CI builds with `-D warnings`.
 
 **Refresh** (a new upstream release that still needs the fixes): unpack the
 release, re-apply what of `flo_curves.patch` it lacks, regenerate the patch

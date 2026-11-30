@@ -3,7 +3,6 @@ use super::super::super::geo::*;
 use super::super::super::line::*;
 use super::super::super::consts::*;
 
-use std::f64;
 
 ///
 /// A 'fat line' is a line with a width. It's used in bezier intersection algorithms,

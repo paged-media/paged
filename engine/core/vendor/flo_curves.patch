@@ -10,6 +10,28 @@ diff -ruN a/THANKS.md b/THANKS.md
 -    
 \ No newline at end of file
 +
+diff -ruN a/src/bezier/characteristics.rs b/src/bezier/characteristics.rs
+--- a/src/bezier/characteristics.rs
++++ b/src/bezier/characteristics.rs
+@@ -4,7 +4,6 @@
+ use super::super::line::*;
+ use super::super::consts::*;
+ 
+-use std::f64;
+ 
+ const SMALL_DIVISOR: f64 = 0.0000001;
+ 
+diff -ruN a/src/bezier/intersection/fat_line.rs b/src/bezier/intersection/fat_line.rs
+--- a/src/bezier/intersection/fat_line.rs
++++ b/src/bezier/intersection/fat_line.rs
+@@ -3,7 +3,6 @@
+ use super::super::super::line::*;
+ use super::super::super::consts::*;
+ 
+-use std::f64;
+ 
+ ///
+ /// A 'fat line' is a line with a width. It's used in bezier intersection algorithms,
 diff -ruN a/src/bezier/offset_scaling.rs b/src/bezier/offset_scaling.rs
 --- a/src/bezier/offset_scaling.rs
 +++ b/src/bezier/offset_scaling.rs
@@ -31,6 +53,26 @@ diff -ruN a/src/bezier/offset_scaling.rs b/src/bezier/offset_scaling.rs
  
                  extremities
                      .into_iter()
+diff -ruN a/src/bezier/path/algorithms/fill_convex.rs b/src/bezier/path/algorithms/fill_convex.rs
+--- a/src/bezier/path/algorithms/fill_convex.rs
++++ b/src/bezier/path/algorithms/fill_convex.rs
+@@ -3,7 +3,6 @@
+ use super::super::super::*;
+ use super::super::super::super::geo::*;
+ 
+-use std::f64;
+ use std::ops::{Range};
+ 
+ ///
+@@ -49,7 +48,7 @@
+     RayList:    IntoIterator<Item=RayCollision<Coord, Item>>,
+     RayFn:      Fn(Coord, Coord) -> RayList,
+ {
+-    trace_outline_convex_partial(center, options, (0.0)..(2.0*f64::consts::PI), cast_ray)
++    trace_outline_convex_partial(center, options, (0.0)..(2.0*std::f64::consts::PI), cast_ray)
+ }
+ 
+ ///
 diff -ruN a/src/bezier/path/graph_path/mod.rs b/src/bezier/path/graph_path/mod.rs
 --- a/src/bezier/path/graph_path/mod.rs
 +++ b/src/bezier/path/graph_path/mod.rs
@@ -194,7 +236,7 @@ diff -ruN a/src/bezier/vectorize/brush_stroke.rs b/src/bezier/vectorize/brush_st
  use crate::bezier::*;
  use crate::bezier::path::*;
  use crate::geo::*;
-@@ -25,7 +26,6 @@
+@@ -25,10 +26,10 @@
      fn create_daub(&self, centered_at: impl Coordinate + Coordinate2D, radius: f64) -> Option<(Self::DaubDistanceField, ContourPosition)>;
  }
  
@@ -202,7 +244,11 @@ diff -ruN a/src/bezier/vectorize/brush_stroke.rs b/src/bezier/vectorize/brush_st
  ///
  /// Creates a range contour from a set of brush daubs
  ///
-@@ -45,7 +45,6 @@
++#[allow(dead_code)]
+ fn contour_from_daubs<'a, TBrush>(daubs: impl 'a + Iterator<Item=(TBrush::DaubDistanceField, ContourPosition)>, _offset: Coord2) -> ColumnRangeContour 
+ where 
+     TBrush:                     'a + DaubBrush,
+@@ -45,7 +46,6 @@
  
      contour
  }
