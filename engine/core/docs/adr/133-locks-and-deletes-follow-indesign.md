@@ -91,3 +91,33 @@ it through the same capture, so its undo puts it back.
   a unit. InDesign cannot produce that state, because it does not lock a group member on its own.
 - A layer lock is still enforced only by the hit-tester. Bringing it under the same rule is separate
   work.
+
+## Amendment (2026-11-29): deleting a layer deletes its items
+
+`RemoveLayer` used to remove the layer record and keep its items, clearing their `ItemLayer`.
+InDesign deletes a layer's objects with it, and IDML gives every page item a layer, so the
+engine now does the same (`crates/paged-mutate/src/apply/layer_ops.rs`). One implementation
+serves the editor, `paged.*` scripts, the CLI and plugins.
+
+- **What is on the layer.** A page item whose own `ItemLayer` names it, on the spreads and on
+  the masters. A group carries no layer in this model, so a group goes with the last of its
+  members on the layer (the rule above) and a group whose members are split keeps the others.
+- **How the items go.** Through the operations that delete an item, in one batch, so every rule
+  of this record applies: a threaded frame closes its thread, pasted-in content goes with its
+  container whatever layer it names, and pasted-in content on the layer whose container stays
+  is released first. A masked item takes its mask artwork; the artwork of a mask whose target
+  stays is part of that target, and only its layer reference is cleared. A text frame's story
+  stays, as after a plain delete.
+- **Locks.** A locked item on the layer is unlocked and deleted: the lock guards an item
+  against a gesture on it, and deleting the layer is a gesture on the layer. Undo puts it back
+  locked.
+- **Items without a `Self` id**, which no operation can name, are taken by their place and
+  captured whole in the inverse's restore payload.
+- **Child layers** still move up to the removed layer's parent, with their items.
+- **Undo** is the one inverse batch: the layer with its name, flags, position and parent, its
+  child layers, and every item with its id, stacking slot, properties and links. Redo runs the
+  removal again. The canvas undo sweep covers it with no known finding.
+- **Permissions.** A template session removing a layer also needs `item.delete` on each item on
+  it (`apply::permit::check`).
+- **The editor** asks before deleting a layer that holds objects (an inline question in the
+  Layers panel) and deletes an empty one at once.

@@ -32,6 +32,7 @@ mod pattern_swatch;
 mod place_image;
 mod placeholder_fields;
 mod planar_ops;
+mod remove_layer_items;
 mod remove_node_capture;
 mod remove_node_groups;
 mod remove_node_nested;

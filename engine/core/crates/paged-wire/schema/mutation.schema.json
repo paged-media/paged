@@ -3107,7 +3107,7 @@
           ]
         },
         {
-          "description": "Track M — remove a layer. Inverse restores the layer's\nprevious flags and name in a single Cmd-Z step.",
+          "description": "Track M — remove a layer and every page item on it, as InDesign\ndoes. One undo step restores the layer and its items.",
           "type": "object",
           "properties": {
             "op": {

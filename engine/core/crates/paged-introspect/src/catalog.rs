@@ -484,7 +484,7 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.activateConditionSet", "(setId)", "bool", "write", "Activate one <ConditionSet> (\"show only this set\")."),
         // --- layers ---
         f!("paged.layerInsert", "(position, name)", "bool", "author", "Append a layer at the zero-based stacking index."),
-        f!("paged.layerRemove", "(layerId)", "bool", "author", "Remove a layer."),
+        f!("paged.layerRemove", "(layerId)", "bool", "author", "Remove a layer and every page item on it, as InDesign does; one undo restores both."),
         f!("paged.layerMove", "(layerId, newIndex)", "bool", "write", "Reorder a layer to a new zero-based index."),
         // --- guides ---
         f!("paged.insertGuide", "(spreadId, orientation, position, pageIndex?)", "bool", "author", "Insert a ruler guide (orientation = vertical|horizontal)."),

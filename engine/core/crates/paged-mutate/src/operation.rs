@@ -352,8 +352,8 @@ pub enum Operation {
     ///
     /// `restore` is the apply layer's own: the inverse of a `RemoveLayer`
     /// carries there (JSON) what no other op can put back — the layer's
-    /// parent, the child layers that were re-parented, and the items
-    /// without a `Self` id that sat on it. Callers leave it `None`.
+    /// parent, the re-parented child layers, and the deleted items that
+    /// have no `Self` id, captured whole. Callers leave it `None`.
     InsertLayer {
         position: usize,
         name: String,
@@ -362,13 +362,13 @@ pub enum Operation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         restore: Option<String>,
     },
-    /// Track M — remove a layer. Its items stay, with their `ItemLayer`
-    /// cleared (no item is left naming a layer the document does not
-    /// hold), and its child layers move up to its own parent (none is
-    /// left under a layer that is gone). The apply layer captures the
-    /// removed layer's full state for the inverse, so undo restores its
-    /// name, flags, position and parent bytewise, puts each item back on
-    /// the layer and each child layer back under it.
+    /// Track M — remove a layer and every page item on it, on spreads and
+    /// masters, as InDesign does (IDML gives every item a layer). Items go
+    /// the way `RemoveNode` takes them, locked ones too; a frame's story
+    /// stays. Child layers move up to its parent, with their items. The
+    /// inverse is one batch: undo restores the layer's name, flags,
+    /// position and parent, its child layers, and every item with its id,
+    /// stacking slot and links.
     RemoveLayer {
         layer_id: String,
     },

@@ -552,7 +552,26 @@ pub fn check(
     op: &Operation,
     session: &SessionPolicy,
 ) -> Result<(), OperationError> {
-    check_requirements(doc, &required(op), session)
+    let mut requirements = required(op);
+    deleted_with_layers(doc, op, &mut requirements);
+    check_requirements(doc, &requirements, session)
+}
+
+/// A layer goes with the items on it, so removing one also asks
+/// `item.delete` of each of them: a policy that keeps an item from being
+/// deleted keeps its layer too.
+fn deleted_with_layers(doc: &Document, op: &Operation, out: &mut Vec<Requirement>) {
+    match op {
+        Operation::RemoveLayer { layer_id } => out.extend(
+            super::layer_ops::named_items_on_layer(doc, layer_id)
+                .into_iter()
+                .map(|id| req(Permission::ItemDelete, Target::Item(id))),
+        ),
+        Operation::Batch { ops } => ops
+            .iter()
+            .for_each(|child| deleted_with_layers(doc, child, out)),
+        _ => {}
+    }
 }
 
 /// Refuses when `session` lacks any of `requirements` on `doc`: the check

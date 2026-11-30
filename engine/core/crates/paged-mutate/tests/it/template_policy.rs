@@ -502,3 +502,67 @@ fn a_page_policy_opens_that_page_and_its_copies_and_no_other() {
         "document.pages",
     );
 }
+
+/// A layer goes with the items on it, so a filler who may set up pages
+/// still may not remove a layer holding an item it may not delete; once
+/// the item's policy grants the delete, the layer goes with it.
+#[test]
+fn removing_a_layer_asks_the_delete_of_each_item_on_it() {
+    let (mut doc, _photo, logo) = template();
+    apply(
+        &mut doc,
+        &Operation::SetDocumentMetadata {
+            key: TEMPLATE_KEY.to_string(),
+            value: Some(
+                DocumentPolicy {
+                    defaults: vec![Permission::DocumentPages],
+                    ..Default::default()
+                }
+                .to_label(),
+            ),
+            caller: None,
+        },
+    )
+    .expect("document policy");
+    for id in ["Layer/logos", "Layer/empty"] {
+        apply(
+            &mut doc,
+            &Operation::InsertLayer {
+                position: 0,
+                name: id.to_string(),
+                self_id: Some(id.to_string()),
+                restore: None,
+            },
+        )
+        .expect("insert layer");
+    }
+    apply(
+        &mut doc,
+        &Operation::SetProperty {
+            node: logo.clone(),
+            path: PropertyPath::ItemLayer,
+            value: Value::Text("Layer/logos".to_string()),
+        },
+    )
+    .expect("logo onto its layer");
+    let filler = session(Role::Filler);
+    let remove = |id: &str| Operation::RemoveLayer {
+        layer_id: id.to_string(),
+    };
+    apply_checked(&mut doc, &remove("Layer/empty"), &filler).expect("an empty layer goes");
+    assert_refused(
+        apply_checked(&mut doc, &remove("Layer/logos"), &filler),
+        "item.delete",
+    );
+    let deletable = ItemPolicy {
+        allow: vec![Permission::ItemDelete],
+        ..Default::default()
+    };
+    apply(&mut doc, &label(&logo, deletable.to_label())).expect("logo policy");
+    apply_checked(&mut doc, &remove("Layer/logos"), &filler).expect("the layer and its logo go");
+    assert!(doc.spreads[0]
+        .spread
+        .rectangles
+        .iter()
+        .all(|r| r.self_id.as_deref() != Some("logo")));
+}

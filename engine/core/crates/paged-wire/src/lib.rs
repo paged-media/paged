@@ -1907,8 +1907,8 @@ pub enum Mutation {
         position: u32,
         name: String,
     },
-    /// Track M — remove a layer. Inverse restores the layer's
-    /// previous flags and name in a single Cmd-Z step.
+    /// Track M — remove a layer and every page item on it, as InDesign
+    /// does. One undo step restores the layer and its items.
     LayerRemove {
         layer_id: String,
     },

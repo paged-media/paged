@@ -273,50 +273,69 @@ fn remove_layer_reparents_its_children_and_undo_restores_them() {
     );
 }
 
-/// An item without a `Self` id loses its reference to a removed layer
-/// like any other (no op can name it; the inverse finds it by its
-/// place), on a spread and on a master.
+/// Removing a layer deletes its items, with an id and without (no op can
+/// name one without; it is taken by its place and captured whole), and
+/// keeps the items on no layer; undo puts every item back exactly.
 #[test]
-fn remove_layer_clears_and_restores_an_item_without_an_id() {
-    let mut doc = document_with_one_layer("ua");
-    let bounds = Bounds {
-        top: 0.0,
-        left: 0.0,
-        bottom: 10.0,
-        right: 10.0,
-    };
-    let mut named = crate::apply::new_rectangle("r1".to_string(), bounds, None);
-    named.item_layer = Some("ua".to_string());
-    let mut unnamed = crate::apply::new_rectangle("gone".to_string(), bounds, None);
-    unnamed.self_id = None;
-    unnamed.item_layer = Some("ua".to_string());
-    // One that is on no layer, before the unnamed one: indices count.
-    let mut free = crate::apply::new_rectangle("gone".to_string(), bounds, None);
-    free.self_id = None;
-    doc.spreads[0].spread.rectangles = vec![free, named, unnamed];
-    let before = serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap();
+fn remove_layer_deletes_its_items_and_undo_restores_them() {
+    {
+        let mut doc = document_with_one_layer("ua");
+        let bounds = Bounds {
+            top: 0.0,
+            left: 0.0,
+            bottom: 10.0,
+            right: 10.0,
+        };
+        let mut named = crate::apply::new_rectangle("r1".to_string(), bounds, None);
+        named.item_layer = Some("ua".to_string());
+        let mut unnamed = crate::apply::new_rectangle("gone".to_string(), bounds, None);
+        unnamed.self_id = None;
+        unnamed.item_layer = Some("ua".to_string());
+        // One that is on no layer, before the unnamed one: indices count.
+        let mut free = crate::apply::new_rectangle("gone".to_string(), bounds, None);
+        free.self_id = None;
+        doc.spreads[0].spread.rectangles = vec![free, named, unnamed];
+        doc.spreads[0].spread.frames_in_order = vec![
+            FrameRef::Rectangle(2),
+            FrameRef::Rectangle(0),
+            FrameRef::Rectangle(1),
+        ];
+        let before = serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap();
 
-    let applied = crate::apply(
-        &mut doc,
-        &Operation::RemoveLayer {
-            layer_id: "ua".to_string(),
-        },
-    )
-    .expect("remove");
-    assert!(
-        doc.spreads[0]
-            .spread
-            .rectangles
-            .iter()
-            .all(|r| r.item_layer.is_none()),
-        "no item names the removed layer, with an id or without"
-    );
-    crate::apply(&mut doc, &applied.inverse).expect("undo");
-    assert_eq!(
-        serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap(),
-        before,
-        "undo puts every item back on the layer"
-    );
+        let applied = crate::apply(
+            &mut doc,
+            &Operation::RemoveLayer {
+                layer_id: "ua".to_string(),
+            },
+        )
+        .expect("remove");
+        let spread = &doc.spreads[0].spread;
+        assert_eq!(
+            spread.rectangles.len(),
+            1,
+            "the two items on the layer go, with an id or without"
+        );
+        assert!(spread.rectangles[0].item_layer.is_none());
+        assert_eq!(spread.frames_in_order, vec![FrameRef::Rectangle(0)]);
+        let removed = serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap();
+        let undone = crate::apply(&mut doc, &applied.inverse).expect("undo");
+        assert_eq!(
+            serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap(),
+            before,
+            "undo puts every item back where it was"
+        );
+        crate::apply(&mut doc, &undone.inverse).expect("redo by the inverse");
+        assert_eq!(
+            serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap(),
+            removed
+        );
+        crate::apply(&mut doc, &applied.inverse).expect("undo again");
+        crate::apply(&mut doc, &applied.op).expect("redo by the op");
+        assert_eq!(
+            serde_json::to_string(&(&doc.spreads, &doc.designmap.layers)).unwrap(),
+            removed
+        );
+    }
     // A removal with nothing special to restore keeps the plain insert.
     let mut plain = document_with_one_layer("ua");
     let applied = crate::apply(

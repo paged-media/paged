@@ -65,7 +65,7 @@ is not written yet.
 | [130](130-plugin-faces-shadows-and-batch-handles.md) | Scene-scoped faces, a drop shadow on every shape, handles on every batch lane | Accepted 2026-10-06 |
 | [131](131-one-address-grammar-and-selectors.md) | One address grammar for every object, with selectors | Accepted 2026-10-06 |
 | [132](132-typed-property-schemas-and-virtual-paths.md) | Typed property schemas, virtual paths and one `Set { address, path, value }` | Accepted 2026-10-06 |
-| [133](133-locks-and-deletes-follow-indesign.md) | Locks, container deletes and emptied groups follow InDesign | Accepted 2026-10-12 |
+| [133](133-locks-and-deletes-follow-indesign.md) | Locks, container deletes and emptied groups follow InDesign | Accepted 2026-10-12; amended 2026-11-29 (deleting a layer deletes its items) |
 | [134](134-nested-styles-and-opentype-as-indesign-sets-them.md) | Nested styles and OpenType features as InDesign sets them | Accepted 2026-10-12 |
 | [135](135-transparency-targets-and-effect-attributes.md) | Transparency per target, group isolation and knockout, and the effect attributes InDesign writes | Accepted 2026-10-13 |
 | [136](136-tables-and-footnote-references-are-characters.md) | Tables and footnote references are characters of their line, and the footnote area sits as InDesign sets it | Accepted 2026-10-13 |
