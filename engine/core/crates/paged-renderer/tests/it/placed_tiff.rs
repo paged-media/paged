@@ -205,7 +205,6 @@ fn a_cmyk_tiff_converts_through_its_embedded_profile__feat__images_graphics_tiff
 /// The colour a CMYK pixel converts to through paged-color with `rendering`.
 fn expected(profile: &[u8], cmyk: [u8; 4], rendering: paged_color::cms::Rendering) -> [u8; 3] {
     let t = paged_color::cms::Transform::new(
-        paged_color::cms::Backend::preferred(),
         paged_color::cms::ProfileRef::Icc(profile),
         paged_color::cms::Layout::CMYK,
         paged_color::cms::ProfileRef::Srgb,

@@ -195,6 +195,8 @@ The document carries colour management state mirroring InDesign's _Color Setting
 
 ### CMM library choice — the WASM caveat, stated honestly
 
+_Status note (2026-11-30): decided again: one CMM on every target, tintbox (Little CMS 2.19 in Rust); see [ADR 003](../adr/003-lcms2-color.md), amendment of 2026-11-30._
+
 _Status note (2026-10-02): decided: lcms2 natively and qcms on wasm32; see [ADR 003](../adr/003-lcms2-color.md). The measurement is `crates/paged-color/tests/parity.rs`._
 
 - **`lcms2`** (the `rust-lcms2` bindings over Little CMS) is the mature, production-proven engine — stable for years, full ICC v2/v4 support, the de-facto reference CMM. The wrinkle: it is a C library via FFI, and compiling Little CMS for `wasm32-unknown-unknown` (the renderer target) is not free — you either build the C to WASM separately or accept an Emscripten-flavoured toolchain. Worth a spike before committing.

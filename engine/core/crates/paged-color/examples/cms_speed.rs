@@ -16,20 +16,24 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The speed of each `cms` backend: transform construction and conversion
-//! of a 4.2-megapixel image (8-bit; float on a quarter of it), printed as a
-//! table with each time against lcms2's.
+//! The speed of the engine's CMM (`paged_color::cms`, tintbox) against
+//! Little CMS, the C library it reimplements (natively; the dev-dependency
+//! the parity tests use): transform construction and conversion of a
+//! 4.2-megapixel image (8-bit; float on a quarter of it), printed as a table
+//! with each time against lcms2's. Both convert the whole buffer, each
+//! built as `cms::Transform` builds its conversions (lcms2's default
+//! optimizer chain for 8-bit pixels, its float pipeline for float ones).
 //!
 //! ```sh
-//! cargo run --release -p paged-color --features tintbox,moxcms --example cms_speed
-//! cargo run --release -p paged-color --features tintbox --example cms_speed -- \
+//! cargo run --release -p paged-color --example cms_speed
+//! cargo run --release -p paged-color --example cms_speed -- \
 //!     --profile some.icc --only tintbox --case "CMYK -> sRGB" --repeat 20
 //! ```
 //!
 //! The CMYK profile is `--profile`, else the one the tests find
 //! (`PAGED_CMYK_PROFILE`, then `corpus/profiles/`, `scripts/fetch-profiles.sh`).
 //! `--input` picks the pixels, none of which repeats its neighbour, so a
-//! backend's one-pixel cache never hits:
+//! CMM's one-pixel cache never hits:
 //!
 //! - `pattern` (the default): `i * 7919 mod 251` per sample, which repeats
 //!   every 251 pixels, so a branch predictor learns part of which
@@ -40,15 +44,14 @@
 //! - `noise`: uniform random samples.
 //!
 //! Each transform is built, and each conversion run, `--repeat` times
-//! (default 3), and the fastest is reported; `--only` (a backend) and
-//! `--case` (a substring of the conversion) narrow the table, which with a
-//! large `--repeat` makes a run to profile (without lcms2 the ratio column
-//! is empty). qcms has no black-point compensation, so its "relative + BPC"
-//! rows convert without it.
+//! (default 3), and the fastest is reported; `--only` (`tintbox` or
+//! `lcms2`) and `--case` (a substring of the conversion) narrow the table,
+//! which with a large `--repeat` makes a run to profile. On wasm32 (a
+//! `wasm32-wasip1` build under a WASI host, say) only tintbox runs.
 
 use std::time::{Duration, Instant};
 
-use paged_color::cms::{Backend, Intent, Layout, ProfileRef, Rendering, Transform};
+use paged_color::cms::{Intent, Layout, ProfileRef, Rendering, Transform};
 
 const WIDTH: usize = 2048;
 const HEIGHT: usize = 2048;
@@ -83,6 +86,72 @@ impl End {
             End::Gray => ProfileRef::Gray(2.2),
             End::Cmyk => ProfileRef::Icc(cmyk),
         }
+    }
+}
+
+/// The same conversions through Little CMS, the C library.
+#[cfg(not(target_arch = "wasm32"))]
+mod lcms {
+    use lcms2::{CIExyY, Flags, Intent as LIntent, PixelFormat, Profile, ToneCurve, Transform};
+    use paged_color::cms::Intent;
+
+    use super::End;
+
+    fn profile(end: End, cmyk: &[u8]) -> Profile {
+        match end {
+            End::Srgb => Profile::new_srgb(),
+            End::Gray => Profile::new_gray(
+                &CIExyY {
+                    x: 0.3457,
+                    y: 0.3585,
+                    Y: 1.0,
+                },
+                &ToneCurve::new(f64::from(2.2f32)),
+            )
+            .expect("gray"),
+            End::Cmyk => Profile::new_icc(cmyk).expect("lcms2 opens the profile"),
+        }
+    }
+
+    fn format(end: End, float: bool) -> PixelFormat {
+        match (end, float) {
+            (End::Srgb, false) => PixelFormat::RGB_8,
+            (End::Gray, false) => PixelFormat::GRAY_8,
+            (End::Cmyk, false) => PixelFormat::CMYK_8,
+            (End::Srgb, true) => PixelFormat::RGB_FLT,
+            (End::Gray, true) => PixelFormat::GRAY_FLT,
+            (End::Cmyk, true) => PixelFormat::CMYK_FLT,
+        }
+    }
+
+    pub fn build(
+        src: End,
+        dst: End,
+        cmyk: &[u8],
+        intent: Intent,
+        bpc: bool,
+        float: bool,
+    ) -> Transform<u8, u8> {
+        let i = match intent {
+            Intent::Perceptual => LIntent::Perceptual,
+            Intent::RelativeColorimetric => LIntent::RelativeColorimetric,
+            Intent::Saturation => LIntent::Saturation,
+            Intent::AbsoluteColorimetric => LIntent::AbsoluteColorimetric,
+        };
+        let flags = if bpc {
+            Flags::BLACKPOINT_COMPENSATION
+        } else {
+            Flags::default()
+        };
+        Transform::new_flags(
+            &profile(src, cmyk),
+            format(src, float),
+            &profile(dst, cmyk),
+            format(dst, float),
+            i,
+            flags,
+        )
+        .expect("lcms2 transform")
     }
 }
 
@@ -200,7 +269,9 @@ fn samples(input: Input, n: usize, channels: usize) -> Vec<u8> {
         (state >> 24) as u8
     };
     let mut out: Vec<u8> = match input {
-        Input::Pattern => (0..n * channels).map(|i| (i * 7919 % 251) as u8).collect(),
+        Input::Pattern => (0..n * channels)
+            .map(|i| (i as u64 * 7919 % 251) as u8)
+            .collect(),
         Input::Noise => (0..n * channels).map(|_| random()).collect(),
         Input::Photo => (0..n)
             .flat_map(|p| {
@@ -256,7 +327,7 @@ fn main() {
     println!();
     println!(
         "| {:<38} | {:<8} | {:>9} | {:>11} | {:>7} | {:>9} |",
-        "conversion", "backend", "build ms", "convert ms", "Mpx/s", "x lcms2"
+        "conversion", "CMM", "build ms", "convert ms", "Mpx/s", "x lcms2"
     );
     println!(
         "|{:-<40}|{:-<10}|{:->11}|{:->13}|{:->9}|{:->11}|",
@@ -275,19 +346,76 @@ fn main() {
         let n = case.pixels();
         let input = samples(args.input, n, case.src.layout().channels());
         let input_f: Vec<f32> = input.iter().map(|&v| f32::from(v) / 255.0).collect();
-        let mut lcms2_ms = None;
-        for backend in Backend::ALL {
-            let selected = args.only.as_ref().is_none_or(|o| backend.name() == o);
-            if !backend.is_available() || !selected {
-                continue;
+        let bpc = case.intent == Intent::RelativeColorimetric;
+        let channels = case.dst.layout().channels();
+        let selected = |name: &str| args.only.as_ref().is_none_or(|o| o == name);
+        let row = |cmm: &str, build: Duration, best: Duration, lcms2: Option<f64>| {
+            let ratio = lcms2.map_or("-".to_string(), |l| format!("{:.2}", ms(best) / l));
+            println!(
+                "| {name:<38} | {cmm:<8} | {:>9.1} | {:>11.1} | {:>7.1} | {:>9} |",
+                ms(build),
+                ms(best),
+                n as f64 / best.as_secs_f64() / 1e6,
+                ratio
+            );
+        };
+
+        #[allow(unused_mut)]
+        let mut lcms2_ms: Option<f64> = None;
+        #[cfg(not(target_arch = "wasm32"))]
+        if selected("lcms2") {
+            let mut build = Duration::MAX;
+            let mut built = None;
+            for _ in 0..args.repeat {
+                let t0 = Instant::now();
+                built = Some(lcms::build(
+                    case.src,
+                    case.dst,
+                    &cmyk,
+                    case.intent,
+                    bpc,
+                    case.float,
+                ));
+                build = build.min(t0.elapsed());
             }
-            let bpc = case.intent == Intent::RelativeColorimetric && backend.reaches_pcs();
+            let t = built.expect("built");
+            let mut best = Duration::MAX;
+            if case.float {
+                let scale = |e: End| {
+                    if matches!(e, End::Cmyk) {
+                        100.0f32
+                    } else {
+                        1.0
+                    }
+                };
+                let bytes: Vec<u8> = input_f
+                    .iter()
+                    .flat_map(|v| (v * scale(case.src)).to_ne_bytes())
+                    .collect();
+                let mut out = vec![0u8; n * channels * 4];
+                for _ in 0..args.repeat {
+                    let t1 = Instant::now();
+                    t.transform_pixels(&bytes, &mut out);
+                    best = best.min(t1.elapsed());
+                }
+            } else {
+                let mut out = vec![0u8; n * channels];
+                for _ in 0..args.repeat {
+                    let t1 = Instant::now();
+                    t.transform_pixels(&input, &mut out);
+                    best = best.min(t1.elapsed());
+                }
+            }
+            lcms2_ms = Some(ms(best));
+            row("lcms2", build, best, None);
+        }
+
+        if selected("tintbox") {
             let mut build = Duration::MAX;
             let mut built = None;
             for _ in 0..args.repeat {
                 let t0 = Instant::now();
                 let t = Transform::new(
-                    backend,
                     case.src.profile(&cmyk),
                     case.src.layout(),
                     case.dst.profile(&cmyk),
@@ -297,15 +425,7 @@ fn main() {
                 build = build.min(t0.elapsed());
                 built = Some(t);
             }
-            let Some(Ok(t)) = built else {
-                println!(
-                    "| {name:<38} | {:<8} | {:>59} |",
-                    backend.name(),
-                    "cannot convert this"
-                );
-                continue;
-            };
-            let channels = case.dst.layout().channels();
+            let t = built.expect("built").expect("transform");
             let mut best = Duration::MAX;
             if case.float {
                 let mut out = vec![0f32; n * channels];
@@ -322,18 +442,7 @@ fn main() {
                     best = best.min(t1.elapsed());
                 }
             }
-            if backend == Backend::Lcms2 {
-                lcms2_ms = Some(ms(best));
-            }
-            let ratio = lcms2_ms.map_or("-".to_string(), |l| format!("{:.2}", ms(best) / l));
-            println!(
-                "| {name:<38} | {:<8} | {:>9.1} | {:>11.1} | {:>7.1} | {:>9} |",
-                backend.name(),
-                ms(build),
-                ms(best),
-                n as f64 / best.as_secs_f64() / 1e6,
-                ratio
-            );
+            row("tintbox", build, best, lcms2_ms);
         }
     }
 }

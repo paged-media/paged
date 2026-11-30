@@ -657,22 +657,12 @@ fn encode_avif(_: &RasterImage, _: &EncodeOptions) -> Result<Vec<u8>> {
     ))
 }
 
-/// The sRGB profile (moxcms's), for an export whose pixels are sRGB. The
-/// same bytes every time: the encoder stamps the header's creation date
-/// with the clock, which made two exports of one document differ, so the
-/// date is set to a fixed one (2000-01-01 00:00:00).
+/// The sRGB profile, for an export whose pixels are sRGB
+/// (`paged_color::cms::srgb_icc`). The same bytes every time: the header's
+/// creation date is a fixed one (2000-01-01 00:00:00), so two exports of one
+/// document do not differ.
 pub fn srgb_icc() -> Vec<u8> {
-    let mut icc = moxcms::ColorProfile::new_srgb()
-        .encode()
-        .unwrap_or_default();
-    // ICC header bytes 24..36: year, month, day, hour, minute, second, each
-    // a big-endian u16.
-    if let Some(date) = icc.get_mut(24..36) {
-        for (i, value) in [2000u16, 1, 1, 0, 0, 0].into_iter().enumerate() {
-            date[i * 2..i * 2 + 2].copy_from_slice(&value.to_be_bytes());
-        }
-    }
-    icc
+    paged_color::cms::srgb_icc()
 }
 
 /// sRGB pixels converted to CMYK bytes (0 = no ink): through `profile`

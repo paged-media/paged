@@ -16,64 +16,45 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The moxcms CMYK-ingest conformance tests (spec §5.2 / §10.1, D-11
-//! ruling §F.2 — the print lane's second half).
+//! The CMYK-ingest conformance tests (spec §5.2 / §10.1, D-11 ruling §F.2
+//! — the print lane's second half).
 //!
 //! "CMYK sources transform to working space at ingest and back at
-//! export." [`MoxcmsEngine::compile_cmyk_to_rgba8`] is the ingest half:
+//! export." [`TintboxEngine::compile_cmyk_to_rgba8`] is the ingest half:
 //! a CMYK *device* source profile → an RGB destination, applied to the
 //! packed 4-ink `cmyk8` the JPEG adapter delivers (post the Adobe-APP14
-//! re-inversion). This is the capability the qcms display lane lacks
-//! (audit §A): qcms is RGB-display-centric and exposes no 4-ink ingest.
+//! re-inversion).
 //!
 //! Hermeticity, the same discipline as `tests/it/print_lane.rs`: every ICC
 //! profile is synthesised in-test via `lcms2-sys` raw FFI (the safe
 //! `lcms2` surface cannot author a CLUT-bearing CMYK device profile — no
-//! stage-insertion entry point) and serialised to bytes. moxcms and the
-//! lcms2 oracle consume the *same* bytes, so the comparison measures the
-//! two CMMs over identical inputs, not profile skew.
+//! stage-insertion entry point) and serialised to bytes. The engine and
+//! the lcms2 oracle consume the *same* bytes, so the comparison measures
+//! the two CMMs over identical inputs, not profile skew.
 //!
-//! ## Tolerance ruling (deltas vs the RGB display lane)
+//! ## Tolerance ruling
 //!
-//! `tests/it/parity.rs` and `tests/it/print_lane.rs` bound the RGB↔RGB lanes
-//! at **3/255** per channel: those are matrix-shaper pipelines where the
-//! only residual is gamma/matrix rounding. The CMYK ingest path is a
-//! *CLUT* pipeline (4-in → 3-out A2B), so the residual is dominated by
-//! the two CMMs' independent **multilinear interpolation of a coarse
-//! lattice** (here 9 grid points per axis) plus their PCS round-trip and
-//! media-white-clamp choices. That is structurally larger than a matrix
-//! lane and is documented, not engineered away.
-//!
-//! Measured over the 16-patch ink ramp, both intents: **every patch
-//! except one agrees within 1/255** (bulk worst = 1/255). The lone
-//! outlier is the **paper-white corner** (all-zero ink) under
-//! **RelativeColorimetric**, where moxcms yields G≈236 vs lcms2's 255 —
-//! a 19/255 delta that is the two CMMs disagreeing on the media-white
-//! clamp at the no-ink CLUT corner (a known relative-colorimetric
-//! white-handling divergence, not a colour bug). The headline bound is
-//! therefore **20/255** per channel to admit that corner; a second,
-//! tighter **8/255 bulk gate** holds every non-corner patch (measured
-//! 1/255 — the 8 is conservative headroom across CMM minor versions).
-//! The registry row records both numbers and the paper-white-corner
-//! cause explicitly. (These transforms compile `bpc:false`; BPC, which
-//! the engine's CMS supplies, is held to lcms2's in test (4).)
+//! None: the engine is Little CMS 2.19 reimplemented (engine ADR 003), and
+//! every patch converts to lcms2's bytes, under both intents, with and
+//! without BPC (measured 0/255). While this lane was moxcms the bound was
+//! 20/255 (a 19/255 media-white divergence at the paper-white corner under
+//! relative colorimetric) with an 8/255 bulk gate; both are 0 now.
 
-use image_cms::moxcms_engine::MoxcmsEngine;
+// The bounds are 0 (the engine converts as lcms2 does) and keep their `<=`.
+#![allow(clippy::absurd_extreme_comparisons)]
+
+use image_cms::tintbox_engine::TintboxEngine;
 use image_cms::{CmsEngine, CmsError, Intent, Profile};
 use image_core::{ContentHash, IccHash};
 
 /// Per-channel CMYK→RGB acceptance bound, in 8-bit codes. See the module
-/// "Tolerance ruling": the bulk of patches agree within 8/255; the bound
-/// is 20/255 to admit the single paper-white-corner / relative-
-/// colorimetric media-white-clamp divergence (measured 19/255), a known
-/// CMM difference, not a colour bug.
-const MAX_CHANNEL_DEVIATION: u8 = 20;
+/// "Tolerance ruling".
+const MAX_CHANNEL_DEVIATION: u8 = 0;
 
 /// The bulk-agreement bound — every patch *except* the paper-white corner
-/// under RelativeColorimetric stays within this. Asserted as a secondary
-/// gate so a regression that widens the bulk residual is caught even
-/// though the headline bound is loosened for the one known corner.
-const BULK_CHANNEL_DEVIATION: u8 = 8;
+/// under RelativeColorimetric (the corner the moxcms lane needed the
+/// headline bound for). Kept as a second gate.
+const BULK_CHANNEL_DEVIATION: u8 = 0;
 
 fn profile_from_bytes(bytes: Vec<u8>) -> Profile {
     let bytes: std::sync::Arc<[u8]> = bytes.into();
@@ -264,7 +245,9 @@ fn cmyk_lut_icc() -> Vec<u8> {
 
 /// Run the lcms2 oracle CMYK8→RGB8 over the ink ramp through raw
 /// `lcms2-sys` FFI (the safe `lcms2` surface has no `CMYK_8`
-/// `PixelFormat`). Same profile bytes as moxcms, same intent, no BPC.
+/// `PixelFormat`). Same profile bytes as the engine, same intent, no BPC,
+/// and the profile's tables for every pixel (`NOOPTIMIZE`), as the ingest
+/// lane converts.
 fn lcms2_cmyk_to_rgb(
     cmyk_bytes: &[u8],
     rgb_dst: &[u8],
@@ -274,7 +257,8 @@ fn lcms2_cmyk_to_rgb(
     lcms2_cmyk_to_rgb_flags(cmyk_bytes, rgb_dst, cmyk, lintent, 0)
 }
 
-/// [`lcms2_cmyk_to_rgb`] with lcms2 transform flags (BPC).
+/// [`lcms2_cmyk_to_rgb`] with lcms2 transform flags (BPC); always with
+/// `NOOPTIMIZE`.
 fn lcms2_cmyk_to_rgb_flags(
     cmyk_bytes: &[u8],
     rgb_dst: &[u8],
@@ -303,7 +287,7 @@ fn lcms2_cmyk_to_rgb_flags(
             dst,
             ffi::PixelFormat::RGB_8,
             lintent,
-            flags,
+            flags | ffi::FLAGS_NOOPTIMIZE,
         );
         assert!(!xf.is_null(), "lcms2 oracle CMYK→RGB transform");
         ffi::cmsDoTransform(
@@ -326,9 +310,9 @@ fn lcms2_cmyk_to_rgb_flags(
 fn image_cms_cmyk_lane_moxcms_compiles_and_synthesises_alpha() {
     let src = profile_from_bytes(cmyk_lut_icc());
     let dst = profile_from_bytes(srgb_icc());
-    let t = MoxcmsEngine
+    let t = TintboxEngine
         .compile_cmyk_to_rgba8(&src, &dst, Intent::Perceptual, false)
-        .expect("moxcms CMYK→RGBA8 must compile");
+        .expect("engine CMYK→RGBA8 must compile");
 
     let cmyk = cmyk_ramp();
     let rgba = t.cmyk_to_rgba8_vec(&cmyk);
@@ -345,7 +329,7 @@ fn image_cms_cmyk_lane_moxcms_compiles_and_synthesises_alpha() {
     );
 }
 
-/// (2) The differential oracle: moxcms CMYK8→RGB vs lcms2 CMYK8→RGB over
+/// (2) The differential oracle: engine CMYK8→RGB vs lcms2 CMYK8→RGB over
 /// the ink ramp, same CMYK profile, same RGB destination, same intent,
 /// no BPC — must agree per channel within [`MAX_CHANNEL_DEVIATION`] for
 /// both Perceptual and RelativeColorimetric. Measured maxima printed.
@@ -374,9 +358,9 @@ fn image_cms_cmyk_lane_moxcms_lcms2_oracle_per_channel() {
     for &(intent, lintent, name) in intents {
         let src = profile_from_bytes(cmyk_bytes.clone());
         let dst = profile_from_bytes(srgb_bytes.clone());
-        let mt = MoxcmsEngine
+        let mt = TintboxEngine
             .compile_cmyk_to_rgba8(&src, &dst, intent, false)
-            .unwrap_or_else(|e| panic!("moxcms CMYK compile {name}: {e}"));
+            .unwrap_or_else(|e| panic!("engine CMYK compile {name}: {e}"));
         let mox = mt.cmyk_to_rgba8_vec(&cmyk);
 
         let oracle = lcms2_cmyk_to_rgb(&cmyk_bytes, &srgb_bytes, &cmyk, lintent);
@@ -403,23 +387,23 @@ fn image_cms_cmyk_lane_moxcms_lcms2_oracle_per_channel() {
                 }
                 assert!(
                     dev <= MAX_CHANNEL_DEVIATION,
-                    "{name} patch {i} channel {c}: moxcms {} vs lcms2 {} (dev {dev} > {MAX_CHANNEL_DEVIATION})",
+                    "{name} patch {i} channel {c}: engine {} vs lcms2 {} (dev {dev} > {MAX_CHANNEL_DEVIATION})",
                     m[c],
                     l[c]
                 );
                 assert!(
                     is_paper_white_relcol || dev <= BULK_CHANNEL_DEVIATION,
                     "non-corner {name} patch {i} channel {c} exceeded the bulk bound: \
-                     moxcms {} vs lcms2 {} (dev {dev} > {BULK_CHANNEL_DEVIATION})",
+                     engine {} vs lcms2 {} (dev {dev} > {BULK_CHANNEL_DEVIATION})",
                     m[c],
                     l[c]
                 );
             }
-            assert_eq!(m[3], 255, "moxcms CMYK lane must synthesise alpha 255");
+            assert_eq!(m[3], 255, "the CMYK lane must synthesise alpha 255");
         }
     }
     eprintln!(
-        "moxcms↔lcms2 CMYK→RGB worst = {}/255 ({} patch {} ch {}); bulk worst (ex paper-white/relcol) = {}/255 ({} patch {} ch {}) [bounds {MAX_CHANNEL_DEVIATION}/{BULK_CHANNEL_DEVIATION}]",
+        "engine↔lcms2 CMYK→RGB worst = {}/255 ({} patch {} ch {}); bulk worst (ex paper-white/relcol) = {}/255 ({} patch {} ch {}) [bounds {MAX_CHANNEL_DEVIATION}/{BULK_CHANNEL_DEVIATION}]",
         worst.0, worst.1, worst.2, worst.3, bulk_worst.0, bulk_worst.1, bulk_worst.2, bulk_worst.3
     );
 }
@@ -434,12 +418,12 @@ fn image_cms_cmyk_lane_moxcms_intents_not_ignored() {
     let dst = profile_from_bytes(srgb_icc());
     let cmyk = cmyk_ramp();
 
-    let perc = MoxcmsEngine
+    let perc = TintboxEngine
         .compile_cmyk_to_rgba8(&src, &dst, Intent::Perceptual, false)
-        .expect("moxcms CMYK Perceptual");
-    let abs = MoxcmsEngine
+        .expect("engine CMYK Perceptual");
+    let abs = TintboxEngine
         .compile_cmyk_to_rgba8(&src, &dst, Intent::AbsoluteColorimetric, false)
-        .expect("moxcms CMYK AbsoluteColorimetric");
+        .expect("engine CMYK AbsoluteColorimetric");
 
     let p = perc.cmyk_to_rgba8_vec(&cmyk);
     let a = abs.cmyk_to_rgba8_vec(&cmyk);
@@ -454,11 +438,11 @@ fn image_cms_cmyk_lane_moxcms_intents_not_ignored() {
         .unwrap_or(0);
     assert!(
         max_dev > 0,
-        "moxcms must honor intents on the CMYK lane: Perceptual and AbsoluteColorimetric \
+        "the engine must honour intents on the CMYK lane: Perceptual and AbsoluteColorimetric \
          produced identical output through a profile with distinct A2B0/A2B1 tables"
     );
     eprintln!(
-        "moxcms CMYK intents honored: Perceptual vs AbsoluteColorimetric max per-channel deviation = {max_dev}/255"
+        "engine CMYK intents honoured: Perceptual vs AbsoluteColorimetric max per-channel deviation = {max_dev}/255"
     );
 }
 
@@ -475,10 +459,10 @@ fn image_cms_cmyk_lane_moxcms_bpc_matches_lcms2__feat__color_swatches_cms_unifie
     let dst = profile_from_bytes(dst_bytes.clone());
     let cmyk = cmyk_ramp();
 
-    let off = MoxcmsEngine
+    let off = TintboxEngine
         .compile_cmyk_to_rgba8(&src, &dst, Intent::RelativeColorimetric, false)
         .expect("CMYK bpc off");
-    let on = MoxcmsEngine
+    let on = TintboxEngine
         .compile_cmyk_to_rgba8(&src, &dst, Intent::RelativeColorimetric, true)
         .expect("CMYK bpc on");
     assert!(on.bpc, "bpc:true recorded on the handle");
@@ -506,7 +490,7 @@ fn image_cms_cmyk_lane_moxcms_bpc_matches_lcms2__feat__color_swatches_cms_unifie
         .flat_map(|(m, l)| (0..3).map(move |c| m[c].abs_diff(l[c])))
         .max()
         .unwrap_or(0);
-    eprintln!("CMYK BPC: moxcms + engine BPC vs lcms2 BPC, worst per-channel = {worst}/255");
+    eprintln!("CMYK BPC: engine vs lcms2 BPC, worst per-channel = {worst}/255");
     assert!(
         worst <= MAX_CHANNEL_DEVIATION,
         "{worst}/255 from lcms2's BPC"
@@ -527,24 +511,41 @@ fn image_cms_cmyk_lane_moxcms_bpc_matches_lcms2__feat__color_swatches_cms_unifie
 fn image_cms_cmyk_lane_rejects_rgb_source() {
     let rgb_src = profile_from_bytes(srgb_icc());
     let dst = profile_from_bytes(srgb_icc());
-    match MoxcmsEngine.compile_cmyk_to_rgba8(&rgb_src, &dst, Intent::Perceptual, false) {
+    match TintboxEngine.compile_cmyk_to_rgba8(&rgb_src, &dst, Intent::Perceptual, false) {
         Err(CmsError::Unsupported(_)) => {}
         Err(other) => panic!("expected Unsupported for a non-CMYK source, got {other:?}"),
         Ok(_) => panic!("an RGB source must be rejected by the CMYK ingest lane"),
     }
 }
 
-/// (6) The display lane (qcms) does not implement CMYK ingest — the
-/// default trait method returns Unsupported. This is the audit §A gap the
-/// moxcms print lane closes; asserting it keeps the two-lane split honest.
+/// (6) An engine that does not implement CMYK ingest inherits the
+/// trait's default, which refuses it: the frozen surface stays honest
+/// about what an RGB-only engine can do.
 #[test]
 fn image_cms_cmyk_lane_qcms_default_is_unsupported() {
-    use image_cms::qcms_engine::QcmsEngine;
+    struct RgbOnly;
+    impl CmsEngine for RgbOnly {
+        fn compile(
+            &self,
+            src: &Profile,
+            dst: &Profile,
+            intent: Intent,
+            bpc: bool,
+        ) -> Result<image_cms::CompiledTransform, CmsError> {
+            TintboxEngine.compile(src, dst, intent, bpc)
+        }
+    }
     let src = profile_from_bytes(cmyk_lut_icc());
     let dst = profile_from_bytes(srgb_icc());
-    match QcmsEngine.compile_cmyk_to_rgba8(&src, &dst, Intent::Perceptual, false) {
+    match RgbOnly.compile_cmyk_to_rgba8(&src, &dst, Intent::Perceptual, false) {
         Err(CmsError::Unsupported(_)) => {}
         Err(other) => panic!("expected Unsupported, got {other:?}"),
-        Ok(_) => panic!("qcms must inherit the Unsupported default for CMYK ingest"),
+        Ok(_) => panic!("an RGB-only engine must inherit the Unsupported default"),
     }
+    assert!(
+        TintboxEngine
+            .compile_cmyk_to_rgba8(&src, &dst, Intent::Perceptual, false)
+            .is_ok(),
+        "the engine ingests CMYK"
+    );
 }

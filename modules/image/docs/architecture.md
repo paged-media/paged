@@ -200,9 +200,11 @@ The selection is an 8-bit coverage field at image resolution (`image-gpu/src/cov
 rasterised on the CPU and passed to the kernels as the group-2 mask. A brush stroke keeps a
 base snapshot and a coverage accumulator in the engine (`image-js/src/stroke.rs`).
 
-Colour transforms run on the CPU at decode: an embedded RGB profile is converted to sRGB with
-qcms (`image-js/src/display.rs`), an embedded CMYK profile with moxcms (`image-js/src/cmyk.rs`)
-([ADR 457](adr/457-colour-management.md)). Held pixels are straight (not premultiplied) RGBA at
+Colour transforms run on the CPU at decode, through the engine's one CMM (tintbox, Little CMS
+2.19 in Rust, on every target): an embedded RGB profile is converted to sRGB
+(`image-js/src/display.rs`), an embedded CMYK profile likewise, evaluating the profile's tables
+for every pixel (`image-js/src/cmyk.rs`) ([ADR 457](adr/457-colour-management.md), amendment of
+2026-11-30). Held pixels are straight (not premultiplied) RGBA at
 8 or 16 bits per sample in the `Pixels` type (`image-js/src/pixels.rs`), and are uploaded as
 encoded values: ingest applies no premultiply and no transfer to linear
 (`image-js/src/ingest.rs:29-33`; [ADR 455](adr/455-pixel-model.md)). `image-psd` re-encodes

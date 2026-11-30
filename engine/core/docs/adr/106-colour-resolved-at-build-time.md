@@ -90,3 +90,9 @@ approximation and calls the per-channel composite deferred; the CPU rasteriser h
 
 - [ADR 003](003-lcms2-color.md), [ADR 109](109-engine-does-no-io.md) — the colour engine behind the transform; the host supplies the profile
 - [ADR 100](100-two-rasterisers-one-trait.md), [ADR 119](119-pdf-export-backend.md) — the consumers of the paint
+
+## Note — 2026-11-30
+
+The ICC transform is built on every target since [ADR 003](003-lcms2-color.md)'s amendment of
+2026-11-30 (one CMM, tintbox): what this record says about wasm32 building it with qcms, or not
+at all, describes the code before that.

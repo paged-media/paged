@@ -125,10 +125,11 @@ Mirrors `paged-inspect --font-family "Family=path"` and `--default-font`.
 
 ## Known gaps
 
-- **CMYK ICC**: closed by routing through Mozilla's `qcms` on
-  wasm32. ~0.6 ΔE residual remains vs the native lcms2 path on
-  CMYK-coloured pages (algorithmic precision differences in BPC
-  and LUT interpolation). The thresholds JSON absorbs this.
+- **CMYK ICC**: closed. Since 2026-11-30 the wasm32 build converts
+  through the same CMM as the native one (tintbox, Little CMS 2.19 in
+  Rust; engine ADR 003), so CMYK-coloured pages convert as natively.
+  Until then it was Mozilla's `qcms`, ~0.6 ΔE from the native lcms2
+  path, which the thresholds JSON absorbed.
 - **GPU path** (sub-phase D): landed but requires headed Chromium.
   Headless WebGPU isn't available; CI continues to gate the CPU
   tier and the GPU path is opt-in via `BACKEND=gpu` for local

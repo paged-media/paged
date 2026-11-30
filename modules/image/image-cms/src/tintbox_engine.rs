@@ -16,26 +16,24 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The moxcms backend — the print lane (D-11 ruling §F.2 in the A-0
-//! audit), now the engine's: `paged_color::cms` with
-//! [`Backend::Moxcms`] (pure Rust, no C FFI, every target).
+//! The engine: `paged_color::cms`, the engine's one CMM (tintbox, Little
+//! CMS 2.19 in Rust, on every target). It serves both lanes of the D-11
+//! ruling (§F in the A-0 audit) — the display-consistency path and the print
+//! lane — since the page renders through the same CMM: "the page" and "the
+//! image editor" agree by construction, natively and in the browser.
 //!
 //! ## Intents
 //!
-//! Honoured for real: moxcms selects the per-intent A2B/B2A table
-//! (perceptual → A2B0, relative/absolute colorimetric → A2B1, saturation
-//! → A2B2). Matrix-shaper profiles carry no per-intent tables, so for
-//! them the colorimetric result is intent-independent by construction.
+//! Honoured as Little CMS honours them: a LUT profile's per-intent tables
+//! (perceptual → A2B0/B2A0, relative and absolute colorimetric → A2B1/B2A1,
+//! saturation → A2B2/B2A2); a matrix-shaper profile carries no per-intent
+//! tables, so for it the colorimetric result is intent-independent.
 //!
 //! ## Black-point compensation
 //!
-//! Honoured. moxcms 0.8 has no BPC of its own; `paged_color::cms::bpc`
-//! implements Adobe's published algorithm (black-point detection from the
-//! profiles, then the XYZ scale between the PCS legs), held to lcms2's
-//! BPC by the engine's tests and by this crate's `tests/it/print_lane.rs`
-//! and `cmyk_lane.rs`. Under the perceptual and saturation intents a v4
-//! destination compensates whether or not BPC was asked for (ICC v4's
-//! reference medium black; lcms2 does the same).
+//! Honoured: Little CMS's implementation of Adobe's published algorithm.
+//! Under the perceptual and saturation intents a v4 destination compensates
+//! whether or not BPC was asked for (ICC v4's reference medium black).
 //!
 //! ## Bit depth
 //!
@@ -46,11 +44,13 @@
 //! ## CMYK ingest (spec §5.2)
 //!
 //! "CMYK sources transform to working space at ingest and back at
-//! export." [`Self::compile_cmyk_to_rgba8`] is that ingest path: a CMYK
-//! *device* source profile → an RGB destination, packed CMYK8 ink in,
-//! straight RGBA8 out (A = 255: CMYK ink carries no alpha).
+//! export." [`TintboxEngine::compile_cmyk_to_rgba8`] is that ingest path: a
+//! CMYK *device* source profile → an RGB destination, packed CMYK8 ink in,
+//! straight RGBA8 out (A = 255: CMYK ink carries no alpha). It evaluates
+//! the profile's tables for every pixel (Little CMS's `NOOPTIMIZE`), which
+//! is what puts it within a level of Photoshop's view of the same inks.
 
-use paged_color::cms::{Backend, Layout, ProfileRef, Rendering, Space, Transform};
+use paged_color::cms::{Layout, ProfileRef, Rendering, Space, Transform};
 
 use crate::{
     adapt_err, map_intent, Adapted, CmsEngine, CmsError, CompiledCmykTransform, CompiledTransform,
@@ -58,7 +58,7 @@ use crate::{
 };
 
 #[derive(Debug, Default)]
-pub struct MoxcmsEngine;
+pub struct TintboxEngine;
 
 fn transform(
     src: &Profile,
@@ -67,18 +67,22 @@ fn transform(
     intent: Intent,
     bpc: bool,
 ) -> Result<Transform, CmsError> {
-    Transform::new(
-        Backend::Moxcms,
-        ProfileRef::Icc(&src.bytes),
-        src_layout,
-        ProfileRef::Icc(&dst.bytes),
-        Layout::RGBA,
-        Rendering::new(map_intent(intent), bpc),
-    )
+    let (src, dst) = (ProfileRef::Icc(&src.bytes), ProfileRef::Icc(&dst.bytes));
+    let rendering = Rendering::new(map_intent(intent), bpc);
+    if src_layout.space == Space::Cmyk {
+        // A CMYK source: the profile's own tables for every pixel, not the
+        // 17⁴ device link Little CMS precalculates by default, whose grid
+        // puts the conversion up to 23 levels from Photoshop's (Adobe ACE)
+        // on saturated colours; exact, it is within a level
+        // (`image-conformance/tests/it/psd_cmyk_photoshop.rs`).
+        Transform::new_exact(src, src_layout, dst, Layout::RGBA, rendering)
+    } else {
+        Transform::new(src, src_layout, dst, Layout::RGBA, rendering)
+    }
     .map_err(adapt_err)
 }
 
-impl CmsEngine for MoxcmsEngine {
+impl CmsEngine for TintboxEngine {
     fn compile(
         &self,
         src: &Profile,

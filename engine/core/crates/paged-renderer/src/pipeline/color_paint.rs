@@ -34,9 +34,8 @@ use super::*;
 #[derive(Clone, Copy, Default)]
 pub struct ColorCtx<'a> {
     /// CMYK → linear-RGB display transform, built from the document's
-    /// working profile. `None` on hosts with no profile loaded (and on
-    /// wasm32 without lcms2), where CMYK collapses to the naive RGB
-    /// `graphic::to_linear_rgb` produces.
+    /// working profile. `None` on hosts with no profile loaded, where
+    /// CMYK collapses to the naive RGB `graphic::to_linear_rgb` produces.
     pub icc: Option<&'a paged_color::IccTransform>,
     /// Ink Manager — "Use Standard Lab Values for Spots". A spot swatch
     /// whose PRIMARY space is Lab carries measured, device-independent
@@ -300,8 +299,8 @@ pub fn color_entry_to_paint(
             // the paint. The rasterizer uses `rgb` for ordinary draws
             // (bit-identical to the pre-Stage-A path) and the
             // C/M/Y/K channels for overprint composition.
-            // Backend: lcms2 on native, qcms on wasm32 (both behind
-            // the `paged_color::IccTransform` shim).
+            // The one CMM of every target, behind
+            // `paged_color::IccTransform`.
             let rgb = lab_display.unwrap_or_else(|| {
                 let cmyk = paged_color::Cmyk { c, m, y, k };
                 let paged_color::LinearRgb([r, g, b]) = xform.cmyk_percent_to_linear_rgb(cmyk);

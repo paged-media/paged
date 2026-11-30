@@ -25,7 +25,7 @@ use crate::ExactTransform;
 
 /// A baked transform: `dim`³ RGBA8 lattice (alpha unused, kept for
 /// texel alignment). Shaper curves (1D pre/post LUTs) join in M1 with
-/// the moxcms lane — qcms-baked lattices fold the curves in.
+/// the print lane — today's baked lattices fold the curves in.
 #[derive(Debug, Clone)]
 pub struct GpuLut {
     pub dim: u32,

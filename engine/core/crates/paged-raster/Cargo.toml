@@ -46,14 +46,12 @@ zune-core = { workspace = true }
 # WebP encode with ICC, EXIF and XMP (lossless: image-webp has no lossy
 # encoder).
 image-webp = { workspace = true }
-# The sRGB profile an export embeds (moxcms writes it).
-moxcms = { workspace = true }
 # PNG iCCP inflation (already in the graph through PNG and TIFF Deflate).
 flate2 = { workspace = true }
-# CMYK and Lab rasters convert through the engine's one CMS: lcms2 on native,
-# moxcms on wasm32 (the `moxcms` feature), both with the frame's intent and
-# black-point compensation. Both halves are wasm-safe, see the crate docs.
-paged-color = { path = "../paged-color", features = ["moxcms"] }
+# CMYK and Lab rasters convert through the engine's one CMM (tintbox, Little
+# CMS in Rust, on every target), with the frame's intent and black-point
+# compensation; it also writes the sRGB profile an export embeds.
+paged-color = { path = "../paged-color" }
 # PSD/PSB composites and the layer records of PSDs and layered TIFFs.
 paged-psd = { path = "../paged-psd" }
 # Format sniffing (the leaf crate the IDML writer shares).

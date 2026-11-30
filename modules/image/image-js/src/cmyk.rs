@@ -26,9 +26,9 @@
 //! Two cases, both honest:
 //!
 //!  - **Embedded ICC present** — the colour-managed path. The embedded
-//!    CMYK *device* profile is the moxcms transform source; the working
-//!    RGB destination is the canonical sRGB profile moxcms synthesises
-//!    (`ColorProfile::new_srgb`). This is the same
+//!    CMYK *device* profile is the transform source; the working RGB
+//!    destination is the engine's built-in sRGB
+//!    ([`image_cms::working_srgb_profile`]). This is the same
 //!    [`image_cms::CmsEngine::compile_cmyk_to_rgba8`] print lane the
 //!    conformance suite (`image-cms/tests/it/cmyk_lane.rs`) gates against
 //!    lcms2. Relative colorimetric with black-point compensation,
@@ -52,7 +52,7 @@
 //! Callers: the CMYK JPEG decode, and the CMYK PSD — its merged composite
 //! and, for a layered open, every layer plate ([`InkTransform`]).
 
-use image_cms::moxcms_engine::MoxcmsEngine;
+use image_cms::tintbox_engine::TintboxEngine;
 use image_cms::{working_srgb_profile, CmsEngine, Intent, Profile};
 use image_core::{ContentHash, IccHash};
 
@@ -82,14 +82,11 @@ fn profile_from_bytes(bytes: Vec<u8>) -> Profile {
 /// COLORIMETRIC, with BLACK-POINT COMPENSATION (read from the app's
 /// Color Settings by `tooling/oracle/photoshop/probes/cmyk-stacks.jsx`,
 /// "Europe General Purpose 3"). The lane does exactly that: relative
-/// colorimetric with BPC through the engine's CMS (moxcms, with
-/// `paged_color::cms`'s implementation of Adobe's BPC algorithm). Until
-/// 2026-10 moxcms had no BPC and the lane approximated Photoshop's view
-/// with the profile's PERCEPTUAL table; the replay
-/// (`image-conformance/tests/it/psd_cmyk_photoshop.rs`) holds the new
+/// colorimetric with BPC through the engine's one CMM (Little CMS 2.19 in
+/// Rust, with its implementation of Adobe's BPC algorithm); the replay
+/// (`image-conformance/tests/it/psd_cmyk_photoshop.rs`) holds the
 /// numbers. Saturated greens outside sRGB are where ACE and the
-/// ICC-standard CMMs clip differently (up to ~23 levels on one channel,
-/// identical for moxcms and lcms2).
+/// ICC-standard CMMs clip differently (up to ~23 levels on one channel).
 pub struct InkTransform {
     compiled: Option<image_cms::CompiledCmykTransform>,
 }
@@ -102,7 +99,7 @@ impl InkTransform {
         let compiled = icc.and_then(|bytes| {
             let src = profile_from_bytes(bytes.to_vec());
             let dst = working_srgb_profile().ok()?;
-            MoxcmsEngine
+            TintboxEngine
                 .compile_cmyk_to_rgba8(&src, &dst, Intent::RelativeColorimetric, true)
                 .ok()
         });

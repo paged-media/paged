@@ -21,8 +21,8 @@
 //! * **premultiply ∘ unpremultiply round-trips** — scalar reference on
 //!   every run, the two `cast.*` kernels on the GPU when a device exists;
 //! * **the CMS identity transform is the identity** — sRGB → sRGB through
-//!   BOTH backends: exact in moxcms (print lane); within one level per
-//!   pass and bounded at two over repeated passes in qcms (display lane);
+//!   the engine (both lanes are the one CMM): exact, also over repeated
+//!   passes;
 //! * **CIELAB / ΔE00 behave like a metric on what we measure with them**
 //!   — ΔE(x, x) = 0, symmetry, black at L* 0, white at L* 100, and L*
 //!   monotone along the grey axis;
@@ -161,15 +161,12 @@ fn gpu_premultiply_then_unpremultiply_round_trips__feat__image_kernel_family_t0(
 #[allow(non_snake_case)]
 fn srgb_identity_transform_is_the_identity_in_both_backends__feat__image_cms_engine() {
     let srgb = image_cms::working_srgb_profile().expect("sRGB profile");
-    // MEASURED (all 2^24 / 7 colours, ten passes): moxcms is EXACT;
-    // qcms moves 0.78 % of samples by one level on the first pass and
-    // settles at two after the second, never further. Its 8-bit LUT
-    // makes the identity non-idempotent but bounded — that is the
-    // display lane's stated precision, asserted here so it cannot grow.
-    let engines: [(&str, &dyn CmsEngine, u8, u8); 2] = [
-        ("qcms", &image_cms::qcms_engine::QcmsEngine, 1, 2),
-        ("moxcms", &image_cms::moxcms_engine::MoxcmsEngine, 0, 0),
-    ];
+    // The one CMM (tintbox, Little CMS 2.19) is EXACT here, once and over
+    // ten passes. (While the display lane was qcms it moved 0.78 % of
+    // samples by one level and drifted to two; the print lane, moxcms,
+    // was exact.)
+    let engines: [(&str, &dyn CmsEngine, u8, u8); 1] =
+        [("tintbox", &image_cms::tintbox_engine::TintboxEngine, 0, 0)];
     for (name, engine, once_tol, many_tol) in engines {
         let t = engine
             .compile(&srgb, &srgb, Intent::RelativeColorimetric, false)

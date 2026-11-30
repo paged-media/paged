@@ -329,11 +329,13 @@ depend on whether the realm has a device. They wait for a CPU resample from the 
   without the panel's chain. The mip export `image_tile_rgba8_level` has no TypeScript caller.
 - **Colour.** Transforms run once, on the CPU, at decode, through the engine's CMS
   (`paged_color::cms`, [ADR 457](adr/457-colour-management.md)): RGB with an embedded profile to
-  sRGB (qcms, perceptual, no black-point compensation). CMYK (JPEG, and a PSD's composite and
+  sRGB (perceptual, no black-point compensation requested). CMYK (JPEG, and a PSD's composite and
   layer plates through one transform) goes to sRGB through its embedded profile with relative
   colorimetric and black-point compensation, Photoshop's default view of a CMYK document: within
-  1 level, mean 0.06, on Coated FOGRA39 ink patches, 4 levels on the saturated green outside sRGB
-  that Photoshop clips differently (`image-conformance/tests/it/psd_cmyk_photoshop.rs`). Without
+  1 level, mean 0.09, on Coated FOGRA39 ink patches, 2 levels on the saturated green outside sRGB
+  that Photoshop clips differently (`image-conformance/tests/it/psd_cmyk_photoshop.rs`). Both go
+  through the engine's one CMM, the same on native and in the browser (ADR 457, amendment of
+  2026-11-30). Without
   a profile, CMYK is converted by the plain ink formula, and the panel says so ("CMYK, converted
   to sRGB without a profile"); a converted CMYK source is stated as converted, not as managed
   RGB. The profile of an RGB PSD and of a PNG kept at 16 bits is not applied ("sRGB assumed").

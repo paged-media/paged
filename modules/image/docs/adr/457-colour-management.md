@@ -141,9 +141,44 @@ lane, CPU at decode); the engines behind it are now the engine's. Under
   is in the native graph (the engine's native backend), which this crate never selects and which
   was already there as the oracle.
 
+## Amendment — 2026-11-30: one CMM for both lanes
+
+The engine has one colour management engine on every target (engine
+[ADR 003](../../../../engine/core/docs/adr/003-lcms2-color.md), amendment of 2026-11-30): tintbox,
+Little CMS 2.19 reimplemented in Rust, which converts to the C library's bytes. `paged_color::cms`
+no longer has backends to choose from, and the seam has one engine behind it.
+
+- **One engine.** `QcmsEngine` and `MoxcmsEngine` are gone; `TintboxEngine`
+  (`image-cms/src/tintbox_engine.rs`) serves the display lane (`image-js/src/display.rs`,
+  perceptual) and the print lane (`image-js/src/cmyk.rs`, relative colorimetric with BPC). The
+  trait, its handles, `GpuLut` and the interner are unchanged; `compile_cmyk_to_rgba8` keeps its
+  `Unsupported` default for an engine that does not ingest CMYK. The page, the image editor, native
+  and the browser convert alike.
+- **The display lane honours intents and BPC.** What qcms lacked (audit §A) the engine has; the
+  display lane still asks for perceptual without BPC, and a v4 destination compensates under
+  perceptual as Little CMS does.
+- **The CMYK ingest evaluates the profile.** `TintboxEngine` converts a CMYK source through the
+  profile's own tables for every pixel (Little CMS's `NOOPTIMIZE`), not through the 17⁴ device link
+  Little CMS precalculates by default: through that grid the ink patches of the Photoshop replay
+  were max 4 levels from Photoshop's view and the saturated cyan-green 23; evaluated, they are max
+  1 / mean 0.09, and 2. Two means moved past the bounds recorded for moxcms (`normal-stack-16`
+  0.318 against 0.3, `opaque-stack` 0.231 against 0.2) and were re-recorded with the evidence that
+  they are Little CMS's values (`image-cms/tests/it/cmyk_lane.rs`, 0/255 from lcms2 with
+  `NOOPTIMIZE`); the RGB-blend tiles moved by a level (normal-100 63 → 64, normal-50 55 → 56), the
+  import gate's verdicts unchanged.
+- **Every oracle bound is 0.** `parity.rs`, `print_lane.rs` and `cmyk_lane.rs` hold the engine to
+  lcms2 at 0/255 (they were 3, 3 and 20/255 for qcms and moxcms); `prop_colour.rs`'s sRGB identity
+  is exact over ten passes (qcms drifted two levels).
+- **The written profiles keep their bytes.** The sRGB and "Gray Gamma 2.2" profiles a saved
+  document embeds are the bytes moxcms wrote before (`paged_color::cms::srgb_icc`,
+  `gray_gamma_2_2_icc`), so the PSDs Photoshop's readback recorded are written unchanged; the
+  working sRGB of the ingest (`working_srgb_profile`) is the same sRGB, now the same bytes every
+  time (moxcms stamped its creation date).
+- **No C ships, none is a dependency.** lcms2 remains a dev-dependency, the tests' oracle.
+
 ## Related
 
-- [ADR 003](https://github.com/paged-media/core/blob/main/docs/adr/003-lcms2-color.md) — core's engines: lcms2 native, qcms on wasm
+- [ADR 003](../../../../engine/core/docs/adr/003-lcms2-color.md) — the engine's CMM: tintbox on every target (amendment of 2026-11-30; it was lcms2 native, qcms on wasm)
 - [ADR 455](455-pixel-model.md) — the working space the kernels declare
 - [ADR 315](https://github.com/paged-media/plugin-sdk/blob/main/docs/adr/315-isolation-contract.md) — the rule under which the plugin takes no dependency on core
 - [Colour management at ingest](../design/colour-management-at-ingest.md) — the design note for the display transform

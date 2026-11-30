@@ -19,7 +19,7 @@ is not written yet.
 | ADR | Title | Status |
 |---|---|---|
 | [001](001-boa-over-quickjs.md) | Scripting runtime: Boa, reversing the QuickJS decision | Accepted (amended 2026-10-02) |
-| [003](003-lcms2-color.md) | Color CMM: lcms2 native, qcms on wasm | Accepted |
+| [003](003-lcms2-color.md) | Color CMM: one CMM, tintbox, on every target (amended 2026-11-30; was lcms2 native, qcms on wasm) | Accepted |
 | [004](004-kurbo-geometry-kernel.md) | Path geometry kernel: kurbo (booleans stay flo_curves) | Accepted (amended 2026-10-02) |
 | [005](005-wire-recipe.md) | The wire recipe: every operation self-describing and invertible | Accepted (amended 2026-10-02) |
 | [006](006-protocol-coupled-versioning.md) | Protocol-coupled package versioning (`0.<protocol>.<patch>`) | Accepted (amended 2026-10-02) |

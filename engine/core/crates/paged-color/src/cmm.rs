@@ -19,8 +19,9 @@
 //! Concept 2 — the colour-management engine behind a narrow trait.
 //!
 //! [`Cmm`] is the ONLY surface panels / the renderer / (later) the
-//! PDF exporter see; the lcms2-vs-qcms split stays inside this
-//! crate. The trait operates on [`WorkingColor`] — a thin adapter
+//! PDF exporter see; the CMM behind it (tintbox, Little CMS 2.19 in
+//! Rust, on every target) stays inside this crate. The trait operates
+//! on [`WorkingColor`] — a thin adapter
 //! over the resolved channels of `idml_import::ColorEntry` (the
 //! IDML-faithful model stays canonical; this is NOT a new colour
 //! type system).
@@ -31,6 +32,7 @@
 //! Color Settings) — per-object intent overrides can layer on later
 //! by holding more than one `IccCmm`.
 
+use crate::cms::{tint, ProfileRef};
 use crate::{Cmyk, IccTransform, LinearRgb};
 
 /// A resolved colour value entering the CMM. Built by the caller
@@ -50,11 +52,7 @@ pub enum WorkingColor {
     Gray(f32),
 }
 
-/// Rendering intent. Maps onto lcms2 natively; qcms accepts the
-/// same four tags but its implementation is Perceptual/
-/// RelativeColorimetric-centric — Saturation/Absolute degrade to
-/// the nearest supported behaviour there (documented limitation,
-/// measured by `tests/parity.rs`).
+/// Rendering intent: the ICC's four, as Little CMS renders them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub enum Intent {
     Perceptual,
@@ -88,8 +86,8 @@ impl Intent {
 
 /// Per-document display-resolution settings. `Default` reproduces
 /// the values that were hardcoded before this module existed
-/// (Relative Colorimetric + BPC on native) so an unconfigured
-/// pipeline renders bit-identically.
+/// (Relative Colorimetric + BPC) so an unconfigured pipeline renders
+/// bit-identically.
 #[derive(Debug, Clone, Copy, PartialEq)]
 pub struct DisplaySetup {
     pub intent: Intent,
@@ -136,7 +134,7 @@ pub enum GamutStatus {
 }
 
 /// The colour-management engine. One narrow trait; the
-/// implementation (lcms2 native / qcms wasm) never leaks past it.
+/// implementation never leaks past it.
 pub trait Cmm {
     /// Any [`WorkingColor`] → the linear-RGB working space the GPU
     /// expects. CMYK goes through the ICC transform when a working
@@ -155,9 +153,9 @@ pub trait Cmm {
     fn convert_for_export(&self, c: WorkingColor) -> WorkingColor;
 }
 
-/// The shipping `Cmm`: ICC for CMYK (lcms2 native / qcms wasm32),
-/// analytic Lab/RGB/Gray. Build once per document settings change
-/// and reuse — transforms are expensive to create.
+/// The shipping `Cmm`: ICC for CMYK, analytic Lab/RGB/Gray. Build
+/// once per document settings change and reuse — transforms are
+/// expensive to create.
 pub struct IccCmm {
     cmyk: Option<IccTransform>,
     setup: DisplaySetup,
@@ -225,7 +223,7 @@ impl IccCmm {
         assert_eq!(rgb.len(), out.len(), "one CMYK pixel per RGB pixel");
         match &self.export_dest {
             Some(d) => {
-                d.inner.rgb8_to_cmyk8(rgb, out);
+                d.rgb8_to_cmyk8(rgb, out);
                 true
             }
             None => false,
@@ -318,38 +316,78 @@ impl Cmm for IccCmm {
     }
 }
 
-/// Destination-profile transforms for `ConvertToDestination`.
-/// Native: lcms2 sRGB→CMYK + Lab→CMYK; wasm32: qcms sRGB→CMYK with
-/// Lab resolved analytically to sRGB first (qcms exposes no Lab
-/// pixel format — same trade-off as the gamut probe).
+/// Destination-profile transforms for `ConvertToDestination`: sRGB→CMYK
+/// (8-bit, the display path's quantisation) and Lab→CMYK (float).
 struct ExportDestination {
-    #[cfg(not(target_arch = "wasm32"))]
-    inner: native_export::Dest,
-    #[cfg(target_arch = "wasm32")]
-    inner: wasm_export::Dest,
+    rgb: tintbox::transform::Transform,
+    lab: tintbox::transform::Transform,
 }
 
 impl ExportDestination {
     fn new(profile_bytes: &[u8], setup: DisplaySetup) -> Option<Self> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            native_export::Dest::new(profile_bytes, setup).map(|inner| Self { inner })
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            wasm_export::Dest::new(profile_bytes, setup).map(|inner| Self { inner })
-        }
+        use tintbox::format::decode::{TYPE_CMYK_8, TYPE_CMYK_FLT, TYPE_RGB_8};
+        let dst = tint::profile(ProfileRef::Icc(profile_bytes)).ok()?;
+        let srgb = tint::profile(ProfileRef::Srgb).ok()?;
+        // 8-bit RGB endpoint for parity with the display path's
+        // quantisation (poppler-style 8-bit colour throughout).
+        let rgb = tint::transform(
+            &srgb,
+            TYPE_RGB_8,
+            &dst,
+            TYPE_CMYK_8,
+            setup.intent,
+            setup.bpc,
+            tint::Eval::Optimized,
+        )
+        .ok()?;
+        let lab = tint::transform(
+            &tint::lab4().ok()?,
+            tint::LAB_FLT,
+            &dst,
+            TYPE_CMYK_FLT,
+            setup.intent,
+            setup.bpc,
+            tint::Eval::Optimized,
+        )
+        .ok()?;
+        Some(Self { rgb, lab })
     }
 
     /// sRGB-encoded 0..=1 → destination CMYK percentages.
     fn rgb_to_cmyk(&self, rgb: [f32; 3]) -> crate::Cmyk {
-        self.inner.rgb_to_cmyk(rgb)
+        let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
+        let mut out = [0u8; 4];
+        self.rgb.do_transform(&rgb.map(to_byte), &mut out, 1);
+        let pct = |b: u8| b as f32 / 255.0 * 100.0;
+        crate::Cmyk {
+            c: pct(out[0]),
+            m: pct(out[1]),
+            y: pct(out[2]),
+            k: pct(out[3]),
+        }
     }
 
-    /// Lab(D50) → destination CMYK percentages.
-    fn lab_to_cmyk(&self, l: f32, a: f32, b: f32) -> crate::Cmyk {
-        self.inner.lab_to_cmyk(l, a, b)
+    fn rgb8_to_cmyk8(&self, rgb: &[[u8; 3]], out: &mut [[u8; 4]]) {
+        self.rgb
+            .do_transform(rgb.as_flattened(), out.as_flattened_mut(), rgb.len());
     }
+
+    /// Lab(D50) → destination CMYK percentages (float CMYK is 0..=100).
+    fn lab_to_cmyk(&self, l: f32, a: f32, b: f32) -> crate::Cmyk {
+        let [c, m, y, k] = float_transform::<3, 4>(&self.lab, [l, a, b]);
+        crate::Cmyk { c, m, y, k }
+    }
+}
+
+/// One float pixel through a packed-float transform.
+fn float_transform<const I: usize, const O: usize>(
+    t: &tintbox::transform::Transform,
+    input: [f32; I],
+) -> [f32; O] {
+    let bytes: [[u8; 4]; I] = input.map(f32::to_le_bytes);
+    let mut out = [[0u8; 4]; O];
+    t.do_transform(bytes.as_flattened(), out.as_flattened_mut(), 1);
+    out.map(f32::from_le_bytes)
 }
 
 /// sRGB EOTF decode — identical constants to
@@ -358,31 +396,57 @@ impl ExportDestination {
 /// same curve from both). The one in this crate is [`crate::math`]'s.
 pub(crate) use crate::math::srgb_to_linear;
 
-/// Round-trip gamut probe against the CMYK working space (M4).
-/// Native: lcms2 Lab↔CMYK transform pair; wasm32: qcms transform
-/// pair. Built from the same profile bytes as the display
-/// transform.
+/// Round-trip gamut probe against the CMYK working space (M4):
+/// Lab(D50) → CMYK(working space) → Lab(D50); the ΔE between input
+/// and round-tripped Lab is the out-of-gamut measure. Built from the
+/// same profile bytes as the display transform.
 pub struct GamutProbe {
-    #[cfg(not(target_arch = "wasm32"))]
-    inner: native_gamut::Probe,
-    #[cfg(target_arch = "wasm32")]
-    inner: wasm_gamut::Probe,
+    to_cmyk: tintbox::transform::Transform,
+    to_lab: tintbox::transform::Transform,
 }
 
 impl GamutProbe {
     pub fn new(profile_bytes: &[u8]) -> Option<Self> {
-        #[cfg(not(target_arch = "wasm32"))]
-        {
-            native_gamut::Probe::new(profile_bytes).map(|inner| Self { inner })
-        }
-        #[cfg(target_arch = "wasm32")]
-        {
-            wasm_gamut::Probe::new(profile_bytes).map(|inner| Self { inner })
-        }
+        use tintbox::format::decode::TYPE_CMYK_FLT;
+        let cmyk = tint::profile(ProfileRef::Icc(profile_bytes)).ok()?;
+        let lab = tint::lab4().ok()?;
+        // Relative colorimetric both ways — the round trip measures
+        // gamut clipping, not intent rendering.
+        let rel = Intent::RelativeColorimetric;
+        let opt = tint::Eval::Optimized;
+        let to_cmyk =
+            tint::transform(&lab, tint::LAB_FLT, &cmyk, TYPE_CMYK_FLT, rel, false, opt).ok()?;
+        let to_lab =
+            tint::transform(&cmyk, TYPE_CMYK_FLT, &lab, tint::LAB_FLT, rel, false, opt).ok()?;
+        Some(Self { to_cmyk, to_lab })
     }
 
     fn check(&self, c: WorkingColor) -> GamutStatus {
-        self.inner.check(c)
+        let lab_in = match working_to_lab(c) {
+            Some(lab) => lab,
+            // CMYK input is in its own gamut by definition.
+            None => return GamutStatus::InGamut,
+        };
+        // Float CMYK is 0..100 per channel; float Lab is real Lab.
+        let cmyk = float_transform::<3, 4>(&self.to_cmyk, lab_in);
+        let lab_out = float_transform::<4, 3>(&self.to_lab, cmyk);
+        let de = delta_e_76(lab_in, lab_out);
+        if de > GAMUT_DELTA_E_THRESHOLD {
+            GamutStatus::OutOfGamut { delta_e: de }
+        } else {
+            GamutStatus::InGamut
+        }
+    }
+}
+
+/// Resolve a WorkingColor to Lab(D50) for the round trip. CMYK
+/// returns None (already in the destination space).
+fn working_to_lab(c: WorkingColor) -> Option<[f32; 3]> {
+    match c {
+        WorkingColor::Cmyk(_) => None,
+        WorkingColor::Lab { l, a, b } => Some([l, a, b]),
+        WorkingColor::Rgb(rgb) => Some(crate::lab::srgb_to_lab_d50(rgb)),
+        WorkingColor::Gray(pct) => Some(crate::lab::srgb_to_lab_d50([1.0 - pct / 100.0; 3])),
     }
 }
 
@@ -394,316 +458,6 @@ const GAMUT_DELTA_E_THRESHOLD: f32 = 3.0;
 // CIE76 ΔE*ab — sufficient for a warning triangle (CIEDE2000 is
 // overkill for a boolean gate): the crate's one definition.
 use crate::cms::delta_e76 as delta_e_76;
-
-#[cfg(not(target_arch = "wasm32"))]
-mod native_export {
-    use super::DisplaySetup;
-    use crate::Cmyk;
-
-    pub(super) struct Dest {
-        rgb: lcms2::Transform<[u8; 3], [u8; 4]>,
-        lab: lcms2::Transform<[f32; 3], [f32; 4]>,
-    }
-
-    impl Dest {
-        pub(super) fn new(profile_bytes: &[u8], setup: DisplaySetup) -> Option<Self> {
-            use lcms2::{Flags, GlobalContext, Intent, PixelFormat, Profile};
-            let intent = match setup.intent {
-                super::Intent::Perceptual => Intent::Perceptual,
-                super::Intent::RelativeColorimetric => Intent::RelativeColorimetric,
-                super::Intent::Saturation => Intent::Saturation,
-                super::Intent::AbsoluteColorimetric => Intent::AbsoluteColorimetric,
-            };
-            let flags = if setup.bpc {
-                Flags::BLACKPOINT_COMPENSATION
-            } else {
-                Flags::default()
-            };
-            let dst = Profile::new_icc(profile_bytes).ok()?;
-            // 8-bit RGB endpoint for parity with the display path's
-            // quantisation (poppler-style 8-bit colour throughout).
-            let srgb = Profile::new_srgb();
-            let rgb = lcms2::Transform::new_flags(
-                &srgb,
-                PixelFormat::RGB_8,
-                &dst,
-                PixelFormat::CMYK_8,
-                intent,
-                flags,
-            )
-            .ok()?;
-            let lab_profile = Profile::new_lab4_context(
-                GlobalContext::new(),
-                &lcms2::CIExyY {
-                    x: 0.3457,
-                    y: 0.3585,
-                    Y: 1.0,
-                },
-            )
-            .ok()?;
-            let lab = lcms2::Transform::new_flags(
-                &lab_profile,
-                PixelFormat::Lab_FLT,
-                &dst,
-                PixelFormat::CMYK_FLT,
-                intent,
-                flags,
-            )
-            .ok()?;
-            Some(Self { rgb, lab })
-        }
-
-        pub(super) fn rgb_to_cmyk(&self, rgb: [f32; 3]) -> Cmyk {
-            let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-            let input = [[to_byte(rgb[0]), to_byte(rgb[1]), to_byte(rgb[2])]];
-            let mut out = [[0u8; 4]];
-            self.rgb.transform_pixels(&input, &mut out);
-            let pct = |b: u8| b as f32 / 255.0 * 100.0;
-            Cmyk {
-                c: pct(out[0][0]),
-                m: pct(out[0][1]),
-                y: pct(out[0][2]),
-                k: pct(out[0][3]),
-            }
-        }
-
-        pub(super) fn rgb8_to_cmyk8(&self, rgb: &[[u8; 3]], out: &mut [[u8; 4]]) {
-            self.rgb.transform_pixels(rgb, out);
-        }
-
-        pub(super) fn lab_to_cmyk(&self, l: f32, a: f32, b: f32) -> Cmyk {
-            // lcms2 CMYK_FLT is 0..100 natively.
-            let mut out = [[0f32; 4]];
-            self.lab.transform_pixels(&[[l, a, b]], &mut out);
-            Cmyk {
-                c: out[0][0],
-                m: out[0][1],
-                y: out[0][2],
-                k: out[0][3],
-            }
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-mod wasm_export {
-    use super::DisplaySetup;
-    use crate::{lab, Cmyk};
-
-    pub(super) struct Dest {
-        rgb: qcms::Transform,
-    }
-
-    impl Dest {
-        pub(super) fn new(profile_bytes: &[u8], setup: DisplaySetup) -> Option<Self> {
-            let dst = qcms::Profile::new_from_slice(profile_bytes, true)?;
-            let srgb = qcms::Profile::new_sRGB();
-            let intent = match setup.intent {
-                super::Intent::Perceptual => qcms::Intent::Perceptual,
-                super::Intent::RelativeColorimetric => qcms::Intent::RelativeColorimetric,
-                super::Intent::Saturation => qcms::Intent::Saturation,
-                super::Intent::AbsoluteColorimetric => qcms::Intent::AbsoluteColorimetric,
-            };
-            let rgb = qcms::Transform::new_to(
-                &srgb,
-                &dst,
-                qcms::DataType::RGB8,
-                qcms::DataType::CMYK,
-                intent,
-            )?;
-            Some(Self { rgb })
-        }
-
-        pub(super) fn rgb_to_cmyk(&self, rgb: [f32; 3]) -> Cmyk {
-            let to_byte = |v: f32| (v.clamp(0.0, 1.0) * 255.0).round() as u8;
-            let input = [to_byte(rgb[0]), to_byte(rgb[1]), to_byte(rgb[2])];
-            let mut out = [0u8; 4];
-            self.rgb.convert(&input, &mut out);
-            let pct = |b: u8| b as f32 / 255.0 * 100.0;
-            Cmyk {
-                c: pct(out[0]),
-                m: pct(out[1]),
-                y: pct(out[2]),
-                k: pct(out[3]),
-            }
-        }
-
-        pub(super) fn rgb8_to_cmyk8(&self, rgb: &[[u8; 3]], out: &mut [[u8; 4]]) {
-            self.rgb.convert(rgb.as_flattened(), out.as_flattened_mut());
-        }
-
-        pub(super) fn lab_to_cmyk(&self, l: f32, a: f32, b: f32) -> Cmyk {
-            // qcms has no Lab endpoint: analytic Lab→sRGB, then the
-            // RGB transform (the same degradation the gamut probe
-            // documents).
-            self.rgb_to_cmyk(lab::lab_d50_to_srgb_encoded(l, a, b))
-        }
-    }
-}
-
-#[cfg(not(target_arch = "wasm32"))]
-mod native_gamut {
-    use super::{delta_e_76, GamutStatus, WorkingColor, GAMUT_DELTA_E_THRESHOLD};
-    use crate::lab;
-
-    /// Lab(D50) → CMYK(working space) → Lab(D50) round trip via
-    /// lcms2; the ΔE between input and round-tripped Lab is the
-    /// out-of-gamut measure.
-    pub(super) struct Probe {
-        to_cmyk: lcms2::Transform<[f32; 3], [f32; 4]>,
-        to_lab: lcms2::Transform<[f32; 4], [f32; 3]>,
-    }
-
-    impl Probe {
-        pub(super) fn new(profile_bytes: &[u8]) -> Option<Self> {
-            use lcms2::{GlobalContext, Intent, PixelFormat, Profile};
-            let cmyk = Profile::new_icc(profile_bytes).ok()?;
-            // Lab4 PCS profile at the D50 white point (the ICC PCS).
-            let lab = Profile::new_lab4_context(
-                GlobalContext::new(),
-                &lcms2::CIExyY {
-                    x: 0.3457,
-                    y: 0.3585,
-                    Y: 1.0,
-                },
-            )
-            .ok()?;
-            // Relative colorimetric both ways — the round trip
-            // measures gamut clipping, not intent rendering.
-            let to_cmyk = lcms2::Transform::new(
-                &lab,
-                PixelFormat::Lab_FLT,
-                &cmyk,
-                PixelFormat::CMYK_FLT,
-                Intent::RelativeColorimetric,
-            )
-            .ok()?;
-            let to_lab = lcms2::Transform::new(
-                &cmyk,
-                PixelFormat::CMYK_FLT,
-                &lab,
-                PixelFormat::Lab_FLT,
-                Intent::RelativeColorimetric,
-            )
-            .ok()?;
-            Some(Self { to_cmyk, to_lab })
-        }
-
-        pub(super) fn check(&self, c: WorkingColor) -> GamutStatus {
-            let lab_in = match working_to_lab(c) {
-                Some(lab) => lab,
-                // CMYK input is in its own gamut by definition.
-                None => return GamutStatus::InGamut,
-            };
-            // lcms2 CMYK_FLT expects 0..100 per channel; Lab_FLT
-            // expects real Lab ranges.
-            let mut cmyk = [[0f32; 4]];
-            self.to_cmyk.transform_pixels(&[lab_in], &mut cmyk);
-            let mut lab_out = [[0f32; 3]];
-            self.to_lab.transform_pixels(&cmyk, &mut lab_out);
-            let de = delta_e_76(lab_in, lab_out[0]);
-            if de > GAMUT_DELTA_E_THRESHOLD {
-                GamutStatus::OutOfGamut { delta_e: de }
-            } else {
-                GamutStatus::InGamut
-            }
-        }
-    }
-
-    /// Resolve a WorkingColor to Lab(D50) for the round trip. CMYK
-    /// returns None (already in the destination space).
-    fn working_to_lab(c: WorkingColor) -> Option<[f32; 3]> {
-        match c {
-            WorkingColor::Cmyk(_) => None,
-            WorkingColor::Lab { l, a, b } => Some([l, a, b]),
-            WorkingColor::Rgb(rgb) => Some(lab::srgb_to_lab_d50(rgb)),
-            WorkingColor::Gray(pct) => Some(lab::srgb_to_lab_d50([1.0 - pct / 100.0; 3])),
-        }
-    }
-}
-
-#[cfg(target_arch = "wasm32")]
-mod wasm_gamut {
-    use super::{delta_e_76, GamutStatus, WorkingColor, GAMUT_DELTA_E_THRESHOLD};
-    use crate::lab;
-
-    /// qcms has no Lab pixel format on the public API, so the wasm
-    /// probe round-trips through sRGB instead: sRGB → CMYK(working)
-    /// → sRGB via two qcms transforms, comparing in Lab (computed
-    /// analytically from the sRGB endpoints). Coarser than the
-    /// lcms2 probe but the same boolean gate.
-    pub(super) struct Probe {
-        to_cmyk: qcms::Transform,
-        to_rgb: qcms::Transform,
-    }
-
-    impl Probe {
-        pub(super) fn new(profile_bytes: &[u8]) -> Option<Self> {
-            let cmyk = qcms::Profile::new_from_slice(profile_bytes, true)?;
-            let mut srgb_dst = qcms::Profile::new_sRGB();
-            srgb_dst.precache_output_transform();
-            let srgb_src = qcms::Profile::new_sRGB();
-            let to_cmyk = qcms::Transform::new_to(
-                &srgb_src,
-                &cmyk,
-                qcms::DataType::RGB8,
-                qcms::DataType::CMYK,
-                qcms::Intent::RelativeColorimetric,
-            )?;
-            let cmyk_src = qcms::Profile::new_from_slice(profile_bytes, true)?;
-            let to_rgb = qcms::Transform::new_to(
-                &cmyk_src,
-                &srgb_dst,
-                qcms::DataType::CMYK,
-                qcms::DataType::RGB8,
-                qcms::Intent::RelativeColorimetric,
-            )?;
-            Some(Self { to_cmyk, to_rgb })
-        }
-
-        pub(super) fn check(&self, c: WorkingColor) -> GamutStatus {
-            let srgb_in = match working_to_srgb(c) {
-                Some(rgb) => rgb,
-                None => return GamutStatus::InGamut,
-            };
-            let bytes_in = [
-                (srgb_in[0].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (srgb_in[1].clamp(0.0, 1.0) * 255.0).round() as u8,
-                (srgb_in[2].clamp(0.0, 1.0) * 255.0).round() as u8,
-            ];
-            let mut cmyk = [0u8; 4];
-            self.to_cmyk.convert(&bytes_in, &mut cmyk);
-            let mut bytes_out = [0u8; 3];
-            self.to_rgb.convert(&cmyk, &mut bytes_out);
-            let srgb_out = [
-                bytes_out[0] as f32 / 255.0,
-                bytes_out[1] as f32 / 255.0,
-                bytes_out[2] as f32 / 255.0,
-            ];
-            let de = delta_e_76(
-                lab::srgb_to_lab_d50(srgb_in),
-                lab::srgb_to_lab_d50(srgb_out),
-            );
-            if de > GAMUT_DELTA_E_THRESHOLD {
-                GamutStatus::OutOfGamut { delta_e: de }
-            } else {
-                GamutStatus::InGamut
-            }
-        }
-    }
-
-    /// sRGB-encoded endpoint for the wasm round trip. Lab converts
-    /// analytically; an sRGB source that clips during Lab→sRGB is
-    /// already flagged by the clamp-distance shortcut below.
-    fn working_to_srgb(c: WorkingColor) -> Option<[f32; 3]> {
-        match c {
-            WorkingColor::Cmyk(_) => None,
-            WorkingColor::Lab { l, a, b } => Some(lab::lab_d50_to_srgb_encoded(l, a, b)),
-            WorkingColor::Rgb(rgb) => Some(rgb),
-            WorkingColor::Gray(pct) => Some([1.0 - pct / 100.0; 3]),
-        }
-    }
-}
 
 #[cfg(test)]
 mod tests {

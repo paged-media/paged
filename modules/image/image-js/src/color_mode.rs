@@ -26,8 +26,8 @@
 //! Lab (D50), each stored at the document's depth, then → sRGB — so the
 //! pixels are exactly the colours a document of that mode can store, and
 //! a pixel edit lands projected the same way inside its damage. The
-//! conversions are `paged_color::cms` transforms (the engine's one CMS;
-//! lcms2 on native, moxcms on wasm32) with the Color Settings default
+//! conversions are `paged_color::cms` transforms (the engine's one CMM,
+//! the same on every target) with the Color Settings default
 //! rendering, relative colorimetric with black-point compensation.
 //!
 //! The stored channels are the planes' (image ADRs 481, 484): a CMYK,
@@ -41,7 +41,7 @@
 use std::sync::Arc;
 
 use image_core::{Region, SampleDepth};
-use paged_color::cms::{Backend, Layout, ProfileRef, Rendering, Space, Transform};
+use paged_color::cms::{Layout, ProfileRef, Rendering, Space, Transform};
 
 use crate::ingest::IngestError;
 use crate::pixels::Pixels;
@@ -416,7 +416,6 @@ impl ModeTransform {
         if !mode.projects() {
             return Ok(None);
         }
-        let backend = Backend::preferred();
         let rendering = Rendering::default();
         let (profile, space) = match mode.mode {
             ColorMode::Gray | ColorMode::Duotone => (ProfileRef::Gray(GRAY_GAMMA), Space::Gray),
@@ -432,24 +431,10 @@ impl ModeTransform {
             }
         };
         let dev = Layout::new(space, false);
-        let to = Transform::new(
-            backend,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            profile,
-            dev,
-            rendering,
-        )
-        .map_err(cms_err)?;
-        let back = Transform::new(
-            backend,
-            profile,
-            dev,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            rendering,
-        )
-        .map_err(cms_err)?;
+        let to = Transform::new(ProfileRef::Srgb, Layout::RGB, profile, dev, rendering)
+            .map_err(cms_err)?;
+        let back = Transform::new(profile, dev, ProfileRef::Srgb, Layout::RGB, rendering)
+            .map_err(cms_err)?;
         let palette = (mode.mode == ColorMode::Indexed)
             .then(|| {
                 mode.table
@@ -617,7 +602,6 @@ impl StoredToSrgb {
             _ => return Ok(None),
         };
         let t = Transform::new(
-            Backend::preferred(),
             profile,
             Layout::new(space, false),
             ProfileRef::Srgb,
@@ -742,7 +726,6 @@ pub fn spot_names(file: &image_psd::model::PsdFile) -> Vec<String> {
 /// One CIE Lab (D50) colour as sRGB 0..=1 through the CMS.
 fn lab_to_srgb(lab: [f32; 3]) -> [f32; 3] {
     let Ok(t) = Transform::new(
-        Backend::preferred(),
         ProfileRef::Lab,
         Layout::new(Space::Lab, false),
         ProfileRef::Srgb,
@@ -800,11 +783,9 @@ impl Proof {
                 )))
             }
         };
-        let backend = Backend::preferred();
         let soft = colors
             .then(|| {
                 paged_color::cms::SoftProof::new(
-                    backend,
                     ProfileRef::Srgb,
                     Layout::RGBA,
                     output,
@@ -818,7 +799,6 @@ impl Proof {
         let gamut = gamut
             .then(|| {
                 paged_color::cms::GamutCheck::new(
-                    backend,
                     ProfileRef::Srgb,
                     Layout::RGBA,
                     output,

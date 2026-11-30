@@ -1156,13 +1156,13 @@ pub fn psd_write_stack_px(
         file.header.color_mode = store.psd_mode();
         file.color_mode.raw.clear();
         let icc = match &store.kind {
-            Kind::Rgb => paged_color::cms::moxcms_srgb_icc().ok(),
+            Kind::Rgb => Some(paged_color::cms::srgb_icc()),
             Kind::Cmyk(p) => p.clone(),
             Kind::Device(crate::color_mode::ColorMode::Cmyk, _) => {
                 stack.mode().cmyk_profile.as_deref().map(<[u8]>::to_vec)
             }
             Kind::Device(crate::color_mode::ColorMode::Gray, _) => {
-                paged_color::cms::moxcms_gray_icc(crate::color_mode::GRAY_GAMMA).ok()
+                Some(paged_color::cms::gray_gamma_2_2_icc())
             }
             Kind::Device(..) => None,
         };

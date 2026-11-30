@@ -6,7 +6,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "paged.image color management (spec §10.1): the swappable CmsEngine over the engine's paged-color (qcms display lane, moxcms print lane with intents and BPC), compile-on-CPU / apply-on-GPU LUT baking."
+description = "paged.image color management (spec §10.1): the CmsEngine over the engine's one CMM (paged-color: every intent and BPC, display and print lanes alike), compile-on-CPU / apply-on-GPU LUT baking."
 
 [lints]
 workspace = true
@@ -14,22 +14,20 @@ workspace = true
 [dependencies]
 image-core = { workspace = true }
 thiserror = { workspace = true }
-# The engine's one CMS (ADR 466, PM-0014): both backends are adapters over
-# `paged_color::cms` — qcms 0.3 (cmyk + iccv4-enabled, the engine's exact
-# build: the display lane agrees with the page by construction) and moxcms
-# (the print lane: every intent, BPC through the engine's implementation
-# of Adobe's algorithm). On wasm32 paged-color carries no C; natively it
-# links lcms2 for the engine's native backend, which this crate never
-# selects.
-paged-color = { path = "../../../engine/core/crates/paged-color", features = ["moxcms"] }
+# The engine's one CMM (ADR 466, PM-0014; engine ADR 003, amendment of
+# 2026-11-30): the engine is an adapter over `paged_color::cms`, which runs
+# tintbox (Little CMS 2.19 in Rust) on every target, so the image editor and
+# the page convert alike, natively and in the browser.
+paged-color = { path = "../../../engine/core/crates/paged-color" }
 
 [dev-dependencies]
-# The native differential oracle (spec §10.1 / D-11 §F.4): lcms2 is a
-# CI-only ΔE reference for both backends — NEVER selected by this crate.
-lcms2 = "6"
+# The native differential oracle (spec §10.1 / D-11 §F.4): Little CMS, the
+# C library, is a test-only reference for the engine, never selected by
+# this crate. Always lcms2-sys's own copy (`static`), not a host library.
+lcms2 = { version = "6", features = ["static"] }
 # lcms2-sys is already in the graph (transitive dep of lcms2 above); the
-# moxcms print-lane test reaches its raw FFI directly to synthesise a
-# hermetic LUT-bearing ICC profile (distinct A2B0/A2B1 tables) — the only
-# way to prove moxcms honors per-intent LUTs, which lcms2's safe Pipeline
+# print-lane test reaches its raw FFI directly to synthesise a hermetic
+# LUT-bearing ICC profile (distinct A2B0/A2B1 tables) — the only way to
+# prove the engine honours per-intent LUTs, which lcms2's safe Pipeline
 # surface cannot assemble (no stage-insertion entry point). Dev-only.
 lcms2-sys = "4"

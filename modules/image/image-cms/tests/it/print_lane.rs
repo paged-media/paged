@@ -16,12 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The moxcms print-lane tests (D-11 ruling §F.2).
+//! The print-lane tests (D-11 ruling §F.2).
 //!
-//! moxcms is the print lane: real intent handling (all four), CMYK
-//! ingest, ICC v4 — the capabilities core's qcms build lacks (audit §A).
-//! lcms2 is the **CI-only** differential oracle (never shipped), the
-//! same dev-dep reversal as `tests/it/parity.rs`.
+//! The print lane is the engine's one CMM (tintbox, Little CMS 2.19 in
+//! Rust): real intent handling (all four), black-point compensation, CMYK
+//! ingest, ICC v4. lcms2, the C library, is the **CI-only** differential
+//! oracle (never shipped), as in `tests/it/parity.rs`.
 //!
 //! Everything is hermetic: every ICC profile is synthesised in-test via
 //! lcms2 and serialised to bytes — no network, no system / corpus
@@ -29,17 +29,19 @@
 //! measures the two CMMs over identical inputs, not profile skew.
 //!
 //! Two oracle configurations matter here:
-//!   * matrix-shaper RGB↔RGB (sRGB, swapped-primaries) — moxcms and
+//!   * matrix-shaper RGB↔RGB (sRGB, swapped-primaries) — the engine and
 //!     lcms2 are bounded per channel; intent is folded out (no
 //!     per-intent tables), so these cases bound CMM agreement.
 //!   * a LUT-bearing RGB→Lab profile with **distinct** A2B0 (Perceptual)
-//!     and A2B1 (colorimetric) tables — this is what proves moxcms
-//!     honors intents (the qcms gap). lcms2's safe `Pipeline` surface
+//!     and A2B1 (colorimetric) tables — this is what proves the engine
+//!     honours intents. lcms2's safe `Pipeline` surface
 //!     cannot assemble such a profile (no stage-insertion entry point),
 //!     so it is built through `lcms2-sys` raw FFI in [`rgb_lut_icc`].
 
-use image_cms::moxcms_engine::MoxcmsEngine;
-use image_cms::qcms_engine::QcmsEngine;
+// The bounds are 0 (the engine converts as lcms2 does) and keep their `<=`.
+#![allow(clippy::absurd_extreme_comparisons)]
+
+use image_cms::tintbox_engine::TintboxEngine;
 use image_cms::{CmsEngine, Intent, Profile};
 use image_core::{ContentHash, IccHash};
 
@@ -48,13 +50,11 @@ use lcms2::{
 };
 
 /// Per-channel acceptance bound for the differential oracle, in 8-bit
-/// codes (matching `tests/it/parity.rs`). Both CMMs share the same 8-bit
-/// endpoints and the same (Perceptual / RelativeColorimetric, no-BPC)
-/// configuration; the residual is matrix / shaper rounding inside each
-/// engine's RGB→RGB pipeline. 3/255 ≈ 1.2% is well below a JND yet tight
-/// enough that a real divergence (swapped channel, missed gamma) trips
-/// it. The tests print the measured max so a tightening is data-backed.
-const MAX_CHANNEL_DEVIATION: u8 = 3;
+/// codes (matching `tests/it/parity.rs`): none. The engine is Little CMS
+/// 2.19 reimplemented, and converts to the same bytes (measured 0/255 since
+/// the engine became tintbox, engine ADR 003; it was 3/255 while this lane
+/// was moxcms).
+const MAX_CHANNEL_DEVIATION: u8 = 0;
 
 /// Build an interned-style [`Profile`] from raw ICC bytes, hashing them
 /// the way [`image_cms::ProfileInterner`] does so the handle identity
@@ -144,7 +144,7 @@ fn patch_ramp() -> Vec<u8> {
 
 /// Synthesise a hermetic RGB→Lab v2 ICC profile carrying **two distinct
 /// LUTs**: AToB0 (Perceptual) and AToB1 (Relative/Absolute colorimetric),
-/// differing by a fixed shift on the Lab a/b axes. moxcms selects A2B0
+/// differing by a fixed shift on the Lab a/b axes. The engine selects A2B0
 /// for Perceptual and A2B1 for the colorimetric intents, so a transform
 /// through this profile is provably intent-dependent — the lever for the
 /// intent-difference smoke test.
@@ -303,14 +303,14 @@ fn rgb_lut_icc() -> Vec<u8> {
     }
 }
 
-/// (1) moxcms sRGB→sRGB compiles and is a near-identity on the ramp,
+/// (1) engine sRGB→sRGB compiles and is a near-identity on the ramp,
 /// with alpha passed through verbatim.
 #[test]
 fn image_cms_print_lane_moxcms_srgb_near_identity() {
     let srgb = profile_from_bytes(srgb_icc());
-    let t = MoxcmsEngine
+    let t = TintboxEngine
         .compile(&srgb, &srgb, Intent::Perceptual, false)
-        .expect("moxcms sRGB→sRGB must compile");
+        .expect("engine sRGB→sRGB must compile");
 
     let original = patch_ramp();
     let mut pixels = original.clone();
@@ -329,7 +329,7 @@ fn image_cms_print_lane_moxcms_srgb_near_identity() {
             max_rgb_dev = max_rgb_dev.max(dev);
             assert!(
                 dev <= MAX_CHANNEL_DEVIATION,
-                "moxcms sRGB→sRGB not near-identity at patch {i} channel {c}: {} vs {} (dev {dev})",
+                "engine sRGB→sRGB not near-identity at patch {i} channel {c}: {} vs {} (dev {dev})",
                 out[c],
                 inp[c]
             );
@@ -340,11 +340,11 @@ fn image_cms_print_lane_moxcms_srgb_near_identity() {
             inp[3], out[3]
         );
     }
-    eprintln!("moxcms identity sRGB→sRGB: max per-channel deviation = {max_rgb_dev}/255");
+    eprintln!("engine identity sRGB→sRGB: max per-channel deviation = {max_rgb_dev}/255");
 }
 
 /// (2) The three-way differential oracle: the swapped-primaries→sRGB
-/// patches through moxcms and through lcms2 (8-bit RGB_8, Flags::default
+/// patches through the engine and through lcms2 (8-bit RGB_8, Flags::default
 /// = no BPC) must agree per channel within [`MAX_CHANNEL_DEVIATION`], for
 /// **both** Perceptual and RelativeColorimetric. Matrix-shaper profiles
 /// carry no per-intent tables, so the two intents fold to the same matrix
@@ -365,12 +365,12 @@ fn image_cms_print_lane_moxcms_lcms2_oracle_per_channel() {
 
     let mut worst: (u8, &str, usize, usize) = (0, "", 0, 0);
     for &(intent, lintent, name) in intents {
-        // moxcms path (the print backend) — RGBA8 in place.
+        // The engine's path — RGBA8 in place.
         let src = profile_from_bytes(swapped_bytes.clone());
         let dst = profile_from_bytes(srgb_bytes.clone());
-        let mt = MoxcmsEngine
+        let mt = TintboxEngine
             .compile(&src, &dst, intent, false)
-            .unwrap_or_else(|e| panic!("moxcms compile {name}: {e}"));
+            .unwrap_or_else(|e| panic!("engine compile {name}: {e}"));
         let mut mox_out = patch_ramp();
         mt.apply_rgba8(&mut mox_out);
 
@@ -411,24 +411,23 @@ fn image_cms_print_lane_moxcms_lcms2_oracle_per_channel() {
                 }
                 assert!(
                     dev <= MAX_CHANNEL_DEVIATION,
-                    "{name} patch {i} channel {c}: moxcms {} vs lcms2 {} (dev {dev} > {MAX_CHANNEL_DEVIATION})",
+                    "{name} patch {i} channel {c}: engine {} vs lcms2 {} (dev {dev} > {MAX_CHANNEL_DEVIATION})",
                     m[c],
                     l[c]
                 );
             }
-            // Alpha contractually untouched by the moxcms RGBA path.
+            // Alpha contractually untouched by the RGBA path.
             assert_eq!(m[3], ramp[i * 4 + 3], "alpha mutated at patch {i}");
         }
     }
     eprintln!(
-        "moxcms↔lcms2 worst per-channel deviation = {}/255 ({} patch {} channel {})",
+        "engine↔lcms2 worst per-channel deviation = {}/255 ({} patch {} channel {})",
         worst.0, worst.1, worst.2, worst.3
     );
 }
 
-/// (3) BPC on/off. moxcms 0.8 has no black-point compensation of its
-/// own; the engine's CMS (`paged_color::cms::bpc`, Adobe's published
-/// algorithm) supplies it. On a display profile whose black is LIFTED
+/// (3) BPC on/off: Little CMS's implementation of Adobe's published
+/// algorithm. On a display profile whose black is LIFTED
 /// (its TRC never reaches zero) → sRGB at RelativeColorimetric — a pair
 /// with a real black point to compensate — `bpc: true` must MOVE pixels,
 /// the way lcms2's BLACKPOINT_COMPENSATION does, and land within the
@@ -440,12 +439,12 @@ fn image_cms_print_lane_moxcms_lcms2_oracle_per_channel() {
 fn image_cms_print_lane_moxcms_bpc_matches_lcms2__feat__color_swatches_cms_unified() {
     let src = profile_from_bytes(lifted_rgb_icc());
     let dst = profile_from_bytes(srgb_icc());
-    let t_off = MoxcmsEngine
+    let t_off = TintboxEngine
         .compile(&src, &dst, Intent::RelativeColorimetric, false)
-        .expect("moxcms compile (bpc off)");
-    let t_on = MoxcmsEngine
+        .expect("engine compile (bpc off)");
+    let t_on = TintboxEngine
         .compile(&src, &dst, Intent::RelativeColorimetric, true)
-        .expect("moxcms compile (bpc on)");
+        .expect("engine compile (bpc on)");
     assert!(t_on.bpc, "bpc flag must be recorded on the handle");
     assert!(!t_off.bpc, "bpc:false must be recorded on the handle");
 
@@ -486,32 +485,31 @@ fn image_cms_print_lane_moxcms_bpc_matches_lcms2__feat__color_swatches_cms_unifi
         .flat_map(|(m, l)| (0..3).map(move |c| m[c].abs_diff(l[c])))
         .max()
         .unwrap_or(0);
-    eprintln!("BPC: moxcms + engine BPC vs lcms2 BPC, worst per-channel = {worst}/255");
+    eprintln!("BPC: engine vs lcms2 BPC, worst per-channel = {worst}/255");
     assert!(
         worst <= MAX_CHANNEL_DEVIATION,
-        "moxcms+BPC vs lcms2+BPC: {worst}/255 > {MAX_CHANNEL_DEVIATION}"
+        "engine+BPC vs lcms2+BPC: {worst}/255 > {MAX_CHANNEL_DEVIATION}"
     );
 }
 
-/// (4) Intent-difference smoke: through moxcms, Perceptual and
+/// (4) Intent-difference smoke: through the engine, Perceptual and
 /// AbsoluteColorimetric produce DIFFERENT output on at least one patch —
-/// proving intents are honored (the qcms gap, audit §A: qcms collapses
-/// Saturation/Absolute to nearest supported behaviour). Uses the
-/// LUT-bearing RGB→Lab profile whose A2B0 (Perceptual) and A2B1
-/// (colorimetric) tables differ; the matrix-shaper sRGB destination is
-/// the common sink. A control assertion shows qcms does NOT differentiate
-/// these intents on the same profiles (it has no per-intent LUT path).
+/// proving intents are honoured (the audit §A gap of the old qcms lane,
+/// which collapsed Saturation/Absolute to its nearest supported
+/// behaviour). Uses the LUT-bearing RGB→Lab profile whose A2B0
+/// (Perceptual) and A2B1 (colorimetric) tables differ; the matrix-shaper
+/// sRGB destination is the common sink.
 #[test]
 fn image_cms_print_lane_moxcms_intents_not_ignored() {
     let lut_src = profile_from_bytes(rgb_lut_icc());
     let dst = profile_from_bytes(srgb_icc());
 
-    let perc = MoxcmsEngine
+    let perc = TintboxEngine
         .compile(&lut_src, &dst, Intent::Perceptual, false)
-        .expect("moxcms compile Perceptual");
-    let abs = MoxcmsEngine
+        .expect("engine compile Perceptual");
+    let abs = TintboxEngine
         .compile(&lut_src, &dst, Intent::AbsoluteColorimetric, false)
-        .expect("moxcms compile AbsoluteColorimetric");
+        .expect("engine compile AbsoluteColorimetric");
 
     let mut p_out = patch_ramp();
     let mut a_out = patch_ramp();
@@ -528,36 +526,10 @@ fn image_cms_print_lane_moxcms_intents_not_ignored() {
         .unwrap_or(0);
     assert!(
         max_dev > 0,
-        "moxcms must honor intents: Perceptual and AbsoluteColorimetric produced identical output \
+        "the engine must honour intents: Perceptual and AbsoluteColorimetric produced identical output \
          through a profile with distinct A2B0/A2B1 tables (intent ignored)"
     );
     eprintln!(
-        "moxcms intents honored: Perceptual vs AbsoluteColorimetric max per-channel deviation = {max_dev}/255"
+        "engine intents honoured: Perceptual vs AbsoluteColorimetric max per-channel deviation = {max_dev}/255"
     );
-
-    // Control: qcms on the SAME profiles does not differentiate these
-    // intents (it lacks the per-intent LUT path — the audit §A gap moxcms
-    // closes). Only assert if qcms accepts the synthetic LUT profile.
-    if let (Ok(qp), Ok(qa)) = (
-        QcmsEngine.compile(&lut_src, &dst, Intent::Perceptual, false),
-        QcmsEngine.compile(&lut_src, &dst, Intent::AbsoluteColorimetric, false),
-    ) {
-        let mut qp_out = patch_ramp();
-        let mut qa_out = patch_ramp();
-        qp.apply_rgba8(&mut qp_out);
-        qa.apply_rgba8(&mut qa_out);
-        let q_dev = qp_out
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .zip(qa_out.as_chunks::<4>().0)
-            .flat_map(|(p, a)| (0..3).map(move |c| p[c].abs_diff(a[c])))
-            .max()
-            .unwrap_or(0);
-        eprintln!(
-            "control: qcms Perceptual vs AbsoluteColorimetric max per-channel deviation = {q_dev}/255 (the gap moxcms closes)"
-        );
-    } else {
-        eprintln!("control: qcms did not accept the synthetic LUT profile (skipped)");
-    }
 }

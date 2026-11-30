@@ -84,7 +84,7 @@
   tier: shipped          # decode: everything paged-raster reads (strips, tiles, planar, 1–64-bit, Gray/RGB/CMYK/Lab/palette/YCbCr, layered composite); encode Gray/RGB/CMYK 8/16-bit, LZW/Deflate, ICC/XMP/IPTC/resolution
   # CMYK export converts the session's sRGB through a chosen CMYK output
   # profile (or a CMYK source's own) with an intent, via paged-color
-  # (lcms2 native, qcms wasm); without one, the naive formula, said so and
+  # (the engine's one CMM); without one, the naive formula, said so and
   # untagged. The document's CMYK profile is not reachable from a bundle
   # (the contract names it, it does not hand out its bytes).
   provenance:

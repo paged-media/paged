@@ -97,8 +97,9 @@ docs/reference/idml-coverage.json`; its tests fail when the committed file
   Vello on wgpu, sharing `vello_map.rs` (paths, paints, blends, strokes).
 - `crates/paged-renderer/` — top-level `pipeline::build` / `render`.
   `StoryEmitter` per-story state. `paged-inspect` CLI.
-- `crates/paged-color/` — the CMS: lcms2 on native, qcms (pure Rust) on wasm32; the naive
-  CMYK conversion is the fallback on both when no CMYK profile is configured.
+- `crates/paged-color/` — the CMS: one CMM on native and wasm32, tintbox (Little CMS 2.19 in
+  Rust, the fork in `vendor/tintbox`, byte-identical to the C library; ADR 003); lcms2 is only
+  the tests' oracle. The naive CMYK conversion is the fallback when no CMYK profile is configured.
 - `crates/paged-raster/` — raster probe/decode/encode (ADR 1005): TIFF through `tiff`,
   PSD/PSB merged composites through paged-psd, EPS previews, DNG (a default develop), AVIF
   (rav1d) and JPEG XL (jxl-oxide) behind default features, the web and small formats through

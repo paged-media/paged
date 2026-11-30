@@ -16,26 +16,25 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! The lcms2-vs-qcms differential parity test (spec §10.1, D-11 §F.4).
+//! The display lane's differential parity test (spec §10.1, D-11 §F.4).
 //!
-//! qcms is the shipped display backend; lcms2 is the **CI-only** oracle
-//! that never ships (the plugin's no-C-in-default-build rule). This is
-//! the inverse of core's `paged-color/tests/parity.rs`, where qcms is
-//! the native dev-dep oracle for lcms2; here lcms2 is the dev-dep oracle
-//! for qcms.
+//! The engine (the engine's one CMM, tintbox: Little CMS 2.19 in Rust) is
+//! what ships; lcms2, the C library, is the **CI-only** oracle that never
+//! ships (the plugin's no-C-in-default-build rule).
 //!
 //! Everything is hermetic: the ICC profiles are synthesised in-test via
 //! lcms2 and serialised to bytes — no network, no system / corpus
 //! profiles. Both engines consume the *same* bytes, so the comparison
 //! measures the two CMMs over identical inputs, not profile skew.
 //!
-//! The oracle runs lcms2 with `Flags::default()` — Perceptual intent,
-//! **no black-point compensation** — because qcms exposes no BPC (audit
-//! §A): comparing against an lcms2 transform *with* BPC would measure a
-//! capability gap the display lane deliberately doesn't have, not a CMM
-//! divergence. The print lane (moxcms, M1) owns BPC fidelity.
+//! The oracle runs lcms2 with `Flags::default()` — Perceptual intent, no
+//! black-point compensation requested — the display lane's configuration
+//! (`tests/it/print_lane.rs` holds BPC).
 
-use image_cms::qcms_engine::QcmsEngine;
+// The bounds are 0 (the engine converts as lcms2 does) and keep their `<=`.
+#![allow(clippy::absurd_extreme_comparisons)]
+
+use image_cms::tintbox_engine::TintboxEngine;
 use image_cms::{CmsEngine, Intent, Profile};
 use image_core::{ContentHash, IccHash};
 
@@ -44,14 +43,10 @@ use lcms2::{
 };
 
 /// Per-channel acceptance bound for the differential oracle, in 8-bit
-/// codes. Both CMMs share the same 8-bit endpoints and the same
-/// (Perceptual, no-BPC) configuration; the only residual is matrix /
-/// shaper rounding inside each engine's RGB→RGB pipeline. 3/255 ≈ 1.2%
-/// is comfortably below a just-noticeable difference yet tight enough
-/// that a real divergence (e.g. a swapped channel or a missed gamma)
-/// trips it immediately. The test prints the measured max so a tightening
-/// is data-backed, never guessed.
-const MAX_CHANNEL_DEVIATION: u8 = 3;
+/// codes: none. The engine is Little CMS 2.19 reimplemented, and converts
+/// to the same bytes (measured 0/255 since the engine became tintbox, engine
+/// ADR 003; it was 3/255 while this lane was qcms).
+const MAX_CHANNEL_DEVIATION: u8 = 0;
 
 /// Build an interned-style [`Profile`] from raw ICC bytes, hashing them
 /// the way [`image_cms::ProfileInterner`] does so the handle's identity
@@ -146,7 +141,7 @@ fn patch_ramp() -> Vec<u8> {
 #[test]
 fn image_cms_core_consistency_identity_srgb_near_identity() {
     let srgb = profile_from_bytes(srgb_icc());
-    let t = QcmsEngine
+    let t = TintboxEngine
         .compile(&srgb, &srgb, Intent::Perceptual, false)
         .expect("sRGB→sRGB must compile");
 
@@ -183,7 +178,7 @@ fn image_cms_core_consistency_identity_srgb_near_identity() {
 }
 
 /// (3) The differential oracle: the same patches through lcms2 (8-bit
-/// RGB_8, Perceptual, no BPC) and through the qcms `CompiledTransform`
+/// RGB_8, Perceptual, no BPC) and through the engine's `CompiledTransform`
 /// must agree per channel within [`MAX_CHANNEL_DEVIATION`]. Run for both
 /// the identity (sRGB→sRGB) and a real LUT pipeline (swapped→sRGB).
 #[test]
@@ -198,17 +193,17 @@ fn image_cms_core_consistency_lcms2_qcms_per_channel() {
 
     let mut worst: (u8, &str, usize, usize) = (0, "", 0, 0);
     for &(name, src_bytes, dst_bytes) in cases {
-        // qcms path (the shipped backend) — RGBA8 in place.
+        // The engine's path (what ships) — RGBA8 in place.
         let src = profile_from_bytes(src_bytes.to_vec());
         let dst = profile_from_bytes(dst_bytes.to_vec());
-        let qt = QcmsEngine
+        let qt = TintboxEngine
             .compile(&src, &dst, Intent::Perceptual, false)
-            .unwrap_or_else(|e| panic!("qcms compile {name}: {e}"));
-        let mut qcms_out = patch_ramp();
-        qt.apply_rgba8(&mut qcms_out);
+            .unwrap_or_else(|e| panic!("engine compile {name}: {e}"));
+        let mut engine_out = patch_ramp();
+        qt.apply_rgba8(&mut engine_out);
 
         // lcms2 oracle — RGB_8 → RGB_8, Perceptual, Flags::default()
-        // (NO black-point compensation: qcms has none, audit §A).
+        // (no black-point compensation requested: the display lane's configuration).
         let lsrc = LcmsProfile::new_icc(src_bytes).expect("lcms2 src profile");
         let ldst = LcmsProfile::new_icc(dst_bytes).expect("lcms2 dst profile");
         let lt: Transform<[u8; 3], [u8; 3]> = Transform::new_flags(
@@ -231,7 +226,7 @@ fn image_cms_core_consistency_lcms2_qcms_per_channel() {
         let mut rgb_out = vec![[0u8; 3]; rgb_in.len()];
         lt.transform_pixels(&rgb_in, &mut rgb_out);
 
-        for (i, (q, l)) in qcms_out
+        for (i, (q, l)) in engine_out
             .as_chunks::<4>()
             .0
             .iter()
@@ -245,7 +240,7 @@ fn image_cms_core_consistency_lcms2_qcms_per_channel() {
                 }
                 assert!(
                     dev <= MAX_CHANNEL_DEVIATION,
-                    "{name} patch {i} channel {c}: qcms {} vs lcms2 {} (dev {dev} > {MAX_CHANNEL_DEVIATION})",
+                    "{name} patch {i} channel {c}: engine {} vs lcms2 {} (dev {dev} > {MAX_CHANNEL_DEVIATION})",
                     q[c],
                     l[c]
                 );
@@ -253,7 +248,7 @@ fn image_cms_core_consistency_lcms2_qcms_per_channel() {
         }
     }
     eprintln!(
-        "lcms2↔qcms worst per-channel deviation = {}/255 ({} patch {} channel {})",
+        "lcms2↔engine worst per-channel deviation = {}/255 ({} patch {} channel {})",
         worst.0, worst.1, worst.2, worst.3
     );
 }
@@ -267,7 +262,7 @@ fn image_cms_core_consistency_lcms2_qcms_per_channel() {
 fn image_cms_core_consistency_bake_lut_identity_corners() {
     const DIM: u32 = 17;
     let srgb = profile_from_bytes(srgb_icc());
-    let t = QcmsEngine
+    let t = TintboxEngine
         .compile(&srgb, &srgb, Intent::Perceptual, false)
         .expect("sRGB→sRGB must compile");
     let lut = t.bake_lut(DIM);

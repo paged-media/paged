@@ -277,3 +277,10 @@ any dependency allocates from it:
 
 Evidence: `tests/budget.rs` (an allocator that records the largest request), the reproducer
 `engine/core/fuzz/regressions/raster-avif-mdat-past-end.avif`.
+
+## Note — 2026-11-30: one CMM ([ADR 003](003-lcms2-color.md), amendment of 2026-11-30)
+
+CMYK and Lab rasters convert through `paged_color::cms` on every target with the same CMM,
+tintbox (Little CMS 2.19 in Rust): the wasm32 path no longer differs from the native one (it was
+qcms, then moxcms). `moxcms` is no longer a direct dependency: the sRGB profile an export embeds
+is the same bytes, kept as data in paged-color (`cms::srgb_icc`).

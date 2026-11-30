@@ -52,8 +52,9 @@ content, and `paged-store` the codec that writes `Document` as a container part
 `paragraph-breaker` and three composers of its own (`single_line.rs`, `ragged.rs`,
 `first_fit.rs`), hyphenates, and caches laid-out paragraphs under a blake3 key
 ([ADR 102](adr/102-text-stack.md), [ADR 103](adr/103-hyphenation-sources.md)).
-`paged-color` wraps `lcms2` on native targets and `qcms` on `wasm32`
-([ADR 003](adr/003-lcms2-color.md)).
+`paged-color` is the colour management engine: one CMM, tintbox (Little CMS 2.19 reimplemented
+in Rust, the fork in `vendor/tintbox`), on native and `wasm32` alike
+([ADR 003](adr/003-lcms2-color.md), amendment of 2026-11-30).
 
 **Output.** `paged-compose` defines the display list, the effect masks and the scene-layer
 types plugins submit. `paged-gpu` owns the `PathRasterizer` trait and two implementations

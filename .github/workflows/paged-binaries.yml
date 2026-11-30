@@ -15,8 +15,8 @@ name: paged / native binaries
 #
 # Linux is musl and static: one binary per architecture runs on every
 # distribution, glibc of any age and Alpine's musl. The C the binary carries
-# (Little CMS through lcms2-sys `static`, ring's) is compiled by musl-gcc for
-# it. macOS targets 11 and links nothing outside the system. Windows links the
+# (ring's) is compiled by musl-gcc for it. macOS targets 11 and links nothing
+# outside the system. Windows links the
 # C runtime statically (no Visual C++ redistributable needed).
 #
 # Each job uploads `paged-cli-<platform>`, the one file; release.yml's `npm`

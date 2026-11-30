@@ -71,3 +71,12 @@ stale conversion and every default-keyed lookup is unchanged.
   Photoshop shows; both lanes are the engine's code.
 - The renderer's per-frame intent applies to CMYK rasters; an RGB or gray raster's embedded
   profile is still not applied by the renderer.
+
+## Note — 2026-11-30: one CMM ([ADR 003](003-lcms2-color.md), amendment of 2026-11-30)
+
+The API stands (`Transform`, `Intent`, `Rendering`, `SoftProof`, `GamutCheck`); what was behind it
+is now one CMM, tintbox (Little CMS 2.19 in Rust), on every target. `Backend`, `BpcMode` and the
+software black-point compensation are gone: Little CMS compensates itself, as the lcms2 backend
+always did, and the software path existed for moxcms. The consequences above about wasm32 (moxcms
+for placed rasters, qcms on the paint path) and about moxcms's distances from lcms2 no longer
+apply: wasm32 converts as native, which is Little CMS 2.19 byte for byte.

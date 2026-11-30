@@ -17,7 +17,7 @@
  */
 
 //! Raw pixel-format conversions to RGBA: greyscale (L8/L16), RGB24,
-//! and CMYK32 (ICC-managed via lcms2 when a profile is present,
+//! and CMYK32 (ICC-managed through paged-color when a profile is present,
 //! naive Adobe-style multiplicative fallback otherwise).
 
 // These conversions feed the native image-decode path; on wasm32 that path
@@ -67,9 +67,8 @@ pub(super) fn rgb24_to_rgba(src: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
 }
 
 /// Track 1b dispatcher: route a CMYK JPEG buffer through the embedded
-/// ICC profile when present (and the platform supports lcms2),
-/// falling back to the Adobe-naive multiplicative form on
-/// missing/invalid profiles or wasm32 targets.
+/// ICC profile when present, falling back to the Adobe-naive
+/// multiplicative form on missing/invalid profiles.
 pub(super) fn cmyk32_to_rgba(
     src: &[u8],
     w: u32,
@@ -116,9 +115,9 @@ pub(super) fn cmyk32_to_rgba(
     cmyk32_to_rgba_naive(src, w, h)
 }
 
-/// Batch CMYK-8 → sRGB-byte transform via lcms2. Chunked so peak
-/// intermediate memory stays bounded (the largest legal output at
-/// the decode cap is 4096×4096 ≈ 64MB CMYK input + ~48MB lcms2
+/// Batch CMYK-8 → sRGB-byte transform through paged-color. Chunked so
+/// peak intermediate memory stays bounded (the largest legal output at
+/// the decode cap is 4096×4096 ≈ 64MB CMYK input + ~48MB CMM
 /// scratch + 64MB RGBA output; chunking drops the scratch to ~28KB).
 fn cmyk32_to_rgba_via_icc(
     src: &[u8],
@@ -155,8 +154,7 @@ fn cmyk32_to_rgba_via_icc(
 /// Naive Adobe-style CMYK → sRGB. The Adobe CMYK-JPEG convention
 /// stores channels inverted (byte 255 = no ink) so the multiplicative
 /// form simplifies to `R = C_byte * K_byte / 255` etc. Used as the
-/// fallback when no ICC profile is present (or on wasm32 where lcms2
-/// is unavailable).
+/// fallback when no ICC profile is present.
 fn cmyk32_to_rgba_naive(src: &[u8], w: u32, h: u32) -> Option<Vec<u8>> {
     let pixels = (w as usize).checked_mul(h as usize)?;
     if src.len() != pixels.checked_mul(4)? {

@@ -292,14 +292,13 @@ pub struct PipelineOptions<'a> {
     pub fallback_frame_fill: Paint,
     /// Fill paint for runs that have no resolvable FillColor.
     pub fallback_text_paint: Paint,
-    /// CMYK ICC profile bytes. When present (and on a target with
-    /// lcms2 available — i.e. not wasm32), CMYK swatches are routed
+    /// CMYK ICC profile bytes. When present, CMYK swatches are routed
     /// through ICC instead of the naive math in `paged-parse::graphic`.
     /// None → naive conversion (existing behaviour).
     pub cmyk_icc_profile: Option<&'a [u8]>,
     /// Concept 2 — rendering intent for the CMYK display transform.
     /// The default reproduces the previously hardcoded behaviour
-    /// (Relative Colorimetric on native; qcms maps it per target).
+    /// (Relative Colorimetric).
     pub cmyk_intent: paged_color::Intent,
     /// Concept 2 — black-point compensation for the CMYK display
     /// transform. Default `true` (the previously hardcoded value).

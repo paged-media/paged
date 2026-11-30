@@ -600,7 +600,7 @@ workgroup: 16×16 over the tile grid
 
 ### 10.1 CMS (`image-cms`) — audit-gated engine choice
 
-_Status note (2026-10-02): this section predates the implementation; see [ADR 457](adr/457-colour-management.md). The engine choice was made: the hybrid, qcms for display and moxcms for the print lane, behind one `CmsEngine` trait. "Apply on GPU" is not wired: no `cms.apply` kernel exists, and transforms run on the CPU at ingest (see [design/colour-management-at-ingest.md](design/colour-management-at-ingest.md))._
+_Status note (2026-10-02): this section predates the implementation; see [ADR 457](adr/457-colour-management.md). The engine choice was made: the hybrid, qcms for display and moxcms for the print lane, behind one `CmsEngine` trait; since 2026-11-30 both lanes are the engine's one CMM, tintbox (Little CMS 2.19 in Rust), on every target ([ADR 457](adr/457-colour-management.md), amendment of 2026-11-30). "Apply on GPU" is not wired: no `cms.apply` kernel exists, and transforms run on the CPU at ingest (see [design/colour-management-at-ingest.md](design/colour-management-at-ingest.md))._
 
 **Status: open pending A-0 / D-11.** Paged core currently uses **qcms**
 (FirefoxGraphics) for color management. The plugin's isolation contract

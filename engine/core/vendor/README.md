@@ -60,13 +60,14 @@ a_damaged` passes against it with the `[patch]` line removed): delete
 | `.crate`    | sha256 `19d3b9ef45699a6c0e1a13529ddf9aadc23189d246846f8657cb1794f64cb82c` |
 | Licence     | MIT (`tintbox/LICENSE`)                                         |
 | Patch       | `tintbox.patch`                                                 |
-| Decision    | `docs/adr/003-lcms2-color.md`, the note of 2026-11-30           |
+| Decision    | `docs/adr/003-lcms2-color.md`, the note and the amendment of 2026-11-30 |
 
-**Why.** tintbox is to replace lcms2 as the one CMS of native and wasm32
-(paged-color's `tintbox` feature, `cms::Backend::Tintbox`). It converts 8-bit
-samples to the same bytes as lcms2, but the published crate did it two to four
-times slower. The fork is that crate made fast without changing an output
-byte. What the patch changes:
+**Why.** tintbox is the engine's one colour management engine, on native and
+wasm32 (paged-color, engine ADR 003); Little CMS itself is only the tests'
+oracle. It converts to the same values as Little CMS 2.19, but the published
+crate did it two to four times slower on 8-bit pixels and far slower on float
+ones. The fork is that crate made fast without changing an output value. What
+the patch changes:
 
 - the n-D interpolators (`src/interp.rs`) read the shifted `Domain` of each
   level as a sub-slice instead of cloning the `InterpParams` (three heap
@@ -81,18 +82,37 @@ byte. What the patch changes:
   the caller's buffers instead of two 128-sample scratch copies;
 - `do_transform` runs the plain 8-bit chunky formats (1, 3 or 4 channels, no
   extra channels or flags) through an inlined unpack and pack, specialised by
-  channel count, with lcms2's one-pixel cache (`CachedXFORM`).
+  channel count, with lcms2's one-pixel cache (`CachedXFORM`); the device
+  links lcms2 installs for them (`PrelinEval8`, the bare tetrahedral and
+  4-input CLUT interpolators) run as kernels for the known channel counts
+  (`Clut16`), resolved once per call; a one-channel 8-bit transform reads a
+  256-entry table of its own outputs, built at construction by the same
+  evaluation (`byte_table`);
+- the batched evaluator's float path (`src/opt/batched.rs`, what
+  `OptimizationStrategy::AccurateFast` runs, the same values as the
+  unoptimised pipeline) reads its stages out once: tabulated curves, builtin
+  parametric curves (the reversed type 4's breakpoint, a `pow` of the
+  parameters alone, computed once: `reversed_4_disc`), the first stage's
+  curves at the 256 values an 8-bit sample widens to, fixed-size matrices and
+  CLUT kernels, and runs of tabulated curves and 16-bit CLUTs on 16-bit words
+  (`FloatWordRun`; each such stage quantizes its input first, and the widening
+  and quantizing between two of them is the identity on every word, checked
+  when the run is built); plain float formats (`plain_float_channels`) unpack
+  and pack inline; the scratch is sized to the pipeline's widest stage, not
+  128 channels; a transform with a float end skips the 16-bit eval's tables.
 
 Every other file is byte-identical to the published crate, except for the
 patch; the copy leaves out the crate's `Cargo.lock` and `.cargo_vcs_info.json`.
 The crate's own unit tests need its unpublished `tintbox-oracle` and do not run
 from a published copy. **What holds the patch:** paged-color's
-`tests/tintbox_parity.rs` (CI: core-ci's `tintbox parity` step), tintbox
-against lcms2 under every intent with and without BPC, dense 8-bit grids that
-must be the same bytes. Run it after every change, with more profiles than CI
-has where you have them (`PAGED_TINTBOX_PROFILES`, a path list); the speed is
-`cargo run --release -p paged-color --features tintbox,moxcms --example
-cms_speed`.
+`tests/tintbox_parity.rs` (part of every paged-color test run), tintbox
+against lcms2 under every intent with and without BPC, optimised and exact,
+dense and pseudo-random 8-bit input that must be the same bytes, float input
+that must be within 1e-9, and the renderer's own transforms. Run it after every
+change, in release, with more profiles than CI has where you have them
+(`PAGED_TINTBOX_PROFILES`, a path list); the speed is `cargo run --release -p
+paged-color --example cms_speed` (against lcms2 natively; a `wasm32-wasip1`
+build runs under a WASI host).
 
 **Change it:** edit `vendor/tintbox`, then write the patch again from the
 published crate:
@@ -112,7 +132,8 @@ the patch (`cd vendor/tintbox && patch -p1 < ../tintbox.patch`), resolve what
 no longer applies, run the parity test, then update this table and re-lock
 both workspaces (`cargo metadata` in `engine/core` and in `engine/core/fuzz`).
 Check a copy against its release with `diff -r <unpacked crate> vendor/tintbox`:
-only the two files named above and the patched lines may differ.
+only the two files named above and the patched lines may differ; applying
+`tintbox.patch` to the unpacked crate must give the copy.
 
 **Drop** (a release is as fast, with the same bytes): delete `vendor/tintbox`,
 `tintbox.patch`, this section and the `tintbox` lines of both

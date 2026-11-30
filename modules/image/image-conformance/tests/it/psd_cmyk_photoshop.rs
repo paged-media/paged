@@ -30,7 +30,7 @@
 //! 1. INK STORAGE — `patches` fills known ink percentages; the decode must
 //!    read them back (the file stores ink INVERTED: 255 = no ink).
 //! 2. WHICH CONVERSION — our ink transform (`image_js::cmyk::InkTransform`,
-//!    moxcms relative colorimetric + BPC through the embedded profile) applied to the
+//!    relative colorimetric + BPC through the embedded profile) applied to the
 //!    merged CMYK numbers, against Photoshop's own conversion of the same
 //!    numbers. [`CONVERSION`] holds the distances.
 //! 3. COMPOSITING SPACE — our layered import converts each plate and
@@ -288,13 +288,20 @@ fn cmyk_layer_channels_decode_to_the_filled_ink__feat__image_psd_layer_import() 
 /// conversion of them, per view: (max, mean) levels over R/G/B.
 ///
 /// Recorded against Photoshop 27.10 (Adobe ACE):
-/// * Photoshop's DEFAULT view (relcol + BPC) is what we match, and since
-///   2026-10-24 by doing what it does: relative colorimetric with
-///   black-point compensation (the engine's implementation of Adobe's
-///   algorithm over moxcms). Max 1, mean 0.06 on the ink patches; the
-///   saturated cyan-green of `blend-modes` that ACE clips differently is
-///   4 levels off. With the perceptual table (before) the patches were
-///   max 4 / mean 0.44 and that outlier 23.
+/// * Photoshop's DEFAULT view (relcol + BPC) is what we match, by doing
+///   what it does: relative colorimetric with black-point compensation.
+///   Since 2026-11-30 through the engine's one CMM, Little CMS 2.19
+///   (tintbox) evaluating the profile's tables for every pixel
+///   (`NOOPTIMIZE`; its default 17⁴ device link puts `blend-modes`' cyan-green
+///   23 levels off and the patches 4): max 1, mean 0.09 on the ink patches,
+///   that cyan-green 2 (the moxcms lane before it: max 1 / mean 0.06, and
+///   4). Two documents' means moved a hair past the bounds recorded for
+///   moxcms (normal-stack-16 0.318 against 0.3, opaque-stack 0.231 against
+///   0.2), and the bounds with them: the values are Little CMS's
+///   (`image-cms`'s CMYK-lane oracle holds the lane to lcms2's `NOOPTIMIZE`
+///   bytes, paged-color's `tintbox_parity` the CMM, with this sRGB). With
+///   the perceptual table (before 2026-10-24) the patches were max 4 / mean
+///   0.44 and that outlier 23.
 /// * against relcol WITHOUT BPC we are 28 levels off on the patches —
 ///   the evidence that Photoshop's view compensates the black point.
 // Means carry a small margin: the CMS rounds differently on x86 Linux than on
@@ -304,9 +311,9 @@ const CONVERSION: &[(&str, &str, u8, f64)] = &[
     ("patches", "relcol", 28, 5.35),
     ("transparent-soft", "relcol-bpc", 2, 0.2),
     ("normal-stack", "relcol-bpc", 2, 0.15),
-    ("normal-stack-16", "relcol-bpc", 3, 0.3),
-    ("opaque-stack", "relcol-bpc", 2, 0.2),
-    ("blend-modes", "relcol-bpc", 5, 0.15),
+    ("normal-stack-16", "relcol-bpc", 3, 0.35),
+    ("opaque-stack", "relcol-bpc", 2, 0.26),
+    ("blend-modes", "relcol-bpc", 3, 0.12),
 ];
 
 #[test]
@@ -547,14 +554,16 @@ const NORMAL_STACK_MAX: u8 = 61;
 /// Re-recorded 2026-10-24 when the ink transform became relative
 /// colorimetric with BPC (it was the perceptual table): the steeper
 /// shadows of the compensated transform widen the RGB-vs-ink mixing gap
-/// a little (normal-100 56 → 63 levels, p95 9.66 → 10.41); the verdicts
-/// are unchanged.
+/// a little (normal-100 56 → 63 levels, p95 9.66 → 10.41). Re-recorded
+/// 2026-11-30 when the transform became Little CMS (tintbox, see
+/// [`CONVERSION`]): normal-100 63 → 64 levels, normal-50 55 → 56, overlay
+/// 46 → 47, screen p95 14.25 → 14.51. The verdicts are unchanged.
 const TILES: &[(&str, u8, f64, bool)] = &[
-    ("normal-100", 63, 10.41, true),
-    ("normal-50", 55, 15.56, true),
+    ("normal-100", 64, 10.41, true),
+    ("normal-50", 56, 15.56, true),
     ("multiply", 83, 21.25, false),
-    ("screen", 103, 14.25, false),
-    ("overlay", 46, 12.84, false),
+    ("screen", 103, 14.51, false),
+    ("overlay", 47, 12.84, false),
     ("darken", 82, 23.98, false),
     ("lighten", 69, 26.77, false),
     ("color-burn", 225, 50.26, false),

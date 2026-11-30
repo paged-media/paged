@@ -142,7 +142,6 @@ fn a_cmyk_tiff_converts_with_relative_colorimetric_and_bpc__feat__color_swatches
         Rendering::new(Intent::AbsoluteColorimetric, false),
     ] {
         let t = paged_color::cms::Transform::new(
-            paged_color::cms::Backend::preferred(),
             paged_color::cms::ProfileRef::Icc(&profile),
             paged_color::cms::Layout::CMYK,
             paged_color::cms::ProfileRef::Srgb,

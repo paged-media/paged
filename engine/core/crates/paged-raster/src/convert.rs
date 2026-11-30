@@ -20,7 +20,7 @@
 
 use std::cell::RefCell;
 
-use paged_color::cms::{Backend, Layout, ProfileRef, Rendering, Transform};
+use paged_color::cms::{Layout, ProfileRef, Rendering, Transform};
 
 use crate::{Alpha, ColorModel, Error, RasterImage, Result, Rgba8, Samples};
 
@@ -53,9 +53,8 @@ impl ColourConvert for NaiveColour {
 
 /// The engine's conversion: a CMYK raster with an embedded profile goes
 /// through `paged_color::cms` with this converter's [`Rendering`] (intent
-/// and black-point compensation) on the preferred backend: lcms2 on
-/// native, moxcms on wasm32 (both honour every intent and BPC). The
-/// default rendering, relative colorimetric with BPC, is the transform
+/// and black-point compensation), on every target the same conversion
+/// (the engine's one CMM, Little CMS 2.19 in Rust). The default rendering, relative colorimetric with BPC, is the transform
 /// the renderer has always used for CMYK JPEGs. Lab uses
 /// `paged_color::lab`.
 ///
@@ -114,7 +113,6 @@ impl ColourConvert for PagedColour {
         let mut cache = self.cache.borrow_mut();
         if cache.as_ref().is_none_or(|c| c.profile != profile) {
             let transform = match Transform::new(
-                Backend::preferred(),
                 ProfileRef::Icc(profile),
                 Layout::CMYK,
                 ProfileRef::Srgb,

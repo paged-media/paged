@@ -16,13 +16,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Color management (spec §10.1) behind the swappable [`CmsEngine`]
-//! trait — the D-11 seam (A-0 audit ruling: HYBRID). Both backends are
-//! now thin adapters over the engine's one CMS, `paged_color::cms`
-//! (ADR 457, amendment of 2026-10-24; PM-0014): the qcms backend serves
-//! the display-consistency path with the engine's exact build, the
-//! moxcms print lane (CMYK ingest, every intent, black-point
-//! compensation) the rest. The trait and its handles are unchanged.
+//! Color management (spec §10.1) behind the [`CmsEngine`] trait — the
+//! D-11 seam (A-0 audit ruling: HYBRID). The engine is a thin adapter over
+//! the engine's one CMM, `paged_color::cms` (ADR 457, amendments of
+//! 2026-10-24 and 2026-11-30; PM-0014; engine ADR 003): tintbox, Little
+//! CMS 2.19 in Rust, on every target. It serves the display-consistency
+//! path and the print lane (CMYK ingest, every intent, black-point
+//! compensation) alike. The trait and its handles are unchanged.
 //!
 //! **Compile on CPU, apply on GPU** stands whatever the backend: the
 //! engine builds the transform; the GPU path bakes it into a 3D LUT
@@ -34,8 +34,7 @@
 
 mod interner;
 mod lut;
-pub mod moxcms_engine;
-pub mod qcms_engine;
+pub mod tintbox_engine;
 
 pub use interner::ProfileInterner;
 pub use lut::GpuLut;
@@ -44,13 +43,13 @@ use image_core::IccHash;
 
 /// The canonical sRGB profile as a ready-to-use [`Profile`] — the working
 /// RGB destination for the ingest casts (CMYK→RGBA8) when no document
-/// working-space profile is supplied. moxcms's canonical sRGB, encoded by
-/// the engine (`paged_color::cms::moxcms_srgb_icc`), so no external ICC
-/// asset is bundled. The returned profile's `hash` is the content hash of
-/// the encoded bytes (stable across calls within a build). Errors only if
-/// the profile cannot be encoded (a should-never-happen).
+/// working-space profile is supplied: the engine's sRGB profile
+/// (`paged_color::cms::srgb_icc`, the one its exports embed), so no external
+/// ICC asset is bundled. The returned profile's `hash` is the content hash of
+/// the bytes, the same every time. Never fails today; the `Result` is the
+/// frozen surface's.
 pub fn working_srgb_profile() -> Result<Profile, CmsError> {
-    let bytes = paged_color::cms::moxcms_srgb_icc().map_err(adapt_err)?;
+    let bytes = paged_color::cms::srgb_icc();
     let bytes: std::sync::Arc<[u8]> = bytes.into();
     let hash = IccHash(image_core::ContentHash::of(&bytes).0);
     Ok(Profile { hash, bytes })
@@ -64,9 +63,7 @@ pub enum CmsError {
     Unsupported(String),
 }
 
-/// Rendering intent (ICC). The qcms backend accepts all four tags but
-/// is Perceptual/RelativeColorimetric-centric (A-0 audit §A) — the
-/// print lane's intent fidelity is the moxcms backend's job.
+/// Rendering intent (ICC), all four honoured as Little CMS honours them.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum Intent {
     Perceptual,
@@ -109,11 +106,9 @@ pub struct CompiledCmykTransform {
     pub(crate) backend: Box<dyn CmykTransform>,
 }
 
-/// Backend-internal exact application (8-bit endpoints in M0 — the
-/// qcms reality; the float path arrives with moxcms). Deliberately NOT
-/// `Send + Sync` in M0: the engine is single-threaded until the
-/// worker-capability RFC lands (BREAKAGE I-02), and qcms's transform
-/// handle shouldn't be declared shareable on our say-so.
+/// Backend-internal exact application (8-bit endpoints in M0).
+/// Deliberately NOT `Send + Sync` in M0: the engine is single-threaded
+/// until the worker-capability RFC lands (BREAKAGE I-02).
 pub(crate) trait ExactTransform {
     /// Transform interleaved RGBA8 in place (alpha passed through).
     fn apply_rgba8(&self, pixels: &mut [u8]);
@@ -217,10 +212,10 @@ pub trait CmsEngine {
 
     /// Compile a CMYK→RGBA8 transform: a CMYK *device* source profile
     /// (`src`) to an RGB destination (`dst`) — the print-lane ingest path
-    /// (spec §5.2). Additive over [`Self::compile`]: backends that cannot
-    /// honour CMYK ingest (the qcms display lane, audit §A) keep the
-    /// frozen surface by inheriting the default, which returns
-    /// [`CmsError::Unsupported`]. The moxcms print lane overrides it.
+    /// (spec §5.2). Additive over [`Self::compile`]: an engine that cannot
+    /// honour CMYK ingest keeps the frozen surface by inheriting the
+    /// default, which returns [`CmsError::Unsupported`]; the
+    /// [`tintbox_engine::TintboxEngine`] overrides it.
     fn compile_cmyk_to_rgba8(
         &self,
         _src: &Profile,
@@ -229,7 +224,7 @@ pub trait CmsEngine {
         _bpc: bool,
     ) -> Result<CompiledCmykTransform, CmsError> {
         Err(CmsError::Unsupported(
-            "CMYK ingest is the moxcms print lane; this backend is RGB-only".into(),
+            "this engine converts RGB only; CMYK ingest is the TintboxEngine's".into(),
         ))
     }
 }

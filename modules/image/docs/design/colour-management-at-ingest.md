@@ -2,6 +2,8 @@
 
 2026-08-03. Design note: problem, design, scope. Taken from a longer internal design document that covered several plugins; only this section is reproduced.
 
+_Status note (2026-11-30): the lanes below named qcms and moxcms are both the engine's one CMM since 2026-11-30 (tintbox, Little CMS 2.19 in Rust; [ADR 457](../adr/457-colour-management.md), amendment of that day)._
+
 _Status note (2026-10-02): this note predates the implementation. Rung 1 is built for PNG and JPEG: `image-js/src/display.rs` transforms RGB pixels with an embedded profile into working sRGB through qcms at decode, the panel states which treatment was applied, and a CMYK JPEG is cast on ingest instead of rejected. A PSD's profile is not read yet and is reported as "sRGB assumed". There is no session flag; the transform runs whenever an embedded profile compiles. Rung 2 (print and soft-proof) is not built. See [ADR 457](../adr/457-colour-management.md)._
 
 **Problem.** The CMS lanes are built (qcms display, moxcms print, CMYK cast on

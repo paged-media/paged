@@ -189,14 +189,12 @@ base64 = "0.23"
 # CRC-32 (PNG chunks, zip entries): the build zip and flate2 already use.
 crc32fast = "1.5"
 # paged-raster's JPEG decode keeps a CMYK/YCCK JPEG's inks (zune-jpeg, the
-# decoder `image` itself uses, so the graph keeps one build of it), its WebP
-# encode writes ICC, EXIF and XMP (image-webp, `image`'s WebP crate), and its
-# sRGB profile is moxcms's (`image`'s CMS crate). None is a new crate in the
-# tree (ADR 1005, amendment of 2026-10-25).
+# decoder `image` itself uses, so the graph keeps one build of it) and its
+# WebP encode writes ICC, EXIF and XMP (image-webp, `image`'s WebP crate).
+# Neither is a new crate in the tree (ADR 1005, amendment of 2026-10-25).
 zune-jpeg = "0.5"
 zune-core = "0.5"
 image-webp = "0.2"
-moxcms = "0.8"
 # paged-raster's optional decoders (ADR 1005, amendment of 2026-10-24).
 # AV1 for AVIF: rav1d (BSD-2-Clause), the Rust port of dav1d, in the build
 # published as `sqzer-rav1d`, upstream main with the safe Rust API and a
@@ -378,11 +376,11 @@ sqzer-rav1d = { path = "vendor/sqzer-rav1d" }
 # A fuzzed PDF found it. The change is `vendor/hayro-syntax.patch`; REMOVE THIS
 # LINE with the move to hayro 0.9 (hayro-interpret and hayro-syntax together).
 hayro-syntax = { path = "vendor/hayro-syntax" }
-# tintbox 0.5.0, a pure-Rust Little CMS 2.19, forked: the colour backend
-# that is to replace lcms2 (engine ADR 003, the note of 2026-11-30). Every
-# change to the published crate is `vendor/tintbox.patch`, and none may
-# change a converted byte (paged-color's `tests/tintbox_parity.rs` holds
-# its 8-bit output to lcms2's). `vendor/README.md` says how to refresh it.
+# tintbox 0.5.0, a pure-Rust Little CMS 2.19, forked: the engine's one CMM
+# on every target (engine ADR 003, amendment of 2026-11-30). Every change to
+# the published crate is `vendor/tintbox.patch`, and none may change a
+# converted value (paged-color's `tests/tintbox_parity.rs` holds its output
+# to the C library's). `vendor/README.md` says how to refresh it.
 tintbox = { path = "vendor/tintbox" }
 
 # Bench builds keep line tables, so `samply` / Instruments name the

@@ -45,7 +45,7 @@
 //! Runs on the CPU, like the rest of ingest — CMS compilation and codec
 //! decode are inherently-CPU work (spec §6), not GPU kernels.
 
-use image_cms::qcms_engine::QcmsEngine;
+use image_cms::tintbox_engine::TintboxEngine;
 use image_cms::{working_srgb_profile, CmsEngine, Intent, Profile};
 use image_core::{ContentHash, IccHash};
 
@@ -131,10 +131,11 @@ pub fn to_working_srgb(rgba: &mut [u8], icc: Option<&[u8]>) -> DisplayTreatment 
         // does not, transforming would be worse than not transforming.
         return DisplayTreatment::ProfileRejected;
     };
-    // Perceptual, no black-point compensation — the display lane's
-    // documented default (BPC is recorded but inert in this backend, see
-    // the `image.cms.display` registry note).
-    match QcmsEngine.compile(&src, &dst, Intent::Perceptual, false) {
+    // Perceptual, no black-point compensation requested — the display
+    // lane's documented default (the `image.cms.display` registry note).
+    // The working sRGB is a v4 profile, whose perceptual rendering
+    // compensates all the same, as Little CMS does.
+    match TintboxEngine.compile(&src, &dst, Intent::Perceptual, false) {
         Ok(t) => {
             t.apply_rgba8(rgba);
             DisplayTreatment::Managed

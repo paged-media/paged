@@ -57,7 +57,7 @@ if ! curl -fsSL --retry 3 -o "$TARGET" "$URL"; then
 fi
 
 # A truncated or HTML-error download is worse than none: it would make
-# qcms fail deep inside a test rather than at the fetch. ICC files start
+# the CMM fail deep inside a test rather than at the fetch. ICC files start
 # with a 4-byte big-endian size followed by a preferred-CMM signature;
 # checking the profile parses at all is the cheap honest guard.
 size=$(wc -c <"$TARGET" | tr -d ' ')

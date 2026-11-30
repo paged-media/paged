@@ -17,8 +17,9 @@
  */
 
 //! `paged_color::cms` against lcms2, the oracle: every intent with and
-//! without black-point compensation, the black-point detection itself,
-//! soft proofing and the gamut check.
+//! without black-point compensation, gray and Lab ends, soft proofing and
+//! the gamut check. (`tests/tintbox_parity.rs` holds every conversion to
+//! the C library sample by sample; these hold what the API composes.)
 //!
 //! The profiles are synthesised with lcms2 so the suite is hermetic:
 //! sRGB, an RGB and a gray profile whose black is LIFTED (their TRC never
@@ -36,9 +37,8 @@ use lcms2::{
     CIExyY, CIExyYTRIPLE, Flags, Intent as LIntent, PixelFormat, Profile, ToneCurve, Transform,
 };
 use paged_color::cms::{
-    delta_e76, detect_destination_black_point, detect_source_black_point, xyz_to_lab, Backend,
-    BpcApplied, BpcMode, GamutCheck, Intent, Layout, ProfileRef, ProofOptions, Rendering,
-    SoftProof, Space,
+    delta_e76, BpcApplied, GamutCheck, Intent, Layout, ProfileRef, ProofOptions, Rendering,
+    SoftProof,
 };
 use paged_test_resources::{skip, Resource};
 
@@ -124,14 +124,6 @@ fn narrow_rgb() -> Vec<u8> {
     )
 }
 
-/// The same profile re-tagged as ICC v2, where lcms2 does not force BPC
-/// into the perceptual and saturation intents.
-fn v2(bytes: &[u8]) -> Vec<u8> {
-    let mut p = Profile::new_icc(bytes).expect("profile");
-    p.set_version(2.1);
-    p.icc().expect("encode")
-}
-
 fn cmyk_profile() -> Option<Vec<u8>> {
     paged_color::test_profiles::read_cmyk_profile(env!("CARGO_MANIFEST_DIR"))
 }
@@ -202,8 +194,6 @@ fn oracle(
 }
 
 fn ours(
-    backend: Backend,
-    mode: BpcMode,
     src: &[u8],
     sl: Layout,
     dst: &[u8],
@@ -212,16 +202,14 @@ fn ours(
     bpc: bool,
     input: &[u8],
 ) -> (Vec<u8>, BpcApplied) {
-    let t = paged_color::cms::Transform::with_mode(
-        backend,
+    let t = paged_color::cms::Transform::new(
         ProfileRef::Icc(src),
         sl,
         ProfileRef::Icc(dst),
         dl,
         Rendering::new(intent, bpc),
-        mode,
     )
-    .unwrap_or_else(|e| panic!("{backend} {intent:?} bpc={bpc}: {e}"));
+    .unwrap_or_else(|e| panic!("{intent:?} bpc={bpc}: {e}"));
     let n = input.len() / sl.channels();
     let mut out = vec![0u8; n * dl.channels()];
     t.apply_u8(input, &mut out);
@@ -262,157 +250,7 @@ fn max_delta_e(a: &[[f32; 3]], b: &[[f32; 3]]) -> f32 {
         .fold(0.0, f32::max)
 }
 
-// ─────────────────────────── black-point detection ───────────────────
-
-fn assert_black_points(name: &str, bytes: &[u8], space: Space, backends: &[(Backend, f32)]) {
-    let p = lcms_profile(bytes);
-    for intent in [
-        Intent::Perceptual,
-        Intent::RelativeColorimetric,
-        Intent::Saturation,
-    ] {
-        let want_src = p
-            .detect_black_point(l_intent(intent))
-            .map(|x| xyz_to_lab([x.X as f32, x.Y as f32, x.Z as f32]));
-        let want_dst = p
-            .detect_destination_black_point(l_intent(intent))
-            .map(|x| xyz_to_lab([x.X as f32, x.Y as f32, x.Z as f32]));
-        for &(backend, tol) in backends {
-            let got_src = xyz_to_lab(
-                detect_source_black_point(backend, ProfileRef::Icc(bytes), space, intent)
-                    .expect("source black point"),
-            );
-            let got_dst = xyz_to_lab(
-                detect_destination_black_point(backend, ProfileRef::Icc(bytes), space, intent)
-                    .expect("destination black point"),
-            );
-            if let Some(w) = want_src {
-                let de = delta_e76(w, got_src);
-                assert!(
-                    de <= tol,
-                    "{name} {intent:?} source black on {backend}: {got_src:?} vs lcms2 {w:?} (ΔE {de:.2})"
-                );
-            }
-            if let Some(w) = want_dst {
-                let de = delta_e76(w, got_dst);
-                eprintln!("{name} {intent:?} destination black on {backend}: ΔE {de:.2}");
-                assert!(
-                    de <= tol,
-                    "{name} {intent:?} destination black on {backend}: {got_dst:?} vs lcms2 {w:?} (ΔE {de:.2})"
-                );
-            }
-        }
-    }
-}
-
-fn detection_backends() -> Vec<(Backend, f32)> {
-    let mut b = vec![(Backend::Lcms2, 0.5)];
-    if Backend::Moxcms.is_available() {
-        b.push((Backend::Moxcms, 1.0));
-    }
-    b
-}
-
-#[test]
-fn black_point_detection_matches_lcms2_on_synthetic_profiles__feat__color_swatches_cms_unified() {
-    let srgb = Profile::new_srgb().icc().expect("srgb");
-    assert_black_points("sRGB", &srgb, Space::Rgb, &detection_backends());
-    assert_black_points(
-        "lifted RGB",
-        &lifted_rgb(),
-        Space::Rgb,
-        &detection_backends(),
-    );
-    assert_black_points(
-        "lifted gray",
-        &lifted_gray(),
-        Space::Gray,
-        &detection_backends(),
-    );
-    // The lifted black is what the detection must find: L* ≈ 24, neutral.
-    let bp = xyz_to_lab(
-        detect_source_black_point(
-            Backend::Lcms2,
-            ProfileRef::Icc(&lifted_rgb()),
-            Space::Rgb,
-            Intent::RelativeColorimetric,
-        )
-        .expect("bp"),
-    );
-    assert!((bp[0] - 23.7).abs() < 0.5 && bp[1].abs() < 0.01, "{bp:?}");
-}
-
-#[test]
-fn black_point_detection_matches_lcms2_on_a_cmyk_lut_profile__feat__color_swatches_cms_unified() {
-    let Some(cmyk) = cmyk_profile() else {
-        skip!(
-            Resource::Icc,
-            "{}",
-            paged_color::test_profiles::NO_PROFILE_HINT
-        );
-    };
-    // A LUT profile's destination black is the curve fit of the paper's
-    // §6; the two CMMs evaluate the tables differently, so the bound is
-    // looser than on matrix profiles.
-    let mut b = vec![(Backend::Lcms2, 1.0)];
-    if Backend::Moxcms.is_available() {
-        // The Ghostscript profile's perceptual fit: ΔE 2.9 (FOGRA39: 0.0).
-        b.push((Backend::Moxcms, 3.0));
-    }
-    assert_black_points("CMYK", &cmyk, Space::Cmyk, &b);
-}
-
 // ───────────────────────── intent × BPC vs lcms2 ──────────────────────
-
-/// Our software BPC on lcms2's own legs reproduces lcms2's BPC: the
-/// algorithm, isolated from any CMM difference.
-#[test]
-fn software_bpc_on_lcms2_legs_matches_lcms2s_bpc__feat__color_swatches_cms_unified() {
-    // v2 profiles: on v4 ones lcms2 compensates inside each leg of the
-    // software path too (see `Transform::with_mode`), which is not the
-    // algorithm under test.
-    let srgb = v2(&Profile::new_srgb().icc().expect("srgb"));
-    let lifted = v2(&lifted_rgb());
-    let patches = rgb_patches();
-    for (name, src, dst) in [
-        ("lifted→sRGB", &lifted, &srgb),
-        ("sRGB→lifted", &srgb, &lifted),
-    ] {
-        for intent in INTENTS {
-            for bpc in [false, true] {
-                let want = oracle(
-                    src,
-                    PixelFormat::RGB_8,
-                    dst,
-                    PixelFormat::RGB_8,
-                    intent,
-                    bpc,
-                    &patches,
-                    3,
-                );
-                let (got, applied) = ours(
-                    Backend::Lcms2,
-                    BpcMode::Software,
-                    src,
-                    Layout::RGB,
-                    dst,
-                    Layout::RGB,
-                    intent,
-                    bpc,
-                    &patches,
-                );
-                let d = max_diff(&want, &got);
-                assert!(d <= 2, "{name} {intent:?} bpc={bpc}: {d} levels from lcms2");
-                if bpc && intent != Intent::AbsoluteColorimetric {
-                    assert!(
-                        matches!(applied, BpcApplied::Software { .. }),
-                        "{name} {intent:?}: {applied:?}"
-                    );
-                }
-            }
-        }
-    }
-}
 
 /// BPC does what it is for: the lifted black of the source lands on
 /// sRGB's black instead of staying gray.
@@ -421,50 +259,28 @@ fn bpc_maps_a_lifted_black_to_the_destination_black__feat__color_swatches_cms_un
     let srgb = Profile::new_srgb().icc().expect("srgb");
     let lifted = lifted_rgb();
     let black = [0u8, 0, 0];
-    let mut backends = vec![
-        (Backend::Lcms2, BpcMode::Auto),
-        (Backend::Lcms2, BpcMode::Software),
-    ];
-    if Backend::Moxcms.is_available() {
-        backends.push((Backend::Moxcms, BpcMode::Auto));
-    }
-    for (backend, mode) in backends {
-        let (off, _) = ours(
-            backend,
-            mode,
+    let run = |bpc| {
+        ours(
             &lifted,
             Layout::RGB,
             &srgb,
             Layout::RGB,
             Intent::RelativeColorimetric,
-            false,
+            bpc,
             &black,
-        );
-        let (on, applied) = ours(
-            backend,
-            mode,
-            &lifted,
-            Layout::RGB,
-            &srgb,
-            Layout::RGB,
-            Intent::RelativeColorimetric,
-            true,
-            &black,
-        );
-        assert!(
-            off.iter().all(|&v| v > 40),
-            "{backend} without BPC: {off:?}"
-        );
-        assert!(
-            on.iter().all(|&v| v <= 1),
-            "{backend} with BPC: {on:?} ({applied:?})"
-        );
-    }
+        )
+    };
+    let (off, _) = run(false);
+    let (on, applied) = run(true);
+    assert!(off.iter().all(|&v| v > 40), "without BPC: {off:?}");
+    assert!(on.iter().all(|&v| v <= 1), "with BPC: {on:?} ({applied:?})");
+    assert_eq!(applied, BpcApplied::Applied);
 }
 
-#[cfg(feature = "moxcms")]
+/// Matrix-shaper RGB, lifted blacks, a narrow gamut: the same bytes as
+/// lcms2 under every intent, with and without BPC.
 #[test]
-fn moxcms_matches_lcms2_per_intent_with_and_without_bpc__feat__color_swatches_cms_unified() {
+fn rgb_transforms_match_lcms2_per_intent_with_and_without_bpc__feat__color_swatches_cms_unified() {
     let srgb = Profile::new_srgb().icc().expect("srgb");
     let lifted = lifted_rgb();
     let narrow = narrow_rgb();
@@ -486,25 +302,8 @@ fn moxcms_matches_lcms2_per_intent_with_and_without_bpc__feat__color_swatches_cm
                     &patches,
                     3,
                 );
-                let (got, _) = ours(
-                    Backend::Moxcms,
-                    BpcMode::Auto,
-                    src,
-                    Layout::RGB,
-                    dst,
-                    Layout::RGB,
-                    intent,
-                    bpc,
-                    &patches,
-                );
-                let de = max_delta_e(
-                    &to_lab(dst, PixelFormat::RGB_8, &want),
-                    &to_lab(dst, PixelFormat::RGB_8, &got),
-                );
-                assert!(
-                    de <= 1.5,
-                    "{name} {intent:?} bpc={bpc}: ΔE {de:.2} from lcms2"
-                );
+                let (got, _) = ours(src, Layout::RGB, dst, Layout::RGB, intent, bpc, &patches);
+                assert_eq!(want, got, "{name} {intent:?} bpc={bpc}");
             }
         }
     }
@@ -515,10 +314,6 @@ fn gray_and_lab_transforms_match_lcms2__feat__color_swatches_cms_unified() {
     let srgb = Profile::new_srgb().icc().expect("srgb");
     let gray = lifted_gray();
     let ramp: Vec<u8> = (0..=255).collect();
-    let mut backends = vec![Backend::Lcms2];
-    if Backend::Moxcms.is_available() {
-        backends.push(Backend::Moxcms);
-    }
     for bpc in [false, true] {
         let want = oracle(
             &gray,
@@ -530,21 +325,16 @@ fn gray_and_lab_transforms_match_lcms2__feat__color_swatches_cms_unified() {
             &ramp,
             3,
         );
-        for &backend in &backends {
-            let (got, _) = ours(
-                backend,
-                BpcMode::Auto,
-                &gray,
-                Layout::GRAY,
-                &srgb,
-                Layout::RGB,
-                Intent::RelativeColorimetric,
-                bpc,
-                &ramp,
-            );
-            let d = max_diff(&want, &got);
-            assert!(d <= 3, "gray→sRGB on {backend} bpc={bpc}: {d} levels");
-        }
+        let (got, _) = ours(
+            &gray,
+            Layout::GRAY,
+            &srgb,
+            Layout::RGB,
+            Intent::RelativeColorimetric,
+            bpc,
+            &ramp,
+        );
+        assert_eq!(want, got, "gray→sRGB bpc={bpc}");
     }
     // Lab ↔ sRGB: our Lab end against lcms2's Lab profile.
     let labs: Vec<f32> = [
@@ -573,44 +363,37 @@ fn gray_and_lab_transforms_match_lcms2__feat__color_swatches_cms_unified() {
     let mut want = vec![[0u8; 3]; input.len()];
     t.transform_pixels(&input, &mut want);
     let want: Vec<u8> = want.concat();
-    for &backend in &backends {
-        let ours = paged_color::cms::Transform::new(
-            backend,
-            ProfileRef::Lab,
-            Layout::LAB,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            Rendering::new(Intent::RelativeColorimetric, false),
-        )
-        .expect("lab→srgb");
-        let mut out = vec![0f32; labs.len()];
-        ours.apply_f32(&labs, &mut out);
-        let got: Vec<u8> = out.iter().map(|v| (v * 255.0).round() as u8).collect();
-        assert!(
-            max_diff(&want, &got) <= 2,
-            "Lab→sRGB on {backend}: {got:?} vs {want:?}"
-        );
-        // And back.
-        let back = paged_color::cms::Transform::new(
-            backend,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            ProfileRef::Lab,
-            Layout::LAB,
-            Rendering::new(Intent::RelativeColorimetric, false),
-        )
-        .expect("srgb→lab");
-        let mut lab_back = vec![0f32; out.len()];
-        back.apply_f32(&out, &mut lab_back);
-        for (a, b) in labs
-            .as_chunks::<3>()
-            .0
-            .iter()
-            .zip(lab_back.as_chunks::<3>().0)
-        {
-            let de = delta_e76([a[0], a[1], a[2]], [b[0], b[1], b[2]]);
-            assert!(de < 1.0, "{backend} Lab round trip {a:?} → {b:?}");
-        }
+    let ours = paged_color::cms::Transform::new(
+        ProfileRef::Lab,
+        Layout::LAB,
+        ProfileRef::Srgb,
+        Layout::RGB,
+        Rendering::new(Intent::RelativeColorimetric, false),
+    )
+    .expect("lab→srgb");
+    let mut out = vec![0f32; labs.len()];
+    ours.apply_f32(&labs, &mut out);
+    let got: Vec<u8> = out.iter().map(|v| (v * 255.0).round() as u8).collect();
+    assert!(max_diff(&want, &got) <= 2, "Lab→sRGB: {got:?} vs {want:?}");
+    // And back.
+    let back = paged_color::cms::Transform::new(
+        ProfileRef::Srgb,
+        Layout::RGB,
+        ProfileRef::Lab,
+        Layout::LAB,
+        Rendering::new(Intent::RelativeColorimetric, false),
+    )
+    .expect("srgb→lab");
+    let mut lab_back = vec![0f32; out.len()];
+    back.apply_f32(&out, &mut lab_back);
+    for (a, b) in labs
+        .as_chunks::<3>()
+        .0
+        .iter()
+        .zip(lab_back.as_chunks::<3>().0)
+    {
+        let de = delta_e76([a[0], a[1], a[2]], [b[0], b[1], b[2]]);
+        assert!(de < 1.0, "Lab round trip {a:?} → {b:?}");
     }
 }
 
@@ -626,30 +409,8 @@ fn cmyk_transforms_match_lcms2_per_intent_and_bpc__feat__color_swatches_cms_unif
     let srgb = Profile::new_srgb().icc().expect("srgb");
     let inks = cmyk_patches();
     let rgbs = rgb_patches();
-    // (backend, BPC mode, max ΔE*ab CMYK→sRGB, max ΔE*ab sRGB→CMYK), both
-    // measured in Lab (two CMMs may separate one colour differently, and
-    // 8-bit levels overstate shadow differences). lcms2 on its own BPC is
-    // exact. Measured (2026-10) on Coated FOGRA39 and on Ghostscript's
-    // default_cmyk.icc (the profile CI fetches):
-    // * lcms2 with our BPC: ΔE 0.0–0.7 both ways;
-    // * moxcms: ΔE 2.3 / 2.6 without BPC; with BPC 3.2 / 3.7 on FOGRA39 and
-    //   9.1 / 6.6 on default_cmyk, whose rich shadows (C25 M100 K100) are
-    //   darker than its detected black point: the compensation takes them
-    //   below zero in X, which the moxcms PCS proxy clips (lcms2 carries
-    //   the negative through its float matrix);
-    // * moxcms absolute colorimetric: ΔE 6.3 / 10.8 (FOGRA39) and 12.2 /
-    //   17.5 (default_cmyk), with or without BPC — moxcms adapts the media
-    //   white differently.
-    let mut cases = vec![
-        (Backend::Lcms2, BpcMode::Auto, 0.0f32, 0.0f32),
-        (Backend::Lcms2, BpcMode::Software, 1.0, 1.0),
-    ];
-    if Backend::Moxcms.is_available() {
-        cases.push((Backend::Moxcms, BpcMode::Auto, 9.5, 7.0));
-    }
     for intent in INTENTS {
         for bpc in [false, true] {
-            // CMYK → sRGB, compared per channel.
             let want = oracle(
                 &cmyk,
                 PixelFormat::CMYK_8,
@@ -660,9 +421,9 @@ fn cmyk_transforms_match_lcms2_per_intent_and_bpc__feat__color_swatches_cms_unif
                 &inks,
                 3,
             );
-            // sRGB → CMYK, compared in Lab (two CMMs may separate the
-            // same colour differently).
-            let want_sep = oracle(
+            let (got, _) = ours(&cmyk, Layout::CMYK, &srgb, Layout::RGB, intent, bpc, &inks);
+            assert_eq!(want, got, "CMYK→sRGB {intent:?} bpc={bpc}: bit-identical");
+            let want = oracle(
                 &srgb,
                 PixelFormat::RGB_8,
                 &cmyk,
@@ -672,61 +433,14 @@ fn cmyk_transforms_match_lcms2_per_intent_and_bpc__feat__color_swatches_cms_unif
                 &rgbs,
                 4,
             );
-            let want_lab = to_lab(&cmyk, PixelFormat::CMYK_8, &want_sep);
-            for &(backend, mode, de_rgb_bound, de_bound) in &cases {
-                let (de_rgb_bound, de_bound) =
-                    if backend == Backend::Moxcms && intent == Intent::AbsoluteColorimetric {
-                        (12.5, 18.0)
-                    } else {
-                        (de_rgb_bound, de_bound)
-                    };
-                let (got, _) = ours(
-                    backend,
-                    mode,
-                    &cmyk,
-                    Layout::CMYK,
-                    &srgb,
-                    Layout::RGB,
-                    intent,
-                    bpc,
-                    &inks,
-                );
-                if mode == BpcMode::Auto && backend == Backend::Lcms2 {
-                    assert_eq!(want, got, "lcms2 {intent:?} bpc={bpc}: bit-identical");
-                }
-                let de_rgb = max_delta_e(
-                    &to_lab(&srgb, PixelFormat::RGB_8, &want),
-                    &to_lab(&srgb, PixelFormat::RGB_8, &got),
-                );
-                eprintln!("CMYK→sRGB {backend} {mode:?} {intent:?} bpc={bpc}: ΔE {de_rgb:.2}");
-                assert!(
-                    de_rgb <= de_rgb_bound,
-                    "CMYK→sRGB {backend} {mode:?} {intent:?} bpc={bpc}: ΔE {de_rgb:.2} from lcms2"
-                );
-                let (sep, _) = ours(
-                    backend,
-                    mode,
-                    &srgb,
-                    Layout::RGB,
-                    &cmyk,
-                    Layout::CMYK,
-                    intent,
-                    bpc,
-                    &rgbs,
-                );
-                let de = max_delta_e(&want_lab, &to_lab(&cmyk, PixelFormat::CMYK_8, &sep));
-                eprintln!("sRGB→CMYK {backend} {mode:?} {intent:?} bpc={bpc}: ΔE {de:.2}");
-                assert!(
-                    de <= de_bound.max(0.5),
-                    "sRGB→CMYK {backend} {mode:?} {intent:?} bpc={bpc}: ΔE {de:.2} from lcms2"
-                );
-            }
+            let (got, _) = ours(&srgb, Layout::RGB, &cmyk, Layout::CMYK, intent, bpc, &rgbs);
+            assert_eq!(want, got, "sRGB→CMYK {intent:?} bpc={bpc}: bit-identical");
         }
     }
 }
 
-/// The native default is lcms2 with its own BPC, built as `IccTransform`
-/// builds the renderer's CMYK transform: bit-identical.
+/// The default CMYK transform is the one `IccTransform` builds for the
+/// renderer: bit-identical.
 #[test]
 fn the_default_cmyk_transform_is_the_renderers__feat__color_swatches_cms_unified() {
     let Some(cmyk) = cmyk_profile() else {
@@ -747,7 +461,6 @@ fn the_default_cmyk_transform_is_the_renderers__feat__color_swatches_cms_unified
     let mut want = vec![[0u8; 3]; px.len()];
     legacy.cmyk_bytes_to_rgb_bytes(&px, &mut want);
     let t = paged_color::cms::Transform::new(
-        Backend::preferred(),
         ProfileRef::Icc(&cmyk),
         Layout::CMYK,
         ProfileRef::Srgb,
@@ -755,7 +468,7 @@ fn the_default_cmyk_transform_is_the_renderers__feat__color_swatches_cms_unified
         Rendering::default(),
     )
     .expect("transform");
-    assert_eq!(t.bpc(), BpcApplied::Native);
+    assert_eq!(t.bpc(), BpcApplied::Applied);
     let mut got = vec![0u8; px.len() * 3];
     t.apply_u8(&inks, &mut got);
     assert_eq!(want.concat(), got);
@@ -787,7 +500,6 @@ fn soft_proof_matches_lcms2s_proofing_transform__feat__color_swatches_cms_unifie
         }
     }
     let inside: Vec<bool> = GamutCheck::new(
-        Backend::Lcms2,
         ProfileRef::Icc(&srgb),
         Layout::RGB,
         ProfileRef::Icc(&press),
@@ -801,10 +513,6 @@ fn soft_proof_matches_lcms2s_proofing_transform__feat__color_swatches_cms_unifie
     .collect();
     let printable = inside.iter().filter(|&&i| i).count();
     assert!(printable > 50, "enough printable patches: {printable}");
-    let mut backends = vec![(Backend::Lcms2, 2u8)];
-    if Backend::Moxcms.is_available() {
-        backends.push((Backend::Moxcms, 4));
-    }
     for (simulate_paper, proof_intent) in [
         (false, LIntent::RelativeColorimetric),
         (true, LIntent::AbsoluteColorimetric),
@@ -823,68 +531,60 @@ fn soft_proof_matches_lcms2s_proofing_transform__feat__color_swatches_cms_unifie
             .expect("lcms2 proofing");
             let mut want = vec![0u8; patches.len()];
             t.transform_pixels(&patches, &mut want);
-            for &(backend, bound) in &backends {
-                let options = ProofOptions {
-                    rendering: Rendering::new(intent, false),
-                    simulate_paper,
-                    simulate_black_ink: true,
-                };
-                let proof = SoftProof::new(
-                    backend,
-                    ProfileRef::Icc(&srgb),
-                    Layout::RGB,
-                    ProfileRef::Icc(&press),
-                    ProfileRef::Icc(&srgb),
-                    Layout::RGB,
-                    options,
-                )
-                .expect("soft proof");
-                let mut got = vec![0u8; patches.len()];
-                proof.apply_u8(&patches, &mut got);
-                let mut d = 0u8;
-                for (i, &ok) in inside.iter().enumerate() {
-                    if ok {
-                        d = d.max(max_diff(&want[i * 3..i * 3 + 3], &got[i * 3..i * 3 + 3]));
-                    }
+            let options = ProofOptions {
+                rendering: Rendering::new(intent, false),
+                simulate_paper,
+                simulate_black_ink: true,
+            };
+            let proof = SoftProof::new(
+                ProfileRef::Icc(&srgb),
+                Layout::RGB,
+                ProfileRef::Icc(&press),
+                ProfileRef::Icc(&srgb),
+                Layout::RGB,
+                options,
+            )
+            .expect("soft proof");
+            let mut got = vec![0u8; patches.len()];
+            proof.apply_u8(&patches, &mut got);
+            let mut d = 0u8;
+            for (i, &ok) in inside.iter().enumerate() {
+                if ok {
+                    d = d.max(max_diff(&want[i * 3..i * 3 + 3], &got[i * 3..i * 3 + 3]));
                 }
-                assert!(
-                    d <= bound,
-                    "{backend} proof {intent:?} paper={simulate_paper}: {d} levels from lcms2"
-                );
-                // Every patch is what the press values, clipped, look like.
-                let to_press = paged_color::cms::Transform::new(
-                    backend,
-                    ProfileRef::Icc(&srgb),
-                    Layout::RGB,
-                    ProfileRef::Icc(&press),
-                    Layout::RGB,
-                    options.rendering,
-                )
-                .expect("to press");
-                let to_display = paged_color::cms::Transform::new(
-                    backend,
-                    ProfileRef::Icc(&press),
-                    Layout::RGB,
-                    ProfileRef::Icc(&srgb),
-                    Layout::RGB,
-                    options.display_rendering(),
-                )
-                .expect("to display");
-                let f: Vec<f32> = patches.iter().map(|&v| f32::from(v) / 255.0).collect();
-                let mut dev = vec![0f32; f.len()];
-                to_press.apply_f32(&f, &mut dev);
-                assert!(
-                    dev.iter().all(|v| (0.0..=1.0).contains(v)),
-                    "press values clip"
-                );
-                let mut shown = vec![0f32; f.len()];
-                to_display.apply_f32(&dev, &mut shown);
-                let shown: Vec<u8> = shown.iter().map(|v| (v * 255.0).round() as u8).collect();
-                assert!(
-                    max_diff(&shown, &got) <= 1,
-                    "{backend}: the proof is the two legs"
-                );
             }
+            assert!(
+                d <= 2,
+                "proof {intent:?} paper={simulate_paper}: {d} levels from lcms2"
+            );
+            // Every patch is what the press values, clipped, look like.
+            let to_press = paged_color::cms::Transform::new(
+                ProfileRef::Icc(&srgb),
+                Layout::RGB,
+                ProfileRef::Icc(&press),
+                Layout::RGB,
+                options.rendering,
+            )
+            .expect("to press");
+            let to_display = paged_color::cms::Transform::new(
+                ProfileRef::Icc(&press),
+                Layout::RGB,
+                ProfileRef::Icc(&srgb),
+                Layout::RGB,
+                options.display_rendering(),
+            )
+            .expect("to display");
+            let f: Vec<f32> = patches.iter().map(|&v| f32::from(v) / 255.0).collect();
+            let mut dev = vec![0f32; f.len()];
+            to_press.apply_f32(&f, &mut dev);
+            assert!(
+                dev.iter().all(|v| (0.0..=1.0).contains(v)),
+                "press values clip"
+            );
+            let mut shown = vec![0f32; f.len()];
+            to_display.apply_f32(&dev, &mut shown);
+            let shown: Vec<u8> = shown.iter().map(|v| (v * 255.0).round() as u8).collect();
+            assert!(max_diff(&shown, &got) <= 1, "the proof is the two legs");
         }
     }
 }
@@ -902,12 +602,8 @@ fn soft_proof_on_a_cmyk_press_matches_lcms2__feat__color_swatches_cms_unified() 
     };
     let srgb = Profile::new_srgb().icc().expect("srgb");
     let patches = rgb_patches();
-    // ΔE*ab on the display. Measured on Coated FOGRA39: lcms2 (two
-    // legs vs one joined pipeline) 1.5, moxcms 2.0.
-    let mut backends = vec![(Backend::Lcms2, 2.0f32)];
-    if Backend::Moxcms.is_available() {
-        backends.push((Backend::Moxcms, 3.0));
-    }
+    // ΔE*ab on the display. Measured on Coated FOGRA39: 1.5 (two legs vs
+    // lcms2's one joined pipeline).
     for intent in [Intent::Perceptual, Intent::RelativeColorimetric] {
         let t: Transform<u8, u8> = Transform::new_proofing(
             &lcms_profile(&srgb),
@@ -922,32 +618,26 @@ fn soft_proof_on_a_cmyk_press_matches_lcms2__feat__color_swatches_cms_unified() 
         .expect("lcms2 proofing");
         let mut want = vec![0u8; patches.len()];
         t.transform_pixels(&patches, &mut want);
-        for &(backend, bound) in &backends {
-            let proof = SoftProof::new(
-                backend,
-                ProfileRef::Icc(&srgb),
-                Layout::RGB,
-                ProfileRef::Icc(&cmyk),
-                ProfileRef::Icc(&srgb),
-                Layout::RGB,
-                ProofOptions {
-                    rendering: Rendering::new(intent, false),
-                    simulate_paper: false,
-                    simulate_black_ink: true,
-                },
-            )
-            .expect("soft proof");
-            let mut got = vec![0u8; patches.len()];
-            proof.apply_u8(&patches, &mut got);
-            let de = max_delta_e(
-                &to_lab(&srgb, PixelFormat::RGB_8, &want),
-                &to_lab(&srgb, PixelFormat::RGB_8, &got),
-            );
-            assert!(
-                de <= bound,
-                "{backend} CMYK proof {intent:?}: ΔE {de:.2} from lcms2"
-            );
-        }
+        let proof = SoftProof::new(
+            ProfileRef::Icc(&srgb),
+            Layout::RGB,
+            ProfileRef::Icc(&cmyk),
+            ProfileRef::Icc(&srgb),
+            Layout::RGB,
+            ProofOptions {
+                rendering: Rendering::new(intent, false),
+                simulate_paper: false,
+                simulate_black_ink: true,
+            },
+        )
+        .expect("soft proof");
+        let mut got = vec![0u8; patches.len()];
+        proof.apply_u8(&patches, &mut got);
+        let de = max_delta_e(
+            &to_lab(&srgb, PixelFormat::RGB_8, &want),
+            &to_lab(&srgb, PixelFormat::RGB_8, &got),
+        );
+        assert!(de <= 2.0, "CMYK proof {intent:?}: ΔE {de:.2} from lcms2");
     }
 }
 
@@ -957,10 +647,8 @@ fn soft_proof_on_a_cmyk_press_matches_lcms2__feat__color_swatches_cms_unified() 
 fn soft_proof_shows_the_press__feat__color_swatches_cms_unified() {
     let srgb = Profile::new_srgb().icc().expect("srgb");
     let press = narrow_rgb();
-    let backend = Backend::preferred();
     let proof = |simulate_black_ink| {
         SoftProof::new(
-            backend,
             ProfileRef::Srgb,
             Layout::RGBA,
             ProfileRef::Icc(&press),
@@ -990,10 +678,6 @@ fn soft_proof_shows_the_press__feat__color_swatches_cms_unified() {
 #[test]
 fn gamut_check_flags_what_the_press_cannot_print__feat__color_swatches_cms_unified() {
     let press = narrow_rgb();
-    let mut backends = vec![Backend::Lcms2];
-    if Backend::Moxcms.is_available() {
-        backends.push(Backend::Moxcms);
-    }
     // Saturated primaries are out of the narrow press; neutrals above its
     // black and a pale tint are in.
     let src = [
@@ -1005,40 +689,25 @@ fn gamut_check_flags_what_the_press_cannot_print__feat__color_swatches_cms_unifi
         255, 255, 255, // white
     ];
     let want = [true, true, true, false, false, false];
-    for backend in backends {
-        let check = GamutCheck::new(
-            backend,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            ProfileRef::Icc(&press),
-            GamutCheck::DEFAULT_THRESHOLD,
-        )
-        .expect("gamut check");
-        let mask = check.check_u8(&src);
-        assert_eq!(mask.out_of_gamut, want, "{backend}: ΔE {:?}", mask.delta_e);
-        assert_eq!(mask.count(), 3);
-        // The same source through the same profile is always in gamut.
-        let same = GamutCheck::new(
-            backend,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            ProfileRef::Srgb,
-            GamutCheck::DEFAULT_THRESHOLD,
-        )
-        .expect("identity check");
-        assert_eq!(same.check_u8(&src).count(), 0, "{backend}");
-    }
-    assert!(
-        GamutCheck::new(
-            Backend::Qcms,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            ProfileRef::Icc(&press),
-            3.0
-        )
-        .is_err(),
-        "qcms has no Lab end"
-    );
+    let check = GamutCheck::new(
+        ProfileRef::Srgb,
+        Layout::RGB,
+        ProfileRef::Icc(&press),
+        GamutCheck::DEFAULT_THRESHOLD,
+    )
+    .expect("gamut check");
+    let mask = check.check_u8(&src);
+    assert_eq!(mask.out_of_gamut, want, "ΔE {:?}", mask.delta_e);
+    assert_eq!(mask.count(), 3);
+    // The same source through the same profile is always in gamut.
+    let same = GamutCheck::new(
+        ProfileRef::Srgb,
+        Layout::RGB,
+        ProfileRef::Srgb,
+        GamutCheck::DEFAULT_THRESHOLD,
+    )
+    .expect("identity check");
+    assert_eq!(same.check_u8(&src).count(), 0);
 }
 
 #[test]
@@ -1050,28 +719,21 @@ fn gamut_check_on_a_cmyk_press__feat__color_swatches_cms_unified() {
             paged_color::test_profiles::NO_PROFILE_HINT
         );
     };
-    let mut backends = vec![Backend::Lcms2];
-    if Backend::Moxcms.is_available() {
-        backends.push(Backend::Moxcms);
-    }
     // sRGB's blue and green are outside every offset press; a mid gray
     // and a skin tone are inside.
     let src = [0u8, 0, 255, 0, 255, 0, 128, 128, 128, 224, 172, 140];
-    for backend in backends {
-        let check = GamutCheck::new(
-            backend,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            ProfileRef::Icc(&cmyk),
-            GamutCheck::DEFAULT_THRESHOLD,
-        )
-        .expect("check");
-        let mask = check.check_u8(&src);
-        assert_eq!(
-            mask.out_of_gamut,
-            [true, true, false, false],
-            "{backend}: ΔE {:?}",
-            mask.delta_e
-        );
-    }
+    let check = GamutCheck::new(
+        ProfileRef::Srgb,
+        Layout::RGB,
+        ProfileRef::Icc(&cmyk),
+        GamutCheck::DEFAULT_THRESHOLD,
+    )
+    .expect("check");
+    let mask = check.check_u8(&src);
+    assert_eq!(
+        mask.out_of_gamut,
+        [true, true, false, false],
+        "ΔE {:?}",
+        mask.delta_e
+    );
 }

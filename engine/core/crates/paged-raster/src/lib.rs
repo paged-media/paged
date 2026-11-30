@@ -106,8 +106,8 @@
 //! with its own colour settings (a document's intent, a proofing setup,
 //! the image module's CMS) supplies it. The crate depends on `paged-color`
 //! all the same and ships [`PagedColour`], the conversion the render paths
-//! use: paged-color is the engine's one CMS, it is wasm-safe (lcms2 on
-//! native, moxcms on wasm32) and it is already in every tree that renders,
+//! use: paged-color is the engine's one CMS, it is wasm-safe (one pure-Rust
+//! CMM on every target) and it is already in every tree that renders,
 //! so the dependency costs nothing and lets native and wasm call one
 //! function. A [`PagedColour`] carries a [`Rendering`] (the intent and
 //! black-point compensation; the renderer passes the frame's), and

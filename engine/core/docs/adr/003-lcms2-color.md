@@ -1,7 +1,8 @@
-# ADR 003 — Color CMM: lcms2 native, qcms on wasm
+# ADR 003 — Color CMM: one CMM, tintbox, on every target (was: lcms2 native, qcms on wasm)
 
 **2026-06-07 · decision record · status: ACCEPTED (records a split shipped in
-code; carries known parity debt).**
+code; carries known parity debt). AMENDED 2026-11-30: the decision below is replaced by one CMM
+on native and wasm32, tintbox (Little CMS 2.19 in Rust); see the amendment at the end.**
 
 **Sources:** `crates/paged-color/Cargo.toml:17-31` (`lcms2 = "6"`
 native-only; `qcms = "0.3"` target-gated to wasm32 + compiled natively for the
@@ -158,3 +159,130 @@ Open: the float path is lcms2's unoptimised pipeline in both CMMs, about ten tim
 moxcms and qcms, which matters where the image module converts whole images in float; the two
 gray conversions are within 1.4× of lcms2 on the pattern input. paged-color's `apply_u8`
 copies every pixel into and out of a chunk buffer, a cost every backend pays.
+
+## Amendment — 2026-11-30: one CMM, tintbox, on every target
+
+**The decision is replaced.** Colour management in the engine and its modules is one CMM on
+native and wasm32 alike: tintbox, the pure-Rust reimplementation of Little CMS 2.19, built from
+the fork in `vendor/tintbox`. Little CMS itself (lcms2, the C library) is no longer a dependency
+of any build that ships; it stays a `[dev-dependencies]` oracle of the tests that hold tintbox to
+it (paged-color's `tests/tintbox_parity.rs` and `tests/cms.rs`, image-cms's oracle tests). qcms is
+gone from every graph. moxcms is no longer a dependency of paged-color, paged-raster or image-cms
+(it remains in the graph only through `image` and `hayro-interpret`, which use it for their own
+purposes).
+
+**Why.** The browser now converts exactly as a native build does, and both as Little CMS 2.19
+does: the wasm32 paint path was qcms (perceptual, no BPC) and the wasm32 raster path moxcms with
+this crate's software BPC, each a measured distance from the native render. No C reaches a build,
+so nothing depends on a host library (the 2026-11-18 note) or a cross-compiler, and the native
+output is unchanged byte for byte. The fork is faster than the C library on every 8-bit
+conversion measured and three to four times faster on the float path.
+
+**What the switch is in code.**
+
+- `paged_color::cms` has no backends: `Transform::new(src, layout, dst, layout, rendering)` builds
+  a tintbox conversion as Little CMS builds it (the built-in profiles in memory, the packed
+  formats, the intent and BPC flag; lcms2's optimizer chain for 8-bit pixels, the unoptimised
+  float pipeline for float ones). `Transform::new_exact` evaluates 8-bit pixels through the whole
+  pipeline instead of the precalculated device link (lcms2's `cmsFLAGS_NOOPTIMIZE`); the image
+  module's CMYK ingest uses it (image ADR 457, amendment of 2026-11-30).
+- `IccTransform` and `IccCmm` (the renderer's paint path, the export destination, the gamut probe)
+  build the same tintbox transforms the lcms2 code built, including the built-in Lab profile with
+  the white the code always passed (it sets that profile's media white, which absolute
+  colorimetric reads). On wasm32 the paint path's default is now relative colorimetric with BPC,
+  as on native (it was qcms perceptual).
+- Removed: `cms::Backend` (and with it `is_available`, `preferred`, `has_native_bpc`,
+  `reaches_pcs`), `BpcMode`, the software black-point compensation (`cms/bpc.rs`, Adobe's algorithm
+  reimplemented for moxcms; Little CMS has its own) and its `Compensated` pipeline, the lcms2,
+  qcms and moxcms backends (`cms/lcms.rs`, `cms/qc.rs`, `cms/mox.rs`), the features `moxcms` and
+  `tintbox`, `IccError::Lcms`, the qcms bake-off test (`tests/parity.rs`), the `icc_smoke` example,
+  and image-cms's `QcmsEngine` and `MoxcmsEngine` (one `TintboxEngine` serves both lanes).
+  `BpcApplied::Native` / `Software` became `Applied`.
+- The profiles the engine embeds in what it writes (an sRGB, "Gray Gamma 2.2") were written by
+  moxcms; they are now data (`cms/embedded.rs`, the same bytes), so exports and saved documents
+  are unchanged and Photoshop's PSD readback still holds.
+
+**Parity** (2026-11-30, `tests/tintbox_parity.rs` with the built-in sRGB and gray, the two
+embedded profiles, the corpus CMYK profile and, locally, Adobe's FOGRA39, GRACoL 2006 and Japan
+Color 2001 Uncoated, Adobe RGB, the operating system's Display P3, sRGB, CMYK and gray 2.2
+profiles): 1,254 conversions under every intent with and without BPC, optimised and exact,
+1,049 M 8-bit samples (dense grids, repeated pixels and 40,000 pseudo-random pixels each), none
+different; Lab to and from every profile; the renderer's paint, export and gamut transforms on
+every CMYK profile, none different; 359 M float samples at most 5.8e-11 apart (RGB matrix-shaper
+conversions near black), held under 1e-9. On a wasm32 build (`wasm32-wasip1` under Node's WASI)
+the 8-bit and float outputs of the probe conversions are the same bytes as the native ones.
+
+**The fork, this round** (every change is in `vendor/tintbox.patch`; none changes a value):
+
+- 8-bit pixels: the device links Little CMS precalculates (its 3-input tetrahedral and 4-input
+  interpolators, `PrelinEval8`) run as kernels for the known channel counts, resolved once per
+  call instead of per pixel; a one-channel 8-bit transform (gray) reads a 256-entry table of its
+  own outputs, built at construction by the same evaluation.
+- Float pixels: the unoptimised pipeline runs through tintbox's batched evaluator, with its
+  stages read out once: tabulated curves, builtin parametric curves (the reversed sRGB curve's
+  breakpoint, a `pow` of the parameters alone, computed once instead of per sample), the first
+  stage's curves at the 256 values an 8-bit sample widens to, fixed-size matrices and CLUT
+  kernels, and runs of tabulated curves and 16-bit CLUTs on 16-bit words (each such stage
+  quantizes its input first; between two of them the float path widens a word and quantizes it
+  back, which is the identity on every word, checked when the run is built). Plain float formats
+  unpack and pack inline, and the evaluator's scratch is sized to the pipeline's width rather
+  than 128 channels (it zeroed 12 MB per call).
+
+**Measured** (`examples/cms_speed.rs`, release, one arm64 Mac, `default_cmyk.icc`, 4.2 MP, ms to
+convert; float rows 1 MP). Native, every CMM through the same harness (the multi-backend harness
+the earlier note measured with), the `pattern` input:
+
+| Conversion                  | lcms2 | qcms | moxcms | fork, 2026-11-29 | fork, now | now / lcms2 |
+| --------------------------- | ----- | ---- | ------ | ---------------- | --------- | ----------- |
+| sRGB → CMYK, relative + BPC | 69    | —    | 97     | 68               | 56        | 0.81        |
+| sRGB → CMYK, perceptual     | 67    | —    | 45     | 68               | 56        | 0.85        |
+| CMYK → sRGB, relative + BPC | 105   | 76   | 106    | 93               | 81        | 0.77        |
+| CMYK → CMYK, relative + BPC | 112   | —    | —      | 80               | 81        | 0.72        |
+| sRGB → gray 2.2             | 44    | —    | 21     | 61               | 43        | 0.97        |
+| gray 2.2 → sRGB             | 38    | 22   | 20     | 47               | 31        | 0.80        |
+| sRGB → CMYK, float          | 218   | —    | 23     | 223              | 64        | 0.29        |
+| CMYK → sRGB, float          | 209   | 20   | 25     | 230              | 73        | 0.35        |
+
+On the `photo` input (unpredictable tetrahedra) the fork is 0.50–0.64 of lcms2 on the CLUT
+conversions and 0.47 on sRGB → gray. Through the new `paged_color::cms` (which no longer copies
+packed pixels), tintbox against the C library directly: 0.65–0.74 on the CLUT conversions, 0.97
+sRGB → gray, 0.57 gray → sRGB, 0.28 and 0.34 float (`pattern`).
+
+wasm32 (`wasm32-wasip1` under Node's WASI, the stable toolchain, no SIMD), the same harness:
+
+| Conversion                  | qcms | moxcms | fork, now (old harness) | fork, now (`cms` today) |
+| --------------------------- | ---- | ------ | ----------------------- | ----------------------- |
+| sRGB → CMYK, relative + BPC | —    | 256    | 84                      | 46                      |
+| sRGB → CMYK, perceptual     | —    | 110    | 86                      | 46                      |
+| CMYK → sRGB, relative + BPC | 118  | 290    | 100                     | 62                      |
+| CMYK → CMYK, relative + BPC | —    | —      | 113                     | 73                      |
+| sRGB → gray 2.2             | —    | 39     | 57                      | 25                      |
+| gray 2.2 → sRGB             | 38   | 34     | 49                      | 17                      |
+| sRGB → CMYK, float          | —    | 58     | 104                     | 93                      |
+| CMYK → sRGB, float          | 42   | 66     | 104                     | 93                      |
+
+(The fork before this round, on wasm32: 8-bit sRGB → CMYK 112, CMYK → sRGB 125, sRGB → gray 87,
+gray → sRGB 80; float through the unoptimised pipeline 266 and 258 measured directly.)
+
+**The float path is not within 1.5× of moxcms on wasm32**: 1.8× (sRGB → CMYK, 104 against 58) and
+1.6× (CMYK → sRGB, 104 against 66) through the same harness; through `cms` today 93 ms, 1.6× and
+1.4×. It has to compute what Little CMS computes to stay within the
+parity tolerance, and Little CMS's float pipeline evaluates the profiles' curves and PCS
+conversions analytically: sRGB → CMYK through a Lab-PCS profile takes three cube roots
+(`pow(t, 1/3)`, XYZ → Lab) per pixel, CMYK → sRGB three `pow`s (the reversed sRGB curve); on
+wasm32 a `pow` costs 11 ns (6 natively), and taking the calls out in an experiment saved 33 ms
+of a direct sRGB → CMYK megapixel (121 → 88 ms, before the formatter and scratch changes; it is
+89 ms with them). moxcms tabulates the curves and interpolates in float,
+which is not Little CMS's arithmetic. Natively the float path is three to four times faster than
+lcms2's, the CMM native builds used. The image module's whole-image conversions (its colour modes)
+are float.
+
+**Behaviour that changed.** Native: nothing the renderer, raster decode or PDF export converts
+(the same Little CMS 2.19 results). The image module's display lane (was qcms) and print lane (was
+moxcms) are Little CMS's now, its CMYK ingest evaluating the profile (image ADR 457, amendment of
+2026-11-30). wasm32: everything converts as natively.
+
+**Little CMS 2.20.** The open decision of the 2026-11-29 note changes shape: moving to 2.20 now
+means following its changes in tintbox (they change perceptual output on `default_cmyk.icc` by up
+to 4 levels), with the parity test against lcms2-sys 2.20 as the oracle; the software BPC that
+measured ΔE 1.76 there is gone.

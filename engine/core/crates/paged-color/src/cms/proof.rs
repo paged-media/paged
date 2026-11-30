@@ -21,8 +21,7 @@
 
 use super::pcs::delta_e76;
 use super::{
-    decode_u8, profile_space, Backend, CmsError, Intent, Layout, ProfileRef, Rendering, Space,
-    Transform,
+    decode_u8, profile_space, CmsError, Intent, Layout, ProfileRef, Rendering, Space, Transform,
 };
 
 /// How a soft proof simulates the output device, after the "Proof
@@ -67,7 +66,6 @@ pub struct SoftProof {
 
 impl SoftProof {
     pub fn new(
-        backend: Backend,
         src: ProfileRef<'_>,
         src_layout: Layout,
         output: ProfileRef<'_>,
@@ -83,7 +81,6 @@ impl SoftProof {
         }
         let dev = Layout::new(device, false);
         let to_device = Transform::new(
-            backend,
             src,
             Layout::new(src_layout.space, false),
             output,
@@ -91,7 +88,6 @@ impl SoftProof {
             options.rendering,
         )?;
         let to_display = Transform::new(
-            backend,
             output,
             dev,
             display,
@@ -213,39 +209,19 @@ impl GamutCheck {
     pub const DEFAULT_THRESHOLD: f32 = 3.0;
 
     pub fn new(
-        backend: Backend,
         src: ProfileRef<'_>,
         src_layout: Layout,
         output: ProfileRef<'_>,
         threshold_delta_e: f32,
     ) -> Result<GamutCheck, CmsError> {
-        if !backend.reaches_pcs() {
-            return Err(CmsError::Unsupported(format!(
-                "{backend} has no Lab endpoint for the gamut check"
-            )));
-        }
         let device = profile_space(output)?;
         let colorimetric = Rendering::new(Intent::RelativeColorimetric, false);
         let src_colour = Layout::new(src_layout.space, false);
         let dev = Layout::new(device, false);
         Ok(GamutCheck {
-            reference: Transform::new(
-                backend,
-                src,
-                src_colour,
-                ProfileRef::Lab,
-                Layout::LAB,
-                colorimetric,
-            )?,
-            to_device: Transform::new(backend, src, src_colour, output, dev, colorimetric)?,
-            back: Transform::new(
-                backend,
-                output,
-                dev,
-                ProfileRef::Lab,
-                Layout::LAB,
-                colorimetric,
-            )?,
+            reference: Transform::new(src, src_colour, ProfileRef::Lab, Layout::LAB, colorimetric)?,
+            to_device: Transform::new(src, src_colour, output, dev, colorimetric)?,
+            back: Transform::new(output, dev, ProfileRef::Lab, Layout::LAB, colorimetric)?,
             src: src_layout,
             device,
             threshold: threshold_delta_e,

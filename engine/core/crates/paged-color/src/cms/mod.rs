@@ -16,138 +16,46 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! One colour-management API over the engine's three CMMs.
+//! Colour management: conversions between ICC profiles with an explicit
+//! [`Intent`] and black-point compensation, soft proofing and the gamut
+//! check, through the engine's one CMM on every target.
 //!
-//! [`Transform`] converts pixels between two profiles with an explicit
-//! [`Intent`] and black-point compensation, whichever [`Backend`] runs
-//! it:
+//! The CMM is tintbox, a pure-Rust reimplementation of Little CMS 2.19
+//! that converts to the same bytes (engine ADR 003, amendment of
+//! 2026-11-30; the fork in `vendor/tintbox`). Native and wasm32 therefore
+//! convert alike, and alike to the C library: `tests/tintbox_parity.rs`
+//! holds every 8-bit sample to it.
 //!
-//! | backend | targets | endpoints | BPC |
-//! |---|---|---|---|
-//! | [`Backend::Lcms2`] | native | Gray, RGB, CMYK, Lab; 8-bit and float | lcms2's own |
-//! | [`Backend::Moxcms`] | every target (feature `moxcms`) | Gray, RGB, CMYK, Lab; 8-bit and float | this module's ([`bpc`]) |
-//! | [`Backend::Qcms`] | every target | Gray/RGB/CMYK in, RGB/CMYK out; 8-bit | none (refused) |
+//! [`Transform`] converts pixels between two profiles: Gray, RGB, CMYK or
+//! Lab, 8-bit or float. Lab endpoints are CIELAB under the ICC's D50 white,
+//! converted here to and from the XYZ PCS, so the CMM only ever sees device
+//! profiles and XYZ.
 //!
-//! The transform kinds are what the layouts say: RGB↔RGB, CMYK→RGB,
-//! RGB→CMYK, Lab↔RGB/CMYK, Gray→RGB and back. Lab endpoints are CIELAB
-//! under the ICC's D50 white, converted here to and from the XYZ PCS so a
-//! backend only ever sees device profiles and XYZ.
-//!
-//! **Black-point compensation** follows Adobe's published algorithm
-//! ("Adobe Systems' Implementation of Black Point Compensation", 2006):
-//! the source and destination black points are detected from the
-//! profiles ([`bpc`]) and the PCS is scaled in XYZ so the source black
-//! lands on the destination black while white stays put. lcms2 implements
-//! the same paper, so its BPC is the oracle the tests measure ours
-//! against. BPC applies between two device profiles under the
-//! perceptual, relative-colorimetric and saturation intents; absolute
-//! colorimetric never compensates (it reproduces the source's black as
-//! measured), and a Lab endpoint has the PCS black, which needs none.
+//! **Black-point compensation** is Little CMS's: Adobe's published
+//! algorithm ("Adobe Systems' Implementation of Black Point Compensation",
+//! 2006). It applies between two device profiles under the perceptual,
+//! relative-colorimetric and saturation intents; absolute colorimetric never
+//! compensates (it reproduces the source's black as measured), and a Lab
+//! endpoint has the PCS black, which needs none. Under the perceptual and
+//! saturation intents a v4 destination compensates whether or not BPC was
+//! asked for: ICC v4's perceptual tables share one reference medium black.
 //!
 //! [`SoftProof`] simulates an output device on a display, and
 //! [`GamutCheck`] flags the pixels an output profile cannot reproduce
 //! within a ΔE threshold.
 
-pub(crate) mod bpc;
+mod embedded;
 mod icc;
-#[cfg(not(target_arch = "wasm32"))]
-mod lcms;
-#[cfg(feature = "moxcms")]
-mod mox;
 mod pcs;
 mod proof;
-mod qc;
-#[cfg(feature = "tintbox")]
-mod tint;
+pub(crate) mod tint;
 
 pub use crate::cmm::Intent;
-pub use bpc::V4_PERCEPTUAL_BLACK;
-pub use bpc::{detect_destination_black_point, detect_source_black_point};
 pub use pcs::{delta_e76, lab_to_xyz, xyz_to_lab, D50};
 pub use proof::{GamutCheck, GamutMask, ProofOptions, SoftProof};
 
-/// The engines this module can drive. Every variant exists on every
-/// target; [`Backend::is_available`] says whether this build has it, and
-/// a transform on an unavailable one fails with [`CmsError::Unavailable`].
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
-pub enum Backend {
-    /// Little CMS 2 (C, native only): the reference implementation and
-    /// the fidelity gate's CMM (poppler uses it too).
-    Lcms2,
-    /// Mozilla's qcms 0.3 (pure Rust): Firefox's CMM, the wasm32 paint
-    /// path since the engine first ran in a browser.
-    Qcms,
-    /// moxcms 0.8 (pure Rust, feature `moxcms`): every ICC intent, LUT
-    /// and matrix-shaper profiles, 8-bit and float, on every target.
-    Moxcms,
-    /// tintbox 0.5 (pure Rust, feature `tintbox`): Little CMS 2.19
-    /// reimplemented, byte-identical to it, on every target.
-    Tintbox,
-}
-
-impl Backend {
-    pub const ALL: [Backend; 4] = [
-        Backend::Lcms2,
-        Backend::Qcms,
-        Backend::Moxcms,
-        Backend::Tintbox,
-    ];
-
-    /// Whether this build carries the backend.
-    pub fn is_available(self) -> bool {
-        match self {
-            Backend::Lcms2 => cfg!(not(target_arch = "wasm32")),
-            Backend::Qcms => true,
-            Backend::Moxcms => cfg!(feature = "moxcms"),
-            Backend::Tintbox => cfg!(feature = "tintbox"),
-        }
-    }
-
-    /// The backend a caller without a preference should use: lcms2 on
-    /// native, moxcms on wasm32 when the feature is on (it honours every
-    /// intent and, through this module, BPC), else qcms.
-    pub fn preferred() -> Backend {
-        if Backend::Lcms2.is_available() {
-            Backend::Lcms2
-        } else if Backend::Moxcms.is_available() {
-            Backend::Moxcms
-        } else {
-            Backend::Qcms
-        }
-    }
-
-    pub fn name(self) -> &'static str {
-        match self {
-            Backend::Lcms2 => "lcms2",
-            Backend::Qcms => "qcms",
-            Backend::Moxcms => "moxcms",
-            Backend::Tintbox => "tintbox",
-        }
-    }
-
-    /// The backend compensates the black point itself.
-    pub fn has_native_bpc(self) -> bool {
-        matches!(self, Backend::Lcms2 | Backend::Tintbox)
-    }
-
-    /// The backend reaches the PCS (float samples, XYZ and Lab
-    /// endpoints), which software BPC, soft proofing and the gamut check
-    /// need.
-    pub fn reaches_pcs(self) -> bool {
-        matches!(self, Backend::Lcms2 | Backend::Moxcms | Backend::Tintbox)
-    }
-}
-
-impl std::fmt::Display for Backend {
-    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
-        f.write_str(self.name())
-    }
-}
-
 #[derive(Debug, Clone, PartialEq, thiserror::Error)]
 pub enum CmsError {
-    #[error("the {0} backend is not in this build")]
-    Unavailable(Backend),
     #[error("profile rejected: {0}")]
     BadProfile(String),
     #[error("the profile's color space is {profile:?}, the layout's is {layout:?}")]
@@ -211,7 +119,7 @@ impl Layout {
 pub enum ProfileRef<'a> {
     /// ICC profile bytes.
     Icc(&'a [u8]),
-    /// The backend's built-in sRGB (IEC 61966-2-1).
+    /// The built-in sRGB (IEC 61966-2-1), Little CMS's `cmsCreate_sRGBProfile`.
     Srgb,
     /// CIELAB under D50: the PCS itself, for [`Space::Lab`] endpoints.
     Lab,
@@ -241,96 +149,39 @@ impl Default for Rendering {
     }
 }
 
-/// How BPC is computed when it is requested.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
-pub enum BpcMode {
-    /// The backend's own when it has one, else this module's.
-    #[default]
-    Auto,
-    /// Always this module's, even on lcms2 — how the tests hold the
-    /// algorithm to lcms2's.
-    Software,
-}
-
-/// What a transform did about black-point compensation.
-#[derive(Debug, Clone, Copy, PartialEq)]
+/// What a transform does about black-point compensation.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum BpcApplied {
-    /// Not requested.
+    /// Not requested, and not implied by the destination.
     Off,
-    /// Requested, and nothing to compensate: absolute colorimetric, a Lab
-    /// endpoint, or the two black points are equal.
+    /// Requested, and nothing to compensate: absolute colorimetric, or a
+    /// Lab endpoint.
     NotNeeded,
-    /// The backend's own (lcms2).
-    Native,
-    /// This module's, between these black points (XYZ, D50).
-    Software {
-        source: [f32; 3],
-        destination: [f32; 3],
-    },
+    /// Compensated: requested, or implied by a v4 destination under the
+    /// perceptual and saturation intents.
+    Applied,
 }
 
-/// Pixels per batch: bounds the scratch buffers.
+/// Pixels per 8-bit batch: bounds the scratch buffers.
 const CHUNK: usize = 4096;
+/// Pixels per float batch, larger: a float conversion's per-call setup is.
+const FLOAT_CHUNK: usize = 65536;
 
-/// One end of a backend conversion: a device profile, or the XYZ PCS.
+/// One end of a CMM conversion: a device profile, or the XYZ PCS.
 #[derive(Debug, Clone, Copy)]
 pub(crate) enum End<'a> {
     Device(ProfileRef<'a>, Space),
     Xyz,
 }
 
-/// A backend conversion between two [`End`]s, over packed colour
-/// channels (no alpha). Float samples follow the [`Layout`] conventions,
-/// with XYZ as real values (Y = 1 is white).
-pub(crate) trait Leg {
-    /// 8-bit samples; `false` when the backend cannot run this leg in 8
-    /// bits (an XYZ end), and the caller takes the float path.
-    fn run_u8(&self, src: &[u8], dst: &mut [u8]) -> bool;
-    fn run_f32(&self, src: &[f32], dst: &mut [f32]);
-}
-
-pub(crate) fn build_leg(
-    backend: Backend,
-    src: End<'_>,
-    dst: End<'_>,
-    intent: Intent,
-    native_bpc: bool,
-) -> Result<Box<dyn Leg>, CmsError> {
-    if !backend.is_available() {
-        return Err(CmsError::Unavailable(backend));
-    }
-    match backend {
-        #[cfg(not(target_arch = "wasm32"))]
-        Backend::Lcms2 => lcms::leg(src, dst, intent, native_bpc),
-        #[cfg(feature = "moxcms")]
-        Backend::Moxcms => {
-            let _ = native_bpc;
-            mox::leg(src, dst, intent)
-        }
-        Backend::Qcms => {
-            let _ = native_bpc;
-            qc::leg(src, dst, intent)
-        }
-        #[cfg(feature = "tintbox")]
-        Backend::Tintbox => tint::leg(src, dst, intent, native_bpc),
-        #[allow(unreachable_patterns)]
-        other => Err(CmsError::Unavailable(other)),
-    }
-}
-
 /// The profile's own colour space, read from its header (built-ins know
 /// theirs).
 pub fn profile_space(profile: ProfileRef<'_>) -> Result<Space, CmsError> {
-    match profile {
-        ProfileRef::Icc(bytes) => icc::Facts::parse(bytes).map(|f| f.space),
-        ProfileRef::Srgb => Ok(Space::Rgb),
-        ProfileRef::Lab => Ok(Space::Lab),
-        ProfileRef::Gray(_) => Ok(Space::Gray),
-    }
+    icc::Facts::of(profile).map(|f| f.space)
 }
 
-/// Resolve a (profile, layout) pair to a backend end, refusing a layout
-/// that is not the profile's space.
+/// Resolve a (profile, layout) pair to a CMM end, refusing a layout that
+/// is not the profile's space.
 fn end_for<'a>(profile: ProfileRef<'a>, space: Space) -> Result<Option<End<'a>>, CmsError> {
     let own = profile_space(profile)?;
     if own != space {
@@ -348,18 +199,12 @@ fn end_for<'a>(profile: ProfileRef<'a>, space: Space) -> Result<Option<End<'a>>,
 enum Pipeline {
     /// Lab to Lab.
     Identity,
-    /// One backend leg. `src_lab` / `dst_lab`: the user end is Lab and
-    /// the leg's end is XYZ.
+    /// One CMM conversion. `src_lab` / `dst_lab`: the user end is Lab and
+    /// the conversion's end is XYZ.
     Direct {
-        leg: Box<dyn Leg>,
+        leg: Box<tint::Leg>,
         src_lab: bool,
         dst_lab: bool,
-    },
-    /// Device → XYZ, the BPC scale, XYZ → device.
-    Compensated {
-        to_pcs: Box<dyn Leg>,
-        from_pcs: Box<dyn Leg>,
-        scale: bpc::Scale,
     },
 }
 
@@ -367,7 +212,6 @@ enum Pipeline {
 pub struct Transform {
     src: Layout,
     dst: Layout,
-    backend: Backend,
     rendering: Rendering,
     bpc: BpcApplied,
     pipeline: Pipeline,
@@ -378,7 +222,6 @@ impl std::fmt::Debug for Transform {
         f.debug_struct("Transform")
             .field("src", &self.src)
             .field("dst", &self.dst)
-            .field("backend", &self.backend)
             .field("rendering", &self.rendering)
             .field("bpc", &self.bpc)
             .finish_non_exhaustive()
@@ -387,47 +230,63 @@ impl std::fmt::Debug for Transform {
 
 impl Transform {
     /// Compile `src` (pixels in `src_layout`) to `dst` (pixels in
-    /// `dst_layout`) with `rendering`'s intent and BPC, BPC computed the
-    /// [`BpcMode::Auto`] way.
+    /// `dst_layout`) with `rendering`'s intent and BPC. 8-bit pixels go
+    /// through the device link Little CMS precalculates by default (a
+    /// CLUT of the conversion, or its matrix-shaper), as every lcms2 build
+    /// converts them.
     pub fn new(
-        backend: Backend,
         src: ProfileRef<'_>,
         src_layout: Layout,
         dst: ProfileRef<'_>,
         dst_layout: Layout,
         rendering: Rendering,
     ) -> Result<Transform, CmsError> {
-        Self::with_mode(
-            backend,
+        Self::build(
             src,
             src_layout,
             dst,
             dst_layout,
             rendering,
-            BpcMode::Auto,
+            tint::Eval::Optimized,
         )
     }
 
-    /// [`Self::new`] with an explicit [`BpcMode`].
-    pub fn with_mode(
-        backend: Backend,
+    /// [`Self::new`], with 8-bit pixels evaluated through the profiles'
+    /// whole pipeline instead of a precalculated device link (Little CMS's
+    /// `cmsFLAGS_NOOPTIMIZE`): closer to the profiles' own tables where a
+    /// device link's grid is coarse (a CMYK source's 17⁴ CLUT), at a few
+    /// times the cost per pixel. Float pixels convert the same either way.
+    pub fn new_exact(
         src: ProfileRef<'_>,
         src_layout: Layout,
         dst: ProfileRef<'_>,
         dst_layout: Layout,
         rendering: Rendering,
-        mode: BpcMode,
     ) -> Result<Transform, CmsError> {
-        if !backend.is_available() {
-            return Err(CmsError::Unavailable(backend));
-        }
+        Self::build(
+            src,
+            src_layout,
+            dst,
+            dst_layout,
+            rendering,
+            tint::Eval::Exact,
+        )
+    }
+
+    fn build(
+        src: ProfileRef<'_>,
+        src_layout: Layout,
+        dst: ProfileRef<'_>,
+        dst_layout: Layout,
+        rendering: Rendering,
+        eval: tint::Eval,
+    ) -> Result<Transform, CmsError> {
         let src_end = end_for(src, src_layout.space)?;
         let dst_end = end_for(dst, dst_layout.space)?;
         let intent = rendering.intent;
         let make = |pipeline, bpc| Transform {
             src: src_layout,
             dst: dst_layout,
-            backend,
             rendering,
             bpc,
             pipeline,
@@ -442,19 +301,19 @@ impl Transform {
         let (s, d) = match (src_end, dst_end) {
             (None, None) => return Ok(make(Pipeline::Identity, requested(BpcApplied::NotNeeded))),
             (Some(s), Some(d)) => (s, d),
-            // A Lab end: the leg runs to or from XYZ, without BPC (the PCS
-            // black needs none).
+            // A Lab end: the conversion runs to or from XYZ, without BPC
+            // (the PCS black needs none).
             (s, d) => {
-                let leg = build_leg(
-                    backend,
+                let leg = tint::leg(
                     s.unwrap_or(End::Xyz),
                     d.unwrap_or(End::Xyz),
                     intent,
                     false,
+                    eval,
                 )?;
                 return Ok(make(
                     Pipeline::Direct {
-                        leg,
+                        leg: Box::new(leg),
                         src_lab: s.is_none(),
                         dst_lab: d.is_none(),
                     },
@@ -462,11 +321,10 @@ impl Transform {
                 ));
             }
         };
-        let direct = |native_bpc: bool, applied: BpcApplied| -> Result<Transform, CmsError> {
-            let leg = build_leg(backend, s, d, intent, native_bpc)?;
+        let direct = |bpc: bool, applied: BpcApplied| -> Result<Transform, CmsError> {
             Ok(make(
                 Pipeline::Direct {
-                    leg,
+                    leg: Box::new(tint::leg(s, d, intent, bpc, eval)?),
                     src_lab: false,
                     dst_lab: false,
                 },
@@ -474,12 +332,9 @@ impl Transform {
             ))
         };
         // ICC v4's perceptual and saturation tables share one reference
-        // medium black, so a v4 destination under those intents
-        // compensates whether or not BPC was asked for — lcms2 forces it,
-        // and the software path does the same so the backends agree. A
-        // backend without PCS access cannot, and keeps the request as is.
-        let implied = backend.reaches_pcs()
-            && matches!(intent, Intent::Perceptual | Intent::Saturation)
+        // medium black, so a v4 destination under those intents compensates
+        // whether or not BPC was asked for: Little CMS forces it.
+        let implied = matches!(intent, Intent::Perceptual | Intent::Saturation)
             && match d {
                 End::Device(p, _) => icc::Facts::of(p)?.is_v4(),
                 End::Xyz => false,
@@ -490,37 +345,7 @@ impl Transform {
         if intent == Intent::AbsoluteColorimetric {
             return direct(false, BpcApplied::NotNeeded);
         }
-        if backend.has_native_bpc() && mode == BpcMode::Auto {
-            return direct(rendering.bpc, BpcApplied::Native);
-        }
-        if !backend.reaches_pcs() {
-            return Err(CmsError::Unsupported(format!(
-                "{backend} has no black-point compensation and no PCS access to compute one"
-            )));
-        }
-        let (End::Device(sp, ss), End::Device(dp, ds)) = (s, d) else {
-            unreachable!("both ends are devices here");
-        };
-        let source = bpc::detect_source_black_point(backend, sp, ss, intent)?;
-        let destination = bpc::detect_destination_black_point(backend, dp, ds, intent)?;
-        match bpc::Scale::between(source, destination) {
-            None => direct(false, BpcApplied::NotNeeded),
-            Some(scale) => {
-                let to_pcs = build_leg(backend, s, End::Xyz, intent, false)?;
-                let from_pcs = build_leg(backend, End::Xyz, d, intent, false)?;
-                Ok(make(
-                    Pipeline::Compensated {
-                        to_pcs,
-                        from_pcs,
-                        scale,
-                    },
-                    BpcApplied::Software {
-                        source,
-                        destination,
-                    },
-                ))
-            }
-        }
+        direct(rendering.bpc, BpcApplied::Applied)
     }
 
     pub fn src_layout(&self) -> Layout {
@@ -531,15 +356,11 @@ impl Transform {
         self.dst
     }
 
-    pub fn backend(&self) -> Backend {
-        self.backend
-    }
-
     pub fn rendering(&self) -> Rendering {
         self.rendering
     }
 
-    /// What was done about black-point compensation.
+    /// What the transform does about black-point compensation.
     pub fn bpc(&self) -> BpcApplied {
         self.bpc
     }
@@ -567,10 +388,20 @@ impl Transform {
         let n = self.pixels(src.len(), dst.len());
         let (si, di) = (self.src.channels(), self.dst.channels());
         let (sc, dc) = (self.src.space.channels(), self.dst.space.channels());
+        if !self.src.alpha && !self.dst.alpha {
+            // Packed colour channels on both sides: no copies.
+            let (mut fs, mut fd) = (Vec::new(), Vec::new());
+            for start in (0..n).step_by(CHUNK) {
+                let len = CHUNK.min(n - start);
+                let s = &src[start * sc..(start + len) * sc];
+                let d = &mut dst[start * dc..(start + len) * dc];
+                self.run_u8_or_float(s, d, &mut fs, &mut fd);
+            }
+            return;
+        }
         let mut cs = vec![0u8; CHUNK.min(n) * sc];
         let mut cd = vec![0u8; CHUNK.min(n) * dc];
-        let mut fs: Vec<f32> = Vec::new();
-        let mut fd: Vec<f32> = Vec::new();
+        let (mut fs, mut fd) = (Vec::new(), Vec::new());
         for start in (0..n).step_by(CHUNK) {
             let len = CHUNK.min(n - start);
             let s = &src[start * si..(start + len) * si];
@@ -578,13 +409,7 @@ impl Transform {
                 out.copy_from_slice(&px[..sc]);
             }
             let (cs, cd) = (&cs[..len * sc], &mut cd[..len * dc]);
-            if !self.run_u8(cs, cd) {
-                fs.resize(len * sc, 0.0);
-                fd.resize(len * dc, 0.0);
-                decode_u8(self.src.space, cs, &mut fs);
-                self.run_f32(&mut fs, &mut fd);
-                encode_u8(self.dst.space, &fd, cd);
-            }
+            self.run_u8_or_float(cs, cd, &mut fs, &mut fd);
             let d = &mut dst[start * di..(start + len) * di];
             for ((px, colour), sp) in d
                 .chunks_exact_mut(di)
@@ -599,37 +424,55 @@ impl Transform {
         }
     }
 
+    /// Packed 8-bit colour channels, through the float path when the
+    /// pipeline has no 8-bit route (a Lab end).
+    fn run_u8_or_float(&self, s: &[u8], d: &mut [u8], fs: &mut Vec<f32>, fd: &mut Vec<f32>) {
+        if !self.run_u8(s, d) {
+            fs.resize(s.len(), 0.0);
+            fd.resize(d.len(), 0.0);
+            decode_u8(self.src.space, s, fs);
+            self.run_f32(fs, fd);
+            encode_u8(self.dst.space, fd, d);
+        }
+    }
+
     /// Convert float pixels (see [`Layout`] for the sample conventions).
     pub fn apply_f32(&self, src: &[f32], dst: &mut [f32]) {
         let n = self.pixels(src.len(), dst.len());
         let (si, di) = (self.src.channels(), self.dst.channels());
         let (sc, dc) = (self.src.space.channels(), self.dst.space.channels());
-        let mut cs = vec![0f32; CHUNK.min(n) * sc];
-        let mut cd = vec![0f32; CHUNK.min(n) * dc];
-        for start in (0..n).step_by(CHUNK) {
-            let len = CHUNK.min(n - start);
+        let mut cs = vec![0f32; FLOAT_CHUNK.min(n) * sc];
+        let mut cd = vec![0f32; FLOAT_CHUNK.min(n) * dc];
+        for start in (0..n).step_by(FLOAT_CHUNK) {
+            let len = FLOAT_CHUNK.min(n - start);
             let s = &src[start * si..(start + len) * si];
-            for (px, out) in s.chunks_exact(si).zip(cs.chunks_exact_mut(sc)) {
-                out.copy_from_slice(&px[..sc]);
+            if self.src.alpha {
+                for (px, out) in s.chunks_exact(si).zip(cs.chunks_exact_mut(sc)) {
+                    out.copy_from_slice(&px[..sc]);
+                }
+            } else {
+                cs[..len * sc].copy_from_slice(s);
             }
             self.run_f32(&mut cs[..len * sc], &mut cd[..len * dc]);
             if self.dst.space != Space::Lab {
-                // A device takes 0..=1; the float paths of both CMMs
-                // extrapolate past it for colours outside its gamut.
+                // A device takes 0..=1; the float pipeline extrapolates past
+                // it for colours outside its gamut.
                 for v in &mut cd[..len * dc] {
                     *v = v.clamp(0.0, 1.0);
                 }
             }
             let d = &mut dst[start * di..(start + len) * di];
+            if !self.dst.alpha {
+                d.copy_from_slice(&cd[..len * dc]);
+                continue;
+            }
             for ((px, colour), sp) in d
                 .chunks_exact_mut(di)
                 .zip(cd.chunks_exact(dc))
                 .zip(s.chunks_exact(si))
             {
                 px[..dc].copy_from_slice(colour);
-                if self.dst.alpha {
-                    px[dc] = if self.src.alpha { sp[sc] } else { 1.0 };
-                }
+                px[dc] = if self.src.alpha { sp[sc] } else { 1.0 };
             }
         }
     }
@@ -674,19 +517,6 @@ impl Transform {
                         px.copy_from_slice(&lab);
                     }
                 }
-            }
-            Pipeline::Compensated {
-                to_pcs,
-                from_pcs,
-                scale,
-            } => {
-                let mut xyz = vec![0f32; src.len() / self.src.space.channels() * 3];
-                to_pcs.run_f32(src, &mut xyz);
-                for px in xyz.as_chunks_mut::<3>().0 {
-                    let v = scale.apply([px[0], px[1], px[2]]);
-                    px.copy_from_slice(&v);
-                }
-                from_pcs.run_f32(&xyz, dst);
             }
         }
     }
@@ -733,68 +563,76 @@ pub(crate) fn encode_u8(space: Space, src: &[f32], dst: &mut [u8]) {
     }
 }
 
-/// The ICC bytes of moxcms's canonical sRGB profile: the working RGB
-/// space the image module converts into when a document names none.
-#[cfg(feature = "moxcms")]
-pub fn moxcms_srgb_icc() -> Result<Vec<u8>, CmsError> {
-    moxcms::ColorProfile::new_srgb()
-        .encode()
-        .map_err(|e| CmsError::BadProfile(format!("could not encode the sRGB profile: {e:?}")))
+/// The ICC bytes of an sRGB profile: what an export or a saved document of
+/// sRGB pixels embeds, and the working RGB space the image module converts
+/// into when a document names none. The same bytes every time (see
+/// `embedded.rs` for where they come from).
+pub fn srgb_icc() -> Vec<u8> {
+    embedded::SRGB.to_vec()
 }
 
-/// The ICC bytes of a grey space with a pure gamma TRC and D50 white —
-/// "Gray Gamma 2.2" at `gamma` 2.2, the grey [`ProfileRef::Gray`] names: what
-/// a Grayscale document written by the image module embeds, so a reader
-/// takes its greys as they were made.
-#[cfg(feature = "moxcms")]
-pub fn moxcms_gray_icc(gamma: f32) -> Result<Vec<u8>, CmsError> {
-    let mut p = moxcms::ColorProfile::new_gray_with_gamma(gamma);
-    // A profile without a description is not a valid ICC profile, and
-    // Photoshop ignores one (it then reads the greys in its working grey).
-    p.description = Some(moxcms::ProfileText::Localizable(vec![
-        moxcms::LocalizableString::new(
-            "en".to_string(),
-            "US".to_string(),
-            format!("Gray Gamma {gamma}"),
-        ),
-    ]));
-    p.encode()
-        .map(stable_icc)
-        .map_err(|e| CmsError::BadProfile(format!("could not encode the grey profile: {e:?}")))
-}
-
-/// The same profile whatever the day it was made: the creation date and
-/// the profile ID (a digest that covers it) zeroed — an all-zero ID means
-/// "not computed" (ICC.1:2010 7.2.18) — so a file that embeds it is the
-/// same bytes every time it is written.
-#[cfg(feature = "moxcms")]
-fn stable_icc(mut icc: Vec<u8>) -> Vec<u8> {
-    if icc.len() >= 100 {
-        icc[24..36].fill(0);
-        icc[84..100].fill(0);
-    }
-    icc
+/// The ICC bytes of "Gray Gamma 2.2", a grey with a pure 2.2 gamma and the
+/// D50 white (the grey [`ProfileRef::Gray`] names at 2.2): what a Grayscale
+/// document written by the image module embeds, so a reader takes its greys
+/// as they were made. The same bytes every time.
+pub fn gray_gamma_2_2_icc() -> Vec<u8> {
+    embedded::GRAY_GAMMA_2_2.to_vec()
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
 
-    #[cfg(feature = "moxcms")]
     #[test]
-    fn the_gray_profile_encodes_and_reads_back_as_grey() {
-        let icc = moxcms_gray_icc(2.2).expect("encode");
-        assert_eq!(&icc[36..40], b"acsp", "an ICC profile");
-        assert_eq!(&icc[16..20], b"GRAY", "a grey colour space");
-        let tags = u32::from_be_bytes(icc[128..132].try_into().expect("count"));
+    fn the_embedded_profiles_are_the_built_ins() {
+        let gray = gray_gamma_2_2_icc();
+        assert_eq!(&gray[36..40], b"acsp", "an ICC profile");
+        assert_eq!(&gray[16..20], b"GRAY", "a grey colour space");
+        let tags = u32::from_be_bytes(gray[128..132].try_into().expect("count"));
         let has =
-            |sig: &[u8; 4]| (0..tags as usize).any(|i| &icc[132 + 12 * i..136 + 12 * i] == sig);
+            |sig: &[u8; 4]| (0..tags as usize).any(|i| &gray[132 + 12 * i..136 + 12 * i] == sig);
         assert!(has(b"desc") && has(b"kTRC"), "a description and a grey TRC");
-        assert_eq!(
-            icc,
-            moxcms_gray_icc(2.2).expect("again"),
-            "the same bytes every time"
-        );
+        let srgb = srgb_icc();
+        assert_eq!(&srgb[16..20], b"RGB ");
+        assert_eq!(&srgb[24..30], &[0x07, 0xd0, 0, 1, 0, 1], "2000-01-01");
+
+        // Converting through an embedded profile is converting through the
+        // built-in one, to the 8-bit level.
+        let ramp: Vec<u8> = (0..=255).collect();
+        let to_srgb = |profile: ProfileRef<'_>| {
+            let t = Transform::new(
+                profile,
+                Layout::GRAY,
+                ProfileRef::Srgb,
+                Layout::RGB,
+                Rendering::default(),
+            )
+            .expect("gray to sRGB");
+            let mut out = vec![0u8; 256 * 3];
+            t.apply_u8(&ramp, &mut out);
+            out
+        };
+        let near = |a: &[u8], b: &[u8]| a.iter().zip(b).map(|(x, y)| x.abs_diff(*y)).max();
+        let built_in = to_srgb(ProfileRef::Gray(2.2));
+        assert!(near(&built_in, &to_srgb(ProfileRef::Icc(&gray))) <= Some(1));
+        let cube: Vec<u8> = (0..=255u8)
+            .step_by(15)
+            .flat_map(|v| [v, 255 - v, v / 2])
+            .collect();
+        let from_srgb = |profile: ProfileRef<'_>| {
+            let t = Transform::new(
+                profile,
+                Layout::RGB,
+                ProfileRef::Srgb,
+                Layout::RGB,
+                Rendering::default(),
+            )
+            .expect("sRGB to sRGB");
+            let mut out = vec![0u8; cube.len()];
+            t.apply_u8(&cube, &mut out);
+            out
+        };
+        assert!(near(&cube, &from_srgb(ProfileRef::Icc(&srgb))) <= Some(1));
     }
 
     #[test]
@@ -819,7 +657,6 @@ mod tests {
     #[test]
     fn a_layout_that_is_not_the_profiles_space_is_refused() {
         let err = Transform::new(
-            Backend::Qcms,
             ProfileRef::Srgb,
             Layout::CMYK,
             ProfileRef::Srgb,
@@ -839,7 +676,6 @@ mod tests {
     #[test]
     fn lab_to_lab_is_the_identity() {
         let t = Transform::new(
-            Backend::Qcms,
             ProfileRef::Lab,
             Layout::LAB,
             ProfileRef::Lab,
@@ -854,22 +690,23 @@ mod tests {
     }
 
     #[test]
-    fn qcms_refuses_bpc_rather_than_ignoring_it() {
-        let err = Transform::new(
-            Backend::Qcms,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            ProfileRef::Srgb,
-            Layout::RGB,
-            Rendering::new(Intent::RelativeColorimetric, true),
-        )
-        .unwrap_err();
-        assert!(matches!(err, CmsError::Unsupported(_)), "{err}");
-    }
-
-    #[test]
-    fn preferred_backend_is_available() {
-        assert!(Backend::preferred().is_available());
-        assert!(Backend::Qcms.is_available());
+    fn alpha_is_carried_and_packed_pixels_convert_alike() {
+        let t = |src, dst| {
+            Transform::new(
+                ProfileRef::Srgb,
+                src,
+                ProfileRef::Gray(2.2),
+                dst,
+                Rendering::default(),
+            )
+            .expect("sRGB to gray")
+        };
+        let rgb = [10u8, 200, 30, 250, 250, 250];
+        let rgba = [10u8, 200, 30, 7, 250, 250, 250, 99];
+        let mut packed = [0u8; 2];
+        t(Layout::RGB, Layout::GRAY).apply_u8(&rgb, &mut packed);
+        let mut with_alpha = [0u8; 4];
+        t(Layout::RGBA, Layout::new(Space::Gray, true)).apply_u8(&rgba, &mut with_alpha);
+        assert_eq!(with_alpha, [packed[0], 7, packed[1], 99]);
     }
 }

@@ -2,12 +2,6 @@
 # Run:  cargo deny check          (CI runs `check licenses bans sources`)
 # Docs: https://embarkstudios.github.io/cargo-deny/
 
-# The tintbox backend (paged-color feature `tintbox`, the fork in
-# vendor/tintbox, MIT) is off in every workspace build until it replaces
-# lcms2 (engine ADR 003); the audit covers it already.
-[graph]
-features = ["paged-color/tintbox"]
-
 [advisories]
 version = 2
 # RUSTSEC advisories: fail on vulnerabilities; add IDs here to ignore
