@@ -84,3 +84,36 @@ then update this table and re-lock. Check the copy against its release with
 
 **Drop** (a vello_shaders release samples in image space): the comment on its
 `[patch.crates-io]` line in `engine/core/Cargo.toml` says how.
+
+## flo_curves
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/Logicalshift/flo_curves>                    |
+| Version     | 0.8.1 from crates.io, with upstream's later changes up to the fork point |
+| `.crate`    | sha256 `5937462c05a3c43fecd2b0402b995b92888a35cc7dd6ca39306094c9b60a32fd` (the published 0.8.1) |
+| Licence     | Apache-2.0 (`flo_curves/LICENSE`)                              |
+| Patch       | `flo_curves.patch`                                              |
+| Decision    | engine `Cargo.toml`, the C-21 comment on its `[patch.crates-io]` line |
+
+**Why.** Two comparators in the path algebra were not total orders, so
+`sort_by` panicked on some inputs and the wasm worker aborted (`panic = abort`):
+the point order of `GraphPath::exterior_paths()` (every boolean ends there) and
+the collision order of `ray_collisions()` (every path offset). Upstream PR:
+Logicalshift/flo_curves#33.
+
+**What the copy is.** The tree of the fork that carried the two fixes (revision
+`b351df8`, previously a git dependency), packaged as `cargo package` packages
+it: its `include` list, the bench targets dropped. Against the published 0.8.1
+the patch therefore holds upstream's changes after that release as well as the
+two fixes (six files under `src/bezier/` and `THANKS.md`); the manifest is
+the release's. Cargo's `.cargo_vcs_info.json` and `Cargo.lock` are left out.
+
+**Refresh** (a new upstream release that still needs the fixes): unpack the
+release, re-apply what of `flo_curves.patch` it lacks, regenerate the patch
+with `diff -ruN <unpacked release> vendor/flo_curves`, update this table, and
+re-lock both workspaces.
+
+**Drop** (a release carries both fixes): delete `vendor/flo_curves`,
+`flo_curves.patch`, this section and the `flo_curves` lines of both
+`[patch.crates-io]` tables, raise the version pin, then re-lock.

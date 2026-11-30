@@ -1,0 +1,212 @@
+diff -ruN a/THANKS.md b/THANKS.md
+--- a/THANKS.md
++++ b/THANKS.md
+@@ -6,6 +6,4 @@
+     "bluss" (https://github.com/bluss): the itertools crate
+     "shi-yan" (https://https://github.com/shi-yan): suggestions
+     "andrewvarga" (https://github.com/andrewvarga): bug reports
+-    "whoistobias" (https://github.com/whoistobias): bug reports and fixes
+-    "drietsch" (https://github.com/drietsch): bug reports and fixes
+-    
+\ No newline at end of file
++
+diff -ruN a/src/bezier/offset_scaling.rs b/src/bezier/offset_scaling.rs
+--- a/src/bezier/offset_scaling.rs
++++ b/src/bezier/offset_scaling.rs
+@@ -8,6 +8,8 @@
+ use smallvec::*;
+ use itertools::*;
+ 
++use std::cmp::*;
++
+ // This is loosely based on the algorithm described at: https://pomax.github.io/bezierinfo/#offsetting,
+ // with numerous changes to allow for variable-width offsets and consistent behaviour (in particular,
+ // a much more reliable method of subdividing the curve)
+@@ -176,7 +178,7 @@
+                 let mut extremities = extremities;
+                 extremities.insert(0, 0.0);
+                 extremities.push(1.0);
+-                extremities.sort_by(|a, b| a.total_cmp(&b));
++                extremities.sort_by(|a, b| a.partial_cmp(b).unwrap_or(Ordering::Equal));
+ 
+                 extremities
+                     .into_iter()
+diff -ruN a/src/bezier/path/graph_path/mod.rs b/src/bezier/path/graph_path/mod.rs
+--- a/src/bezier/path/graph_path/mod.rs
++++ b/src/bezier/path/graph_path/mod.rs
+@@ -1047,34 +1047,25 @@
+         // problem to show up. Ordering like this reduces the incidence of this issue by making it so we find paths by working inwards
+         // instead of randomly (though a most of the time this issue does not occur, so this is wasted effort, though having outer paths
+         // come before inner paths is a side-benefit)
++        // Points whose x values are close together are treated as sharing an x value and are ordered by y instead. That grouping is
++        // done by quantising x rather than by comparing pairs of x values against a tolerance: a tolerance comparison is not
++        // transitive (`a` and `b` can be within the tolerance, and `b` and `c` within it, while `a` and `c` are not), which makes
++        // this an invalid strict weak ordering, and `sort_by` is documented as being allowed to panic when it detects one
++        const SAME_X_TOLERANCE: f64 = 0.01;
++
+         let mut points = (0..self.points.len()).into_iter().collect::<Vec<_>>();
++        points.sort_by(|point_a, point_b| {
++            let x_a = (self.points[*point_a].position.x()/SAME_X_TOLERANCE).floor();
++            let x_b = (self.points[*point_b].position.x()/SAME_X_TOLERANCE).floor();
+ 
+-        // Order by x-coordinate first
+-        points.sort_by(|point_a, point_b| self.points[*point_a].position.x().total_cmp(&self.points[*point_b].position.x()));
++            x_a.total_cmp(&x_b)
++                .then_with(|| {
++                    let y_a = self.points[*point_a].position.y();
++                    let y_b = self.points[*point_b].position.y();
+ 
+-        // x-points that are close together are better distinguished by y coordinate (re-order within the points list)
+-        // Points that are close in both x and y coordinates are possible overlaps
+-        let num_points = points.len();
+-        if num_points > 0 {
+-            let mut idx = 0;
+-
+-            while idx < num_points-1 {
+-                // Find the group of points that are close to each other
+-                // SMALL_DISTANCE is still quite large compared to the usual floating point error
+-                let mut end_idx = idx + 1;
+-                while end_idx < num_points && (self.points[points[end_idx]].position.x() - self.points[points[end_idx-1]].position.x()).abs() < SMALL_DISTANCE {
+-                    end_idx += 1;
+-                }
+-
+-                if end_idx > idx + 1 {
+-                    // Sort by y coordinate instead within this range
+-                    (&mut points[idx..end_idx]).sort_by(|point_a, point_b| self.points[*point_a].position.y().total_cmp(&self.points[*point_b].position.y()));
+-                    idx = end_idx;
+-                } else {
+-                    idx += 1;
+-                }
+-            }
+-        }
++                    y_a.total_cmp(&y_b)
++                })
++        });
+ 
+         // Store a list of edges that have been visited or are already in a path (these are flags: up to 32 edges per point are allowed by this algorithm)
+         // Even a complex path very rarely has more than 2 edges per point
+diff -ruN a/src/bezier/path/graph_path/path_collision.rs b/src/bezier/path/graph_path/path_collision.rs
+--- a/src/bezier/path/graph_path/path_collision.rs
++++ b/src/bezier/path/graph_path/path_collision.rs
+@@ -57,7 +57,7 @@
+             let bb1 = edge1.get_bounding_box::<Bounds<_>>();
+             let bb2 = edge2.get_bounding_box::<Bounds<_>>();
+ 
+-            bb1.min().x().total_cmp(&bb2.min().x())
++            bb1.min().x().partial_cmp(&bb2.min().x()).unwrap_or(Ordering::Equal)
+         });
+ 
+         ordered_edges
+@@ -477,7 +477,7 @@
+             let x1 = point1.pos().x();
+             let x2 = point2.pos().x();
+ 
+-            x1.total_cmp(&x2)
++            x1.partial_cmp(&x2).unwrap_or(Ordering::Equal)
+         });
+ 
+         // Sweep to find the points that might be colliding
+diff -ruN a/src/bezier/path/intersection.rs b/src/bezier/path/intersection.rs
+--- a/src/bezier/path/intersection.rs
++++ b/src/bezier/path/intersection.rs
+@@ -35,7 +35,7 @@
+ {
+     path_to_curves::<_, Curve<_>>(path)
+         .enumerate()
+-        .flat_map(move |(section_id, curve)| curve_intersects_ray(&curve, line).into_iter().map(move |(t, s, _pos)| (section_id, t, s)))
++        .flat_map(move |(section_id, curve)| curve_intersects_line(&curve, line).into_iter().map(move |(t, s, _pos)| (section_id, t, s)))
+ }
+ 
+ ///
+diff -ruN a/src/bezier/path/ray.rs b/src/bezier/path/ray.rs
+--- a/src/bezier/path/ray.rs
++++ b/src/bezier/path/ray.rs
+@@ -725,17 +725,24 @@
+     // Convert to a vec and sort by ray position
+     let mut collisions = collisions.collect::<Vec<_>>();
+ 
+-    collisions.sort_by(|(edge_a, curve_t_a, line_t_a, pos_a), (edge_b, curve_t_b, line_t_b, pos_b)| {
++    // The comparison below is not a valid strict weak ordering over the whole list: 'same position' is a tolerance test (SMALL_DISTANCE),
++    // which is not transitive, and the edge priority only applies to overlapping edges. `sort_by` is allowed to panic ("user-provided
++    // comparison function does not correctly implement a total order") when it detects that, which aborts the process under `panic = abort`.
++    // So: first order by position along the ray with `total_cmp` (a true total order), then settle only each run of collisions that sit at
++    // (nearly) the same point using an insertion sort, which tolerates any comparison function and is cheap for these short runs.
++    collisions.sort_by(|(_, _, line_t_a, _), (_, _, line_t_b, _)| line_t_a.total_cmp(line_t_b));
++
++    let compare_collisions = |(edge_a, curve_t_a, line_t_a, pos_a): &(GraphRayCollision, f64, f64, Path::Point), (edge_b, curve_t_b, line_t_b, pos_b): &(GraphRayCollision, f64, f64, Path::Point)| -> Ordering {
+         // If the collision occurs at the same point on the line (within SMALL_DISTANCE), we need to order by edge priority. Otherwise, order by where collisions occur along the ray
+         let dx  = pos_a.x() - pos_b.x();
+         let dy  = pos_a.y() - pos_b.y();
+ 
+         if dx.abs() > SMALL_DISTANCE || dy.abs() > SMALL_DISTANCE {
+             // Order by position on the ray
+-            line_t_a.total_cmp(line_t_b)
++            line_t_a.partial_cmp(line_t_b).unwrap_or(Ordering::Equal)
+         } else if !edges_overlap(path, edge_a.edge(), edge_b.edge()) {
+             // Only enforce edge ordering if the two edges overlap: otherwise, continue to use ordering along the ray
+-            line_t_a.total_cmp(line_t_b)
++            line_t_a.partial_cmp(line_t_b).unwrap_or(Ordering::Equal)
+         } else {
+             // Position on the line is the same (stabilise ordering by checking the edges)
+             let edge_a = edge_a.edge();
+@@ -771,7 +778,32 @@
+                 }
+             }
+         }
+-    });
++    };
++
++    let near = |a: &(GraphRayCollision, f64, f64, Path::Point), b: &(GraphRayCollision, f64, f64, Path::Point)| {
++        (a.3.x() - b.3.x()).abs() <= SMALL_DISTANCE && (a.3.y() - b.3.y()).abs() <= SMALL_DISTANCE
++    };
++
++    let mut run_start = 0;
++    while run_start < collisions.len() {
++        let mut run_end = run_start + 1;
++        while run_end < collisions.len() && near(&collisions[run_end-1], &collisions[run_end]) {
++            run_end += 1;
++        }
++
++        if run_end - run_start > 1 {
++            // Stable insertion sort of the run
++            for i in (run_start+1)..run_end {
++                let mut j = i;
++                while j > run_start && compare_collisions(&collisions[j-1], &collisions[j]) == Ordering::Greater {
++                    collisions.swap(j-1, j);
++                    j -= 1;
++                }
++            }
++        }
++
++        run_start = run_end;
++    }
+ 
+     collisions
+ }
+diff -ruN a/src/bezier/vectorize/brush_stroke.rs b/src/bezier/vectorize/brush_stroke.rs
+--- a/src/bezier/vectorize/brush_stroke.rs
++++ b/src/bezier/vectorize/brush_stroke.rs
+@@ -3,6 +3,7 @@
+ use super::daub_brush_distance_field::*;
+ use super::marching_squares::*;
+ use super::sampled_contour::*;
++use super::range_contour::*;
+ use crate::bezier::*;
+ use crate::bezier::path::*;
+ use crate::geo::*;
+@@ -25,7 +26,6 @@
+     fn create_daub(&self, centered_at: impl Coordinate + Coordinate2D, radius: f64) -> Option<(Self::DaubDistanceField, ContourPosition)>;
+ }
+ 
+-/*
+ ///
+ /// Creates a range contour from a set of brush daubs
+ ///
+@@ -45,7 +45,6 @@
+ 
+     contour
+ }
+-*/
+ 
+ ///
+ /// Creates the daubs making up a brush stroke from a bezier curve

@@ -88,17 +88,8 @@ unknown-registry = "deny"
 unknown-git = "deny"
 allow-registry = ["https://github.com/rust-lang/crates.io-index"]
 # Vello (the GPU/wgpu rasteriser backend) is consumed as a pinned git
-# tag — the pinned revision has no crates.io release.
-#
-# flo_curves is patched to a build carrying the upstream total-order fix for
-# `exterior_paths()` (C-21 — the comparator it sorts points with is not a
-# strict weak ordering, so `sort_by` panics on it, and `panic = abort` in the
-# wasm worker means we cannot catch it). Upstream PR:
-# Logicalshift/flo_curves#33. Pinned by rev in the root Cargo.toml.
-#
-# TEMPORARY. Remove this entry together with the `[patch.crates-io]` block
-# once the fix reaches a crates.io release.
+# tag — the pinned revision has no crates.io release. (flo_curves, patched
+# for C-21, is a vendored copy now, vendor/flo_curves: no git source.)
 allow-git = [
     "https://github.com/linebender/vello.git",
-    "https://github.com/drietsch/flo_curves",
 ]

@@ -570,7 +570,6 @@ dependencies = [
 [[package]]
 name = "flo_curves"
 version = "0.8.1"
-source = "git+https://github.com/drietsch/flo_curves?rev=b351df8#b351df8e5131d6df47ba55a5798a0abef48a9f99"
 dependencies = [
  "itertools",
  "ouroboros",

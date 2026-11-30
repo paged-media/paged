@@ -345,13 +345,14 @@ idml-import = { path = "crates/idml-import" }
 # there (the collisions are computed, not input). Fork branch
 # fix/ray-collisions-total-order, regression test in paged-vector-fx.
 #
-# Pinned to a REV, not a branch, so a force-push cannot change what we build.
-# REMOVE THIS BLOCK when the fix reaches a crates.io release: drop it, raise
-# the `flo_curves` version pin, and re-lock. `paged-mutate`'s BOOLEAN_GRID
-# snap stays either way — it is defence in depth, and it is what protects a
-# build that does not carry this patch.
+# Built from `vendor/flo_curves` (vendor/README.md): the fork's tree as cargo
+# packages it, recorded as `vendor/flo_curves.patch` against the published
+# 0.8.1. REMOVE THIS LINE when the fixes reach a crates.io release: drop it and
+# `vendor/flo_curves`, raise the `flo_curves` version pin, and re-lock.
+# `paged-mutate`'s BOOLEAN_GRID snap stays either way — it is defence in
+# depth, and it is what protects a build that does not carry this patch.
 [patch.crates-io]
-flo_curves = { git = "https://github.com/drietsch/flo_curves", rev = "b351df8" }
+flo_curves = { path = "vendor/flo_curves" }
 # vello_shaders 0.11.0 with one change to `shader/fine.wgsl`: an image is
 # sampled in image space and its atlas offset is added to the integer texel
 # index, so where Vello's persistent image atlas happens to place a picture
