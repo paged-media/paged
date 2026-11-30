@@ -69,12 +69,13 @@
       ]
     },
     {
-      "name": "editor / scripts: the Playwright shard split and the skip summary",
+      "name": "editor / scripts: the Playwright shard split, the skip summary and the policy reports",
       "workflow": "editor-tests.yml",
       "evidence": "bun run test:ci-scripts",
       "files": [
         "apps/editor/scripts/playwright-shards.test.mjs",
-        "apps/editor/scripts/skip-summary.test.mjs"
+        "apps/editor/scripts/skip-summary.test.mjs",
+        "apps/editor/scripts/csp-reports.test.mjs"
       ]
     },
     {

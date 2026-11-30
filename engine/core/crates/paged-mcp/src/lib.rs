@@ -44,6 +44,13 @@ pub use catalog::{constraints, lookup};
 pub const PROTOCOL_VERSIONS: &[&str] = &["2025-11-25", "2025-06-18", "2025-03-26"];
 
 /// The MCP Apps view: one HTML resource rendered next to tool results.
+/// The `serverInfo` version: the release's when the build was told one (the
+/// `paged` binaries npm ships, `PAGED_RELEASE_VERSION`), else the crate's.
+pub const SERVER_VERSION: &str = match option_env!("PAGED_RELEASE_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
 pub const VIEW_URI: &str = "ui://paged/view";
 pub const VIEW_MIME: &str = "text/html;profile=mcp-app";
 
@@ -162,7 +169,7 @@ pub async fn handle(host: &impl Host, msg: &Value) -> Option<Value> {
                 json!({
                     "protocolVersion": version,
                     "capabilities": capabilities,
-                    "serverInfo": { "name": host.name(), "version": env!("CARGO_PKG_VERSION") },
+                    "serverInfo": { "name": host.name(), "version": SERVER_VERSION },
                     "instructions": host.instructions(),
                 }),
             )

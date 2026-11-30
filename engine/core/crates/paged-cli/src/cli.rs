@@ -41,7 +41,7 @@ use crate::script::ScriptOptions;
 #[derive(Parser)]
 #[command(
     name = "paged",
-    version,
+    version = crate::VERSION,
     about = "Open, author, render, export and verify paged documents.",
     long_about = None
 )]

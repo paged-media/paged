@@ -1,5 +1,11 @@
 import { expect, test } from "bun:test";
-import { latestPerWorkflow, verdict } from "./await-commit-checks.mjs";
+import {
+  isTransient,
+  latestPerWorkflow,
+  listRuns,
+  MAX_FAILED_POLLS,
+  verdict,
+} from "./await-commit-checks.mjs";
 
 const run = (over) => ({
   id: 1,
@@ -96,4 +102,51 @@ test("a later run of the same workflow replaces the earlier one", () => {
 
 test("no checks at all is green (nothing the commit touched is tested)", () => {
   expect(verdict([], 1).state).toBe("green");
+});
+
+test("a network error, a 5xx and a rate limit are worth another poll; 404 and 401 are not", async () => {
+  const answer =
+    (status, text = "") =>
+    async () => ({
+      ok: false,
+      status,
+      text: async () => text,
+    });
+  const failure = async (fetchImpl) => {
+    try {
+      await listRuns("o/r", "abc", "t", fetchImpl);
+    } catch (error) {
+      return error;
+    }
+    throw new Error("listRuns did not fail");
+  };
+  const network = await failure(async () => {
+    throw new TypeError("fetch failed");
+  });
+  expect(isTransient(network)).toBe(true);
+  expect(isTransient(await failure(answer(502)))).toBe(true);
+  expect(isTransient(await failure(answer(429)))).toBe(true);
+  expect(
+    isTransient(await failure(answer(403, "API rate limit exceeded"))),
+  ).toBe(true);
+  expect(isTransient(await failure(answer(404)))).toBe(false);
+  expect(isTransient(await failure(answer(401)))).toBe(false);
+  expect(
+    isTransient(await failure(answer(403, "Resource not accessible"))),
+  ).toBe(false);
+  expect(MAX_FAILED_POLLS).toBeGreaterThan(1);
+});
+
+test("listRuns reads every page of runs", async () => {
+  const pages = [
+    Array.from({ length: 100 }, (_, i) => ({ id: i })),
+    [{ id: 100 }],
+  ];
+  let asked = 0;
+  const runs = await listRuns("o/r", "abc", "t", async () => ({
+    ok: true,
+    json: async () => ({ workflow_runs: pages[asked++] }),
+  }));
+  expect(runs.length).toBe(101);
+  expect(asked).toBe(2);
 });

@@ -1,0 +1,25 @@
+# @paged-media/paged-win32-x64
+
+The native `paged` command line for Windows on x64: the Rust `paged` of the paged
+engine (`engine/core/crates/paged-cli`), built for the Rust target
+`x86_64-pc-windows-msvc`.
+
+Do not install this package yourself: install
+[`@paged-media/paged`](https://www.npmjs.com/package/@paged-media/paged), which lists one
+package per platform as an optional dependency, at its own version, and runs the one npm
+installed for your platform:
+
+```sh
+npm install @paged-media/paged
+npx paged --help
+```
+
+`bin/paged.exe` is the program. `THIRD-PARTY-NOTICES.md` lists the Rust crates it is built
+from with their licence texts.
+
+Why one package per platform:
+[PM-0021](https://github.com/paged-media/paged/blob/main/docs/adr/PM-0021-the-native-paged-on-npm.md).
+
+## Licence
+
+`AGPL-3.0-only OR LicenseRef-PMEL`; see `LICENSE.md`.

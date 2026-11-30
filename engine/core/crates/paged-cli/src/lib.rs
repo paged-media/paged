@@ -52,3 +52,13 @@ pub mod render;
 pub mod script;
 pub mod session;
 pub mod template;
+
+/// The version `paged --version` reports and the network client names: the
+/// release's (`0.<protocol>.<patch>`) when the build was told one, as the
+/// binaries npm ships are (`PAGED_RELEASE_VERSION`, set by
+/// `.github/workflows/paged-binaries.yml`; docs/adr/PM-0021), else the
+/// crate's own.
+pub const VERSION: &str = match option_env!("PAGED_RELEASE_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};

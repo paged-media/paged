@@ -42,7 +42,7 @@ keeps its text.
 | [PM-0003](PM-0003-one-lint-config.md) | One root lint config: bun lint, with the import boundaries and the Rules of React enforced |
 | [PM-0005](PM-0005-workspace-policy.md) | Separate Cargo workspaces, one JS workspace, the IDML crates in the engine (amended by PM-0017: one workspace, gated on a spike) |
 | [PM-0006](PM-0006-proto-moon-mcp.md) | proto, Moon and the Moon MCP server |
-| [PM-0008](PM-0008-npm-packages-and-release.md) | Four public npm packages, one release workflow; three since amendment 3 (viewer, paged, plugin-sdk), four since PM-0013 |
+| [PM-0008](PM-0008-npm-packages-and-release.md) | Four public npm packages, one release workflow; three since amendment 3 (viewer, paged, plugin-sdk), four since PM-0013, nine since PM-0021 (the five platform packages of the native `paged`) |
 | [PM-0010](PM-0010-history-import.md) | The repository was assembled from twelve repositories, with their history |
 | [PM-0011](PM-0011-dependency-updates-and-supply-chain.md) | Dependency updates by Renovate; licences and advisories checked daily over every workspace |
 | [PM-0012](PM-0012-engine-adr-range.md) | The engine's records continue at 1000–1099; its 200–209 keep their numbers |
@@ -54,3 +54,4 @@ keeps its text.
 | [PM-0018](PM-0018-document-properties-as-a-label.md) | Imported OOXML document properties (core/app) travel as the document label `x-paged:core.docprops`; no model field; parts untouched on save |
 | [PM-0019](PM-0019-editor-adr-range.md) | The editor's records continue at 1200–1299; its 200–299 and 300–315 keep their numbers (300, 301 and 303–315 collide with the extensions' and are told apart by directory) |
 | [PM-0020](PM-0020-engine-adr-range.md) | The engine's records continue at 1300–1399; the unused numbers inside 1000–1099 stay unused |
+| [PM-0021](PM-0021-the-native-paged-on-npm.md) | `paged` on npm is the engine's native Rust CLI, one optional package per platform (darwin arm64/x64, linux arm64/x64 static musl, win32 x64) run by a launcher; the Node CLI ships beside it as `paged-node` (amends PM-0008 and extensions ADR 324) |

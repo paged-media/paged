@@ -199,8 +199,8 @@ export async function engineProtocolOnDisk(
 }
 
 /** The packages this program ships in: the workspace's `@paged-media/cli`,
- *  and `@paged-media/paged`, the engine package on npm whose `paged` bin is
- *  this CLI, bundled (PM-0008, amendment 3). */
+ *  and `@paged-media/paged`, the engine package on npm whose `paged-node` bin
+ *  is this CLI, bundled (PM-0008, amendment 3; PM-0021). */
 export const CLI_PACKAGES: readonly string[] = [
   "@paged-media/cli",
   "@paged-media/paged",

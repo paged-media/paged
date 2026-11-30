@@ -31,6 +31,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { inflateRawSync } from "node:zlib";
 
+import { MODULE_HOST_ORIGIN } from "../../../src/boot/network-policy";
 import { focusEditor, openDeck } from "./slide-show-helpers";
 
 /** The clip of the slide module's `media` fixture (self-made: a 2 s test
@@ -73,6 +74,12 @@ type Invoker = {
     invoke(id: string, args: unknown): Promise<unknown>;
     query(selector: string): Promise<string[]>;
   };
+  document: {
+    elementProperties(id: unknown): Promise<{
+      entries: { path: string; value: unknown }[];
+    } | null>;
+    mutate(input: unknown): Promise<{ applied: boolean; error?: unknown }>;
+  };
 };
 type G = { __slideMediaProbe?: Invoker };
 
@@ -103,6 +110,62 @@ async function installInvoker(page: Page): Promise<void> {
 const stage = (page: Page) =>
   page.locator('[data-paged-presentation="show"] [data-show-stage]');
 
+/** Insert the clip on the first slide, playing with the slide; its frame's
+ *  address. */
+async function insertClip(page: Page): Promise<string> {
+  const data = clip().toString("base64");
+  const placed = (await page.evaluate(async (data) => {
+    const g = globalThis as unknown as G;
+    const slides = await g.__slideMediaProbe!.objects.query(
+      "plugin:media.paged.slide/slide",
+    );
+    return g.__slideMediaProbe!.objects.invoke(
+      "media.paged.slide.command.insertVideo",
+      {
+        data,
+        name: "clip.mp4",
+        slide: slides[0],
+        x: 480,
+        y: 270,
+        w: 320,
+        h: 180,
+        play: "auto",
+      },
+    );
+  }, data)) as { media: string };
+  return placed.media;
+}
+
+/** Make the frame's medium a link to `uri` (a linked medium, as a
+ *  PowerPoint file names one). */
+async function relink(page: Page, address: string, uri: string) {
+  const applied = await page.evaluate(
+    async ({ address, uri }) => {
+      const g = globalThis as unknown as G;
+      const [kind, id] = address.split(":");
+      const elementId = { kind, id };
+      const doc = g.__slideMediaProbe!.document;
+      const props = await doc.elementProperties(elementId);
+      const row = props?.entries.find((e) => e.path === "frameMedia");
+      const media = (row?.value as { value: Record<string, unknown> }).value;
+      const out = await doc.mutate({
+        op: "setElementProperty",
+        args: {
+          elementId,
+          path: "frameMedia",
+          value: {
+            type: "media",
+            value: { ...media, source: { type: "link", uri } },
+          },
+        },
+      });
+      return out.applied;
+    },
+    { address, uri },
+  );
+  expect(applied).toBe(true);
+}
+
 test.describe("journey · paged.slide video and audio", () => {
   test("a video inserted on a slide plays in the show and is exported as PowerPoint holds it @feat:plugin-slide.slideshow @level:happy", async ({
     page,
@@ -111,27 +174,7 @@ test.describe("journey · paged.slide video and audio", () => {
     test.setTimeout(120_000);
     await openDeck(page);
     await installInvoker(page);
-    const data = clip().toString("base64");
-    const placed = (await page.evaluate(async (data) => {
-      const g = globalThis as unknown as G;
-      const slides = await g.__slideMediaProbe!.objects.query(
-        "plugin:media.paged.slide/slide",
-      );
-      return g.__slideMediaProbe!.objects.invoke(
-        "media.paged.slide.command.insertVideo",
-        {
-          data,
-          name: "clip.mp4",
-          slide: slides[0],
-          x: 480,
-          y: 270,
-          w: 320,
-          h: 180,
-          play: "auto",
-        },
-      );
-    }, data)) as { media: string };
-    expect(placed.media).toMatch(/rectangle/);
+    expect(await insertClip(page)).toMatch(/rectangle/);
 
     // The show plays it over its frame.
     await focusEditor(page);
@@ -193,5 +236,58 @@ test.describe("journey · paged.slide video and audio", () => {
     );
     expect(media).toHaveLength(1);
     expect(parts.get(media[0]!)!.equals(clip())).toBe(true);
+  });
+
+  // The editor's resource policy lets a media element play its own origin,
+  // `blob:` and `data:` only: a linked medium on another origin is read
+  // through the network wall (connect-src) into a `blob:` URL. The module
+  // host is inside the wall (this route answers for it, with CORS); an
+  // origin no build lists is refused, and the medium is missing.
+  test("a linked medium plays from bytes read through the network wall; one the wall refuses is missing @feat:plugin-slide.slideshow @level:edge", async ({
+    page,
+  }) => {
+    test.setTimeout(120_000);
+    await page.route(`${MODULE_HOST_ORIGIN}/journey/**`, (route) =>
+      route.fulfill({
+        status: 200,
+        body: clip(),
+        headers: {
+          "content-type": "video/mp4",
+          "access-control-allow-origin": "*",
+          "cross-origin-resource-policy": "cross-origin",
+        },
+      }),
+    );
+    await openDeck(page);
+    await installInvoker(page);
+    const address = await insertClip(page);
+    const video = stage(page).locator("video[data-show-media-item]");
+    const show = async () => {
+      await focusEditor(page);
+      await page.keyboard.press("F5");
+      await expect(stage(page)).toHaveAttribute("data-slide-number", "1", {
+        timeout: 15_000,
+      });
+      await expect(video).toHaveCount(1, { timeout: 15_000 });
+    };
+
+    await relink(page, address, "https://far.example/talk.mp4");
+    await show();
+    await expect(video).toHaveAttribute("data-media-state", "missing", {
+      timeout: 15_000,
+    });
+    await expect(video).toHaveAttribute("data-media-missing", "refused");
+    expect(await video.getAttribute("src")).toBeNull();
+    await page.keyboard.press("Escape");
+
+    await relink(page, address, `${MODULE_HOST_ORIGIN}/journey/talk.mp4`);
+    await show();
+    await expect(video).toHaveAttribute(
+      "data-media-state",
+      /^(playing|ended)$/,
+      { timeout: 15_000 },
+    );
+    expect(await video.getAttribute("src")).toMatch(/^blob:/);
+    await page.keyboard.press("Escape");
   });
 });

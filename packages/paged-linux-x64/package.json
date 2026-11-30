@@ -1,0 +1,27 @@
+{
+  "name": "@paged-media/paged-linux-x64",
+  "version": "0.84.0-dev",
+  "description": "The native `paged` command of @paged-media/paged for Linux on x64 (statically linked, musl: any distribution, Alpine included). Install @paged-media/paged, which depends on it.",
+  "homepage": "https://docs.paged.media/cli/npm/",
+  "license": "AGPL-3.0-only OR LicenseRef-PMEL",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/paged-media/paged.git",
+    "directory": "packages/paged-linux-x64"
+  },
+  "files": [
+    "bin/paged",
+    "THIRD-PARTY-NOTICES.md",
+    "README.md"
+  ],
+  "preferUnplugged": true,
+  "publishConfig": {
+    "access": "public",
+    "os": [
+      "linux"
+    ],
+    "cpu": [
+      "x64"
+    ]
+  }
+}

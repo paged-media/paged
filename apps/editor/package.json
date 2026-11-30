@@ -30,7 +30,7 @@
     "test:seam-guard": "bun scripts/seam-guard.mjs",
     "test:applicability": "bun scripts/applicability-guard.mjs",
     "test:feat-vocabulary": "bun scripts/feat-vocabulary-guard.mjs",
-    "test:ci-scripts": "bun test --timeout 30000 ./scripts/playwright-shards.test.mjs ./scripts/skip-summary.test.mjs",
+    "test:ci-scripts": "bun test --timeout 30000 ./scripts/playwright-shards.test.mjs ./scripts/skip-summary.test.mjs ./scripts/csp-reports.test.mjs",
     "test:quarantine": "bun test --timeout 30000 ./scripts/quarantine-guard.test.mjs && bun scripts/quarantine-guard.mjs --list",
     "test:profile-presets": "bun scripts/profile-presets-guard.mjs",
     "test:client-catalog": "bun scripts/client-api-catalog.mjs --check",

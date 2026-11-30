@@ -383,6 +383,16 @@ tintbox = { path = "vendor/tintbox" }
 [profile.bench]
 debug = 1
 
+# The native `paged` npm ships (docs/adr/PM-0021; .github/workflows/paged-binaries.yml
+# builds it per platform). `release`'s code generation, so a shipped binary
+# behaves as the tested one, without the symbols and debug info every install
+# would download. Unwinding stays: `paged engine-serve` answers a
+# panicking call with a 500 and keeps serving.
+# Output lands in `target/<triple>/cli-dist/`.
+[profile.cli-dist]
+inherits = "release"
+strip = true
+
 # The published wasm packages (publish-wasm.yml: canvas-wasm,
 # introspect-wasm, sdk). One codegen unit and whole-program LTO let the
 # optimiser see across every crate before `wasm-opt -Oz` runs, which is

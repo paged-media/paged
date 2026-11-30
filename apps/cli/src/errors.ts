@@ -16,14 +16,14 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-/** Set by the npm build (`scripts/bundle.mjs --bin paged`), undefined here. */
+/** Set by the npm build (`scripts/bundle.mjs --bin <name>`), undefined here. */
 declare const __PAGED_CLI_BIN__: string | undefined;
 
 /** The command's name: the bin and the prefix of every usage and error
- *  line. In the repository it is `paged-node`, so it never shadows core's
- *  Rust `paged` in a checkout (ADR 324, its amendment); the published
- *  `@paged-media/paged` installs the same program as `paged` (PM-0008,
- *  amendment 3), and its build defines the name. */
+ *  line. It is `paged-node`, so it never shadows core's Rust `paged` (ADR
+ *  324, its amendment): in a checkout, and in the published
+ *  `@paged-media/paged`, whose `paged` is that Rust program and whose
+ *  `paged-node` is this one (PM-0021). The npm build defines the name. */
 export const BIN: string =
   typeof __PAGED_CLI_BIN__ === "string" ? __PAGED_CLI_BIN__ : "paged-node";
 
