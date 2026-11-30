@@ -5,3 +5,33 @@ split-col	=TEXTSPLIT("a,b,c",",")		a
 split-2d	=TEXTSPLIT("a,b;c,d",",",";")		a
 split-ref	=TEXTSPLIT(A1,"-")	A1=text:x-y-z	x
 split-empty-delim	=TEXTSPLIT("a,b","")		#VALUE!
+# Excel-recorded 2026-11-30: omitted arguments (the default; a blank cell stays a blank)
+# and arrays of delimiters (the longest at the earliest position).
+split-omitted-col	=ARRAYTOTEXT(TEXTSPLIT("a,b;c,d",,";"),1)	-	{"a,b";"c,d"}
+split-omitted-row	=ARRAYTOTEXT(TEXTSPLIT("a,b;c,d",",",),1)	-	{"a","b;c","d"}
+split-omitted-flags	=ARRAYTOTEXT(TEXTSPLIT("a,,b;c",",",";",,),1)	-	{"a","","b";"c",#N/A,#N/A}
+split-omitted-pad	=ARRAYTOTEXT(TEXTSPLIT("a,,b;c",",",";",,,),1)	-	{"a","","b";"c",,}
+split-omitted-pad-blank	=ISBLANK(INDEX(TEXTSPLIT("a,b;c",",",";",,,),2,2))	-	TRUE
+split-omitted-both	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",,),1)	-	#VALUE!
+split-omitted-only	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",),1)	-	#VALUE!
+split-empty-row-delim	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",",",""),1)	-	#VALUE!
+split-empty-text	=ARRAYTOTEXT(TEXTSPLIT("",","),1)	-	#VALUE!
+split-omitted-text	=ARRAYTOTEXT(TEXTSPLIT(,","),1)	-	#VALUE!
+split-blank-col-delim	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",B1,";"),1)	-	#VALUE!
+split-blank-row-delim	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",",",B1),1)	-	#VALUE!
+split-blank-pad	=ISBLANK(INDEX(TEXTSPLIT("a,b;c",",",";",,,B1),2,2))	-	TRUE
+split-bad-mode	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",",",";",,"x"),1)	-	#VALUE!
+split-array-col	=ARRAYTOTEXT(TEXTSPLIT("a,b;c-d",{",","-"},";"),1)	-	{"a","b";"c","d"}
+split-array-row	=ARRAYTOTEXT(TEXTSPLIT("a,b;c|d",",",{";","|"}),1)	-	{"a","b";"c",#N/A;"d",#N/A}
+split-array-longest	=ARRAYTOTEXT(TEXTSPLIT("abcd",{"bc","b"}),1)	-	{"a","d"}
+split-array-longest-2	=ARRAYTOTEXT(TEXTSPLIT("abcd",{"b","bc"}),1)	-	{"a","d"}
+split-array-empty	=ARRAYTOTEXT(TEXTSPLIT("a,b;c",{",",""}),1)	-	#VALUE!
+split-rows-ignore	=ARRAYTOTEXT(TEXTSPLIT("a,,b",,",",TRUE),1)	-	{"a";"b"}
+split-rows-keep	=ARRAYTOTEXT(TEXTSPLIT(";a;;b",,";",FALSE),1)	-	{"";"a";"";"b"}
+split-only-delims	=ARRAYTOTEXT(TEXTSPLIT(",",","),1)	-	{"",""}
+split-all-ignored	=ARRAYTOTEXT(TEXTSPLIT(",",",",,TRUE),1)	-	#CALC!
+split-same-delim	=ARRAYTOTEXT(TEXTSPLIT("a;b",";",";"),1)	-	{"a","b"}
+split-swapped-delims	=ARRAYTOTEXT(TEXTSPLIT("a;b,c",";",","),1)	-	{"a","b";"c",#N/A}
+split-ref-row-only	=ARRAYTOTEXT(TEXTSPLIT(A1,,"-"),1)	A1=text:a-b-c	{"a";"b";"c"}
+split-number	=ARRAYTOTEXT(TEXTSPLIT(123,2),1)	-	{"1","3"}
+split-bool	=ARRAYTOTEXT(TEXTSPLIT(TRUE,"R"),1)	-	{"T","UE"}

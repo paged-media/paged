@@ -1,7 +1,8 @@
 # sheet.fn.coerce.comparison golden corpus (spec §7).
 # Format: id<TAB>input<TAB>expected   (TAB-separated; '#'-lines are comments).
 # The cross-type total order RULING: Number < Text < Bool. Within a type:
-# numbers numerically; text case-insensitive (byte tie-break); bool false<true.
+# numbers numerically; text by Excel's collation (sheet ADR 533: case aside, no tie-break,
+# accents between their letters); bool false<true.
 # Empty coerces to the peer's type (0 / "" / false).
 #   input     two SPACE-separated typed CellValue literals: <a> <b>
 #               (empty | n:<f64> | t:<text> | b:TRUE|b:FALSE | e:<#TOKEN!>)
@@ -10,8 +11,12 @@ num-lt	n:1 n:2	lt
 num-eq	n:2 n:2	eq
 num-gt	n:5 n:3	gt
 text-lt	t:apple t:banana	lt
-text-case-fold-eq-bytetie	t:A t:a	lt
-text-case-insensitive-gt	t:abc t:ABC	gt
+text-case-fold-eq	t:A t:a	eq
+text-case-insensitive-eq	t:abc t:ABC	eq
+text-accent-between	t:ä t:b	lt
+text-accent-after	t:ä t:a	gt
+text-sharp-s-eq	t:ß t:ss	eq
+text-punctuation-first	t:co-op t:coo	lt
 bool-false-lt-true	b:FALSE b:TRUE	lt
 bool-eq	b:TRUE b:TRUE	eq
 cross-number-lt-text	n:999 t:a	lt

@@ -84,6 +84,21 @@ reading documentation alone would encode guesses: the documentation does not say
     years, 2 to 6, 2.5 beyond, `#NUM!` below 2) and its last-two-periods rule come from the
     recordings. The long odd first period follows the documented formula, which Excel's values
     do not match (listed).
+
+    _Amendment, 2026-11-30._ The odd first period is now Excel's, measured over 18,096 recorded
+    prices (every settlement day of seven long first periods, every other issue day of the
+    year before four first coupons, five bases) and reproduced on all of them (`fin2.rs`
+    `OddFirst`, registry ruling on `sheet.fn.fin.oddfprice`): short or long is the days from
+    issue to the first coupon against the quasi period ending there (equal is `#NUM!`); a long
+    period's quasi periods are measured on dates stepped back without the month-end rule, each
+    from the one before; the discount of a long period uses `E − A` on the 30/360 bases; a
+    month-end first coupon discounts by the calendar months from settlement, rounded up (one
+    fewer from a month-end settlement), which is one more period than the dates give; the first
+    coupon must lie on maturity's schedule. `ODDFYIELD` follows; its remaining rows are Excel's
+    early stop (its own `ODDFPRICE` at its yield misses the price by up to 2e-8). `IRR` and
+    `RATE` now polish their root past the `1e-7` acceptance, as Excel's are exact (its `NPV` at
+    its `IRR` is 2e-9 on 70,000); `YIELD`, `ODDFYIELD` and `XIRR` stay listed as Excel's early
+    stop, with that evidence in each row.
 15. **`FIXED` and `DOLLAR` render in the workbook's locale**, `DOLLAR` with the locale's currency
     pattern (recorded from Excel under each region: `1.234,57 €`, `€1 234,57`, `($1,234.57)`).
 16. **Size.** `dispatch_rich` routes scalar rows through `dispatch` instead of inlining a second

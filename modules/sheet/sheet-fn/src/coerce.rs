@@ -180,15 +180,17 @@ pub fn first_error(args: &[Arg]) -> Option<CellError> {
     None
 }
 
-/// The cross-type total order RULING (registry `sheet.fn.coerce.comparison`).
+/// The cross-type order RULING (registry `sheet.fn.coerce.comparison`).
 ///
 /// Excel orders values *across* types: **Number < Text < Bool**. Within a
 /// type:
 /// - Numbers compare numerically (NaN folds to `Equal` against itself — it
 ///   should never reach storage, but the order stays total).
-/// - Text compares **case-insensitively** (ASCII-fold), then by raw bytes as
-///   a tie-break so the order is total (`"a"` vs `"A"` are equal under the
-///   fold but ordered by byte to stay antisymmetric).
+/// - Text compares by Excel's collation ([`sheet_core::collate`], sheet ADR
+///   533): case, width and kana type aside, accents counted. Two different
+///   texts can be `Equal` (`"a"` and `"A"`, `"ß"` and `"ss"`), so this is a
+///   total preorder; a stable sort keeps them in their first order, as
+///   Excel's `SORT` does.
 /// - Bools order `false < true`.
 ///
 /// [`CellValue::Empty`] is not its own rank: it **coerces to the peer's
@@ -266,9 +268,10 @@ impl CompareExt for CellValue {
             CellValue::Text(t) => t.as_str(),
             _ => "",
         };
-        // The comparison operators' fold as the primary key (`ß` sorts as
-        // `ss`, width and kana type aside), raw bytes as a total tie-break.
-        sheet_core::casefold::full::cmp(x, y).then_with(|| x.cmp(y))
+        // The collation of the comparison operators (sheet ADR 533): `ä`
+        // between `a` and `b`, `ß` as `ss`, case, width and kana type aside;
+        // no tie-break, so a stable sort keeps equal texts in their order.
+        sheet_core::collate::cmp(x, y)
     }
     fn cmp_bool(&self, other: &CellValue) -> std::cmp::Ordering {
         let x = matches!(self, CellValue::Bool(true));
@@ -467,9 +470,10 @@ mod tests {
         assert_eq!(compare(&num(1.0), &num(2.0)), Less);
         assert_eq!(compare(&num(2.0), &num(2.0)), Equal);
         assert_eq!(compare(&txt("apple"), &txt("banana")), Less);
-        // Case-insensitive primary, byte tie-break.
-        assert_eq!(compare(&txt("A"), &txt("a")), Less); // 'A' < 'a' by byte
-        assert_eq!(compare(&txt("abc"), &txt("ABC")), Greater);
+        // The collation: case aside, no tie-break; `ä` between `a` and `b`.
+        assert_eq!(compare(&txt("A"), &txt("a")), Equal);
+        assert_eq!(compare(&txt("abc"), &txt("ABC")), Equal);
+        assert_eq!(compare(&txt("ä"), &txt("b")), Less);
         assert_eq!(
             compare(&CellValue::Bool(false), &CellValue::Bool(true)),
             Less

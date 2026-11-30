@@ -330,7 +330,7 @@ fn exact_pos(key: &CellValue, vec: &Vector, search_mode: SearchMode) -> Option<u
 fn values_equal(a: &CellValue, b: &CellValue) -> bool {
     match (a, b) {
         // The operators' fold: XLOOKUP("ss", …) finds `ß` (sheet ADR 533).
-        (CellValue::Text(x), CellValue::Text(y)) => sheet_core::casefold::full::eq(x, y),
+        (CellValue::Text(x), CellValue::Text(y)) => sheet_core::collate::eq(x, y),
         // Mixed types (e.g. number vs text) never compare equal in lookup.
         (CellValue::Text(_), _) | (_, CellValue::Text(_)) => false,
         _ => coerce::compare(a, b) == std::cmp::Ordering::Equal,

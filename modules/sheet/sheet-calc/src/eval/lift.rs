@@ -69,6 +69,8 @@ pub(crate) fn scalar_params(fid: sheet_core::ast::FuncId) -> &'static [usize] {
         "LARGE" | "SMALL" | "PERCENTILE" | "PERCENTILE.INC" | "PERCENTILE.EXC" | "QUARTILE"
         | "QUARTILE.INC" | "QUARTILE.EXC" => &[1],
         "RANK" | "RANK.EQ" | "RANK.AVG" => &[0, 2],
+        // The delimiter (1) may be an array of delimiters.
+        "TEXTBEFORE" | "TEXTAFTER" => &[0, 2, 3, 4, 5],
         _ => &[],
     }
 }

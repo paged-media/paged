@@ -221,7 +221,7 @@ pub fn transpose(args: &[Arg], _ctx: &EvalCtx) -> FnResult {
 fn values_equal(a: &CellValue, b: &CellValue) -> bool {
     if let (CellValue::Text(x), CellValue::Text(y)) = (a, b) {
         // The operators' fold: UNIQUE of `ß`, `ss`, `SS` is one row.
-        return sheet_core::casefold::full::eq(x, y);
+        return sheet_core::collate::eq(x, y);
     }
     coerce::compare(a, b) == std::cmp::Ordering::Equal
 }
@@ -529,32 +529,48 @@ fn is_truthy(v: &CellValue) -> bool {
 // ---- TEXTSPLIT -------------------------------------------------------------
 
 /// `TEXTSPLIT(text, col_delimiter, [row_delimiter], [ignore_empty],
-/// [match_mode], [pad_with])` (spec §6.4). Splits `text` into a 2-D block:
-/// `row_delimiter` cuts rows, `col_delimiter` cuts columns within each row.
-/// `ignore_empty = TRUE` drops empty produced fields; `match_mode = 1` makes
-/// delimiter matching case-insensitive; ragged rows are padded with
-/// `pad_with` (default `#N/A`). An empty delimiter is `#VALUE!`.
+/// [match_mode], [pad_with])` (spec §6.4). Splits `text` into a 2-D block,
+/// scanning it left to right: at each position a column delimiter ends a
+/// field, else a row delimiter ends a field and its row (either may be an
+/// array of delimiters, the longest at a position winning). `ignore_empty =
+/// TRUE` drops empty fields (and rows left empty); `match_mode = 1` folds
+/// case; ragged rows are padded with `pad_with` (default `#N/A`; an omitted
+/// one pads with blanks). Excel-recorded 2026-11-30: an omitted delimiter is
+/// none (`TEXTSPLIT("a,b;c",,";")` splits rows only), an empty one or a blank
+/// cell is `#VALUE!`, as are no delimiter at all and an empty text; nothing
+/// left after `ignore_empty` is `#CALC!`. The registry takes this function's
+/// references as references (`ref_args`) so a blank cell is told from an
+/// omitted argument.
 pub fn textsplit(args: &[Arg], _ctx: &EvalCtx) -> FnResult {
     let text = match &scalar_value(&args[0]) {
         CellValue::Error(e) => return err(*e),
         v => coerce::to_text(v).to_string(),
     };
-    let col_delim = match &scalar_value(&args[1]) {
-        CellValue::Error(e) => return err(*e),
-        v => coerce::to_text(v).to_string(),
+    // An omitted delimiter reaches the kernel as a blank scalar; a blank cell
+    // arrives as a reference.
+    let delims = |a: Option<&Arg>| -> Result<Option<Vec<Vec<char>>>, CellError> {
+        match a {
+            None | Some(Arg::Scalar(CellValue::Empty)) => Ok(None),
+            Some(a) => {
+                let set = super::delims::texts(a)?;
+                if set.iter().any(|d| d.is_empty()) {
+                    return Err(CellError::Value);
+                }
+                Ok(Some(set))
+            }
+        }
     };
-    if col_delim.is_empty() {
+    let col = match delims(args.get(1)) {
+        Ok(d) => d,
+        Err(e) => return err(e),
+    };
+    let row = match delims(args.get(2)) {
+        Ok(d) => d,
+        Err(e) => return err(e),
+    };
+    if col.is_none() && row.is_none() {
         return err(CellError::Value);
     }
-    let row_delim = if args.len() >= 3 {
-        match &scalar_value(&args[2]) {
-            CellValue::Error(e) => return err(*e),
-            CellValue::Empty => String::new(),
-            v => coerce::to_text(v).to_string(),
-        }
-    } else {
-        String::new()
-    };
     let ignore_empty = if args.len() >= 4 {
         match scalar_bool(&args[3]) {
             Ok(b) => b,
@@ -576,34 +592,47 @@ pub fn textsplit(args: &[Arg], _ctx: &EvalCtx) -> FnResult {
     } else {
         CellValue::Error(CellError::Na)
     };
+    if text.is_empty() {
+        return err(CellError::Value);
+    }
 
-    // Cut into rows first (by row_delim, when present), then each row into
-    // columns (by col_delim).
-    let raw_rows: Vec<&str> = if row_delim.is_empty() {
-        vec![text.as_str()]
-    } else {
-        split_on(&text, &row_delim, case_insensitive)
-    };
-
-    let mut grid: Vec<Vec<CellValue>> = Vec::with_capacity(raw_rows.len());
-    for rr in raw_rows {
-        let fields: Vec<&str> = split_on(rr, &col_delim, case_insensitive);
-        let mut row: Vec<CellValue> = Vec::with_capacity(fields.len());
-        for f in fields {
-            if ignore_empty && f.is_empty() {
-                continue;
-            }
-            row.push(CellValue::Text(CompactString::new(f)));
+    let chars: Vec<char> = text.chars().collect();
+    let (col, row) = (col.unwrap_or_default(), row.unwrap_or_default());
+    let mut rows: Vec<Vec<String>> = Vec::new();
+    let mut fields: Vec<String> = Vec::new();
+    let (mut start, mut i) = (0usize, 0usize);
+    while i < chars.len() {
+        if let Some(w) = super::delims::longest_at(&chars, i, &col, case_insensitive) {
+            fields.push(chars[start..i].iter().collect());
+            i += w;
+            start = i;
+        } else if let Some(w) = super::delims::longest_at(&chars, i, &row, case_insensitive) {
+            fields.push(chars[start..i].iter().collect());
+            rows.push(std::mem::take(&mut fields));
+            i += w;
+            start = i;
+        } else {
+            i += 1;
         }
+    }
+    fields.push(chars[start..].iter().collect());
+    rows.push(fields);
+
+    let mut grid: Vec<Vec<CellValue>> = Vec::with_capacity(rows.len());
+    for r in rows {
+        let row: Vec<CellValue> = r
+            .into_iter()
+            .filter(|f| !(ignore_empty && f.is_empty()))
+            .map(|f| CellValue::Text(CompactString::new(f)))
+            .collect();
         // When ignore_empty drops a whole row to nothing, skip it entirely.
         if ignore_empty && row.is_empty() {
             continue;
         }
         grid.push(row);
     }
-
     if grid.is_empty() {
-        return err(CellError::Value);
+        return err(CellError::Calc);
     }
 
     // Pad ragged rows to the widest row with `pad_with`.
@@ -615,37 +644,6 @@ pub fn textsplit(args: &[Arg], _ctx: &EvalCtx) -> FnResult {
     }
 
     FnResult::Array(grid)
-}
-
-/// Split `s` on every occurrence of `delim` (non-empty). Case-insensitive
-/// matching folds case ([`sheet_core::casefold`]) when `ci`. Returns the fields including empty ones
-/// (the caller applies `ignore_empty`).
-fn split_on<'a>(s: &'a str, delim: &str, ci: bool) -> Vec<&'a str> {
-    if !ci {
-        return s.split(delim).collect();
-    }
-    // Case-insensitive: match the delimiter character by character under
-    // the engine's case folding, slicing at the matched characters' bytes.
-    let needle: Vec<char> = sheet_core::casefold::chars(delim).collect();
-    let hay: Vec<(usize, char)> = s
-        .char_indices()
-        .map(|(at, c)| (at, sheet_core::casefold::fold_char(c)))
-        .collect();
-    let byte_at = |i: usize| hay.get(i).map_or(s.len(), |&(at, _)| at);
-    let mut out = Vec::new();
-    let mut start = 0;
-    let mut i = 0;
-    while i + needle.len() <= hay.len() {
-        if needle.iter().zip(&hay[i..]).all(|(n, (_, h))| n == h) {
-            out.push(&s[start..byte_at(i)]);
-            i += needle.len();
-            start = byte_at(i);
-        } else {
-            i += 1;
-        }
-    }
-    out.push(&s[start..]);
-    out
 }
 
 // ---- RANDARRAY -------------------------------------------------------------

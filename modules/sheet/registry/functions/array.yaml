@@ -101,10 +101,13 @@
   arity: { min: 2, max: 6 }
   volatility: none
   range_aware: false
+  # References arrive as references, so the kernel tells a blank cell (an
+  # empty delimiter, #VALUE!) from an omitted delimiter (none).
+  ref_args: true
   returns_array: true
   rust: array::textsplit
   status: implemented
-  provenance: ["Microsoft TEXTSPLIT (public docs) — text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]"]
+  provenance: ["Microsoft TEXTSPLIT (public docs) — text, col_delimiter, [row_delimiter], [ignore_empty], [match_mode], [pad_with]", "Excel-recorded 2026-11-30: an omitted delimiter is none, an empty one #VALUE!; delimiters may be arrays; an empty text #VALUE!, nothing left after ignore_empty #CALC!"]
   tests:
     rust: ["sheet-conformance/tests/it/fn_array.rs::sheet_fn_array_textsplit"]
     corpus: ["corpus/fn-corpus/array/textsplit.golden.tsv"]

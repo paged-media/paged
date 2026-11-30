@@ -9,3 +9,19 @@ textafter-from-end	=TEXTAFTER("a-b-c","-",-1)	-	c
 textafter-not-found	=TEXTAFTER("abc","-")	-	#N/A
 textafter-cell	=TEXTAFTER(A1,"@")	A1=text:user@example.com	example.com
 textafter-instance-zero	=TEXTAFTER("a-b","-",0)	-	#VALUE!
+# Excel-recorded 2026-11-30: omitted arguments (the default; a blank cell stays a blank)
+# and arrays of delimiters (the longest at the earliest position).
+textafter-omitted-instance	=TEXTAFTER("a-b-c","-",,1)	-	b-c
+textafter-omitted-two	=TEXTAFTER("a-b-c","-",,)	-	b-c
+textafter-omitted-instance-ci	=TEXTAFTER("a-B-c","b",,1)	-	-c
+textafter-omitted-to-if-not-found	=TEXTAFTER("a-b-c","x",,,,"nf")	-	nf
+textafter-omitted-match-end	=TEXTAFTER("abc","x",,,1)	-	
+textafter-omitted-if-not-found	=TEXTAFTER("a-b-c","x",1,0,0,)	-	#N/A
+textafter-omitted-all	=TEXTAFTER("a-b-c","-",,,,)	-	b-c
+textafter-blank-instance	=TEXTAFTER("a-b-c","-",B1)	-	#VALUE!
+textafter-blank-if-not-found	=TEXTAFTER("a-b-c","x",1,0,0,B1)	-	
+textafter-array-longest	=TEXTAFTER("abcd",{"bc","b"})	-	d
+textafter-array-longest-2	=TEXTAFTER("abcd",{"b","bc"})	-	d
+textafter-array-empty	=TEXTAFTER("a-b",{"","-"})	-	a-b
+textafter-fullwidth-ci	=TEXTAFTER("xＡy","a",,1)	-	#N/A
+textafter-match-end-last	=TEXTAFTER("a-b-c","-",3,,1)	-	

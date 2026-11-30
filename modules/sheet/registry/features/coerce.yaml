@@ -44,10 +44,10 @@
     corpus: ["corpus/fn-corpus/coerce/empty.golden.tsv"]
 
 - id: sheet.fn.coerce.comparison
-  title: "Comparison coercion + cross-type ordering ruling: number < text < bool; text compare case-insensitive"
-  ruling: "Excel total order across types adopted for sort/compare operators."
+  title: "Comparison coercion + cross-type ordering ruling: number < text < bool; text by Excel's collation"
+  ruling: "Excel total order across types adopted for sort/compare operators. Text compares by the root collation (CLDR, ICU4X compiled root data) to the secondary level over the operators' fold (sheet ADR 533, amendment 2026-11-30): the comparison operators, criteria, XLOOKUP/XMATCH, UNIQUE, SWITCH, SORT/SORTBY (stable on equal texts), the approximate lookups, the custom filter and the range sort. Not reproduced (listed): Excel's ordering of ß, ﬀ and ﬁ against their spelled-out forms, which is not transitive."
   status: implemented
-  provenance: ["Excel observed behavior (documented)", "OpenFormula §6.3"]
+  provenance: ["Excel observed behavior (documented)", "OpenFormula §6.3", "Excel-recorded 2026-11-30 (Excel for Mac): corpus/fn-corpus/text3/collate.golden.tsv"]
   tests:
     rust: ["sheet-conformance/tests/it/coerce.rs::sheet_fn_coerce_comparison"]
-    corpus: ["corpus/fn-corpus/coerce/comparison.golden.tsv"]
+    corpus: ["corpus/fn-corpus/coerce/comparison.golden.tsv", "corpus/fn-corpus/text3/collate.golden.tsv"]

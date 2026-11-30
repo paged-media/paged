@@ -66,9 +66,11 @@ each published canary added is under [Releases](#releases).
   and 10,000 lookups into an edited 10,000-row table in about 9 ms natively; dependents of
   volatile cells recalculate with them; iterative calculation when the workbook's `calcPr`
   asks for it; `NOW` and `TODAY` follow the host clock. Number formats render in five display
-  locales. Expected values are recorded from Excel and replayed in CI: 5,754 of 5,902 function
-  cases and 152 of 164 number-format cases agree, every disagreement a recorded ruling (the
-  coverage per category is in the table below).
+  locales. Expected values are recorded from Excel and replayed in CI: 6,082 of 6,226 function
+  cases and 152 of 164 number-format cases agree, every disagreement a recorded ruling or a
+  listed defect (the coverage per category is in the table below; 2026-11-30). Text orders by
+  Excel's collation (the root collation of the Unicode Collation Algorithm over the operators'
+  fold, sheet ADR 533).
   Recalculating real workbooks reproduces Excel's saved value in 95.9% of comparable formula
   cells (57,672 of 60,121 over 201 workbooks): shared formulas, defined names of every kind,
   structured references (including `[#Headers],[#Data]` and `[#Data],[#Totals]`), whole-column
@@ -511,25 +513,25 @@ Registered and evaluated functions per registry family, and the Excel-recorded c
 families recorded so far (`sheet-conformance/oracle/excel/recorded/`). Evaluated excludes the
 18 `cached_only` rows (network, cube, native library, pivot table).
 
-| Family                                     | Registered | Evaluated | Recorded cases agreeing                                                                                                                               |
-| ------------------------------------------ | ---------: | --------: | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Statistical (with the compatibility names) |        138 |       138 | stat 235/235, stat3 1,110/1,160 (50 listed: FORECAST.ETS 46, four precision edges)                                                                    |
-| Financial                                  |         55 |        55 | fin 88/93, fin2 974/1,008 (34 listed: iterative yields, long odd first period, ACCRINT and odd last periods on the actual basis over several periods) |
-| Math and trigonometry                      |         74 |        74 | math, math2, math3: 522/522                                                                                                                           |
-| Engineering                                |         54 |        54 | 1,304/1,304                                                                                                                                           |
-| Text                                       |         50 |        50 | text, text2, text3: 431/469                                                                                                                           |
-| Date and time                              |         25 |        25 | 171/171                                                                                                                                               |
-| Lookup and reference                       |         23 |        23 | 89/89                                                                                                                                                 |
-| Information                                |         21 |        21 | 140/158                                                                                                                                               |
-| Dynamic arrays                             |         16 |        16 | 186/186                                                                                                                                               |
-| Database                                   |         12 |        12 | 61/61                                                                                                                                                 |
-| Logical                                    |         11 |        11 | 86/86                                                                                                                                                 |
-| Aggregates                                 |          9 |         9 | 50/50                                                                                                                                                 |
-| LAMBDA helpers                             |          8 |         8 | 21/21                                                                                                                                                 |
-| Other (T2)                                 |          5 |         5 | 44/44                                                                                                                                                 |
-| Cross-family fixes and reference forms     |          — |         — | fix3 161/164, refs 81/81                                                                                                                              |
-| External (network, cube, add-in, pivot)    |         18 |         0 | keep the cached value                                                                                                                                 |
-| **Total**                                  |    **519** |   **501** | **5,754/5,902**                                                                                                                                       |
+| Family                                     | Registered | Evaluated | Recorded cases agreeing                                                                                                                                   |
+| ------------------------------------------ | ---------: | --------: | --------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Statistical (with the compatibility names) |        138 |       138 | stat 235/235, stat3 1,110/1,160 (50 listed: FORECAST.ETS 46, four precision edges)                                                                        |
+| Financial                                  |         55 |        55 | fin 90/93, fin2 1,015/1,037 (25 listed: Excel's early stop in YIELD, ODDFYIELD and XIRR, two COUPDAYS defects; 2026-11-30, was fin 88/93, fin2 983/1,008) |
+| Math and trigonometry                      |         74 |        74 | math, math2, math3: 522/522                                                                                                                               |
+| Engineering                                |         54 |        54 | 1,304/1,304                                                                                                                                               |
+| Text                                       |         50 |        50 | text, text2, text3: 688/736 (2026-11-30, was 431/469; adds the collation and the omitted-argument cases)                                                  |
+| Date and time                              |         25 |        25 | 171/171                                                                                                                                                   |
+| Lookup and reference                       |         23 |        23 | 89/89                                                                                                                                                     |
+| Information                                |         21 |        21 | 140/158                                                                                                                                                   |
+| Dynamic arrays                             |         16 |        16 | 214/214 (was 186/186)                                                                                                                                     |
+| Database                                   |         12 |        12 | 61/61                                                                                                                                                     |
+| Logical                                    |         11 |        11 | 86/86                                                                                                                                                     |
+| Aggregates                                 |          9 |         9 | 50/50                                                                                                                                                     |
+| LAMBDA helpers                             |          8 |         8 | 21/21                                                                                                                                                     |
+| Other (T2)                                 |          5 |         5 | 44/44                                                                                                                                                     |
+| Cross-family fixes and reference forms     |          — |         — | fix3 161/164, refs 81/81                                                                                                                                  |
+| External (network, cube, add-in, pivot)    |         18 |         0 | keep the cached value                                                                                                                                     |
+| **Total**                                  |    **519** |   **501** | **6,082/6,226** (2026-11-30, was 5,763/5,902)                                                                                                             |
 
 ## Limits of what is shipped
 
