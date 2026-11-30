@@ -127,8 +127,8 @@ the root collation puts it (`å`, `ø` with `a`, `o`; `þ` after `z`; `ı` after
    5,708,121 → 5,938,432 after `wasm-opt -Oz` (+230 KB, +4.0%), 2,182,524 → 2,271,280 gzipped
    (+89 KB).
 4. **Agreement:** all 240 seeded random pairs over accented, Nordic, Turkish and German
-   letters, digits, a hyphen, an apostrophe and a space, 120 of 125 designed pairs, the sort
-   orders of eight word lists in both directions, and the lookups.
+   letters, digits, a hyphen, an apostrophe and a space (60 of them kept in the corpus), 105 of
+   110 designed pairs, the sort orders of eight word lists in both directions, and the lookups.
 
 ## What is still different
 

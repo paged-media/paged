@@ -30,7 +30,7 @@
 //! Measured against Excel for Mac 2026-11-30 (the `collate` cases of the text
 //! corpus): every one of 240 seeded random pairs over an alphabet of accented,
 //! Nordic, Turkish and German letters, digits, a hyphen, an apostrophe and a
-//! space orders as here, as do the sort orders of six word lists. Excel
+//! space orders as here, as do the sort orders of eight word lists. Excel
 //! differs where it is not an order at all: it puts `straße` after `strassf`
 //! although `straße` = `strasse` < `strassf`, and `ﬁb` before `fia`.
 //!
