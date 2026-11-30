@@ -172,14 +172,19 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     page.locator('[data-sheet-panel="workbook"]'),
     "the workbook panel is put away before the import",
   ).toBeHidden({ timeout: 30_000 });
+  // Fire-and-feed: the command resolves only once the import it starts
+  // has finished, and that import waits for the file, so the chooser is
+  // answered before the command is awaited (awaiting first deadlocks).
   const chooser = page
     .waitForEvent("filechooser", { timeout: 120_000 })
     .catch(() => null);
-  await doc.runCommand(`${SHEET_CMD}.importXlsx`);
+  const importing = doc.runCommand(`${SHEET_CMD}.importXlsx`);
   const fc = await chooser;
   if (fc) {
     await fc.setFiles(WORKBOOK);
+    await importing;
   } else {
+    await importing;
     notes.push(
       "the importXlsx command raised no host file chooser on this lane — " +
         "fell back to the panel's own picker",

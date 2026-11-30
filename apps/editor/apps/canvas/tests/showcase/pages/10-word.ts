@@ -48,8 +48,8 @@
 //
 // WHERE IT LANDS. `place.ts` resolves its page as `meta.activePage ??
 // pages[0]`, so this module supplies the active page around the whole
-// ingest — not just around the command, which returns before the pour
-// (`handler: () => void pickAndIngest()`). The pour then arrives here,
+// ingest (the command's handler returns it: `() => pickAndIngest()`).
+// The pour then arrives here,
 // in a frame sized to the .docx's own section margins; the module moves
 // that frame down into the page's content slot, which is a same-page
 // resize and nothing more.
@@ -134,9 +134,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       const placed = doc.runCommand(PLACE_CMD);
       await (await chooser).setFiles(DOCX_FIXTURE);
       await placed;
-      // `placeDoc`'s handler is `() => void pickAndIngest()`: it returns
-      // BEFORE the pour, so the active page has to stay supplied until
-      // the frame actually exists, not until the command resolves.
+      // `placeDoc`'s handler returns the ingest (`() => pickAndIngest()`);
+      // the frame is still waited for below rather than inferred from the
+      // command resolving, with the active page supplied throughout.
       await settle(
         page,
         async () => (await newRefs(page, "textFrame", framesBefore)).length > 0,
@@ -149,10 +149,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     // panel renders from the RETAINED LoweredDoc, so its presence is
     // evidence the read path produced an IR.
     // `locator.isVisible()` does NOT retry — it answers about the DOM as
-    // it stands, and the ingest is asynchronous behind a command that
-    // returns immediately (`handler: () => void pickAndIngest()`). This
-    // has to WAIT, or the whole placement reads as "nothing was poured"
-    // a few milliseconds before it is.
+    // it stands, and the panel is raised asynchronously once the ingest
+    // has landed. This has to WAIT, or the whole placement reads as
+    // "nothing was poured" a few milliseconds before it is.
     const panelReady = page.locator('[data-doc-panel="ready"]');
     const panelShown = await panelReady
       .waitFor({ state: "visible", timeout: 30_000 })
