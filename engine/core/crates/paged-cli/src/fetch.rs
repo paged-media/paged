@@ -318,7 +318,7 @@ mod client {
             // Explicitly none: ureq would otherwise read the *_PROXY
             // variables, and a proxy is a host the run did not list.
             .proxy(None)
-            .user_agent(format!("paged/{}", env!("CARGO_PKG_VERSION")))
+            .user_agent(format!("paged/{}", crate::VERSION))
             .timeout_global(Some(timeout))
             .tls_config(tls)
             .build()

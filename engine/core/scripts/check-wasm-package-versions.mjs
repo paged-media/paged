@@ -30,6 +30,13 @@ const PACKAGES = {
   "../../packages/paged": "@paged-media/paged",
   // The embeddable editor, held to the same number (PM-0013).
   "../../apps/editor/packages/editor": "@paged-media/editor",
+  // The native `paged` per platform, optional dependencies of
+  // @paged-media/paged at its version (PM-0021).
+  "../../packages/paged-darwin-arm64": "@paged-media/paged-darwin-arm64",
+  "../../packages/paged-darwin-x64": "@paged-media/paged-darwin-x64",
+  "../../packages/paged-linux-arm64": "@paged-media/paged-linux-arm64",
+  "../../packages/paged-linux-x64": "@paged-media/paged-linux-x64",
+  "../../packages/paged-win32-x64": "@paged-media/paged-win32-x64",
 };
 const write = process.argv.includes("--write");
 

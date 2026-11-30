@@ -8,6 +8,18 @@ and verifies the result.
 cargo build --release -p paged-cli      # → target/release/paged
 ```
 
+It is the `paged` npm installs (docs/adr/PM-0021): `npx paged …` from
+`@paged-media/paged` runs this binary, built per platform by
+`.github/workflows/paged-binaries.yml` (macOS arm64 and x64, Linux arm64 and
+x64 static on musl, Windows x64) and published in one package per platform,
+`@paged-media/paged-<platform>`. A release build reports the release's version
+(`PAGED_RELEASE_VERSION` at build time, `paged --version` and `paged mcp`'s
+`serverInfo`); the shipped profile is `cli-dist` (release, stripped):
+
+```bash
+cargo build --profile cli-dist -p paged-cli --bin paged
+```
+
 ## Why it exists
 
 Everything the engine can do used to be reachable only from a browser.

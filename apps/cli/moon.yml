@@ -12,7 +12,7 @@ tags: ["node"]
 
 project:
   title: "apps/cli"
-  description: "paged-node, the Node CLI over the headless host; never published."
+  description: "paged-node, the Node CLI over the headless host; on npm the paged-node bin of @paged-media/paged."
 
 dependsOn:
   - id: "core"

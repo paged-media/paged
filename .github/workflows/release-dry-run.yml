@@ -1,13 +1,16 @@
 name: release / dry run
 
 # A release that does not publish, every night (docs/adr/PM-0008). release.yml
-# builds, assembles, packs and tests the four public npm packages only when a
-# tag is pushed, so a change that breaks the packaging (a file missing from a
+# builds, assembles, packs and tests the public npm packages only when a tag
+# is pushed, so a change that breaks the packaging (a file missing from a
 # tarball, a manifest the verifier refuses, an entry a clean-room install
-# cannot import, a notices file the build stopped writing) stayed unseen
-# until the release that needed it. This runs what release.yml's `npm` job
-# runs, from a fresh engine build to the clean-room consumer test, at a
-# version made up for the run, and stops before anything leaves the runner.
+# cannot import, a notices file the build stopped writing, a platform the
+# native `paged` no longer builds or runs on) stayed unseen until the release
+# that needed it. This runs what release.yml's `binaries` and `npm` jobs run,
+# from the native binaries of every platform (paged-binaries.yml, the same
+# reusable workflow; PM-0021) and a fresh engine build to the clean-room
+# consumer test, at a version made up for the run, and stops before anything
+# leaves the runner.
 #
 # What it leaves out, all of it on purpose: the tag checks (there is no tag),
 # the questions to npm (what is already published, trusted publishing, the
@@ -43,8 +46,44 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
+  # The version, before the binaries that report it: 0.<protocol>.0-dryrun.<run>.
+  version:
+    name: a version for this run
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: |
+            packages
+            tooling/release
+          sparse-checkout-cone-mode: true
+      - id: ver
+        run: |
+          set -euo pipefail
+          V=$(node --input-type=module -e '
+            const { treeProtocol } = await import("./tooling/release/stage.mjs");
+            console.log("0." + treeProtocol() + ".0-dryrun." + process.argv[1]);
+          ' "${GITHUB_RUN_NUMBER}")
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "dry run at $V"
+
+  # release.yml: binaries. Every platform, every night: a target that stops
+  # building or running is found here, not on a tag.
+  binaries:
+    name: native paged
+    needs: version
+    permissions:
+      contents: read
+    uses: ./.github/workflows/paged-binaries.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
   dry-run:
     name: build, pack, verify, install (nothing published)
+    needs: [version, binaries]
     runs-on: ubuntu-latest
     # release.yml's `npm` job without the publish: a cold build of the engine
     # and every module wasm, the checks, the packing and the clean-room test,
@@ -61,15 +100,14 @@ jobs:
           auto-install: true
           proto-version: "0.63.1"
 
-      # In place of release.yml's "the version is the tag".
+      # In place of release.yml's "the version is the tag": the `version`
+      # job's, which the binaries report.
       - name: a version for this run
         id: ver
+        env:
+          V: ${{ needs.version.outputs.version }}
         run: |
           set -euo pipefail
-          V=$(node --input-type=module -e '
-            const { treeProtocol } = await import("./tooling/release/stage.mjs");
-            console.log("0." + treeProtocol() + ".0-dryrun." + process.argv[1]);
-          ' "${GITHUB_RUN_NUMBER}")
           echo "version=$V" >> "$GITHUB_OUTPUT"
           echo "dry run at $V"
 
@@ -135,7 +173,7 @@ jobs:
           bun scripts/sync-catalog.mjs --check
 
       # release.yml: @paged-media/paged — the CLI's mcp parity and bundle
-      # specs, assemble
+      # specs, assemble (paged-node, dist/paged-node.js)
       - name: "@paged-media/paged — the CLI's mcp parity and bundle specs, assemble"
         run: |
           set -euo pipefail
@@ -180,9 +218,20 @@ jobs:
           bun run build
           bun ../../scripts/feature-ids.mjs --check --release "${{ steps.ver.outputs.version }}"
 
-      # release.yml: pack the four packages at the release version.
+      # release.yml: the native paged — download, assemble the platform
+      # packages
+      - name: the native paged — download, assemble the platform packages
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: paged-cli-*
+          path: ${{ runner.temp }}/cli
+      # release.yml: the native paged — the platform packages
+      - name: the native paged — the platform packages
+        run: bun packages/paged/scripts/assemble-platforms.mjs "$RUNNER_TEMP/cli"
+
+      # release.yml: pack the public packages at the release version.
       # stage.mjs runs verify-tarballs.mjs on what it packed.
-      - name: pack the four packages at the dry run's version
+      - name: pack the public packages at the dry run's version
         run: bun tooling/release/stage.mjs "${{ steps.ver.outputs.version }}" "$RUNNER_TEMP/npm" --keep
 
       # release.yml: clean-room consumer test
@@ -201,14 +250,14 @@ jobs:
           retention-days: 3
 
       # release.yml goes on from here: it hosts the editor's module wasm,
-      # publishes the four tarballs and asserts the dist-tags. This run ends.
+      # publishes the tarballs and asserts the dist-tags. This run ends.
 
   # A scheduled run that fails has no commit to turn red: it opens (or
   # updates) an issue instead, and the first green night closes it
   # (.github/workflows/scheduled-failure-issue.yml). Scheduled runs only.
   notify:
     name: issue on a failing scheduled run
-    needs: [dry-run]
+    needs: [version, binaries, dry-run]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
       issues: write

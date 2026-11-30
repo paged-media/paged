@@ -1,9 +1,16 @@
 #!/usr/bin/env bash
-# The clean-room consumer test of the four public npm packages (PM-0008,
-# amendment 3; PM-0013): install the packed tarballs into empty projects
-# outside the repository, the way a user would, and use them.
+# The clean-room consumer test of the public npm packages (PM-0008,
+# amendment 3; PM-0013; PM-0021): install the packed tarballs into empty
+# projects outside the repository, the way a user would, and use them.
 #
-#   bash tooling/release/consumer-test.sh <dir with the four .tgz> [<work dir>]
+#   bash tooling/release/consumer-test.sh <dir with the .tgz> [<work dir>]
+#
+# The directory holds the four packages' tarballs and the platform package of
+# the native `paged` for this machine (others may be there too). The platform
+# package is installed beside @paged-media/paged, as npm resolves its optional
+# dependency for this platform once it is on the registry; the other platforms'
+# are not on the registry before a publish, and the package managers skip
+# them as the optional dependencies they are.
 #
 # Two projects, one per package manager:
 #   npm  — `npm install` of the tarballs under Node;
@@ -15,9 +22,14 @@
 #      the installed @paged-media/paged where its build points), instantiate the
 #      session, introspection and repository wasm, read
 #      ./introspect/catalog.json, and run the paged-plugin bin's `validate`;
-#   2. run the `paged` bin: --help and --version (its engine is the package's
-#      own), and `paged mcp` with a scripted initialize, tools/list (the
-#      tools of the Rust `paged mcp`, read from its golden), lookup_api and list_documents;
+#   2. run the `paged` bin, the launcher of the native binary: --help,
+#      --version (the release's), a document made, exported to PDF and
+#      rendered to PNG, `paged mcp` with a scripted initialize, tools/list
+#      (read from the Rust `paged mcp`'s golden), lookup_api and
+#      list_documents, and a usage error of a Node-only verb that names
+#      `paged-node`; then the `paged-node` bin (the Node CLI): --help,
+#      --version (its engine is the package's own) and `paged-node mcp`, the
+#      same tools;
 #   3. typecheck a small TypeScript consumer of all four (types from
 #      @paged-media/plugin-sdk/api, values from @paged-media/plugin-sdk;
 #      createEditor, connectEditor and PRESETS from @paged-media/editor) with
@@ -34,7 +46,7 @@
 # fresh temporary directory). Exit 1 on the first failure.
 set -euo pipefail
 
-TGZ_DIR=$(cd "${1:?usage: consumer-test.sh <dir with the four .tgz> [<work dir>]}" && pwd)
+TGZ_DIR=$(cd "${1:?usage: consumer-test.sh <dir with the .tgz> [<work dir>]}" && pwd)
 # The repository this script is in: the MCP check reads the Rust CLI's tool
 # list from it, the one the CLI's own parity test holds it to.
 REPO=$(cd "$(dirname "$0")/../.." && pwd)
@@ -63,6 +75,9 @@ PAGED=$(tgz paged)
 VIEWER=$(tgz viewer)
 SDK=$(tgz plugin-sdk)
 EDITOR=$(tgz editor)
+# The native paged's package for this machine (packages/paged/scripts/platforms.mjs).
+PLATFORM=$(node -p 'process.platform + "-" + process.arch')
+NATIVE=$(tgz "paged-$PLATFORM")
 
 write_project() {
   local dir="$1"
@@ -299,23 +314,71 @@ typecheck() {
   done
 }
 
+# The native `paged`, through the launcher (bin/paged.js) of @paged-media/paged.
 paged_bin() {
   local dir="$1" runtime="$2" bin="$3"
-  echo "== $runtime: paged --help, --version"
+  local installed="$dir/node_modules/@paged-media"
+  echo "== $runtime: paged (the native binary of @paged-media/paged-$PLATFORM) --help, --version"
+  local usage
+  usage=$(cd "$dir" && "$runtime" "$bin" --help | grep -m1 '^Usage: ' || true)
+  if [ "$usage" != "Usage: paged <COMMAND>" ]; then
+    echo "consumer-test: paged --help says: $(cd "$dir" && "$runtime" "$bin" --help 2>&1 | head -3)" >&2
+    exit 1
+  fi
+  local version expected
+  version=$(cd "$dir" && "$runtime" "$bin" --version)
+  expected="paged $(node -p 'require(process.argv[1]).version' "$installed/paged/package.json")"
+  echo "   $version"
+  if [ "$version" != "$expected" ]; then
+    echo "consumer-test: paged --version says '$version', expected '$expected'" >&2
+    exit 1
+  fi
+  if ! node -e 'process.exit(require(process.argv[1]).version === require(process.argv[2]).version ? 0 : 1)' \
+    "$installed/paged/package.json" "$installed/paged-$PLATFORM/package.json"; then
+    echo "consumer-test: @paged-media/paged-$PLATFORM is not at @paged-media/paged's version" >&2
+    exit 1
+  fi
+  echo "== $runtime: paged new, export, render"
+  (cd "$dir" && "$runtime" "$bin" new --size a4 -o native.paged \
+    && "$runtime" "$bin" export native.paged -o native.pdf \
+    && "$runtime" "$bin" render native.paged -o native.png)
+  node -e '
+    const fs = require("node:fs");
+    const [pdf, png] = process.argv.slice(1).map((f) => fs.readFileSync(f));
+    if (pdf.toString("latin1", 0, 5) !== "%PDF-") throw new Error("the export is not a PDF");
+    if (png.readUInt32BE(0) !== 0x89504e47) throw new Error("the render is not a PNG");
+    console.log(`ok   paged: a document made, exported (${pdf.length} bytes of PDF) and rendered (${png.length} bytes of PNG)`);
+  ' "$dir/native.pdf" "$dir/native.png"
+  echo "== $runtime: paged mcp"
+  (cd "$dir" && node mcp.mjs "$runtime" "$bin" "$MCP_TOOLS_GOLDEN")
+  echo "== $runtime: a verb only paged-node has names it"
+  local status=0 said
+  said=$(cd "$dir" && "$runtime" "$bin" plugins 2>&1) || status=$?
+  if [ "$status" != 2 ] || ! printf '%s' "$said" | grep -q 'paged-node'; then
+    echo "consumer-test: \`paged plugins\` exited $status without naming paged-node: $said" >&2
+    exit 1
+  fi
+  echo "   exit 2, and it names paged-node"
+}
+
+# The Node CLI, bundled as the package's `paged-node` bin.
+node_cli_bin() {
+  local dir="$1" runtime="$2" bin="$3"
+  echo "== $runtime: paged-node --help, --version"
   local first
   first=$(cd "$dir" && "$runtime" "$bin" --help | head -1)
   case "$first" in
-    "paged "*) echo "   $first" ;;
-    *) echo "consumer-test: paged --help says: $first" >&2; exit 1 ;;
+    "paged-node "*) echo "   $first" ;;
+    *) echo "consumer-test: paged-node --help says: $first" >&2; exit 1 ;;
   esac
   local version
   version=$(cd "$dir" && "$runtime" "$bin" --version)
   echo "   $version"
   if ! node -e 'const v=JSON.parse(process.argv[1]); process.exit(v.cli && v.cli===v.engine ? 0 : 1)' "$version"; then
-    echo "consumer-test: paged --version does not find its own engine: $version" >&2
+    echo "consumer-test: paged-node --version does not find its own engine: $version" >&2
     exit 1
   fi
-  echo "== $runtime: paged mcp"
+  echo "== $runtime: paged-node mcp"
   (cd "$dir" && node mcp.mjs "$runtime" "$bin" "$MCP_TOOLS_GOLDEN")
 }
 
@@ -325,9 +388,9 @@ echo "consumer-test: $WORK"
 NPM_DIR="$WORK/npm"
 rm -rf "$NPM_DIR"
 write_project "$NPM_DIR"
-echo "== npm: install the four tarballs (node $(node --version), npm $(npm --version))"
+echo "== npm: install the tarballs (node $(node --version), npm $(npm --version))"
 (cd "$NPM_DIR" && npm install --no-audit --no-fund --loglevel=error \
-  "$PAGED" "$VIEWER" "$SDK" "$EDITOR" "react@$REACT" "react-dom@$REACT" \
+  "$PAGED" "$NATIVE" "$VIEWER" "$SDK" "$EDITOR" "react@$REACT" "react-dom@$REACT" \
   "typescript@$TS7" "ts5@npm:typescript@$TS5" "@types/node@$TYPES_NODE" "@types/react@$TYPES_REACT" \
   "@types/react-dom@$TYPES_REACT_DOM" "vite@$VITE")
 echo "== npm: node imports.mjs"
@@ -335,6 +398,7 @@ echo "== npm: node imports.mjs"
 echo "== npm: npx paged-plugin validate"
 (cd "$NPM_DIR" && npx --no-install paged-plugin validate manifest.json)
 paged_bin "$NPM_DIR" node "$NPM_DIR/node_modules/.bin/paged"
+node_cli_bin "$NPM_DIR" node "$NPM_DIR/node_modules/.bin/paged-node"
 typecheck "$NPM_DIR" npm
 
 echo "== npm: a host page embeds the editor, built by Vite $VITE"
@@ -387,7 +451,7 @@ node -e '
 BUN_DIR="$WORK/bun"
 rm -rf "$BUN_DIR"
 write_project "$BUN_DIR"
-echo "== bun: install the four tarballs (bun $(bun --version))"
+echo "== bun: install the tarballs (bun $(bun --version))"
 cat >"$BUN_DIR/package.json" <<JSON
 {
   "name": "paged-consumer-test",
@@ -396,6 +460,7 @@ cat >"$BUN_DIR/package.json" <<JSON
   "type": "module",
   "dependencies": {
     "@paged-media/paged": "$PAGED",
+    "@paged-media/paged-$PLATFORM": "$NATIVE",
     "@paged-media/viewer": "$VIEWER",
     "@paged-media/plugin-sdk": "$SDK",
     "@paged-media/editor": "$EDITOR",
@@ -408,19 +473,23 @@ cat >"$BUN_DIR/package.json" <<JSON
     "@types/react": "$TYPES_REACT"
   },
   "overrides": {
-    "@paged-media/paged": "$PAGED"
+    "@paged-media/paged": "$PAGED",
+    "@paged-media/paged-$PLATFORM": "$NATIVE"
   }
 }
 JSON
 # Before a publish the registry has no @paged-media/paged at this version:
-# the editor's dependency on it is pointed at the tarball (npm takes the
-# tarball installed beside it; Bun needs telling).
+# the editor's dependency on it, and paged's optional dependency on this
+# platform's package, are pointed at the tarballs (npm takes the tarballs
+# installed beside them; Bun needs telling). The other platforms' packages
+# are not on the registry yet: Bun warns and skips them, as optional.
 (cd "$BUN_DIR" && bun install --silent)
 echo "== bun: bun imports.mjs"
 (cd "$BUN_DIR" && bun imports.mjs)
 echo "== bun: paged-plugin validate"
 (cd "$BUN_DIR" && ./node_modules/.bin/paged-plugin validate manifest.json)
-paged_bin "$BUN_DIR" bun "$BUN_DIR/node_modules/@paged-media/paged/dist/paged.js"
+paged_bin "$BUN_DIR" bun "$BUN_DIR/node_modules/@paged-media/paged/bin/paged.js"
+node_cli_bin "$BUN_DIR" bun "$BUN_DIR/node_modules/@paged-media/paged/dist/paged-node.js"
 typecheck "$BUN_DIR" bun
 
-echo "consumer-test OK — npm and bun, nodenext and bundler, TypeScript $TS7 and $TS5, the paged bin and paged mcp, paged-plugin init, the editor in a Vite host build"
+echo "consumer-test OK — npm and bun, nodenext and bundler, TypeScript $TS7 and $TS5, the native paged ($PLATFORM) and paged mcp, paged-node and its mcp, paged-plugin init, the editor in a Vite host build"
