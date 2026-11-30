@@ -995,30 +995,41 @@ impl FilterEffects {
 }
 
 fn rect_size(rect: &FxRect) -> (usize, usize) {
-    (
-        (rect[3] - rect[1]).max(0) as usize,
-        (rect[2] - rect[0]).max(0) as usize,
-    )
+    // In i64: the edges are the file's i32s, and their difference can
+    // overflow an i32.
+    let span = |a: i32, b: i32| (i64::from(b) - i64::from(a)).max(0) as usize;
+    (span(rect[1], rect[3]), span(rect[0], rect[2]))
 }
 
 /// Decode one 8-bit filter-effects channel over `rect`: raw, or PackBits
 /// with 4-byte row counts [OBS].
 pub fn decode_fx_channel(c: &FxChannel, rect: &FxRect) -> Result<Vec<u8>> {
     let (w, h) = rect_size(rect);
+    let n = w
+        .checked_mul(h)
+        .ok_or_else(|| malformed("a filter-effects rectangle too large to address"))?;
     match c.compression {
         0 => {
-            if c.data.len() < w * h {
+            if c.data.len() < n {
                 return Err(malformed("a raw filter-effects channel is short"));
             }
-            Ok(c.data[..w * h].to_vec())
+            Ok(c.data[..n].to_vec())
         }
         1 => {
+            // Four bytes of row count per row, and PackBits makes at most
+            // 64 bytes of each byte it reads: a rectangle the data cannot
+            // fill is refused before anything is allocated for it.
+            if h > c.data.len() / 4 || n / 64 > c.data.len() {
+                return Err(malformed(
+                    "a PackBits filter-effects channel is shorter than its rectangle",
+                ));
+            }
             let mut r = ByteReader::new(&c.data);
             let mut counts = Vec::with_capacity(h);
             for _ in 0..h {
                 counts.push(r.u32()? as usize);
             }
-            let mut out = vec![0u8; w * h];
+            let mut out = vec![0u8; n];
             for (y, n) in counts.into_iter().enumerate() {
                 packbits::decode(r.take(n)?, &mut out[y * w..(y + 1) * w])?;
             }

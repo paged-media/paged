@@ -383,7 +383,9 @@ fn decode_lsct(data: &[u8]) -> Option<LsctData> {
 fn decode_luni(data: &[u8]) -> Option<String> {
     let mut r = ByteReader::new(data);
     let count = r.u32().ok()? as usize;
-    let mut units = Vec::with_capacity(count);
+    // The count is the file's: reserve no more than the bytes left can
+    // hold (two per unit), or a damaged count asks for gigabytes up front.
+    let mut units = Vec::with_capacity(count.min(r.remaining() / 2));
     for _ in 0..count {
         units.push(r.u16().ok()?);
     }
@@ -487,5 +489,18 @@ mod tests {
         let out = parse_addl_run(&mut r, Container::Psd, AddlPad::Four).expect("narrow in psd");
         assert_eq!(out.len(), 1);
         assert_eq!(out[0].key, *b"lnk2");
+    }
+
+    /// A `luni` whose count claims 2^32 − 1 units over six bytes (a fuzzed
+    /// layered TIFF asked for 8 GiB here): the name is read from what is
+    /// there, and the reservation follows the bytes, not the count.
+    #[test]
+    fn a_unicode_name_count_past_its_bytes_reserves_only_the_bytes() {
+        let mut data = u32::MAX.to_be_bytes().to_vec();
+        data.extend_from_slice(&[0, b'a', 0, b'b', 0, 0]);
+        assert_eq!(decode_luni(&data), None);
+        let mut ok = 2u32.to_be_bytes().to_vec();
+        ok.extend_from_slice(&[0, b'a', 0, b'b']);
+        assert_eq!(decode_luni(&ok).as_deref(), Some("ab"));
     }
 }
