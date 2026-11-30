@@ -120,3 +120,27 @@ re-lock both workspaces.
 **Drop** (a release carries both fixes): delete `vendor/flo_curves`,
 `flo_curves.patch`, this section and the `flo_curves` lines of both
 `[patch.crates-io]` tables, raise the version pin, then re-lock.
+
+## hayro-syntax
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/LaurenzV/hayro>, `hayro-syntax`             |
+| Version     | 0.8.0 from crates.io                                            |
+| `.crate`    | sha256 `6cdc818d8d265dcb42081d488f7599df4f73fb79e9d347ecedcd3c23809d2026` |
+| Licence     | Apache-2.0 OR MIT (`hayro-syntax/LICENSE-APACHE`, `LICENSE-MIT`) |
+| Patch       | `hayro-syntax.patch`                                            |
+| Decision    | engine `Cargo.toml`, the comment on its `[patch.crates-io]` line |
+
+**Why.** `ArrayIter::next` unwrapped the read of an array item that the
+validating skip had accepted but that does not read, so a damaged PDF ended the
+engine (`panic = abort` in the wasm worker). A fuzzed file found it
+(`fuzz/regressions/pdf_import-array-item-unreadable.pdf`). The patch is 0.9.0's own
+version of the function: the iterator ends there instead.
+
+**What the copy leaves out.** Cargo's `.cargo_vcs_info.json` and `Cargo.lock`.
+Every other file is byte-identical to the published crate, except for the patch.
+
+**Drop** with the move to hayro 0.9 (`hayro-interpret` and `hayro-syntax`
+together): delete `vendor/hayro-syntax`, `hayro-syntax.patch`, this section and
+the `hayro-syntax` lines of both `[patch.crates-io]` tables, then re-lock.

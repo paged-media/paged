@@ -182,20 +182,37 @@ pub fn bbox(p: &BezPath) -> Option<[f64; 4]> {
     Some([r.x0, r.y0, r.x1, r.y1])
 }
 
+/// The angle `arc` (`ccw`) or `arcn` sweeps to from `a1` (PLRM 8.2): `a2`
+/// moved by the fewest whole turns that put it on the arc's side of `a1`;
+/// no other adjustment, so a sweep of several turns retraces the circle.
+/// Arithmetic, not a loop of 360° steps: a loop over far-apart angles runs
+/// for as many turns, and never ends where adding 360 no longer changes the
+/// value.
+pub fn arc_end(a1: f64, a2: f64, ccw: bool) -> f64 {
+    if ccw && a2 < a1 {
+        let e = a2 + ((a1 - a2) / 360.0).ceil() * 360.0;
+        if e < a1 {
+            e + 360.0
+        } else {
+            e
+        }
+    } else if !ccw && a2 > a1 {
+        let e = a2 - ((a2 - a1) / 360.0).ceil() * 360.0;
+        if e > a1 {
+            e - 360.0
+        } else {
+            e
+        }
+    } else {
+        a2
+    }
+}
+
 /// The cubic segments of a circular arc in user space (PLRM `arc`):
 /// centre, radius, angles in degrees, counter-clockwise when `ccw`.
 /// Returns the start point and the curves.
 pub fn arc_curves(cx: f64, cy: f64, r: f64, a1: f64, a2: f64, ccw: bool) -> (Point, Vec<PathEl>) {
-    let mut a2 = a2;
-    if ccw {
-        while a2 < a1 {
-            a2 += 360.0;
-        }
-    } else {
-        while a2 > a1 {
-            a2 -= 360.0;
-        }
-    }
+    let a2 = arc_end(a1, a2, ccw);
     let arc = kurbo::Arc::new(
         (cx, cy),
         (r, r),
@@ -223,6 +240,20 @@ mod tests {
         let p = m.invert().unwrap().apply(12.0, 2.0);
         assert!((p.x - 1.0).abs() < 1e-12 && (p.y - 1.0).abs() < 1e-12);
         assert!(Affine::scale(0.0).invert().is_none());
+    }
+
+    #[test]
+    fn the_end_angle_moves_by_whole_turns_as_the_plrm_says() {
+        // arc: below the start, raised by the fewest turns; else unchanged.
+        assert_eq!(arc_end(0.0, -90.0, true), 270.0);
+        assert_eq!(arc_end(10.0, -710.0, true), 10.0);
+        assert_eq!(arc_end(0.0, 1080.0, true), 1080.0);
+        // arcn: above the start, lowered by the fewest turns.
+        assert_eq!(arc_end(0.0, 90.0, false), -270.0);
+        assert_eq!(arc_end(0.0, -1080.0, false), -1080.0);
+        // Far apart: ends, on the right side of the start.
+        assert!(arc_end(1e300, 0.0, true) >= 1e300);
+        assert!(arc_end(-1e300, 0.0, false) <= -1e300);
     }
 
     #[test]

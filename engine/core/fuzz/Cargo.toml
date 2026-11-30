@@ -181,6 +181,7 @@ path = "tests/smoke.rs"
 [patch.crates-io]
 flo_curves = { path = "../vendor/flo_curves" }
 sqzer-rav1d = { path = "../vendor/sqzer-rav1d" }
+hayro-syntax = { path = "../vendor/hayro-syntax" }
 
 # What ships is a release build: no debug assertions. A dependency's
 # `debug_assert!` on a malformed file (avif-parse has them) is not a crash a

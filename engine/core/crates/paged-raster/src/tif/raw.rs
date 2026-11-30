@@ -87,15 +87,20 @@ impl Header {
         })
     }
 
-    /// Entry count, first entry and entry size of the IFD at `ifd`.
+    /// Entry count, first entry and entry size of the IFD at `ifd`; `None`
+    /// when the entry table does not fit in the file (a BigTIFF count is a
+    /// u64, and a damaged one would overflow the arithmetic, or be walked
+    /// entry by entry for billions of entries).
     fn entries(&self, b: &[u8], ifd: u64) -> Option<(usize, usize, usize)> {
         let at = usize::try_from(ifd).ok()?;
-        if self.big {
+        let (n, first, size) = if self.big {
             let n = usize::try_from(self.u64(b, at)?).ok()?;
-            Some((n, at + 8, 20))
+            (n, at.checked_add(8)?, 20)
         } else {
-            Some((usize::from(self.u16(b, at)?), at + 2, 12))
-        }
+            (usize::from(self.u16(b, at)?), at.checked_add(2)?, 12)
+        };
+        let end = n.checked_mul(size)?.checked_add(first)?;
+        (end <= b.len()).then_some((n, first, size))
     }
 
     /// The offsets of every IFD in the main chain, in order.
@@ -243,5 +248,29 @@ impl Header {
             }
             None => false,
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// A BigTIFF whose first IFD claims 2^62 entries (a fuzzed file): the
+    /// entry table cannot fit, so the IFD is not walked and the arithmetic
+    /// does not overflow (`first + n * size` panicked under overflow checks).
+    #[test]
+    fn an_ifd_whose_entries_do_not_fit_the_file_is_refused() {
+        let mut b = Vec::new();
+        b.extend_from_slice(b"II");
+        b.extend_from_slice(&43u16.to_le_bytes());
+        b.extend_from_slice(&8u16.to_le_bytes());
+        b.extend_from_slice(&0u16.to_le_bytes());
+        b.extend_from_slice(&16u64.to_le_bytes());
+        b.extend_from_slice(&(1u64 << 62).to_le_bytes());
+        b.resize(64, 0);
+        let h = Header::read(&b).expect("a BigTIFF header");
+        assert_eq!(h.entries(&b, 16), None);
+        assert!(h.ifds(&b).is_empty());
+        assert_eq!(h.entry(&b, 16, 256), None);
     }
 }
