@@ -178,6 +178,10 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 quick-xml = { version = "0.41", features = ["serialize"] }
 serde = { version = "1", features = ["derive"] }
+# The root collation (CLDR) of paged.sheet's text order (sheet ADR 533): the
+# compiled root data only (`new_root`, behind `unstable`), no tailorings. The
+# crate was in the tree before (turso_core, through paged-data-store).
+icu_collator = { version = "2.3", default-features = false, features = ["compiled_data", "unstable"] }
 tracing = "0.1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "gif", "bmp"] }
 # TIFF decode and encode for paged-raster. The

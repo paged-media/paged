@@ -6503,6 +6503,7 @@ name = "sheet-core"
 version = "0.0.0"
 dependencies = [
  "compact_str",
+ "icu_collator",
  "serde",
  "serde_norway",
  "smallvec",

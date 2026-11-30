@@ -57,6 +57,7 @@ pub mod stat2;
 // W3 (function library to ~96%).
 pub mod array3;
 pub mod complex;
+pub(crate) mod delims;
 pub mod eng;
 pub mod ets;
 pub mod linalg;

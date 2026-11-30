@@ -1,6 +1,7 @@
 # ADR 533 — Text compares case-insensitively in every script, through three folds
 
-- **Status:** Accepted, 2026-11-28; the second and third fold added the same day. Amends the
+- **Status:** Accepted, 2026-11-28; the second and third fold added the same day; the
+  collation added 2026-11-30 (amendment below). Amends the
   frozen `sheet-core` (an additive module and a behaviour change of `coerce` and `criteria` for
   text outside ASCII).
 - **Scope:** `sheet-core/src/casefold.rs` (new) and its callers in `sheet-core`, `sheet-calc`,
@@ -91,22 +92,61 @@ neither `ß` nor `ﬁ` (the wide fold, whole cell and part of a cell alike). The
 criterion `ss` shows `ß` and `ss`; `s?` shows `ss` only, `?` every one-character cell, `*ss*`
 only `ss` (the criteria rules). Both are as paged does it.
 
+## Amendment, 2026-11-30: Excel's order is a collation, and so is its equality
+
+Measured in Excel for Mac 2026-11-30 (`corpus/fn-corpus/text3/collate.golden.tsv`, 229 cases,
+recorded): Excel's comparison operators order text by the root collation of the Unicode
+Collation Algorithm, compared to the secondary level: accents count and sort after their letter
+(`"a"<"ä"<"ae"<"af"<"b"`), case, width and kana type do not, punctuation and spaces are letters
+that sort before the digits and the digits before the letters (`" "<"_"<"-"<","<…<"$"<"€"<"0"`),
+French accents compare forwards (`"coté"<"côte"`), and every Nordic and Turkish letter falls where
+the root collation puts it (`å`, `ø` with `a`, `o`; `þ` after `z`; `ı` after `i`, `İ` with `i`;
+`ş`, `ğ`, `ç` after `s`, `g`, `c`). The same comparison is its equality: `=`, criteria,
+`XLOOKUP`/`XMATCH`, `UNIQUE` and `SWITCH` take a composed and a decomposed accent for one,
+`²` for `2` and ignore a soft hyphen (`COUNTIF`, `XMATCH`, `UNIQUE`, `SWITCH` each measured), while
+`MATCH` and `VLOOKUP` exact do not (they keep the wide fold) and `EXACT` stays exact.
+
+1. **The order is `sheet-core/src/collate.rs`:** the text folded by the full fold (so `ß` is `ss`
+   and the measured equalities above stay), then compared by ICU4X's `icu_collator` with its
+   compiled CLDR root data, strength secondary (`CollatorBorrowed::new_root`, behind the crate's
+   `unstable` feature: only the root data is linked, no tailoring). Printable ASCII takes a fast
+   path through a rank table derived from the collator itself (a unit test checks it against the
+   collator on 4,000 random pairs). `cmp` is a total preorder; `eq` and `key` (the collation's
+   sort key, for the accelerators' maps) agree with it.
+2. **Its callers:** the comparison operators, `coerce::compare` (`SORT`, `SORTBY`, the
+   approximate `MATCH`/`XMATCH`/`VLOOKUP`/`HLOOKUP`/`LOOKUP` and conditional formatting), the
+   criteria (`<`, `>` and plain equality), `XLOOKUP`/`XMATCH` equality, `UNIQUE`, `SWITCH`, the
+   custom filter and the range sort. `coerce::compare` no longer breaks a tie by the raw text,
+   so `SORT` and the range sort keep equal texts in their first order, as Excel does
+   (`SORT` of `ss, ß, SS, ẞ, st, sr` is `sr|ss|ß|SS|ẞ|st`). `GROUPBY`/`PIVOTBY` keys stay on the
+   names fold (not measured).
+3. **Licence and size.** `icu_collator` is Unicode-3.0 (allowed by `engine/core/deny.toml`) and
+   was in the dependency tree before (paged.data's store); no new crate entered `Cargo.lock`.
+   The sheet wasm (`cargo build --target wasm32-unknown-unknown -p sheet-js --profile
+   wasm-sheet`, measured before and after this amendment): 9,292,113 → 9,609,318 bytes raw,
+   5,708,121 → 5,938,432 after `wasm-opt -Oz` (+230 KB, +4.0%), 2,182,524 → 2,271,280 gzipped
+   (+89 KB).
+4. **Agreement:** all 240 seeded random pairs over accented, Nordic, Turkish and German
+   letters, digits, a hyphen, an apostrophe and a space, 120 of 125 designed pairs, the sort
+   orders of eight word lists in both directions, and the lookups.
+
 ## What is still different
 
-- **Order is a collation in Excel, a code-point order here.** `="ä"<"b"`, `="ä"<"az"` and
-  `="é"<"f"` are `TRUE` in Excel and `FALSE` here; `="straße"<"strassf"` is `FALSE` in Excel and
-  `TRUE` here. Excel's sheet sort puts `Ａ`, `A`, `ä`, `az`, `b`, `fh`, `ﬁ`, `fj`, `sr`, `ss`,
-  `ß`, `SS`, `st` in that order; `SORT` keeps equal texts in their first order (`Ａ,A,ﬁ,fi,ß,ss,SS`),
-  where paged breaks the tie by the raw text.
-- **Excel's comparison knows more equivalences than a fold.** It takes a composed and a
-  decomposed accented letter for one (`é` = `e` + combining acute, `Å` = the ångström sign), a
-  compatibility character for its plain form (`①` = `1`, `²` = `2`, `…` = `...`, `™` = `TM`,
-  `Ĳ` = `IJ`, a no-break space = a space) and ignores a soft hyphen, a zero-width joiner or
-  space and the Arabic tatweel. paged compares these as different. `MATCH("1",…)` finds `①` in
-  Excel too.
-- **`TEXTBEFORE` and `TEXTAFTER` with the instance omitted** (`TEXTBEFORE(text, delimiter, , 1)`)
-  are `#VALUE!` here and read as instance 1 in Excel: the argument, not the fold.
-- **Not measured:** data validation lists, the conditional-format rule "contains", the filter's
+- **Excel's comparison is not an order for `ß`, `ẞ`, `ﬀ` and `ﬁ` against their spelled-out
+  forms.** They are equal (`="ß"="ss"` is `TRUE`), yet `"ßa">"ssb"`, `"aßb">"assc"` and
+  `"straße">"strassf"` while `"ß"<"ssz"`, and `"ﬁb"<"fia"` while `"ﬁa"<"fib"`, `"ﬀa">"ffb"`.
+  paged orders the folded text (`ß` as `ss`), so it differs on those pairs and on what follows
+  from them (`SORT`, approximate `MATCH`, `COUNTIF(…,">strassf")` over `straße`): ten listed
+  rows, a ruling.
+- **`MATCH`, `VLOOKUP` and `HLOOKUP` exact take a compatibility character for its plain form**
+  (`MATCH("²",{"x","2"},0)` is 2, `MATCH("1",…)` finds `①`); paged's one-for-one wide fold does
+  not (a listed defect).
+- **`TEXTBEFORE` and `TEXTAFTER` with the instance omitted** read as instance 1 since
+  2026-11-30, as Excel does (the omitted-argument policy of `sheet-calc`, recorded in
+  `textbefore.golden.tsv` and `textafter.golden.tsv`); `TEXTBEFORE("xßy","SS",,1)` is `#N/A` in
+  both.
+- **Not measured:** `GROUPBY`/`PIVOTBY` key order, data validation lists, the conditional-format
+  rule "contains", the filter's
   value list, sheet, table and defined-name lookup by a full-width or kana spelling (they stay on
   the names fold), and Excel for Windows.
 
@@ -118,3 +158,7 @@ only `ss` (the criteria rules). Both are as paged does it.
   names, and the conformance suite, unchanged in its results.
 - A workbook that relied on `"Ä"<>"ä"`, on `"ß"<>"ss"` or on `"Ａ"<>"A"` computes differently;
   Excel computes it the new way.
+- 2026-11-30: the collation's evidence is `sheet-core/src/collate.rs` (its unit tests) and the
+  recorded `text3/collate.golden.tsv` in the Excel oracle lane. A workbook that relied on
+  `"ä">"z"`, on `"é"<>"e"&UNICHAR(769)` or on `SORT` breaking a case tie by the raw text
+  computes differently; Excel computes it the new way.

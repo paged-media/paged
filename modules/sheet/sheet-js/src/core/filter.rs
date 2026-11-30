@@ -437,7 +437,7 @@ impl SheetSession {
                                 // Without a wildcard, the comparison
                                 // operators' equality: Excel's AutoFilter
                                 // for `ss` shows `ß` (sheet ADR 533).
-                                sheet_core::casefold::full::eq(&text, &k.val)
+                                sheet_core::collate::eq(&text, &k.val)
                             };
                             (k.op == FilterOp::Equal) == eq
                         }
@@ -446,7 +446,7 @@ impl SheetSession {
                                 (Some(n), CellValue::Number(x)) => x.partial_cmp(&n),
                                 (Some(_), _) => None,
                                 (None, CellValue::Number(_)) | (None, CellValue::Empty) => None,
-                                (None, _) => Some(sheet_core::casefold::full::cmp(&text, &k.val)),
+                                (None, _) => Some(sheet_core::collate::cmp(&text, &k.val)),
                             };
                             let Some(ord) = ord else {
                                 return false;

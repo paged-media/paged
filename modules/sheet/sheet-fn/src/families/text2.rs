@@ -599,7 +599,9 @@ pub fn replace(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
 /// text (the start, counting back) one more delimiter. An
 /// empty
 /// `delimiter` returns `""` (the whole text is "after" an empty delimiter at
-/// position 0). An error propagates.
+/// position 0). The delimiter may be an array of delimiters (the longest at
+/// the earliest position wins); an omitted optional argument is its default
+/// (Excel-recorded 2026-11-30). An error propagates.
 pub fn textbefore(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
     textsplit(args, Side::Before)
 }
@@ -620,8 +622,11 @@ enum Side {
 }
 
 /// Shared `TEXTBEFORE`/`TEXTAFTER` body. Finds the `instance`-th delimiter
-/// occurrence (case-insensitive, char-aligned, negative counts from the end)
-/// and returns the text on the requested side.
+/// occurrence (any of an array of delimiters, the longest at a position;
+/// case-insensitive in match mode 1, char-aligned, negative counts from the
+/// end) and returns the text on the requested side. An omitted `instance`,
+/// `match_mode`, `match_end` or `if_not_found` is the parameter's default
+/// (`sheet-calc`'s omitted-argument policy); a blank `if_not_found` is `""`.
 fn textsplit(args: &[Arg], side: Side) -> CellValue {
     if let Some(e) = coerce::first_error(args) {
         return CellValue::Error(e);
@@ -630,8 +635,8 @@ fn textsplit(args: &[Arg], side: Side) -> CellValue {
         Ok(s) => s,
         Err(e) => return CellValue::Error(e),
     };
-    let delim = match arg_text(&args[1]) {
-        Ok(s) => s,
+    let delims = match super::delims::texts(&args[1]) {
+        Ok(d) => d,
         Err(e) => return CellValue::Error(e),
     };
     let instance = match args.get(2) {
@@ -657,27 +662,31 @@ fn textsplit(args: &[Arg], side: Side) -> CellValue {
             Err(e) => return CellValue::Error(e),
         },
     };
-    // if_not_found: returned instead of #N/A when given.
-    let not_found = || match args.get(5) {
-        Some(Arg::Scalar(v)) => v.clone(),
-        Some(Arg::Range(r)) => r.get(0, 0),
-        None => CellValue::Error(CellError::Na),
+    // if_not_found: returned instead of #N/A when given; a blank is "".
+    let not_found = || {
+        let v = match args.get(5) {
+            Some(a) => arg_scalar(a),
+            None => return CellValue::Error(CellError::Na),
+        };
+        match v {
+            CellValue::Empty => CellValue::Text(CompactString::default()),
+            v => v,
+        }
     };
 
     // Excel: empty delimiter -> instance 1 splits at position 0
-    // (TEXTBEFORE -> "", TEXTAFTER -> whole text). A zero instance is
-    // #VALUE! (recorded on Excel 16).
+    // (TEXTBEFORE -> "", TEXTAFTER -> whole text), also as one of an array of
+    // delimiters. A zero instance is #VALUE! (recorded on Excel 16).
     if instance == 0 {
         return CellValue::Error(CellError::Value);
     }
     let tchars: Vec<char> = text.chars().collect();
-    if delim.is_empty() {
+    if delims.iter().any(|d| d.is_empty()) {
         return match side {
             Side::Before => CellValue::Text(CompactString::default()),
             Side::After => CellValue::Text(text),
         };
     }
-    let dchars: Vec<char> = delim.chars().collect();
     // match_end: the end of the text (counting forward) or its start
     // (counting back) is one more, zero-width delimiter (W3, Excel-recorded);
     // an empty text is then #VALUE!.
@@ -693,10 +702,7 @@ fn textsplit(args: &[Arg], side: Side) -> CellValue {
     }
 
     // All occurrences as (start, width), char positions.
-    let mut occ: Vec<(usize, usize)> = find_all(&tchars, &dchars, case_insensitive)
-        .into_iter()
-        .map(|i| (i, dchars.len()))
-        .collect();
+    let mut occ = super::delims::find_any(&tchars, &delims, case_insensitive);
     if match_end {
         if instance > 0 {
             occ.push((tchars.len(), 0));
@@ -726,40 +732,6 @@ fn textsplit(args: &[Arg], side: Side) -> CellValue {
         Side::After => tchars[idx + width..].iter().collect(),
     };
     CellValue::Text(CompactString::new(out))
-}
-
-/// Every 0-based char start index where `needle` occurs in `hay`, exactly or
-/// (`ci`) case-insensitively. Overlapping matches advance by one (Excel's
-/// occurrence counting is left-to-right, non-skipping past a found start).
-fn find_all(hay: &[char], needle: &[char], ci: bool) -> Vec<usize> {
-    let mut out = Vec::new();
-    if needle.is_empty() || needle.len() > hay.len() {
-        return out;
-    }
-    let last = hay.len() - needle.len();
-    let mut i = 0;
-    while i <= last {
-        if (0..needle.len()).all(|j| {
-            if ci {
-                eq_ci(hay[i + j], needle[j])
-            } else {
-                hay[i + j] == needle[j]
-            }
-        }) {
-            out.push(i);
-            // Advance past this occurrence so counting is non-overlapping
-            // (Excel counts non-overlapping delimiter occurrences).
-            i += needle.len();
-        } else {
-            i += 1;
-        }
-    }
-    out
-}
-
-/// Case-insensitive char equality ([`sheet_core::casefold`]).
-fn eq_ci(a: char, b: char) -> bool {
-    sheet_core::casefold::eq_char(a, b)
 }
 
 // ---- Shared optional-argument coercion for FIXED/DOLLAR. ----
@@ -805,14 +777,19 @@ mod tests {
     }
 
     #[test]
-    fn find_all_ci_non_overlapping() {
+    fn find_any_ci_non_overlapping() {
+        use super::super::delims::find_any;
         let hay: Vec<char> = "a-b-c".chars().collect();
         let needle: Vec<char> = "-".chars().collect();
-        assert_eq!(find_all(&hay, &needle, true), vec![1, 3]);
+        assert_eq!(find_any(&hay, &[needle], true), vec![(1, 1), (3, 1)]);
         // Case-insensitive, non-overlapping.
         let hay: Vec<char> = "aAaA".chars().collect();
         let needle: Vec<char> = "aa".chars().collect();
-        assert_eq!(find_all(&hay, &needle, true), vec![0, 2]);
+        assert_eq!(find_any(&hay, &[needle], true), vec![(0, 2), (2, 2)]);
+        // The longest of several delimiters at a position.
+        let hay: Vec<char> = "abcd".chars().collect();
+        let set = vec!["b".chars().collect(), "bc".chars().collect()];
+        assert_eq!(find_any(&hay, &set, false), vec![(1, 2)]);
     }
 
     #[test]

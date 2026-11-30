@@ -9,3 +9,29 @@ textbefore-from-end	=TEXTBEFORE("a-b-c","-",-1)	-	a-b
 textbefore-case-insensitive	=TEXTBEFORE("aXbXc","x")	-	#N/A
 textbefore-not-found	=TEXTBEFORE("abc","-")	-	#N/A
 textbefore-cell	=TEXTBEFORE(A1,"@")	A1=text:user@example.com	user
+# Excel-recorded 2026-11-30: omitted arguments (the default; a blank cell stays a blank)
+# and arrays of delimiters (the longest at the earliest position).
+textbefore-omitted-instance	=TEXTBEFORE("a-b-c","-",,1)	-	a
+textbefore-omitted-trailing	=TEXTBEFORE("a-b-c","-",)	-	a
+textbefore-omitted-instance-mode0	=TEXTBEFORE("a-b-c","-",,0)	-	a
+textbefore-omitted-instance-ci	=TEXTBEFORE("a-B-c","b",,1)	-	a-
+textbefore-omitted-to-if-not-found	=TEXTBEFORE("a-b-c","x",,,,"nf")	-	nf
+textbefore-omitted-match-end	=TEXTBEFORE("abc","x",,,1)	-	abc
+textbefore-omitted-all	=TEXTBEFORE("a-b-c","-",,,,)	-	a
+textbefore-omitted-if-not-found	=TEXTBEFORE("a-b-c","x",1,0,0,)	-	#N/A
+textbefore-omitted-empty-text	=TEXTBEFORE("","-",,1)	-	#N/A
+textbefore-omitted-text	=TEXTBEFORE(,"-")	-	#N/A
+textbefore-match-mode-true	=TEXTBEFORE("a-b-c","-",,TRUE)	-	a
+textbefore-blank-instance	=TEXTBEFORE("a-b-c","-",B1)	-	#VALUE!
+textbefore-blank-if-not-found	=TEXTBEFORE("a-b-c","x",1,0,0,B1)	-	
+textbefore-ref-omitted-instance	=TEXTBEFORE(A1,"-",,1)	A1=text:a-b-c	a
+textbefore-array-delimiters	=TEXTBEFORE("a-b_c",{"_","-"})	-	a
+textbefore-array-delimiters-2	=TEXTBEFORE("a-b_c",{"_","-"},2)	-	a-b
+textbefore-array-delimiters-last	=TEXTBEFORE("a-b_c",{"_","-"},-1)	-	a-b
+textbefore-array-longest	=TEXTBEFORE("abcd",{"bc","b"})	-	a
+textbefore-array-longest-2	=TEXTBEFORE("abcd",{"b","bc"})	-	a
+textbefore-array-earliest	=TEXTBEFORE("abcd",{"cd","bc"})	-	a
+textbefore-array-empty	=TEXTBEFORE("a-b",{"","-"})	-	
+textbefore-array-omitted-instance	=TEXTBEFORE("a-b-c",{"-","b"},,1)	-	a
+textbefore-sharp-s-ci	=TEXTBEFORE("xßy","SS",,1)	-	#N/A
+textbefore-match-end-past	=TEXTBEFORE("a-b-c","-",4,,1)	-	#N/A
