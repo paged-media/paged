@@ -28,7 +28,8 @@ use crate::curve::{build_tabulated_16, reverse_tone_curve_ex, ToneCurve};
 use crate::fixed::{from_8_to_16, to_fixed_domain};
 use crate::format::decode::{PixelFormat, PT_CMYK, PT_GRAY, PT_RGB};
 use crate::interp::{
-    interp_factory, tetra_path_16, Interp16, InterpFn, InterpParams, TetraPath, MAX_STAGE_CHANNELS,
+    interp_factory, tetra_path_16, tetra_path_16_n, Clut16, Interp16, InterpFn, InterpParams,
+    TetraPath, MAX_STAGE_CHANNELS,
 };
 use crate::pipeline::{Pipeline, Stage};
 
@@ -136,6 +137,18 @@ pub struct Prelin16Eval {
 }
 
 impl Prelin16Eval {
+    /// The CLUT and its interpolator when there are no pre- or
+    /// post-linearization curves, so `eval` is the interpolator alone.
+    pub(crate) fn bare_clut(&self) -> Option<(Clut16<'_>, Interp16, usize)> {
+        (self.curve_in.is_none() && self.curve_out.is_none()).then(|| {
+            (
+                Clut16::new(&self.clut_table, &self.clut_params),
+                self.clut_interp,
+                self.n_outputs,
+            )
+        })
+    }
+
     /// lcms2 `PrelinEval16`.
     #[inline]
     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
@@ -251,6 +264,24 @@ impl Prelin8Eval {
     /// (`interp::tetra_path_16`, which says why the sum is the same value).
     #[inline]
     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
+        let (base, path) = self.path(input);
+        tetra_path_16(&self.table[base..], path, &mut output[..self.n_outputs]);
+    }
+
+    /// [`Self::eval`] for a known output count `N` (the table's).
+    #[inline(always)]
+    pub(crate) fn eval_n<const N: usize>(&self, input: &[u16]) -> [u16; N] {
+        let (base, path) = self.path(input);
+        tetra_path_16_n::<N>(&self.table[base..], path)
+    }
+
+    pub(crate) fn n_outputs(&self) -> usize {
+        self.n_outputs
+    }
+
+    /// The table offset of the pixel's cell and its tetrahedron.
+    #[inline(always)]
+    fn path(&self, input: &[u16]) -> (usize, TetraPath) {
         let r = (input[0] >> 8) as usize;
         let g = (input[1] >> 8) as usize;
         let b = (input[2] >> 8) as usize;
@@ -315,8 +346,7 @@ impl Prelin8Eval {
             }
         };
 
-        let base = (x0 + y0 + z0) as usize;
-        tetra_path_16(&self.table[base..], path, &mut output[..self.n_outputs]);
+        ((x0 + y0 + z0) as usize, path)
     }
 }
 

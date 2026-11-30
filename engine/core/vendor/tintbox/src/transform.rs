@@ -47,6 +47,8 @@ use crate::format::{
 };
 use crate::link::{link_bpc_mutation, link_icc_intents_in};
 use crate::math::whitepoint::D50;
+use crate::interp::Interp16;
+use crate::opt::resampling::BakedEval;
 use crate::opt::{OptimizationStrategy, OptimizedEval};
 use crate::pipeline::{Pipeline, MAX_STAGE_CHANNELS};
 use crate::profile::{ColorSpace, Profile, ProfileClass, RenderingIntent};
@@ -156,6 +158,10 @@ pub struct Transform {
     // the formats are known. `Pipeline` (the accurate in-place eval) until a
     // format-aware constructor with a firing optimizer rebuilds it.
     opt_eval: OptimizedEval,
+    // A plain 8-bit transform of ONE input channel: the packed output of each
+    // of the 256 input bytes, evaluated once by `opt_eval` at construction
+    // (see `byte_table`).
+    byte_table: Option<Box<[u8]>>,
 }
 
 /// lcms2 `NormalizeXYZ` (`cmsxform.c:1090-1101`): some profiles store the media
@@ -368,6 +374,7 @@ impl Transform {
             formatters: None,
             strategy: OptimizationStrategy::Accurate,
             opt_eval: OptimizedEval::Pipeline,
+            byte_table: None,
         })
     }
 
@@ -748,7 +755,8 @@ impl Transform {
         // `tile`) and reused across every tile. This removes the per-tile
         // `vec![0; CHUNK*MAX_STAGE_CHANNELS]` zeroing that otherwise dominates the
         // profile as `__bzero`.
-        let mut eval_scratch = crate::opt::batched::BatchedScratch::with_capacity(tile);
+        let mut eval_scratch =
+            crate::opt::batched::BatchedScratch::with_capacity_width(tile, batched.max_width());
         // Consecutive-duplicate collapse (lcms2's 1-pixel cache — §8.8, noted
         // there as value-neutral — generalised to runs): within a tile, a run of
         // IDENTICAL packed input pixels is unpacked and evaluated once and its
@@ -762,6 +770,39 @@ impl Transform {
         // ONE empty context for the whole call — threaded into the per-tile batched
         // eval so it never constructs/drops a `Context`'s plugin registries per tile.
         let eval_ctx = Context::new();
+
+        if fmts.is_float && fmts.alpha_copy.is_none() {
+            if let (Some((n_in, max_in)), Some((n_out, max_out))) = (
+                plain_float_channels(fmts.in_fmt),
+                plain_float_channels(fmts.out_fmt),
+            ) {
+                if n_in == in_ch && n_out == out_ch {
+                    let plain = PlainFloat {
+                        batched,
+                        scratch: &mut eval_scratch,
+                        uniq_of: &mut uniq_of,
+                        ctx: &eval_ctx,
+                        max_in,
+                        max_out: f64::from(max_out),
+                        tile,
+                    };
+                    let (i, o, n) = (input, output, n_pixels);
+                    match (n_in, n_out) {
+                        (1, 1) => plain.run::<1, 1>(i, o, n),
+                        (1, 3) => plain.run::<1, 3>(i, o, n),
+                        (1, 4) => plain.run::<1, 4>(i, o, n),
+                        (3, 1) => plain.run::<3, 1>(i, o, n),
+                        (3, 3) => plain.run::<3, 3>(i, o, n),
+                        (3, 4) => plain.run::<3, 4>(i, o, n),
+                        (4, 1) => plain.run::<4, 1>(i, o, n),
+                        (4, 3) => plain.run::<4, 3>(i, o, n),
+                        (4, 4) => plain.run::<4, 4>(i, o, n),
+                        _ => unreachable!("plain_float_channels admits 1, 3 or 4 channels"),
+                    }
+                    return;
+                }
+            }
+        }
 
         if fmts.is_float {
             let from_input = fmts.from_input_float.as_ref().unwrap();
@@ -967,6 +1008,16 @@ impl Transform {
                 plain_8bit_channels(fmts.in_fmt),
                 plain_8bit_channels(fmts.out_fmt),
             ) {
+                if let Some(table) = &self.byte_table {
+                    for (src, dst) in input[..n_pixels]
+                        .iter()
+                        .zip(output.chunks_exact_mut(n_out))
+                    {
+                        let at = usize::from(*src) * n_out;
+                        dst.copy_from_slice(&table[at..at + n_out]);
+                    }
+                    return;
+                }
                 self.do_transform_plain_8(&ctx, input, output, n_pixels, n_in, n_out);
                 return;
             }
@@ -1137,6 +1188,13 @@ impl Transform {
     }
 
     /// [`Self::do_transform_plain_8`] for `NI` input and `NO` output channels.
+    ///
+    /// The baked evals lcms2 installs for these formats (`PrelinEval8`, and the
+    /// bare CLUT interpolator of `OptimizeByResampling`: `TetrahedralInterp16`
+    /// for 3 inputs, `Eval4Inputs` for 4) run as kernels for the known channel
+    /// counts, resolved once for the whole call instead of per pixel; any other
+    /// eval runs through [`Self::eval_16_optimized`]. The arithmetic is the
+    /// same either way.
     fn plain_8<const NI: usize, const NO: usize>(
         &self,
         ctx: &Context,
@@ -1144,31 +1202,167 @@ impl Transform {
         output: &mut [u8],
         n_pixels: usize,
     ) {
+        if let OptimizedEval::Baked(baked) = &self.opt_eval {
+            match baked.as_ref() {
+                BakedEval::Prelin8(p) if NI == 3 && p.n_outputs() == NO => {
+                    return plain_8_with::<NI, NO>(input, output, n_pixels, |w| p.eval_n::<NO>(w));
+                }
+                BakedEval::Prelin16(p) => match p.bare_clut() {
+                    Some((clut, Interp16::Tetrahedral, n)) if NI == 3 && n == NO => {
+                        return plain_8_with::<NI, NO>(input, output, n_pixels, |w| {
+                            clut.tetrahedral::<NO>(w)
+                        });
+                    }
+                    Some((clut, Interp16::Eval4, n)) if NI == 4 && n == NO => {
+                        return plain_8_with::<NI, NO>(input, output, n_pixels, |w| {
+                            clut.eval_4::<NO>(w)
+                        });
+                    }
+                    _ => {}
+                },
+                _ => {}
+            }
+        }
         let in_ch = self.lut.input_channels;
         let out_ch = self.lut.output_channels;
-        let mut win = [0u16; MAX_CHANNELS];
-        let (src, _) = input.as_chunks::<NI>();
-        let (dst, _) = output.as_chunks_mut::<NO>();
-        // The previous pixel and its output.
-        let mut cached: Option<([u8; NI], [u8; NO])> = None;
-        for (src, dst) in src.iter().zip(dst).take(n_pixels) {
-            if let Some((prev, out)) = &cached {
-                if prev == src {
-                    *dst = *out;
+        plain_8_with::<NI, NO>(input, output, n_pixels, |win| {
+            let mut wout = [0u16; MAX_CHANNELS];
+            self.eval_16_optimized(ctx, win, &mut wout, in_ch, out_ch);
+            core::array::from_fn(|c| wout[c])
+        });
+    }
+
+    /// The packed output of each of the 256 input bytes of a plain 8-bit
+    /// transform of one input channel, when `in_fmt` and `out_fmt` are plain
+    /// 8-bit formats ([`plain_8bit_channels`]): `do_transform` then reads a
+    /// pixel's output from it. Each entry is the evaluation `plain_8` runs for
+    /// that byte, in the same empty context, so the output is the same.
+    fn byte_table(&self, in_fmt: u32, out_fmt: u32) -> Option<Box<[u8]>> {
+        if plain_8bit_channels(in_fmt)? != 1 {
+            return None;
+        }
+        let n_out = plain_8bit_channels(out_fmt)?;
+        let input: Vec<u8> = (0..=255).collect();
+        let mut table = vec![0u8; 256 * n_out];
+        self.do_transform_plain_8(&Context::new(), &input, &mut table, 256, 1, n_out);
+        Some(table.into_boxed_slice())
+    }
+}
+
+/// The 8-bit loop of [`Transform::plain_8`] around the per-pixel 16-bit
+/// `eval`: the inlined unpack and pack, and lcms2's one-pixel cache.
+#[inline(always)]
+fn plain_8_with<const NI: usize, const NO: usize>(
+    input: &[u8],
+    output: &mut [u8],
+    n_pixels: usize,
+    eval: impl Fn(&[u16; MAX_CHANNELS]) -> [u16; NO],
+) {
+    let mut win = [0u16; MAX_CHANNELS];
+    let (src, _) = input.as_chunks::<NI>();
+    let (dst, _) = output.as_chunks_mut::<NO>();
+    // The previous pixel and its output.
+    let mut cached: Option<([u8; NI], [u8; NO])> = None;
+    for (src, dst) in src.iter().zip(dst).take(n_pixels) {
+        if let Some((prev, out)) = &cached {
+            if prev == src {
+                *dst = *out;
+                continue;
+            }
+        }
+        if NI == 1 {
+            win[..3].fill(from_8_to_16(src[0]));
+        } else {
+            for c in 0..NI {
+                win[c] = from_8_to_16(src[c]);
+            }
+        }
+        let wout = eval(&win);
+        *dst = core::array::from_fn(|c| from_16_to_8(wout[c]));
+        cached = Some((*src, *dst));
+    }
+}
+
+/// The colour channels of `fmt` and the scale of its samples when it is a plain
+/// float chunky format of one, three or four channels: `CHANNELS_SH(n) |
+/// BYTES_SH(4) | FLOAT_SH(1)` in a colour space other than Lab and XYZ (whose
+/// float formatters encode the PCS), without the bits [`plain_8bit_channels`]
+/// also excludes (`TYPE_GRAY_FLT`, `TYPE_RGB_FLT`, `TYPE_CMYK_FLT`, …). The
+/// scale is the generic float formatters' `maximum`: 100 for an ink space,
+/// else 1.
+fn plain_float_channels(fmt: u32) -> Option<(usize, f32)> {
+    const COLORSPACE_BITS: u32 = 31 << 16;
+    const FLOAT: u32 = 1 << 22;
+    let f = format::PixelFormat(fmt);
+    let n = f.channels();
+    let pcs = matches!(f.colorspace(), format::decode::PT_LAB | format::decode::PT_XYZ);
+    let maximum = if format::float::is_ink_space(f) { 100.0 } else { 1.0 };
+    (!pcs && matches!(n, 1 | 3 | 4) && fmt & !COLORSPACE_BITS == FLOAT | (n << 3) | 4)
+        .then_some((n as usize, maximum))
+}
+
+/// The batched float loop of [`Transform::do_transform_batched`] for plain
+/// float formats ([`plain_float_channels`]) with the formatters inlined: the
+/// unpack is `UnrollFloatsToFloat` (`v / maximum` in f32) and the pack
+/// `PackFloatsFromFloat` (`(v as f64 * maximum) as f32`), little-endian as
+/// theirs, and a pixel whose samples are the same bits as the one before it
+/// takes that pixel's output, as the general loop's run collapse does.
+struct PlainFloat<'a> {
+    batched: &'a crate::opt::batched::BatchedPipeline,
+    scratch: &'a mut crate::opt::batched::BatchedScratch,
+    uniq_of: &'a mut [u32],
+    ctx: &'a Context<'a>,
+    max_in: f32,
+    max_out: f64,
+    tile: usize,
+}
+
+impl PlainFloat<'_> {
+    fn run<const NI: usize, const NO: usize>(
+        self,
+        input: &[u8],
+        output: &mut [u8],
+        n_pixels: usize,
+    ) {
+        let tile = self.tile;
+        let mut chan_in = vec![0f32; tile * NI];
+        let mut chan_out = vec![0f32; tile * NO];
+        let src = &input.as_chunks::<4>().0[..n_pixels * NI];
+        let (dst, _) = output.as_chunks_mut::<4>();
+        let dst = &mut dst[..n_pixels * NO];
+        let mut base = 0usize;
+        while base < n_pixels {
+            let m = (n_pixels - base).min(tile);
+            let pixels = src[base * NI..(base + m) * NI].as_chunks::<NI>().0;
+            let mut m_u = 0usize;
+            let mut prev: Option<&[[u8; 4]; NI]> = None;
+            for (p, px) in pixels.iter().enumerate() {
+                if prev == Some(px) {
+                    self.uniq_of[p] = (m_u - 1) as u32;
                     continue;
                 }
+                prev = Some(px);
+                for (c, b) in px.iter().enumerate() {
+                    chan_in[m_u * NI + c] = f32::from_le_bytes(*b) / self.max_in;
+                }
+                self.uniq_of[p] = m_u as u32;
+                m_u += 1;
             }
-            if NI == 1 {
-                win[..3].fill(from_8_to_16(src[0]));
-            } else {
-                for c in 0..NI {
-                    win[c] = from_8_to_16(src[c]);
+            self.batched.eval_float_buffer_with(
+                &chan_in[..m_u * NI],
+                &mut chan_out[..m_u * NO],
+                m_u,
+                self.scratch,
+                self.ctx,
+            );
+            let out = dst[base * NO..(base + m) * NO].as_chunks_mut::<NO>().0;
+            for (p, px) in out.iter_mut().enumerate() {
+                let u = self.uniq_of[p] as usize;
+                for (c, b) in px.iter_mut().enumerate() {
+                    *b = ((chan_out[u * NO + c] as f64 * self.max_out) as f32).to_le_bytes();
                 }
             }
-            let mut wout = [0u16; MAX_CHANNELS];
-            self.eval_16_optimized(ctx, &win, &mut wout, in_ch, out_ch);
-            *dst = core::array::from_fn(|c| from_16_to_8(wout[c]));
-            cached = Some((*src, *dst));
+            base += m;
         }
     }
 }
@@ -1364,6 +1558,7 @@ impl Transform {
             out_fmt,
             intent,
         );
+        xform.byte_table = xform.byte_table(in_fmt, out_fmt);
         Ok(xform)
     }
 

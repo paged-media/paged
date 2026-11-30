@@ -132,6 +132,89 @@ pub struct CurveSegment {
     pub sampled: Vec<f32>,
 }
 
+/// A curve read out once for evaluating many float samples: what
+/// [`ToneCurve::eval_float_in`] computes in an empty context, without its
+/// per-sample walk. A tabulated curve keeps its 16-bit table; a curve of one
+/// builtin parametric segment keeps the segment, with the reversed type 4's
+/// breakpoint (a `pow` of the parameters alone) computed once; any other
+/// curve is evaluated as it is.
+#[derive(Clone, Debug)]
+pub(crate) enum FloatCurve {
+    Table(Vec<u16>),
+    Parametric {
+        x0: f64,
+        x1: f64,
+        seg_type: i32,
+        params: [f64; 10],
+        /// [`parametric::reversed_4_disc`] when `seg_type` is -4.
+        disc: f64,
+    },
+    Other(ToneCurve),
+}
+
+impl FloatCurve {
+    pub(crate) fn new(curve: &ToneCurve) -> FloatCurve {
+        match curve.segments.as_slice() {
+            [] => FloatCurve::Table(curve.table16.clone()),
+            [seg] if seg.seg_type != 0 && parametric_param_count(seg.seg_type).is_some() => {
+                FloatCurve::Parametric {
+                    x0: seg.x0 as f64,
+                    x1: seg.x1 as f64,
+                    seg_type: seg.seg_type,
+                    params: seg.params,
+                    disc: if seg.seg_type == -4 {
+                        parametric::reversed_4_disc(&seg.params)
+                    } else {
+                        0.0
+                    },
+                }
+            }
+            _ => FloatCurve::Other(curve.clone()),
+        }
+    }
+
+    /// [`ToneCurve::eval_float_in`] of `v` (`ctx` is empty, or carries no
+    /// parametric plugin a builtin type would consult: builtins win).
+    #[inline]
+    pub(crate) fn eval(&self, ctx: &Context, v: f32) -> f32 {
+        match self {
+            FloatCurve::Table(table) => {
+                let in_ = Lcms2Floor::quick_saturate_word(v as f64 * 65535.0);
+                let out = if table.is_empty() {
+                    in_
+                } else {
+                    lin_lerp_16(in_, table, (table.len() - 1) as u32)
+                };
+                (out as f64 / 65535.0) as f32
+            }
+            FloatCurve::Parametric {
+                x0,
+                x1,
+                seg_type,
+                params,
+                disc,
+            } => {
+                let r = v as f64;
+                if r > *x0 && r <= *x1 {
+                    let out = if *seg_type == -4 {
+                        parametric::eval_reversed_4(params, *disc, r)
+                    } else {
+                        eval_parametric(*seg_type, params, r)
+                    };
+                    if out.is_infinite() {
+                        PLUS_INF
+                    } else {
+                        out as f32
+                    }
+                } else {
+                    MINUS_INF
+                }
+            }
+            FloatCurve::Other(curve) => curve.eval_float_in(ctx, v),
+        }
+    }
+}
+
 /// A tone curve (lcms2 `cmsToneCurve`).
 ///
 /// `segments` is the floating-point description (empty for a pure tabulated

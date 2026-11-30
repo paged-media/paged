@@ -52,6 +52,34 @@ fn inverse_sigmoid_factory(k: f64, t: f64) -> f64 {
 // b == 0). Collapsing them would obscure which lcms2 guard is being mirrored and
 // invite drift if a future lcms2 version makes the arms differ; we keep the
 // branch structure verbatim and silence the lint.
+/// The breakpoint of the reversed type 4 (`(ad+b)^g`), which depends on the
+/// parameters only: [`eval_reversed_4`] takes it computed once.
+pub(crate) fn reversed_4_disc(params: &[f64; 10]) -> f64 {
+    let e = params[1] * params[4] + params[2];
+    if e < 0.0 {
+        0.0
+    } else {
+        e.powf(params[0])
+    }
+}
+
+/// Type 4 reversed (sRGB's inverse) with its breakpoint `disc` from
+/// [`reversed_4_disc`].
+#[inline]
+pub(crate) fn eval_reversed_4(params: &[f64; 10], disc: f64, r: f64) -> f64 {
+    if r >= disc {
+        if params[0].abs() < MATRIX_DET_TOLERANCE || params[1].abs() < MATRIX_DET_TOLERANCE {
+            0.0
+        } else {
+            (r.powf(1.0 / params[0]) - params[2]) / params[1]
+        }
+    } else if params[3].abs() < MATRIX_DET_TOLERANCE {
+        0.0
+    } else {
+        r / params[3]
+    }
+}
+
 #[allow(clippy::if_same_then_else)]
 pub fn eval_parametric(curve_type: i32, params: &[f64; 10], r: f64) -> f64 {
     let val: f64;
@@ -185,22 +213,7 @@ pub fn eval_parametric(curve_type: i32, params: &[f64; 10], r: f64) -> f64 {
         // Type 4 reversed
         // X=((Y^1/g-b)/a)    | Y >= (ad+b)^g
         // X=Y/c              | Y< (ad+b)^g
-        -4 => {
-            let e = params[1] * params[4] + params[2];
-            let disc = if e < 0.0 { 0.0 } else { e.powf(params[0]) };
-            if r >= disc {
-                if params[0].abs() < MATRIX_DET_TOLERANCE || params[1].abs() < MATRIX_DET_TOLERANCE
-                {
-                    val = 0.0;
-                } else {
-                    val = (r.powf(1.0 / params[0]) - params[2]) / params[1];
-                }
-            } else if params[3].abs() < MATRIX_DET_TOLERANCE {
-                val = 0.0;
-            } else {
-                val = r / params[3];
-            }
-        }
+        -4 => val = eval_reversed_4(params, reversed_4_disc(params), r),
 
         // Y = (aX + b)^Gamma + e | X >= d
         // Y = cX + f             | X < d

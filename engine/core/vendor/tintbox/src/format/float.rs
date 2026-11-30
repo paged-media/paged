@@ -37,7 +37,7 @@ pub const MAX_ENCODEABLE_XYZ: f64 = 1.0 + 32767.0 / 32768.0;
 /// lcms2 `IsInkSpace` (cmspack.c:1058): true for CMY/CMYK and the MCHn ink
 /// spaces (`PT_MCH5..PT_MCH15`). The `PT_*` numeric values: CMY=5, CMYK=6,
 /// MCH5..MCH15 = 16..26 (lcms2.h). Anything else returns false.
-fn is_ink_space(f: PixelFormat) -> bool {
+pub(crate) fn is_ink_space(f: PixelFormat) -> bool {
     let cs = f.colorspace();
     // PT_CMY = 5, PT_CMYK = 6.
     // PT_MCH5..PT_MCH15 = 16..=26 in lcms2.h.

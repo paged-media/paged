@@ -1,6 +1,170 @@
+--- a/src/curve/mod.rs
++++ b/src/curve/mod.rs
+@@ -132,6 +132,89 @@
+     pub sampled: Vec<f32>,
+ }
+ 
++/// A curve read out once for evaluating many float samples: what
++/// [`ToneCurve::eval_float_in`] computes in an empty context, without its
++/// per-sample walk. A tabulated curve keeps its 16-bit table; a curve of one
++/// builtin parametric segment keeps the segment, with the reversed type 4's
++/// breakpoint (a `pow` of the parameters alone) computed once; any other
++/// curve is evaluated as it is.
++#[derive(Clone, Debug)]
++pub(crate) enum FloatCurve {
++    Table(Vec<u16>),
++    Parametric {
++        x0: f64,
++        x1: f64,
++        seg_type: i32,
++        params: [f64; 10],
++        /// [`parametric::reversed_4_disc`] when `seg_type` is -4.
++        disc: f64,
++    },
++    Other(ToneCurve),
++}
++
++impl FloatCurve {
++    pub(crate) fn new(curve: &ToneCurve) -> FloatCurve {
++        match curve.segments.as_slice() {
++            [] => FloatCurve::Table(curve.table16.clone()),
++            [seg] if seg.seg_type != 0 && parametric_param_count(seg.seg_type).is_some() => {
++                FloatCurve::Parametric {
++                    x0: seg.x0 as f64,
++                    x1: seg.x1 as f64,
++                    seg_type: seg.seg_type,
++                    params: seg.params,
++                    disc: if seg.seg_type == -4 {
++                        parametric::reversed_4_disc(&seg.params)
++                    } else {
++                        0.0
++                    },
++                }
++            }
++            _ => FloatCurve::Other(curve.clone()),
++        }
++    }
++
++    /// [`ToneCurve::eval_float_in`] of `v` (`ctx` is empty, or carries no
++    /// parametric plugin a builtin type would consult: builtins win).
++    #[inline]
++    pub(crate) fn eval(&self, ctx: &Context, v: f32) -> f32 {
++        match self {
++            FloatCurve::Table(table) => {
++                let in_ = Lcms2Floor::quick_saturate_word(v as f64 * 65535.0);
++                let out = if table.is_empty() {
++                    in_
++                } else {
++                    lin_lerp_16(in_, table, (table.len() - 1) as u32)
++                };
++                (out as f64 / 65535.0) as f32
++            }
++            FloatCurve::Parametric {
++                x0,
++                x1,
++                seg_type,
++                params,
++                disc,
++            } => {
++                let r = v as f64;
++                if r > *x0 && r <= *x1 {
++                    let out = if *seg_type == -4 {
++                        parametric::eval_reversed_4(params, *disc, r)
++                    } else {
++                        eval_parametric(*seg_type, params, r)
++                    };
++                    if out.is_infinite() {
++                        PLUS_INF
++                    } else {
++                        out as f32
++                    }
++                } else {
++                    MINUS_INF
++                }
++            }
++            FloatCurve::Other(curve) => curve.eval_float_in(ctx, v),
++        }
++    }
++}
++
+ /// A tone curve (lcms2 `cmsToneCurve`).
+ ///
+ /// `segments` is the floating-point description (empty for a pure tabulated
+--- a/src/curve/parametric.rs
++++ b/src/curve/parametric.rs
+@@ -52,6 +52,34 @@
+ // b == 0). Collapsing them would obscure which lcms2 guard is being mirrored and
+ // invite drift if a future lcms2 version makes the arms differ; we keep the
+ // branch structure verbatim and silence the lint.
++/// The breakpoint of the reversed type 4 (`(ad+b)^g`), which depends on the
++/// parameters only: [`eval_reversed_4`] takes it computed once.
++pub(crate) fn reversed_4_disc(params: &[f64; 10]) -> f64 {
++    let e = params[1] * params[4] + params[2];
++    if e < 0.0 {
++        0.0
++    } else {
++        e.powf(params[0])
++    }
++}
++
++/// Type 4 reversed (sRGB's inverse) with its breakpoint `disc` from
++/// [`reversed_4_disc`].
++#[inline]
++pub(crate) fn eval_reversed_4(params: &[f64; 10], disc: f64, r: f64) -> f64 {
++    if r >= disc {
++        if params[0].abs() < MATRIX_DET_TOLERANCE || params[1].abs() < MATRIX_DET_TOLERANCE {
++            0.0
++        } else {
++            (r.powf(1.0 / params[0]) - params[2]) / params[1]
++        }
++    } else if params[3].abs() < MATRIX_DET_TOLERANCE {
++        0.0
++    } else {
++        r / params[3]
++    }
++}
++
+ #[allow(clippy::if_same_then_else)]
+ pub fn eval_parametric(curve_type: i32, params: &[f64; 10], r: f64) -> f64 {
+     let val: f64;
+@@ -185,22 +213,7 @@
+         // Type 4 reversed
+         // X=((Y^1/g-b)/a)    | Y >= (ad+b)^g
+         // X=Y/c              | Y< (ad+b)^g
+-        -4 => {
+-            let e = params[1] * params[4] + params[2];
+-            let disc = if e < 0.0 { 0.0 } else { e.powf(params[0]) };
+-            if r >= disc {
+-                if params[0].abs() < MATRIX_DET_TOLERANCE || params[1].abs() < MATRIX_DET_TOLERANCE
+-                {
+-                    val = 0.0;
+-                } else {
+-                    val = (r.powf(1.0 / params[0]) - params[2]) / params[1];
+-                }
+-            } else if params[3].abs() < MATRIX_DET_TOLERANCE {
+-                val = 0.0;
+-            } else {
+-                val = r / params[3];
+-            }
+-        }
++        -4 => val = eval_reversed_4(params, reversed_4_disc(params), r),
+ 
+         // Y = (aX + b)^Gamma + e | X >= d
+         // Y = cX + f             | X < d
+--- a/src/format/float.rs
++++ b/src/format/float.rs
+@@ -37,7 +37,7 @@
+ /// lcms2 `IsInkSpace` (cmspack.c:1058): true for CMY/CMYK and the MCHn ink
+ /// spaces (`PT_MCH5..PT_MCH15`). The `PT_*` numeric values: CMY=5, CMYK=6,
+ /// MCH5..MCH15 = 16..26 (lcms2.h). Anything else returns false.
+-fn is_ink_space(f: PixelFormat) -> bool {
++pub(crate) fn is_ink_space(f: PixelFormat) -> bool {
+     let cs = f.colorspace();
+     // PT_CMY = 5, PT_CMYK = 6.
+     // PT_MCH5..PT_MCH15 = 16..=26 in lcms2.h.
 --- a/src/interp.rs
 +++ b/src/interp.rs
-@@ -344,14 +344,46 @@
+@@ -344,14 +344,127 @@
  /// # Panics
  /// Panics (via slice indexing) if `table`, `input`, or `output` are sized
  /// inconsistently with `p`.
@@ -21,6 +185,87 @@
 -    let fx: i32 = to_fixed_domain(input[0] as i32 * p.domain[0] as i32);
 -    let fy: i32 = to_fixed_domain(input[1] as i32 * p.domain[1] as i32);
 -    let fz: i32 = to_fixed_domain(input[2] as i32 * p.domain[2] as i32);
++/// A 16-bit CLUT of 3 or 4 inputs with its geometry read out of the
++/// [`InterpParams`] once, so a loop over many pixels evaluates
++/// [`tetrahedral_16`] (3 inputs) or [`eval_4_inputs`] (4 inputs) for a known
++/// output count `N` without the per-pixel dispatch, the `Vec` reads of the
++/// domain and strides, or the runtime channel count. `N` must be the CLUT's
++/// `n_outputs`; the arithmetic is the kernels' own.
++#[derive(Clone, Copy)]
++pub(crate) struct Clut16<'a> {
++    table: &'a [u16],
++    domain: [u32; 4],
++    opta: [u32; 4],
++}
+ 
++impl<'a> Clut16<'a> {
++    pub(crate) fn new(table: &'a [u16], p: &InterpParams) -> Clut16<'a> {
++        let at = |v: &[u32], i: usize| v.get(i).copied().unwrap_or(0);
++        Clut16 {
++            table,
++            domain: core::array::from_fn(|i| at(&p.domain, i)),
++            opta: core::array::from_fn(|i| at(&p.opta, i)),
++        }
++    }
++
++    /// [`tetrahedral_16`] of `input[..3]`.
++    #[inline(always)]
++    pub(crate) fn tetrahedral<const N: usize>(&self, input: &[u16]) -> [u16; N] {
++        let [d0, d1, d2, _] = self.domain;
++        let [o0, o1, o2, _] = self.opta;
++        let (lut, path) = tetrahedron_16(input, [d0, d1, d2], [o0, o1, o2]);
++        tetra_path_16_n::<N>(&self.table[lut..], path)
++    }
++
++    /// [`trilinear_16`] of `input[..3]`.
++    #[inline(always)]
++    pub(crate) fn trilinear<const N: usize>(&self, input: &[u16]) -> [u16; N] {
++        let axis = |i: usize, opta: u32| {
++            let f = to_fixed_domain(input[i] as i32 * self.domain[i] as i32);
++            let c0 = opta as i32 * fixed_to_int(f);
++            let c1 = c0 + if input[i] == 0xFFFF { 0 } else { opta as i32 };
++            (fixed_rest_to_int(f), c0, c1)
++        };
++        let (rx, xx0, xx1) = axis(0, self.opta[2]);
++        let (ry, yy0, yy1) = axis(1, self.opta[1]);
++        let (rz, zz0, zz1) = axis(2, self.opta[0]);
++        let node = |i: i32, j: i32, k: i32| -> &[u16; N] {
++            let at = (i + j + k) as usize;
++            self.table[at..at + N].try_into().unwrap()
++        };
++        let (d000, d001) = (node(xx0, yy0, zz0), node(xx0, yy0, zz1));
++        let (d010, d011) = (node(xx0, yy1, zz0), node(xx0, yy1, zz1));
++        let (d100, d101) = (node(xx1, yy0, zz0), node(xx1, yy0, zz1));
++        let (d110, d111) = (node(xx1, yy1, zz0), node(xx1, yy1, zz1));
++        core::array::from_fn(|oc| {
++            let dx00 = lerp16(rx, d000[oc] as i32, d100[oc] as i32);
++            let dx01 = lerp16(rx, d001[oc] as i32, d101[oc] as i32);
++            let dx10 = lerp16(rx, d010[oc] as i32, d110[oc] as i32);
++            let dx11 = lerp16(rx, d011[oc] as i32, d111[oc] as i32);
++            let dxy0 = lerp16(ry, dx00, dx10);
++            let dxy1 = lerp16(ry, dx01, dx11);
++            lerp16(rz, dxy0, dxy1) as u16
++        })
++    }
++
++    /// [`eval_4_inputs`] of `input[..4]`.
++    #[inline(always)]
++    pub(crate) fn eval_4<const N: usize>(&self, input: &[u16]) -> [u16; N] {
++        let fk = to_fixed_domain(input[0] as i32 * self.domain[0] as i32);
++        let k0 = fixed_to_int(fk);
++        let rk = fixed_rest_to_int(fk);
++        let opta_nm = self.opta[3] as i32;
++        let k0_idx = opta_nm * k0;
++        let k1_idx = opta_nm * (k0 + if input[0] != 0xFFFF { 1 } else { 0 });
++        let [_, d1, d2, d3] = self.domain;
++        let [o0, o1, o2, _] = self.opta;
++        let (lut, path) = tetrahedron_16(&input[1..], [d1, d2, d3], [o0, o1, o2]);
++        let a = tetra_path_16_n::<N>(&self.table[k0_idx as usize + lut..], path);
++        let b = tetra_path_16_n::<N>(&self.table[k1_idx as usize + lut..], path);
++        core::array::from_fn(|i| linear_interp(rk, a[i] as i32, b[i] as i32))
++    }
++}
++
 +/// [`tetrahedral_16`] on an explicit `domain`/`opta`/`n_outputs`, so the n-D
 +/// kernels evaluate a sub-cube on the shifted domain without building a
 +/// shifted [`InterpParams`] (three heap copies) for every pixel.
@@ -37,7 +282,7 @@
 +    let n = n_outputs.min(output.len());
 +    tetra_path_16(&table[lut..], path, &mut output[..n]);
 +}
- 
++
 +/// The tetrahedron `TetrahedralInterp16` picks for `input`: the table offset
 +/// of the cell's base node and a [`TetraPath`]. The branch structure is
 +/// lcms2's (the nested `rx >= ry` / `ry >= rz` / `rz >= rx` tests); each
@@ -52,7 +297,7 @@
      let x0 = fixed_to_int(fx);
      let y0 = fixed_to_int(fy);
      let z0 = fixed_to_int(fz);
-@@ -360,141 +392,121 @@
+@@ -360,141 +473,121 @@
      let ry: i32 = fixed_rest_to_int(fy);
      let rz: i32 = fixed_rest_to_int(fz);
  
@@ -288,7 +533,7 @@
  /// `LinearInterp` (cmsintrp.c:184): fixed-point lerp used by the 16-bit n-D
  /// `EvalN` routines. `dif = (u32)(h - l) * a + 0x8000; dif = (dif >> 16) + l`.
  ///
-@@ -580,8 +592,10 @@
+@@ -580,8 +673,10 @@
      let kk0 = (p.opta[0] as i32 * k0) as usize;
      let kk1 = (p.opta[0] as i32 * k1) as usize;
  
@@ -301,7 +546,7 @@
      }
  }
  
-@@ -870,16 +884,37 @@
+@@ -870,16 +965,37 @@
  /// `input` is 3 f32 channels, `output` receives `p.n_outputs` f32 channels, and
  /// `table` is the flattened CLUT grid (`n_outputs` f32 per node).
  pub fn tetrahedral_float(input: &[f32], output: &mut [f32], table: &[f32], p: &InterpParams) {
@@ -343,7 +588,7 @@
  
      let x0 = px.floor() as i32;
      let rx = px - x0 as f32;
-@@ -888,28 +923,28 @@
+@@ -888,28 +1004,28 @@
      let z0 = pz.floor() as i32;
      let rz = pz - z0 as f32;
  
@@ -378,7 +623,7 @@
          };
  
      let mut out_chan = 0i32;
-@@ -986,22 +1021,37 @@
+@@ -986,22 +1102,37 @@
  /// Panics if `p.n_inputs < 4` (use [`tetrahedral_16`] for 3 inputs).
  pub fn eval_n_inputs(input: &[u16], output: &mut [u16], table: &[u16], p: &InterpParams) {
      assert!(p.n_inputs >= 4, "eval_n_inputs requires >= 4 inputs");
@@ -421,7 +666,7 @@
      let k0 = fixed_to_int(fk);
      let rk = fixed_rest_to_int(fk);
  
-@@ -1010,10 +1060,10 @@
+@@ -1010,10 +1141,10 @@
      let k0_idx = opta_nm * k0;
      let k1_idx = opta_nm * (k0 + if input[0] != 0xFFFF { 1 } else { 0 });
  
@@ -436,7 +681,7 @@
  
      let n_out = p.n_outputs;
      let mut tmp1 = [0u16; MAX_STAGE_CHANNELS];
-@@ -1023,14 +1073,16 @@
+@@ -1023,14 +1154,16 @@
          &input[1..],
          &mut tmp1[..n_out],
          &table[k0_idx as usize..],
@@ -455,7 +700,7 @@
          nm,
      );
  
-@@ -1044,10 +1096,9 @@
+@@ -1044,10 +1177,9 @@
  ///
  /// This is the `n == 4` case of [`eval_n_inputs_rec`] flattened: bracket
  /// `input[0]` on `opta[3]`/`domain[0]`, evaluate the two 3-input sub-cubes at
@@ -469,7 +714,7 @@
  ///
  /// # Panics
  /// Panics if `p.n_inputs != 4`.
-@@ -1066,39 +1117,33 @@
+@@ -1066,39 +1198,33 @@
  
      // Inner level reads input[1..] with Domain shifted left by one; opta/n_samples
      // are untouched (matching the C memmove of only `Domain`).
@@ -531,7 +776,7 @@
  /// Float n-D interpolation for 4..=15 inputs, bit-identical to lcms2's
  /// `Eval4InputsFloat`..`Eval15InputsFloat`. Same decomposition as
  /// [`eval_n_inputs`] but in floating point, bottoming out at
-@@ -1108,7 +1153,7 @@
+@@ -1108,7 +1234,7 @@
  /// Panics if `p.n_inputs < 4`.
  pub fn eval_n_inputs_float(input: &[f32], output: &mut [f32], table: &[f32], p: &InterpParams) {
      assert!(p.n_inputs >= 4, "eval_n_inputs_float requires >= 4 inputs");
@@ -540,7 +785,7 @@
  }
  
  fn eval_n_inputs_float_rec(
-@@ -1116,16 +1161,24 @@
+@@ -1116,16 +1242,24 @@
      output: &mut [f32],
      table: &[f32],
      p: &InterpParams,
@@ -567,7 +812,7 @@
      let k0 = quick_floor(pk);
      let rest = pk - k0 as f32;
  
-@@ -1133,7 +1186,7 @@
+@@ -1133,7 +1267,7 @@
      let k0_idx = opta_nm * k0;
      let k1_idx = k0_idx + if fclamp(input[0]) >= 1.0 { 0 } else { opta_nm };
  
@@ -576,7 +821,7 @@
  
      let n_out = p.n_outputs;
      let mut tmp1 = [0f32; MAX_STAGE_CHANNELS];
-@@ -1143,14 +1196,16 @@
+@@ -1143,14 +1277,16 @@
          &input[1..],
          &mut tmp1[..n_out],
          &table[k0_idx as usize..],
@@ -595,7 +840,7 @@
          nm,
      );
  
-@@ -1183,7 +1238,8 @@
+@@ -1183,7 +1319,8 @@
      let k0_idx = opta_nm * k0;
      let k1_idx = k0_idx + if fclamp(input[0]) >= 1.0 { 0 } else { opta_nm };
  
@@ -605,7 +850,7 @@
  
      let n_out = p.n_outputs;
  
-@@ -1192,12 +1248,21 @@
+@@ -1192,12 +1329,21 @@
      let mut tmp1 = SCRATCH_ZERO_F32;
      let tmp1 = &mut tmp1[..n_out];
  
@@ -630,7 +875,7 @@
      );
  
      for i in 0..n_out {
-@@ -1207,7 +1272,7 @@
+@@ -1207,7 +1353,7 @@
      }
  }
  
@@ -639,7 +884,7 @@
  const SCRATCH_ZERO_F32: [f32; MAX_STAGE_CHANNELS] = [0f32; MAX_STAGE_CHANNELS];
  
  /// `_cmsQuickFloor` (lcms2_internal.h, the fast-floor path; `CMS_DONT_USE_FAST_FLOOR`
-@@ -1224,20 +1289,4 @@
+@@ -1224,20 +1370,4 @@
      // halves[0] = low 32 bits of the f64 on little-endian; `>> 16` is arithmetic
      // (signed int shift in C).
      (temp.to_bits() as u32 as i32) >> 16
@@ -660,22 +905,689 @@
 -        opta: p.opta.clone(),
 -    }
  }
+--- a/src/opt/batched.rs
++++ b/src/opt/batched.rs
+@@ -50,12 +50,12 @@
+ 
+ use crate::compat::floor::{FloorStrategy, Lcms2Floor};
+ use crate::context::Context;
+-use crate::curve::ToneCurve;
++use crate::curve::{lin_lerp_16, FloatCurve, ToneCurve};
+ use crate::fixed::from_8_to_16;
+ use crate::format::decode::PixelFormat;
+ #[cfg(not(feature = "simd"))]
+ use crate::interp::tetrahedral_16;
+-use crate::interp::{interp_factory, InterpFn, InterpParams};
++use crate::interp::{interp_factory, Clut16, InterpFn, InterpParams};
+ use crate::pipeline::{Clut, ClutTable, Pipeline, Stage, MAX_STAGE_CHANNELS};
+ 
+ /// How many pixels are processed per tile. Sized so the two ping-pong scratch
+@@ -88,8 +88,315 @@
+     /// Any other stage: evaluated by the UNCHANGED [`Stage::eval`] per pixel. We
+     /// keep the original `Stage` so the arithmetic is literally the same code.
+     Generic(Stage),
++    /// A tone-curve set of the FLOAT eval, each curve read out once
++    /// ([`FloatCurve`]); see [`FloatCurves`].
++    Curves(FloatCurves),
++    /// A matrix of the FLOAT eval with its shape known; see [`FloatMatrix`].
++    Matrix(FloatMatrix),
++    /// A run of tabulated curve sets and 16-bit CLUTs of the FLOAT eval,
++    /// evaluated on 16-bit words; see [`FloatWordRun`].
++    WordRun(FloatWordRun),
+ }
+ 
++/// A member of a [`FloatWordRun`].
++#[derive(Clone)]
++enum WordStage {
++    /// A tone-curve set whose curves are all tabulated: per channel, the
++    /// 16-bit table (`ToneCurve::eval_16`; empty is the identity).
++    Curves(Vec<Vec<u16>>),
++    /// A CLUT with a 16-bit table and a builtin interpolator.
++    Clut(ResolvedClut),
++}
++
++/// A maximal run (two or more stages) of tabulated tone-curve sets and 16-bit
++/// CLUTs in the FLOAT eval, evaluated on 16-bit words.
++///
++/// Each member of the run starts by quantizing its f32 input to a word
++/// (`quick_saturate_word(v as f64 * 65535.0)`: a tabulated curve's
++/// `eval_float`, a 16-bit CLUT's `FromFloatTo16`) and ends by widening a word
++/// to f32 (a curve's `(w as f64 / 65535.0) as f32`, a CLUT's
++/// `w as f32 / 65535.0_f32`). Between two members the float path therefore
++/// widens a word and quantizes it back, which is the identity on every word
++/// for both widenings ([`word_roundtrips_are_identities`], checked when the
++/// run is built): the run quantizes once on entry, hands words from member
++/// to member, and widens once on exit the way its last member does. Every
++/// member's own arithmetic is unchanged.
++#[derive(Clone)]
++struct FloatWordRun {
++    stages: Vec<WordStage>,
++    in_width: usize,
++    out_width: usize,
++}
++
++impl WordStage {
++    fn out_width(&self) -> usize {
++        match self {
++            WordStage::Curves(c) => c.len(),
++            WordStage::Clut(c) => c.n_out,
++        }
++    }
++}
++
++impl FloatWordRun {
++    fn eval(&self, cur: &[f32], nxt: &mut [f32], m: usize, scratch: &mut U16RunScratch) {
++        let in_w = self.in_width;
++        for (d, s) in scratch.a[..m * in_w].iter_mut().zip(&cur[..m * in_w]) {
++            *d = Lcms2Floor::quick_saturate_word(*s as f64 * 65535.0);
++        }
++        let mut width = in_w;
++        let mut from_a = true;
++        for stage in &self.stages {
++            let out_w = stage.out_width();
++            let (src, dst) = if from_a {
++                (&scratch.a, &mut scratch.b)
++            } else {
++                (&scratch.b, &mut scratch.a)
++            };
++            match stage {
++                WordStage::Curves(tables) => {
++                    for p in 0..m {
++                        for (ch, table) in tables.iter().enumerate() {
++                            let w = src[p * width + ch];
++                            dst[p * width + ch] = if table.is_empty() {
++                                w
++                            } else {
++                                lin_lerp_16(w, table, (table.len() - 1) as u32)
++                            };
++                        }
++                    }
++                }
++                WordStage::Clut(c) => c.run_words(src, dst, m),
++            }
++            from_a = !from_a;
++            width = out_w;
++        }
++        let out = if from_a { &scratch.a } else { &scratch.b };
++        let out = &out[..m * self.out_width];
++        match self.stages.last() {
++            Some(WordStage::Curves(_)) => {
++                for (d, w) in nxt.iter_mut().zip(out) {
++                    *d = (*w as f64 / 65535.0) as f32;
++                }
++            }
++            _ => {
++                for (d, w) in nxt.iter_mut().zip(out) {
++                    *d = *w as f32 / 65535.0_f32;
++                }
++            }
++        }
++    }
++}
++
++/// Whether widening any word to f32 and quantizing it back gives the word,
++/// for both widenings of the float path: a tabulated curve's
++/// `(w as f64 / 65535.0) as f32` and a CLUT's `w as f32 / 65535.0_f32`.
++fn word_roundtrips_are_identities() -> bool {
++    (0u32..=0xFFFF).all(|w| {
++        let curve = (w as f64 / 65535.0) as f32;
++        let clut = w as f32 / 65535.0_f32;
++        Lcms2Floor::quick_saturate_word(curve as f64 * 65535.0) as u32 == w
++            && Lcms2Floor::quick_saturate_word(clut as f64 * 65535.0) as u32 == w
++    })
++}
++
++/// The float eval's stages with every maximal run of two or more word stages
++/// (all-tabulated curve sets, 16-bit builtin CLUTs) fused into a
++/// [`FloatWordRun`].
++fn fuse_word_runs(stages: Vec<BatchedStage>) -> Vec<BatchedStage> {
++    if !word_roundtrips_are_identities() {
++        return stages;
++    }
++    let word = |bs: &BatchedStage| -> Option<WordStage> {
++        match bs {
++            BatchedStage::Curves(c) if c.byte_grid.is_none() => c
++                .curves
++                .iter()
++                .map(|fc| match fc {
++                    FloatCurve::Table(t) => Some(t.clone()),
++                    _ => None,
++                })
++                .collect::<Option<Vec<_>>>()
++                .map(WordStage::Curves),
++            BatchedStage::Clut(rc)
++                if matches!(
++                    (&rc.table, &rc.interp),
++                    (ClutTable::U16(_), InterpFn::Lerp16(_))
++                ) =>
++            {
++                Some(WordStage::Clut(rc.clone()))
++            }
++            _ => None,
++        }
++    };
++    let mut out = Vec::with_capacity(stages.len());
++    let mut run: Vec<(BatchedStage, WordStage)> = Vec::new();
++    let flush = |run: &mut Vec<(BatchedStage, WordStage)>, out: &mut Vec<BatchedStage>| {
++        if run.len() >= 2 {
++            let in_width = match &run[0].1 {
++                WordStage::Curves(c) => c.len(),
++                WordStage::Clut(c) => c.n_in,
++            };
++            let stages: Vec<WordStage> = run.drain(..).map(|(_, w)| w).collect();
++            let out_width = stages.last().map_or(in_width, WordStage::out_width);
++            out.push(BatchedStage::WordRun(FloatWordRun {
++                stages,
++                in_width,
++                out_width,
++            }));
++        } else {
++            out.extend(run.drain(..).map(|(bs, _)| bs));
++        }
++    };
++    for bs in stages {
++        match word(&bs) {
++            Some(w) => run.push((bs, w)),
++            None => {
++                flush(&mut run, &mut out);
++                out.push(bs);
++            }
++        }
++    }
++    flush(&mut run, &mut out);
++    out
++}
++
++/// The bits of `k as f32 / 255.0` for each byte `k`: the samples
++/// [`FloatCurves`] looks up.
++const BYTE_GRID_BITS: [u32; 256] = {
++    let mut bits = [0u32; 256];
++    let mut k = 0;
++    while k < 256 {
++        bits[k] = (k as f32 / 255.0).to_bits();
++        k += 1;
++    }
++    bits
++};
++
++/// A [`Stage::ToneCurves`] of the float eval: per channel, [`FloatCurve::eval`],
++/// which is [`ToneCurve::eval_float_in`] in an empty context. For the
++/// pipeline's first stage, `byte_grid` also holds each curve at the 256 values
++/// `k as f32 / 255.0`: an input sample with exactly those bits (an 8-bit
++/// sample widened as `f32::from(k) / 255.0`) takes its value from there, the
++/// same value the curve computes for it.
++#[derive(Clone)]
++struct FloatCurves {
++    curves: Vec<FloatCurve>,
++    byte_grid: Option<Vec<[f32; 256]>>,
++}
++
++impl FloatCurves {
++    fn new(curves: &[ToneCurve], first: bool) -> FloatCurves {
++        let curves: Vec<FloatCurve> = curves.iter().map(FloatCurve::new).collect();
++        // Only a curve with a `pow` behind it is worth the table.
++        let costly = curves.iter().any(|c| !matches!(c, FloatCurve::Table(_)));
++        let byte_grid = (first && costly).then(|| {
++            let ctx = Context::new();
++            curves
++                .iter()
++                .map(|c| core::array::from_fn(|k| c.eval(&ctx, k as f32 / 255.0)))
++                .collect()
++        });
++        FloatCurves { curves, byte_grid }
++    }
++
++    #[inline(always)]
++    fn eval(&self, ch: usize, v: f32, ctx: &Context) -> f32 {
++        if let Some(grid) = &self.byte_grid {
++            let t = v * 255.0;
++            if (0.0..=255.0).contains(&t) {
++                let k = (t + 0.5) as usize;
++                if BYTE_GRID_BITS[k] == v.to_bits() {
++                    return grid[ch][k];
++                }
++            }
++        }
++        self.curves[ch].eval(ctx, v)
++    }
++
++    fn run(&self, cur: &[f32], nxt: &mut [f32], m: usize, ctx: &Context) {
++        match self.curves.len() {
++            1 => self.run_n::<1>(cur, nxt, m, ctx),
++            3 => self.run_n::<3>(cur, nxt, m, ctx),
++            4 => self.run_n::<4>(cur, nxt, m, ctx),
++            w => {
++                for p in 0..m {
++                    for ch in 0..w {
++                        nxt[p * w + ch] = self.eval(ch, cur[p * w + ch], ctx);
++                    }
++                }
++            }
++        }
++    }
++
++    fn run_n<const N: usize>(&self, cur: &[f32], nxt: &mut [f32], m: usize, ctx: &Context) {
++        let (src, _) = cur[..m * N].as_chunks::<N>();
++        let (dst, _) = nxt[..m * N].as_chunks_mut::<N>();
++        for (s, d) in src.iter().zip(dst) {
++            for ch in 0..N {
++                d[ch] = self.eval(ch, s[ch], ctx);
++            }
++        }
++    }
++}
++
++/// A [`Stage::Matrix`] of the float eval: the `Stage::eval` arithmetic (each
++/// output an f64 sum from `0.0` in column order, then the offset, narrowed to
++/// f32), with the 3x3, 1x3 and 3x1 shapes as fixed-size loops.
++#[derive(Clone)]
++struct FloatMatrix {
++    rows: usize,
++    cols: usize,
++    m: Vec<f64>,
++    offset: Option<Vec<f64>>,
++}
++
++impl FloatMatrix {
++    fn run(&self, cur: &[f32], nxt: &mut [f32], n: usize) {
++        match (self.rows, self.cols) {
++            (3, 3) => self.run_n::<3, 3>(cur, nxt, n),
++            (1, 3) => self.run_n::<1, 3>(cur, nxt, n),
++            (3, 1) => self.run_n::<3, 1>(cur, nxt, n),
++            (rows, cols) => {
++                let stage = Stage::Matrix {
++                    rows,
++                    cols,
++                    m: self.m.clone(),
++                    offset: self.offset.clone(),
++                };
++                for p in 0..n {
++                    stage.eval(
++                        &cur[p * cols..p * cols + cols],
++                        &mut nxt[p * rows..p * rows + rows],
++                    );
++                }
++            }
++        }
++    }
++
++    fn run_n<const R: usize, const C: usize>(&self, cur: &[f32], nxt: &mut [f32], n: usize) {
++        let m: [[f64; C]; R] =
++            core::array::from_fn(|i| core::array::from_fn(|j| self.m[i * C + j]));
++        let off: Option<[f64; R]> = self
++            .offset
++            .as_ref()
++            .map(|o| core::array::from_fn(|i| o[i]));
++        let (src, _) = cur[..n * C].as_chunks::<C>();
++        let (dst, _) = nxt[..n * R].as_chunks_mut::<R>();
++        for (s, d) in src.iter().zip(dst) {
++            for i in 0..R {
++                let mut tmp: f64 = 0.0;
++                for j in 0..C {
++                    tmp += s[j] as f64 * m[i][j];
++                }
++                if let Some(o) = &off {
++                    tmp += o[i];
++                }
++                d[i] = tmp as f32;
++            }
++        }
++    }
++}
++
+ /// A CLUT stage with its interpolator resolved at build time. Holds an owned copy
+ /// of the grid table + [`InterpParams`] and the resolved builtin interpolator. A
+ /// CLUT carrying a custom plugin interpolator is NOT resolved here (it stays a
+@@ -107,6 +414,82 @@
+ }
+ 
+ impl ResolvedClut {
++    /// The 16-bit core of [`Self::eval`]'s `ClutTable::U16` arm (between its
++    /// `FromFloatTo16` and `From16ToFloat`) over `m` pixels of words.
++    fn run_words(&self, src: &[u16], dst: &mut [u16], m: usize) {
++        let (n_in, n_out) = (self.n_in, self.n_out);
++        let (ClutTable::U16(table), InterpFn::Lerp16(lerp16)) = (&self.table, &self.interp) else {
++            unreachable!("a word run holds only 16-bit CLUTs with a builtin interpolator");
++        };
++        #[cfg(not(feature = "simd"))]
++        {
++            use crate::interp::Interp16;
++            let clut = Clut16::new(table, &self.params);
++            macro_rules! fixed {
++                ($ni:literal, $no:literal, $kernel:ident) => {{
++                    let (s, _) = src[..m * $ni].as_chunks::<$ni>();
++                    let (d, _) = dst[..m * $no].as_chunks_mut::<$no>();
++                    for (s, d) in s.iter().zip(d) {
++                        *d = clut.$kernel::<$no>(s);
++                    }
++                    return;
++                }};
++            }
++            match (lerp16, n_in, n_out) {
++                (Interp16::Trilinear, 3, 1) => fixed!(3, 1, trilinear),
++                (Interp16::Trilinear, 3, 3) => fixed!(3, 3, trilinear),
++                (Interp16::Trilinear, 3, 4) => fixed!(3, 4, trilinear),
++                (Interp16::Tetrahedral, 3, 1) => fixed!(3, 1, tetrahedral),
++                (Interp16::Tetrahedral, 3, 3) => fixed!(3, 3, tetrahedral),
++                (Interp16::Tetrahedral, 3, 4) => fixed!(3, 4, tetrahedral),
++                (Interp16::Eval4, 4, 1) => fixed!(4, 1, eval_4),
++                (Interp16::Eval4, 4, 3) => fixed!(4, 3, eval_4),
++                (Interp16::Eval4, 4, 4) => fixed!(4, 4, eval_4),
++                _ => {}
++            }
++        }
++        for p in 0..m {
++            let s = &src[p * n_in..p * n_in + n_in];
++            let d = &mut dst[p * n_out..p * n_out + n_out];
++            #[cfg(feature = "simd")]
++            if let crate::interp::Interp16::Tetrahedral = lerp16 {
++                crate::simd::tetrahedral_across_outputs(s, d, table, &self.params);
++                continue;
++            }
++            lerp16.eval(s, d, table, &self.params);
++        }
++    }
++
++    /// [`Self::eval`] over `m` pixels when the CLUT is a 16-bit table of 3
++    /// inputs (trilinear or tetrahedral) or 4 inputs, with 1, 3 or 4 outputs:
++    /// the interpolator for that shape runs as a fixed-size kernel. `false`
++    /// for any other CLUT, which the caller evaluates per pixel.
++    #[cfg(not(feature = "simd"))]
++    fn run_fixed(&self, cur: &[f32], nxt: &mut [f32], m: usize) -> bool {
++        use crate::interp::Interp16;
++        let ClutTable::U16(table) = &self.table else {
++            return false;
++        };
++        let InterpFn::Lerp16(kind) = &self.interp else {
++            return false;
++        };
++        let clut = Clut16::new(table, &self.params);
++        let (c, n) = (cur, nxt);
++        match (kind, self.n_in, self.n_out) {
++            (Interp16::Trilinear, 3, 1) => run_clut16::<3, 1>(c, n, m, |w| clut.trilinear(w)),
++            (Interp16::Trilinear, 3, 3) => run_clut16::<3, 3>(c, n, m, |w| clut.trilinear(w)),
++            (Interp16::Trilinear, 3, 4) => run_clut16::<3, 4>(c, n, m, |w| clut.trilinear(w)),
++            (Interp16::Tetrahedral, 3, 1) => run_clut16::<3, 1>(c, n, m, |w| clut.tetrahedral(w)),
++            (Interp16::Tetrahedral, 3, 3) => run_clut16::<3, 3>(c, n, m, |w| clut.tetrahedral(w)),
++            (Interp16::Tetrahedral, 3, 4) => run_clut16::<3, 4>(c, n, m, |w| clut.tetrahedral(w)),
++            (Interp16::Eval4, 4, 1) => run_clut16::<4, 1>(c, n, m, |w| clut.eval_4(w)),
++            (Interp16::Eval4, 4, 3) => run_clut16::<4, 3>(c, n, m, |w| clut.eval_4(w)),
++            (Interp16::Eval4, 4, 4) => run_clut16::<4, 4>(c, n, m, |w| clut.eval_4(w)),
++            _ => return false,
++        }
++        true
++    }
++
+     /// Evaluate one pixel exactly as [`Clut::eval`] does, using the cached
+     /// interpolator. `input`/`output` are the float-domain channels.
+     #[inline]
+@@ -153,6 +536,27 @@
+     }
+ }
+ 
++/// [`ResolvedClut::eval`]'s `ClutTable::U16` arm over `m` pixels of `NI`
++/// inputs and `NO` outputs: `FromFloatTo16`, the 16-bit `kernel`,
++/// `From16ToFloat`.
++#[cfg(not(feature = "simd"))]
++#[inline(always)]
++fn run_clut16<const NI: usize, const NO: usize>(
++    cur: &[f32],
++    nxt: &mut [f32],
++    m: usize,
++    kernel: impl Fn(&[u16]) -> [u16; NO],
++) {
++    let (src, _) = cur[..m * NI].as_chunks::<NI>();
++    let (dst, _) = nxt[..m * NO].as_chunks_mut::<NO>();
++    for (s, d) in src.iter().zip(dst) {
++        let in16: [u16; NI] =
++            core::array::from_fn(|i| Lcms2Floor::quick_saturate_word(s[i] as f64 * 65535.0));
++        let out16 = kernel(&in16);
++        *d = core::array::from_fn(|i| out16[i] as f32 / 65535.0_f32);
++    }
++}
++
+ /// A per-channel `u16 -> u16` curve table memoizing a [`Stage::ToneCurves`]
+ /// element under the 16-bit eval path. `table[ch][win]` is the EXACT u16 the
+ /// float path produces at the stage's *output* quantization point for input word
+@@ -289,10 +693,10 @@
+ }
+ 
+ impl U16RunScratch {
+-    fn with_capacity(cap_pixels: usize) -> Self {
++    fn with_capacity(cap_pixels: usize, width: usize) -> Self {
+         U16RunScratch {
+-            a: vec![0u16; cap_pixels * MAX_STAGE_CHANNELS],
+-            b: vec![0u16; cap_pixels * MAX_STAGE_CHANNELS],
++            a: vec![0u16; cap_pixels * width],
++            b: vec![0u16; cap_pixels * width],
+         }
+     }
+ }
+@@ -325,11 +729,21 @@
+     /// across all of a transform's tiles to avoid re-zeroing per tile.
+     #[must_use]
+     pub fn with_capacity(cap_pixels: usize) -> Self {
++        Self::with_capacity_width(cap_pixels, MAX_STAGE_CHANNELS)
++    }
++
++    /// [`Self::with_capacity`] for the pipelines no stage of which is wider
++    /// than `width` channels ([`BatchedPipeline::max_width`]): the buffers hold
++    /// `width` rather than [`MAX_STAGE_CHANNELS`] slots per pixel, so a call
++    /// does not allocate and zero megabytes it never touches.
++    #[must_use]
++    pub fn with_capacity_width(cap_pixels: usize, width: usize) -> Self {
+         let cap = cap_pixels.clamp(1, CHUNK);
++        let width = width.clamp(1, MAX_STAGE_CHANNELS);
+         BatchedScratch {
+-            buf_a: vec![0.0f32; cap * MAX_STAGE_CHANNELS],
+-            buf_b: vec![0.0f32; cap * MAX_STAGE_CHANNELS],
+-            u16: U16RunScratch::with_capacity(cap),
++            buf_a: vec![0.0f32; cap * width],
++            buf_b: vec![0.0f32; cap * width],
++            u16: U16RunScratch::with_capacity(cap, width),
+             cap_pixels: cap,
+         }
+     }
+@@ -445,6 +859,9 @@
+     /// Whether the 16-bit eval contains at least one fused [`BatchedStage::U16Run`]
+     /// (the big lossless lever is live for this transform).
+     has_u16_run: bool,
++    /// The widest point of the pipeline in channels: its input and every
++    /// stage's input and output.
++    max_width: usize,
+ }
+ 
+ impl BatchedPipeline {
+@@ -460,6 +877,13 @@
+         self.out_ch
+     }
+ 
++    /// The widest point of the pipeline in channels, the per-pixel width a
++    /// [`BatchedScratch`] needs for it ([`BatchedScratch::with_capacity_width`]).
++    #[must_use]
++    pub fn max_width(&self) -> usize {
++        self.max_width
++    }
++
+     /// Whether the 16-bit eval contains at least one fused u16-domain run (the big
+     /// lossless lever): those stages run wholly in u16 with no f32↔int conversion.
+     #[must_use]
+@@ -599,8 +1023,8 @@
+         let BatchedScratch {
+             buf_a,
+             buf_b,
++            u16: u16_scratch,
+             cap_pixels,
+-            ..
+         } = scratch;
+         // Inner tile width: never exceed the scratch capacity (see `eval_16_buffer`).
+         let tile = (*cap_pixels).min(CHUNK);
+@@ -614,24 +1038,22 @@
+             let mut nxt: &mut Vec<f32> = &mut *buf_b;
+             let mut width = in_ch;
+ 
+-            // Entry: straight f32 copy (eval_float's memmove of input_channels).
+-            for p in 0..m {
+-                let inp = &input[(base + p) * in_ch..(base + p) * in_ch + in_ch];
+-                cur[p * in_ch..p * in_ch + in_ch].copy_from_slice(inp);
+-            }
++            // Entry: straight f32 copy (eval_float's memmove of input_channels),
++            // the tile's pixels being contiguous on both sides.
++            cur[..m * in_ch].copy_from_slice(&input[base * in_ch..(base + m) * in_ch]);
+ 
+             for stage in &self.stages_float {
+                 let stage_out = stage.output_width(width);
+-                run_stage(stage, cur, nxt, m, width, stage_out, ctx);
++                match stage {
++                    BatchedStage::WordRun(run) => run.eval(cur, nxt, m, u16_scratch),
++                    _ => run_stage(stage, cur, nxt, m, width, stage_out, ctx),
++                }
+                 core::mem::swap(&mut cur, &mut nxt);
+                 width = stage_out;
+             }
+ 
+             // Exit: straight f32 copy.
+-            for p in 0..m {
+-                let src = &cur[p * out_ch..p * out_ch + out_ch];
+-                output[(base + p) * out_ch..(base + p) * out_ch + out_ch].copy_from_slice(src);
+-            }
++            output[base * out_ch..(base + m) * out_ch].copy_from_slice(&cur[..m * out_ch]);
+ 
+             base += m;
+         }
+@@ -646,6 +1068,9 @@
+             BatchedStage::Clut(c) => c.n_out,
+             BatchedStage::U16Run(r) => r.out_width,
+             BatchedStage::Generic(s) => s.output_channels(),
++            BatchedStage::Curves(c) => c.curves.len(),
++            BatchedStage::Matrix(m) => m.rows,
++            BatchedStage::WordRun(r) => r.out_width,
+         }
+     }
+ }
+@@ -665,7 +1090,13 @@
+     ctx: &Context,
+ ) {
+     match stage {
++        BatchedStage::Curves(c) => c.run(cur, nxt, m, ctx),
++        BatchedStage::Matrix(mat) => mat.run(cur, nxt, m),
+         BatchedStage::Clut(c) => {
++            #[cfg(not(feature = "simd"))]
++            if c.run_fixed(cur, nxt, m) {
++                return;
++            }
+             for p in 0..m {
+                 let src = &cur[p * in_width..p * in_width + in_width];
+                 let dst = &mut nxt[p * out_width..p * out_width + out_width];
+@@ -717,6 +1148,7 @@
+         // U16Run stages only appear in the 16-bit eval's stage list, which
+         // dispatches them via `U16Run::eval`; the float path never holds one.
+         BatchedStage::U16Run(_) => unreachable!("U16Run is only used by the 16-bit eval"),
++        BatchedStage::WordRun(_) => unreachable!("the float eval runs a WordRun itself"),
+     }
+ }
+ 
+@@ -771,7 +1203,7 @@
+ /// other stage is evaluated by the unchanged [`Stage::eval`] / cached
+ /// interpolator, so the result is byte-identical to the accurate path regardless
+ /// of `in_fmt`.
+-pub fn try_optimize(lut: &Pipeline, in_fmt: u32, _out_fmt: u32) -> Option<BatchedPipeline> {
++pub fn try_optimize(lut: &Pipeline, in_fmt: u32, out_fmt: u32) -> Option<BatchedPipeline> {
+     let stages = lut.stages();
+     if stages.is_empty() {
+         // An empty pipeline is a trivial copy; let the in-place eval handle it.
+@@ -820,18 +1252,59 @@
+     // unfused f32 stages (the float eval has no quantization points). If a leading
+     // run begins at the 8-bit input curve, the `input_curve_luts` fast path would
+     // double-cover it — so suppress those LUTs when a u16 run owns stage 0.
+-    let (stages_16, has_u16_run, leading_run_owns_first) = split_u16_runs(stages, &batched);
++    //
++    // A transform with a float end never runs the 16-bit eval (`do_transform`
++    // takes the float path), so it keeps the plain stage list there and skips
++    // building the runs' 65536-entry curve tables.
++    let float_ends = inf.is_float() || PixelFormat(out_fmt).is_float();
++    let (stages_16, has_u16_run, leading_run_owns_first) = if float_ends {
++        (batched.clone(), false, false)
++    } else {
++        split_u16_runs(stages, &batched)
++    };
+     if leading_run_owns_first {
+         input_curve_luts = None;
+     }
+ 
++    // The float eval's tone-curve sets and matrices, read out once.
++    let stages_float = batched
++        .into_iter()
++        .enumerate()
++        .map(|(idx, bs)| match bs {
++            BatchedStage::Generic(Stage::ToneCurves(curves)) => {
++                BatchedStage::Curves(FloatCurves::new(&curves, idx == 0))
++            }
++            BatchedStage::Generic(Stage::Matrix {
++                rows,
++                cols,
++                m,
++                offset,
++            }) if !cfg!(feature = "simd") => BatchedStage::Matrix(FloatMatrix {
++                rows,
++                cols,
++                m,
++                offset,
++            }),
++            other => other,
++        })
++        .collect();
++    let stages_float = fuse_word_runs(stages_float);
++
++    let max_width = stages
++        .iter()
++        .flat_map(|st| [st.input_channels(), st.output_channels()])
++        .chain([lut.input_channels, lut.output_channels])
++        .max()
++        .unwrap_or(1);
++
+     Some(BatchedPipeline {
+         stages_16,
+-        stages_float: batched,
++        stages_float,
+         in_ch: lut.input_channels,
+         out_ch: lut.output_channels,
+         input_curve_luts,
+         has_u16_run,
++        max_width,
+     })
+ }
+ 
 --- a/src/opt/resampling.rs
 +++ b/src/opt/resampling.rs
-@@ -27,7 +27,9 @@
+@@ -27,7 +27,10 @@
  use crate::curve::{build_tabulated_16, reverse_tone_curve_ex, ToneCurve};
  use crate::fixed::{from_8_to_16, to_fixed_domain};
  use crate::format::decode::{PixelFormat, PT_CMYK, PT_GRAY, PT_RGB};
 -use crate::interp::{interp_factory, Interp16, InterpFn, InterpParams, MAX_STAGE_CHANNELS};
 +use crate::interp::{
-+    interp_factory, tetra_path_16, Interp16, InterpFn, InterpParams, TetraPath, MAX_STAGE_CHANNELS,
++    interp_factory, tetra_path_16, tetra_path_16_n, Clut16, Interp16, InterpFn, InterpParams,
++    TetraPath, MAX_STAGE_CHANNELS,
 +};
  use crate::pipeline::{Pipeline, Stage};
  
  /// lcms2 `PRELINEARIZATION_POINTS` (cmsopt.c:418).
-@@ -135,7 +137,19 @@
+@@ -134,8 +137,32 @@
+ }
  
  impl Prelin16Eval {
++    /// The CLUT and its interpolator when there are no pre- or
++    /// post-linearization curves, so `eval` is the interpolator alone.
++    pub(crate) fn bare_clut(&self) -> Option<(Clut16<'_>, Interp16, usize)> {
++        (self.curve_in.is_none() && self.curve_out.is_none()).then(|| {
++            (
++                Clut16::new(&self.clut_table, &self.clut_params),
++                self.clut_interp,
++                self.n_outputs,
++            )
++        })
++    }
++
      /// lcms2 `PrelinEval16`.
 +    #[inline]
      pub fn eval(&self, input: &[u16], output: &mut [u16]) {
@@ -693,7 +1605,7 @@
          let mut abc = [0u16; MAX_STAGE_CHANNELS];
          for i in 0..self.n_inputs {
              abc[i] = match &self.curve_in {
-@@ -230,6 +244,12 @@
+@@ -230,7 +257,31 @@
  
      /// lcms2 `PrelinEval8` (cmsopt.c:929-1016). `input` carries 3 u16 channels
      /// from an 8-bit format (`>> 8` recovers the byte).
@@ -704,9 +1616,28 @@
 +    /// (`interp::tetra_path_16`, which says why the sum is the same value).
 +    #[inline]
      pub fn eval(&self, input: &[u16], output: &mut [u16]) {
++        let (base, path) = self.path(input);
++        tetra_path_16(&self.table[base..], path, &mut output[..self.n_outputs]);
++    }
++
++    /// [`Self::eval`] for a known output count `N` (the table's).
++    #[inline(always)]
++    pub(crate) fn eval_n<const N: usize>(&self, input: &[u16]) -> [u16; N] {
++        let (base, path) = self.path(input);
++        tetra_path_16_n::<N>(&self.table[base..], path)
++    }
++
++    pub(crate) fn n_outputs(&self) -> usize {
++        self.n_outputs
++    }
++
++    /// The table offset of the pixel's cell and its tetrahedron.
++    #[inline(always)]
++    fn path(&self, input: &[u16]) -> (usize, TetraPath) {
          let r = (input[0] >> 8) as usize;
          let g = (input[1] >> 8) as usize;
-@@ -243,59 +263,60 @@
+         let b = (input[2] >> 8) as usize;
+@@ -243,59 +294,59 @@
          let ry = self.ry[g] as i32;
          let rz = self.rz[b] as i32;
  
@@ -812,12 +1743,11 @@
 -            output[out_chan as usize] =
 -                (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
 -        }
-+        let base = (x0 + y0 + z0) as usize;
-+        tetra_path_16(&self.table[base..], path, &mut output[..self.n_outputs]);
++        ((x0 + y0 + z0) as usize, path)
      }
  }
  
-@@ -311,6 +332,7 @@
+@@ -311,6 +362,7 @@
  }
  
  impl BakedEval {
@@ -835,7 +1765,85 @@
  use crate::format::{
      self, formatter_is_float, get_input_formatter, get_input_formatter_float, get_output_formatter,
      get_output_formatter_float, AlphaCopyPlan, PackFloatFn, PackFn, UnpackFloatFn, UnpackFn,
-@@ -961,6 +962,16 @@
+@@ -46,6 +47,8 @@
+ };
+ use crate::link::{link_bpc_mutation, link_icc_intents_in};
+ use crate::math::whitepoint::D50;
++use crate::interp::Interp16;
++use crate::opt::resampling::BakedEval;
+ use crate::opt::{OptimizationStrategy, OptimizedEval};
+ use crate::pipeline::{Pipeline, MAX_STAGE_CHANNELS};
+ use crate::profile::{ColorSpace, Profile, ProfileClass, RenderingIntent};
+@@ -155,6 +158,10 @@
+     // the formats are known. `Pipeline` (the accurate in-place eval) until a
+     // format-aware constructor with a firing optimizer rebuilds it.
+     opt_eval: OptimizedEval,
++    // A plain 8-bit transform of ONE input channel: the packed output of each
++    // of the 256 input bytes, evaluated once by `opt_eval` at construction
++    // (see `byte_table`).
++    byte_table: Option<Box<[u8]>>,
+ }
+ 
+ /// lcms2 `NormalizeXYZ` (`cmsxform.c:1090-1101`): some profiles store the media
+@@ -367,6 +374,7 @@
+             formatters: None,
+             strategy: OptimizationStrategy::Accurate,
+             opt_eval: OptimizedEval::Pipeline,
++            byte_table: None,
+         })
+     }
+ 
+@@ -747,7 +755,8 @@
+         // `tile`) and reused across every tile. This removes the per-tile
+         // `vec![0; CHUNK*MAX_STAGE_CHANNELS]` zeroing that otherwise dominates the
+         // profile as `__bzero`.
+-        let mut eval_scratch = crate::opt::batched::BatchedScratch::with_capacity(tile);
++        let mut eval_scratch =
++            crate::opt::batched::BatchedScratch::with_capacity_width(tile, batched.max_width());
+         // Consecutive-duplicate collapse (lcms2's 1-pixel cache — §8.8, noted
+         // there as value-neutral — generalised to runs): within a tile, a run of
+         // IDENTICAL packed input pixels is unpacked and evaluated once and its
+@@ -762,6 +771,39 @@
+         // eval so it never constructs/drops a `Context`'s plugin registries per tile.
+         let eval_ctx = Context::new();
+ 
++        if fmts.is_float && fmts.alpha_copy.is_none() {
++            if let (Some((n_in, max_in)), Some((n_out, max_out))) = (
++                plain_float_channels(fmts.in_fmt),
++                plain_float_channels(fmts.out_fmt),
++            ) {
++                if n_in == in_ch && n_out == out_ch {
++                    let plain = PlainFloat {
++                        batched,
++                        scratch: &mut eval_scratch,
++                        uniq_of: &mut uniq_of,
++                        ctx: &eval_ctx,
++                        max_in,
++                        max_out: f64::from(max_out),
++                        tile,
++                    };
++                    let (i, o, n) = (input, output, n_pixels);
++                    match (n_in, n_out) {
++                        (1, 1) => plain.run::<1, 1>(i, o, n),
++                        (1, 3) => plain.run::<1, 3>(i, o, n),
++                        (1, 4) => plain.run::<1, 4>(i, o, n),
++                        (3, 1) => plain.run::<3, 1>(i, o, n),
++                        (3, 3) => plain.run::<3, 3>(i, o, n),
++                        (3, 4) => plain.run::<3, 4>(i, o, n),
++                        (4, 1) => plain.run::<4, 1>(i, o, n),
++                        (4, 3) => plain.run::<4, 3>(i, o, n),
++                        (4, 4) => plain.run::<4, 4>(i, o, n),
++                        _ => unreachable!("plain_float_channels admits 1, 3 or 4 channels"),
++                    }
++                    return;
++                }
++            }
++        }
++
+         if fmts.is_float {
+             let from_input = fmts.from_input_float.as_ref().unwrap();
+             let to_output = fmts.to_output_float.as_ref().unwrap();
+@@ -961,6 +1003,26 @@
          // curve through the builtin path, so output is byte-for-byte unchanged.
          let ctx = Context::new();
  
@@ -844,6 +1852,16 @@
 +                plain_8bit_channels(fmts.in_fmt),
 +                plain_8bit_channels(fmts.out_fmt),
 +            ) {
++                if let Some(table) = &self.byte_table {
++                    for (src, dst) in input[..n_pixels]
++                        .iter()
++                        .zip(output.chunks_exact_mut(n_out))
++                    {
++                        let at = usize::from(*src) * n_out;
++                        dst.copy_from_slice(&table[at..at + n_out]);
++                    }
++                    return;
++                }
 +                self.do_transform_plain_8(&ctx, input, output, n_pixels, n_in, n_out);
 +                return;
 +            }
@@ -852,7 +1870,7 @@
          // Reusable per-pixel eval output + gamut-marker buffers, allocated ONCE here
          // and overwritten per pixel — the `_into` evals write straight into these,
          // so the per-pixel `eval_*` no longer heap-allocates a `Vec`.
-@@ -1026,39 +1037,7 @@
+@@ -1026,39 +1088,7 @@
                          self.lut.eval_16_in_into(&ctx, &win[..in_ch], &mut wout);
                      }
                  } else {
@@ -893,7 +1911,7 @@
                  }
                  {
                      let out = &mut output[i * out_stride..i * out_stride + out_stride];
-@@ -1074,6 +1053,134 @@
+@@ -1074,8 +1104,279 @@
              }
          }
      }
@@ -981,6 +1999,13 @@
 +    }
 +
 +    /// [`Self::do_transform_plain_8`] for `NI` input and `NO` output channels.
++    ///
++    /// The baked evals lcms2 installs for these formats (`PrelinEval8`, and the
++    /// bare CLUT interpolator of `OptimizeByResampling`: `TetrahedralInterp16`
++    /// for 3 inputs, `Eval4Inputs` for 4) run as kernels for the known channel
++    /// counts, resolved once for the whole call instead of per pixel; any other
++    /// eval runs through [`Self::eval_16_optimized`]. The arithmetic is the
++    /// same either way.
 +    fn plain_8<const NI: usize, const NO: usize>(
 +        &self,
 +        ctx: &Context,
@@ -988,31 +2013,167 @@
 +        output: &mut [u8],
 +        n_pixels: usize,
 +    ) {
++        if let OptimizedEval::Baked(baked) = &self.opt_eval {
++            match baked.as_ref() {
++                BakedEval::Prelin8(p) if NI == 3 && p.n_outputs() == NO => {
++                    return plain_8_with::<NI, NO>(input, output, n_pixels, |w| p.eval_n::<NO>(w));
++                }
++                BakedEval::Prelin16(p) => match p.bare_clut() {
++                    Some((clut, Interp16::Tetrahedral, n)) if NI == 3 && n == NO => {
++                        return plain_8_with::<NI, NO>(input, output, n_pixels, |w| {
++                            clut.tetrahedral::<NO>(w)
++                        });
++                    }
++                    Some((clut, Interp16::Eval4, n)) if NI == 4 && n == NO => {
++                        return plain_8_with::<NI, NO>(input, output, n_pixels, |w| {
++                            clut.eval_4::<NO>(w)
++                        });
++                    }
++                    _ => {}
++                },
++                _ => {}
++            }
++        }
 +        let in_ch = self.lut.input_channels;
 +        let out_ch = self.lut.output_channels;
-+        let mut win = [0u16; MAX_CHANNELS];
-+        let (src, _) = input.as_chunks::<NI>();
-+        let (dst, _) = output.as_chunks_mut::<NO>();
-+        // The previous pixel and its output.
-+        let mut cached: Option<([u8; NI], [u8; NO])> = None;
-+        for (src, dst) in src.iter().zip(dst).take(n_pixels) {
-+            if let Some((prev, out)) = &cached {
-+                if prev == src {
-+                    *dst = *out;
++        plain_8_with::<NI, NO>(input, output, n_pixels, |win| {
++            let mut wout = [0u16; MAX_CHANNELS];
++            self.eval_16_optimized(ctx, win, &mut wout, in_ch, out_ch);
++            core::array::from_fn(|c| wout[c])
++        });
++    }
++
++    /// The packed output of each of the 256 input bytes of a plain 8-bit
++    /// transform of one input channel, when `in_fmt` and `out_fmt` are plain
++    /// 8-bit formats ([`plain_8bit_channels`]): `do_transform` then reads a
++    /// pixel's output from it. Each entry is the evaluation `plain_8` runs for
++    /// that byte, in the same empty context, so the output is the same.
++    fn byte_table(&self, in_fmt: u32, out_fmt: u32) -> Option<Box<[u8]>> {
++        if plain_8bit_channels(in_fmt)? != 1 {
++            return None;
++        }
++        let n_out = plain_8bit_channels(out_fmt)?;
++        let input: Vec<u8> = (0..=255).collect();
++        let mut table = vec![0u8; 256 * n_out];
++        self.do_transform_plain_8(&Context::new(), &input, &mut table, 256, 1, n_out);
++        Some(table.into_boxed_slice())
++    }
+ }
+ 
++/// The 8-bit loop of [`Transform::plain_8`] around the per-pixel 16-bit
++/// `eval`: the inlined unpack and pack, and lcms2's one-pixel cache.
++#[inline(always)]
++fn plain_8_with<const NI: usize, const NO: usize>(
++    input: &[u8],
++    output: &mut [u8],
++    n_pixels: usize,
++    eval: impl Fn(&[u16; MAX_CHANNELS]) -> [u16; NO],
++) {
++    let mut win = [0u16; MAX_CHANNELS];
++    let (src, _) = input.as_chunks::<NI>();
++    let (dst, _) = output.as_chunks_mut::<NO>();
++    // The previous pixel and its output.
++    let mut cached: Option<([u8; NI], [u8; NO])> = None;
++    for (src, dst) in src.iter().zip(dst).take(n_pixels) {
++        if let Some((prev, out)) = &cached {
++            if prev == src {
++                *dst = *out;
++                continue;
++            }
++        }
++        if NI == 1 {
++            win[..3].fill(from_8_to_16(src[0]));
++        } else {
++            for c in 0..NI {
++                win[c] = from_8_to_16(src[c]);
++            }
++        }
++        let wout = eval(&win);
++        *dst = core::array::from_fn(|c| from_16_to_8(wout[c]));
++        cached = Some((*src, *dst));
++    }
++}
++
++/// The colour channels of `fmt` and the scale of its samples when it is a plain
++/// float chunky format of one, three or four channels: `CHANNELS_SH(n) |
++/// BYTES_SH(4) | FLOAT_SH(1)` in a colour space other than Lab and XYZ (whose
++/// float formatters encode the PCS), without the bits [`plain_8bit_channels`]
++/// also excludes (`TYPE_GRAY_FLT`, `TYPE_RGB_FLT`, `TYPE_CMYK_FLT`, …). The
++/// scale is the generic float formatters' `maximum`: 100 for an ink space,
++/// else 1.
++fn plain_float_channels(fmt: u32) -> Option<(usize, f32)> {
++    const COLORSPACE_BITS: u32 = 31 << 16;
++    const FLOAT: u32 = 1 << 22;
++    let f = format::PixelFormat(fmt);
++    let n = f.channels();
++    let pcs = matches!(f.colorspace(), format::decode::PT_LAB | format::decode::PT_XYZ);
++    let maximum = if format::float::is_ink_space(f) { 100.0 } else { 1.0 };
++    (!pcs && matches!(n, 1 | 3 | 4) && fmt & !COLORSPACE_BITS == FLOAT | (n << 3) | 4)
++        .then_some((n as usize, maximum))
++}
++
++/// The batched float loop of [`Transform::do_transform_batched`] for plain
++/// float formats ([`plain_float_channels`]) with the formatters inlined: the
++/// unpack is `UnrollFloatsToFloat` (`v / maximum` in f32) and the pack
++/// `PackFloatsFromFloat` (`(v as f64 * maximum) as f32`), little-endian as
++/// theirs, and a pixel whose samples are the same bits as the one before it
++/// takes that pixel's output, as the general loop's run collapse does.
++struct PlainFloat<'a> {
++    batched: &'a crate::opt::batched::BatchedPipeline,
++    scratch: &'a mut crate::opt::batched::BatchedScratch,
++    uniq_of: &'a mut [u32],
++    ctx: &'a Context<'a>,
++    max_in: f32,
++    max_out: f64,
++    tile: usize,
++}
++
++impl PlainFloat<'_> {
++    fn run<const NI: usize, const NO: usize>(
++        self,
++        input: &[u8],
++        output: &mut [u8],
++        n_pixels: usize,
++    ) {
++        let tile = self.tile;
++        let mut chan_in = vec![0f32; tile * NI];
++        let mut chan_out = vec![0f32; tile * NO];
++        let src = &input.as_chunks::<4>().0[..n_pixels * NI];
++        let (dst, _) = output.as_chunks_mut::<4>();
++        let dst = &mut dst[..n_pixels * NO];
++        let mut base = 0usize;
++        while base < n_pixels {
++            let m = (n_pixels - base).min(tile);
++            let pixels = src[base * NI..(base + m) * NI].as_chunks::<NI>().0;
++            let mut m_u = 0usize;
++            let mut prev: Option<&[[u8; 4]; NI]> = None;
++            for (p, px) in pixels.iter().enumerate() {
++                if prev == Some(px) {
++                    self.uniq_of[p] = (m_u - 1) as u32;
 +                    continue;
 +                }
++                prev = Some(px);
++                for (c, b) in px.iter().enumerate() {
++                    chan_in[m_u * NI + c] = f32::from_le_bytes(*b) / self.max_in;
++                }
++                self.uniq_of[p] = m_u as u32;
++                m_u += 1;
 +            }
-+            if NI == 1 {
-+                win[..3].fill(from_8_to_16(src[0]));
-+            } else {
-+                for c in 0..NI {
-+                    win[c] = from_8_to_16(src[c]);
++            self.batched.eval_float_buffer_with(
++                &chan_in[..m_u * NI],
++                &mut chan_out[..m_u * NO],
++                m_u,
++                self.scratch,
++                self.ctx,
++            );
++            let out = dst[base * NO..(base + m) * NO].as_chunks_mut::<NO>().0;
++            for (p, px) in out.iter_mut().enumerate() {
++                let u = self.uniq_of[p] as usize;
++                for (c, b) in px.iter_mut().enumerate() {
++                    *b = ((chan_out[u * NO + c] as f64 * self.max_out) as f32).to_le_bytes();
 +                }
 +            }
-+            let mut wout = [0u16; MAX_CHANNELS];
-+            self.eval_16_optimized(ctx, &win, &mut wout, in_ch, out_ch);
-+            *dst = core::array::from_fn(|c| from_16_to_8(wout[c]));
-+            cached = Some((*src, *dst));
++            base += m;
 +        }
 +    }
 +}
@@ -1025,6 +2186,16 @@
 +    const COLORSPACE_BITS: u32 = 31 << 16;
 +    let n = format::PixelFormat(fmt).channels();
 +    (matches!(n, 1 | 3 | 4) && fmt & !COLORSPACE_BITS == (n << 3) | 1).then_some(n as usize)
- }
- 
++}
++
  // ============================================================================
+ // Proofing transform (lcms2 `cmsCreateProofingTransform`) + gamut-check wiring.
+ // Appended block (slice9-gamut): self-contained new constructors so the proofing
+@@ -1257,6 +1558,7 @@
+             out_fmt,
+             intent,
+         );
++        xform.byte_table = xform.byte_table(in_fmt, out_fmt);
+         Ok(xform)
+     }
+ 

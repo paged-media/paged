@@ -356,6 +356,87 @@ pub fn tetrahedral_16(input: &[u16], output: &mut [u16], table: &[u16], p: &Inte
     );
 }
 
+/// A 16-bit CLUT of 3 or 4 inputs with its geometry read out of the
+/// [`InterpParams`] once, so a loop over many pixels evaluates
+/// [`tetrahedral_16`] (3 inputs) or [`eval_4_inputs`] (4 inputs) for a known
+/// output count `N` without the per-pixel dispatch, the `Vec` reads of the
+/// domain and strides, or the runtime channel count. `N` must be the CLUT's
+/// `n_outputs`; the arithmetic is the kernels' own.
+#[derive(Clone, Copy)]
+pub(crate) struct Clut16<'a> {
+    table: &'a [u16],
+    domain: [u32; 4],
+    opta: [u32; 4],
+}
+
+impl<'a> Clut16<'a> {
+    pub(crate) fn new(table: &'a [u16], p: &InterpParams) -> Clut16<'a> {
+        let at = |v: &[u32], i: usize| v.get(i).copied().unwrap_or(0);
+        Clut16 {
+            table,
+            domain: core::array::from_fn(|i| at(&p.domain, i)),
+            opta: core::array::from_fn(|i| at(&p.opta, i)),
+        }
+    }
+
+    /// [`tetrahedral_16`] of `input[..3]`.
+    #[inline(always)]
+    pub(crate) fn tetrahedral<const N: usize>(&self, input: &[u16]) -> [u16; N] {
+        let [d0, d1, d2, _] = self.domain;
+        let [o0, o1, o2, _] = self.opta;
+        let (lut, path) = tetrahedron_16(input, [d0, d1, d2], [o0, o1, o2]);
+        tetra_path_16_n::<N>(&self.table[lut..], path)
+    }
+
+    /// [`trilinear_16`] of `input[..3]`.
+    #[inline(always)]
+    pub(crate) fn trilinear<const N: usize>(&self, input: &[u16]) -> [u16; N] {
+        let axis = |i: usize, opta: u32| {
+            let f = to_fixed_domain(input[i] as i32 * self.domain[i] as i32);
+            let c0 = opta as i32 * fixed_to_int(f);
+            let c1 = c0 + if input[i] == 0xFFFF { 0 } else { opta as i32 };
+            (fixed_rest_to_int(f), c0, c1)
+        };
+        let (rx, xx0, xx1) = axis(0, self.opta[2]);
+        let (ry, yy0, yy1) = axis(1, self.opta[1]);
+        let (rz, zz0, zz1) = axis(2, self.opta[0]);
+        let node = |i: i32, j: i32, k: i32| -> &[u16; N] {
+            let at = (i + j + k) as usize;
+            self.table[at..at + N].try_into().unwrap()
+        };
+        let (d000, d001) = (node(xx0, yy0, zz0), node(xx0, yy0, zz1));
+        let (d010, d011) = (node(xx0, yy1, zz0), node(xx0, yy1, zz1));
+        let (d100, d101) = (node(xx1, yy0, zz0), node(xx1, yy0, zz1));
+        let (d110, d111) = (node(xx1, yy1, zz0), node(xx1, yy1, zz1));
+        core::array::from_fn(|oc| {
+            let dx00 = lerp16(rx, d000[oc] as i32, d100[oc] as i32);
+            let dx01 = lerp16(rx, d001[oc] as i32, d101[oc] as i32);
+            let dx10 = lerp16(rx, d010[oc] as i32, d110[oc] as i32);
+            let dx11 = lerp16(rx, d011[oc] as i32, d111[oc] as i32);
+            let dxy0 = lerp16(ry, dx00, dx10);
+            let dxy1 = lerp16(ry, dx01, dx11);
+            lerp16(rz, dxy0, dxy1) as u16
+        })
+    }
+
+    /// [`eval_4_inputs`] of `input[..4]`.
+    #[inline(always)]
+    pub(crate) fn eval_4<const N: usize>(&self, input: &[u16]) -> [u16; N] {
+        let fk = to_fixed_domain(input[0] as i32 * self.domain[0] as i32);
+        let k0 = fixed_to_int(fk);
+        let rk = fixed_rest_to_int(fk);
+        let opta_nm = self.opta[3] as i32;
+        let k0_idx = opta_nm * k0;
+        let k1_idx = opta_nm * (k0 + if input[0] != 0xFFFF { 1 } else { 0 });
+        let [_, d1, d2, d3] = self.domain;
+        let [o0, o1, o2, _] = self.opta;
+        let (lut, path) = tetrahedron_16(&input[1..], [d1, d2, d3], [o0, o1, o2]);
+        let a = tetra_path_16_n::<N>(&self.table[k0_idx as usize + lut..], path);
+        let b = tetra_path_16_n::<N>(&self.table[k1_idx as usize + lut..], path);
+        core::array::from_fn(|i| linear_interp(rk, a[i] as i32, b[i] as i32))
+    }
+}
+
 /// [`tetrahedral_16`] on an explicit `domain`/`opta`/`n_outputs`, so the n-D
 /// kernels evaluate a sub-cube on the shifted domain without building a
 /// shifted [`InterpParams`] (three heap copies) for every pixel.
