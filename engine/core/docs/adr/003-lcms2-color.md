@@ -88,3 +88,73 @@ from lcms2's direct perceptual pipeline on `default_cmyk.icc`, bound 1.0), and i
 Little CMS 2.20's black-point behaviour in `paged-color/src/cms/bpc.rs`, or widen that bound and
 accept the difference. Either way the readback is recorded again in the same change. Until then
 the pinned versions stay.
+
+## Note — 2026-11-30: tintbox, forked and made fast, beside lcms2
+
+The owner decided to replace lcms2 with tintbox (crates.io `tintbox` 0.5.0, MIT), a pure-Rust
+reimplementation of Little CMS 2.19.1, on native and wasm32 alike, forked into the repository and
+optimised before the switch. This note records the evaluation, the fork and the optimisation;
+the default backend has not changed.
+
+**Evaluation.** `cms::Backend::Tintbox` (paged-color feature `tintbox`, `src/cms/tint.rs`) builds
+each leg the way `src/cms/lcms.rs` does: the same built-in profiles held in memory, the same
+formats, lcms2's default optimizer chain (`OptimizationStrategy::Lcms2Compat`) and the BPC flag.
+`tests/tintbox_parity.rs` converts dense grids through both under every intent with and without
+BPC. With the corpus profile, the built-ins, Adobe's FOGRA39/GRACoL/Japan profiles installed
+locally and the operating system's RGB, CMYK and gray profiles: 880 conversions, 218 M 8-bit
+samples, none different; float results at most 5.8e-11 apart. The published crate was slower:
+4.2 MP sRGB → CMYK in 137 ms against lcms2's 70, CMYK → sRGB in 447 ms against 110, with
+transform construction about as fast. Its `simd` feature made no difference under
+`Lcms2Compat`.
+
+**The fork.** `vendor/tintbox`, wired through `[patch.crates-io]` in `Cargo.toml` and
+`fuzz/Cargo.toml`; `vendor/README.md` records the release, its checksum and the refresh, and
+every change is `vendor/tintbox.patch` (three files, about 450 lines added and 280 removed).
+What it changes:
+
+- the n-D interpolators cloned the interpolation parameters, three heap allocations, for every
+  pixel at every level; they now read the shifted domain as a sub-slice, and the 4-input kernel
+  chooses the tetrahedron once for both K slices, as lcms2's `Eval4Inputs` does;
+- the 16-bit tetrahedral kernels (lcms2's `TetrahedralInterp16` and `PrelinEval8`) choose their
+  case once per pixel, as a path through the cell, and run every channel through one
+  branch-free step with one contiguous load per node. `Rest` is the same three wrapping
+  products added in another order, so it is the same value;
+- `PrelinEval16` without linearization curves interpolates on the caller's buffers instead of
+  two 128-sample scratch copies;
+- `do_transform` runs the plain 8-bit formats through an inlined unpack and pack, specialised by
+  channel count, with lcms2's one-pixel cache (`CachedXFORM`).
+
+None changes an output byte: the parity test, whose 8-bit grids now also repeat every third
+pixel so the cache answers part of each run, gives 880 conversions, 291 M 8-bit samples, none
+different, float at most 5.8e-11 apart. CI runs it on the built-ins and the corpus profile
+(core-ci's `tintbox parity` step) and checks the feature on wasm32.
+
+**Measured** (`examples/cms_speed.rs`, release, one arm64 Mac, `default_cmyk.icc`, 4.2 MP,
+milliseconds to convert, build in brackets; the float rows convert 1 MP):
+
+| Conversion                  | lcms2      | tintbox 0.5.0 | fork       | fork / lcms2 |
+| --------------------------- | ---------- | ------------- | ---------- | ------------ |
+| sRGB → CMYK, relative + BPC | 69 (8.4)   | 137 (9.3)     | 68 (9.3)   | 0.98         |
+| sRGB → CMYK, perceptual     | 69 (7.6)   | 137 (8.2)     | 68 (8.3)   | 0.99         |
+| CMYK → sRGB, relative + BPC | 109 (18.6) | 445 (24.9)    | 93 (19.9)  | 0.85         |
+| CMYK → sRGB, perceptual     | 109 (18.7) | 447 (24.5)    | 93 (19.4)  | 0.86         |
+| CMYK → CMYK, relative + BPC | 115 (17.7) | 459 (23.8)    | 80 (18.3)  | 0.69         |
+| sRGB → gray 2.2             | 44 (3.5)   | 99 (4.8)      | 61 (4.9)   | 1.37         |
+| gray 2.2 → sRGB             | 39 (0.6)   | 73 (0.8)      | 47 (0.8)   | 1.20         |
+| sRGB → CMYK, float          | 227 (8.4)  | 220 (8.9)     | 223 (9.1)  | 0.99         |
+| CMYK → sRGB, float          | 218 (18.5) | 296 (24.9)    | 230 (20.0) | 1.06         |
+
+These are the default input, a repeating pattern whose interpolation branches a branch
+predictor partly learns. On the `photo` input (gradients with a few levels of noise, so the
+tetrahedron of each pixel is unpredictable) lcms2's branching kernels slow down and the fork's
+do not: sRGB → CMYK 117 against 69, CMYK → sRGB 134 against 94, CMYK → CMYK 139 against 81,
+sRGB → gray 95 against 61; gray → sRGB, which has no such branch, 39 against 48.
+
+On wasm32 (`wasm32-wasip1` under Node's WASI, built with the stable toolchain, which carries
+that target; no SIMD) the fork converts 4.2 MP sRGB → CMYK in 116 ms (0.5.0: 214; moxcms: 268)
+and CMYK → sRGB in 130 ms (0.5.0: 496; moxcms: 297; qcms, without BPC: 120).
+
+Open: the float path is lcms2's unoptimised pipeline in both CMMs, about ten times slower than
+moxcms and qcms, which matters where the image module converts whole images in float; the two
+gray conversions are within 1.4× of lcms2 on the pattern input. paged-color's `apply_u8`
+copies every pixel into and out of a chunk buffer, a cost every backend pays.

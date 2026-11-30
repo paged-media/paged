@@ -19,16 +19,21 @@
 //! tintbox against lcms2 through `cms::Transform`: every intent, with and
 //! without black-point compensation, over dense grids, 8-bit and float.
 //! The 8-bit results must be the same bytes; float results are reported.
+//! The 8-bit grids repeat every third pixel, so the one-pixel cache of
+//! both CMMs answers part of each run.
 //!
-//! Profiles: the built-in sRGB and gray, the corpus CMYK profile when
-//! present (`scripts/fetch-profiles.sh`), and any ICC files listed in
-//! `PAGED_TINTBOX_PROFILES` (separated by the platform's path separator).
+//! Profiles: the built-in sRGB and gray (always), the corpus CMYK profile
+//! (`scripts/fetch-profiles.sh`; reported unavailable without it), and any
+//! ICC files listed in `PAGED_TINTBOX_PROFILES` (separated by the
+//! platform's path separator). The engine's tintbox is the fork in
+//! `vendor/tintbox`; these tests are what hold its changes to lcms2.
 
 #![cfg(all(feature = "tintbox", not(target_arch = "wasm32")))]
 
 use std::path::PathBuf;
 
 use paged_color::cms::{Backend, Intent, Layout, ProfileRef, Rendering, Space, Transform};
+use paged_test_resources::{unavailable, Resource};
 
 const INTENTS: [Intent; 4] = [
     Intent::Perceptual,
@@ -76,6 +81,18 @@ fn grid(space: Space) -> Vec<u8> {
     v
 }
 
+/// `grid` with every third pixel twice in a row.
+fn with_repeats(grid: &[u8], channels: usize) -> Vec<u8> {
+    let mut v = Vec::with_capacity(grid.len() * 4 / 3 + channels);
+    for (i, px) in grid.chunks_exact(channels).enumerate() {
+        v.extend_from_slice(px);
+        if i % 3 == 0 {
+            v.extend_from_slice(px);
+        }
+    }
+    v
+}
+
 struct Named {
     name: String,
     bytes: Option<Vec<u8>>,
@@ -92,8 +109,8 @@ impl Named {
     }
 }
 
-fn profiles() -> Vec<Named> {
-    let mut out = vec![
+fn built_ins() -> Vec<Named> {
+    vec![
         Named {
             name: "built-in sRGB".into(),
             bytes: None,
@@ -104,21 +121,25 @@ fn profiles() -> Vec<Named> {
             bytes: None,
             space: Space::Gray,
         },
-    ];
-    let mut files: Vec<PathBuf> = Vec::new();
-    if let Some(found) = paged_color::test_profiles::find_cmyk_profile(env!("CARGO_MANIFEST_DIR")) {
-        files.push(found.path().to_path_buf());
+    ]
+}
+
+/// The ICC files: the corpus CMYK profile (or its report as unavailable)
+/// and `PAGED_TINTBOX_PROFILES`.
+fn files() -> Vec<Named> {
+    let mut paths: Vec<PathBuf> = Vec::new();
+    match paged_color::test_profiles::find_cmyk_profile(env!("CARGO_MANIFEST_DIR")) {
+        Some(found) => paths.push(found.path().to_path_buf()),
+        None => unavailable(Resource::Icc, paged_color::test_profiles::NO_PROFILE_HINT),
     }
     if let Some(list) = std::env::var_os("PAGED_TINTBOX_PROFILES") {
-        files.extend(std::env::split_paths(&list));
+        paths.extend(std::env::split_paths(&list));
     }
-    for path in files {
-        let Ok(bytes) = std::fs::read(&path) else {
-            continue;
-        };
-        let Some(space) = space_of(&bytes) else {
-            continue;
-        };
+    let mut out = Vec::new();
+    for path in paths {
+        let bytes = std::fs::read(&path).unwrap_or_else(|e| panic!("{}: {e}", path.display()));
+        let space = space_of(&bytes)
+            .unwrap_or_else(|| panic!("{}: not a gray, RGB or CMYK profile", path.display()));
         let name = path
             .file_name()
             .map(|n| n.to_string_lossy().into_owned())
@@ -144,73 +165,125 @@ fn transform(backend: Backend, s: &Named, d: &Named, r: Rendering) -> Option<Tra
     .ok()
 }
 
-#[test]
-fn tintbox_converts_to_the_same_bytes_as_lcms2() {
-    let all = profiles();
-    let mut compared = 0usize;
-    let mut failures: Vec<String> = Vec::new();
-    for s in &all {
-        for d in &all {
-            if std::ptr::eq(s, d) {
-                continue;
-            }
-            let input = grid(s.space);
-            let n = input.len() / s.space.channels();
-            let input_f: Vec<f32> = input.iter().map(|&v| f32::from(v) / 255.0).collect();
-            for intent in INTENTS {
-                for bpc in [false, true] {
-                    let r = Rendering::new(intent, bpc);
-                    let lc = transform(Backend::Lcms2, s, d, r);
-                    let tb = transform(Backend::Tintbox, s, d, r);
-                    let (lc, tb) = match (lc, tb) {
-                        (Some(a), Some(b)) => (a, b),
-                        (None, None) => continue,
-                        (a, b) => {
-                            failures.push(format!(
-                                "{} -> {} {intent:?} bpc={bpc}: lcms2 built={}, tintbox built={}",
-                                s.name,
-                                d.name,
-                                a.is_some(),
-                                b.is_some()
-                            ));
-                            continue;
-                        }
-                    };
-                    let mut a = vec![0u8; n * d.space.channels()];
-                    let mut b = vec![0u8; n * d.space.channels()];
-                    lc.apply_u8(&input, &mut a);
-                    tb.apply_u8(&input, &mut b);
-                    let differing = a.iter().zip(&b).filter(|(x, y)| x != y).count();
-                    let max = a.iter().zip(&b).map(|(x, y)| x.abs_diff(*y)).max().unwrap_or(0);
-                    let mut af = vec![0f32; n * d.space.channels()];
-                    let mut bf = vec![0f32; n * d.space.channels()];
-                    lc.apply_f32(&input_f, &mut af);
-                    tb.apply_f32(&input_f, &mut bf);
-                    let max_f = af
-                        .iter()
-                        .zip(&bf)
-                        .map(|(x, y)| (x - y).abs())
-                        .fold(0f32, f32::max);
-                    compared += a.len();
-                    eprintln!(
-                        "{:>24} -> {:<24} {:<22} bpc={:<5} 8-bit: {differing} of {} differ (max {max}); float max {max_f:.2e}",
-                        s.name,
-                        d.name,
-                        format!("{intent:?}"),
-                        bpc,
-                        a.len()
-                    );
-                    if differing != 0 {
-                        failures.push(format!(
-                            "{} -> {} {intent:?} bpc={bpc}: {differing} samples differ, max {max}",
-                            s.name, d.name
+/// What a set of conversions compared, and where tintbox and lcms2 parted.
+#[derive(Default)]
+struct Tally {
+    conversions: usize,
+    samples: usize,
+    max_float: f32,
+    failures: Vec<String>,
+}
+
+impl Tally {
+    /// Both CMMs from `s` to `d` under every intent, BPC off and on.
+    fn compare(&mut self, s: &Named, d: &Named) {
+        let plain = grid(s.space);
+        let input = with_repeats(&plain, s.space.channels());
+        let n = input.len() / s.space.channels();
+        let nf = plain.len() / s.space.channels();
+        let input_f: Vec<f32> = plain.iter().map(|&v| f32::from(v) / 255.0).collect();
+        for intent in INTENTS {
+            for bpc in [false, true] {
+                let r = Rendering::new(intent, bpc);
+                let (lc, tb) = match (
+                    transform(Backend::Lcms2, s, d, r),
+                    transform(Backend::Tintbox, s, d, r),
+                ) {
+                    (Some(a), Some(b)) => (a, b),
+                    (None, None) => continue,
+                    (a, b) => {
+                        self.failures.push(format!(
+                            "{} -> {} {intent:?} bpc={bpc}: lcms2 built={}, tintbox built={}",
+                            s.name,
+                            d.name,
+                            a.is_some(),
+                            b.is_some()
                         ));
+                        continue;
                     }
+                };
+                let mut a = vec![0u8; n * d.space.channels()];
+                let mut b = vec![0u8; n * d.space.channels()];
+                lc.apply_u8(&input, &mut a);
+                tb.apply_u8(&input, &mut b);
+                let differing = a.iter().zip(&b).filter(|(x, y)| x != y).count();
+                let max = a
+                    .iter()
+                    .zip(&b)
+                    .map(|(x, y)| x.abs_diff(*y))
+                    .max()
+                    .unwrap_or(0);
+                let mut af = vec![0f32; nf * d.space.channels()];
+                let mut bf = vec![0f32; nf * d.space.channels()];
+                lc.apply_f32(&input_f, &mut af);
+                tb.apply_f32(&input_f, &mut bf);
+                let max_f = af
+                    .iter()
+                    .zip(&bf)
+                    .map(|(x, y)| (x - y).abs())
+                    .fold(0f32, f32::max);
+                self.conversions += 1;
+                self.samples += a.len();
+                self.max_float = self.max_float.max(max_f);
+                eprintln!(
+                    "{:>24} -> {:<24} {:<22} bpc={:<5} 8-bit: {differing} of {} differ (max {max}); float max {max_f:.2e}",
+                    s.name,
+                    d.name,
+                    format!("{intent:?}"),
+                    bpc,
+                    a.len()
+                );
+                if differing != 0 {
+                    self.failures.push(format!(
+                        "{} -> {} {intent:?} bpc={bpc}: {differing} samples differ, max {max}",
+                        s.name, d.name
+                    ));
                 }
             }
         }
     }
-    eprintln!("compared {compared} 8-bit samples");
-    assert!(compared > 0, "nothing was compared");
-    assert!(failures.is_empty(), "{}", failures.join("\n"));
+
+    fn check(self, what: &str) {
+        eprintln!(
+            "{what}: {} conversions, {} 8-bit samples compared, {} conversions differ; float max {:.2e}",
+            self.conversions,
+            self.samples,
+            self.failures.len(),
+            self.max_float
+        );
+        assert!(self.samples > 0, "{what}: nothing was compared");
+        assert!(self.failures.is_empty(), "{}", self.failures.join("\n"));
+    }
+}
+
+#[test]
+fn the_built_in_profiles_convert_to_the_same_bytes_as_lcms2() {
+    let all = built_ins();
+    let mut tally = Tally::default();
+    for s in &all {
+        for d in &all {
+            if !std::ptr::eq(s, d) {
+                tally.compare(s, d);
+            }
+        }
+    }
+    tally.check("built-in profiles");
+}
+
+#[test]
+fn icc_profiles_convert_to_the_same_bytes_as_lcms2() {
+    let files = files();
+    if files.is_empty() {
+        return;
+    }
+    let all: Vec<Named> = built_ins().into_iter().chain(files).collect();
+    let mut tally = Tally::default();
+    for s in &all {
+        for d in &all {
+            if !std::ptr::eq(s, d) && (s.bytes.is_some() || d.bytes.is_some()) {
+                tally.compare(s, d);
+            }
+        }
+    }
+    tally.check("ICC profiles");
 }

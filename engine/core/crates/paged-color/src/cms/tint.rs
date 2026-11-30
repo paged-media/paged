@@ -21,7 +21,9 @@
 //! [`super::lcms`] builds its own (the same built-in profiles, formats,
 //! intents and BPC flag) with lcms2's default optimizer chain
 //! (`OptimizationStrategy::Lcms2Compat`), so the two backends agree to the
-//! byte where the C library is the reference.
+//! byte where the C library is the reference. The crate is the fork in
+//! `vendor/tintbox` (engine ADR 003); `tests/tintbox_parity.rs` holds it to
+//! lcms2.
 
 use tintbox::color::CIExyY;
 use tintbox::curve::build_gamma;
@@ -78,7 +80,8 @@ fn profile(p: ProfileRef<'_>) -> Result<Profile<'_>, CmsError> {
 fn xyz_v2() -> Result<Profile<'static>, CmsError> {
     let mut w = build_xyz_profile();
     w.header.version = 0x0210_0000;
-    Profile::from_writable(&w).map_err(|e| CmsError::BadProfile(format!("tintbox XYZ profile: {e}")))
+    Profile::from_writable(&w)
+        .map_err(|e| CmsError::BadProfile(format!("tintbox XYZ profile: {e}")))
 }
 
 fn format(space: Space, float: bool) -> u32 {
