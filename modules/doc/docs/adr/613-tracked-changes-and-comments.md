@@ -115,10 +115,13 @@ durable id). A part, its relationship and its content type are made when missing
   16.114 opens every package the review tests save (accept, reject, format accepted and
   rejected, changes recorded in paged, a tracked split and join, a reply with a resolved
   thread, a removed thread, a first comment that makes the comment parts) without a prompt,
-  and reads back their revisions and comments. Word stops on the test fixture's own move (a
-  `w:moveFrom` and `w:moveTo` side by side in one paragraph, `tracked-moves.docx`), which is
-  input written by hand, not a save; the probe's other documents carry the move as a deletion
-  and an insertion (`tracked_changes_no_moves_docx`).
+  and reads back their revisions and comments. Word stopped on the test fixture's own move
+  (`tracked-moves.docx`), which is input written by hand, not a save; the probe's other
+  documents carry the move as a deletion and an insertion (`tracked_changes_no_moves_docx`).
+  The cause was found later by the Word open-check lane (`tests/it/word_opencheck.rs`,
+  2026-11-30): not how close the move's two ends stand, but its moved-away text written as a
+  `w:delText`. Word writes that text as a `w:t`; the fixture now does too, and Word opens it.
+  A move away with a `w:delText` is refused across two paragraphs as well.
 
 ## Consequences
 

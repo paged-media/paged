@@ -14,15 +14,22 @@
   drawing object or bookmark id occurs twice. A saved file is held to what the writer added: a
   fault the fixture already has stays the fixture's.
 - **Word open-check lane** (`tests/it/word_opencheck.rs`, `scripts/word-opencheck.sh`, recording
-  `docx-conformance/oracle/word/recorded/opencheck.tsv`). Word 16.115.2 (macOS) opened seven
-  written files with no prompt: text edits saved back into a Word-saved document, into the
-  structure, headers, content-control and hidden-text fixtures, and the two whole-package writers
-  (a document from the editor's model, a re-written import). The replay test fails when a case's
-  bytes are no longer the ones Word opened. Five cases are recorded and do not gate, because Word
-  answers their hand-made fixtures with a prompt before Paged touches them: a `w:customXml`
-  element around runs, the tracked-moves fixture and the theme fixture's package (found by
-  halving the fixtures; the prompt's text could not be read from the script). Those fixtures
-  need to be replaced by Word-saved ones before their cases can gate.
+  `docx-conformance/oracle/word/recorded/opencheck.tsv`). Word 16.115.2 (macOS) opened twelve
+  written files with no prompt (re-recorded 2026-11-30): text edits saved back into a Word-saved
+  document, into the structure, headers, content-control, hidden-text, tracked-changes and theme
+  fixtures and into the two smart tag fixtures, a paragraph removed, and the two whole-package
+  writers (a document from the editor's model, a re-written import). The replay test fails when a
+  case's bytes are no longer the ones Word opened, and when Word refused a case's fixture and the
+  case is not a recorded ruling. Halving the fixtures Word had refused found three causes, none
+  in what Paged writes (the prompt's text could not be read from the script): the theme package
+  named no content type for its unknown part, which Word refuses; the tracked moves wrote the
+  moved-away text as `w:delText`, where Word writes `w:t` (a move across two paragraphs with
+  `w:delText` is refused too, so it was not the distance of the two ends, as doc ADR 613 had
+  it); and custom XML markup (`w:customXml`), which Word answers with a prompt in any document.
+  The first two are fixed in the builders. Custom XML is a ruling: the two wrappers fixtures keep
+  it for the importer's tests, their two cases are recorded and do not gate, and the lane writes
+  the same fixtures with smart tags in place of custom XML for cases that do. The broken control
+  is now cut from a fixture Word opens.
 - **Smart tags and custom XML in every place.** The typed DOM has no `w:smartTag` child for
   `w:dir`, `w:bdo`, `w:hyperlink`, `w:fldSimple` and `w:sdtContent`, and no `w:smartTag` or
   `w:customXml` child for a tracked change; their text was dropped. The story parts are now read
