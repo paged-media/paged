@@ -318,6 +318,18 @@ jobs:
           cargo clippy -p paged-raster --features avif-encode --all-targets -- -D warnings
           cargo nextest run -p paged-raster --features avif-encode --no-fail-fast
 
+      # paged-color's tintbox backend (engine ADR 003) sits behind the
+      # `tintbox` feature, which no workspace build turns on yet, so the
+      # steps above never compile it or the fork in vendor/tintbox. Its
+      # parity tests hold the fork's 8-bit output to lcms2's, byte for byte:
+      # the built-in profiles always, the CMYK profile fetched above when
+      # the fetch worked (PAGED_REQUIRE_ICC then fails a run without it).
+      - name: tintbox parity (paged-color --features tintbox)
+        if: ${{ !cancelled() && steps.nextest.outcome != 'skipped' && runner.os == 'Linux' }}
+        run: |
+          cargo clippy -p paged-color --features tintbox --all-targets -- -D warnings
+          cargo nextest run -p paged-color --features tintbox --no-fail-fast
+
       # After a red nextest too, so a run reports both; not after a red lint.
       - name: doctests
         if: ${{ !cancelled() && steps.nextest.outcome != 'skipped' && runner.os == 'Linux' }}
@@ -394,6 +406,12 @@ jobs:
           -p idml-import -p idml-export
           --features paged-canvas-wasm/gpu,paged-sdk/gpu
           -- -D warnings
+      # The tintbox backend is to be the wasm32 CMS too (engine ADR 003), and
+      # no wasm build turns its feature on yet.
+      - name: clippy (wasm32, paged-color --features tintbox)
+        run: >-
+          cargo clippy --target wasm32-unknown-unknown -p paged-color
+          --features tintbox --lib --example cms_speed -- -D warnings
       # scripts/test-wasm.sh runs the wasm-bindgen tests node-hosted, so it
       # needs wasm-bindgen-test-runner (shipped by wasm-bindgen-cli, pinned
       # to the lockfile version) + node on PATH. Without these the lane

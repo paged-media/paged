@@ -57,6 +57,8 @@ mod mox;
 mod pcs;
 mod proof;
 mod qc;
+#[cfg(feature = "tintbox")]
+mod tint;
 
 pub use crate::cmm::Intent;
 pub use bpc::V4_PERCEPTUAL_BLACK;
@@ -78,10 +80,18 @@ pub enum Backend {
     /// moxcms 0.8 (pure Rust, feature `moxcms`): every ICC intent, LUT
     /// and matrix-shaper profiles, 8-bit and float, on every target.
     Moxcms,
+    /// tintbox 0.5 (pure Rust, feature `tintbox`): Little CMS 2.19
+    /// reimplemented, byte-identical to it, on every target.
+    Tintbox,
 }
 
 impl Backend {
-    pub const ALL: [Backend; 3] = [Backend::Lcms2, Backend::Qcms, Backend::Moxcms];
+    pub const ALL: [Backend; 4] = [
+        Backend::Lcms2,
+        Backend::Qcms,
+        Backend::Moxcms,
+        Backend::Tintbox,
+    ];
 
     /// Whether this build carries the backend.
     pub fn is_available(self) -> bool {
@@ -89,6 +99,7 @@ impl Backend {
             Backend::Lcms2 => cfg!(not(target_arch = "wasm32")),
             Backend::Qcms => true,
             Backend::Moxcms => cfg!(feature = "moxcms"),
+            Backend::Tintbox => cfg!(feature = "tintbox"),
         }
     }
 
@@ -110,19 +121,20 @@ impl Backend {
             Backend::Lcms2 => "lcms2",
             Backend::Qcms => "qcms",
             Backend::Moxcms => "moxcms",
+            Backend::Tintbox => "tintbox",
         }
     }
 
     /// The backend compensates the black point itself.
     pub fn has_native_bpc(self) -> bool {
-        self == Backend::Lcms2
+        matches!(self, Backend::Lcms2 | Backend::Tintbox)
     }
 
     /// The backend reaches the PCS (float samples, XYZ and Lab
     /// endpoints), which software BPC, soft proofing and the gamut check
     /// need.
     pub fn reaches_pcs(self) -> bool {
-        matches!(self, Backend::Lcms2 | Backend::Moxcms)
+        matches!(self, Backend::Lcms2 | Backend::Moxcms | Backend::Tintbox)
     }
 }
 
@@ -299,6 +311,8 @@ pub(crate) fn build_leg(
             let _ = native_bpc;
             qc::leg(src, dst, intent)
         }
+        #[cfg(feature = "tintbox")]
+        Backend::Tintbox => tint::leg(src, dst, intent, native_bpc),
         #[allow(unreachable_patterns)]
         other => Err(CmsError::Unavailable(other)),
     }

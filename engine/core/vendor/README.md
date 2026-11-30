@@ -51,6 +51,73 @@ a_damaged` passes against it with the `[patch]` line removed): delete
 `vendor/sqzer-rav1d`, `sqzer-rav1d.patch`, this section and the
 `sqzer-rav1d` lines of both `[patch.crates-io]` tables, then re-lock.
 
+## tintbox
+
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/RayVR/tintbox>, a pure-Rust reimplementation of Little CMS 2.19.1 |
+| Version     | 0.5.0 from crates.io                                            |
+| `.crate`    | sha256 `19d3b9ef45699a6c0e1a13529ddf9aadc23189d246846f8657cb1794f64cb82c` |
+| Licence     | MIT (`tintbox/LICENSE`)                                         |
+| Patch       | `tintbox.patch`                                                 |
+| Decision    | `docs/adr/003-lcms2-color.md`, the note of 2026-11-30           |
+
+**Why.** tintbox is to replace lcms2 as the one CMS of native and wasm32
+(paged-color's `tintbox` feature, `cms::Backend::Tintbox`). It converts 8-bit
+samples to the same bytes as lcms2, but the published crate did it two to four
+times slower. The fork is that crate made fast without changing an output
+byte. What the patch changes:
+
+- the n-D interpolators (`src/interp.rs`) read the shifted `Domain` of each
+  level as a sub-slice instead of cloning the `InterpParams` (three heap
+  allocations per pixel per level), and the 4-input kernel chooses the
+  tetrahedron once for both K slices, as lcms2's `Eval4Inputs` does;
+- the 16-bit tetrahedral kernels (`TetrahedralInterp16`, `PrelinEval8`) choose
+  their case once per pixel, as the path from the cell's base node to its far
+  corner, and then run every channel through one branch-free step, with one
+  contiguous load per node for 1, 3 or 4 channels. The comment on `TetraPath`
+  says why `Rest` is the same value;
+- `PrelinEval16` without pre- or post-linearization curves calls the CLUT on
+  the caller's buffers instead of two 128-sample scratch copies;
+- `do_transform` runs the plain 8-bit chunky formats (1, 3 or 4 channels, no
+  extra channels or flags) through an inlined unpack and pack, specialised by
+  channel count, with lcms2's one-pixel cache (`CachedXFORM`).
+
+Every other file is byte-identical to the published crate, except for the
+patch; the copy leaves out the crate's `Cargo.lock` and `.cargo_vcs_info.json`.
+The crate's own unit tests need its unpublished `tintbox-oracle` and do not run
+from a published copy. **What holds the patch:** paged-color's
+`tests/tintbox_parity.rs` (CI: core-ci's `tintbox parity` step), tintbox
+against lcms2 under every intent with and without BPC, dense 8-bit grids that
+must be the same bytes. Run it after every change, with more profiles than CI
+has where you have them (`PAGED_TINTBOX_PROFILES`, a path list); the speed is
+`cargo run --release -p paged-color --features tintbox,moxcms --example
+cms_speed`.
+
+**Change it:** edit `vendor/tintbox`, then write the patch again from the
+published crate:
+
+```sh
+mkdir -p "$TMPDIR/tb" && rm -rf "$TMPDIR/tb/a" "$TMPDIR/tb/b"
+curl -L https://static.crates.io/crates/tintbox/tintbox-0.5.0.crate | tar -xz -C "$TMPDIR/tb"
+mv "$TMPDIR/tb/tintbox-0.5.0" "$TMPDIR/tb/a" && rm "$TMPDIR/tb/a/Cargo.lock" "$TMPDIR/tb/a/.cargo_vcs_info.json"
+cp -R vendor/tintbox "$TMPDIR/tb/b"
+(cd "$TMPDIR/tb" && diff -ruN a b) \
+  | perl -ne 'next if /^diff /; s/^((?:---|\+\+\+) \S+)\t.*/$1/; print' > vendor/tintbox.patch
+```
+
+**Refresh** (a new upstream release): unpack it as above into
+`vendor/tintbox` (without its `Cargo.lock` and `.cargo_vcs_info.json`), apply
+the patch (`cd vendor/tintbox && patch -p1 < ../tintbox.patch`), resolve what
+no longer applies, run the parity test, then update this table and re-lock
+both workspaces (`cargo metadata` in `engine/core` and in `engine/core/fuzz`).
+Check a copy against its release with `diff -r <unpacked crate> vendor/tintbox`:
+only the two files named above and the patched lines may differ.
+
+**Drop** (a release is as fast, with the same bytes): delete `vendor/tintbox`,
+`tintbox.patch`, this section and the `tintbox` lines of both
+`[patch.crates-io]` tables, then re-lock.
+
 ## vello_shaders
 
 |             |                                                                 |

@@ -1,0 +1,1030 @@
+--- a/src/interp.rs
++++ b/src/interp.rs
+@@ -344,14 +344,46 @@
+ /// # Panics
+ /// Panics (via slice indexing) if `table`, `input`, or `output` are sized
+ /// inconsistently with `p`.
++#[inline]
+ pub fn tetrahedral_16(input: &[u16], output: &mut [u16], table: &[u16], p: &InterpParams) {
+-    // const cmsUInt16Number* LutTable = (cmsUInt16Number*) p -> Table;
+-    // We track a base index `lut` into `table` instead of advancing a pointer.
++    tetrahedral_16_on(
++        input,
++        output,
++        table,
++        [p.domain[0], p.domain[1], p.domain[2]],
++        [p.opta[0], p.opta[1], p.opta[2]],
++        p.n_outputs,
++    );
++}
+ 
+-    let fx: i32 = to_fixed_domain(input[0] as i32 * p.domain[0] as i32);
+-    let fy: i32 = to_fixed_domain(input[1] as i32 * p.domain[1] as i32);
+-    let fz: i32 = to_fixed_domain(input[2] as i32 * p.domain[2] as i32);
++/// [`tetrahedral_16`] on an explicit `domain`/`opta`/`n_outputs`, so the n-D
++/// kernels evaluate a sub-cube on the shifted domain without building a
++/// shifted [`InterpParams`] (three heap copies) for every pixel.
++#[inline]
++fn tetrahedral_16_on(
++    input: &[u16],
++    output: &mut [u16],
++    table: &[u16],
++    domain: [u32; 3],
++    opta: [u32; 3],
++    n_outputs: usize,
++) {
++    let (lut, path) = tetrahedron_16(input, domain, opta);
++    let n = n_outputs.min(output.len());
++    tetra_path_16(&table[lut..], path, &mut output[..n]);
++}
+ 
++/// The tetrahedron `TetrahedralInterp16` picks for `input`: the table offset
++/// of the cell's base node and a [`TetraPath`]. The branch structure is
++/// lcms2's (the nested `rx >= ry` / `ry >= rz` / `rz >= rx` tests); each
++/// leaf's cumulative `X1`/`Y1`/`Z1` offsets become the path's three nodes, in
++/// the order the leaf walks them, with the remainder of each step's axis.
++#[inline(always)]
++fn tetrahedron_16(input: &[u16], domain: [u32; 3], opta: [u32; 3]) -> (usize, TetraPath) {
++    let fx: i32 = to_fixed_domain(input[0] as i32 * domain[0] as i32);
++    let fy: i32 = to_fixed_domain(input[1] as i32 * domain[1] as i32);
++    let fz: i32 = to_fixed_domain(input[2] as i32 * domain[2] as i32);
++
+     let x0 = fixed_to_int(fx);
+     let y0 = fixed_to_int(fy);
+     let z0 = fixed_to_int(fz);
+@@ -360,141 +392,121 @@
+     let ry: i32 = fixed_rest_to_int(fy);
+     let rz: i32 = fixed_rest_to_int(fz);
+ 
+-    let x0_idx = p.opta[2] * x0 as u32;
+-    let mut x1: u32 = if input[0] == 0xFFFF { 0 } else { p.opta[2] };
++    let x0_idx = opta[2] * x0 as u32;
++    let x1: u32 = if input[0] == 0xFFFF { 0 } else { opta[2] };
+ 
+-    let y0_idx = p.opta[1] * y0 as u32;
+-    let mut y1: u32 = if input[1] == 0xFFFF { 0 } else { p.opta[1] };
++    let y0_idx = opta[1] * y0 as u32;
++    let y1: u32 = if input[1] == 0xFFFF { 0 } else { opta[1] };
+ 
+-    let z0_idx = p.opta[0] * z0 as u32;
+-    let mut z1: u32 = if input[2] == 0xFFFF { 0 } else { p.opta[0] };
++    let z0_idx = opta[0] * z0 as u32;
++    let z1: u32 = if input[2] == 0xFFFF { 0 } else { opta[0] };
+ 
+     // LutTable += X0+Y0+Z0;
+-    let mut lut: usize = (x0_idx + y0_idx + z0_idx) as usize;
++    let lut: usize = (x0_idx + y0_idx + z0_idx) as usize;
++    let far = (x1 + y1 + z1) as usize;
++    let (x1, y1, z1) = (x1 as usize, y1 as usize, z1 as usize);
+ 
+-    let total_out = p.n_outputs;
+-
+-    // Output should be computed as x = ROUND_FIXED_TO_INT(_cmsToFixedDomain(Rest))
+-    // ... t = Rest+0x8001, x = (t + (t>>16))>>16.
+-    if rx >= ry {
++    let path = if rx >= ry {
+         if ry >= rz {
+-            y1 += x1;
+-            z1 += y1;
+-            for out in output.iter_mut().take(total_out) {
+-                let c1 = table[lut + x1 as usize] as i32;
+-                let c2 = table[lut + y1 as usize] as i32;
+-                let c3 = table[lut + z1 as usize] as i32;
+-                let c0 = table[lut] as i32;
+-                lut += 1;
+-                let c3 = c3 - c2;
+-                let c2 = c2 - c1;
+-                let c1 = c1 - c0;
+-                let rest = c1
+-                    .wrapping_mul(rx)
+-                    .wrapping_add(c2.wrapping_mul(ry))
+-                    .wrapping_add(c3.wrapping_mul(rz))
+-                    .wrapping_add(0x8001);
+-                *out = (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
++            // y1 += x1; z1 += y1: c1 = X1-c0, c2 = Y1-X1, c3 = Z1-Y1.
++            TetraPath {
++                node: [x1, x1 + y1, far],
++                rest: [rx, ry, rz],
+             }
+         } else if rz >= rx {
+-            x1 += z1;
+-            y1 += x1;
+-            for out in output.iter_mut().take(total_out) {
+-                let c1 = table[lut + x1 as usize] as i32;
+-                let c2 = table[lut + y1 as usize] as i32;
+-                let c3 = table[lut + z1 as usize] as i32;
+-                let c0 = table[lut] as i32;
+-                lut += 1;
+-                let c2 = c2 - c1;
+-                let c1 = c1 - c3;
+-                let c3 = c3 - c0;
+-                let rest = c1
+-                    .wrapping_mul(rx)
+-                    .wrapping_add(c2.wrapping_mul(ry))
+-                    .wrapping_add(c3.wrapping_mul(rz))
+-                    .wrapping_add(0x8001);
+-                *out = (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
++            // x1 += z1; y1 += x1: c3 = Z1-c0, c1 = X1-Z1, c2 = Y1-X1.
++            TetraPath {
++                node: [z1, z1 + x1, far],
++                rest: [rz, rx, ry],
+             }
+         } else {
+-            z1 += x1;
+-            y1 += z1;
+-            for out in output.iter_mut().take(total_out) {
+-                let c1 = table[lut + x1 as usize] as i32;
+-                let c2 = table[lut + y1 as usize] as i32;
+-                let c3 = table[lut + z1 as usize] as i32;
+-                let c0 = table[lut] as i32;
+-                lut += 1;
+-                let c2 = c2 - c3;
+-                let c3 = c3 - c1;
+-                let c1 = c1 - c0;
+-                let rest = c1
+-                    .wrapping_mul(rx)
+-                    .wrapping_add(c2.wrapping_mul(ry))
+-                    .wrapping_add(c3.wrapping_mul(rz))
+-                    .wrapping_add(0x8001);
+-                *out = (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
++            // z1 += x1; y1 += z1: c1 = X1-c0, c3 = Z1-X1, c2 = Y1-Z1.
++            TetraPath {
++                node: [x1, x1 + z1, far],
++                rest: [rx, rz, ry],
+             }
+         }
+     } else if rx >= rz {
+-        x1 += y1;
+-        z1 += x1;
+-        for out in output.iter_mut().take(total_out) {
+-            let c1 = table[lut + x1 as usize] as i32;
+-            let c2 = table[lut + y1 as usize] as i32;
+-            let c3 = table[lut + z1 as usize] as i32;
+-            let c0 = table[lut] as i32;
+-            lut += 1;
+-            let c3 = c3 - c1;
+-            let c1 = c1 - c2;
+-            let c2 = c2 - c0;
+-            let rest = c1
+-                .wrapping_mul(rx)
+-                .wrapping_add(c2.wrapping_mul(ry))
+-                .wrapping_add(c3.wrapping_mul(rz))
+-                .wrapping_add(0x8001);
+-            *out = (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
++        // x1 += y1; z1 += x1: c2 = Y1-c0, c1 = X1-Y1, c3 = Z1-X1.
++        TetraPath {
++            node: [y1, y1 + x1, far],
++            rest: [ry, rx, rz],
+         }
+     } else if ry >= rz {
+-        z1 += y1;
+-        x1 += z1;
+-        for out in output.iter_mut().take(total_out) {
+-            let c1 = table[lut + x1 as usize] as i32;
+-            let c2 = table[lut + y1 as usize] as i32;
+-            let c3 = table[lut + z1 as usize] as i32;
+-            let c0 = table[lut] as i32;
+-            lut += 1;
+-            let c1 = c1 - c3;
+-            let c3 = c3 - c2;
+-            let c2 = c2 - c0;
+-            let rest = c1
+-                .wrapping_mul(rx)
+-                .wrapping_add(c2.wrapping_mul(ry))
+-                .wrapping_add(c3.wrapping_mul(rz))
+-                .wrapping_add(0x8001);
+-            *out = (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
++        // z1 += y1; x1 += z1: c2 = Y1-c0, c3 = Z1-Y1, c1 = X1-Z1.
++        TetraPath {
++            node: [y1, y1 + z1, far],
++            rest: [ry, rz, rx],
+         }
+     } else {
+-        y1 += z1;
+-        x1 += y1;
+-        for out in output.iter_mut().take(total_out) {
+-            let c1 = table[lut + x1 as usize] as i32;
+-            let c2 = table[lut + y1 as usize] as i32;
+-            let c3 = table[lut + z1 as usize] as i32;
+-            let c0 = table[lut] as i32;
+-            lut += 1;
+-            let c1 = c1 - c2;
+-            let c2 = c2 - c3;
+-            let c3 = c3 - c0;
+-            let rest = c1
+-                .wrapping_mul(rx)
+-                .wrapping_add(c2.wrapping_mul(ry))
+-                .wrapping_add(c3.wrapping_mul(rz))
+-                .wrapping_add(0x8001);
+-            *out = (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
++        // y1 += z1; x1 += y1: c3 = Z1-c0, c2 = Y1-Z1, c1 = X1-Y1.
++        TetraPath {
++            node: [z1, z1 + y1, far],
++            rest: [rz, ry, rx],
+         }
++    };
++    (lut, path)
++}
++
++/// One tetrahedron of a 16-bit 3-D CLUT cell, as the path from the cell's base
++/// node to its far corner: `node` are the table offsets (from the base) of the
++/// three nodes it passes, `rest` the fixed-point remainder of the axis each
++/// step moves along.
++///
++/// lcms2 writes each of its six cases as `Rest = c1*rx + c2*ry + c3*rz + 0x8001`
++/// with `c1`/`c2`/`c3` the differences of that case's X, Y and Z steps.
++/// [`tetra_step`] adds the same three products in path order instead. Every
++/// operation is wrapping `i32` arithmetic, and wrapping addition is associative
++/// and commutative, so `Rest`, and with it every output, is the same value.
++#[derive(Clone, Copy)]
++pub(crate) struct TetraPath {
++    pub(crate) node: [usize; 3],
++    pub(crate) rest: [i32; 3],
++}
++
++/// Interpolate `output.len()` channels in the tetrahedron `path` of the cell
++/// whose base node starts `t`.
++#[inline(always)]
++pub(crate) fn tetra_path_16(t: &[u16], path: TetraPath, output: &mut [u16]) {
++    if let Ok(out) = <&mut [u16; 1]>::try_from(&mut *output) {
++        *out = tetra_path_16_n::<1>(t, path);
++    } else if let Ok(out) = <&mut [u16; 3]>::try_from(&mut *output) {
++        *out = tetra_path_16_n::<3>(t, path);
++    } else if let Ok(out) = <&mut [u16; 4]>::try_from(&mut *output) {
++        *out = tetra_path_16_n::<4>(t, path);
++    } else {
++        let [o1, o2, o3] = path.node;
++        for (ch, out) in output.iter_mut().enumerate() {
++            *out = tetra_step(t[ch], t[o1 + ch], t[o2 + ch], t[o3 + ch], path.rest);
++        }
+     }
+ }
+ 
++/// [`tetra_path_16`] for a known channel count: each node's `N` samples are one
++/// contiguous load.
++#[inline(always)]
++pub(crate) fn tetra_path_16_n<const N: usize>(t: &[u16], path: TetraPath) -> [u16; N] {
++    let [o1, o2, o3] = path.node;
++    let c0: &[u16; N] = t[..N].try_into().unwrap();
++    let c1: &[u16; N] = t[o1..o1 + N].try_into().unwrap();
++    let c2: &[u16; N] = t[o2..o2 + N].try_into().unwrap();
++    let c3: &[u16; N] = t[o3..o3 + N].try_into().unwrap();
++    core::array::from_fn(|ch| tetra_step(c0[ch], c1[ch], c2[ch], c3[ch], path.rest))
++}
++
++/// One channel of a 16-bit tetrahedral step along the path `c0 → c1 → c2 → c3`,
++/// with lcms2's rounding: `t = Rest + 0x8001`, then `c0 + ((t + (t >> 16)) >> 16)`.
++#[inline(always)]
++fn tetra_step(c0: u16, c1: u16, c2: u16, c3: u16, rest: [i32; 3]) -> u16 {
++    let (c0, c1, c2, c3) = (c0 as i32, c1 as i32, c2 as i32, c3 as i32);
++    let r = (c1 - c0)
++        .wrapping_mul(rest[0])
++        .wrapping_add((c2 - c1).wrapping_mul(rest[1]))
++        .wrapping_add((c3 - c2).wrapping_mul(rest[2]))
++        .wrapping_add(0x8001);
++    (c0 as u16).wrapping_add(((r.wrapping_add(r >> 16)) >> 16) as u16)
++}
++
+ /// `LinearInterp` (cmsintrp.c:184): fixed-point lerp used by the 16-bit n-D
+ /// `EvalN` routines. `dif = (u32)(h - l) * a + 0x8000; dif = (dif >> 16) + l`.
+ ///
+@@ -580,8 +592,10 @@
+     let kk0 = (p.opta[0] as i32 * k0) as usize;
+     let kk1 = (p.opta[0] as i32 * k1) as usize;
+ 
+-    for (oc, out) in output.iter_mut().enumerate().take(total_out) {
+-        *out = linear_interp(rk, table[kk0 + oc] as i32, table[kk1 + oc] as i32);
++    let n = total_out.min(output.len());
++    let (lo, hi) = (&table[kk0..kk0 + n], &table[kk1..kk1 + n]);
++    for ((out, &l), &h) in output[..n].iter_mut().zip(lo).zip(hi) {
++        *out = linear_interp(rk, l as i32, h as i32);
+     }
+ }
+ 
+@@ -870,16 +884,37 @@
+ /// `input` is 3 f32 channels, `output` receives `p.n_outputs` f32 channels, and
+ /// `table` is the flattened CLUT grid (`n_outputs` f32 per node).
+ pub fn tetrahedral_float(input: &[f32], output: &mut [f32], table: &[f32], p: &InterpParams) {
++    tetrahedral_float_on(
++        input,
++        output,
++        table,
++        [p.domain[0], p.domain[1], p.domain[2]],
++        [p.opta[0], p.opta[1], p.opta[2]],
++        p.n_outputs,
++    );
++}
++
++/// [`tetrahedral_float`] on an explicit `domain`/`opta`/`n_outputs` (see
++/// [`tetrahedral_16_on`]).
++#[inline]
++fn tetrahedral_float_on(
++    input: &[f32],
++    output: &mut [f32],
++    table: &[f32],
++    domain: [u32; 3],
++    opta: [u32; 3],
++    n_outputs: usize,
++) {
+     // #define DENS(i,j,k) (LutTable[(i)+(j)+(k)+OutChan])
+     let dens =
+         |x: i32, y: i32, z: i32, out_chan: i32| -> f32 { table[(x + y + z + out_chan) as usize] };
+ 
+-    let total_out = p.n_outputs as i32;
++    let total_out = n_outputs as i32;
+ 
+     // We need some clipping here
+-    let px = fclamp(input[0]) * p.domain[0] as f32;
+-    let py = fclamp(input[1]) * p.domain[1] as f32;
+-    let pz = fclamp(input[2]) * p.domain[2] as f32;
++    let px = fclamp(input[0]) * domain[0] as f32;
++    let py = fclamp(input[1]) * domain[1] as f32;
++    let pz = fclamp(input[2]) * domain[2] as f32;
+ 
+     let x0 = px.floor() as i32;
+     let rx = px - x0 as f32;
+@@ -888,28 +923,28 @@
+     let z0 = pz.floor() as i32;
+     let rz = pz - z0 as f32;
+ 
+-    let x0i = p.opta[2] as i32 * x0;
++    let x0i = opta[2] as i32 * x0;
+     let x1 = x0i
+         + if fclamp(input[0]) >= 1.0 {
+             0
+         } else {
+-            p.opta[2] as i32
++            opta[2] as i32
+         };
+ 
+-    let y0i = p.opta[1] as i32 * y0;
++    let y0i = opta[1] as i32 * y0;
+     let y1 = y0i
+         + if fclamp(input[1]) >= 1.0 {
+             0
+         } else {
+-            p.opta[1] as i32
++            opta[1] as i32
+         };
+ 
+-    let z0i = p.opta[0] as i32 * z0;
++    let z0i = opta[0] as i32 * z0;
+     let z1 = z0i
+         + if fclamp(input[2]) >= 1.0 {
+             0
+         } else {
+-            p.opta[0] as i32
++            opta[0] as i32
+         };
+ 
+     let mut out_chan = 0i32;
+@@ -986,22 +1021,37 @@
+ /// Panics if `p.n_inputs < 4` (use [`tetrahedral_16`] for 3 inputs).
+ pub fn eval_n_inputs(input: &[u16], output: &mut [u16], table: &[u16], p: &InterpParams) {
+     assert!(p.n_inputs >= 4, "eval_n_inputs requires >= 4 inputs");
+-    eval_n_inputs_rec(input, output, table, p, p.n_inputs);
++    eval_n_inputs_rec(input, output, table, p, &p.domain, p.n_inputs);
+ }
+ 
+ /// Recursive worker for [`eval_n_inputs`]. `n` is the number of *remaining*
+-/// inputs at this level (counts down to 3, where the tetrahedral kernel runs).
+-fn eval_n_inputs_rec(input: &[u16], output: &mut [u16], table: &[u16], p: &InterpParams, n: usize) {
++/// inputs at this level (counts down to 3, where the tetrahedral kernel runs);
++/// `domain` is this level's `Domain` (lcms2's shifted copy is `&domain[1..]`).
++fn eval_n_inputs_rec(
++    input: &[u16],
++    output: &mut [u16],
++    table: &[u16],
++    p: &InterpParams,
++    domain: &[u32],
++    n: usize,
++) {
+     if n == 3 {
+         // lcms2 inlines TetrahedralInterp16 here; tetrahedral_16 is bit-identical.
+-        tetrahedral_16(input, output, table, p);
++        tetrahedral_16_on(
++            input,
++            output,
++            table,
++            [domain[0], domain[1], domain[2]],
++            [p.opta[0], p.opta[1], p.opta[2]],
++            p.n_outputs,
++        );
+         return;
+     }
+ 
+     // NM = N - 1 in the C macro; the first input is fixed on opta[NM]/Domain[0].
+     let nm = n - 1;
+ 
+-    let fk = to_fixed_domain(input[0] as i32 * p.domain[0] as i32);
++    let fk = to_fixed_domain(input[0] as i32 * domain[0] as i32);
+     let k0 = fixed_to_int(fk);
+     let rk = fixed_rest_to_int(fk);
+ 
+@@ -1010,10 +1060,10 @@
+     let k0_idx = opta_nm * k0;
+     let k1_idx = opta_nm * (k0 + if input[0] != 0xFFFF { 1 } else { 0 });
+ 
+-    // p1 is *p with Domain shifted left by one (Domain[0..NM] <- Domain[1..N]).
+-    // opta/n_samples are untouched by the C memmove, so the inner level reads the
+-    // same opta entries.
+-    let p1 = shift_domain(p, nm);
++    // The inner level reads Domain shifted left by one (the C memmove of
++    // Domain[1..N] onto Domain[0..NM]); opta/n_samples are untouched by it, so
++    // the inner level reads the same opta entries.
++    let inner = &domain[1..];
+ 
+     let n_out = p.n_outputs;
+     let mut tmp1 = [0u16; MAX_STAGE_CHANNELS];
+@@ -1023,14 +1073,16 @@
+         &input[1..],
+         &mut tmp1[..n_out],
+         &table[k0_idx as usize..],
+-        &p1,
++        p,
++        inner,
+         nm,
+     );
+     eval_n_inputs_rec(
+         &input[1..],
+         &mut tmp2[..n_out],
+         &table[k1_idx as usize..],
+-        &p1,
++        p,
++        inner,
+         nm,
+     );
+ 
+@@ -1044,10 +1096,9 @@
+ ///
+ /// This is the `n == 4` case of [`eval_n_inputs_rec`] flattened: bracket
+ /// `input[0]` on `opta[3]`/`domain[0]`, evaluate the two 3-input sub-cubes at
+-/// table offsets `k0_idx`/`k1_idx` with [`tetrahedral_16`] (the `n == 3`
+-/// recursion base), and blend by `rk` with [`linear_interp`]. The scratch is
+-/// sized to `p.n_outputs` (not `MAX_STAGE_CHANNELS`), avoiding the per-pixel
+-/// 128-wide zeroing the generic recursion pays twice.
++/// table offsets `k0_idx`/`k1_idx` (the `n == 3` recursion base), and blend by
++/// `rk` with [`linear_interp`]. Both sub-cubes are read at `input[1..]`, so they
++/// share one tetrahedron, which is chosen once (as `Eval4Inputs` does).
+ ///
+ /// # Panics
+ /// Panics if `p.n_inputs != 4`.
+@@ -1066,39 +1117,33 @@
+ 
+     // Inner level reads input[1..] with Domain shifted left by one; opta/n_samples
+     // are untouched (matching the C memmove of only `Domain`).
+-    let p1 = shift_domain(p, 3);
++    let domain = [p.domain[1], p.domain[2], p.domain[3]];
++    let opta = [p.opta[0], p.opta[1], p.opta[2]];
++    let (lut, path) = tetrahedron_16(&input[1..], domain, opta);
++    let low = &table[k0_idx as usize + lut..];
++    let high = &table[k1_idx as usize + lut..];
+ 
+     let n_out = p.n_outputs;
+-
+-    // tetrahedral_16 fully writes all `n_out` outputs (it never reads the buffer
+-    // first), so the low sub-cube goes into a stack scratch holding exactly the
+-    // active `n_out` prefix and the high sub-cube is written straight into
+-    // `output`; we then blend in place. This drops the generic recursion's TWO
+-    // per-pixel 128-wide zeroed scratch buffers to a single `n_out`-wide one with
+-    // no heap allocation.
+-    let mut tmp1 = SCRATCH_ZERO;
+-    let tmp1 = &mut tmp1[..n_out];
+-
+-    tetrahedral_16(&input[1..], tmp1, &table[k0_idx as usize..], &p1);
+-    tetrahedral_16(
+-        &input[1..],
+-        &mut output[..n_out],
+-        &table[k1_idx as usize..],
+-        &p1,
+-    );
+-
+-    for i in 0..n_out {
+-        output[i] = linear_interp(rk, tmp1[i] as i32, output[i] as i32);
++    let output = &mut output[..n_out];
++    if let Ok(out) = <&mut [u16; 3]>::try_from(&mut *output) {
++        let (a, b) = (tetra_path_16_n::<3>(low, path), tetra_path_16_n::<3>(high, path));
++        *out = core::array::from_fn(|i| linear_interp(rk, a[i] as i32, b[i] as i32));
++    } else if let Ok(out) = <&mut [u16; 4]>::try_from(&mut *output) {
++        let (a, b) = (tetra_path_16_n::<4>(low, path), tetra_path_16_n::<4>(high, path));
++        *out = core::array::from_fn(|i| linear_interp(rk, a[i] as i32, b[i] as i32));
++    } else {
++        // The low sub-cube into a stack scratch of the active `n_out` prefix, the
++        // high one straight into `output`, then blend in place.
++        let mut tmp1 = [0u16; MAX_STAGE_CHANNELS];
++        let tmp1 = &mut tmp1[..n_out];
++        tetra_path_16(low, path, tmp1);
++        tetra_path_16(high, path, output);
++        for i in 0..n_out {
++            output[i] = linear_interp(rk, tmp1[i] as i32, output[i] as i32);
++        }
+     }
+ }
+ 
+-/// Zero-filled backing for the unrolled-kernel scratch (one per pixel, on the
+-/// stack). `tetrahedral_16` overwrites every active output before it is read, so
+-/// the zero fill is never observed; it exists only to give a fixed-size,
+-/// heap-free, `forbid(unsafe_code)`-clean array we can slice to the active
+-/// `n_out` prefix.
+-const SCRATCH_ZERO: [u16; MAX_STAGE_CHANNELS] = [0u16; MAX_STAGE_CHANNELS];
+-
+ /// Float n-D interpolation for 4..=15 inputs, bit-identical to lcms2's
+ /// `Eval4InputsFloat`..`Eval15InputsFloat`. Same decomposition as
+ /// [`eval_n_inputs`] but in floating point, bottoming out at
+@@ -1108,7 +1153,7 @@
+ /// Panics if `p.n_inputs < 4`.
+ pub fn eval_n_inputs_float(input: &[f32], output: &mut [f32], table: &[f32], p: &InterpParams) {
+     assert!(p.n_inputs >= 4, "eval_n_inputs_float requires >= 4 inputs");
+-    eval_n_inputs_float_rec(input, output, table, p, p.n_inputs);
++    eval_n_inputs_float_rec(input, output, table, p, &p.domain, p.n_inputs);
+ }
+ 
+ fn eval_n_inputs_float_rec(
+@@ -1116,16 +1161,24 @@
+     output: &mut [f32],
+     table: &[f32],
+     p: &InterpParams,
++    domain: &[u32],
+     n: usize,
+ ) {
+     if n == 3 {
+-        tetrahedral_float(input, output, table, p);
++        tetrahedral_float_on(
++            input,
++            output,
++            table,
++            [domain[0], domain[1], domain[2]],
++            [p.opta[0], p.opta[1], p.opta[2]],
++            p.n_outputs,
++        );
+         return;
+     }
+ 
+     let nm = n - 1;
+ 
+-    let pk = fclamp(input[0]) * p.domain[0] as f32;
++    let pk = fclamp(input[0]) * domain[0] as f32;
+     let k0 = quick_floor(pk);
+     let rest = pk - k0 as f32;
+ 
+@@ -1133,7 +1186,7 @@
+     let k0_idx = opta_nm * k0;
+     let k1_idx = k0_idx + if fclamp(input[0]) >= 1.0 { 0 } else { opta_nm };
+ 
+-    let p1 = shift_domain(p, nm);
++    let inner = &domain[1..];
+ 
+     let n_out = p.n_outputs;
+     let mut tmp1 = [0f32; MAX_STAGE_CHANNELS];
+@@ -1143,14 +1196,16 @@
+         &input[1..],
+         &mut tmp1[..n_out],
+         &table[k0_idx as usize..],
+-        &p1,
++        p,
++        inner,
+         nm,
+     );
+     eval_n_inputs_float_rec(
+         &input[1..],
+         &mut tmp2[..n_out],
+         &table[k1_idx as usize..],
+-        &p1,
++        p,
++        inner,
+         nm,
+     );
+ 
+@@ -1183,7 +1238,8 @@
+     let k0_idx = opta_nm * k0;
+     let k1_idx = k0_idx + if fclamp(input[0]) >= 1.0 { 0 } else { opta_nm };
+ 
+-    let p1 = shift_domain(p, 3);
++    let domain = [p.domain[1], p.domain[2], p.domain[3]];
++    let opta = [p.opta[0], p.opta[1], p.opta[2]];
+ 
+     let n_out = p.n_outputs;
+ 
+@@ -1192,12 +1248,21 @@
+     let mut tmp1 = SCRATCH_ZERO_F32;
+     let tmp1 = &mut tmp1[..n_out];
+ 
+-    tetrahedral_float(&input[1..], tmp1, &table[k0_idx as usize..], &p1);
+-    tetrahedral_float(
++    tetrahedral_float_on(
+         &input[1..],
++        tmp1,
++        &table[k0_idx as usize..],
++        domain,
++        opta,
++        n_out,
++    );
++    tetrahedral_float_on(
++        &input[1..],
+         &mut output[..n_out],
+         &table[k1_idx as usize..],
+-        &p1,
++        domain,
++        opta,
++        n_out,
+     );
+ 
+     for i in 0..n_out {
+@@ -1207,7 +1272,7 @@
+     }
+ }
+ 
+-/// Float counterpart of [`SCRATCH_ZERO`] for [`eval_4_inputs_float`].
++/// Zero-filled backing for [`eval_4_inputs_float`]'s per-pixel scratch.
+ const SCRATCH_ZERO_F32: [f32; MAX_STAGE_CHANNELS] = [0f32; MAX_STAGE_CHANNELS];
+ 
+ /// `_cmsQuickFloor` (lcms2_internal.h, the fast-floor path; `CMS_DONT_USE_FAST_FLOOR`
+@@ -1224,20 +1289,4 @@
+     // halves[0] = low 32 bits of the f64 on little-endian; `>> 16` is arithmetic
+     // (signed int shift in C).
+     (temp.to_bits() as u32 as i32) >> 16
+-}
+-
+-/// Build the inner-level [`InterpParams`] for the n-D recursion: a copy of `p`
+-/// with `domain` shifted left by one (`domain[0..keep] = p.domain[1..=keep]`) and
+-/// `n_inputs` reduced. lcms2 only `memmove`s `Domain` (and offsets `Table`); it
+-/// leaves `opta`/`nSamples`/`nOutputs` untouched, and so does this.
+-fn shift_domain(p: &InterpParams, keep: usize) -> InterpParams {
+-    let mut domain = p.domain.clone();
+-    domain[..keep].copy_from_slice(&p.domain[1..=keep]);
+-    InterpParams {
+-        n_inputs: keep,
+-        n_outputs: p.n_outputs,
+-        n_samples: p.n_samples.clone(),
+-        domain,
+-        opta: p.opta.clone(),
+-    }
+ }
+--- a/src/opt/resampling.rs
++++ b/src/opt/resampling.rs
+@@ -27,7 +27,9 @@
+ use crate::curve::{build_tabulated_16, reverse_tone_curve_ex, ToneCurve};
+ use crate::fixed::{from_8_to_16, to_fixed_domain};
+ use crate::format::decode::{PixelFormat, PT_CMYK, PT_GRAY, PT_RGB};
+-use crate::interp::{interp_factory, Interp16, InterpFn, InterpParams, MAX_STAGE_CHANNELS};
++use crate::interp::{
++    interp_factory, tetra_path_16, Interp16, InterpFn, InterpParams, TetraPath, MAX_STAGE_CHANNELS,
++};
+ use crate::pipeline::{Pipeline, Stage};
+ 
+ /// lcms2 `PRELINEARIZATION_POINTS` (cmsopt.c:418).
+@@ -135,7 +137,19 @@
+ 
+ impl Prelin16Eval {
+     /// lcms2 `PrelinEval16`.
++    #[inline]
+     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
++        if self.curve_in.is_none() && self.curve_out.is_none() {
++            // Both curve sets are `Eval16nop1D`: the CLUT reads the input and
++            // writes the output, without the two scratch copies.
++            self.clut_interp.eval(
++                &input[..self.n_inputs],
++                &mut output[..self.n_outputs],
++                &self.clut_table,
++                &self.clut_params,
++            );
++            return;
++        }
+         let mut abc = [0u16; MAX_STAGE_CHANNELS];
+         for i in 0..self.n_inputs {
+             abc[i] = match &self.curve_in {
+@@ -230,6 +244,12 @@
+ 
+     /// lcms2 `PrelinEval8` (cmsopt.c:929-1016). `input` carries 3 u16 channels
+     /// from an 8-bit format (`>> 8` recovers the byte).
++    ///
++    /// The six cases are lcms2's, tested in its order; each one's `c1`/`c2`/`c3`
++    /// differences are the steps of a path through the cell, so the case is
++    /// chosen once per pixel and the channels run the shared path kernel
++    /// (`interp::tetra_path_16`, which says why the sum is the same value).
++    #[inline]
+     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
+         let r = (input[0] >> 8) as usize;
+         let g = (input[1] >> 8) as usize;
+@@ -243,59 +263,60 @@
+         let ry = self.ry[g] as i32;
+         let rz = self.rz[b] as i32;
+ 
+-        let x1 = x0 + if rx == 0 { 0 } else { self.opta[2] as i32 };
+-        let y1 = y0 + if ry == 0 { 0 } else { self.opta[1] as i32 };
+-        let z1 = z0 + if rz == 0 { 0 } else { self.opta[0] as i32 };
++        // X1 - X0, Y1 - Y0, Z1 - Z0.
++        let dx = if rx == 0 { 0 } else { self.opta[2] as usize };
++        let dy = if ry == 0 { 0 } else { self.opta[1] as usize };
++        let dz = if rz == 0 { 0 } else { self.opta[0] as usize };
++        let far = dx + dy + dz;
+ 
+-        let total_out = self.n_outputs;
+-        let t = &self.table;
+-        // DENS(i,j,k) = LutTable[i + j + k + OutChan]
+-        let dens = |i: i32, j: i32, k: i32, out_chan: i32| -> i32 {
+-            t[(i + j + k + out_chan) as usize] as i32
++        // DENS(i,j,k) = LutTable[i + j + k + OutChan]; the path's nodes are
++        // offsets from DENS(X0, Y0, Z0).
++        let path = if rx >= ry && ry >= rz {
++            // c1 = X1Y0Z0 - c0, c2 = X1Y1Z0 - X1Y0Z0, c3 = X1Y1Z1 - X1Y1Z0.
++            TetraPath {
++                node: [dx, dx + dy, far],
++                rest: [rx, ry, rz],
++            }
++        } else if rx >= rz && rz >= ry {
++            // c1 = X1Y0Z0 - c0, c3 = X1Y0Z1 - X1Y0Z0, c2 = X1Y1Z1 - X1Y0Z1.
++            TetraPath {
++                node: [dx, dx + dz, far],
++                rest: [rx, rz, ry],
++            }
++        } else if rz >= rx && rx >= ry {
++            // c3 = X0Y0Z1 - c0, c1 = X1Y0Z1 - X0Y0Z1, c2 = X1Y1Z1 - X1Y0Z1.
++            TetraPath {
++                node: [dz, dz + dx, far],
++                rest: [rz, rx, ry],
++            }
++        } else if ry >= rx && rx >= rz {
++            // c2 = X0Y1Z0 - c0, c1 = X1Y1Z0 - X0Y1Z0, c3 = X1Y1Z1 - X1Y1Z0.
++            TetraPath {
++                node: [dy, dy + dx, far],
++                rest: [ry, rx, rz],
++            }
++        } else if ry >= rz && rz >= rx {
++            // c2 = X0Y1Z0 - c0, c3 = X0Y1Z1 - X0Y1Z0, c1 = X1Y1Z1 - X0Y1Z1.
++            TetraPath {
++                node: [dy, dy + dz, far],
++                rest: [ry, rz, rx],
++            }
++        } else if rz >= ry && ry >= rx {
++            // c3 = X0Y0Z1 - c0, c2 = X0Y1Z1 - X0Y0Z1, c1 = X1Y1Z1 - X0Y1Z1.
++            TetraPath {
++                node: [dz, dz + dy, far],
++                rest: [rz, ry, rx],
++            }
++        } else {
++            // c1 = c2 = c3 = 0: every output is c0.
++            TetraPath {
++                node: [0, 0, 0],
++                rest: [0, 0, 0],
++            }
+         };
+ 
+-        for out_chan in 0..total_out as i32 {
+-            let c0 = dens(x0, y0, z0, out_chan);
+-            let (c1, c2, c3);
+-
+-            if rx >= ry && ry >= rz {
+-                c1 = dens(x1, y0, z0, out_chan) - c0;
+-                c2 = dens(x1, y1, z0, out_chan) - dens(x1, y0, z0, out_chan);
+-                c3 = dens(x1, y1, z1, out_chan) - dens(x1, y1, z0, out_chan);
+-            } else if rx >= rz && rz >= ry {
+-                c1 = dens(x1, y0, z0, out_chan) - c0;
+-                c2 = dens(x1, y1, z1, out_chan) - dens(x1, y0, z1, out_chan);
+-                c3 = dens(x1, y0, z1, out_chan) - dens(x1, y0, z0, out_chan);
+-            } else if rz >= rx && rx >= ry {
+-                c1 = dens(x1, y0, z1, out_chan) - dens(x0, y0, z1, out_chan);
+-                c2 = dens(x1, y1, z1, out_chan) - dens(x1, y0, z1, out_chan);
+-                c3 = dens(x0, y0, z1, out_chan) - c0;
+-            } else if ry >= rx && rx >= rz {
+-                c1 = dens(x1, y1, z0, out_chan) - dens(x0, y1, z0, out_chan);
+-                c2 = dens(x0, y1, z0, out_chan) - c0;
+-                c3 = dens(x1, y1, z1, out_chan) - dens(x1, y1, z0, out_chan);
+-            } else if ry >= rz && rz >= rx {
+-                c1 = dens(x1, y1, z1, out_chan) - dens(x0, y1, z1, out_chan);
+-                c2 = dens(x0, y1, z0, out_chan) - c0;
+-                c3 = dens(x0, y1, z1, out_chan) - dens(x0, y1, z0, out_chan);
+-            } else if rz >= ry && ry >= rx {
+-                c1 = dens(x1, y1, z1, out_chan) - dens(x0, y1, z1, out_chan);
+-                c2 = dens(x0, y1, z1, out_chan) - dens(x0, y0, z1, out_chan);
+-                c3 = dens(x0, y0, z1, out_chan) - c0;
+-            } else {
+-                c1 = 0;
+-                c2 = 0;
+-                c3 = 0;
+-            }
+-
+-            let rest = c1
+-                .wrapping_mul(rx)
+-                .wrapping_add(c2.wrapping_mul(ry))
+-                .wrapping_add(c3.wrapping_mul(rz))
+-                .wrapping_add(0x8001);
+-            output[out_chan as usize] =
+-                (c0 as u16).wrapping_add(((rest.wrapping_add(rest >> 16)) >> 16) as u16);
+-        }
++        let base = (x0 + y0 + z0) as usize;
++        tetra_path_16(&self.table[base..], path, &mut output[..self.n_outputs]);
+     }
+ }
+ 
+@@ -311,6 +332,7 @@
+ }
+ 
+ impl BakedEval {
++    #[inline]
+     pub fn eval(&self, input: &[u16], output: &mut [u16]) {
+         match self {
+             BakedEval::Prelin16(p) => p.eval(input, output),
+--- a/src/transform.rs
++++ b/src/transform.rs
+@@ -39,6 +39,7 @@
+ 
+ use crate::color::CIEXYZ;
+ use crate::context::Context;
++use crate::fixed::{from_16_to_8, from_8_to_16};
+ use crate::format::{
+     self, formatter_is_float, get_input_formatter, get_input_formatter_float, get_output_formatter,
+     get_output_formatter_float, AlphaCopyPlan, PackFloatFn, PackFn, UnpackFloatFn, UnpackFn,
+@@ -961,6 +962,16 @@
+         // curve through the builtin path, so output is byte-for-byte unchanged.
+         let ctx = Context::new();
+ 
++        if self.gamut_check.is_none() && !fmts.is_float && fmts.alpha_copy.is_none() {
++            if let (Some(n_in), Some(n_out)) = (
++                plain_8bit_channels(fmts.in_fmt),
++                plain_8bit_channels(fmts.out_fmt),
++            ) {
++                self.do_transform_plain_8(&ctx, input, output, n_pixels, n_in, n_out);
++                return;
++            }
++        }
++
+         // Reusable per-pixel eval output + gamut-marker buffers, allocated ONCE here
+         // and overwritten per pixel — the `_into` evals write straight into these,
+         // so the per-pixel `eval_*` no longer heap-allocates a `Vec`.
+@@ -1026,39 +1037,7 @@
+                         self.lut.eval_16_in_into(&ctx, &win[..in_ch], &mut wout);
+                     }
+                 } else {
+-                    match &self.opt_eval {
+-                        // lcms2 `MatShaperEval16`: the 1.14-fixed RGB matrix-shaper
+-                        // evaluator (Lcms2Compat). Replaces the float pipeline eval.
+-                        OptimizedEval::MatShaper(data) => {
+-                            let res = data.eval(&[win[0], win[1], win[2]]);
+-                            wout[..3].copy_from_slice(&res);
+-                        }
+-                        // lcms2 `FastEvaluateCurves8/16` / `FastIdentity16`
+-                        // (OptimizeByJoiningCurves).
+-                        OptimizedEval::Curves(c) => {
+-                            c.eval(&win[..in_ch], &mut wout[..out_ch]);
+-                        }
+-                        // lcms2 `PrelinEval16` / `PrelinEval8` (the baked CLUT from
+-                        // OptimizeByComputingLinearization / OptimizeByResampling).
+-                        OptimizedEval::Baked(b) => {
+-                            b.eval(&win[..in_ch], &mut wout[..out_ch]);
+-                        }
+-                        // The LOSSLESS matrix-shaper fast path (AccurateFast):
+-                        // byte-for-byte identical to the Pipeline arm, but the
+-                        // per-pixel input-curve eval is a table lookup.
+-                        OptimizedEval::LosslessMatShaper(data) => {
+-                            let res = data.eval(&[win[0], win[1], win[2]]);
+-                            wout[..3].copy_from_slice(&res);
+-                        }
+-                        // The accurate in-place pipeline eval. The Batched general
+-                        // fast path is handled by the early-return chunked loop in
+-                        // `do_transform`, so reaching it here (only possible with a
+-                        // gamut-check pipeline, which batched declines) falls back
+-                        // to the bit-identical in-place eval.
+-                        OptimizedEval::Pipeline | OptimizedEval::Batched(_) => {
+-                            self.lut.eval_16_in_into(&ctx, &win[..in_ch], &mut wout);
+-                        }
+-                    }
++                    self.eval_16_optimized(&ctx, &win, &mut wout, in_ch, out_ch);
+                 }
+                 {
+                     let out = &mut output[i * out_stride..i * out_stride + out_stride];
+@@ -1074,6 +1053,134 @@
+             }
+         }
+     }
++
++    /// One pixel through the installed optimizer: the 16-bit `do_transform` loop
++    /// without a gamut check.
++    #[inline(always)]
++    fn eval_16_optimized(
++        &self,
++        ctx: &Context,
++        win: &[u16; MAX_CHANNELS],
++        wout: &mut [u16; MAX_CHANNELS],
++        in_ch: usize,
++        out_ch: usize,
++    ) {
++        match &self.opt_eval {
++            // lcms2 `MatShaperEval16`: the 1.14-fixed RGB matrix-shaper
++            // evaluator (Lcms2Compat). Replaces the float pipeline eval.
++            OptimizedEval::MatShaper(data) => {
++                let res = data.eval(&[win[0], win[1], win[2]]);
++                wout[..3].copy_from_slice(&res);
++            }
++            // lcms2 `FastEvaluateCurves8/16` / `FastIdentity16`
++            // (OptimizeByJoiningCurves).
++            OptimizedEval::Curves(c) => {
++                c.eval(&win[..in_ch], &mut wout[..out_ch]);
++            }
++            // lcms2 `PrelinEval16` / `PrelinEval8` (the baked CLUT from
++            // OptimizeByComputingLinearization / OptimizeByResampling).
++            OptimizedEval::Baked(b) => {
++                b.eval(&win[..in_ch], &mut wout[..out_ch]);
++            }
++            // The LOSSLESS matrix-shaper fast path (AccurateFast):
++            // byte-for-byte identical to the Pipeline arm, but the
++            // per-pixel input-curve eval is a table lookup.
++            OptimizedEval::LosslessMatShaper(data) => {
++                let res = data.eval(&[win[0], win[1], win[2]]);
++                wout[..3].copy_from_slice(&res);
++            }
++            // The accurate in-place pipeline eval. The Batched general
++            // fast path is handled by the early-return chunked loop in
++            // `do_transform`, so reaching it here (only possible with a
++            // gamut-check pipeline, which batched declines) falls back
++            // to the bit-identical in-place eval.
++            OptimizedEval::Pipeline | OptimizedEval::Batched(_) => {
++                self.lut.eval_16_in_into(ctx, &win[..in_ch], wout);
++            }
++        }
++    }
++
++    /// The 16-bit `do_transform` loop for the plain 8-bit formats (see
++    /// [`plain_8bit_channels`]), with the formatters inlined and lcms2's
++    /// one-pixel cache (`CachedXFORM`, cmsxform.c:476-523).
++    ///
++    /// The unpack and pack are the ones `get_input_formatter` and
++    /// `get_output_formatter` select for these formats (lcms2's `Unroll1Byte`,
++    /// `Unroll3Bytes`, `Unroll4Bytes`, `Pack3Bytes`, `Pack4Bytes` and the one-channel
++    /// `PackChunkyBytes`): `FROM_8_TO_16` into the same `wIn` slots (a gray
++    /// sample fills the first three, as `Unroll1Byte` does), `FROM_16_TO_8` out of
++    /// a zeroed `wOut`. A pixel equal to the one before it takes that pixel's
++    /// output, as `CachedXFORM` does; the evaluation is a function of the input
++    /// bytes, so the output is the same with the cache or without it.
++    fn do_transform_plain_8(
++        &self,
++        ctx: &Context,
++        input: &[u8],
++        output: &mut [u8],
++        n_pixels: usize,
++        n_in: usize,
++        n_out: usize,
++    ) {
++        let (i, o, n) = (input, output, n_pixels);
++        match (n_in, n_out) {
++            (1, 1) => self.plain_8::<1, 1>(ctx, i, o, n),
++            (1, 3) => self.plain_8::<1, 3>(ctx, i, o, n),
++            (1, 4) => self.plain_8::<1, 4>(ctx, i, o, n),
++            (3, 1) => self.plain_8::<3, 1>(ctx, i, o, n),
++            (3, 3) => self.plain_8::<3, 3>(ctx, i, o, n),
++            (3, 4) => self.plain_8::<3, 4>(ctx, i, o, n),
++            (4, 1) => self.plain_8::<4, 1>(ctx, i, o, n),
++            (4, 3) => self.plain_8::<4, 3>(ctx, i, o, n),
++            (4, 4) => self.plain_8::<4, 4>(ctx, i, o, n),
++            _ => unreachable!("plain_8bit_channels admits 1, 3 or 4 channels"),
++        }
++    }
++
++    /// [`Self::do_transform_plain_8`] for `NI` input and `NO` output channels.
++    fn plain_8<const NI: usize, const NO: usize>(
++        &self,
++        ctx: &Context,
++        input: &[u8],
++        output: &mut [u8],
++        n_pixels: usize,
++    ) {
++        let in_ch = self.lut.input_channels;
++        let out_ch = self.lut.output_channels;
++        let mut win = [0u16; MAX_CHANNELS];
++        let (src, _) = input.as_chunks::<NI>();
++        let (dst, _) = output.as_chunks_mut::<NO>();
++        // The previous pixel and its output.
++        let mut cached: Option<([u8; NI], [u8; NO])> = None;
++        for (src, dst) in src.iter().zip(dst).take(n_pixels) {
++            if let Some((prev, out)) = &cached {
++                if prev == src {
++                    *dst = *out;
++                    continue;
++                }
++            }
++            if NI == 1 {
++                win[..3].fill(from_8_to_16(src[0]));
++            } else {
++                for c in 0..NI {
++                    win[c] = from_8_to_16(src[c]);
++                }
++            }
++            let mut wout = [0u16; MAX_CHANNELS];
++            self.eval_16_optimized(ctx, &win, &mut wout, in_ch, out_ch);
++            *dst = core::array::from_fn(|c| from_16_to_8(wout[c]));
++            cached = Some((*src, *dst));
++        }
++    }
++}
++
++/// The colour channels of `fmt` when it is a plain 8-bit chunky format of one,
++/// three or four channels: `CHANNELS_SH(n) | BYTES_SH(1)` in any colour space,
++/// without extra channels, swaps, flavour, endian, planar, premultiplied or
++/// float bits (`TYPE_GRAY_8`, `TYPE_RGB_8`, `TYPE_CMYK_8`, …).
++fn plain_8bit_channels(fmt: u32) -> Option<usize> {
++    const COLORSPACE_BITS: u32 = 31 << 16;
++    let n = format::PixelFormat(fmt).channels();
++    (matches!(n, 1 | 3 | 4) && fmt & !COLORSPACE_BITS == (n << 3) | 1).then_some(n as usize)
+ }
+ 
+ // ============================================================================
