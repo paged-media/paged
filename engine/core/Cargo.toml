@@ -370,6 +370,12 @@ vello_shaders = { path = "vendor/vello_shaders" }
 # amendment of 2026-11-29). The change is `vendor/sqzer-rav1d.patch`;
 # `vendor/README.md` says how to refresh and when to drop it.
 sqzer-rav1d = { path = "vendor/sqzer-rav1d" }
+# tintbox 0.5.0, a pure-Rust Little CMS 2.19, forked: the colour backend
+# that is to replace lcms2 (engine ADR 003, the note of 2026-11-30). Every
+# change to the published crate is `vendor/tintbox.patch`, and none may
+# change a converted byte (paged-color's `tests/tintbox_parity.rs` holds
+# its 8-bit output to lcms2's). `vendor/README.md` says how to refresh it.
+tintbox = { path = "vendor/tintbox" }
 
 # Bench builds keep line tables, so `samply` / Instruments name the
 # engine's functions (crates/paged-perf/README.md). Optimisation is
