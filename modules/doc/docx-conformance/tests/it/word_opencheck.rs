@@ -36,6 +36,11 @@
 //! by Word as it is written now, and the lane says so until it is recorded
 //! again. A deliberately broken control file proves the lane sees a file
 //! Word does not take.
+//!
+//! Every case gates but the `RULINGS`: the cases whose fixture holds what
+//! Word refuses by design, recorded with Word's answer to the fixture as the
+//! evidence. A case whose fixture Word refuses and that is not a ruling
+//! fails the replay: its fixture is to be fixed, not the case skipped.
 
 use std::path::PathBuf;
 
@@ -124,14 +129,39 @@ fn native() -> Vec<u8> {
     docx_js::files::native_docx(&input).unwrap().0
 }
 
+/// The cases Word cannot open for what their fixture is made of, by design:
+/// recorded, with Word refusing the fixture itself as the evidence, and
+/// never a gate.
+///
+/// Custom XML markup (`w:customXml`). Word 16 answers a document that holds
+/// it with a prompt before it opens it, whatever else the document holds.
+/// Found by halving with Word 16.115.2 (2026-11-30): the inline wrappers
+/// fixture without its one custom XML element opens, the same fixture with
+/// only that element left among its wrappers does not. The recording
+/// carries both fixtures refused (`orig-wrappers`, `orig-nested-wrappers`)
+/// and opened with their custom XML elements as smart tags
+/// (`orig-smart-tags`, `orig-nested-smart-tags`). The importer's tests need
+/// the elements, so the two fixtures keep them; the smart tag versions are
+/// cases that gate (`smart-tags-edit`, `nested-smart-tags-edit`,
+/// `delete-paragraph`).
+const RULINGS: &[&str] = &["wrappers-edit", "nested-wrappers-edit"];
+
+/// A wrappers fixture with its custom XML elements written as smart tags
+/// (the same `w:uri` and `w:element`), which Word takes.
+fn smart_tags(docx: Vec<u8>) -> Vec<u8> {
+    let mut pkg = OpcPackage::read(&docx).unwrap();
+    let xml = String::from_utf8(pkg.part("word/document.xml").unwrap().to_vec()).unwrap();
+    assert!(xml.contains("<w:customXml "), "no custom XML to write");
+    let xml = xml
+        .replace("<w:customXml ", "<w:smartTag ")
+        .replace("</w:customXml>", "</w:smartTag>");
+    pkg.set_part("word/document.xml", xml.into_bytes());
+    pkg.write().unwrap()
+}
+
 /// The written files Word is given: the save-back patch on a Word-saved
 /// document and on the constructs it steps around, a paragraph removed, and
 /// the two writers that make a whole package.
-///
-/// Word answers some of the hand-made fixtures with a prompt as they are
-/// (recorded 2026-11 with Word 16.115: a `w:customXml` element, the tracked
-/// moves fixture, the theme fixture's package), so the cases written from
-/// them are recorded with a refused baseline and do not gate.
 fn cases() -> Vec<Case> {
     vec![
         edited(
@@ -150,13 +180,23 @@ fn cases() -> Vec<Case> {
             text(2, 2, " done"),
         ),
         edited(
+            "smart-tags-edit",
+            ("smart-tags", smart_tags(inline_wrappers_docx())),
+            text(0, 4, "!"),
+        ),
+        edited(
+            "nested-smart-tags-edit",
+            ("nested-smart-tags", smart_tags(nested_wrappers_docx())),
+            text(2, 2, " done"),
+        ),
+        edited(
             "tracked-edit",
             ("tracked", tracked_changes_docx()),
             text(1, 0, "Before! "),
         ),
         edited(
             "delete-paragraph",
-            ("wrappers", inline_wrappers_docx()),
+            ("smart-tags", smart_tags(inline_wrappers_docx())),
             EditSet {
                 structural: vec![StructuralEdit::DeleteParagraph { block: 3 }],
                 ..Default::default()
@@ -198,9 +238,10 @@ fn cases() -> Vec<Case> {
     ]
 }
 
-/// A file Word must not take as it is: the main part cut off mid-element.
+/// A file Word must not take as it is: a fixture Word opens, its main part
+/// cut off mid-element.
 fn broken_control() -> Vec<u8> {
-    let mut pkg = OpcPackage::read(&inline_wrappers_docx()).unwrap();
+    let mut pkg = OpcPackage::read(&real_docx_docx()).unwrap();
     let xml = pkg.part("word/document.xml").unwrap().to_vec();
     pkg.set_part("word/document.xml", xml[..xml.len() / 2].to_vec());
     pkg.write().unwrap()
@@ -295,6 +336,12 @@ fn word_opens_what_paged_writes_without_repair__feat__plugin_doc_save_back() {
     );
     let cases = cases();
     assert!(cases.len() >= 9);
+    for ruling in RULINGS {
+        assert!(
+            cases.iter().any(|c| c.name == *ruling),
+            "{ruling}: a ruling names no case"
+        );
+    }
     let mut gated = 0;
     for case in &cases {
         let name = case.name;
@@ -305,12 +352,21 @@ fn word_opens_what_paged_writes_without_repair__feat__plugin_doc_save_back() {
             "{name}: the written file is not the one Word opened; run the lane again \
              (this file's header)"
         );
-        if r[4] == "refused" {
-            // Word does not take the fixture itself: recorded, not a gate.
+        if RULINGS.contains(&name) {
+            // Word refuses the fixture itself, by design: recorded, not a
+            // gate. A ruling whose fixture Word opens is a case that gates.
+            assert_eq!(
+                r[4], "refused",
+                "{name}: Word opened the fixture; take the case off RULINGS"
+            );
             continue;
         }
+        assert_ne!(
+            r[4], "refused",
+            "{name}: Word refused the fixture itself; fix the fixture (or record a ruling)"
+        );
         gated += 1;
         assert_eq!((r[2], r[3]), ("yes", "no"), "{name}: {}", r[5]);
     }
-    assert!(gated >= 6, "{gated} cases gate");
+    assert_eq!(gated, cases.len() - RULINGS.len(), "{gated} cases gate");
 }
