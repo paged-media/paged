@@ -203,3 +203,22 @@ fn image_psd_psb_reencode_semantic() {
     assert!(b.addl.iter().any(|x| &x.key == b"Layr"));
     assert_eq!(original.composite, reparsed.composite);
 }
+
+/// A fuzzed file whose additional-layer-information block declares a 64-bit
+/// length near `u64::MAX`: the header, the length and the padding no longer
+/// add up in a usize, and the sum panicked under overflow checks. The block
+/// is refused as malformed now; reading the file, its layers and writing it
+/// back do not panic (`fuzz/regressions/psd-addl-length-overflow.psd`).
+#[test]
+fn a_block_length_past_any_file_is_refused_not_overflowed() {
+    let data = std::fs::read(concat!(
+        env!("CARGO_MANIFEST_DIR"),
+        "/../../fuzz/regressions/psd-addl-length-overflow.psd"
+    ))
+    .expect("the reproducer");
+    if let Ok(file) = paged_psd::PsdFile::parse(&data) {
+        let _ = file.composite_rgba8();
+        let _ = file.layer_list();
+        let _ = file.write();
+    }
+}

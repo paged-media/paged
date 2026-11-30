@@ -203,7 +203,13 @@ impl AdditionalLayerInfo {
         } else {
             LenWidth::U32
         };
-        let data_len = probe.len_field(width)? as usize;
+        // A wide length is a u64 from the file: it may not fit a usize (a
+        // 32-bit target) or leave room for the header and padding.
+        let too_long = || PsdError::Malformed {
+            section: "additional layer information",
+            detail: "a block declares a length past any file".into(),
+        };
+        let data_len = usize::try_from(probe.len_field(width)?).map_err(|_| too_long())?;
         let header_len = 4 + 4 + width.bytes();
         // The stored length excludes padding; pad the (data) span to the
         // context boundary, anchored at the data start.
@@ -215,7 +221,10 @@ impl AdditionalLayerInfo {
                 pad.align() - rem
             }
         };
-        let block_len = header_len + data_len + pad_bytes;
+        let block_len = header_len
+            .checked_add(data_len)
+            .and_then(|n| n.checked_add(pad_bytes))
+            .ok_or_else(too_long)?;
         let block = r.take(block_len)?;
 
         // Re-parse the captured slice for the typed view.
