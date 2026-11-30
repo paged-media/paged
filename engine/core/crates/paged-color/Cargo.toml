@@ -16,6 +16,10 @@ workspace = true
 # on so placed rasters honour both on wasm32; the image module's colour
 # adapter uses it for its print lane.
 moxcms = ["dep:moxcms"]
+# The tintbox backend of `cms` (pure Rust, every target): a reimplementation
+# of Little CMS 2.19 that is byte-identical to it. Under evaluation as the
+# one CMM of native and wasm32 (engine ADR 003).
+tintbox = ["dep:tintbox"]
 
 [dependencies]
 paged-colour-math = { path = "../paged-colour-math" }
@@ -26,6 +30,7 @@ tracing = { workspace = true }
 # + iccv4 behind feature flags.
 qcms = { version = "0.3", default-features = false, features = ["cmyk", "iccv4-enabled"] }
 moxcms = { version = "0.8.1", optional = true }
+tintbox = { version = "0.5", optional = true }
 
 # lcms2 is native-only here (C lib via lcms2-sys), and always the copy
 # lcms2-sys vendors (`static`, engine ADR 003): without it lcms2-sys links
