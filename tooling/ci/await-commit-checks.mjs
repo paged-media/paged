@@ -24,11 +24,29 @@
  * so that workflows GitHub has not queued yet are seen. Exit 0 with
  * `ok=true` in $GITHUB_OUTPUT: all green. Exit 0 with `ok=false`: superseded.
  * Exit 1: a check failed, or the time ran out. Exit 2: usage or API error.
+ *
+ * A poll that cannot read the runs (the network, a 5xx, a rate limit) is
+ * not a verdict: the gate asks again at the next interval and gives up only
+ * after `MAX_FAILED_POLLS` such polls in a row. One dropped request after
+ * an hour of waiting once skipped a deploy whose checks were all green.
+ * A 401, 403 (other than a rate limit) or 404 is final at once.
  */
 
 import { appendFileSync } from "node:fs";
 
 const OK = new Set(["success", "skipped", "neutral"]);
+
+/** Polls in a row that may fail to read the runs before the gate gives up. */
+export const MAX_FAILED_POLLS = 5;
+
+/** An API answer that asking again cannot change. */
+export class FinalApiError extends Error {}
+
+/** Whether a failed read of the runs is worth another poll: a network
+ *  error, a 5xx, a 429, or a 403 that says it is a rate limit. */
+export function isTransient(error) {
+  return !(error instanceof FinalApiError);
+}
 
 /** The latest run of each workflow among `runs` (a re-run replaces a run). */
 export function latestPerWorkflow(runs) {
@@ -74,21 +92,27 @@ export function verdict(runs, selfRunId) {
   return { state, pending, failed, passed };
 }
 
-async function listRuns(repo, sha, token) {
+export async function listRuns(repo, sha, token, fetchImpl = fetch) {
   const runs = [];
   for (let page = 1; page <= 10; page++) {
     const url = `https://api.github.com/repos/${repo}/actions/runs?head_sha=${sha}&per_page=100&page=${page}`;
-    const response = await fetch(url, {
+    const response = await fetchImpl(url, {
       headers: {
         accept: "application/vnd.github+json",
         authorization: `Bearer ${token}`,
         "x-github-api-version": "2022-11-28",
       },
     });
-    if (!response.ok)
-      throw new Error(
-        `GET ${url}: ${response.status} ${await response.text()}`,
-      );
+    if (!response.ok) {
+      const text = await response.text();
+      const limited =
+        response.status === 429 ||
+        (response.status === 403 && /rate limit/i.test(text));
+      const message = `GET ${url}: ${response.status} ${text}`;
+      throw response.status >= 500 || limited
+        ? new Error(message)
+        : new FinalApiError(message);
+    }
     const body = await response.json();
     runs.push(...body.workflow_runs);
     if (body.workflow_runs.length < 100) break;
@@ -132,13 +156,26 @@ async function main() {
   }
   const started = Date.now();
   await sleep(opts.settle);
+  let failedPolls = 0;
   for (;;) {
     let result;
     try {
       result = verdict(await listRuns(opts.repo, opts.sha, token), opts.self);
+      failedPolls = 0;
     } catch (error) {
-      console.error(`await-commit-checks: ${error.message}`);
-      process.exit(2);
+      failedPolls += 1;
+      if (!isTransient(error) || failedPolls >= MAX_FAILED_POLLS) {
+        console.error(
+          `await-commit-checks: ${error.message}` +
+            (isTransient(error) ? ` (${failedPolls} polls in a row)` : ""),
+        );
+        process.exit(2);
+      }
+      console.log(
+        `::warning title=deploy gate::could not read the runs (${error.message}); asking again in ${opts.interval}s`,
+      );
+      await sleep(opts.interval);
+      continue;
     }
     if (result.state === "red") {
       console.error(

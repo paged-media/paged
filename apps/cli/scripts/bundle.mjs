@@ -17,12 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The CLI as ONE file for npm: the `paged` bin of @paged-media/paged
-// (PM-0008, amendment 3; packages/paged/scripts/assemble.mjs calls this).
+// The CLI as ONE file for npm: the `paged-node` bin of @paged-media/paged
+// (PM-0008, amendment 3; PM-0021; packages/paged/scripts/assemble.mjs calls
+// this), beside the package's native `paged`.
 //
 //   bun scripts/bundle.mjs <out dir> [--bin <name>]
 //
-// writes <out dir>/<name>.js (default name `paged`) and
+// writes <out dir>/<name>.js (default name `paged-node`) and
 // <out dir>/THIRD-PARTY-NOTICES.md.
 //
 // - Every module the CLI imports is inlined: the workspace's private
@@ -54,7 +55,7 @@ const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, "..");
 const args = process.argv.slice(2);
 const binAt = args.indexOf("--bin");
-const bin = binAt >= 0 ? args[binAt + 1] : "paged";
+const bin = binAt >= 0 ? args[binAt + 1] : "paged-node";
 const outArg = args.find(
   (a, i) => !a.startsWith("--") && (binAt < 0 || i !== binAt + 1),
 );

@@ -22,7 +22,9 @@ next to the code you change. This file holds only what crosses components.
 - `apps/editor`, `apps/server`, `apps/cli` (`paged-node`), `apps/ml-host` (the local
   generative-image sidecar, its own Cargo workspace) — applications.
 - `packages/paged` — the published `@paged-media/paged`, assembled from the engine's
-  `canvas-wasm` and the bundled CLI (its `paged` bin); see npm packages below.
+  `canvas-wasm` and the bundled Node CLI (its `paged-node` bin), with `bin/paged.js`, the
+  launcher of the native `paged`; `packages/paged-<platform>` — the five platform packages
+  that carry that native binary (PM-0021); see npm packages below.
 - `platform/shared/*` — internal code of the built-ins and the editor (PM-0002):
   `ai`, `helpers`, `panel-kit`, `react-live`, `strings`, `test-kit`,
   `vector-geometry`, `vector-tools`, `wasm-boot`, and the Rust crates `ooxml` (`paged-ooxml`, the OOXML foundation of
@@ -100,15 +102,24 @@ tools and asks before anything that writes.
 
 ## npm packages
 
-Four public packages (docs/adr/PM-0008, amendment 3; PM-0013): `@paged-media/viewer`
+Four public packages (docs/adr/PM-0008, amendment 3; PM-0013), and the five
+platform packages of the native `paged` (PM-0021): `@paged-media/viewer`
 (`engine/core/web/idml-viewer`), `@paged-media/paged` (`packages/paged`: the
-engine of the private `@paged-media/canvas-wasm` plus the `paged` bin, the CLI of
-`apps/cli`), `@paged-media/editor` (`apps/editor/packages/editor`: the embedding
-API of `apps/canvas/src/embed`, built with every private package bundled, the
-engine from `@paged-media/paged`, React a peer) and `@paged-media/plugin-sdk`
-(with the private `plugin-api` inlined as `./api`). Every other workspace package
-is private, and a public one depends on no private one.
-`.github/workflows/release.yml` publishes the four from a tag.
+engine of the private `@paged-media/canvas-wasm`; the `paged` bin, a launcher of
+the engine's Rust CLI `engine/core/crates/paged-cli`; and the `paged-node` bin,
+the Node CLI of `apps/cli` bundled, the one that hosts JavaScript plugins),
+`@paged-media/paged-{darwin-arm64,darwin-x64,linux-arm64,linux-x64,win32-x64}`
+(`packages/paged-<platform>`: that native binary, built per platform by
+`.github/workflows/paged-binaries.yml`, Linux static musl; optional dependencies
+of `@paged-media/paged` at its version), `@paged-media/editor`
+(`apps/editor/packages/editor`: the embedding API of `apps/canvas/src/embed`,
+built with every private package bundled, the engine from `@paged-media/paged`,
+React a peer) and `@paged-media/plugin-sdk` (with the private `plugin-api`
+inlined as `./api`). Every other workspace package is private, and a public one
+depends on no private one. `.github/workflows/release.yml` publishes the nine
+from a tag, the platform packages first. The platform table is
+`packages/paged/scripts/platforms.mjs`; `tooling/ci/paged-platforms.test.mjs`
+holds the launcher, the manifests, the build matrix and the publish order to it.
 
 - `@paged-media/editor`'s public types are `src/types.ts`, written out;
   `test/conformance.ts` holds them to the embedding API's sources (`bun run
@@ -118,8 +129,8 @@ typecheck` there). A change to `createEditor`'s config or handle updates both.
   comments included, bumps plugin-sdk's version (the contract's one public
   number), and plugin-api's private version moves with it to the same value
   (`extensions / contract-guard`). Between releases the in-tree number is the next
-  release's canary (`0.74.3-canary.N` after `v0.74.2`); a release stamps all four
-  packages with the tag's version (`tooling/release/stage.mjs`).
+  release's canary (`0.74.3-canary.N` after `v0.74.2`); a release stamps every public
+  package with the tag's version (`tooling/release/stage.mjs`).
 
 ## Invariants
 

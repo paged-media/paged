@@ -1,6 +1,6 @@
 # ADR 718 — Media
 
-- **Status:** Accepted 2026-10-30.
+- **Status:** Accepted 2026-10-30; amended 2026-11-29 (a linked medium plays from bytes read through the network wall).
 - **Scope:** `pptx-core` (`PicMedia`, `av`: media timing and types), `pptx-import`
   (`shapes.rs`), `slide-resolve` (the picture's medium), `slide-native` (movie and sound frames,
   the media parts), `pptx-export` (`media.rs`, the picture writer, the timing), and
@@ -75,3 +75,28 @@ not in the video.
 - Bundle tests: `test/media.spec.ts` (start rules, volume and moments, the MP4 audio track),
   `test/headless/media.spec.ts` (insert, read, the show's media list on the real engine);
   the journey `slide-media`.
+
+## Amendment 2026-11-29 — a linked medium plays from bytes read through the network wall
+
+The editor's resource policy (apps/editor `docs/design/resource-policy.md`) lets a media element
+play its own origin, `blob:` and `data:` only. The show no longer gives a linked medium's URL to
+the element: `show/media-player.ts` reads it through the editor's network wall
+(`readThroughWall`, `@paged-media/helpers`: a script fetch, which the page's `connect-src` bounds
+to the editor's origin, the module host and the data origins the build lists) into a `blob:` URL
+made in the surface's own window, and frees it when the slide is left. A same-origin link plays
+as it is. A medium the wall refuses, or that does not answer (offline, an HTTP error, a server
+that does not allow the read: CORS), is missing like a part the document lacks:
+`data-media-state="missing"`, with `data-media-missing` saying which (`absent`, `refused`,
+`unreachable`); the poster stays. The whole file is read before it plays: a `blob:` URL is bytes
+already read, so the element cannot ask the remote host for the range it plays next, and Media
+Source Extensions, which could stream, play only fragmented files of codecs named up front.
+Leaving the slide cancels a read in progress. The bundle declares no
+`network` capability and asks no consent: the reach is the deployment's wall, as the element's
+was the page's. The video export is unchanged: it plays the media the document carries, and a
+linked medium shows its poster.
+
+Tests: `test/show/media-player.dom.test.ts` (a linked medium on another origin plays from a
+`blob:` URL; one the wall refuses and one that does not answer are missing; a same-origin link
+plays as it is; leaving the slide cancels the read), the journey `slide-media` (in Chromium under
+the real wall: a link to an origin no build lists is missing as refused, one on the module host
+plays from a `blob:` URL).

@@ -4,7 +4,8 @@
   package is `packages/cli` at 0.1.0-canary.0; it is not on npm yet (see Consequences). The
   design notes are [`DESIGN.md`](../../DESIGN.md) §22. Amended 2026-10-16: the bin is
   `paged-node` (see the amendment below; it supersedes §5). Amended 2026-11-28: plugin bundles
-  load only on request (the last amendment; it supersedes the discovery rule of §2).
+  load only on request (it supersedes the discovery rule of §2). Amended 2026-11-29: on npm too
+  the bin is `paged-node`; npm's `paged` is the Rust CLI (PM-0021; the last amendment).
 - **Moved (wave C, 2026-10-19):** the package is `apps/cli` now, outside the community-facing
   tree; the paths below are as recorded.
 - **Scope:** `packages/cli` (`src/session.ts`, `src/plugins.ts`, `src/verbs.ts`,
@@ -270,3 +271,16 @@ that default let the directory a command happened to run in decide what code ran
 
 The rule is in `apps/cli/src/plugins.ts`, and `paged --help` states it. The published
 `@paged-media/paged` describes it in its README.
+
+## Amendment — 2026-11-29: on npm too the bin is `paged-node`
+
+[PM-0021](../../../../docs/adr/PM-0021-the-native-paged-on-npm.md) makes the engine's Rust CLI the
+`paged` of `@paged-media/paged`, as native binaries in one package per platform. The amendment of
+2026-10-19 is superseded where it named the bin: the package ships this CLI as `paged-node`, the
+name the 2026-10-16 amendment gave it in the repository, bundled into `dist/paged-node.js`
+(`apps/cli/scripts/bundle.mjs --bin paged-node`, now the default). Its verbs, options, output and
+exit codes are unchanged, and so is the engine it boots (the package's own wasm). It stays the
+one command line that hosts JavaScript: `--plugins`, `plugins`, `ai`, `ml`, `run`, and the
+object-model verbs. The native `paged` names it in one line when it refuses one of those verbs
+or `--plugins` with a usage error; `test/npm-bundle.spec.ts` holds that list to `VERBS` minus the
+Rust CLI's `cli.json`.

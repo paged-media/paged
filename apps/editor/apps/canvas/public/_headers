@@ -32,10 +32,10 @@
   # a `credentialless` one — the modes must match). Both values yield
   # crossOriginIsolated === true, so SharedArrayBuffer still works; credentialless
   # just loads any cross-origin subresource without credentials instead of
-  # requiring CORP. (The enforced CSP below bounds script-initiated requests
-  # only; an element may still load a cross-origin subresource, which then
-  # arrives without credentials.) Lock-step with the dev header in
-  # apps/canvas/vite.config.ts.
+  # requiring CORP. (The resource policy below lets elements load the editor's
+  # own origin and the module host's scripts; a cross-origin fetch through the
+  # wall goes without credentials too, `readThroughWall`.) Lock-step with the
+  # dev header in apps/canvas/vite.config.ts.
   Cross-Origin-Embedder-Policy: credentialless
   # Allow this document to be embedded as a cross-origin <iframe> by the docs
   # scripting playground. A COEP parent (docs.paged.media) blocks a cross-origin
@@ -48,9 +48,9 @@
   # local bytes and the module host (ADR 220: the deployed build's wasm
   # redirects there). Every first-party bundle declares `network: false`, so
   # the consented set is empty. `connect-src` only — no `default-src` — so this
-  # line does NOT bound what elements load: an `<img>`, a stylesheet, a font,
-  # a media element, a script element or a frame can still name another
-  # origin. The policy that bounds those is the resource policy further down.
+  # line does NOT bound what elements load (an `<img>`, a stylesheet, a font,
+  # a media element, a script element or a frame); the resource policy
+  # further down does.
   # Lock-step with the dev header in apps/canvas/vite.config.ts. This must stay
   # the FIRST Content-Security-Policy line: the build's rewrite replaces it.
   Content-Security-Policy: connect-src 'self' blob: data: https://modules.paged.media
@@ -63,17 +63,19 @@
   # TRUSTED_TYPES_POLICY (the dev server sends it from there;
   # scripts/trusted-types.test.mjs keeps the two equal).
   Content-Security-Policy: require-trusted-types-for 'script'; report-uri /api/csp-report
-  # The resource policy, REPORT-ONLY: nothing is blocked by it; each violation
-  # is posted to /api/csp-report. Its header name and its value are
+  # The resource policy, ENFORCED (since 2026-11-29): what elements may load
+  # (scripts, workers, styles, pictures, fonts, media, frames). A picture or a
+  # medium on another origin reaches an element as bytes read through the
+  # wall above, never by the element's own request. What it refuses is
+  # posted to /api/csp-report. Its header name and its value are
   # src/boot/network-policy.ts's RESOURCE_POLICY_HEADER and resourcePolicy()
   # (the directives are explained there): the module's one switch,
   # RESOURCE_POLICY_ENFORCED, decides between report-only and enforced,
   # scripts/trusted-types.test.mjs holds this line to the module, the build
   # writes the output's line from it (with the build's connect-src), and the
-  # dev and preview servers read the same switch (vite.config.ts).
-  # It stays report-only until every directive is known to admit what the
-  # editor loads; docs/design/resource-policy.md lists what is not yet.
-  Content-Security-Policy-Report-Only: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://modules.paged.media; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data: https://modules.paged.media; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://modules.paged.media; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report
+  # dev and preview servers read the same switch (vite.config.ts). The
+  # reports it was enforced on are in docs/design/resource-policy.md.
+  Content-Security-Policy: default-src 'self'; script-src 'self' 'wasm-unsafe-eval' 'unsafe-eval' blob: https://modules.paged.media; worker-src 'self' blob:; style-src 'self' 'unsafe-inline'; img-src 'self' blob: data:; font-src 'self' blob: data:; media-src 'self' blob: data:; connect-src 'self' blob: data: https://modules.paged.media; frame-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; report-uri /api/csp-report
 
 # Embedding plan E6 — embed.html is the editor a host drives through an
 # iframe. Which pages may frame it is a deploy-time list: the floor is the

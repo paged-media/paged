@@ -17,20 +17,22 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// @paged-media/paged, assembled (PM-0008, amendment 3). The package is the
-// engine on npm plus its command line, built from two private workspace
-// packages that stay where they are:
+// @paged-media/paged, assembled (PM-0008, amendment 3; PM-0021). The package
+// is the engine on npm plus its command lines, built from two private
+// workspace packages that stay where they are:
 //
 //   1. the engine: every file `@paged-media/canvas-wasm` ships (its
 //      package.json `files`: the canvas glue and wasm at the root,
 //      introspect/ with catalog.json, repo/), copied here unchanged, so
 //      `@paged-media/paged/introspect` is what `@paged-media/canvas-wasm/introspect`
 //      is in the workspace. They must be built first: `moon run core:wasm-pkg`.
-//   2. the `paged` bin: apps/cli bundled into dist/paged.js with every module
-//      it imports inlined (apps/cli/scripts/bundle.mjs), and the licences of
-//      the third-party code in it in dist/THIRD-PARTY-NOTICES.md. The bundle
-//      finds its engine in this package at run time.
-//   3. the face the bin sets text in when a run names none: Inter
+//   2. the `paged-node` bin: apps/cli bundled into dist/paged-node.js with
+//      every module it imports inlined (apps/cli/scripts/bundle.mjs), and the
+//      licences of the third-party code in it in dist/THIRD-PARTY-NOTICES.md.
+//      The bundle finds its engine in this package at run time. (The `paged`
+//      bin, bin/paged.js, is committed: it runs the native `paged` of the
+//      platform package npm installed, assembled by assemble-platforms.mjs.)
+//   3. the face paged-node sets text in when a run names none: Inter
 //      (fonts/Inter.ttf, SIL Open Font License 1.1 in fonts/OFL-inter.txt),
 //      the face the Rust CLI bundles, from engine/core/corpus/fonts (ADR 324,
 //      amendment 2026-10-20). Without it a PDF's text pages come out blank.
@@ -88,7 +90,7 @@ console.log(
 
 execFileSync(
   "bun",
-  [join(cli, "scripts/bundle.mjs"), join(pkg, "dist"), "--bin", "paged"],
+  [join(cli, "scripts/bundle.mjs"), join(pkg, "dist"), "--bin", "paged-node"],
   {
     stdio: "inherit",
   },

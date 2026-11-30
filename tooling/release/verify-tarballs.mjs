@@ -1,11 +1,12 @@
 #!/usr/bin/env node
 // What npm would receive, checked before it does (PM-0008, amendment 3;
-// PM-0013):
+// PM-0013; PM-0021):
 //
 //   node tooling/release/verify-tarballs.mjs <version> <tgz...>
 //
-// For each tarball of the four public packages:
-//   - the name is one of the four, the version is <version>, it is not
+// For each tarball of the public packages (the four, and the five platform
+// packages of the native `paged`):
+//   - the name is a public package's, the version is <version>, it is not
 //     private, and `publishConfig.access` is `public` (a scoped package is
 //     restricted unless it says so);
 //   - the licence is `AGPL-3.0-only OR LicenseRef-PMEL`, and LICENSE and
@@ -14,18 +15,26 @@
 //     directory (npm checks it against the provenance of a trusted publish);
 //   - no dependency of any kind is still `workspace:` or `catalog:`, there are
 //     no devDependencies, and no dependency names an @paged-media package
-//     that is not one of the four (a published package depends on nothing
+//     that is not a public one (a published package depends on nothing
 //     private), at <version> if it does;
 //   - main, types, bin and every `exports` target are files in the tarball;
 //   - @paged-media/viewer: the viewer subset audit holds for the files
 //     (engine/core/scripts/viewer-subset-audit.mjs --no-cargo), and the
 //     notices of the Rust crates in its session wasm are there
 //     (THIRD-PARTY-NOTICES.md);
-//   - @paged-media/paged: the `paged` bin starts with a node shebang and
-//     imports nothing but node: builtins (React only dynamically), and the
-//     notices are there: of the code bundled into the bin
-//     (dist/THIRD-PARTY-NOTICES.md) and of the Rust crates in the engine wasm
-//     (THIRD-PARTY-NOTICES.md);
+//   - @paged-media/paged: its two bins, `paged` (the launcher of the native
+//     binary, bin/paged.js) and `paged-node` (the Node CLI,
+//     dist/paged-node.js), start with a node shebang and import nothing but
+//     node: builtins (React only dynamically); its optionalDependencies are
+//     exactly the five platform packages; and the notices are there: of the
+//     code bundled into paged-node (dist/THIRD-PARTY-NOTICES.md) and of the
+//     Rust crates in the engine wasm (THIRD-PARTY-NOTICES.md);
+//   - a platform package (@paged-media/paged-<platform>): its `os` and `cpu`
+//     are its row's (packages/paged/scripts/platforms.mjs), it has no
+//     dependency, no bin and no install script, its binary is executable and
+//     its header is the row's (the architecture; statically linked on Linux;
+//     no library from outside the system on macOS; the static C runtime on
+//     Windows), and the notices of the crates it is built from are there;
 //   - @paged-media/editor: React is a peer (>=19.3), not a dependency; it
 //     depends on @paged-media/paged at <version> and on nothing else; and
 //     its dist/ passes the package's own check
@@ -40,7 +49,7 @@
 //
 // Prints each tarball's file list with sizes. Exit 1 on any failure.
 // verify-tarballs.selftest.mjs packs small stand-ins and proves the notices
-// checks fire.
+// and binary checks fire.
 
 import { execFileSync } from "node:child_process";
 import {
@@ -61,15 +70,47 @@ import {
 } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  PLATFORMS,
+  binaryFormat,
+  platformPackage,
+} from "../../packages/paged/scripts/platforms.mjs";
+
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const LICENSE = "AGPL-3.0-only OR LicenseRef-PMEL";
 const REPOSITORY = "git+https://github.com/paged-media/paged.git";
+/** The platform packages of the native `paged`, by name. */
+const PLATFORM_BY_NAME = new Map(
+  PLATFORMS.map((p) => [platformPackage(p.key), p]),
+);
 const NAMES = new Set([
+  ...PLATFORM_BY_NAME.keys(),
   "@paged-media/paged",
   "@paged-media/editor",
   "@paged-media/viewer",
   "@paged-media/plugin-sdk",
 ]);
+const INSTALL_SCRIPTS = ["preinstall", "install", "postinstall", "prepare"];
+
+/** The imports of a bin that is to run from the tarball alone: node:
+ *  builtins only (React by a dynamic import). */
+function binProblems(has, root, file, name) {
+  if (!file || !has(file)) return [`the ${name} bin (${file}) is missing`];
+  const code = readFileSync(join(root, file), "utf8");
+  const problems = [];
+  if (!code.startsWith("#!/usr/bin/env node\n"))
+    problems.push(`the ${name} bin has no node shebang`);
+  const imports = [
+    ...code.matchAll(
+      /(?:^|[\s;])(?:import|export)\s[^'"`;]*?from\s*["']([^"']+)["']/gm,
+    ),
+    ...code.matchAll(/(?:^|[\s;])import\s*["']([^"']+)["']/gm),
+  ].map((m) => m[1]);
+  const bad = imports.filter((x) => !x.startsWith("node:"));
+  if (bad.length)
+    problems.push(`the ${name} bin imports ${[...new Set(bad)].join(", ")}`);
+  return problems;
+}
 const DEP_FIELDS = [
   "dependencies",
   "devDependencies",
@@ -122,8 +163,7 @@ for (const tgz of tarballs) {
     const has = (p) => files.includes(normalize(p).replace(/^\.\//, ""));
     const pkg = JSON.parse(readFileSync(join(root, "package.json"), "utf8"));
 
-    if (!NAMES.has(pkg.name))
-      fail(`${pkg.name} is not one of the four public packages`);
+    if (!NAMES.has(pkg.name)) fail(`${pkg.name} is not a public package`);
     if (seen.has(pkg.name)) fail(`${pkg.name} appears twice`);
     seen.add(pkg.name);
     if (pkg.version !== version)
@@ -149,7 +189,7 @@ for (const tgz of tarballs) {
           fail(`${field}.${dep}: not a public package`);
         if (NAMES.has(dep) && spec !== version) {
           fail(
-            `${field}.${dep} is ${spec}, expected ${version} (one version for the four)`,
+            `${field}.${dep} is ${spec}, expected ${version} (one version for every public package)`,
           );
         }
       }
@@ -186,30 +226,56 @@ for (const tgz of tarballs) {
     }
 
     if (pkg.name === "@paged-media/paged") {
-      const binFile = join(root, pkg.bin?.paged ?? "dist/paged.js");
-      const code = has(pkg.bin?.paged ?? "")
-        ? readFileSync(binFile, "utf8")
-        : "";
-      if (!code.startsWith("#!/usr/bin/env node\n"))
-        fail("the paged bin has no node shebang");
-      const imports = [
-        ...code.matchAll(
-          /(?:^|[\s;])(?:import|export)\s[^'"`;]*?from\s*["']([^"']+)["']/gm,
-        ),
-        ...code.matchAll(/(?:^|[\s;])import\s*["']([^"']+)["']/gm),
-      ].map((m) => m[1]);
-      const bad = imports.filter((x) => !x.startsWith("node:"));
-      if (bad.length)
-        fail(`the paged bin imports ${[...new Set(bad)].join(", ")}`);
+      const bins = Object.keys(pkg.bin ?? {}).sort();
+      if (bins.join() !== "paged,paged-node")
+        fail(
+          `bins are ${bins.join(", ") || "(none)"}; expected paged, paged-node`,
+        );
+      for (const name of ["paged", "paged-node"])
+        for (const m of binProblems(has, root, pkg.bin?.[name], name)) fail(m);
+      // npm installs the one whose os and cpu match; each at this version
+      // (the dependency loop above).
+      const optional = Object.keys(pkg.optionalDependencies ?? {}).sort();
+      const platforms = [...PLATFORM_BY_NAME.keys()].sort();
+      if (optional.join() !== platforms.join())
+        fail(
+          `optionalDependencies are ${optional.join(", ") || "(none)"}; expected the platform packages ${platforms.join(", ")}`,
+        );
       if (!has("dist/THIRD-PARTY-NOTICES.md"))
         fail("dist/THIRD-PARTY-NOTICES.md is missing");
       notices(root, "THIRD-PARTY-NOTICES.md", has, fail);
-      // The face text is set in when a run names none: without it the bin's
-      // PDFs come out with blank text.
+      // The face paged-node sets text in when a run names none: without it
+      // its PDFs come out with blank text.
       if (!has("fonts/Inter.ttf") || !has("fonts/OFL-inter.txt"))
         fail(
-          "fonts/Inter.ttf (and its licence) is missing: the bin has no default face",
+          "fonts/Inter.ttf (and its licence) is missing: paged-node has no default face",
         );
+    }
+    const platform = PLATFORM_BY_NAME.get(pkg.name);
+    if (platform) {
+      if (JSON.stringify(pkg.os) !== JSON.stringify([platform.os]))
+        fail(`os is ${JSON.stringify(pkg.os)}, expected ["${platform.os}"]`);
+      if (JSON.stringify(pkg.cpu) !== JSON.stringify([platform.cpu]))
+        fail(`cpu is ${JSON.stringify(pkg.cpu)}, expected ["${platform.cpu}"]`);
+      for (const field of DEP_FIELDS)
+        if (Object.keys(pkg[field] ?? {}).length)
+          fail(`has ${field}: a platform package depends on nothing`);
+      if (pkg.bin)
+        fail("has a bin: the launcher of @paged-media/paged runs the binary");
+      for (const s of INSTALL_SCRIPTS)
+        if (pkg.scripts?.[s]) fail(`has a ${s} script`);
+      if (!has(platform.binary)) fail(`${platform.binary} is missing`);
+      else {
+        const file = join(root, platform.binary);
+        const format = binaryFormat(readFileSync(file));
+        if (format !== platform.format)
+          fail(
+            `${platform.binary} is "${format}", expected "${platform.format}"`,
+          );
+        if (platform.os !== "win32" && (statSync(file).mode & 0o111) === 0)
+          fail(`${platform.binary} is not executable in the tarball`);
+      }
+      notices(root, "THIRD-PARTY-NOTICES.md", has, fail);
     }
     if (pkg.name === "@paged-media/editor") {
       const deps = Object.keys(pkg.dependencies ?? {});

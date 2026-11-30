@@ -95,7 +95,15 @@ precondition, and asserts identical model dumps.
   `cargo build -p paged-cli`), the CLI doors report
   `unavailable: paged-cli: …` (`PAGED_REQUIRE_PAGED_CLI=1` turns that into a
   failure); CI's editor job has no binary, so the CLI and MCP columns are
-  measured locally.
+  measured locally. That binary is the `paged` users install: since
+  [PM-0021](../adr/PM-0021-the-native-paged-on-npm.md) npm's
+  `@paged-media/paged` runs it (one platform package per OS and architecture,
+  built from the same crate), so the CLI and MCP columns measure the shipped
+  command line, and `PAGED_CLI_BIN` may name an installed one
+  (`node_modules/@paged-media/paged-<platform>/bin/paged`). The Node CLI
+  (`paged-node`, in the same package) is not a column of its own: it drives
+  the engine through plugin-sdk's headless host, the Plugin API's doors, and
+  its `mcp` is held to the Rust tool list by `apps/cli/test/mcp-parity.spec.ts`.
 - **Findings.** A door that disagrees with the reference is a finding,
   recorded in `findings.ts` (`<case> <door>` → id, what happens, what should)
   and run as `test.failing`: it fails for the finding's reason today, and

@@ -708,8 +708,36 @@
       "name": "@paged-media/paged",
       "version": "0.84.0-dev",
       "bin": {
-        "paged": "./dist/paged.js",
+        "paged": "./bin/paged.js",
+        "paged-node": "./dist/paged-node.js",
       },
+      "optionalDependencies": {
+        "@paged-media/paged-darwin-arm64": "workspace:*",
+        "@paged-media/paged-darwin-x64": "workspace:*",
+        "@paged-media/paged-linux-arm64": "workspace:*",
+        "@paged-media/paged-linux-x64": "workspace:*",
+        "@paged-media/paged-win32-x64": "workspace:*",
+      },
+    },
+    "packages/paged-darwin-arm64": {
+      "name": "@paged-media/paged-darwin-arm64",
+      "version": "0.84.0-dev",
+    },
+    "packages/paged-darwin-x64": {
+      "name": "@paged-media/paged-darwin-x64",
+      "version": "0.84.0-dev",
+    },
+    "packages/paged-linux-arm64": {
+      "name": "@paged-media/paged-linux-arm64",
+      "version": "0.84.0-dev",
+    },
+    "packages/paged-linux-x64": {
+      "name": "@paged-media/paged-linux-x64",
+      "version": "0.84.0-dev",
+    },
+    "packages/paged-win32-x64": {
+      "name": "@paged-media/paged-win32-x64",
+      "version": "0.84.0-dev",
     },
     "platform/extensions": {
       "name": "paged-media-sdk",
@@ -1091,6 +1119,16 @@
     "@paged-media/image-manifest": ["@paged-media/image-manifest@workspace:modules/image/manifest"],
 
     "@paged-media/paged": ["@paged-media/paged@workspace:packages/paged"],
+
+    "@paged-media/paged-darwin-arm64": ["@paged-media/paged-darwin-arm64@workspace:packages/paged-darwin-arm64"],
+
+    "@paged-media/paged-darwin-x64": ["@paged-media/paged-darwin-x64@workspace:packages/paged-darwin-x64"],
+
+    "@paged-media/paged-linux-arm64": ["@paged-media/paged-linux-arm64@workspace:packages/paged-linux-arm64"],
+
+    "@paged-media/paged-linux-x64": ["@paged-media/paged-linux-x64@workspace:packages/paged-linux-x64"],
+
+    "@paged-media/paged-win32-x64": ["@paged-media/paged-win32-x64@workspace:packages/paged-win32-x64"],
 
     "@paged-media/panel-kit": ["@paged-media/panel-kit@workspace:platform/shared/panel-kit"],
 

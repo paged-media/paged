@@ -31,11 +31,178 @@ import {
   OutlierFinder,
   RecordScrubber,
   WorkflowSteps,
+  measureImageRatio,
 } from "../src/panels/data-workflow";
 import { findOutliers } from "../src/outliers";
 import { workflowStates } from "../src/workflow";
 
 afterEach(() => cleanup());
+
+/** An `Image` that decodes every picture as 300 × 200 and records what it
+ *  was given to load. */
+function fakeImage() {
+  const loaded: string[] = [];
+  class FakeImage {
+    onload: (() => void) | null = null;
+    onerror: (() => void) | null = null;
+    naturalWidth = 300;
+    naturalHeight = 200;
+    set src(v: string) {
+      loaded.push(v);
+      queueMicrotask(() => this.onload?.());
+    }
+  }
+  const real = globalThis.Image;
+  globalThis.Image = FakeImage as unknown as typeof Image;
+  return { loaded, restore: () => (globalThis.Image = real) };
+}
+
+describe("a bound picture's ratio (read through the network wall)", () => {
+  it("another origin's picture is decoded from local bytes, released after", async () => {
+    const img = fakeImage();
+    const asked: string[] = [];
+    const revoke = URL.revokeObjectURL;
+    const revoked: string[] = [];
+    URL.revokeObjectURL = (u: string) => {
+      revoked.push(u);
+      revoke.call(URL, u);
+    };
+    try {
+      const got = await measureImageRatio("https://cdn.example/a.png", {
+        admits: (o) => o === "https://cdn.example",
+        fetch: async (u) => {
+          asked.push(u);
+          return new Response(new Uint8Array([0x89, 0x50, 0x4e, 0x47]), {
+            headers: { "content-type": "image/png" },
+          });
+        },
+      });
+      expect(got).toEqual({ ratio: 1.5 });
+      expect(asked).toEqual(["https://cdn.example/a.png"]);
+      // The element was given the bytes, never the remote URL.
+      expect(img.loaded).toHaveLength(1);
+      expect(img.loaded[0]!.startsWith("blob:")).toBe(true);
+      expect(revoked).toEqual(img.loaded);
+    } finally {
+      URL.revokeObjectURL = revoke;
+      img.restore();
+    }
+  });
+
+  it("a picture whose origin has no consent is missing, and nothing is fetched", async () => {
+    const img = fakeImage();
+    let asked = 0;
+    try {
+      const got = await measureImageRatio("https://cdn.example/a.png", {
+        admits: () => false,
+        fetch: async () => {
+          asked++;
+          return new Response("");
+        },
+      });
+      expect(got).toEqual({
+        ratio: null,
+        missing: { by: "consent", origin: "https://cdn.example" },
+      });
+      expect(asked).toBe(0);
+      expect(img.loaded).toEqual([]);
+    } finally {
+      img.restore();
+    }
+  });
+
+  it("a picture the wall refuses is missing, not blank", async () => {
+    const img = fakeImage();
+    try {
+      const got = await measureImageRatio("https://cdn.example/a.png", {
+        admits: () => true,
+        // The browser refuses the request and fires the violation.
+        fetch: async (u) => {
+          const e = Object.assign(new Event("securitypolicyviolation"), {
+            effectiveDirective: "connect-src",
+            blockedURI: u,
+            disposition: "enforce",
+          });
+          queueMicrotask(() => globalThis.dispatchEvent(e));
+          throw new TypeError("Failed to fetch");
+        },
+      });
+      expect(got).toEqual({
+        ratio: null,
+        missing: { by: "wall", origin: "https://cdn.example" },
+      });
+      expect(img.loaded).toEqual([]);
+    } finally {
+      img.restore();
+    }
+  });
+
+  it("a picture that does not come is missing; a data: picture is decoded as it is", async () => {
+    const img = fakeImage();
+    try {
+      const gone = await measureImageRatio("https://cdn.example/a.png", {
+        admits: () => true,
+        fetch: async () => new Response("", { status: 404 }),
+      });
+      expect(gone.missing).toEqual({
+        by: "unreachable",
+        origin: "https://cdn.example",
+      });
+      const inline = "data:image/png;base64,iVBORw0KGgo=";
+      expect(await measureImageRatio(inline)).toEqual({ ratio: 1.5 });
+      expect(img.loaded).toEqual([inline]);
+      // A path that names no URL is not measured.
+      expect(await measureImageRatio("images/a.png")).toEqual({ ratio: null });
+    } finally {
+      img.restore();
+    }
+  });
+
+  it("the outlier finder lists a missing picture with its cause", () => {
+    const outliers = findOutliers([
+      {
+        bindingId: "p",
+        label: "photo",
+        kind: "image",
+        values: [
+          "https://cdn.example/a.png",
+          "https://cdn.example/b.png",
+          "https://far.example/c.png",
+          "",
+        ],
+        ratios: [1.5, null, null, null],
+        missing: [
+          null,
+          { by: "consent", origin: "https://cdn.example" },
+          { by: "wall", origin: "https://far.example" },
+          null,
+        ],
+      },
+    ]);
+    const r = render(
+      <OutlierFinder
+        outliers={outliers}
+        scanning={false}
+        checking={false}
+        onScan={() => {}}
+        onCheckOverflow={() => {}}
+        onPreview={() => {}}
+        current={null}
+      />,
+    );
+    const rows = [...r.container.querySelectorAll("[data-data-outlier]")];
+    expect(rows.map((x) => x.getAttribute("data-data-outlier"))).toEqual([
+      "missing",
+      "missing",
+      "missing",
+    ]);
+    expect(rows.map((x) => x.textContent)).toEqual([
+      "#2photo is missing: https://cdn.example has no consent (allow it in the data sources' origins)",
+      "#3photo is missing: the editor's network policy does not admit https://far.example",
+      "#4photo is missing",
+    ]);
+  });
+});
 
 describe("data workflow parts", () => {
   it("the steps say their state; the current one is the step to do", () => {

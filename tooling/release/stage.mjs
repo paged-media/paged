@@ -1,6 +1,7 @@
 #!/usr/bin/env node
-// The publish tarballs of the four public npm packages at one release version
-// (PM-0008, amendment 3; PM-0013):
+// The publish tarballs of the public npm packages at one release version
+// (PM-0008, amendment 3; PM-0013; PM-0021): the five platform packages of the
+// native `paged`, @paged-media/paged, the editor, the viewer and plugin-sdk:
 //
 //   bun tooling/release/stage.mjs <version> <destination dir> [--keep]
 //
@@ -13,7 +14,8 @@
 // 2. Each package.json gets the release version, and `bun install` records it
 //    in bun.lock (`bun pm pack` takes a `workspace:` specifier's version from
 //    the lockfile: @paged-media/editor's dependency on @paged-media/paged
-//    is packed as exactly this version).
+//    and paged's optional dependencies on its platform packages are packed
+//    as exactly this version).
 // 3. tooling/js/pack.mjs packs each package (workspace: and catalog: resolved,
 //    publishConfig applied) into the destination.
 // 4. tooling/release/verify-tarballs.mjs checks the tarballs.
@@ -21,8 +23,9 @@
 // The package.json files and bun.lock are restored afterwards (unless --keep),
 // so a local dry run leaves the tree as it was. Release versions are never
 // committed. The built files the packages ship (the engine wasm, plugin-api's
-// and plugin-sdk's dist/, the viewer's dist/, the editor's dist/) must exist
-// before this runs.
+// and plugin-sdk's dist/, the viewer's dist/, the editor's dist/, and each
+// platform package's binary and notices: packages/paged/scripts/
+// assemble-platforms.mjs) must exist before this runs.
 //
 // Prints one line per tarball: `<name>\t<path>`.
 
@@ -31,11 +34,22 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import {
+  PLATFORMS,
+  platformDir,
+  platformPackage,
+} from "../../packages/paged/scripts/platforms.mjs";
+
 const REPO = resolve(dirname(fileURLToPath(import.meta.url)), "..", "..");
 
 /** The public packages, in publish order: a package after the ones it
- *  depends on (the editor depends on paged). */
+ *  depends on (paged on the five platform packages of its native `paged`,
+ *  PM-0021; the editor on paged). */
 export const PUBLIC_PACKAGES = [
+  ...PLATFORMS.map((p) => ({
+    name: platformPackage(p.key),
+    dir: platformDir(p.key),
+  })),
   { name: "@paged-media/paged", dir: "packages/paged" },
   { name: "@paged-media/editor", dir: "apps/editor/packages/editor" },
   { name: "@paged-media/viewer", dir: "engine/core/web/idml-viewer" },
@@ -50,7 +64,7 @@ export const VERSION_RE = /^(\d+)\.(\d+)\.(\d+)(-[0-9A-Za-z.-]+)?$/;
 /** The engine protocol of the tree: the minor of @paged-media/paged's dev version. */
 export function treeProtocol() {
   const v = JSON.parse(
-    readFileSync(join(REPO, PUBLIC_PACKAGES[0].dir, "package.json"), "utf8"),
+    readFileSync(join(REPO, "packages/paged", "package.json"), "utf8"),
   ).version;
   const m = /^0\.(\d+)\.0-dev$/.exec(v);
   if (!m)

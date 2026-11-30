@@ -158,6 +158,12 @@ export {
   trustedHtml,
   trustedScript,
 } from "./trusted-types.ts";
+export {
+  readThroughWall,
+  type BlobRealm,
+  type WallRead,
+  type WallReadOptions,
+} from "./through-the-wall.ts";
 export { KAPPA } from "./geometry.ts";
 export {
   ALIGNMENTS as TEXT_ALIGNMENTS,

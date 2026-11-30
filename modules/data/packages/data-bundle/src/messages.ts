@@ -694,6 +694,11 @@ export const WORKFLOW = defineMessages("data.workflow", {
   noOutliers:
     "No record stands out: no missing values, no unusually long text.",
   outlierMissing: "{field} is missing",
+  outlierNoConsent:
+    "{field} is missing: {origin} has no consent (allow it in the data sources' origins)",
+  outlierWall:
+    "{field} is missing: the editor's network policy does not admit {origin}",
+  outlierUnreachable: "{field} is missing: {origin} did not give the picture",
   outlierLong: "{field} is {length} characters (usually {usual})",
   outlierRatio: "{field} is {ratio} (most are {usual})",
   outlierOverflow: "Text overflows its frame when rendered",

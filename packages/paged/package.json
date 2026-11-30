@@ -1,7 +1,7 @@
 {
   "name": "@paged-media/paged",
   "version": "0.84.0-dev",
-  "description": "Paged — professional page layout and publishing: the engine, with the editing canvas (wire types, document model, WebGPU rendering), its introspection (./introspect) and the document repository (./repo) as wasm for the browser and Node, and the `paged` command line over it, with `paged mcp` for agents.",
+  "description": "Paged — professional page layout and publishing: the engine, with the editing canvas (wire types, document model, WebGPU rendering), its introspection (./introspect) and the document repository (./repo) as wasm for the browser and Node, and the `paged` command line, native on macOS, Linux and Windows, with `paged mcp` for agents (and `paged-node`, the Node command line that hosts JavaScript plugins).",
   "keywords": [
     "page-layout",
     "publishing",
@@ -46,7 +46,8 @@
     "./package.json": "./package.json"
   },
   "bin": {
-    "paged": "./dist/paged.js"
+    "paged": "./bin/paged.js",
+    "paged-node": "./dist/paged-node.js"
   },
   "files": [
     "paged_canvas_wasm.js",
@@ -59,7 +60,8 @@
     "repo/paged_repo_wasm.js",
     "repo/paged_repo_wasm_bg.wasm",
     "repo/paged_repo_wasm.d.ts",
-    "dist/paged.js",
+    "bin/paged.js",
+    "dist/paged-node.js",
     "dist/THIRD-PARTY-NOTICES.md",
     "THIRD-PARTY-NOTICES.md",
     "fonts/Inter.ttf",
@@ -68,6 +70,13 @@
   ],
   "engines": {
     "node": ">=22"
+  },
+  "optionalDependencies": {
+    "@paged-media/paged-darwin-arm64": "workspace:*",
+    "@paged-media/paged-darwin-x64": "workspace:*",
+    "@paged-media/paged-linux-arm64": "workspace:*",
+    "@paged-media/paged-linux-x64": "workspace:*",
+    "@paged-media/paged-win32-x64": "workspace:*"
   },
   "scripts": {
     "build": "bun scripts/assemble.mjs"
