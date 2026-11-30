@@ -229,7 +229,8 @@ Path simplify (examined and merged 2026-11-29): RDP point reduction and Simplify
 implementation, the engine's `simplifyPath` op (`paged_geom::kurbo_kernel::simplify_path_with_corners`: anchors at
 least as sharp as the corner angle stay corners, the runs between them are refitted by kurbo; at corner angle 0 it is
 `simplify_path`). Draw's Apply sends that op with its `cornerAngle`, and its preview asks the engine's dry run
-(engine ADR 1310) for the same mutation, so the preview is what Apply writes. `vector-geometry` `simplify-fit.ts`
+(engine ADR 1310) for the same mutation, so the preview is what Apply writes. Scripts reach the same op as
+`paged.simplifyPath(elemId, tolerance, cornerAngle?)`. `vector-geometry` `simplify-fit.ts`
 (Schneider's fit) is left to the warp tools' refit after a drag. Rules `rdp-polyline` and `curve-fit-tolerance`.
 Draw's TS geometry and vector-tool machines moved to `platform/shared/vector-geometry` and `platform/shared/vector-tools` (C15), so the host `tools` package and draw both import shared packages; draw keeps only its Illustrator workflows in `draw-bundle`.
 

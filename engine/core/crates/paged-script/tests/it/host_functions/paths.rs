@@ -375,6 +375,75 @@ fn simplify_path() {
         SYMBOL_TO_STRING,
     );
     writes(&mut m, &format!("paged.simplifyPath({p:?}, 2)"), "true");
+    // The corner angle: degrees 0-180; outside it, or not a number, refused.
+    refuses(
+        &mut m,
+        &format!("paged.simplifyPath({p:?}, 2, 200)"),
+        "false",
+    );
+    refuses(
+        &mut m,
+        &format!("paged.simplifyPath({p:?}, 2, -1)"),
+        "false",
+    );
+    refuses(
+        &mut m,
+        &format!("paged.simplifyPath({p:?}, 2, NaN)"),
+        "false",
+    );
+    for call in [
+        format!("paged.simplifyPath({p:?}, 2, 120)"),
+        format!("paged.simplifyPath({p:?}, 2, null)"),
+    ] {
+        assert_eq!(last_line(&ok(&mut m, &call)), "true", "{call}");
+    }
+}
+
+/// A corner angle reaches the kernel: the same document, simplified at the
+/// same tolerance with and without one, comes out different. The path
+/// runs straight, then turns by 4 degrees (an interior angle of 176), a
+/// kink 6.8 pt off the chord: the plain simplify at 10 pt takes it out, a
+/// corner angle of 178 keeps it as a corner.
+#[test]
+fn simplify_path_with_a_corner_angle_keeps_its_kink() {
+    covers!("script:paged.simplifyPath");
+    let kinked = |m: &mut CanvasModel| -> String {
+        let pid = page_id(m);
+        let (dx, dy) = (4f64.to_radians().cos(), 4f64.to_radians().sin());
+        let mut pts: Vec<String> = (0..20)
+            .map(|i| format!("A({}, 600)", 100 + i * 10))
+            .collect();
+        pts.extend((0..20).map(|k| {
+            let t = f64::from(k) * 10.0;
+            format!("A({:.3}, {:.3})", 300.0 + t * dx, 600.0 + t * dy)
+        }));
+        ok(
+            m,
+            &format!(
+                "{A} paged.insertPath({pid:?}, [{}], true, false)",
+                pts.join(",")
+            ),
+        )
+    };
+    let (mut plain, mut cornered) = (blank(), blank());
+    let (p, c) = (kinked(&mut plain), kinked(&mut cornered));
+    assert_eq!(p, c);
+    assert_eq!(
+        snapshot(&plain),
+        snapshot(&cornered),
+        "two identical documents"
+    );
+    let a = writes(
+        &mut plain,
+        &format!("paged.simplifyPath({p:?}, 10)"),
+        "true",
+    );
+    let b = writes(
+        &mut cornered,
+        &format!("paged.simplifyPath({c:?}, 10, 178)"),
+        "true",
+    );
+    assert_ne!(a, b, "the corner angle changed nothing");
 }
 
 #[test]
