@@ -267,20 +267,28 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   const firstRed = tiles.find((t) => t.red)!.id;
   await doc.select("polygon", firstRed);
   await draw(ctx, "selectSameFill");
-  const selectedCount = await ctx.page.evaluate(
-    () =>
-      (
+  // The command resolves once the engine holds the new selection; the
+  // shell's mirror read here follows on a later render, so it is polled.
+  // Read once, it answered the hand selection (1) while the screen
+  // already showed the grown one.
+  const selectionSize = () =>
+    ctx.page.evaluate(
+      () =>
         (
-          globalThis as unknown as {
-            __canvas: { elementSelection?: unknown[] };
-          }
-        ).__canvas.elementSelection ?? []
-      ).length,
-  );
-  expect(
-    selectedCount,
-    "select-same grew the selection to the vermilion family",
-  ).toBeGreaterThanOrEqual(3);
+          (
+            globalThis as unknown as {
+              __canvas: { elementSelection?: unknown[] };
+            }
+          ).__canvas.elementSelection ?? []
+        ).length,
+    );
+  await expect
+    .poll(selectionSize, {
+      message: "select-same grew the selection to the vermilion family",
+      timeout: 15_000,
+    })
+    .toBeGreaterThanOrEqual(3);
+  const selectedCount = await selectionSize();
 
   const sameCaption = await proseFrame(
     ctx,
