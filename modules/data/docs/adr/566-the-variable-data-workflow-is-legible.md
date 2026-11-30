@@ -1,6 +1,6 @@
 # ADR 566 — The variable-data workflow is legible: six steps, a record scrubber, an outlier finder, badges as an editing aid
 
-- **Status:** Accepted, 2026-11-14; amended 2026-11-18 (the merge leaves none of the template's stories; its message counts in plurals).
+- **Status:** Accepted, 2026-11-14; amended 2026-11-18 (the merge leaves none of the template's stories; its message counts in plurals) and 2026-11-29 (a picture is read through the network wall).
 - **Scope:** `data-bundle/src/workflow.ts` (new: the steps' states), `src/outliers.ts` (new: the
   ranking), `src/panels/data-workflow.tsx` (new: `WorkflowSteps`, `RecordScrubber`,
   `OutlierFinder`, `measureImageRatio`), `src/panels/bindings-panel.tsx`, `src/session.ts`
@@ -107,3 +107,20 @@ stories and the IDML export no story loss, undo restores them; DATA-6: a re-merg
 count and the export clean), `test/merge-real-core.spec.ts` (on all eight InDesign templates, one
 story per merged frame and no story or hyperlink left out of the export), `test/strings-de.spec.ts`
 (the merge's plural forms), and the engine's `delete_unheld_stories.rs` and `data_merge_pages.rs`.
+
+## Amendment 2026-11-29 — the outlier finder reads a picture as the asset pipeline does
+
+`measureImageRatio` gave a bound picture's URL to an `Image`, so the scan loaded any origin a
+value named, consented or not, and the editor's resource policy (apps/editor
+`docs/design/resource-policy.md`) admits pictures from the editor's own origin, `blob:` and
+`data:` only. Now a picture on another origin is read through the editor's network wall
+(`readThroughWall`, `@paged-media/helpers`) only for an origin the user consented to, the gate
+`assets.ts` asks before it fetches, and decoded from a `blob:` URL that is freed once measured.
+A picture that cannot be had is no longer a silent gap in the ratios: it is a **missing**
+outlier with its cause, "{field} is missing: {origin} has no consent", "… the editor's network
+policy does not admit {origin}", or "… {origin} did not give the picture" (`outliers.ts`
+`MissingPicture`, `messages.ts`, `locales/de.json`).
+
+Tests: `test/data-workflow.dom.test.tsx` (a consented picture is decoded from a `blob:` URL that
+is released; no consent fetches nothing; the wall's refusal and an HTTP error are missing; the
+finder lists each with its cause).

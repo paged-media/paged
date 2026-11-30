@@ -185,6 +185,10 @@ on:
         description: "Run the nightly sweeps too (every gesture-matrix zoom, the @nightly specs)."
         type: boolean
         default: false
+      csp_report:
+        description: "Collect the content security policies' reports (the resource policy is sent, report-only until enforced) and upload them per shard."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
@@ -1041,6 +1045,10 @@ jobs:
         timeout-minutes: 65
         env:
           CI: "1"
+          # A dispatch with `csp_report`: the preview server appends every
+          # report the browser posts to this file (vite.config.ts) and, while
+          # the resource policy is report-only, sends it only then.
+          PAGED_CSP_REPORT_LOG: ${{ inputs.csp_report == true && format('{0}/csp-reports.jsonl', runner.temp) || '' }}
         # Three shards lost their runner to a shutdown signal on 2026-10-20,
         # each after a minute of silence mid-suite: the signature of a runner
         # out of memory. Every 30 s the step logs the memory left and the
@@ -1076,6 +1084,28 @@ jobs:
           status=$?
           kill "$logger"
           exit "$status"
+
+      # The policies' reports of a `csp_report` dispatch
+      # (docs/design/resource-policy.md, "Before the switch"): counted per
+      # directive in the job summary, and the log uploaded as it is.
+      - name: content security policy reports (csp_report)
+        if: ${{ !cancelled() && inputs.csp_report == true }}
+        run: |
+          touch "$RUNNER_TEMP/csp-reports.jsonl"
+          bun scripts/csp-reports.mjs "$RUNNER_TEMP/csp-reports.jsonl" \
+            --md-out "$RUNNER_TEMP/csp-reports.md" > /dev/null
+          cat "$RUNNER_TEMP/csp-reports.md" >> "$GITHUB_STEP_SUMMARY"
+
+      - name: upload content security policy reports (csp_report)
+        if: ${{ !cancelled() && inputs.csp_report == true }}
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: csp-reports-${{ matrix.shard }}
+          path: |
+            ${{ runner.temp }}/csp-reports.jsonl
+            ${{ runner.temp }}/csp-reports.md
+          retention-days: 7
+          if-no-files-found: warn
 
       # Whether the journeys' screenshots were compared, said in the job
       # summary, so that a green run is not read as "the screenshots matched"

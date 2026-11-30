@@ -112,13 +112,14 @@ export function rewriteHeadersCsp(headers: string, policy: string): string {
 // and the build rewrites the output's line from it), and the dev and preview
 // servers (vite.config.ts).
 
-/** Whether the resource policy is enforced. `false`: it is sent as
- *  `Content-Security-Policy-Report-Only`, blocks nothing, and each violation
- *  is posted to `CSP_REPORT_PATH`. Flip it only when every directive is
- *  known to admit what the editor loads (docs/design/resource-policy.md
- *  lists what is not yet); the committed `public/_headers` line changes its
- *  header name with it (the test says so). */
-export const RESOURCE_POLICY_ENFORCED: boolean = false;
+/** Whether the resource policy is enforced (since 2026-11-29: the test
+ *  suites' reports were clean, docs/design/resource-policy.md). `true`: it
+ *  is sent as `Content-Security-Policy`, and what it refuses is posted to
+ *  `CSP_REPORT_PATH`. `false` would send it as
+ *  `Content-Security-Policy-Report-Only`, blocking nothing. The committed
+ *  `public/_headers` line carries the header name the switch gives (the
+ *  test says so). */
+export const RESOURCE_POLICY_ENFORCED: boolean = true;
 
 /** The header the resource policy is sent as. */
 export const RESOURCE_POLICY_HEADER = RESOURCE_POLICY_ENFORCED
@@ -141,9 +142,11 @@ export const CSP_REPORT_PATH = "/api/csp-report";
  *   style-src    'unsafe-inline': the entry page's <style>, style attributes,
  *                and the sandboxed web preview (a srcdoc frame inherits this
  *                policy and carries its own stricter one)
- *   img-src      same-origin, blob: and data: (document bytes), and the
- *                module host (a sample's cover picture)
- *   font-src, media-src  same-origin, blob: and data:
+ *   img-src, media-src  same-origin, blob: and data: (document bytes). A
+ *                picture or medium on another origin (a bound picture, a
+ *                linked medium, a sample's cover) is read through the wall
+ *                into a blob: URL (@paged-media/helpers `readThroughWall`)
+ *   font-src     same-origin, blob: and data:
  *   connect-src  the wall, restated so default-src does not narrow it:
  *                `connect` is the build's `connectSrc(origins)`
  *   frame-src    embed.html in the embedding demo
@@ -162,7 +165,7 @@ export function resourcePolicy(
     `script-src 'self'${inline} 'wasm-unsafe-eval' 'unsafe-eval' blob: ${MODULE_HOST_ORIGIN}`,
     "worker-src 'self' blob:",
     "style-src 'self' 'unsafe-inline'",
-    `img-src 'self' blob: data: ${MODULE_HOST_ORIGIN}`,
+    "img-src 'self' blob: data:",
     "font-src 'self' blob: data:",
     "media-src 'self' blob: data:",
     connect,

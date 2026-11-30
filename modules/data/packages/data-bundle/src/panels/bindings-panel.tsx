@@ -71,6 +71,15 @@ import {
   measureImageRatio,
 } from "./data-workflow";
 
+/** The origins the user consented to; none where the door is closed. */
+function consentedOrigins(host: BundleHost): readonly string[] {
+  try {
+    return host.network.consentedOrigins();
+  } catch {
+    return [];
+  }
+}
+
 /** The binding kinds the panel defines. */
 type BindKind =
   | "variable"
@@ -690,6 +699,19 @@ export function makeBindingsPanel(
             values.push(r.error ? null : r.display);
           }
           const image = b.kind === "image";
+          // A picture on another origin is read only where the user
+          // consented to it, as the asset pipeline reads it.
+          const pictures = image
+            ? await Promise.all(
+                values.map((v) =>
+                  v
+                    ? measureImageRatio(v, {
+                        admits: (o) => consentedOrigins(host).includes(o),
+                      })
+                    : null,
+                ),
+              )
+            : [];
           fields.push({
             bindingId: b.id,
             label: b.expr,
@@ -697,9 +719,8 @@ export function makeBindingsPanel(
             values,
             ...(image
               ? {
-                  ratios: await Promise.all(
-                    values.map((v) => (v ? measureImageRatio(v) : null)),
-                  ),
+                  ratios: pictures.map((p) => p?.ratio ?? null),
+                  missing: pictures.map((p) => p?.missing ?? null),
                 }
               : {}),
           });
