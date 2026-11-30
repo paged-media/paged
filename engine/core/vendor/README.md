@@ -53,7 +53,34 @@ a_damaged` passes against it with the `[patch]` line removed): delete
 
 ## vello_shaders
 
-vello_shaders 0.11.0 with one change to `shader/fine.wgsl` (an image is sampled
-in image space; `docs/adr/209-a-picture-is-sampled-in-image-space.md`). The
-comment on its `[patch.crates-io]` line in `engine/core/Cargo.toml` says when
-to remove it. It predates the patch-file rule and has no `.patch` here yet.
+|             |                                                                 |
+| ----------- | --------------------------------------------------------------- |
+| Upstream    | <https://github.com/linebender/vello>, `vello_shaders`          |
+| Version     | 0.11.0 from crates.io                                           |
+| `.crate`    | sha256 `2e653222cee49f2571729c3e4b0fa99bc4f826c6bb9487dbb88b825d552b3a27` |
+| Licence     | Apache-2.0 OR MIT (`vello_shaders/LICENSE-APACHE`, `LICENSE-MIT`) |
+| Patch       | `vello_shaders.patch`                                           |
+| Decision    | `docs/adr/209-a-picture-is-sampled-in-image-space.md`           |
+
+**Why.** An image is sampled in image space and its atlas offset is added to
+the integer texel index, so where Vello's persistent image atlas places a
+picture cannot change its pixels. Upstream adds the offset to the f32 sample
+position before taking `fract`, which drops fraction bits as the offset grows.
+
+**What the copy leaves out.** `Cargo.lock` and cargo's `.cargo_vcs_info.json`.
+Every other file is byte-identical to the published crate, except for the
+patch, which changes `shader/fine.wgsl` only.
+
+**Refresh** (a new upstream release that still needs the patch):
+
+```sh
+curl -L https://static.crates.io/crates/vello_shaders/vello_shaders-<version>.crate | tar -xz -C "$TMPDIR"
+rm -rf vendor/vello_shaders && cp -R "$TMPDIR/vello_shaders-<version>" vendor/vello_shaders
+(cd vendor/vello_shaders && rm -f .cargo_vcs_info.json Cargo.lock && patch -p1 < ../vello_shaders.patch)
+```
+
+then update this table and re-lock. Check the copy against its release with
+`diff -r <unpacked crate> vendor/vello_shaders`.
+
+**Drop** (a vello_shaders release samples in image space): the comment on its
+`[patch.crates-io]` line in `engine/core/Cargo.toml` says how.
