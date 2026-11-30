@@ -24,8 +24,7 @@ name: engine / wasm
 #
 # It is also where the SHIPPED wasm is measured: the size ratchet
 # (tooling/ci/wasm-size-ratchet.mjs, tooling/ci/engine-wasm-sizes.json) fails
-# a build whose artifact is larger than its recorded maximum. core-ci's
-# `wasm-size gate` measures a spike crate, not what ships.
+# a build whose artifact is larger than its recorded maximum.
 on:
   push:
     branches: [main]

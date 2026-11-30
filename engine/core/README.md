@@ -83,7 +83,6 @@ named; the published artifact is the SDK.
 | `paged-cli`                                  | the `paged` binary — the whole engine on the command line                                                                                        |
 | `paged-sdk`                                  | the published SDK wasm surface — a WebGPU `ViewerSession` (load → present to canvas → headless RGBA readback); npm `@paged-media/viewer/session` |
 
-`spikes/` — Vello eval, composer calibration, WASM size.
 `tooling/oracle/indesign/` — drives InDesign to export reference PDFs for the
 fidelity harness (Python/ExtendScript; outside the Cargo workspace).
 

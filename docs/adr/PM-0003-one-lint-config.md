@@ -64,7 +64,7 @@
 - **ESLint left only after a parity gate.** On the same tree, bun lint and ESLint reported the
   same file, line and rule for every finding. The tree was compared as it is, with violations
   seeded into every zone, and with inline config ignored. The tables are in
-  `docs/migration/bun-lint.md`.
+  `docs/archive/migration/bun-lint.md`.
 - **Where it runs:**
   - **CI:** `lint.yml` lints the whole repository (GitHub annotations, plus a JUnit artifact)
     and runs the self-test. It needs no install.

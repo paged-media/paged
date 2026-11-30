@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Read-only pre-check for retiring the @paged-media packages that PM-0008
 // (amendment 3) leaves behind: may npm's unpublish policy allow `npm
-// unpublish`, and in which order? docs/migration/npm-release-runbook.md, §5.
+// unpublish`, and in which order? docs/development/npm-release-runbook.md, §5.
 //
 //   node tooling/release/retire-precheck.mjs [--json]
 //
@@ -21,7 +21,7 @@
 // Exit 0 always: it reports, the owner decides.
 
 const SCOPE = "@paged-media";
-/** The scope's inventory on 2026-10-19 (docs/migration/npm.md). */
+/** The scope's inventory on 2026-10-19 (docs/archive/migration/npm.md). */
 export const ACTIVE = ["paged", "viewer", "plugin-sdk"];
 export const REPLACED = {
   "idml-viewer": "@paged-media/viewer",

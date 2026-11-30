@@ -19,7 +19,7 @@
 // @paged-media/panel-kit — the controls every panel of the editor and the
 // built-in modules shares, one implementation each (docs/adr/PM-0002:
 // internal; importable by the built-ins and the editor, never by
-// platform/extensions). Record: docs/migration/shared-foundations.md, C10.
+// platform/extensions). Record: docs/archive/migration/shared-foundations.md, C10.
 
 export {
   chrome,

@@ -36,7 +36,7 @@ name: release
 # secret: the auth gate below needs trusted publishing ready for every
 # package, or a token that authenticates. After that publish the owner
 # registers the new entries and deletes the secret
-# (docs/migration/npm-release-runbook.md).
+# (docs/development/npm-release-runbook.md).
 #
 # Versions: the tag is the version of every package. Its minor must be the
 # engine's protocol (packages/paged's committed 0.<protocol>.0-dev); the release

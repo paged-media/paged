@@ -132,13 +132,10 @@ members = [
     "../../modules/sheet/sheet-chart",
     "../../modules/sheet/sheet-js",
     "../../modules/sheet/sheet-conformance",
-    "spikes/vello-eval",
-    "spikes/composer-calibration",
-    "spikes/wasm-size",
 ]
-# W0 (paged.web) — standalone on purpose: the Blitz/Stylo tree is huge
-# and version-skewed from the workspace; keep it out of our Cargo.lock.
-exclude = ["spikes/blitz-wasm", "vendor/vello_shaders"]
+# A vendored copy that is not a member: `cargo fmt --all` and clippy leave it
+# alone (vendor/README.md).
+exclude = ["vendor/vello_shaders"]
 
 [workspace.package]
 version = "0.0.0"

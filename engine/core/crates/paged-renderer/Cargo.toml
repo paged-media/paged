@@ -105,7 +105,7 @@ ttf-parser = "0.25"
 # Held at 0.11: kurbo 0.12 rewrote the stroker and the curve offsetter, which
 # moves the outline-stroke and offset-path geometry paged-mutate writes (the
 # draw oracle against Illustrator and the recorded InDesign round trips) and
-# the shadow bands drawn here (docs/migration/rust-majors.md).
+# the shadow bands drawn here (docs/archive/migration/rust-majors.md).
 kurbo = "0.11.3"
 # A placed PDF (or Illustrator `.ai`) is interpreted into the display
 # list (ADR 154). hayro speaks kurbo 0.13; ours stays on 0.11 (above). Its

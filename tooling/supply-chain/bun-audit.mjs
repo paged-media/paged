@@ -16,7 +16,7 @@
 // Each entry needs `id` (GHSA-…), `package`, `owner`, `expires`, `reason`.
 // Exit 0 clean, 1 policy failure, 2 when bun audit itself could not answer
 // (a registry outage must not read as "no advisories").
-// docs/migration/renovate.md describes the policy.
+// docs/development/renovate.md describes the policy.
 
 import { spawnSync } from "node:child_process";
 import { appendFileSync, readFileSync } from "node:fs";

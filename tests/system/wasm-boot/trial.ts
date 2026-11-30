@@ -17,7 +17,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The T7 trial (docs/migration/bun-webview.md): Bun.WebView's Chrome backend
+// The T7 trial (docs/archive/migration/bun-webview.md): Bun.WebView's Chrome backend
 // against the Playwright library, both inside bun test, head to head on the
 // wasm boot parity checks.
 //

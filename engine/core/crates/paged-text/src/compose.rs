@@ -28,7 +28,7 @@
 //!   every space M units) — fast, deterministic, no font required.
 //!
 //! Calibration of the penalty knobs against InDesign's Paragraph
-//! Composer happens in `spikes/composer-calibration`; this module owns
+//! Composer was a spike's (in the history at b4af6cb0d); this module owns
 //! the shape of the calibration surface (tolerance, looseness, glue
 //! stretch/shrink ratios).
 
@@ -329,8 +329,8 @@ impl ComposeOptions<'_> {
     /// default would reject these candidates entirely on some
     /// corpus paragraphs.
     ///
-    /// See `spikes/composer-calibration/` for the corpus and the
-    /// sweep that produced these numbers.
+    /// The composer-calibration spike (in the history at b4af6cb0d) holds the
+    /// corpus and the sweep that produced these numbers.
     pub fn new(column_width_pt: f32) -> Self {
         Self {
             column_width: (column_width_pt * ADVANCE_PRECISION).round() as i32,

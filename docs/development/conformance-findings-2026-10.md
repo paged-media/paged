@@ -70,7 +70,7 @@ By area and severity, one row per finding id:
 | **Total**                 |   **4** | **30** | **141** | **25** | **200** |
 
 **Fixed since the index was written, by the shared panel kit** (`platform/shared/panel-kit`,
-editor ADR 233, [shared-foundations.md](../migration/shared-foundations.md) C10), in
+editor ADR 233, [shared-foundations.md](../archive/migration/shared-foundations.md) C10), in
 `f6c7836c1`: 18 panel findings, whose rows say **Fixed** and whose tests are ordinary tests now.
 PN-5 to PN-16 (the reach table, which is empty), PN-2, PN-155, PN-162 and PN-213 (R22),
 PN-262 (R13) and PN-4 (R2's refusal-as-JSON half; PN-3 keeps the field's applicability). The

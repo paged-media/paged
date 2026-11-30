@@ -8,7 +8,7 @@ concurrency:
   group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, github.event_name) }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/wip/')) }}
 
-# Dependency policy for the whole repository (docs/migration/renovate.md):
+# Dependency policy for the whole repository (docs/development/renovate.md):
 #
 #   rust   cargo deny (licenses, advisories, bans, sources) and cargo audit
 #          over EVERY Cargo workspace, found from the tracked Cargo.lock

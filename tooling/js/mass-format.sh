@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# The one-time mass format to `bun fmt` (docs/migration/bun-fmt.md): one
+# The one-time mass format to `bun fmt` (docs/archive/migration/bun-fmt.md): one
 # component per run, one commit per component, nothing in it but the
 # formatter's output.
 #

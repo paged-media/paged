@@ -35,7 +35,7 @@ next to the code you change. This file holds only what crosses components.
   `test-resources`: members of `engine/core`'s Cargo workspace (PM-0017) and path
   dependencies of the modules not yet moved. (The shared formatting crate is the engine's
   `engine/core/crates/paged-fmt`.)
-- `tooling/import` — how this repository was assembled; do not edit history-related files by hand.
+- `tooling/archive/import` — how this repository was assembled; do not edit history-related files by hand.
 
 ## Tasks (Moon)
 
@@ -141,4 +141,3 @@ typecheck` there). A change to `createEditor`'s config or handle updates both.
   `PAGED_CORPUS_DIR`; `docs/development/testing.md`).
 - Built-in modules depend on each other through the workspace, never on
   published canaries of each other.
-- Commit as `Dietmar Rietsch <dietmar.rietsch@andthenext.at>`.

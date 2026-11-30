@@ -1,7 +1,7 @@
 # PM-0010 — The monorepo was assembled from twelve repositories, with their history
 
 - **Status:** Accepted 2026-10-18.
-- **Scope:** `tooling/import/` (`assemble.py`, `verify.py`, `manifest.yaml`, `mailmap`,
+- **Scope:** `tooling/archive/import/` (`assemble.py`, `verify.py`, `manifest.yaml`, `mailmap`,
   `import-lock.json`, `commit-maps/`), the root commit, and every component's history.
 
 ## Context
@@ -14,7 +14,7 @@ to keep working.
 
 ## Decision
 
-- **One scripted import, re-runnable.** `tooling/import/assemble.py` mirrors each repository from
+- **One scripted import, re-runnable.** `tooling/archive/import/assemble.py` mirrors each repository from
   GitHub, never from a local checkout, so untracked files, symlinks and local assets cannot leak
   in. It rewrites each one with `git filter-repo`:
   - path rules from `manifest.yaml`;

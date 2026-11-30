@@ -3,9 +3,9 @@
 **Measured, not read.** [PM-0015](../../../../docs/adr/PM-0015-data-and-actions-are-platform-layers.md)
 replaces DuckDB-WASM with Turso. This spike puts Turso's core (`turso_core` 0.8.3, MIT) behind
 the data engine's own seam and measures it against the DuckDB-WASM baseline
-([`perf-baseline-2026-10-05.md`](perf-baseline-2026-10-05.md)). The code is
-[`../../spikes/turso`](../../spikes/turso). It is its own Cargo workspace: the module's build
-and CI never compile it, and supply-chain CI checks its dependencies with its own `deny.toml`.
+([`perf-baseline-2026-10-05.md`](perf-baseline-2026-10-05.md)). The code was
+`modules/data/spikes/turso`, its own Cargo workspace, which the module's build and CI never
+compiled; it was deleted on 2026-11-30 and is in the history at b4af6cb0d.
 
 ## What the spike is
 

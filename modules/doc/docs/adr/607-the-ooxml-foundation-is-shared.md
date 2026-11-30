@@ -64,7 +64,7 @@ sheet take it as a path dependency (PM-0005).
 - **Each writer keeps its own zip options.** doc and slide write through `OpcPackage::write`,
   sheet through its own writer (level 6, mode 0644). Their container bytes are asserted by
   tests, and merging the two would change one of them.
-- Pins: `ooxmlsdk` 0.12 and `quick-xml` 0.41, as `docs/migration/rust-majors.md` records
+- Pins: `ooxmlsdk` 0.12 and `quick-xml` 0.41, as `docs/archive/migration/rust-majors.md` records
   (`ooxmlsdk` 0.14 since the amendment of 2026-11-18).
 
 ## Evidence

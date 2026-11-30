@@ -396,8 +396,10 @@ template fields | fill | check` run the same messages headlessly.
   profile a failing fixture ends the run "inconclusive" (exit 3), which the workflow reports
   as a warning (`.github/workflows/fidelity.yml:98-121`). In the PDF export-diff gate three fixtures
   (`effects`, `footnotes`, `swatches`) are advisory.
-- **The size gate measures a stand-in.** `spikes/wasm-size` links the viewer crate and
-  wgpu 22; the size of the published viewer wasm is printed at release, not enforced.
+- **The size gate measures what ships** (since 2026-11-29): `engine-wasm.yml`'s ratchet holds
+  the canvas, introspection, repository and viewer wasm to recorded maximums
+  (`tooling/ci/engine-wasm-sizes.json`); the stand-in crate `spikes/wasm-size` and its gate
+  were deleted on 2026-11-30.
 
 ## Not built
 

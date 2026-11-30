@@ -8,7 +8,7 @@
 // `bun test` runs the sources as written; the builds ship them compiled.
 // This preload is the other half of "test both ways": a DOM lane run with
 // it renders exactly what the editor ships (the render-count harness and
-// the compiled lane runs in docs/migration/react-compiler.md use it). It
+// the compiled lane runs in docs/archive/migration/react-compiler.md use it). It
 // goes LAST: Bun gives a file to the first plugin whose onLoad filter
 // matches it, so a lane's own source plugin (the canvas lane's vite-shim)
 // keeps the file and hands its result to `__pagedCompileReact`.

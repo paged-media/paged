@@ -1,5 +1,8 @@
 # paged.server (Rust)
 
+**Parked (2026-11-30):** built and tested, not deployed by this repository; no new
+features until a deployment is planned.
+
 The optional remote for paged repositories (core ADR 180): a Cloudflare Worker,
 one Durable Object per repository (SQLite: refs, evidence, commits, trees, small
 blobs), and R2 for large blobs. The repository format and its governance are

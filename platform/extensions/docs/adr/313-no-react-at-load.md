@@ -7,7 +7,7 @@
   no syntax target, so the gate moved to the declaration compile: `tsconfig.build.json` sets
   `"module": "ES2020"`, where TypeScript rejects a top-level await (TS1378). The test asserts that
   setting instead of `--target`. See
-  [the TypeScript 7 note](../../../../docs/migration/typescript-7.md).
+  [the TypeScript 7 note](../../../../docs/archive/migration/typescript-7.md).
 
 ## Context
 

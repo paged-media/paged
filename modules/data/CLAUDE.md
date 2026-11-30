@@ -40,7 +40,8 @@ store, `src/query/store.ts`). ONE wasm artifact, `bin/data_js_bg.wasm` (the stor
 inside it, ~11 MiB), first asked of the host's module door (plugin-sdk ADR 326,
 `hostWasm` in `src/bin-url.ts`): an editor may serve it from the first-party
 module host, with integrity; no door or no answer → `bin/`. The spike behind
-the engine is `spikes/turso/` (its own workspace, not built by the module).
+the engine (`spikes/turso/`) was deleted on 2026-11-30; its measurements are
+`docs/design/turso-spike-2026-10.md` and its code is in the history at b4af6cb0d.
 
 **State (the live ledger is the Cockpit feature registry and `docs/status.md`,
 not this prose; the 2026-10-05 analysis is `docs/design/analysis-2026-10-05.md`).**

@@ -20,7 +20,7 @@ wave C.
 are emitted by TypeScript 7 (`tsc --emitDeclarationOnly`). `plugin-sdk` ships one `.d.ts`
 per module instead of a single bundled `index.d.ts`, with the same exported types; its
 JavaScript is bundled by `bun build`
-([the migration note](../../docs/migration/typescript-7.md)).
+([the migration note](../../docs/archive/migration/typescript-7.md)).
 
 **Testing a tool.** A tool's `gesture()` handler is tested without an editor:
 `createFakeEditor()` records everything a handler does (registrations, mutations,
