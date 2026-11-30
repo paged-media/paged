@@ -166,3 +166,14 @@ fn the_idml_parts_hash_ignores_the_container_and_the_order() {
     ]);
     assert_ne!(a, c, "an IDML part's bytes count");
 }
+
+/// The container's stored-part rule (`paged_ocf`) names the paths the model
+/// and the store write blobs and media at: the three spellings are one.
+#[test]
+fn the_stored_part_rule_names_the_model_s_blob_and_media_paths() {
+    assert_eq!(paged_store::BLOB_PREFIX, paged_ocf::PAGED_BLOB_PREFIX);
+    assert_eq!(
+        paged_model::media::MEDIA_PART_PREFIX,
+        paged_ocf::PAGED_MEDIA_PREFIX
+    );
+}

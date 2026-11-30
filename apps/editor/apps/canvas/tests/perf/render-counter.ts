@@ -18,7 +18,7 @@
  */
 
 // The render counter of the React Compiler measurements (ADR 229,
-// docs/migration/react-compiler.md). It stands in for React DevTools: it
+// docs/archive/migration/react-compiler.md). It stands in for React DevTools: it
 // installs `__REACT_DEVTOOLS_GLOBAL_HOOK__` before React loads, and React
 // DOM (development AND production builds) reports every commit to it. For
 // each commit it walks what was rendered the way DevTools does

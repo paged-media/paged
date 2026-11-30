@@ -109,7 +109,7 @@ slide 1.7 MB).
 
 npm takes a Trusted Publisher entry only for a package that exists, so the release that first
 carries `@paged-media/editor` publishes it with a token, as PM-0008's amendment 3 did for `paged`
-and `viewer` ([the runbook](../migration/npm-release-runbook.md), step 1a): the owner sets a
+and `viewer` ([the runbook](../development/npm-release-runbook.md), step 1a): the owner sets a
 short-lived granular `NPM_TOKEN` (read and write on `@paged-media`), cuts the tag, and once the
 package is on npm registers its Trusted Publisher on npmjs.com (organization `paged-media`,
 repository `paged`, workflow `release.yml`, no environment), then deletes the secret and revokes
@@ -178,7 +178,7 @@ panels, tools, menus, keybindings, chrome). An id leaves it only through a depre
    (`--check --release <version>`).
 4. **The release notes list them.** `bun apps/editor/scripts/feature-ids.mjs --release-notes`
    prints the deprecations as a Markdown table; a release's notes carry it, with the aliases that
-   release removes ([the runbook](../migration/npm-release-runbook.md)). The package README says
+   release removes ([the runbook](../development/npm-release-runbook.md)). The package README says
    where a host finds them.
 
 Presets are the editor's own and never name an old id (`profile-presets-guard.mjs`).

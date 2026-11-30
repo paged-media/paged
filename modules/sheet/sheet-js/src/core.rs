@@ -2529,14 +2529,11 @@ fn typed_value_cmp(a: &CellValue, b: &CellValue) -> Ordering {
     })
 }
 
-/// Case-insensitive text ordering — the HONEST collation (a documented
-/// ruling, `sheet.edit.sort.collation`): the engine's one case folding
-/// ([`sheet_core::casefold`]) compared in CODE-POINT order, ties broken
-/// by the exact text (determinism). NO locale tailoring, NO ICU dependency:
-/// `"ä"` sorts after `"z"`, and full case folding (`"ß"` vs `"SS"`) is not
-/// applied. Locale-tailored collation is a T2 decision.
+/// Text ordering — Excel's collation (`sheet.edit.sort.collation`, sheet ADR
+/// 533): [`sheet_core::collate`], with no tie-break, so the stable sort keeps
+/// equal texts (`"a"`, `"A"`; `"ß"`, `"ss"`) in their first order.
 fn ci_text_cmp(a: &str, b: &str) -> Ordering {
-    sheet_core::casefold::cmp(a, b).then_with(|| a.cmp(b))
+    sheet_core::collate::cmp(a, b)
 }
 
 /// Does `needle` match `hay` under the find options? `entire_cell` requires

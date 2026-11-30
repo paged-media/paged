@@ -78,7 +78,7 @@ jobs:
   # run. Together they are the same tests `cargo test --workspace` ran, which
   # this leg ran as well until then (a second, identical Linux run). macOS
   # keeps `cargo test`: the native arm64 build and its linker are what that
-  # leg checks (docs/migration/ci-speed.md).
+  # leg checks (docs/archive/migration/ci-speed.md).
   check:
     name: check + test
     runs-on: ${{ matrix.os }}
@@ -346,7 +346,7 @@ jobs:
           echo "mold linked $bin"
 
       # The free-disk margin the clean-up step above leaves once clippy and
-      # every test binary are built (docs/migration/ci-speed.md, lever 7).
+      # every test binary are built (docs/archive/migration/ci-speed.md, lever 7).
       - name: disk at end of job
         if: ${{ !cancelled() && runner.os == 'Linux' }}
         run: |
@@ -465,79 +465,6 @@ jobs:
           path: engine/core/web/idml-viewer/junit.xml
           if-no-files-found: warn
           retention-days: 14
-
-  # NOTE: this measures a SPIKE crate (spikes/wasm-size), not an artifact that
-  # ships. The shipped engine wasm is held by the size ratchet in
-  # engine-wasm.yml (tooling/ci/wasm-size-ratchet.mjs).
-  wasm-size:
-    name: wasm-size gate (Spike C)
-    runs-on: ubuntu-latest
-    # A bound on a hang (the default is six hours); generous for a cold cache.
-    timeout-minutes: 45
-    steps:
-      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
-      - id: pin
-        run: echo "channel=$(bash scripts/rust-channel.sh)" >> "$GITHUB_OUTPUT"
-      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
-        with:
-          toolchain: ${{ steps.pin.outputs.channel }}
-          targets: wasm32-unknown-unknown
-      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
-        with:
-          workspaces: engine/core -> target
-          prefix-key: v0-rust-core
-          # Only main writes the cache; pull requests restore main's (A10).
-          save-if: ${{ github.ref == 'refs/heads/main' }}
-      # Pin binaryen (NOT apt's — ubuntu ships v108, too old to validate
-      # wasm-bindgen's reference-types output: "error validating input").
-      # Same pin publish-wasm.yml uses. brotli from apt is fine.
-      - name: install binaryen (pinned) + brotli
-        # BOUNDED, and apt only when actually needed. `apt-get update`
-        # here was unbounded, and on 2026-08-19 it hung this job for 70+
-        # minutes against a normal runtime of under three — the same
-        # failure that had the editor's Playwright lane stuck in apt for
-        # a month (its `playwright install --with-deps` ran the job's
-        # full 50-minute timeout on every attempt). GitHub's Ubuntu
-        # runners were intermittently unable to reach the archive that
-        # day; azure.archive.ubuntu.com answers with `Ign:` and apt then
-        # sits there.
-        #
-        # So: skip apt entirely when brotli is already on the image, and
-        # bound the step so a hang reports AS a hang instead of eating
-        # the job.
-        timeout-minutes: 8
-        run: |
-          set -euo pipefail
-          if command -v brotli >/dev/null 2>&1; then
-            echo "brotli already present ($(command -v brotli)) — skipping apt"
-          else
-            # The Azure mirror is the actual fault. On 2026-08-19 it
-            # answered `Ign:` to every index request while
-            # archive.ubuntu.com responded normally, and apt then sat
-            # there — hanging the editor's Playwright lane for a MONTH
-            # and two core jobs for 70 and 32 minutes. Point sources at
-            # archive.ubuntu.com before updating, so a sick regional
-            # mirror cannot stall the build.
-            sudo sed -i 's|azure.archive.ubuntu.com|archive.ubuntu.com|g' \
-                /etc/apt/sources.list /etc/apt/sources.list.d/*.list \
-                /etc/apt/sources.list.d/*.sources 2>/dev/null || true
-            sudo apt-get update && sudo apt-get install -y brotli
-          fi
-          BINARYEN=126
-          curl -fsSL -o /tmp/binaryen.tgz \
-            "https://github.com/WebAssembly/binaryen/releases/download/version_${BINARYEN}/binaryen-version_${BINARYEN}-x86_64-linux.tar.gz"
-          tar -xzf /tmp/binaryen.tgz -C /tmp
-          echo "/tmp/binaryen-version_${BINARYEN}/bin" >> "$GITHUB_PATH"
-      - name: measure
-        run: ./spikes/wasm-size/measure.sh
-      - name: enforce 3.5 MB budget
-        run: |
-          SIZE=$(stat -c '%s' spikes/wasm-size/out/spike_wasm_size.opt.wasm.br)
-          echo "compressed size: $SIZE bytes"
-          if [ "$SIZE" -gt 3670016 ]; then
-            echo "::error::WASM compressed size $SIZE exceeds 3.5 MB budget"
-            exit 1
-          fi
 
   # W0.9 tag-on-bump nudge (`docs/reference/protocol-governance.md`, Release coupling): a protocol bump on
   # main without a matching `v0.<P>.*` tag is an unpublished engine — the

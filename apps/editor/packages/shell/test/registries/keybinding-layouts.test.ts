@@ -103,6 +103,7 @@ describe("a German keyboard (QWERTZ, macOS)", () => {
   // ö on Semicolon, ä on Quote, # on Backslash, - on Slash; Z on KeyY and
   // Y on KeyZ; "=" is Shift+0.
   const rows: Row[] = [
+    // Zoom in, not Bring Forward, on the US "]" key: decided (keybinding.ts).
     ["Cmd and the + key", ev("+", "BracketRight", "cmd"), "zoomIn"],
     ["Cmd and the - key", ev("-", "Slash", "cmd"), "zoomOut"],
     ["Cmd+0", ev("0", "Digit0", "cmd"), "fitPage"],

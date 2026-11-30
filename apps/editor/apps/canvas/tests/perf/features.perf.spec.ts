@@ -18,7 +18,7 @@
  */
 
 // The React 19 features' probe (apps/editor ADR 240,
-// docs/migration/react-19-features.md): the shell interactions the features
+// docs/archive/migration/react-19-features.md): the shell interactions the features
 // change, each driven the same number of times and measured like the panel
 // probe (./probe.ts: next frame, settled, commits, renders, listeners):
 //
@@ -40,7 +40,7 @@
 //     render and kept the old one until something else re-rendered).
 //
 // Run against the production build like the panel probe
-// (docs/migration/react-compiler.md has the commands). Numbers, not
+// (docs/archive/migration/react-compiler.md has the commands). Numbers, not
 // assertions.
 
 import { test, expect, type Page } from "@playwright/test";

@@ -19,7 +19,7 @@
 // A missing tool fails (a skipped scan is not a clean one) unless
 // --allow-missing, which reports it as `unavailable` instead. The CI job
 // (.github/workflows/supply-chain.yml) installs pinned versions of both.
-// docs/migration/renovate.md describes the policy.
+// docs/development/renovate.md describes the policy.
 
 import { execFileSync, spawnSync } from "node:child_process";
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
@@ -43,11 +43,6 @@ const EXEMPT = {
     advisoriesFrom: "engine/core/deny.toml",
     reason:
       "cargo-fuzz harness (nightly, never shipped) over the sheet crates, which engine/core checks",
-  },
-  "engine/core/spikes/blitz-wasm": {
-    advisoriesFrom: "engine/core/deny.toml",
-    reason:
-      "the W0 Blitz spike, kept for reference and never shipped; web-render checks the Blitz stack that ships",
   },
 };
 

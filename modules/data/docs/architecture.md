@@ -23,8 +23,9 @@ except that `src/…` is short for `packages/data-bundle/src/…`.
   binary, which also reads the function rows; the 68 feature rows marked `implemented` name
   tests.
 - `scripts/`: the wasm build and the import lint.
-- `spikes/turso/`: the measured Turso spike behind ADR 561 (its own Cargo workspace, not
-  built by the module; [`design/turso-spike-2026-10.md`](design/turso-spike-2026-10.md)).
+- The measured Turso spike behind ADR 561 was deleted on 2026-11-30
+  ([`design/turso-spike-2026-10.md`](design/turso-spike-2026-10.md) keeps the numbers; the
+  code is in the history at b4af6cb0d).
 
 ## Rust crates
 

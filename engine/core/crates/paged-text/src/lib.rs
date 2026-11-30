@@ -24,9 +24,9 @@
 //! - hyphenation (TeX patterns by default; Proximity if licensed)
 //! - composition into frame-bound layouts with justification
 //!
-//! Calibration of Paragraph Composer parity happens in
-//! `spikes/composer-calibration` before this crate takes a hard dependency
-//! on any specific penalty configuration.
+//! Calibration of Paragraph Composer parity was measured by the
+//! composer-calibration spike (deleted 2026-11-30; in the history at
+//! b4af6cb0d) before this crate took a dependency on any penalty configuration.
 
 pub mod cache;
 pub mod compose;

@@ -37,7 +37,7 @@ bun run test:gpu             # needs Chrome with WebGPU (macOS: Metal)
 (playwright-core) inside `bun test`. Without a Chromium it reports
 `unavailable: browser` and skips; `PAGED_REQUIRE_BROWSER=1` (CI) makes that a
 failure. `bun system/wasm-boot/trial.ts` re-runs the trial that chose that
-driver over `Bun.WebView` (`docs/migration/bun-webview.md`).
+driver over `Bun.WebView` (`docs/archive/migration/bun-webview.md`).
 
 ## What is not here, and why
 
@@ -51,7 +51,7 @@ driver over `Bun.WebView` (`docs/migration/bun-webview.md`).
 - **Shared fixtures.** A fixture that two components read is read from the
   component that owns it (its conformance lane or test corpus), not copied:
   `tests/fixtures/` is for fixtures that no component owns, and there is none
-  today (`docs/migration/test-inventory.md`, T1).
+  today (`docs/archive/migration/test-inventory.md`, T1).
 
 ## Tiers
 

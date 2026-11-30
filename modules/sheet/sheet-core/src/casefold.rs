@@ -30,14 +30,16 @@
 //!    wildcard pattern do. Still one character for one, and width and kana
 //!    type are ignored as well: full-width `Ａ` is `a`, half-width `ｱ` is
 //!    `ア`, hiragana `あ` is `ア`, small `ァ` is `ア`.
-//! 3. **[`full`]**: what the comparison operators, criteria without
-//!    wildcards, `XLOOKUP`/`XMATCH`, `UNIQUE`, `SWITCH` and sorting do. A
-//!    character may fold to several: `ß` is `ss`, `ﬁ` is `fi`, `ŉ` is `ʼn`,
-//!    `İ` is `i̇`, and a half-width kana with its voicing mark is the one
-//!    voiced kana.
+//! 3. **[`full`]**: the fold under the comparison operators, criteria
+//!    without wildcards, `XLOOKUP`/`XMATCH`, `UNIQUE`, `SWITCH` and sorting.
+//!    A character may fold to several: `ß` is `ss`, `ﬁ` is `fi`, `ŉ` is
+//!    `ʼn`, `İ` is `i̇`, and a half-width kana with its voicing mark is the
+//!    one voiced kana. Those callers compare the folded text by Excel's
+//!    collation, [`crate::collate`] (since 2026-11-30, sheet ADR 533).
 //!
-//! The order of each `cmp` is the code-point order of the folded text. It is
-//! not a locale collation, which Excel's order is (`"ä" < "b"` there).
+//! The order of each `cmp` here is the code-point order of the folded text,
+//! not a collation (`"ä"` after `"z"`); Excel's order is
+//! [`crate::collate::cmp`].
 
 use std::cmp::Ordering;
 

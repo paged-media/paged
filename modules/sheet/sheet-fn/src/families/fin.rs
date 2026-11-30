@@ -53,6 +53,10 @@
 //!   `(−0.999…, 1e7)` when Newton wanders out of domain. ≤ 50 Newton
 //!   steps, `|f| < 1e-7`. No root → `#NUM!`.
 //! - **XIRR** — same as IRR but on the Actual/365 dated `XNPV(r) = 0`.
+//! - A root inside the tolerance is then polished by further Newton steps
+//!   while they shrink the residual (`polish`): Excel's `IRR` and `RATE` are
+//!   exact roots to the last digits. Excel's `XIRR` is not (it stops at
+//!   `|XNPV|` near 5e-7: listed).
 //!
 //! ## Excel rulings honored here (each is a registry-tested feature row)
 //!
@@ -398,7 +402,7 @@ pub fn rate(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
     for _ in 0..40 {
         let y = f(r);
         if y.abs() < 1e-7 {
-            return finite(r);
+            return finite(polish(&f, r));
         }
         // Central difference; small step relative to |r| but never zero.
         let h = 1e-6 * (1.0 + r.abs());
@@ -413,7 +417,7 @@ pub fn rate(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
         if (next - r).abs() < 1e-9 {
             r = next;
             if f(r).abs() < 1e-7 {
-                return finite(r);
+                return finite(polish(&f, r));
             }
             break;
         }
@@ -421,7 +425,7 @@ pub fn rate(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
     }
     // Final convergence check (Newton may have stepped onto the root last).
     if f(r).abs() < 1e-7 {
-        finite(r)
+        finite(polish(&f, r))
     } else {
         CellValue::Error(CellError::Num)
     }
@@ -501,6 +505,31 @@ pub fn irr(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
     }
 }
 
+/// Newton steps past the `|f| < 1e-7` acceptance while they still shrink the
+/// residual: `IRR` and `RATE` in Excel are the roots of its own `NPV` and `FV`
+/// to the last digits (measured 2026-11-30: `NPV` at Excel's `IRR` of the
+/// documentation's cash flows is 2e-9 on 70,000, `FV` at its `RATE(48, -200,
+/// 8000)` 2e-10), where the first root inside the tolerance is 3e-12 off.
+fn polish(f: &impl Fn(f64) -> f64, mut r: f64) -> f64 {
+    for _ in 0..20 {
+        let y = f(r);
+        if y == 0.0 {
+            break;
+        }
+        let h = 1e-6 * (1.0 + r.abs());
+        let dy = (f(r + h) - f(r - h)) / (2.0 * h);
+        if dy == 0.0 || !dy.is_finite() {
+            break;
+        }
+        let next = r - y / dy;
+        if !next.is_finite() || f(next).abs() >= y.abs() {
+            break;
+        }
+        r = next;
+    }
+    r
+}
+
 /// Shared root-finder for IRR/XIRR: Newton from `guess` (≤ 50 steps,
 /// `|f| < 1e-7`), then bisection over a wide bracket if Newton leaves the
 /// `(−1, ∞)` domain or stalls. `f` is the NPV-at-rate functional.
@@ -510,7 +539,7 @@ fn solve_irr(f: impl Fn(f64) -> f64, guess: f64) -> Option<f64> {
     for _ in 0..50 {
         let y = f(r);
         if y.abs() < 1e-7 {
-            return Some(r);
+            return Some(polish(&f, r));
         }
         let h = 1e-6 * (1.0 + r.abs());
         let dy = (f(r + h) - f(r - h)) / (2.0 * h);
@@ -522,12 +551,12 @@ fn solve_irr(f: impl Fn(f64) -> f64, guess: f64) -> Option<f64> {
             break;
         }
         if (next - r).abs() < 1e-10 {
-            return Some(next);
+            return Some(polish(&f, next));
         }
         r = next;
     }
     if f(r).abs() < 1e-7 {
-        return Some(r);
+        return Some(polish(&f, r));
     }
 
     // --- Bisection fallback: scan for a sign change over a wide bracket. ---

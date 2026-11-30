@@ -3,7 +3,7 @@ name: fmt / bun fmt
 # `bun fmt --check` over the whole repository, root files included:
 # bunfig.toml [fmt] (Prettier 3's defaults) minus what /.prettierignore
 # lists, through tooling/js/fmt.sh and the Bun canary pinned in
-# tooling/js/bun-canary-version (docs/migration/bun-fmt.md). Exit 1 (a file
+# tooling/js/bun-canary-version (docs/archive/migration/bun-fmt.md). Exit 1 (a file
 # needs formatting) and exit 2 (a file could not be formatted: a syntax
 # error, or an invalid config) both fail the job. Rust is checked by
 # `cargo fmt --check` in the component workflows.

@@ -238,8 +238,9 @@ fn apply_num_op(op: Op, a: f64, b: f64) -> bool {
 }
 
 fn apply_text_op(op: Op, a: &str, b: &str) -> bool {
-    // A criterion without wildcards compares as the operators do.
-    let ord = sheet_core::casefold::full::cmp(a, b);
+    // A criterion without wildcards compares as the operators do (the
+    // collation, sheet ADR 533).
+    let ord = sheet_core::collate::cmp(a, b);
     use std::cmp::Ordering::*;
     match op {
         Op::Eq => ord == Equal,
@@ -267,9 +268,9 @@ fn parse_plain_number(s: &str) -> Option<f64> {
 #[derive(Clone, Debug)]
 pub struct Matcher {
     tokens: Vec<Tok>,
-    /// The pattern's text under the operators' fold
-    /// ([`sheet_core::casefold::full`]) when it has no wildcard: what a
-    /// criterion compares with.
+    /// The pattern's text (escapes resolved) when it has no wildcard: what a
+    /// criterion compares with, by the operators' equality
+    /// ([`sheet_core::collate`]).
     plain: Option<String>,
 }
 
@@ -330,7 +331,7 @@ impl Matcher {
                 _ => None,
             })
             .collect::<Option<String>>()
-            .map(|_| sheet_core::casefold::full::key(&unescaped(pat)));
+            .map(|_| unescaped(pat));
         Matcher { tokens, plain }
     }
 
@@ -338,10 +339,11 @@ impl Matcher {
     /// (`COUNTIF`/`SUMIF`/…, the database functions). With a wildcard this is
     /// [`Matcher::is_match`]; without one it is the comparison operators'
     /// equality, where a character may fold to several: the criterion `ss`
-    /// counts `ß`, as `="ß"="ss"` is TRUE (Excel-measured, sheet ADR 533).
+    /// counts `ß`, as `="ß"="ss"` is TRUE, and a decomposed `é` counts the
+    /// composed one (Excel-measured, sheet ADR 533).
     pub fn matches_criterion(&self, candidate: &str) -> bool {
         match &self.plain {
-            Some(plain) => sheet_core::casefold::full::key(candidate) == *plain,
+            Some(plain) => sheet_core::collate::eq(candidate, plain),
             None => self.is_match(candidate),
         }
     }

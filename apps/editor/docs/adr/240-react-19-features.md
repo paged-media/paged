@@ -10,7 +10,7 @@
   their decode); `platform/shared/helpers` `trustedHtml` / `trustedScript`,
   `apps/canvas/src/boot/trusted-types.ts`, `public/_headers`, `functions/api/csp-report.ts`
   (Trusted Types). The record of the work, with the numbers:
-  [`docs/migration/react-19-features.md`](../../../../docs/migration/react-19-features.md).
+  [`docs/archive/migration/react-19-features.md`](../../../../docs/archive/migration/react-19-features.md).
   Builds on ADR 229 (the React Compiler).
 
 ## Context

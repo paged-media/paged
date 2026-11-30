@@ -14,7 +14,7 @@ rustc-wrapper = "tooling/rust/rustc-wrapper"
 
 # macOS: Apple's ld (faster than the toolchain's lld here; PAGED_LINKER=lld
 # opts in to lld). Linux: mold when installed (CI installs it). wasm32 keeps
-# rust-lld. The link-only numbers: docs/migration/ci-speed.md, lever 5.
+# rust-lld. The link-only numbers: docs/archive/migration/ci-speed.md, lever 5.
 [target.aarch64-apple-darwin]
 linker = "tooling/rust/cc-macos"
 

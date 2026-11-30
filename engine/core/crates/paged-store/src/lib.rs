@@ -70,7 +70,7 @@ pub const OLDEST_READABLE_PGM: u32 = 3;
 /// Container namespace of the model's image blobs: one part per distinct
 /// image, named by a content hash, so an unchanged image keeps its name
 /// (and its bytes need not be rewritten) across saves.
-pub const BLOB_PREFIX: &str = "paged/core/model/blobs/";
+pub const BLOB_PREFIX: &str = paged_ocf::PAGED_BLOB_PREFIX;
 
 /// Image blobs by container path, as [`to_parts`] returns them.
 pub type BlobParts = std::collections::BTreeMap<String, Vec<u8>>;

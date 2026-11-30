@@ -416,7 +416,7 @@ impl ColSnap {
             .get_or_insert_with(|| {
                 let mut m: FxHashMap<String, Vec<u32>> = FxHashMap::default();
                 for (i, v) in self.values.iter().enumerate() {
-                    let t = sheet_core::casefold::full::key(&coerce::to_text(v));
+                    let t = sheet_core::collate::key(&coerce::to_text(v));
                     m.entry(t).or_default().push(self.lo + i as u32);
                 }
                 Rc::new(m)
@@ -424,8 +424,8 @@ impl ColSnap {
             .clone()
     }
 
-    /// The rows of each text under the operators' fold
-    /// ([`sheet_core::casefold::full`]), text cells only: the `XLOOKUP` and
+    /// The rows of each text under the operators' equality
+    /// ([`sheet_core::collate`]), text cells only: the `XLOOKUP` and
     /// `XMATCH` equality. (The exact index keys text by the one-to-one fold
     /// of `MATCH` and `VLOOKUP`.)
     fn text_full(&self) -> Rc<FxHashMap<String, Vec<u32>>> {
@@ -435,7 +435,7 @@ impl ColSnap {
                 let mut m: FxHashMap<String, Vec<u32>> = FxHashMap::default();
                 for (i, v) in self.values.iter().enumerate() {
                     if let CellValue::Text(t) = v {
-                        m.entry(sheet_core::casefold::full::key(t))
+                        m.entry(sheet_core::collate::key(t))
                             .or_default()
                             .push(self.lo + i as u32);
                     }
@@ -923,8 +923,7 @@ fn matches(snap: &ColSnap, key: &CellValue, rule: Rule) -> Option<(Matches, bool
             if rule == Rule::Values {
                 let m = snap.text_full();
                 lists.push(Rc::from(
-                    m.get(&sheet_core::casefold::full::key(t))
-                        .map_or(&[][..], |v| v),
+                    m.get(&sheet_core::collate::key(t)).map_or(&[][..], |v| v),
                 ));
             } else {
                 lists.push(list(&Key::Text(sheet_core::casefold::wide::key(t))));
@@ -1231,8 +1230,7 @@ fn criterion_rows(snap: &ColSnap, crit: &CellValue) -> Option<Matches> {
             }
             let m = snap.text_any();
             lists.push(Rc::from(
-                m.get(&sheet_core::casefold::full::key(t))
-                    .map_or(&[][..], |v| v),
+                m.get(&sheet_core::collate::key(t)).map_or(&[][..], |v| v),
             ));
         }
         // `criteria::Kind::BareValue`: candidate == criterion.

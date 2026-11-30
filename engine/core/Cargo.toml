@@ -132,13 +132,10 @@ members = [
     "../../modules/sheet/sheet-chart",
     "../../modules/sheet/sheet-js",
     "../../modules/sheet/sheet-conformance",
-    "spikes/vello-eval",
-    "spikes/composer-calibration",
-    "spikes/wasm-size",
 ]
-# W0 (paged.web) — standalone on purpose: the Blitz/Stylo tree is huge
-# and version-skewed from the workspace; keep it out of our Cargo.lock.
-exclude = ["spikes/blitz-wasm", "vendor/vello_shaders"]
+# A vendored copy that is not a member: `cargo fmt --all` and clippy leave it
+# alone (vendor/README.md).
+exclude = ["vendor/vello_shaders", "vendor/flo_curves", "vendor/hayro-syntax"]
 
 [workspace.package]
 version = "0.0.0"
@@ -178,6 +175,10 @@ zip = { version = "9.0.5", default-features = false, features = ["deflate-flate2
 flate2 = { version = "1.1", default-features = false, features = ["rust_backend"] }
 quick-xml = { version = "0.41", features = ["serialize"] }
 serde = { version = "1", features = ["derive"] }
+# The root collation (CLDR) of paged.sheet's text order (sheet ADR 533): the
+# compiled root data only (`new_root`, behind `unstable`), no tailorings. The
+# crate was in the tree before (turso_core, through paged-data-store).
+icu_collator = { version = "2.3", default-features = false, features = ["compiled_data", "unstable"] }
 tracing = "0.1"
 image = { version = "0.25", default-features = false, features = ["png", "jpeg", "webp", "tiff", "gif", "bmp"] }
 # TIFF decode and encode for paged-raster. The
@@ -348,13 +349,14 @@ idml-import = { path = "crates/idml-import" }
 # there (the collisions are computed, not input). Fork branch
 # fix/ray-collisions-total-order, regression test in paged-vector-fx.
 #
-# Pinned to a REV, not a branch, so a force-push cannot change what we build.
-# REMOVE THIS BLOCK when the fix reaches a crates.io release: drop it, raise
-# the `flo_curves` version pin, and re-lock. `paged-mutate`'s BOOLEAN_GRID
-# snap stays either way — it is defence in depth, and it is what protects a
-# build that does not carry this patch.
+# Built from `vendor/flo_curves` (vendor/README.md): the fork's tree as cargo
+# packages it, recorded as `vendor/flo_curves.patch` against the published
+# 0.8.1. REMOVE THIS LINE when the fixes reach a crates.io release: drop it and
+# `vendor/flo_curves`, raise the `flo_curves` version pin, and re-lock.
+# `paged-mutate`'s BOOLEAN_GRID snap stays either way — it is defence in
+# depth, and it is what protects a build that does not carry this patch.
 [patch.crates-io]
-flo_curves = { git = "https://github.com/drietsch/flo_curves", rev = "b351df8" }
+flo_curves = { path = "vendor/flo_curves" }
 # vello_shaders 0.11.0 with one change to `shader/fine.wgsl`: an image is
 # sampled in image space and its atlas offset is added to the integer texel
 # index, so where Vello's persistent image atlas happens to place a picture
@@ -370,6 +372,12 @@ vello_shaders = { path = "vendor/vello_shaders" }
 # amendment of 2026-11-29). The change is `vendor/sqzer-rav1d.patch`;
 # `vendor/README.md` says how to refresh and when to drop it.
 sqzer-rav1d = { path = "vendor/sqzer-rav1d" }
+# hayro-syntax 0.8.0 with 0.9.0's fix of `ArrayIter::next`: an array item the
+# validating skip accepted but that does not read ended the item list with a
+# panic (`unwrap`) instead of `None`, and `panic = abort` ends the wasm worker.
+# A fuzzed PDF found it. The change is `vendor/hayro-syntax.patch`; REMOVE THIS
+# LINE with the move to hayro 0.9 (hayro-interpret and hayro-syntax together).
+hayro-syntax = { path = "vendor/hayro-syntax" }
 
 # Bench builds keep line tables, so `samply` / Instruments name the
 # engine's functions (crates/paged-perf/README.md). Optimisation is

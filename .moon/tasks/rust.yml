@@ -40,7 +40,7 @@ taskOptions:
 # a Rust cache, while `moon ci` ran them again from scratch in one job, and
 # several workspaces installing their pinned toolchains at once raced rustup
 # ("component download failed", or a task that hung until the job's timeout).
-# docs/migration/ci-speed.md has the numbers. `moon run` still runs them.
+# docs/archive/migration/ci-speed.md has the numbers. `moon run` still runs them.
 
 tasks:
   rust-fmt:

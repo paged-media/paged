@@ -924,7 +924,7 @@ mod wasm {
         /// JS Numbers can't represent the full u64 range cleanly.
         /// `modifier_bits`: bit 0 = shift, bit 1 = alt, bit 2 =
         /// disable_snap (Ctrl, plan-2 §8.4). Matches the SAB layout
-        /// in `packages/shell/src/gestures/gesture-sab.ts`.
+        /// in the editor's `packages/client/src/sab/gesture.ts`.
         ///
         /// v79 (engine ADR 125, amendment 2) — `camera_scale` is the
         /// camera scale (px/pt) the worker's camera buffer holds now, so
@@ -1334,7 +1334,7 @@ mod wasm {
 
     // Full gesture SAB layout snapshot — single source of truth for the
     // offsets + modifier bit masks the producer/consumer use. The TS
-    // side (`packages/shell/src/gestures/gesture-sab.ts`) reconciles
+    // side (the editor's `packages/client/src/sab/gesture.ts`) reconciles
     // its own hardcoded mirror against this struct at worker init and
     // fires a `protocolMismatch` warning on drift.
     #[wasm_bindgen(js_name = gestureSabLayout)]

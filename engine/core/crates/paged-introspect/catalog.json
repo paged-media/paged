@@ -534,10 +534,10 @@
     },
     {
       "name": "paged.simplifyPath",
-      "params": "(elemId, tolerance)",
+      "params": "(elemId, tolerance, cornerAngle?)",
       "returns": "bool",
       "kind": "write",
-      "summary": "Re-express the path with fewer anchors within tolerance pt."
+      "summary": "Re-express the path with fewer anchors within tolerance pt; anchors whose interior angle is at most cornerAngle (degrees, 0-180) stay sharp corners."
     },
     {
       "name": "paged.pathfinderBoolean",

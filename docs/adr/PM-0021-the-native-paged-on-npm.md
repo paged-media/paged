@@ -166,7 +166,7 @@ In the tree they are `0.<protocol>.0-dev`, held to `PROTOCOL_VERSION` by
 
 npm takes a Trusted Publisher entry only for a package that exists, so the release that first
 carries the five publishes them with a token, as the earlier new names did
-([the runbook](../migration/npm-release-runbook.md), step 1b); then the owner registers each.
+([the runbook](../development/npm-release-runbook.md), step 1b); then the owner registers each.
 
 Measured on 2026-11-29, the first build of the five (`release / dry run` on a work branch, at
 `0.84.0-dryrun.5`):

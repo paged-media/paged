@@ -86,12 +86,12 @@ two contract packages, nor what happens to the canary lane. Carrying it out need
   is not part of the editor's 100 MB.
 
 The owner's steps (deprecations, dist-tags, trusted publishers, the first tag) are in
-[docs/migration/npm-release-runbook.md](../migration/npm-release-runbook.md).
+[docs/development/npm-release-runbook.md](../development/npm-release-runbook.md).
 
 ## Amendment 2 (2026-10-19): the contract moves to React 19
 
 The workspace moved from React 18.3 to React 19.3.1 (one instance, from the root `catalog:`;
-[the migration record](../migration/npm-latest.md#react-19)). React reaches the contract in two
+[the migration record](../archive/migration/npm-latest.md#react-19)). React reaches the contract in two
 places, and both move with it:
 
 - **`@paged-media/plugin-api` depends on `@types/react` ^19.3** (it was ^18.3). The React types
@@ -155,7 +155,7 @@ packages become three, and the engine package carries the command line.
   `plugin-api` (use `@paged-media/plugin-sdk/api`). `sdk`, `introspect-wasm` and `plugin-cli`
   now point at `@paged-media/viewer/session`, `@paged-media/paged/introspect` and the
   `paged-plugin` bin of plugin-sdk. The commands, and the unpublishing of the retired packages
-  where npm allows it, are in [the runbook](../migration/npm-release-runbook.md).
+  where npm allows it, are in [the runbook](../development/npm-release-runbook.md).
 
 - **Retired without a replacement**, the seven module bundles and eleven internal packages:
   unpublished where npm's policy allows it (no dependents, fewer than 300 downloads a week, one

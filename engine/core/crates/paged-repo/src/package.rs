@@ -195,7 +195,9 @@ pub(crate) fn read_tree(store: &impl Store, hash: &Hash) -> Result<Tree, Error> 
 }
 
 /// The `.paged` projection of a tree: `mimetype` first and stored, every other
-/// part in tree order and deflated, every timestamp 1980-01-01. Equal trees give
+/// part in tree order, stored or deflated by the container's one rule
+/// (`paged_ocf::is_stored_paged_part`: image blobs and media stored, as the
+/// store's writer writes them), every timestamp 1980-01-01. Equal trees give
 /// equal bytes. `extra` parts (a history bundle) are appended after the tree.
 pub fn project(
     store: &impl Store,
@@ -210,8 +212,8 @@ pub fn project(
     let rest = tree.entries.iter().filter(|e| e.path != "mimetype");
     for e in mimetype.into_iter().chain(rest) {
         let bytes = read_part(store, e)?;
-        zip.put(e.path.as_str(), &bytes, e.path == "mimetype")
-            .map_err(pkg)?;
+        let stored = e.path == "mimetype" || paged_ocf::is_stored_paged_part(&e.path);
+        zip.put(e.path.as_str(), &bytes, stored).map_err(pkg)?;
     }
     for (path, bytes) in extra {
         zip.deflated(path, bytes).map_err(pkg)?;

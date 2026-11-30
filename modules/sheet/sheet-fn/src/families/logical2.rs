@@ -203,7 +203,7 @@ pub fn ifna(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
 /// reconciliation lives here in the kernel.)
 fn values_equal(a: &CellValue, b: &CellValue) -> bool {
     if let (CellValue::Text(x), CellValue::Text(y)) = (a, b) {
-        return sheet_core::casefold::full::eq(x, y);
+        return sheet_core::collate::eq(x, y);
     }
     coerce::compare(a, b) == std::cmp::Ordering::Equal
 }

@@ -58,3 +58,12 @@ how often any of that happened or how much was stored.
   bucket lifecycle rule on `w/` is a deployment setting.
 - **Reads** (GET routes) are not limited.
 - The numbers themselves (`Limit::rate`, `Quota::default`).
+
+## Amendment 2026-11-29: the numbers are kept
+
+The owner kept the defaults as they stand: `Limit::rate` (registrations 20 an hour per
+address; sign-ins 60 a minute; writes 600 at once, then 300 a minute; uploads 2 GiB an hour;
+MCP messages 240 at once, then 120 a minute; downloads 30 a minute) and `Quota::default`
+(64 MiB per object, 5 GiB per repository, 20 GiB per identity). The items listed above as open
+stay unlimited: total registrations, workspace totals, the evidence log's growth, working
+copies of runs that never end, and reads. They are revisited with traffic, not before.

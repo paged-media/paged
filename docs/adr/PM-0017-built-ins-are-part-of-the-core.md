@@ -102,7 +102,7 @@ real CI, reversible by `git revert`. The plan and operating manual is
 - **The four dependency splits are not blockers.** Cargo holds two semver-incompatible
   versions of a crate in one lockfile and a build links only what its package reaches.
   quick-xml 0.41 / 0.42 cannot be aligned today (ooxmlsdk requires `^0.41`, calamine 0.37
-  requires 0.42, the IDML reader and writer stay on 0.41; docs/migration/rust-majors.md) and
+  requires 0.42, the IDML reader and writer stay on 0.41; docs/archive/migration/rust-majors.md) and
   the engine's lock already holds both. getrandom 0.2 / 0.3 / 0.4 are already together in the
   engine's lock. wasm-bindgen resolves to 0.2.129 in every lock, the CLI version bootstrap
   installs; draw's exact pin stays on its crate. zip's requirement strings were aligned to

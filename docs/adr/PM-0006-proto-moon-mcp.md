@@ -22,7 +22,7 @@ their build systems:
   package (`engine/core/web/idml-viewer`). The editor declares pnpm 9.0.0, the modules use
   pnpm 10.
 - CI is one set of path-filtered workflows per component
-  ([`docs/migration/ci-port.md`](../migration/ci-port.md)).
+  ([`docs/archive/migration/ci-port.md`](../archive/migration/ci-port.md)).
 
 Nothing ran a component's checks from the repository root, and nothing could say which
 components a change affects. People and agents had to know each component's commands.
@@ -70,7 +70,7 @@ repository reads nothing in `modules/publish` and is not an edge.
 - `.moon/tasks/node.yml` (tag `node`): `js-check`, `js-test`, `js-build`, calling the
   workspace's own `typecheck`, `test` and `build` scripts through pnpm. (Amended 2026-10-18,
   TypeScript 7: `js-build` left `node.yml`; it is defined by the projects that still build,
-  extensions, idml-viewer and the editor, `docs/migration/typescript-7.md`.) `js-lint` is
+  extensions, idml-viewer and the editor, `docs/archive/migration/typescript-7.md`.) `js-lint` is
   defined where a component has a lint script.
 - `.moon/tasks/all.yml`: the vocabulary `fmt`, `check`, `lint`, `test`, `build` for every
   project, as aggregates that depend on the Rust and JS halves the project has. `wasm` is
@@ -158,7 +158,7 @@ of them start processes: `.mcp.json` launches servers, `.serena/project.yml` can
     edges in both directions; at workspace granularity that is a cycle, which Moon's project
     graph does not allow, so the step has to decide how to model it.
   - `apps/editor/pnpm-lock.yaml` was stale against its `package.json` when the paths were
-    rewired ([`path-rewiring.md`](../migration/path-rewiring.md)); until it is regenerated,
+    rewired ([`path-rewiring.md`](../archive/migration/path-rewiring.md)); until it is regenerated,
     the frozen install before the editor's JS tasks fails.
   - The wasm tasks need wasm-bindgen-cli at each workspace's Cargo.lock version
     (0.2.122 to 0.2.129 across the workspaces) before they can run in `moon ci`.

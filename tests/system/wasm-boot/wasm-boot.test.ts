@@ -35,7 +35,7 @@
 //     validates every function body, and must export something.
 //
 // The browser is driven by the Playwright library (playwright-core) inside
-// bun test, the driver the T7 trial chose (docs/migration/bun-webview.md);
+// bun test, the driver the T7 trial chose (docs/archive/migration/bun-webview.md);
 // PAGED_WASM_BOOT_DRIVER=webview runs the same checks through Bun.WebView's
 // Chrome backend instead. Without a Chromium the checks report
 // `unavailable: browser` and skip; PAGED_REQUIRE_BROWSER=1 (CI) fails them.

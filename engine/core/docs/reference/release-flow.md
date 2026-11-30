@@ -18,7 +18,7 @@ publishes three: `@paged-media/paged` (assembled in `packages/paged` from canvas
 private, with the `paged` bin), `@paged-media/viewer` and `@paged-media/plugin-sdk` (the contract
 as `./api`; plugin-api is private). Steps 5 to 7 below are gone: first-party
 consumers take the engine and the contract from the workspace. The owner's steps are in
-[the npm release runbook](../../../../docs/migration/npm-release-runbook.md). The record
+[the npm release runbook](../../../../docs/development/npm-release-runbook.md). The record
 below is kept as it was._
 
 ## The seven steps

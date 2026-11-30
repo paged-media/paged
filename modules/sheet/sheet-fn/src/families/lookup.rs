@@ -585,12 +585,9 @@ pub fn lookup_fn(args: &[Arg], _ctx: &EvalCtx) -> CellValue {
         if !same_class(&key, &cand) {
             continue;
         }
-        // Text compares case-insensitively with NO byte tie-break ("c" equals
-        // "C" here; `coerce::compare` orders them for a total sort).
-        let ord = match (&cand, &key) {
-            (CellValue::Text(a), CellValue::Text(b)) => sheet_core::casefold::cmp(a, b),
-            _ => coerce::compare(&cand, &key),
-        };
+        // Text by the collation (case aside: "c" equals "C"), as
+        // `coerce::compare` orders it.
+        let ord = coerce::compare(&cand, &key);
         match ord {
             std::cmp::Ordering::Greater => break,
             _ => best = Some(i),

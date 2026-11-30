@@ -44,7 +44,7 @@ the machine's speed, lost under load.
 ## Evidence
 
 Measured before and after, under load, with retries off:
-[`docs/migration/flakes.md`](../../../../docs/migration/flakes.md). The one flake source it
+[`docs/archive/migration/flakes.md`](../../../../docs/archive/migration/flakes.md). The one flake source it
 found was the plugin menu driver (`tests/plugin-surface/menu-driver.ts`), which addressed the
 open menu as `last()` and so lost its submenu trigger once the hover had opened the submenu:
 6 hangs in 289 attempts before the fix, none in 595 after.

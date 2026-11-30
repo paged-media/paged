@@ -39,6 +39,7 @@ pub mod ast;
 pub mod calc_settings;
 pub mod casefold;
 pub mod cell;
+pub mod collate;
 pub mod condfmt;
 pub mod filter;
 pub mod funcs;

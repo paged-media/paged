@@ -1,5 +1,5 @@
 # What `bun fmt` leaves alone, and why. Reasons and measurements:
-# docs/migration/bun-fmt.md. Gitignore syntax; a comment must be on its own
+# docs/archive/migration/bun-fmt.md. Gitignore syntax; a comment must be on its own
 # line.
 #
 # Run the formatter through tooling/js/fmt.sh. bun fmt reads this file and
@@ -53,7 +53,7 @@ apps/editor/apps/canvas/showcase/
 # measured tables between GENERATED markers (chrome/parity-table.mjs)
 modules/web/packages/web-conformance/chrome/PARITY.md
 # the recorded Rules-of-React findings, written by bun lint --suppress-all /
-# --prune-suppressions (docs/migration/bun-lint.md)
+# --prune-suppressions (docs/archive/migration/bun-lint.md)
 eslint-suppressions.json
 
 # --- Test data: inputs, recorded answers, oracles, snapshots, baselines. --
@@ -112,8 +112,8 @@ CLA.md
 
 # --- History: records are not rewritten -----------------------------------
 **/docs/adr/
-docs/migration/
-tooling/import/
+docs/archive/migration/
+tooling/archive/import/
 
 # --- TOML: every TOML file here belongs to Rust tooling (Cargo.toml,
 # --- rust-toolchain.toml, .cargo/config.toml, deny.toml, nextest.toml) or

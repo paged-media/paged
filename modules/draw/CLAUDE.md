@@ -222,7 +222,7 @@ reason, so `null` now means only that the capability gate threw.
 **NO WIRE SEAMS ARE LEFT.** The bundle builds against the in-tree
 contract at the revision it is tested with, so it calls every door
 directly and builds every op as a plain `Mutation` (since B3b; the list of
-what was deleted and why is `docs/migration/seams.md` at the repository
+what was deleted and why is `docs/archive/migration/seams.md` at the repository
 root). The op builders live with their commands: the C-15 batch handles
 and the B-18 nesting pair in `commands/batch-handles.ts`, the C-29 type on a path in
 `commands/text-on-path.ts`, the engine's refusal sentence for both in

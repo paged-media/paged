@@ -8,7 +8,7 @@ Rust's test harness has no runtime skip. A test that cannot find its resource
 returns early and reports **passed**, and nextest hides the output of passing
 tests. Before this convention, 313 Rust tests passed that way without testing
 anything (232 of them GPU tests on runners without an adapter); see
-[`docs/migration/test-inventory.md`](../migration/test-inventory.md), section T3.
+[`docs/archive/migration/test-inventory.md`](../archive/migration/test-inventory.md), section T3.
 
 ## The rules
 

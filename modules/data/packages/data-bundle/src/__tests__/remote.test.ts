@@ -208,6 +208,42 @@ describe("remote sources — inert until consent (data.source.remote / data.secu
     expect(state.sources).toContain("feed");
   });
 
+  // A remote CSV is decoded as a local one is: the same bytes are accepted
+  // from a file and from a URL, and what the decoder assumed is reported.
+  it("a remote Windows-1252 or UTF-16 CSV reaches the store as UTF-8, as a local file does [data.source.adapters]", async () => {
+    const latin = new Uint8Array([
+      ...new TextEncoder().encode("name\nCaf"),
+      0xe9,
+      0x0a,
+    ]);
+    const utf16 = new Uint8Array([
+      0xff,
+      0xfe,
+      ...[..."name\nCaf\u00e9\n"].flatMap((ch) => [ch.charCodeAt(0), 0]),
+    ]);
+    for (const [body, note] of [
+      [latin, "Windows-1252"],
+      [utf16, null],
+    ] as const) {
+      importCalls.length = 0;
+      fetchSpy.mockImplementationOnce(async () => new Response(body));
+      const session = createSession(fakeHost(["https://api.test"]), 0);
+      session.addRemoteSource("feed", "https://api.test/feed.csv", "csv");
+      await session.requestConsentForRemote("feed");
+      await session.loadRemoteSource("feed");
+      expect(session.getState().remote[0]?.status).toBe("loaded");
+      expect(importCalls.map((c) => c.text)).toEqual(["name\nCaf\u00e9\n"]);
+      const warnings = session
+        .getState()
+        .diagnostics.filter((d) => d.level === "warn")
+        .map((d) => d.message);
+      if (note) expect(warnings.join("\n")).toContain(note);
+      else expect(warnings).toEqual([]);
+      // The invalidation key hashes what was fetched, not the re-encoding.
+      expect(keyCalls.at(-1)?.byteLen).toBe(body.length);
+    }
+  });
+
   // Wave 6: a remote JSON / Parquet source becomes a table named after the
   // source, like an imported file — it was a registered file only before.
   it("non-CSV formats load as a table named after the source (the imported-file seam) [data.source.adapters]", async () => {

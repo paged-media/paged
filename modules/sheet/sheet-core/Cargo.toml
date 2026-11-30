@@ -16,6 +16,7 @@ thiserror.workspace = true
 compact_str.workspace = true
 smallvec.workspace = true
 serde.workspace = true
+icu_collator.workspace = true
 
 [build-dependencies]
 serde.workspace = true

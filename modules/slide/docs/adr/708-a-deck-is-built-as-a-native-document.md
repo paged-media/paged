@@ -49,7 +49,7 @@ C4 asks the same of this module.
 - `slide_js_bg.wasm` grows by the serializer of the engine model (the model part is JSON) and
   the content hash of image blobs, less the IDML writer and the base64 encoder. Measured with
   the CI build (wasm-release, `wasm-bindgen --target web`, `wasm-opt -Oz`): see
-  `docs/migration/shared-foundations.md` (C4) for the numbers. Merging the doc, slide and PDF
+  `docs/archive/migration/shared-foundations.md` (C4) for the numbers. Merging the doc, slide and PDF
   mapper binaries would carry one serializer instead of three (deferred in the plan).
 - The model part writes the spread's id-keyed maps (labels, item names) in the order the map
   holds them, so two imports of a deck are the same document but not always the same bytes.

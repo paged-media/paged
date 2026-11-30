@@ -15,7 +15,7 @@
 //   it found it, so there this is a warning; a release to `latest` sets it,
 //   and the first one corrects the June 0.2.8-canary.0 of plugin-sdk.
 // - A `canary` dist-tag is left over from the canary lane the release workflow
-//   replaced; the owner removes it (docs/migration/npm-release-runbook.md). It
+//   replaced; the owner removes it (docs/development/npm-release-runbook.md). It
 //   is reported, not failed, so the first release does not depend on that.
 //
 // --audit prints every package's dist-tags and checks only the `latest`

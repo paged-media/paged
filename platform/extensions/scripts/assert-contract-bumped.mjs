@@ -20,7 +20,7 @@
 // (subject `fmt: <component> (bun fmt, no other change)`) or one that
 // .git-blame-ignore-revs lists changes no behaviour, so a range whose only
 // src/ changes come from such commits needs no release. Without this, the
-// mass format to `bun fmt` (docs/migration/bun-fmt.md) would have to publish
+// mass format to `bun fmt` (docs/archive/migration/bun-fmt.md) would have to publish
 // canaries that differ from the last ones by whitespace alone.
 //
 // Base of the range:

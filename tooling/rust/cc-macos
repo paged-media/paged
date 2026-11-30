@@ -3,7 +3,7 @@
 # PAGED_LINKER=lld links with the active toolchain's lld instead
 # (`gcc-ld/ld64.lld`, shipped with every rustup toolchain and matched to its
 # LLVM). Apple's ld is the default because it links faster: the link-only
-# benchmark in docs/migration/ci-speed.md (lever 5) measured lld 1.5 to 2.6
+# benchmark in docs/archive/migration/ci-speed.md (lever 5) measured lld 1.5 to 2.6
 # times slower, here and on the hosted macOS runners.
 # A binary records its linker: `otool -l <bin>` shows LC_BUILD_VERSION tool 4
 # for LLD, tool 3 for Apple's ld.

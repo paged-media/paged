@@ -63,7 +63,10 @@ mod groupby;
 mod info;
 mod lambda;
 pub(crate) mod lift;
+mod missing;
+
 pub use lift::eval_array;
+use missing::with_missing_defaults;
 
 /// Evaluate a formula root `expr` for the cell at `current`, with the given
 /// clock/seed context. Reads dependency values straight out of `model` (fresh
@@ -784,10 +787,10 @@ fn excel_ordering(lhs: &CellValue, rhs: &CellValue) -> std::cmp::Ordering {
             return Ordering::Equal;
         }
     }
-    // Text against text is the full fold (`"ß"="ss"`, `"Ａ"="a"`; sheet ADR
-    // 533), with no tie-break.
+    // Text against text is the collation (`"ä"<"b"`, `"ß"="ss"`, `"Ａ"="a"`;
+    // sheet ADR 533), with no tie-break.
     if let (CellValue::Text(a), CellValue::Text(b)) = (lhs, rhs) {
-        return sheet_core::casefold::full::cmp(a, b);
+        return sheet_core::collate::cmp(a, b);
     }
     coerce::compare(lhs, rhs)
 }
@@ -1419,55 +1422,6 @@ fn eval_func(
     }
     let built = build_args(&bufs, &plans);
     sheet_fn::dispatch(fid, &built, ctx)
-}
-
-/// Omitted arguments (`F(a,,b)`, `F(a,)`) whose Excel meaning is "not given"
-/// rather than "a blank" (round 2, Excel-recorded in `corpus/fn-corpus/refs`).
-/// By default an [`Expr::Missing`] reaches the kernel as a blank, which is
-/// Excel's rule for most functions (`IF(FALSE,1,)` is `0`, `AND(,TRUE)` is
-/// FALSE, `SUM(1,,2)` is 3). For the parameters listed here Excel instead
-/// applies the parameter's DEFAULT: a trailing run of them is dropped (the
-/// kernel then sees the shorter call it already defaults), an inner one is
-/// replaced by the default's literal value.
-fn missing_default(name: &str, idx: usize) -> Option<sheet_core::ast::LitValue> {
-    use sheet_core::ast::{LitValue, OrderedF64};
-    let n = |v: f64| Some(LitValue::Number(OrderedF64::new(v)));
-    match (name, idx) {
-        // ADDRESS(row, col, [abs_num=1], [a1=TRUE], [sheet])
-        ("ADDRESS", 2) => n(1.0),
-        ("ADDRESS", 3) => Some(LitValue::Bool(true)),
-        // XLOOKUP(key, lookup, return, [if_not_found=#N/A], [match=0], [search=1])
-        ("XLOOKUP", 3) => Some(LitValue::Error(CellError::Na)),
-        ("XLOOKUP", 4) => n(0.0),
-        ("XLOOKUP", 5) => n(1.0),
-        // XMATCH(key, lookup, [match=0], [search=1])
-        ("XMATCH", 2) => n(0.0),
-        ("XMATCH", 3) => n(1.0),
-        // TEXTJOIN(delim, [ignore_empty=TRUE], text, ...)
-        ("TEXTJOIN", 1) => Some(LitValue::Bool(true)),
-        _ => None,
-    }
-}
-
-fn with_missing_defaults(fid: FuncId, args: &[Expr]) -> Cow<'_, [Expr]> {
-    if !args.iter().any(|a| matches!(a, Expr::Missing)) {
-        return Cow::Borrowed(args);
-    }
-    let name = sheet_core::funcs::meta(fid).name;
-    let mut out: Vec<Expr> = args.to_vec();
-    while matches!(out.last(), Some(Expr::Missing))
-        && missing_default(name, out.len() - 1).is_some()
-    {
-        out.pop();
-    }
-    for (i, a) in out.iter_mut().enumerate() {
-        if matches!(a, Expr::Missing) {
-            if let Some(lit) = missing_default(name, i) {
-                *a = Expr::Lit(lit);
-            }
-        }
-    }
-    Cow::Owned(out)
 }
 
 /// Evaluate a function call through the RICH (array) door (spec §6.4). Same

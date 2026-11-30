@@ -45,12 +45,13 @@
 //! - **Year fractions** follow `YEARFRAC` (basis 1: the actual year length, or
 //!   the average over the calendar years spanned beyond one year).
 //! - **Iterative results** (`YIELD`, `ODDFYIELD`) solve to full precision;
-//!   Excel stops its iteration earlier, so they agree to about 1e-10 (listed).
-//! - **Divergences** (listed rows): the long odd first period of
-//!   `ODDFPRICE`/`ODDFYIELD` follows Microsoft's documented formula, which
-//!   Excel's own values do not match when settlement falls after the first
-//!   quasi-coupon date; `ACCRINT` and `ODDLPRICE` on the actual basis over
-//!   several quasi-periods.
+//!   Excel stops its iteration earlier, so they agree to about 1e-10 (listed:
+//!   Excel's own `PRICE`/`ODDFPRICE` at its yield misses the price by up to
+//!   2e-8, at the engine's by under 1e-12; measured 2026-11-30).
+//! - **The odd first period** is Excel's, not Microsoft's documented long
+//!   formula (see [`OddFirst`]): the short/long split by day count, the
+//!   quasi periods of a long one stepped without the month-end rule, and the
+//!   extra discount period of a month-end first coupon.
 
 use sheet_core::{CellError, CellValue, DateSystem};
 use sheet_format::serial::{serial_to_ymd, ymd_to_serial};
@@ -758,21 +759,42 @@ pub fn tbilleq(args: &[Arg], ctx: &EvalCtx) -> CellValue {
 
 // ---- odd periods --------------------------------------------------------------
 
-// Known difference from Excel, measured 2026-11-28 and not reproduced: when
-// the first coupon falls on a month end whose earlier quasi-coupon dates are
-// not the same day of the month (30 June, 31 August, 28 February; not 31
-// July with semi-annual coupons), Excel discounts every cash flow by one
-// more period and takes its quasi dates without the month-end rule. A first
-// coupon on any other day agrees with Excel on every basis.
+/// The odd first period as Excel prices it (registry ruling on
+/// `sheet.fn.fin.oddfprice`; measured in Excel 2026-11-30 over every
+/// settlement day of seven long first periods and every other issue day of
+/// the year before four first coupons, 18,096 recorded prices).
+///
+/// - **Short or long** is a day count, not a date: the days from issue to the
+///   first coupon on the basis (`DFC`) against the length of the quasi period
+///   that ends at the first coupon (`E`; on the actual basis its days). Below
+///   `E` the period is short, above it long, and exactly `E` is `#NUM!`.
+/// - **A short period** is Microsoft's short formula: `DFC/E` of a coupon,
+///   `A/E` accrued, discounted by `DSC/E` with `DSC` the days from settlement
+///   to the first coupon.
+/// - **A long period** counts its quasi periods on the first coupon's schedule
+///   (month ends kept when the first coupon is one), but measures them on
+///   dates stepped back a calendar month at a time, each from the one before
+///   and without the month-end rule (30 June, 30 December, 30 June, …): every
+///   quasi period but the issue's counts one coupon, the issue's the days from
+///   issue to its end over its length (none when the issue falls after that
+///   end); the accrued interest is the days of each period from issue to
+///   settlement over its length.
+/// - **The discount of a long period** is `DSC/E` of the settlement's quasi
+///   period on the first coupon's schedule (`DSC = E − A` on the 30/360
+///   bases) plus the whole periods to the first coupon. When the first coupon
+///   is on a month end Excel counts those periods by calendar months, rounded
+///   up (at least one), and one fewer when settlement is a month end: one
+///   more period than the dates give, except for a settlement on a month end
+///   or in the month of a quasi-coupon date.
+/// - **The first coupon must be one of maturity's coupon dates**, stepping
+///   back from maturity with maturity's month-end rule.
 struct OddFirst {
-    /// Σ DC_i/NL_i over issue→first coupon (the first coupon's fraction).
+    /// The first coupon as a fraction of a regular one (Σ DC/NL).
     dc: f64,
-    /// Σ A_i/NL_i over issue→settlement.
+    /// The accrued fraction at settlement (Σ A/NL).
     acc: f64,
-    /// DSC/NL of the quasi period holding settlement.
-    x: f64,
-    /// Whole quasi periods between that period's end and the first coupon.
-    nq: f64,
+    /// The periods from settlement to the first coupon (its discount exponent).
+    base: f64,
     /// Regular coupons after the first one.
     count: i64,
 }
@@ -783,53 +805,74 @@ fn odd_first(s: Day, m: Day, issue: Day, fc: Day, f: i64, b: i64, sys: DateSyste
     }
     let months = 12 / f;
     let ff = f as f64;
-    let eom = is_month_end(fc);
-    let q = |k: i64| add_months(fc, -k * months, eom, sys);
-    // The first coupon must lie on maturity's schedule.
+    let m_eom = is_month_end(m);
     let mut count = 0i64;
     loop {
-        let d = q(-(count + 1))?;
-        if d > m {
+        let d = add_months(m, -(count + 1) * months, m_eom, sys)?;
+        if d < fc {
             return nerr();
         }
         count += 1;
-        if d == m {
+        if d == fc {
             break;
         }
+    }
+    let eom = is_month_end(fc);
+    let q = |k: i64| add_months(fc, -k * months, eom, sys);
+    let e1 = period_len(q(1)?, fc, ff, b);
+    let dfc = days(issue, fc, b);
+    if dfc == e1 {
+        return nerr();
+    }
+    if dfc < e1 {
+        return Ok(OddFirst {
+            dc: dfc / e1,
+            acc: days(issue, s, b) / e1,
+            base: days(s, fc, b) / e1,
+            count,
+        });
+    }
+    let mut nc = 1i64;
+    while q(nc)? > issue {
+        nc += 1;
     }
     let (mut dc, mut acc) = (0.0, 0.0);
-    let mut k = 0;
-    loop {
-        let p = q(k + 1)?;
-        let nx = q(k)?;
-        let nl = period_len(p, nx, ff, b);
-        let a = p.max(issue);
-        // A whole quasi period of the first coupon counts as one period on
-        // every basis; only the issue's part period is a day count over the
-        // normal length (Excel-measured: issue 2014-04-01, first coupon
-        // 2014-11-15, basis 3 is 1 + 44/182.5, not (44 + 184)/182.5).
-        dc += if a == p { 1.0 } else { days(a, nx, b) / nl };
-        let e = nx.min(s);
-        if e > a {
-            acc += days(a, e, b) / nl;
+    let mut end = fc;
+    for i in 1..=nc {
+        let start = add_months(end, -months, false, sys)?;
+        let nl = period_len(start, end, ff, b);
+        dc += if i < nc {
+            1.0
+        } else {
+            days(issue, end, b).max(0.0) / nl
+        };
+        let (lo, hi) = (issue.max(start), s.min(end));
+        if hi > lo {
+            acc += days(lo, hi, b) / nl;
         }
-        if p <= issue {
-            break;
-        }
-        k += 1;
+        end = start;
     }
-    let mut k = 0;
+    let mut k = 1i64;
     while q(k)? > s {
         k += 1;
     }
-    let p = q(k)?;
-    let nx = q(k - 1)?;
-    let x = days(s, nx, b) / period_len(p, nx, ff, b);
+    let (pcd, ncd) = (q(k)?, q(k - 1)?);
+    let e = period_len(pcd, ncd, ff, b);
+    let dsc = match b {
+        0 | 4 => e - days(pcd, s, b),
+        _ => days(s, ncd, b),
+    };
+    let whole = if eom {
+        let calendar = i64::from(fc.y - s.y) * 12 + i64::from(fc.m) - i64::from(s.m);
+        let up = (calendar + months - 1).div_euclid(months);
+        up.max(1) - i64::from(is_month_end(s))
+    } else {
+        k - 1
+    };
     Ok(OddFirst {
         dc,
         acc,
-        x,
-        nq: (k - 1) as f64,
+        base: dsc / e + whole as f64,
         count,
     })
 }
@@ -837,11 +880,10 @@ fn odd_first(s: Day, m: Day, issue: Day, fc: Day, f: i64, b: i64, sys: DateSyste
 fn odd_first_price(o: &OddFirst, rate: f64, yld: f64, red: f64, f: f64) -> f64 {
     let t = 100.0 * rate / f;
     let v = 1.0 + yld / f;
-    let base = o.x + o.nq;
-    let mut p = red / v.powf(base + o.count as f64);
-    p += t * o.dc / v.powf(base);
+    let mut p = red / v.powf(o.base + o.count as f64);
+    p += t * o.dc / v.powf(o.base);
     for j in 1..=o.count {
-        p += t / v.powf(base + j as f64);
+        p += t / v.powf(o.base + j as f64);
     }
     p - t * o.acc
 }

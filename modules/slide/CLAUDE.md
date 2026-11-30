@@ -33,7 +33,6 @@ Read first: [docs/concept.md](docs/concept.md), [docs/architecture.md](docs/arch
 - **PowerPoint is the oracle** (ADR 705). Fixtures are authored and recorded through PowerPoint;
   do not hand-write expected answers.
 - Every source file carries the licence header; copy it from any `.rs` file.
-- Commit as Dietmar Rietsch <dietmar.rietsch@andthenext.at>.
 
 ## Commands
 
