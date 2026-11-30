@@ -229,7 +229,7 @@ The bundle does not read a protocol number. Optional doors are probed with `host
 deliberately unknown operation and reading the list of known operations from the error
 (`engineOpVocabulary` in `commands/join-average.ts`); Join and Shape Builder fall back to
 older operations when the newer ones are missing. Every other door is called directly: the
-in-tree contract and engine have it (B3b; `docs/migration/seams.md` at the repository root).
+in-tree contract and engine have it (B3b; `docs/archive/migration/seams.md` at the repository root).
 Operations are plain `Mutation`s, built beside their commands (`commands/batch-handles.ts`
 for the C-15 handles and the B-18 nesting pair).
 

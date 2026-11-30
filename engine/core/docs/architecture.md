@@ -9,9 +9,8 @@ count, shaping library, colour on wasm); this page follows the code.
 
 ## The workspace
 
-One Cargo workspace (`Cargo.toml`): 24 crates under `crates/` and three spikes that are
-workspace members (`spikes/vello-eval`, `spikes/composer-calibration`, `spikes/wasm-size`).
-`spikes/blitz-wasm` is excluded and has its own lockfile. The toolchain is pinned to 1.99.1
+One Cargo workspace (`Cargo.toml`): the crates under `crates/` (the four spikes that were
+here were deleted on 2026-11-30; they are in the history at b4af6cb0d). The toolchain is pinned to 1.99.1
 in `rust-toolchain.toml`, `Cargo.lock` is tracked, and the workspace sets `publish = false`.
 Besides Rust there is one TypeScript package (`web/idml-viewer`), bash for the gates
 (`scripts/`, `corpus/generated/*.sh`), and ExtendScript in `tooling/oracle/indesign`.
@@ -272,8 +271,7 @@ CLI's `paged mcp`, which serves `paged-mcp`'s tools over this wasm._
   `cargo fmt --all --check`; `make verify` runs the lanes and prints a table. Several tests
   read generated fixtures that are not committed: run `bash scripts/regen-fixtures.sh` first.
 - `.github/workflows/ci.yml`: format, clippy, a font-hash check, tests on Ubuntu and macOS,
-  a nextest run uploaded as JUnit, the wasm tests (`make test-wasm`), a size gate on
-  `spikes/wasm-size` (3.5 MB brotli), the protocol tag guard, and the PDF export-diff gate,
+  a nextest run uploaded as JUnit, the wasm tests (`make test-wasm`), the protocol tag guard, and the PDF export-diff gate,
   which compares a poppler raster of the exported PDF with the engine's own CPU render.
 - `.github/workflows/fidelity.yml`: the fidelity gate. `corpus/generated/diff.sh`
   regenerates each fixture with `paged-gen`, renders it on the CPU at 144 dpi, rasterises

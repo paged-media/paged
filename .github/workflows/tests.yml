@@ -6,7 +6,7 @@
 # `system` holds product completeness (all nine built-ins live in the
 # headless editor; every wasm the editor ships verifies its integrity and
 # boots in headless Chromium, driven by the Playwright library inside bun
-# test: docs/migration/bun-webview.md).
+# test: docs/archive/migration/bun-webview.md).
 #
 # They boot the engine and the bundles' own wasm, so the job builds (or
 # restores from the cache) the engine's wasm packages and every module's

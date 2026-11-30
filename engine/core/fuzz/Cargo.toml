@@ -179,8 +179,9 @@ path = "tests/smoke.rs"
 # belongs to a workspace root, so this root repeats them to build the path
 # crates against the same source.
 [patch.crates-io]
-flo_curves = { git = "https://github.com/drietsch/flo_curves", rev = "b351df8" }
+flo_curves = { path = "../vendor/flo_curves" }
 sqzer-rav1d = { path = "../vendor/sqzer-rav1d" }
+hayro-syntax = { path = "../vendor/hayro-syntax" }
 
 # What ships is a release build: no debug assertions. A dependency's
 # `debug_assert!` on a malformed file (avif-parse has them) is not a crash a

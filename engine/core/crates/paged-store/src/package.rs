@@ -78,9 +78,10 @@ pub fn is_idml_part(name: &str) -> bool {
 /// Whether a container part is written STORED: the model's image blobs and
 /// the media parts are already compressed (a JPEG, PNG, WebP or movie), and
 /// deflating them again costs time for nothing. Every other part is
-/// deflated.
+/// deflated. The rule is `paged_ocf::is_stored_paged_part`, which a
+/// repository's projection of a tree follows too.
 pub fn is_stored_part(path: &str) -> bool {
-    crate::blob_name_of(path).is_some() || path.starts_with(paged_model::media::MEDIA_PART_PREFIX)
+    paged_ocf::is_stored_paged_part(path)
 }
 
 /// The content hash of a package's IDML parts, given as `(name, bytes)`:

@@ -42,7 +42,7 @@ would run through directories and through single files.
 
   Each was imported with its history (ADR PM-0010 records how). The fidelity corpus, licensed
   fonts and colour profiles are not part of the repository; the code reaches them as optional
-  resources (`docs/migration/path-rewiring.md`).
+  resources (`docs/archive/migration/path-rewiring.md`).
 - **Home.** `paged-media/paged` on GitHub, public, default branch `main`. The former repositories
   are frozen at the final import and archived once this repository's CI covers what theirs did
   (PM-0010).
@@ -85,4 +85,4 @@ would run through directories and through single files.
 - New source files take the AGPL OR PMEL notice; there is no second header to choose from.
 - The notice is four lines longer than the MPL one, so every line of the rewritten files moved;
   file-and-line citations in the documentation were moved with them.
-- The relicense commits, counts and checks are recorded in `docs/migration/relicense.md`.
+- The relicense commits, counts and checks are recorded in `docs/archive/migration/relicense.md`.

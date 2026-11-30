@@ -16,7 +16,7 @@ it (copy it from any existing source file).
 ## Transition note
 
 This repository was assembled from several repositories (see
-[`tooling/import/`](./tooling/import/)). Three of them were published under
+[`tooling/archive/import/`](./tooling/archive/import/)). Three of them were published under
 `MPL-2.0 OR LicenseRef-PMEL`: `engine/core`, `modules/publish` and
 `platform/extensions`, and some files elsewhere carried the MPL notice. The
 relicense recorded in ADR PM-0001

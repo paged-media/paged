@@ -6,7 +6,7 @@
   `apps/canvas/vite.config.ts` and `apps/devtools/vite.config.ts`, plugin-sdk's
   `scripts/build.mjs`, `platform/shared/react-live`, every `compiler-coverage.json`,
   `.github/workflows/lint.yml` (job `react-compiler`) and `editor-tests.yml` (job `checks`).
-  The record of the rollout, with the numbers: [`docs/migration/react-compiler.md`](../../../../docs/migration/react-compiler.md).
+  The record of the rollout, with the numbers: [`docs/archive/migration/react-compiler.md`](../../../../docs/archive/migration/react-compiler.md).
 
 ## Context
 

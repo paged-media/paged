@@ -1,5 +1,8 @@
 # paged-ml-host
 
+**Frozen (2026-11-30):** maintained (builds, checks, dependency and security fixes), not
+extended. The hosted editor does not reach it by design.
+
 The local generative-image host (Tier B): a small native sidecar that serves a
 loopback-only HTTP API (`/api/ml/*`) and runs image jobs through **your own build
 of the [stable-diffusion.cpp](https://github.com/leejet/stable-diffusion.cpp)

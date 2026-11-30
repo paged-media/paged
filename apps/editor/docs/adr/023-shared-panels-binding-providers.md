@@ -469,5 +469,5 @@ contributes its Stroke and Fill schema panels
 mirrors of the provider types and a cast of `host.contribute`, and plugin-draw re-exports, both
 because they installed published canaries that predated or lagged the door. In the monorepo
 both bundles take the contract's types and call `host.contribute.bindingProvider` directly
-behind the `bindings.provider@1` probe (B3b; `docs/migration/seams.md` at the repository
+behind the `bindings.provider@1` probe (B3b; `docs/archive/migration/seams.md` at the repository
 root).

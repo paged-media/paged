@@ -8,7 +8,7 @@
 ## Context
 
 Waves U1–U4 brought every toolchain, crate and npm package to its current release by hand,
-one reviewed series at a time ([npm-latest.md](../migration/npm-latest.md)). Nothing keeps it
+one reviewed series at a time ([npm-latest.md](../archive/migration/npm-latest.md)). Nothing keeps it
 there. Of the thirteen Cargo lockfiles, six were checked by cargo deny (in their component's
 workflow, on pull requests touching that component), two had a `deny.toml` that no workflow
 ran, five had none, and none was scanned by cargo audit. Nothing ran `bun audit`, and an

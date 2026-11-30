@@ -5,7 +5,7 @@
 # `bun fmt` (tooling/js/fmt.sh; the pinned Bun canary until a stable Bun
 # ships it). Prettier 3's defaults, written out so that a later change of a
 # default cannot reformat the repository silently. Measured on this code
-# (docs/migration/bun-fmt.md): each default rewrites fewer existing lines
+# (docs/archive/migration/bun-fmt.md): each default rewrites fewer existing lines
 # than its alternative (printWidth 80: 34.5k lines; 100: 41.4k; 120: 54.9k).
 # What is not formatted, and why: /.prettierignore.
 printWidth = 80
@@ -180,7 +180,7 @@ nursery = "off"
 # set, built into bun lint (the compiler's checks included), every rule an
 # error. The violations that existed when they were turned on are recorded in
 # eslint-suppressions.json: CI fails on any new one, and the count there only
-# goes down (docs/migration/bun-lint.md).
+# goes down (docs/archive/migration/bun-lint.md).
 "react-hooks/rules-of-hooks" = "error"
 "react-hooks/exhaustive-deps" = "error"
 "react-hooks/config" = "error"

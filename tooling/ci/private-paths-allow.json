@@ -1,7 +1,7 @@
 {
   "allow": [
     {
-      "file": "docs/migration/path-rewiring.md",
+      "file": "docs/archive/migration/path-rewiring.md",
       "rule": "checkout",
       "reason": "the migration's record: it quotes the retired side-by-side checkout layout it rewired, and the grep that finds leftovers"
     },

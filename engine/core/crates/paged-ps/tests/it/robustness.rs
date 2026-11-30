@@ -29,6 +29,30 @@ fn with(limits: Limits) -> Options<'static> {
     }
 }
 
+/// An arc's sweep is legal over several turns (the path retraces the
+/// circle), but its curves are made before the path budget sees them: a
+/// sweep of a trillion degrees asked for gigabytes at once. It is charged
+/// to the memory budget first now; angles far apart end, and a non-finite
+/// operand is an error, not a curve count of `usize::MAX`.
+#[test]
+fn an_arc_of_many_turns_is_charged_before_its_curves_are_made__feat__images_graphics_eps_postscript(
+) {
+    let mem = Limits {
+        max_memory: 16 << 20,
+        ..Limits::default()
+    };
+    assert_eq!(
+        paged_ps::interpret(&eps("newpath 0 0 10 0 1e12 arc"), &with(mem.clone())),
+        Err(Error::Limit(LimitKind::Memory))
+    );
+    // Angles too far apart for 360° steps to move the end angle at all.
+    assert!(paged_ps::interpret(&eps("newpath 0 0 10 1e300 0 arc"), &with(mem.clone())).is_ok());
+    assert!(paged_ps::interpret(&eps("newpath 0 0 10 -1e300 0 arcn"), &with(mem.clone())).is_ok());
+    assert!(paged_ps::interpret(&eps("newpath 0 0 10 0 1e400 arc"), &with(mem.clone())).is_err());
+    // Two turns are within any budget and still drawn.
+    assert!(paged_ps::interpret(&eps("newpath 0 0 10 0 720 arc stroke"), &with(mem)).is_ok());
+}
+
 #[test]
 fn limits_are_enforced_by_name__feat__images_graphics_eps_postscript() {
     let small = Limits {

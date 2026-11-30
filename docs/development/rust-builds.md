@@ -33,7 +33,7 @@ tool is absent.
 | `[profile.dev]` `debug = 1`                    | Line tables and function names, no variable info: smaller binaries, faster links. Backtraces keep file and line.                                                                          | `CARGO_PROFILE_DEV_DEBUG=2` |
 | `[profile.dev.package."*"]` `opt-level = 2`    | Dependencies are optimised once and then reused; tests that spend their time in dependencies (decoding, shaping, rasterising) run faster. The workspace's own crates stay at opt-level 0. | —                           |
 | `rustc-wrapper = "tooling/rust/rustc-wrapper"` | Compiles through sccache when it is installed, plain rustc otherwise.                                                                                                                     | `PAGED_SCCACHE=0`           |
-| macOS `linker = "tooling/rust/cc-macos"`       | Links with Apple's ld, which links faster here than the toolchain's own lld (`lib/rustlib/<host>/bin/gcc-ld/ld64.lld`; numbers in `docs/migration/ci-speed.md`, lever 5).                 | `PAGED_LINKER=lld` (opt in) |
+| macOS `linker = "tooling/rust/cc-macos"`       | Links with Apple's ld, which links faster here than the toolchain's own lld (`lib/rustlib/<host>/bin/gcc-ld/ld64.lld`; numbers in `docs/archive/migration/ci-speed.md`, lever 5).         | `PAGED_LINKER=lld` (opt in) |
 
 Linkers and wrappers are set with `linker` and `rustc-wrapper`, never through
 `rustflags`: a `RUSTFLAGS` environment variable (CI sets `-Dwarnings`) replaces
@@ -168,7 +168,7 @@ tooling/dev/shared-wasm.sh list
 `publish` requires the worktree's engine sources to be HEAD's, and writes a
 `README.txt` saying how the build was made (release or dev). `use` without a
 commit picks the stored build whose engine sources equal the worktree's
-(`engine/core` without docs, Markdown, `web/` and `spikes/`, plus
+(`engine/core` without docs, Markdown and `web/`, plus
 `engine/core/crates/paged-fmt` and `.cargo/config.toml`, committed or not), and refuses
 when none does: then the worktree has engine changes and must build.
 

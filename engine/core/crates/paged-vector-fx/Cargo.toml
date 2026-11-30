@@ -16,7 +16,7 @@ paged-model = { path = "../paged-model" }
 paged-geom = { path = "../paged-geom" }
 # The 3x3 homography behind Free Distort.
 paged-warp = { path = "../paged-warp" }
-# Held at 0.11 with paged-geom (docs/migration/rust-majors.md).
+# Held at 0.11 with paged-geom (docs/archive/migration/rust-majors.md).
 kurbo = "0.11.3"
 
 [dev-dependencies]

@@ -43,6 +43,7 @@ mod history;
 mod load;
 mod lowering;
 mod package;
+mod page_item_entries;
 mod properties;
 mod property_entries;
 mod query;

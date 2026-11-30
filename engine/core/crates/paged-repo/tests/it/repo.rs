@@ -137,6 +137,34 @@ fn a_projection_carries_every_part_byte_for_byte() {
     assert_eq!(names.len(), 5);
 }
 
+/// A projection stores and deflates as the container's writer does: image
+/// blobs and media stored (they are already compressed), every other part
+/// deflated, whatever the imported file did.
+#[test]
+fn a_projection_stores_blobs_and_media_as_the_writer_does() {
+    let mut parts = doc_parts(b"{}".to_vec());
+    parts.push(("paged/core/model/blobs/0123456789abcdef", noise(4_000, 3)));
+    parts.push(("paged/core/media/0123456789abcdef.mp4", noise(4_000, 5)));
+    let file = zip_of(&parts, CompressionMethod::Deflated, false);
+    let mut repo = local();
+    repo.import(&file, "doc.paged", "main", &me()).unwrap();
+    let out = repo.export("main", &me(), false).unwrap();
+    let mut z = ZipArchive::new(Cursor::new(&out)).unwrap();
+    for i in 0..z.len() {
+        let f = z.by_index(i).unwrap();
+        let name = f.name().unwrap().into_owned();
+        let want = if name == "mimetype"
+            || name.starts_with("paged/core/model/blobs/")
+            || name.starts_with("paged/core/media/")
+        {
+            CompressionMethod::Stored
+        } else {
+            CompressionMethod::Deflated
+        };
+        assert_eq!(f.compression(), want, "{name}");
+    }
+}
+
 #[test]
 fn the_zip_does_not_change_an_address() {
     let parts = doc_parts(noise(600_000, 3));

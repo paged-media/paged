@@ -1931,7 +1931,6 @@ dependencies = [
 [[package]]
 name = "flo_curves"
 version = "0.8.1"
-source = "git+https://github.com/drietsch/flo_curves?rev=b351df8#b351df8e5131d6df47ba55a5798a0abef48a9f99"
 dependencies = [
  "itertools 0.14.0",
  "ouroboros",
@@ -2409,8 +2408,6 @@ checksum = "885c5ef0654933139a9b9546fc2c69e18d37f38aa2520f079092b1be18f1fcaa"
 [[package]]
 name = "hayro-syntax"
 version = "0.8.0"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "6cdc818d8d265dcb42081d488f7599df4f73fb79e9d347ecedcd3c23809d2026"
 dependencies = [
  "flate2",
  "hayro-ccitt",
@@ -6895,40 +6892,6 @@ name = "softaes"
 version = "0.1.7"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c4fdfe13e1c42e45f497416afb8dc4e783bf0e25b7be9077c1c77c5fb14cb998"
-
-[[package]]
-name = "spike-composer-calibration"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "clap",
- "paged-text",
- "serde",
- "serde_json",
-]
-
-[[package]]
-name = "spike-vello-eval"
-version = "0.0.0"
-dependencies = [
- "anyhow",
- "image",
- "pollster",
- "ttf-parser",
- "vello",
- "wgpu",
-]
-
-[[package]]
-name = "spike-wasm-size"
-version = "0.0.0"
-dependencies = [
- "harfrust 0.14.0",
- "paged-sdk",
- "ttf-parser",
- "wasm-bindgen",
- "wgpu",
-]
 
 [[package]]
 name = "spirv"

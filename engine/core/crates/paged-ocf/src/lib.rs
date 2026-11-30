@@ -34,6 +34,25 @@ use zip::{CompressionMethod, DateTime};
 
 pub use zip::result::ZipError;
 
+/// Where a `.paged` container keeps the model's image blobs
+/// (`paged/core/model/blobs/<name>`). Already compressed: written stored.
+pub const PAGED_BLOB_PREFIX: &str = "paged/core/model/blobs/";
+
+/// Where a `.paged` container keeps placed media (`paged/core/media/…`,
+/// engine ADR 1027). Already compressed: written stored.
+pub const PAGED_MEDIA_PREFIX: &str = "paged/core/media/";
+
+/// Whether a `.paged` part is written stored: an image blob or a medium,
+/// whose bytes are already compressed (a JPEG, PNG, WebP or movie), so
+/// deflating them again costs time for nothing. Every other part is
+/// deflated. The one rule for every writer of the container: the store's
+/// (`paged_store::package`) and a repository's projection of a tree.
+pub fn is_stored_paged_part(path: &str) -> bool {
+    path.strip_prefix(PAGED_BLOB_PREFIX)
+        .is_some_and(|name| !name.is_empty())
+        || path.starts_with(PAGED_MEDIA_PREFIX)
+}
+
 /// An OCF package being written.
 pub struct OcfZip {
     zip: ZipWriter<Cursor<Vec<u8>>>,
@@ -92,6 +111,15 @@ impl OcfZip {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blobs_and_media_are_stored_and_the_rest_deflated() {
+        assert!(is_stored_paged_part("paged/core/model/blobs/0123abcd"));
+        assert!(is_stored_paged_part("paged/core/media/0123abcd.mp4"));
+        assert!(!is_stored_paged_part("paged/core/model/blobs/"));
+        assert!(!is_stored_paged_part("paged/core/model/document.pgm"));
+        assert!(!is_stored_paged_part("designmap.xml"));
+    }
 
     #[test]
     fn mimetype_comes_first_and_stored() {

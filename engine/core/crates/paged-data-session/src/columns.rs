@@ -221,6 +221,27 @@ impl ColumnIngest {
                         field.name
                     )));
                 }
+                // Text is UTF-8 and every cell starts and ends on a character,
+                // so `into_record_set` reads each cell as it was sent: a buffer
+                // that is not, or an offset inside a character, is a broken
+                // transport and refused here, never repaired into U+FFFD.
+                if let ColumnBuf::Utf8 { .. } = col {
+                    let Ok(text) = std::str::from_utf8(&bytes[..offsets[n] as usize]) else {
+                        return Err(decode_err(format!(
+                            "column '{}': the text is not UTF-8",
+                            field.name
+                        )));
+                    };
+                    if let Some(row) = offsets
+                        .iter()
+                        .position(|o| !text.is_char_boundary(*o as usize))
+                    {
+                        return Err(decode_err(format!(
+                            "column '{}': row {row} starts or ends inside a character",
+                            field.name
+                        )));
+                    }
+                }
                 self.hash.bytes(bytes);
                 offsets
                     .iter()
@@ -330,7 +351,7 @@ impl ColumnIngest {
                         let b = &bytes[offsets[i] as usize..offsets[i + 1] as usize];
                         match std::str::from_utf8(b) {
                             Ok(s) => Value::text(s),
-                            Err(_) => Value::text(String::from_utf8_lossy(b).as_ref()),
+                            Err(_) => unreachable!("push refuses a text cell that is not UTF-8"),
                         }
                     })
                     .collect(),

@@ -127,8 +127,8 @@ export class ViewerSession {
   default for wasm builds). Add `wasm-bindgen-futures`, `web-sys` features
   (`Gpu`, `OffscreenCanvas`, `GpuCanvasContext`, …). Keep the `image` dep only if
   `render_to_bytes` encodes PNG; raw RGBA readback may not need it.
-- **wasm size:** the 3.5 MB compressed budget (`spikes/wasm-size`, CI gate) still
-  applies — Vello/wgpu is heavier than the CPU rasterizer; measure.
+- **wasm size:** the viewer wasm is held to its recorded maximum by the size ratchet
+  (`tooling/ci/engine-wasm-sizes.json`) — Vello/wgpu is heavier than the CPU rasterizer; measure.
 - **Build/publish:** `core/.github/workflows/publish-wasm.yml` is the template
   (no-op without `NPM_TOKEN`). Interim: built from a sibling checkout by
   `viewer/build-wasm.sh` (pinned in `viewer/core.pin`).

@@ -80,7 +80,7 @@ the engine is not asked to model symbols, live paint or pattern paints. In retur
 - Moving a live-paint member can renumber faces under an unchanged id; Regenerate rebuilds the
   face ids that still resolve and reports the others.
 - Some headers described an older contract; the version-skew seams they pointed at were
-  deleted in the monorepo (B3b, `docs/migration/seams.md` at the repository root), and the
+  deleted in the monorepo (B3b, `docs/archive/migration/seams.md` at the repository root), and the
   batch-handle builders are in `packages/draw-bundle/src/commands/batch-handles.ts`.
 
 ## Related

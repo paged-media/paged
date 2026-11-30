@@ -1,7 +1,7 @@
 $schema: "../../.moon/cache/schemas/project.json"
 
 # The engine's Cargo workspace. web/idml-viewer is its own project
-# (core-idml-viewer); spikes/blitz-wasm is excluded from the workspace.
+# (core-idml-viewer).
 language: "rust"
 layer: "library"
 stack: "systems"
@@ -26,14 +26,12 @@ fileGroups:
     - "rust-toolchain*"
     - "/.cargo/*.toml"
     - "!web/**"
-    - "!spikes/blitz-wasm/**"
   rust-tests:
     - "**/*"
     - "!docs/**"
     - "!**/*.md"
     - "!web/**"
     - "!packages/**"
-    - "!spikes/blitz-wasm/**"
     - "/.cargo/*.toml"
 
 tasks:

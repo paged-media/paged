@@ -234,6 +234,14 @@ export type KeyEventLike = Pick<
 //   4. TYPED, SHIFT ASIDE. A symbol the layout needs Shift for ("+" on a
 //      US or French keyboard) names a binding without Shift on that
 //      symbol (`cmd+plus`), after everything above.
+//
+// One consequence is decided, not an oversight (2026-11-29): on a German
+// keyboard Cmd and the "+" key types "+" and so zooms in (step 1), as German
+// users expect, although that key is where a US keyboard has "]". Bring
+// Forward (`cmd+]` on a US keyboard) therefore has no key there and is
+// reached from Object ▸ Arrange; Send Backward (Cmd+ü), Bring to Front
+// (Shift+Cmd and the "+" key) and Send to Back keep theirs
+// (keybinding-layouts.test.ts).
 
 /** The character of the punctuation keys on a US keyboard, by `code`. */
 const US_PUNCTUATION: Readonly<Record<string, string>> = {

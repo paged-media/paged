@@ -236,7 +236,8 @@ fn comment_threads_are_read_with_their_ranges__feat__plugin_doc_read_path() {
 #[test]
 fn a_zero_edit_save_is_byte_identical__feat__plugin_doc_save_back() {
     for (name, original) in [
-        // Not for the Word probe: Word stops on the fixture's own move.
+        // Not for the Word probe, whose documents carry no move (the
+        // open-check lane opens the move fixture in Word).
         ("", tracked_changes_docx()),
         ("tracked", tracked_changes_no_moves_docx()),
         ("review", review_docx()),

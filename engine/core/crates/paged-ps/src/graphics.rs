@@ -29,7 +29,7 @@ use std::rc::Rc;
 
 use crate::art::{Element, FillRule, LineCap, LineJoin, Paint, StrokeStyle};
 use crate::color::{ColorSpace, PaintKind};
-use crate::geom::{arc_curves, Affine, Path, PathEl, Point, Ps};
+use crate::geom::{arc_curves, arc_end, Affine, Path, PathEl, Point, Ps};
 use crate::interp::{err, matrix_obj, Interp, Loop, OpDef, PsError, R};
 use crate::object::{Obj, PsDict, V};
 
@@ -329,6 +329,16 @@ fn setdash(i: &mut Interp<'_>) -> R {
 
 fn arc(i: &mut Interp<'_>, ccw: bool) -> R {
     let v = pop_nums(i, 5)?;
+    if v.iter().any(|x| !x.is_finite()) {
+        return Err(err("undefinedresult"));
+    }
+    // A sweep of several turns is legal (the path retraces the circle), and
+    // its curves, a few per turn, are made before the path budget sees
+    // them: charge a sweep past one turn to the memory budget first.
+    let turns = (arc_end(v[3], v[4], ccw) - v[3]).abs() / 360.0;
+    if turns > 1.0 {
+        i.alloc(((turns * 6.0).ceil() * 56.0).min(usize::MAX as f64) as usize)?;
+    }
     let (start, curves) = arc_curves(v[0], v[1], v[2], v[3], v[4], ccw);
     let m = i.gs.ctm;
     let s = m.apply(start.x, start.y);

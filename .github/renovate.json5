@@ -1,4 +1,4 @@
-// Renovate: dependency updates for the monorepo (docs/migration/renovate.md).
+// Renovate: dependency updates for the monorepo (docs/development/renovate.md).
 //
 // Shape: runtime dependencies in one group per Moon project and language
 // (`rust: <project>`, `js: <project>`); patch and minor updates of
@@ -46,10 +46,8 @@
   ignorePaths: [
     "**/node_modules/**",
     "**/target/**",
-    // The W0 Blitz spike: kept for reference, never shipped.
-    "engine/core/spikes/**",
     // How the repository was assembled; history, not code.
-    "tooling/import/**",
+    "tooling/archive/import/**",
     "corpus/**",
   ],
 
@@ -58,7 +56,7 @@
       // The Bun catalog (root package.json `workspaces.catalog`). Renovate
       // reads pnpm and Yarn catalogs, not Bun's, so this manager reports
       // the entries; it cannot regenerate bun.lock for them
-      // (docs/migration/renovate.md, "Catalog").
+      // (docs/development/renovate.md, "Catalog").
       customType: "jsonata",
       fileFormat: "json",
       managerFilePatterns: ["/^package\\.json$/"],

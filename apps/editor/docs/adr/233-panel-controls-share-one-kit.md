@@ -6,7 +6,7 @@
   `components/cockpit/kit.tsx`), the input primitives of `packages/ui`, and every editor and
   module panel that shows a confirm, a disclosure, a toggle segment, a glyph button, a refusal
   or a themed colour. The record, with the numbers:
-  [`docs/migration/shared-foundations.md`](../../../../docs/migration/shared-foundations.md) (C10).
+  [`docs/archive/migration/shared-foundations.md`](../../../../docs/archive/migration/shared-foundations.md) (C10).
 
 ## Context
 

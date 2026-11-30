@@ -17,7 +17,7 @@
  */
 
 // The two ways `bun test` drives a browser here, behind one interface
-// (docs/migration/bun-webview.md, the T7 trial):
+// (docs/archive/migration/bun-webview.md, the T7 trial):
 //
 //   - `playwright`: the Playwright LIBRARY (playwright-core's
 //     `chromium.launch`), not Playwright's test runner;

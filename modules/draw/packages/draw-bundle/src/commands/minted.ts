@@ -22,7 +22,7 @@
 // The engine's `mutationApplied` reply lists every element a batch
 // minted, in mint order, and `MutationOutcome.minted` carries that list.
 // (Until B3b this module also served SDKs that dropped it, through the
-// raw client's reply or a scene-tree diff; see docs/migration/seams.md.)
+// raw client's reply or a scene-tree diff; see docs/archive/migration/seams.md.)
 //
 // WHAT `minted` IS — measured against the booted engine and pinned in
 // `test/headless/minted.spec.ts`, because every flow below depends on

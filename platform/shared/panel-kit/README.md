@@ -33,4 +33,4 @@ const id = useId();
 ```
 
 The decision record is apps/editor ADR 233; the inventory and the numbers are in
-docs/migration/shared-foundations.md (C10).
+docs/archive/migration/shared-foundations.md (C10).

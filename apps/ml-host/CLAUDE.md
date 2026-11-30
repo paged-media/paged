@@ -6,6 +6,12 @@ files the user installed. Its own Cargo workspace (one crate, `crates/paged-ml-h
 `Cargo.lock`, `rust-toolchain.toml`, `deny.toml`), the Moon project `ml-host`. Read
 [`README.md`](README.md) first.
 
+## Status: frozen (2026-11-30)
+
+The owner froze this sidecar: it keeps building and passing its checks, and gets
+dependency and security fixes, but no new features. The hosted editor does not reach it
+by design. Unfreezing is an owner decision.
+
 ## Rules
 
 - It never opens an outbound connection and never bundles, downloads or builds
