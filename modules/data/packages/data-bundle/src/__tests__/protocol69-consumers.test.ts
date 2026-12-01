@@ -14,7 +14,11 @@ import { describe, expect, it, mock } from "bun:test";
 import { waitFor, importActual } from "@paged-media/test-kit";
 import { storeDouble } from "./store-double";
 
-import type { BundleHost, Mutation } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  MutateOptions,
+  Mutation,
+} from "@paged-media/plugin-api";
 
 import {
   labelMutation,
@@ -125,6 +129,45 @@ describe("the label rides the document write [data.plugin.persistence]", () => {
     expect(o.applied).toBe(true);
     expect(rec.sent.map((m) => m.op)).toEqual(["batch", "setFieldValue"]);
     expect(pending).toBeNull();
+  });
+
+  it("the caller's options ride every send: the labelled batch, the bare retry, a write it leaves alone [data.plugin.persistence]", async () => {
+    const sent: { op: string; options?: MutateOptions }[] = [];
+    let refuseBatch = false;
+    const host = labelRider(
+      {
+        document: {
+          mutate: async (m: Mutation, options?: MutateOptions) => {
+            sent.push({ op: m.op, ...(options ? { options } : {}) });
+            return refuseBatch && m.op === "batch"
+              ? {
+                  applied: false,
+                  error:
+                    "Mutation::Batch child 1 (setDocumentMetadata): unknown — batch rolled back",
+                }
+              : { applied: true, pageIds: [], appliedSeq: 9 };
+          },
+        },
+      } as unknown as BundleHost,
+      { pending: () => hash, written: () => {}, refused: () => {} },
+    );
+    const options: MutateOptions = { amend: 4, label: "Refresh fields" };
+    // Labelled: the batch that carries the label joins and names the step.
+    await host.document.mutate(setField, options);
+    // Not wrapped: sent as it is, with its options.
+    await host.document.mutate(
+      { op: "deleteFrame", args: { frameId: "f" } } as Mutation,
+      options,
+    );
+    // The label refused: the bare retry keeps them too.
+    refuseBatch = true;
+    await host.document.mutate(setField, options);
+    expect(sent).toEqual([
+      { op: "batch", options },
+      { op: "deleteFrame", options },
+      { op: "batch", options },
+      { op: "setFieldValue", options },
+    ]);
   });
 
   it("reads the version a label names, and nothing else [data.plugin.persistence]", () => {

@@ -17,6 +17,7 @@
 
 import type {
   BundleHost,
+  MutateOptions,
   Mutation,
   MutationOutcome,
 } from "@paged-media/plugin-api";
@@ -158,6 +159,9 @@ const WRAPPABLE = new Set(["setFieldValue", "insertField", "set"]);
  * write, wrapped). A write refused with the label is sent again without it:
  * if it then applies, the label was what was refused and the rider stops;
  * if not, the caller gets the write's own error and the label stays pending.
+ * The caller's options (`amend`, a step's `label`) ride every send: the
+ * batch that carries the label joins and names the step the write would
+ * have.
  */
 export function labelRider(
   host: BundleHost,
@@ -165,17 +169,27 @@ export function labelRider(
 ): BundleHost {
   const doc = host.document;
   const key = labelKey(host);
-  const mutate = async (m: Mutation): Promise<MutationOutcome> => {
+  const mutate = async (
+    m: Mutation,
+    options?: MutateOptions,
+  ): Promise<MutationOutcome> => {
     const hash = state.pending();
     const single = m.op !== "batch";
-    if (!hash || (single && !WRAPPABLE.has(m.op))) return doc.mutate(m);
+    if (!hash || (single && !WRAPPABLE.has(m.op)))
+      return doc.mutate(m, options);
     const ops = single ? [m] : (m.args as { ops: Mutation[] }).ops;
-    const outcome = await doc.mutate({
-      op: "batch",
-      args: {
-        ops: [...ops, labelMutation(hash, key, state.recipe?.() ?? undefined)],
-      },
-    } as Mutation);
+    const outcome = await doc.mutate(
+      {
+        op: "batch",
+        args: {
+          ops: [
+            ...ops,
+            labelMutation(hash, key, state.recipe?.() ?? undefined),
+          ],
+        },
+      } as Mutation,
+      options,
+    );
     if (outcome.applied) {
       state.written(hash);
       return outcome;
@@ -183,7 +197,7 @@ export function labelRider(
     // A batch the engine rolled back at an earlier child failed on its own.
     const child = BATCH_CHILD.exec(errorText(outcome.error));
     if (!single && child && Number(child[1]) < ops.length) return outcome;
-    const bare = await doc.mutate(m);
+    const bare = await doc.mutate(m, options);
     if (bare.applied) state.refused();
     return bare;
   };

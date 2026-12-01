@@ -396,7 +396,8 @@ query, expr }` (an expression property binding, which `apply` writes with the se
   `src/doc-label.ts`). Each session version is written once as `sessions/<hash>.json`
   and the document's own label (`setDocumentMetadata`, undoable) names the live one. The label rides the batch
   of the document write that made the change (a lower, a field refresh, a merge), so both
-  undo together. A change no write carried takes no undo step: `session.json` records the
+  undo together; the write's own options ride with it (since 2026-12-01: an `amend` joins,
+  and a step `label` names, the step the labelled batch makes). A change no write carried takes no undo step: `session.json` records the
   version the label named when it was written (`base`), and a reopen reads `session.json`
   while the label still names that base, else the version the label names. An undo that
   takes the label back reloads the version it names without rebooting the engine (the store
