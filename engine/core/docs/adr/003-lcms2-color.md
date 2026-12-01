@@ -286,3 +286,24 @@ moxcms) are Little CMS's now, its CMYK ingest evaluating the profile (image ADR 
 means following its changes in tintbox (they change perceptual output on `default_cmyk.icc` by up
 to 4 levels), with the parity test against lcms2-sys 2.20 as the oracle; the software BPC that
 measured ΔE 1.76 there is gone.
+
+## Note — 2026-12-01: the float path's XYZ → Lab takes `cbrt`
+
+The owner chose speed for the float path's cube roots over bit-equality with Little CMS's float
+arithmetic. tintbox's batched float evaluation now runs the XYZ → Lab stage as `Xyz2LabFloat`,
+with `f64::cbrt` for the root of `f(t)` instead of `powf(1.0 / 3.0)` (`vendor/tintbox.patch`,
+`src/opt/batched.rs`). The root is within an ulp either way, so a float result moves by about
+1e-16 before it is narrowed to f32; the parity test's float comparison against lcms2 is at most
+2.9e-11 apart on every pair it runs (its bound is 1e-9). Only float transforms take that stage:
+the 8- and 16-bit evaluations and the optimiser's CLUTs keep `Stage::eval`, and every 8-bit
+sample of the parity test is still lcms2's byte.
+
+Measured the way the table above was (4.2 MP with float on a quarter; ms):
+
+| Conversion          | native lcms2 | native tintbox, before → now | wasm32 moxcms | wasm32 tintbox, before → now |
+| ------------------- | ------------ | ---------------------------- | ------------- | ---------------------------- |
+| sRGB → CMYK, float  | 215          | 64 → 38                      | 58            | 93 → 76 (1.30× moxcms)       |
+| CMYK → sRGB, float  | 204          | 73 → 69                      | 66            | 93 → 95 (1.44× moxcms)       |
+
+Both float conversions are within 1.5× of moxcms on wasm32 now. CMYK → sRGB had no XYZ → Lab
+stage to change: its `pow`s are the reversed sRGB curve's, and it was within 1.5× before.

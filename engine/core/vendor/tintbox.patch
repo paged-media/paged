@@ -922,7 +922,7 @@
  use crate::pipeline::{Clut, ClutTable, Pipeline, Stage, MAX_STAGE_CHANNELS};
  
  /// How many pixels are processed per tile. Sized so the two ping-pong scratch
-@@ -88,8 +88,315 @@
+@@ -88,8 +88,318 @@
      /// Any other stage: evaluated by the UNCHANGED [`Stage::eval`] per pixel. We
      /// keep the original `Stage` so the arithmetic is literally the same code.
      Generic(Stage),
@@ -934,6 +934,9 @@
 +    /// A run of tabulated curve sets and 16-bit CLUTs of the FLOAT eval,
 +    /// evaluated on 16-bit words; see [`FloatWordRun`].
 +    WordRun(FloatWordRun),
++    /// A [`Stage::Xyz2Lab`] of the FLOAT eval only, with `f64::cbrt` for the
++    /// cube root ([`xyz2lab_float`]). Never in the 16-bit stage list.
++    Xyz2LabFloat,
  }
  
 +/// A member of a [`FloatWordRun`].
@@ -1238,7 +1241,7 @@
  /// A CLUT stage with its interpolator resolved at build time. Holds an owned copy
  /// of the grid table + [`InterpParams`] and the resolved builtin interpolator. A
  /// CLUT carrying a custom plugin interpolator is NOT resolved here (it stays a
-@@ -107,6 +414,82 @@
+@@ -107,6 +417,82 @@
  }
  
  impl ResolvedClut {
@@ -1321,7 +1324,7 @@
      /// Evaluate one pixel exactly as [`Clut::eval`] does, using the cached
      /// interpolator. `input`/`output` are the float-domain channels.
      #[inline]
-@@ -153,6 +536,27 @@
+@@ -153,6 +539,27 @@
      }
  }
  
@@ -1349,7 +1352,7 @@
  /// A per-channel `u16 -> u16` curve table memoizing a [`Stage::ToneCurves`]
  /// element under the 16-bit eval path. `table[ch][win]` is the EXACT u16 the
  /// float path produces at the stage's *output* quantization point for input word
-@@ -289,10 +693,10 @@
+@@ -289,10 +696,10 @@
  }
  
  impl U16RunScratch {
@@ -1363,7 +1366,7 @@
          }
      }
  }
-@@ -325,11 +729,21 @@
+@@ -325,11 +732,21 @@
      /// across all of a transform's tiles to avoid re-zeroing per tile.
      #[must_use]
      pub fn with_capacity(cap_pixels: usize) -> Self {
@@ -1388,7 +1391,7 @@
              cap_pixels: cap,
          }
      }
-@@ -445,6 +859,9 @@
+@@ -445,6 +862,9 @@
      /// Whether the 16-bit eval contains at least one fused [`BatchedStage::U16Run`]
      /// (the big lossless lever is live for this transform).
      has_u16_run: bool,
@@ -1398,7 +1401,7 @@
  }
  
  impl BatchedPipeline {
-@@ -460,6 +877,13 @@
+@@ -460,6 +880,13 @@
          self.out_ch
      }
  
@@ -1412,7 +1415,7 @@
      /// Whether the 16-bit eval contains at least one fused u16-domain run (the big
      /// lossless lever): those stages run wholly in u16 with no f32↔int conversion.
      #[must_use]
-@@ -599,8 +1023,8 @@
+@@ -599,8 +1026,8 @@
          let BatchedScratch {
              buf_a,
              buf_b,
@@ -1422,7 +1425,7 @@
          } = scratch;
          // Inner tile width: never exceed the scratch capacity (see `eval_16_buffer`).
          let tile = (*cap_pixels).min(CHUNK);
-@@ -614,24 +1038,22 @@
+@@ -614,24 +1041,22 @@
              let mut nxt: &mut Vec<f32> = &mut *buf_b;
              let mut width = in_ch;
  
@@ -1455,22 +1458,64 @@
  
              base += m;
          }
-@@ -646,6 +1068,9 @@
+@@ -646,10 +1071,50 @@
              BatchedStage::Clut(c) => c.n_out,
              BatchedStage::U16Run(r) => r.out_width,
              BatchedStage::Generic(s) => s.output_channels(),
 +            BatchedStage::Curves(c) => c.curves.len(),
 +            BatchedStage::Matrix(m) => m.rows,
 +            BatchedStage::WordRun(r) => r.out_width,
++            BatchedStage::Xyz2LabFloat => 3,
          }
      }
  }
-@@ -665,7 +1090,13 @@
+ 
++/// The float eval's [`Stage::Xyz2Lab`] (lcms2 `EvaluateXYZ2Lab`,
++/// cmslut.c:1161-1184, over `cmsXYZ2Lab` with D50): [`Stage::eval`]'s
++/// arithmetic, except the cube root of `f(t)` is `f64::cbrt` instead of
++/// `powf(1.0 / 3.0)`. A general `pow` is the costliest step of the float path
++/// on wasm32 (about 11 ns, three per pixel); `cbrt` is within an ulp of the
++/// true root, so a result moves by about 1e-16 before it is narrowed to f32.
++/// Only float transforms take this stage: the 8- and 16-bit evals and the
++/// optimiser's CLUTs evaluate [`Stage::eval`], so every 8-bit byte is still
++/// lcms2's.
++fn xyz2lab_float(cur: &[f32], nxt: &mut [f32], m: usize) {
++    use crate::math::whitepoint::D50;
++    const MAX_ENCODEABLE_XYZ: f64 = 1.0 + 32767.0 / 32768.0;
++    const LIMIT: f64 = (24.0 / 116.0) * (24.0 / 116.0) * (24.0 / 116.0);
++    #[inline(always)]
++    fn f(t: f64) -> f64 {
++        if t <= LIMIT {
++            (841.0 / 108.0) * t + (16.0 / 116.0)
++        } else {
++            t.cbrt()
++        }
++    }
++    let (src, _) = cur[..m * 3].as_chunks::<3>();
++    let (dst, _) = nxt[..m * 3].as_chunks_mut::<3>();
++    for (s, d) in src.iter().zip(dst) {
++        let fx = f(s[0] as f64 * MAX_ENCODEABLE_XYZ / D50.x);
++        let fy = f(s[1] as f64 * MAX_ENCODEABLE_XYZ / D50.y);
++        let fz = f(s[2] as f64 * MAX_ENCODEABLE_XYZ / D50.z);
++        let l = 116.0 * fy - 16.0;
++        let a = 500.0 * (fx - fy);
++        let b = 200.0 * (fy - fz);
++        d[0] = (l / 100.0) as f32;
++        d[1] = ((a + 128.0) / 255.0) as f32;
++        d[2] = ((b + 128.0) / 255.0) as f32;
++    }
++}
++
+ /// Run one stage over `m` pixels: read `in_width` channels per pixel from `cur`,
+ /// write `out_width` channels per pixel into `nxt` (pixel-major layout). `ctx` is a
+ /// single [`Context`] hoisted for the WHOLE eval so a `Generic` tone-curve stage
+@@ -665,7 +1130,14 @@
      ctx: &Context,
  ) {
      match stage {
 +        BatchedStage::Curves(c) => c.run(cur, nxt, m, ctx),
 +        BatchedStage::Matrix(mat) => mat.run(cur, nxt, m),
++        BatchedStage::Xyz2LabFloat => xyz2lab_float(cur, nxt, m),
          BatchedStage::Clut(c) => {
 +            #[cfg(not(feature = "simd"))]
 +            if c.run_fixed(cur, nxt, m) {
@@ -1479,7 +1524,7 @@
              for p in 0..m {
                  let src = &cur[p * in_width..p * in_width + in_width];
                  let dst = &mut nxt[p * out_width..p * out_width + out_width];
-@@ -717,6 +1148,7 @@
+@@ -717,6 +1189,7 @@
          // U16Run stages only appear in the 16-bit eval's stage list, which
          // dispatches them via `U16Run::eval`; the float path never holds one.
          BatchedStage::U16Run(_) => unreachable!("U16Run is only used by the 16-bit eval"),
@@ -1487,7 +1532,7 @@
      }
  }
  
-@@ -771,7 +1203,7 @@
+@@ -771,7 +1244,7 @@
  /// other stage is evaluated by the unchanged [`Stage::eval`] / cached
  /// interpolator, so the result is byte-identical to the accurate path regardless
  /// of `in_fmt`.
@@ -1496,7 +1541,7 @@
      let stages = lut.stages();
      if stages.is_empty() {
          // An empty pipeline is a trivial copy; let the in-place eval handle it.
-@@ -820,18 +1252,59 @@
+@@ -820,18 +1293,60 @@
      // unfused f32 stages (the float eval has no quantization points). If a leading
      // run begins at the 8-bit input curve, the `input_curve_luts` fast path would
      // double-cover it — so suppress those LUTs when a u16 run owns stage 0.
@@ -1523,6 +1568,7 @@
 +            BatchedStage::Generic(Stage::ToneCurves(curves)) => {
 +                BatchedStage::Curves(FloatCurves::new(&curves, idx == 0))
 +            }
++            BatchedStage::Generic(Stage::Xyz2Lab) => BatchedStage::Xyz2LabFloat,
 +            BatchedStage::Generic(Stage::Matrix {
 +                rows,
 +                cols,

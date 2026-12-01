@@ -66,8 +66,9 @@ a_damaged` passes against it with the `[patch]` line removed): delete
 wasm32 (paged-color, engine ADR 003); Little CMS itself is only the tests'
 oracle. It converts to the same values as Little CMS 2.19, but the published
 crate did it two to four times slower on 8-bit pixels and far slower on float
-ones. The fork is that crate made fast without changing an output value. What
-the patch changes:
+ones. The fork is that crate made fast without changing an 8-bit output value;
+one float stage takes a cheaper cube root (the last item below), which moves a
+float result by about 1e-16. What the patch changes:
 
 - the n-D interpolators (`src/interp.rs`) read the shifted `Domain` of each
   level as a sub-slice instead of cloning the `InterpParams` (three heap
@@ -99,7 +100,13 @@ the patch changes:
   and quantizing between two of them is the identity on every word, checked
   when the run is built); plain float formats (`plain_float_channels`) unpack
   and pack inline; the scratch is sized to the pipeline's widest stage, not
-  128 channels; a transform with a float end skips the 16-bit eval's tables.
+  128 channels; a transform with a float end skips the 16-bit eval's tables;
+- the float path's XYZ to Lab stage (`Xyz2LabFloat`, `xyz2lab_float`) takes
+  the cube root of lcms2's `f(t)` with `f64::cbrt` instead of `powf(1.0 /
+  3.0)`: a general `pow` is the costliest step of a float conversion on wasm32,
+  and the root is within an ulp either way (owner decision of 2026-12-01). Only
+  float transforms take that stage; the 8- and 16-bit evaluations and the
+  optimiser's CLUTs keep `Stage::eval`, so every 8-bit byte is still lcms2's.
 
 Every other file is byte-identical to the published crate, except for the
 patch; the copy leaves out the crate's `Cargo.lock` and `.cargo_vcs_info.json`.

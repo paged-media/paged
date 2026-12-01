@@ -96,6 +96,9 @@ enum BatchedStage {
     /// A run of tabulated curve sets and 16-bit CLUTs of the FLOAT eval,
     /// evaluated on 16-bit words; see [`FloatWordRun`].
     WordRun(FloatWordRun),
+    /// A [`Stage::Xyz2Lab`] of the FLOAT eval only, with `f64::cbrt` for the
+    /// cube root ([`xyz2lab_float`]). Never in the 16-bit stage list.
+    Xyz2LabFloat,
 }
 
 /// A member of a [`FloatWordRun`].
@@ -1071,7 +1074,44 @@ impl BatchedStage {
             BatchedStage::Curves(c) => c.curves.len(),
             BatchedStage::Matrix(m) => m.rows,
             BatchedStage::WordRun(r) => r.out_width,
+            BatchedStage::Xyz2LabFloat => 3,
         }
+    }
+}
+
+/// The float eval's [`Stage::Xyz2Lab`] (lcms2 `EvaluateXYZ2Lab`,
+/// cmslut.c:1161-1184, over `cmsXYZ2Lab` with D50): [`Stage::eval`]'s
+/// arithmetic, except the cube root of `f(t)` is `f64::cbrt` instead of
+/// `powf(1.0 / 3.0)`. A general `pow` is the costliest step of the float path
+/// on wasm32 (about 11 ns, three per pixel); `cbrt` is within an ulp of the
+/// true root, so a result moves by about 1e-16 before it is narrowed to f32.
+/// Only float transforms take this stage: the 8- and 16-bit evals and the
+/// optimiser's CLUTs evaluate [`Stage::eval`], so every 8-bit byte is still
+/// lcms2's.
+fn xyz2lab_float(cur: &[f32], nxt: &mut [f32], m: usize) {
+    use crate::math::whitepoint::D50;
+    const MAX_ENCODEABLE_XYZ: f64 = 1.0 + 32767.0 / 32768.0;
+    const LIMIT: f64 = (24.0 / 116.0) * (24.0 / 116.0) * (24.0 / 116.0);
+    #[inline(always)]
+    fn f(t: f64) -> f64 {
+        if t <= LIMIT {
+            (841.0 / 108.0) * t + (16.0 / 116.0)
+        } else {
+            t.cbrt()
+        }
+    }
+    let (src, _) = cur[..m * 3].as_chunks::<3>();
+    let (dst, _) = nxt[..m * 3].as_chunks_mut::<3>();
+    for (s, d) in src.iter().zip(dst) {
+        let fx = f(s[0] as f64 * MAX_ENCODEABLE_XYZ / D50.x);
+        let fy = f(s[1] as f64 * MAX_ENCODEABLE_XYZ / D50.y);
+        let fz = f(s[2] as f64 * MAX_ENCODEABLE_XYZ / D50.z);
+        let l = 116.0 * fy - 16.0;
+        let a = 500.0 * (fx - fy);
+        let b = 200.0 * (fy - fz);
+        d[0] = (l / 100.0) as f32;
+        d[1] = ((a + 128.0) / 255.0) as f32;
+        d[2] = ((b + 128.0) / 255.0) as f32;
     }
 }
 
@@ -1092,6 +1132,7 @@ fn run_stage(
     match stage {
         BatchedStage::Curves(c) => c.run(cur, nxt, m, ctx),
         BatchedStage::Matrix(mat) => mat.run(cur, nxt, m),
+        BatchedStage::Xyz2LabFloat => xyz2lab_float(cur, nxt, m),
         BatchedStage::Clut(c) => {
             #[cfg(not(feature = "simd"))]
             if c.run_fixed(cur, nxt, m) {
@@ -1274,6 +1315,7 @@ pub fn try_optimize(lut: &Pipeline, in_fmt: u32, out_fmt: u32) -> Option<Batched
             BatchedStage::Generic(Stage::ToneCurves(curves)) => {
                 BatchedStage::Curves(FloatCurves::new(&curves, idx == 0))
             }
+            BatchedStage::Generic(Stage::Xyz2Lab) => BatchedStage::Xyz2LabFloat,
             BatchedStage::Generic(Stage::Matrix {
                 rows,
                 cols,
