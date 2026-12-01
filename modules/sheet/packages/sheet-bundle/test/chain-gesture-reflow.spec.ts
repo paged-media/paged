@@ -200,5 +200,35 @@ describe.skipIf(!ENGINE_BUILT)(
       await afterDebounce();
       expect(await exportedTableRows(h)).toEqual(before);
     });
+
+    // Sheet ADR 534 amendment — the re-split is part of the resize's undo
+    // step: one undo after it puts the frame AND the split back, one redo
+    // replays both, and nothing is written in between.
+    it("one undo takes back the handle resize and the re-split; redo replays both [sheet.edit.undo]", async () => {
+      const first = await paginatedChain();
+      const heightOf = async () => {
+        const [g] = await host.document.elementGeometry([
+          { kind: "textFrame", id: first },
+        ]);
+        return Math.round(g!.bounds[2] - g!.bounds[0]);
+      };
+      const h0 = await heightOf();
+      const before = await exportedTableRows(h);
+      await resizeByHandle(h, first, "south", [0, -200]);
+      await afterDebounce();
+      const after = await exportedTableRows(h);
+      expect(after[0]!.rows).toBeLessThan(before[0]!.rows);
+
+      await host.document.undo();
+      await afterDebounce();
+      expect(await heightOf()).toBe(h0);
+      expect(await exportedTableRows(h)).toEqual(before);
+      expect((await host.document.undoLog()).redoLen).toBe(1);
+
+      await host.document.redo();
+      await afterDebounce();
+      expect(await heightOf()).toBe(h0 - 200);
+      expect(await exportedTableRows(h)).toEqual(after);
+    });
   },
 );
