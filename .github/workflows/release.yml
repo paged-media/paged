@@ -62,6 +62,7 @@ on:
       # the shared Rust crates compiled into the module wasm.
       - "platform/shared/**"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
       - "engine/core/Cargo.*"

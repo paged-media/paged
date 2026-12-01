@@ -40,6 +40,7 @@ on:
       # The engine wasm packages this workflow builds against (workspace:*),
       # and what builds them, so an engine change re-tests its consumers.
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
       - "engine/core/Cargo.*"
@@ -88,6 +89,7 @@ on:
       # The engine wasm packages this workflow builds against (workspace:*),
       # and what builds them, so an engine change re-tests its consumers.
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
       - "engine/core/Cargo.*"

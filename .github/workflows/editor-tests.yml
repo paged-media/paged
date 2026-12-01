@@ -107,6 +107,7 @@ on:
       # The internal test kit (the tools' gesture DSL, the headless editor).
       - "platform/shared/**"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       - "engine/core/Cargo.*"
       - "engine/core/rust-toolchain.toml"
       - "engine/core/scripts/build-wasm-packages.sh"
@@ -152,6 +153,7 @@ on:
       # The internal test kit (the tools' gesture DSL, the headless editor).
       - "platform/shared/**"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       - "engine/core/Cargo.*"
       - "engine/core/rust-toolchain.toml"
       - "engine/core/scripts/build-wasm-packages.sh"

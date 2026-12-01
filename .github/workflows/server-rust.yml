@@ -24,6 +24,7 @@ on:
       - "apps/server/server/**"
       - "engine/core/Cargo.toml"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       - ".github/workflows/server-rust.yml"
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"
@@ -35,6 +36,7 @@ on:
       - "apps/server/server/**"
       - "engine/core/Cargo.toml"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       - ".github/workflows/server-rust.yml"
       # The root Cargo config and its linker/wrapper scripts apply to every build.
       - ".cargo/config.toml"

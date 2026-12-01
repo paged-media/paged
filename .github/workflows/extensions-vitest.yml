@@ -59,6 +59,7 @@ on:
       # The engine wasm packages the harness boots (workspace:*), and what
       # builds them (.github/actions/engine-wasm).
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
       - "engine/core/Cargo.*"
@@ -101,6 +102,7 @@ on:
       # The engine wasm packages the harness boots (workspace:*), and what
       # builds them (.github/actions/engine-wasm).
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
       - "engine/core/Cargo.*"

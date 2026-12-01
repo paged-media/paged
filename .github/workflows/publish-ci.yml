@@ -23,6 +23,7 @@ on:
       # workspace settings), so an engine change can break it.
       - "engine/core/Cargo.toml"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The engine's wasm packages the bundle specs boot (workspace:*), the
       # rest of what builds them, and the extension contract.
       - "engine/core/Cargo.lock"
@@ -60,6 +61,7 @@ on:
       # workspace settings), so an engine change can break it.
       - "engine/core/Cargo.toml"
       - "engine/core/crates/**"
+      - "engine/core/vendor/**"
       # The engine's wasm packages the bundle specs boot (workspace:*), the
       # rest of what builds them, and the extension contract.
       - "engine/core/Cargo.lock"
