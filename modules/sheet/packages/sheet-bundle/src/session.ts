@@ -109,11 +109,10 @@ import {
   replaceLoweredTable,
   storyOfFrame,
   tableUnderFrame,
-  subscribeChainReflow,
   writeShapePresets,
-  type ChainSubscription,
   type LoweredTableInfo,
 } from "./lower";
+import { subscribeChainReflow, type ChainSubscription } from "./chain-reflow";
 import { NOTICES } from "./messages";
 import {
   blockOf,
@@ -160,8 +159,10 @@ import type { ObjectBridge } from "./object-bridge";
 import {
   createRefreshSteps,
   STEP_WAIT_MS,
+  type NamedStep,
   type StepWrites,
 } from "./refresh-step";
+import { followDocumentChanges, Placements } from "./document-changes";
 import {
   anchorGeometry,
   cellAddress,
@@ -1291,7 +1292,6 @@ export function createWorkbookSession(
   options: SessionOptions = {},
 ): WorkbookSession {
   const detached = options.detached === true;
-  const NO_SUB = { dispose() {} };
   // Panel-facing engine READS, memoised until the next change signal
   // (every engine write is followed by one): a panel re-renders on every
   // keystroke in its own inputs, and each render used to re-window the
@@ -1409,7 +1409,7 @@ export function createWorkbookSession(
   // answers "the most recent lowering", which is the right question for
   // S-04 and the WRONG one for a panel retargeting on the frame you just
   // entered: with two sheet frames on the page they disagree.
-  const loweredTables = new Map<string, LoweredTableInfo>();
+  const loweredTables = new Placements();
   // Sheet id → the name the placed tables' bindings of that sheet carry
   // (bindings name the sheet, and a later session finds a table by it):
   // recorded on first sight and by a rename, so a refresh that finds the
@@ -1451,6 +1451,17 @@ export function createWorkbookSession(
   // bindings carry the version they show (it was always 0 before).
   let revision = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
+  /** The step the pending refresh joins (a document change provoked it
+   *  alone), or null; `refreshOwn`: an edit asked for it too, so it is a
+   *  step of its own. */
+  let refreshJoin: NamedStep | null = null;
+  let refreshOwn = false;
+  function cancelRefresh(): void {
+    if (refreshTimer !== null) clearTimeout(refreshTimer);
+    refreshTimer = null;
+    refreshJoin = null;
+    refreshOwn = false;
+  }
   let refreshChain: Promise<void> = Promise.resolve();
   // Sheet ADR 534 — the undo step each refresh writes into.
   const refreshSteps = createRefreshSteps(host);
@@ -2370,15 +2381,9 @@ export function createWorkbookSession(
     }
   }
 
+  /** Each undo and redo the document reports, followed in turn (the
+   *  change follower, document-changes.ts, queues them). */
   let historyChain: Promise<void> = Promise.resolve();
-  const historySub = detached
-    ? NO_SUB
-    : host.document.onDidChange((e) => {
-        if (e.kind !== "undoApplied" && e.kind !== "redoApplied") return;
-        historyChain = historyChain.then(followDocumentHistory).catch((err) => {
-          host.log.warn("document-undo follower failed", err);
-        });
-      });
 
   // ── Wave 5 — selection model, bulk writes, fill, clear, find, keys ──
 
@@ -3535,49 +3540,51 @@ export function createWorkbookSession(
   // `insertHeaderRow`, an undo). A change event arrives with the write's
   // reply, before the awaiting code resumes, so `ownWrites` attributes a
   // session write's own events to it.
-  let ownWrites = 0;
   const unverified = new Set<string>();
   /** Frames whose view moved (ADR 510 render on leave): refreshed even when
    *  no cell changed since they were written. */
   const viewMoved = new Set<string>();
-  async function ownWrite<T>(write: () => Promise<T>): Promise<T> {
-    ownWrites += 1;
-    try {
-      return await write();
-    } finally {
-      ownWrites -= 1;
-    }
+  // ADR 510 (P6/P7), ADR 524, sheet ADR 534 amendment — the document changes
+  // this session did not make, the refreshes they provoke (in their undo
+  // step) and the records an undo or a redo leaves (document-changes.ts).
+  const changes = followDocumentChanges({
+    host,
+    detached,
+    steps: refreshSteps,
+    tables: loweredTables,
+    viewMoved,
+    unverified,
+    engine: () => state.engine,
+    refresh: (join) => scheduleRefresh(REFRESH_DEBOUNCE_MS, join),
+    syncDocStyles: (refresh) => syncDocStyleAvailability(undefined, refresh),
+    foreign() {
+      // P7 — a swatch or style the cells reference may have changed: the
+      // grid re-reads the document's colours (debounced with the rest).
+      docStyleRevision += 1;
+      scheduleStyleNotice();
+      // A shape's preset edited on the page reaches the workbook.
+      scheduleShapePresets();
+    },
+    historyMoved: () =>
+      (historyChain = historyChain.then(followDocumentHistory).catch((err) => {
+        host.log.warn("document-undo follower failed", err);
+      })),
+    idle: () => refreshChain,
+    rewindowed(frameId, boxPt) {
+      if (lastFrameId === frameId && lastGridWindow && !surfaceArea) {
+        lastGridWindow = {
+          ...lastGridWindow,
+          wPt: boxPt.widthPt,
+          hPt: boxPt.heightPt,
+        };
+      }
+    },
+    debounceMs: REFRESH_DEBOUNCE_MS,
+  });
+  function ownWrite<T>(write: () => Promise<T>): Promise<T> {
+    return changes.ownWrite(write);
   }
-  const foreignChangeSub = detached
-    ? NO_SUB
-    : host.document.onDidChange((e) => {
-        if (e.kind === "mutationApplied" && ownWrites > 0) return;
-        // P7 — a swatch or style the cells reference may have changed: the
-        // grid re-reads the document's colours (debounced with the rest).
-        docStyleRevision += 1;
-        scheduleStyleNotice();
-        scheduleDocStyleSync();
-        for (const frameId of loweredTables.keys()) unverified.add(frameId);
-        // ADR 510 (P6) — a window frame's box is its window: a resize shows
-        // what fits now. The engine names the resized frame's content box; a
-        // gesture that resized without saying which (several frames, an older
-        // engine) re-reads the window frames' geometry.
-        if (e.reflow) {
-          rewindow(e.reflow.frameId, {
-            widthPt: e.reflow.contentBox[3] - e.reflow.contentBox[1],
-            heightPt: e.reflow.contentBox[2] - e.reflow.contentBox[0],
-          });
-        } else if (e.kind === "gestureCommitted") {
-          void rereadWindowBoxes();
-        }
-        // A link, an unlink or a resize of a chain frame changes the window.
-        scheduleChainRead();
-        // A shape's preset edited on the page reaches the workbook.
-        scheduleShapePresets();
-        // A band the host inserted, a style or a reflow may leave a window
-        // frame's table taller than its box: the windows check their fit.
-        scheduleWindowFit();
-      });
+  const chainHeadOf = changes.chainHeadOf;
 
   // Sheet ADR 528 / engine ADR 1055 — the workbook's threaded comments and the
   // document's comment threads, kept in step (comments-model.ts).
@@ -3599,125 +3606,17 @@ export function createWorkbookSession(
         edited: schedulePersist,
       });
 
-  let windowFitTimer: ReturnType<typeof setTimeout> | null = null;
-  /** Check every window frame's fit, after the document settles. */
-  function scheduleWindowFit(): void {
-    if (![...loweredTables.values()].some((i) => i.sizing === "window")) return;
-    if (windowFitTimer !== null) clearTimeout(windowFitTimer);
-    windowFitTimer = setTimeout(() => {
-      windowFitTimer = null;
-      void (async () => {
-        for (const [frameId, info] of [...loweredTables]) {
-          if (info.content) await fitWindow(frameId, info, info.content);
-        }
-      })();
-    }, REFRESH_DEBOUNCE_MS);
-  }
-
-  /** A window frame whose laid-out table oversets its story gives up one
-   *  row of its box and refreshes again, until the engine's layout fits it:
-   *  the window counts the workbook's row heights, and the engine may lay
-   *  rows out taller (other faces) or add a band the host inserted above or
-   *  below them. Bounded by the box: a window keeps at least one row. */
-  async function fitWindow(
-    frameId: string,
-    info: LoweredTableInfo,
-    shown: LoweredContent,
-  ): Promise<void> {
-    if (info.sizing !== "window" || !info.boxPt) return;
-    let overset = false;
-    try {
-      overset = (await host.document.frameChain(info.storyId)).some(
-        (l) => l.overflow,
-      );
-    } catch {
-      return;
-    }
-    if (!overset) return;
-    const rows = shown.rows;
-    if (rows.length <= 1) return;
-    const step = rows[rows.length - 1]!.heightPt;
-    const trim = (info.windowTrimPt ?? 0) + step;
-    const capacity =
-      (info.chain?.boxes ?? [info.boxPt]).reduce((a, b) => a + b.heightPt, 0) -
-      rows[0]!.heightPt;
-    if (step <= 0 || trim >= capacity) return;
-    loweredTables.set(frameId, { ...info, windowTrimPt: trim });
-    viewMoved.add(frameId);
-    scheduleRefresh();
-  }
-
-  /** Give window frame `frameId` a new box; refresh when it changed. */
-  function rewindow(
-    frameId: string,
-    boxPt: { widthPt: number; heightPt: number },
-  ): void {
-    const info = loweredTables.get(frameId);
-    if (!info || info.sizing !== "window") return;
-    if (boxPt.widthPt <= 0 || boxPt.heightPt <= 0) return;
-    const old = info.boxPt;
-    if (
-      old &&
-      Math.abs(old.widthPt - boxPt.widthPt) < 0.5 &&
-      Math.abs(old.heightPt - boxPt.heightPt) < 0.5
-    ) {
-      return;
-    }
-    // The first resize of a placed frame starts from its fitted box, which
-    // the window measured from its range did not use: still a new box. A
-    // new box fits afresh (`fitWindow`).
-    loweredTables.set(frameId, { ...info, boxPt, windowTrimPt: undefined });
-    if (lastFrameId === frameId && lastGridWindow && !surfaceArea) {
-      lastGridWindow = {
-        ...lastGridWindow,
-        wPt: boxPt.widthPt,
-        hPt: boxPt.heightPt,
-      };
-    }
-    viewMoved.add(frameId);
-    scheduleRefresh();
-  }
-
-  /** Re-read every window frame's box (a gesture that did not name one). */
-  async function rereadWindowBoxes(): Promise<void> {
-    const ids = [...loweredTables]
-      .filter(([, i]) => i.sizing === "window")
-      .map(([id]) => id);
-    if (ids.length === 0) return;
-    let geom: Awaited<ReturnType<typeof host.document.elementGeometry>>;
-    try {
-      geom = await host.document.elementGeometry(
-        ids.map((id) => ({ kind: "textFrame", id }) as ElementId),
-      );
-    } catch {
-      return;
-    }
-    geom.forEach((g, i) => {
-      const b = g?.bounds;
-      const id = ids[i];
-      // Only a frame whose box differs from the one it was RESIZED to: a
-      // fitted placement's frame is taller than its range's window.
-      if (!b || !id || !resizedBoxes.has(id)) {
-        if (b && id) resizedBoxes.set(id, `${b[2] - b[0]}x${b[3] - b[1]}`);
-        return;
-      }
-      const key = `${b[2] - b[0]}x${b[3] - b[1]}`;
-      if (resizedBoxes.get(id) === key) return;
-      resizedBoxes.set(id, key);
-      rewindow(id, { widthPt: b[3] - b[1], heightPt: b[2] - b[0] });
-    });
-  }
-  /** The last frame box seen per window frame (`rereadWindowBoxes`). */
-  const resizedBoxes = new Map<string, string>();
-
   // ── Sheet ADR 524 — document styles for Excel named styles ────────────
 
   /** Tell the engine which document style ids exist, so a mapping naming
    *  one the document lost falls back to the workbook's look. `known`
    *  skips the read (`null` = unreadable: nothing changes); without it the
-   *  document is read only while the mapping is on. */
+   *  document is read only while the mapping is on. `refresh` when the page
+   *  must follow (a document change's check refreshes into its step, an
+   *  undo's resync not at all). */
   async function syncDocStyleAvailability(
     known?: DocumentStyleLists | null,
+    refresh: () => void = () => scheduleRefresh(),
   ): Promise<void> {
     const engine = state.engine;
     if (!engine?.setDocumentStylesAvailable || !engine.docStyleMap) return;
@@ -3741,17 +3640,9 @@ export function createWorkbookSession(
     if (changed) {
       readCache.clear();
       revision += 1;
-      scheduleRefresh();
+      refresh();
       emitter.emit();
     }
-  }
-  let docStyleSyncTimer: ReturnType<typeof setTimeout> | null = null;
-  function scheduleDocStyleSync(): void {
-    if (docStyleSyncTimer !== null) clearTimeout(docStyleSyncTimer);
-    docStyleSyncTimer = setTimeout(() => {
-      docStyleSyncTimer = null;
-      void syncDocStyleAvailability();
-    }, REFRESH_DEBOUNCE_MS);
   }
 
   /** Run a change of the document-style mapping as ONE undo step (the map
@@ -3821,80 +3712,17 @@ export function createWorkbookSession(
     }, REFRESH_DEBOUNCE_MS);
   }
 
-  /** P6 — continuation frame → the chain's head (a window frame). */
-  const chainHeadOf = new Map<string, string>();
   /** The continuation the in-frame grid was entered on: the chain head and
    *  the frame's place in the chain. */
   let enteredContinuation: { head: string; index: number } | null = null;
-  let chainTimer: ReturnType<typeof setTimeout> | null = null;
-
-  /** Re-read the thread of every window frame (debounced): a frame linked
-   *  to more frames becomes a chain window, one unlinked goes back. */
-  function scheduleChainRead(): void {
-    if (![...loweredTables.values()].some((i) => i.sizing === "window")) return;
-    if (chainTimer !== null) clearTimeout(chainTimer);
-    chainTimer = setTimeout(() => {
-      chainTimer = null;
-      void rereadChains();
-    }, REFRESH_DEBOUNCE_MS);
-  }
-
-  async function rereadChains(): Promise<void> {
-    for (const [frameId, info] of [...loweredTables]) {
-      if (info.sizing !== "window") continue;
-      let links: Awaited<ReturnType<typeof host.document.frameChain>>;
-      try {
-        links = await host.document.frameChain(info.storyId);
-      } catch {
-        continue;
-      }
-      const order = links.map((l) => l.frameId);
-      // Only the head frame owns the window.
-      if (order.length > 0 && order[0] !== frameId) continue;
-      const rest = order.slice(1);
-      const before = info.chain?.frames ?? [];
-      for (const f of before) if (!rest.includes(f)) chainHeadOf.delete(f);
-      if (rest.length === 0) {
-        if (info.chain) {
-          const { chain: _gone, chainStarts: _starts, ...single } = info;
-          loweredTables.set(frameId, single);
-          viewMoved.add(frameId);
-          scheduleRefresh();
-        }
-        continue;
-      }
-      let geom: Awaited<ReturnType<typeof host.document.elementGeometry>>;
-      try {
-        geom = await host.document.elementGeometry(
-          order.map((id) => ({ kind: "textFrame", id }) as ElementId),
-        );
-      } catch {
-        continue;
-      }
-      const boxes = geom.map((g) => ({
-        widthPt: g ? g.bounds[3] - g.bounds[1] : 0,
-        heightPt: g ? g.bounds[2] - g.bounds[0] : 0,
-      }));
-      const [headBox, ...moreBoxes] = boxes;
-      if (!headBox) continue;
-      for (const f of rest) chainHeadOf.set(f, frameId);
-      const same =
-        JSON.stringify(info.chain ?? null) ===
-          JSON.stringify({ frames: rest, boxes: moreBoxes }) &&
-        JSON.stringify(info.boxPt ?? null) === JSON.stringify(headBox);
-      if (same) continue;
-      loweredTables.set(frameId, {
-        ...info,
-        boxPt: headBox,
-        chain: { frames: rest, boxes: moreBoxes },
-      });
-      viewMoved.add(frameId);
-      scheduleRefresh();
-    }
-  }
-
-  /** Wave 4 — after a burst of edits, refresh what this session placed. */
-  function scheduleRefresh(delay = REFRESH_DEBOUNCE_MS): void {
+  /** Wave 4 — after a burst of edits, refresh what this session placed.
+   *  `join`: a document change provoked it, and the refresh joins that
+   *  change's step — unless an undo or a redo came first, which leaves
+   *  nothing to write (sheet ADR 534 amendment). */
+  function scheduleRefresh(
+    delay = REFRESH_DEBOUNCE_MS,
+    join?: NamedStep,
+  ): void {
     if (
       loweredTables.size === 0 &&
       placedCharts.length === 0 &&
@@ -3907,10 +3735,14 @@ export function createWorkbookSession(
       refreshDeferred = true;
       return;
     }
+    if (join && !refreshOwn) refreshJoin = join;
+    else [refreshOwn, refreshJoin] = [true, null];
     if (refreshTimer !== null) clearTimeout(refreshTimer);
     refreshTimer = setTimeout(() => {
-      refreshTimer = null;
-      void refreshPlacements();
+      const joined = refreshJoin;
+      cancelRefresh();
+      if (joined && refreshSteps.moved(joined)) return;
+      void refreshPlacements(joined ? refreshSteps.begin(joined) : undefined);
     }, delay);
   }
 
@@ -4249,6 +4081,7 @@ export function createWorkbookSession(
       const sub = subscribeChainReflow(host, engine, sheet.id, range, storyId, {
         from,
         repeatedHeaderRows: record.repeatHeaderRows,
+        steps: refreshSteps,
       });
       chains.set(storyId, { sub, sheet: sheet.id, range });
       chainHeaderRows.set(storyId, record.repeatHeaderRows);
@@ -4524,10 +4357,8 @@ export function createWorkbookSession(
   /** The placements belong to the workbook they were lowered from: a new
    *  workbook (import, blank, CSV, dataset) forgets them. */
   function forgetPlacements(): void {
-    if (refreshTimer !== null) clearTimeout(refreshTimer);
-    refreshTimer = null;
-    if (windowFitTimer !== null) clearTimeout(windowFitTimer);
-    windowFitTimer = null;
+    cancelRefresh();
+    changes.cancel();
     lastLoweredTable = null;
     loweredTables.clear();
     placedCharts = [];
@@ -4875,8 +4706,7 @@ export function createWorkbookSession(
         scheduleRefresh();
         return Promise.resolve(seq);
       }
-      if (refreshTimer !== null) clearTimeout(refreshTimer);
-      refreshTimer = null;
+      cancelRefresh();
       const into = refreshSteps.begin(seq);
       return refreshPlacements(into).then(() => into.step());
     },
@@ -5673,7 +5503,7 @@ export function createWorkbookSession(
           throw new Error("engine wasm predates set_doc_style_mapping");
         e.setDocStyleMapping(style, target);
       });
-      if (r.ok) scheduleDocStyleSync();
+      if (r.ok) void syncDocStyleAvailability();
       return r;
     },
 
@@ -6887,6 +6717,7 @@ export function createWorkbookSession(
       const sub = subscribeChainReflow(host, engine, sheet, range, storyId, {
         from: from ?? first,
         repeatedHeaderRows,
+        steps: refreshSteps,
       });
       chains.set(storyId, { sub, sheet, range });
       if (from) await sub.refresh();
@@ -7830,12 +7661,9 @@ export function createWorkbookSession(
     },
 
     dispose() {
-      historySub.dispose();
-      foreignChangeSub.dispose();
+      changes.dispose();
       refreshSteps.dispose();
       sheetComments.dispose();
-      if (chainTimer !== null) clearTimeout(chainTimer);
-      if (windowFitTimer !== null) clearTimeout(windowFitTimer);
       if (styleNoticeTimer !== null) clearTimeout(styleNoticeTimer);
       if (shapePresetTimer !== null) clearTimeout(shapePresetTimer);
       willSaveSub?.dispose();

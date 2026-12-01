@@ -102,9 +102,12 @@ describe.skipIf(!ENGINE_BUILT)(
       h?.dispose();
     });
 
-    /** A 40-row workbook with A1:C5 placed as a window frame. */
-    async function placed(): Promise<{ s: WorkbookSession; frame: string }> {
-      const session = createWorkbookSession(host);
+    /** A 40-row workbook with A1:C5 placed as a window frame (the session
+     *  on `on`, the host by default). */
+    async function placed(
+      on: BundleHost = host,
+    ): Promise<{ s: WorkbookSession; frame: string }> {
+      const session = createWorkbookSession(on);
       s = session;
       await session.import(
         await authorWorkbook(40, 6, (r, c) => `r${r}c${c}`),
@@ -132,6 +135,19 @@ describe.skipIf(!ENGINE_BUILT)(
     };
     const row8 = async () => (await exportedTableCells(h))[0]?.get("8:0");
     const redoDepth = async () => (await host.document.undoLog()).redoLen;
+    const undoDepth = async () => (await host.document.undoLog()).undoLen;
+    /** Twice as tall, through the mutate door. */
+    const doubleHeight = async (frame: string, h0: number) => {
+      const [g] = await host.document.elementGeometry([
+        { kind: "textFrame", id: frame },
+      ]);
+      const [top, left, bottom, right] = g!.bounds;
+      const r = await host.document.mutate({
+        op: "resizeFrame",
+        args: { frameId: frame, bounds: [top, left, bottom + h0, right] },
+      });
+      expect(r.applied).toBe(true);
+    };
 
     for (const how of ["handle", "resizeFrame"] as const) {
       it(`a window frame resized (${how}) re-fits in the resize's step: one undo takes back both, redo replays both`, async () => {
@@ -139,27 +155,19 @@ describe.skipIf(!ENGINE_BUILT)(
         const h0 = await heightOf(frame);
         expect(await boundRange(frame)).toBe("A1:C5");
         expect(await row8()).toBeUndefined();
+        const steps = await undoDepth();
 
         // Twice as tall: about twice the rows fit.
-        if (how === "handle") {
-          await resizeByHandle(h, frame, "south", [0, h0]);
-        } else {
-          const [g] = await host.document.elementGeometry([
-            { kind: "textFrame", id: frame },
-          ]);
-          const [top, left, bottom, right] = g!.bounds;
-          const r = await host.document.mutate({
-            op: "resizeFrame",
-            args: { frameId: frame, bounds: [top, left, bottom + h0, right] },
-          });
-          expect(r.applied).toBe(true);
-        }
+        if (how === "handle") await resizeByHandle(h, frame, "south", [0, h0]);
+        else await doubleHeight(frame, h0);
         expect(await heightOf(frame)).toBe(2 * h0);
         // The re-fit has run, whenever: the window shows more rows.
         expect(await until(row8, "r8c0")).toBe("r8c0");
         await quiet();
         const fitted = await boundRange(frame);
         expect(fitted).not.toBe("A1:C5");
+        // ONE step: the resize, the re-fit inside it.
+        expect(await undoDepth()).toBe(steps + 1);
 
         await host.document.undo();
         expect(await until(() => heightOf(frame), h0)).toBe(h0);
@@ -205,15 +213,7 @@ describe.skipIf(!ENGINE_BUILT)(
     it("an undo before the re-fit ran writes nothing after it: the redo replays the resize", async () => {
       const { frame } = await placed();
       const h0 = await heightOf(frame);
-      const [g] = await host.document.elementGeometry([
-        { kind: "textFrame", id: frame },
-      ]);
-      const [top, left, bottom, right] = g!.bounds;
-      const r = await host.document.mutate({
-        op: "resizeFrame",
-        args: { frameId: frame, bounds: [top, left, bottom + h0, right] },
-      });
-      expect(r.applied).toBe(true);
+      await doubleHeight(frame, h0);
       // At once, inside the refresh's debounce.
       await host.document.undo();
       await quiet();
@@ -227,6 +227,28 @@ describe.skipIf(!ENGINE_BUILT)(
       // The redo is the history's too: nothing was written after it.
       expect(await redoDepth()).toBe(0);
       expect(await boundRange(frame)).toBe("A1:C5");
+    });
+
+    it("on a host that cannot join a step, the re-fit is a step of its own, as before", async () => {
+      const unjoined = new Proxy(host, {
+        get(o, p, r) {
+          if (p === "supports")
+            return (f: string) =>
+              f !== "document.mutate.amend@1" && o.supports(f);
+          return Reflect.get(o, p, r) as unknown;
+        },
+      });
+      const { frame } = await placed(unjoined);
+      const h0 = await heightOf(frame);
+      const steps = await undoDepth();
+      await doubleHeight(frame, h0);
+      expect(await until(row8, "r8c0")).toBe("r8c0");
+      await quiet();
+      expect(await undoDepth()).toBeGreaterThan(steps + 1);
+      // One undo takes back the page's re-fit alone.
+      await host.document.undo();
+      expect(await until(() => boundRange(frame), "A1:C5")).toBe("A1:C5");
+      expect(await heightOf(frame)).toBe(2 * h0);
     });
 
     it("a frame linked after a window frame: the window over both joins the link's step", async () => {

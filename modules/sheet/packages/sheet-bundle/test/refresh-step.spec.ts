@@ -193,6 +193,44 @@ describe("a refresh writes into ONE undo step [sheet.edit.undo]", () => {
     expect(h.listeners.size).toBe(0);
   });
 
+  it("a step a change named joins like a number, until the history moves", async () => {
+    const h = history();
+    const steps = createRefreshSteps(h.host);
+    const resize = await h.edit(); // the change a refresh follows
+    const named = steps.name(resize.applied ? resize.appliedSeq! : -1);
+    expect(steps.moved(named)).toBe(false);
+    const into = steps.begin(named);
+    await into.host.document.mutate(op("batch"));
+    expect(h.sent.at(-1)).toEqual({ op: "batch", amend: 1, applied: true });
+    expect(into.step()).toBe(2);
+  });
+
+  it("an undo between the naming and the refresh: the refresh writes nothing", async () => {
+    const h = history();
+    const steps = createRefreshSteps(h.host);
+    await h.edit();
+    const named = steps.name(1);
+    h.undo(); // before the refresh begins
+    expect(steps.moved(named)).toBe(true);
+    const into = steps.begin(named);
+    const r = await into.host.document.mutate(op("batch"));
+    expect(r.applied).toBe(false);
+    // Refused once, never written as a step of its own.
+    expect(h.sent.slice(1)).toEqual([
+      { op: "batch", amend: 1, applied: false },
+    ]);
+  });
+
+  it("a host that cannot join still names its steps, and never moves", () => {
+    const h = history({ joins: false });
+    const steps = createRefreshSteps(h.host);
+    const named = steps.name(4);
+    h.undo();
+    expect(steps.moved(named)).toBe(false);
+    expect(steps.begin(named).host).toBe(h.host);
+    expect(steps.begin(named).step()).toBe(4);
+  });
+
   it("seqTracking remembers the step of the last write it applied", async () => {
     const h = history();
     const t = seqTracking(h.host);

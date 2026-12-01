@@ -55,7 +55,6 @@
 
 import type {
   BundleHost,
-  Disposable,
   ElementId,
   Mutation,
   MutationOutcome,
@@ -3209,7 +3208,7 @@ async function stampChainRecord(
   return stamp.key;
 }
 
-async function paginatePass(
+export async function paginatePass(
   host: BundleHost,
   engine: SheetEngine,
   sheet: number,
@@ -3488,120 +3487,5 @@ export async function adoptChain(
       repeatHeaderRows: record.repeatHeaderRows,
       tables: record.tables,
     })}`,
-  };
-}
-
-/** How long a burst of reflow events settles before ONE re-pagination. */
-export const CHAIN_REFLOW_DEBOUNCE_MS = 150;
-
-/** A live chain placement (Wave 4): re-paginates on reflow (debounced) and
- *  on demand (`refresh()`, after workbook edits), always REPLACING the
- *  placement's own tables rather than adding new ones. */
-export interface ChainSubscription extends Disposable {
-  /** Re-paginate now (serialised behind any pass in flight), writing through
-   *  `via` (a refresh's step, sheet ADR 534). With the sheet's name, when it
-   *  was renamed: the record is re-stamped with it. */
-  refresh(
-    sheetName?: string,
-    via?: BundleHost,
-  ): Promise<ChainLowerResult | null>;
-  /** The latest pass (null before the first). */
-  current(): ChainLowerResult | null;
-  /** Resolves when the pass in flight (if any) has finished. */
-  idle(): Promise<ChainLowerResult | null>;
-}
-
-/**
- * Subscribe to live re-pagination for a chain (Wave 2D, S-05; §8.5). Every
- * `host.document.onDidChange` event that carries `reflow` for a frame IN the
- * chain schedules a re-pagination, DEBOUNCED (`debounceMs`) so a resize drag
- * paginates once at its end, whatever committed the change: a `resizeFrame`
- * (`mutationApplied`) or a frame resized by its handles (`gestureCommitted`,
- * which carries the reflow from core v0.71.13 through plugin-sdk 0.2.58).
- * The event is keyed off the field's presence: an older host reports a
- * handle resize without it, and the split stays where it was, as before.
- * Events with NO `reflow` are the §8.5 transform case (move/scale/rotate is
- * display-only) and are IGNORED. Each pass refreshes the tables of the
- * previous one in place (pass `from` — the `lowerPaginatedToChain` result —
- * so the first reflow replaces what that placed instead of adding to it).
- */
-export function subscribeChainReflow(
-  host: BundleHost,
-  engine: SheetEngine,
-  sheet: number,
-  range: string | readonly string[],
-  chainStoryId: string,
-  opts?: ChainOptions & { from?: ChainLowerResult | null; debounceMs?: number },
-): ChainSubscription {
-  let last: ChainLowerResult | null = opts?.from ?? null;
-  // The chain's record names the sheet: read once, and again by a refresh
-  // that is handed the name (a renamed sheet re-stamps the record, so the
-  // chain is still found on reopen).
-  let sheetName = opts?.sheetName;
-  try {
-    sheetName ??= engine.listSheets().find((x) => x.id === sheet)?.name;
-  } catch {
-    // Read again by the pass that needs it.
-  }
-  const passOpts = () => (sheetName ? { ...opts, sheetName } : opts);
-  let chainFrameIds = new Set<string>(last?.chain.map((c) => c.frameId) ?? []);
-  if (chainFrameIds.size === 0) {
-    void resolveChain(host, chainStoryId).then((chain) => {
-      if (chainFrameIds.size === 0)
-        chainFrameIds = new Set(chain.map((c) => c.frameId));
-    });
-  }
-  let timer: ReturnType<typeof setTimeout> | null = null;
-  let inflight: Promise<ChainLowerResult | null> = Promise.resolve(last);
-  let disposed = false;
-
-  const run = (
-    renamed?: string,
-    via = host,
-  ): Promise<ChainLowerResult | null> => {
-    if (renamed) sheetName = renamed;
-    inflight = inflight.then(async () => {
-      if (disposed) return last;
-      const chain = await resolveChain(host, chainStoryId);
-      if (chain.length === 0) return last;
-      last = await paginatePass(
-        via,
-        engine,
-        sheet,
-        range,
-        chainStoryId,
-        chain,
-        last?.tables ?? [],
-        passOpts(),
-        last?.recordKey,
-      );
-      chainFrameIds = new Set(last.chain.map((c) => c.frameId));
-      return last;
-    });
-    return inflight;
-  };
-
-  const sub = host.document.onDidChange((e) => {
-    // §8.5: no reflow → a pure transform → DO NOT re-paginate. A resize
-    // reports one on a mutation and, from core v0.71.13, on a gesture.
-    if (!e.reflow) return;
-    if (chainFrameIds.size > 0 && !chainFrameIds.has(e.reflow.frameId)) return;
-    if (timer !== null) clearTimeout(timer);
-    timer = setTimeout(() => {
-      timer = null;
-      void run();
-    }, opts?.debounceMs ?? CHAIN_REFLOW_DEBOUNCE_MS);
-  });
-
-  return {
-    refresh: (name?: string, via?: BundleHost) => run(name, via),
-    current: () => last,
-    idle: () => inflight,
-    dispose() {
-      disposed = true;
-      if (timer !== null) clearTimeout(timer);
-      timer = null;
-      sub.dispose();
-    },
   };
 }

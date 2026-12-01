@@ -122,12 +122,14 @@ export {
   selectionAnchor,
   selectionBox,
   storyOfFrame,
-  subscribeChainReflow,
-  CHAIN_REFLOW_DEBOUNCE_MS,
   type ChainLowerResult,
-  type ChainSubscription,
   type ChainTable,
 } from "./lower";
+export {
+  subscribeChainReflow,
+  CHAIN_REFLOW_DEBOUNCE_MS,
+  type ChainSubscription,
+} from "./chain-reflow";
 // The chart → paged.draw vector lower (M2 charts track, spec §8.4).
 export {
   chartBoxOnPage,

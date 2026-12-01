@@ -27,6 +27,13 @@
 //     of its own, as every refresh did before, and the rest of the refresh
 //     joins that one.
 //
+// A refresh another document change provokes (a window frame resized, a
+// frame linked after it, a document style the mapping names appearing;
+// `document-changes.ts`) joins the step that change committed the same way.
+// The change NAMES its step when it is seen (`name`) and the refresh begins
+// from that name a debounce later: an undo or a redo in between counts from
+// the naming, not from the refresh's begin.
+//
 // On a host without `document.mutate.amend@1` the view is the host itself.
 
 import { isNotAmendable } from "@paged-media/helpers";
@@ -46,6 +53,14 @@ export const JOIN_STEP_FEATURE = "document.mutate.amend@1";
  *  the page. */
 export const STEP_WAIT_MS = 5_000;
 
+/** A step a document change committed, named when the change was seen. */
+export interface NamedStep {
+  /** The change's `appliedSeq`. */
+  readonly seq: number;
+  /** The undos and redos seen when it was named. */
+  readonly moves: number;
+}
+
 /** The writes of one refresh. */
 export interface StepWrites {
   /** The host the refresh writes through. */
@@ -58,9 +73,16 @@ export interface StepWrites {
 export interface RefreshSteps {
   /** Whether the host can join a write to a step. */
   readonly joins: boolean;
-  /** The writes of one refresh: into the step `appliedSeq` names, or, with
-   *  none, into the step the refresh's first write makes. */
-  begin(appliedSeq?: number): StepWrites;
+  /** The step a change committed (its `appliedSeq`), named now: a refresh
+   *  that joins it later knows whether the history moved in between. */
+  name(appliedSeq: number): NamedStep;
+  /** Whether an undo or a redo ran since `step` was named: the step can no
+   *  longer be joined, and the history already put the page where the step
+   *  left it. */
+  moved(step: NamedStep): boolean;
+  /** The writes of one refresh: into the step `step` names, or, with none,
+   *  into the step the refresh's first write makes. */
+  begin(step?: number | NamedStep): StepWrites;
   dispose(): void;
 }
 
@@ -108,10 +130,11 @@ export function createRefreshSteps(host: BundleHost): RefreshSteps {
       })
     : null;
 
-  function begin(appliedSeq?: number): StepWrites {
+  function begin(step?: number | NamedStep): StepWrites {
+    const appliedSeq = typeof step === "object" ? step.seq : step;
     if (!joins) return { host, step: () => appliedSeq };
     let seq = appliedSeq;
-    const since = moves;
+    const since = typeof step === "object" ? step.moves : moves;
     let dropped: MutationOutcome | null = null;
     const landed = (out: MutationOutcome): MutationOutcome => {
       if (out.applied && typeof out.appliedSeq === "number")
@@ -150,6 +173,8 @@ export function createRefreshSteps(host: BundleHost): RefreshSteps {
 
   return {
     joins,
+    name: (seq) => ({ seq, moves }),
+    moved: (step) => moves !== step.moves,
     begin,
     dispose() {
       sub?.dispose();

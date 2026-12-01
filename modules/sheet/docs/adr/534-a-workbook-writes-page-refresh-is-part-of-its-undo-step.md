@@ -3,6 +3,7 @@
 - **Status:** Accepted 2026-12-01. Builds on engine ADR 1004 (a follow-up write joins the step
   that provoked it) and extensions ADR 337 with its amendment (`ObjectWrite.followUp`); amends the
   Wave 4 refresh (debounced after every edit) for the writes that commit an undo step of their own.
+  Amended 2026-12-01: the refreshes other document changes provoke join those changes' steps.
 - **Scope:** `sheet-bundle/src/refresh-step.ts` (new: the step a refresh writes into),
   `src/version-commit.ts` (new: a typed command's commit), `src/object-bridge.ts` (the object
   model's door, moved out of `session.ts`, with `refreshJoins` and `refreshInStep`), `session.ts`
@@ -68,4 +69,52 @@ The editor test PP-SHEET-1 (rename, then one undo) failed whenever the runner wa
   page shows it.
 - `seqTracking` (a chain record's step) moved into `refresh-step.ts` beside the view it shares.
 - The draw bundle reads the engine's `notAmendable` the same way (its recipe update); the two
-  readers could move to `platform/shared/helpers` together.
+  readers could move to `platform/shared/helpers` together (done, see the amendment).
+
+## Amendment 2026-12-01 — the refreshes other document changes provoke
+
+A workbook write was not the only change the page follows. A change to the document the
+session did not make starts checks a debounce later, and a check that finds the page behind
+refreshes it: those refreshes were still undo steps of their own after the change's, so one
+undo after a resize took back the re-fitted window and left the frame resized. They now join
+the step of the change that provoked them, the way decision 1 joins a write's:
+
+| The change (its `appliedSeq`)                                                                                       | The refresh that joins its step                                                                    |
+| ------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| A window frame resized: a `resizeFrame`, a handle gesture (the change's `reflow`), a gesture whose boxes are re-read | The window re-fitted to the new box (`rewindow`)                                                   |
+| A frame threaded after a window frame, or unthreaded                                                                | The window over the chain, or back over the one frame (`rereadChains`)                             |
+| A document style the mapping names made or deleted (ADR 524)                                                        | The table restyled, the workbook's look standing in for a lost style (`syncDocStyleAvailability`) |
+| Any change after which a window frame's table oversets its box (a band, a style, a reflow)                          | The window giving up a row (`fitWindow`)                                                           |
+| A chain frame of a paginated range resized (`reflow`)                                                               | The range paginated again over the chain (`subscribeChainReflow`)                                  |
+
+1. **Named when seen.** The change names its step when its event arrives
+   (`RefreshSteps.name`: the number and the undos and redos seen so far), and the refresh
+   begins from that name when its debounce runs out. A check joins the last change seen; a
+   refresh that already amended that step (an object-model write's, decision 1) has renamed it,
+   and its own writes' events carry the new number, so the check joins the same step.
+2. **Refused joins** are decision 4's: another step came first, the write lands as a step of its
+   own; an undo or a redo since the naming, the refresh is not run at all (`moved`).
+3. **An undo or a redo is the history's.** It put the page where the step left it, refreshes
+   and all, so nothing is refreshed after one: no check refreshes until the next change, and a
+   refresh still waiting on a change before it is dropped. A write then would be a step of its
+   own and clear the redo stack. The session's records follow the page instead, without a write
+   (`document-changes.ts` `resync`, after the workbook's own follower): the engine's document
+   styles, each window frame's chain and box, and the window and content its binding names (the
+   placements keep the last contents they were given by hash, so the next refresh diffs in place
+   against what the page shows). A refresh that never ran before an undo is not written after
+   the redo either: the window of a resize redone that way catches up with the next edit's
+   refresh.
+4. **No step to join.** A host without `document.mutate.amend@1`, and a change that names no
+   step (a script run that moved the history or was split, `scriptResult` without
+   `appliedSeq`), refresh as a step of their own, as before. A refresh with nothing to write
+   writes nothing (decision 5).
+
+The change-event handling moved out of `session.ts` into `document-changes.ts` (the
+subscription, own-write attribution, the checks, the history's resync) and the chain
+subscription out of `lower.ts` into `chain-reflow.ts`; both files shrank. The engine's
+`notAmendable` has one reader now, `@paged-media/helpers`' `isNotAmendable` (sheet, draw and the
+editor client's undo group use it; the single-owner rule `not-amendable-reader` fails a copy).
+`test/document-change-step.spec.ts` (resize by handle and by `resizeFrame`, a link, a document
+style made; an undo inside the debounce; the next edit after an undo; a host without the
+feature) and `test/chain-gesture-reflow.spec.ts` wait for each refresh, undo once, expect the
+change and the page back with the redo kept, and redo both.

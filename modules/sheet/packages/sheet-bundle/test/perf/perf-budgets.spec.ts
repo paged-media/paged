@@ -640,7 +640,7 @@ describe.skipIf(!ENGINE_BUILT)(
       });
     });
 
-    // COVERS: live re-pagination (lower.ts subscribeChainReflow →
+    // COVERS: live re-pagination (chain-reflow.ts subscribeChainReflow →
     // paginatePass). Wave 4: a burst of content-box reflows (a resize drag)
     // settles into ONE re-pagination, and that pass REFRESHES the chain's own
     // tables in place (rows realigned, only moved rows re-poured) — it used to

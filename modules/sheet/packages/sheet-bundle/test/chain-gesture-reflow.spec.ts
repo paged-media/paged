@@ -46,7 +46,7 @@ import {
   storyOfFrame,
   type WorkbookSession,
 } from "../src";
-import { CHAIN_REFLOW_DEBOUNCE_MS } from "../src/lower";
+import { CHAIN_REFLOW_DEBOUNCE_MS } from "../src/chain-reflow";
 import {
   ENGINE_BUILT,
   WASM,
