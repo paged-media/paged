@@ -396,6 +396,10 @@ export function followDocumentChanges(
       ...(moved ? { windowTrimPt: undefined } : {}),
       range: data.range,
       view: data.view,
+      // A table the history brought back (a replaced one) has its own ids.
+      ...(rec.storyId && rec.tableId
+        ? { storyId: rec.storyId, tableId: rec.tableId }
+        : {}),
       ...(shown ? { content: shown, columnWidths: [...rec.widths] } : {}),
     };
     tables.set(frameId, next);
