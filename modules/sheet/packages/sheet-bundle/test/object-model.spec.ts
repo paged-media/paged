@@ -23,6 +23,8 @@ import type {
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
 
+import { parseBinding } from "@paged-media/sheet-host-model";
+
 import { sheetBundle } from "../src";
 import { contributeObjectModel, SHEET_KINDS } from "../src/object-model";
 import { createWorkbookSession, type WorkbookSession } from "../src/session";
@@ -34,6 +36,7 @@ import {
   authorWorkbook,
   blankPageIdml,
   ENGINE_BUILT,
+  exportedTableCells,
   openHost,
   settle,
   sheetHost,
@@ -200,6 +203,70 @@ describe.skipIf(!ENGINE_BUILT)(
       expect(val(await h.objects.get(`${P}/cell/Sheet1!B2`, "value"))).toBe(
         "42",
       );
+    });
+
+    // The page refresh a write provokes (the placed table re-poured, its
+    // binding re-stamped) belongs to the write's undo step (sheet ADR 534).
+    // Each case waits until the refresh has written the page — whenever it
+    // runs — and only then undoes ONCE: the workbook and the page both go
+    // back, and redo brings both forward.
+    const frameId = (frame: string) =>
+      ({ kind: "textFrame", id: frame.replace(/^textFrame:/, "") }) as never;
+    const boundSheet = async (frame: string) =>
+      parseBinding(await host.document.getMetadata(frameId(frame)))?.data
+        .sheet ?? null;
+    const sheetNames = async () =>
+      Promise.all(
+        (await h.objects.query(`${P}/sheet`)).map(async (a) =>
+          val(await h.objects.get(a, "name")),
+        ),
+      );
+    const pageB2 = async () =>
+      (await exportedTableCells(h))[0]?.get("1:1") ?? null;
+    /** Poll `read` until it answers `want` (3 s at most); its last answer. */
+    async function until<T>(read: () => Promise<T>, want: T): Promise<T> {
+      let last = await read();
+      for (let i = 0; i < 150 && !Bun.deepEquals(last, want); i++) {
+        await new Promise((r) => setTimeout(r, 20));
+        last = await read();
+      }
+      return last;
+    }
+
+    it("a rename's binding re-stamp is part of its undo step: one undo after the refresh takes both back, redo both forward [sheet.objects]", async () => {
+      const frame = await place();
+      expect(await boundSheet(frame)).toBe("Sheet1");
+      const r = await h.objects.set(`${P}/sheet/Sheet1`, "name", "Renamed");
+      expect(r).toMatchObject({ applied: true, undoSteps: 1 });
+      // The refresh has run: the placed table's binding names the new name.
+      expect(await until(() => boundSheet(frame), "Renamed")).toBe("Renamed");
+
+      await host.document.undo();
+      expect(await until(sheetNames, ["Sheet1"])).toEqual(["Sheet1"]);
+      expect(await until(() => boundSheet(frame), "Sheet1")).toBe("Sheet1");
+
+      await host.document.redo();
+      expect(await until(sheetNames, ["Renamed"])).toEqual(["Renamed"]);
+      expect(await until(() => boundSheet(frame), "Renamed")).toBe("Renamed");
+    });
+
+    it("a cell write's re-poured table is part of its undo step: one undo after the refresh takes the workbook and the page back [sheet.objects]", async () => {
+      await place();
+      expect(await pageB2()).toBe("5");
+      const r = await h.objects.set(`${P}/cell/Sheet1!B2`, "value", "42");
+      expect(r).toMatchObject({ applied: true, undoSteps: 1 });
+      // The refresh has run: the page shows the new value.
+      expect(await until(pageB2, "42")).toBe("42");
+      const b2 = async () =>
+        val(await h.objects.get(`${P}/cell/Sheet1!B2`, "value"));
+
+      await host.document.undo();
+      expect(await until(b2, "5")).toBe("5");
+      expect(await until(pageB2, "5")).toBe("5");
+
+      await host.document.redo();
+      expect(await until(b2, "42")).toBe("42");
+      expect(await until(pageB2, "42")).toBe("42");
     });
 
     it("formulas, number formats and styles", async () => {

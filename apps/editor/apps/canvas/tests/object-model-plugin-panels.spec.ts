@@ -456,6 +456,36 @@ test.describe("ADR 323 — plugin object properties through PropertyField", () =
     const PANEL = "media.paged.sheet.panel.properties";
     const SHEET_KIND = "plugin:media.paged.sheet/sheet";
     let sheetAddress = "";
+    let frame: { kind: string; id: string } = { kind: "", id: "" };
+
+    /** The sheet the placed frame's binding names (the sheet plugin's label
+     *  on the frame, re-stamped by the page refresh after a rename). */
+    const boundSheet = (page: Page) =>
+      page.evaluate(async (target) => {
+        const c = (
+          globalThis as unknown as {
+            __canvas: {
+              client: {
+                elementProperties(id: unknown): Promise<{
+                  entries: { value?: { type: string; value?: unknown } }[];
+                } | null>;
+              };
+            };
+          }
+        ).__canvas;
+        const props = await c.client.elementProperties(target);
+        const label = props?.entries.find(
+          (x) =>
+            x.value?.type === "pluginMetadata" &&
+            (x.value.value as { key?: string }).key ===
+              "x-paged:media.paged.sheet",
+        )?.value?.value as { value?: string } | undefined;
+        if (!label?.value) return null;
+        return (
+          (JSON.parse(label.value) as { data?: { sheet?: string } }).data
+            ?.sheet ?? null
+        );
+      }, frame);
 
     // The Sheet section's `name` row (the Workbook and Named range sections
     // carry a `name` row too).
@@ -471,7 +501,7 @@ test.describe("ADR 323 — plugin object properties through PropertyField", () =
       await designer.open();
       await designer.newDocument();
       // A real workbook (sheet-02-formulas.xlsx) imported and placed.
-      await importAndLower(page, "A1:B3");
+      frame = await importAndLower(page, "A1:B3");
       await expect
         .poll(async () => (await objQuery(page, SHEET_KIND)).length, {
           timeout: 15_000,
@@ -500,6 +530,36 @@ test.describe("ADR 323 — plugin object properties through PropertyField", () =
       await expect.poll(() => objGet(page, renamed, "name")).toBe("Renamed");
       await undoOnce(page);
       await expect.poll(() => objGet(page, sheetAddress, "name")).toBe(before);
+    });
+
+    test("PP-SHEET-3 — the page refresh a rename provokes is part of its undo step: one undo AFTER the refresh restores the name and the placed frame's binding; redo brings both back @feat:sheet.edit.ops @feat:sheet.edit.undo @feat:round-tripping.undo-redo @level:happy", async ({
+      page,
+    }) => {
+      const before = await objGet(page, sheetAddress, "name");
+      expect(typeof before).toBe("string");
+      await expect.poll(() => boundSheet(page)).toBe(before);
+      const input = sheetName(page).locator("input").first();
+      await input.fill("Renamed");
+      await input.press("Enter");
+      const renamed = `${SHEET_KIND}/Renamed`;
+      await expect.poll(() => objGet(page, renamed, "name")).toBe("Renamed");
+      // Wait for the refresh itself, whenever it runs: the placed frame's
+      // binding names the new sheet name once the page followed the rename.
+      await expect.poll(() => boundSheet(page)).toBe("Renamed");
+
+      await undoOnce(page);
+      await expect.poll(() => objGet(page, sheetAddress, "name")).toBe(before);
+      await expect.poll(() => boundSheet(page)).toBe(before);
+
+      await page.evaluate(() =>
+        (
+          globalThis as unknown as {
+            __canvas: { client: { redo(): Promise<unknown> } };
+          }
+        ).__canvas.client.redo(),
+      );
+      await expect.poll(() => objGet(page, renamed, "name")).toBe("Renamed");
+      await expect.poll(() => boundSheet(page)).toBe("Renamed");
     });
 
     test("PP-SHEET-2 — Bind to data… on a sheet field opens with a selector that selects that sheet @feat:sheet.edit.ops @feat:data.bind.authoring @level:happy", async ({
