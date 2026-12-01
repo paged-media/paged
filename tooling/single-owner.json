@@ -604,6 +604,19 @@
       "baseline": []
     },
     {
+      "name": "not-amendable-reader",
+      "description": "tell the engine's refusal of a join (engine ADR 1004: a write with `amend` whose step is no longer the last one, or an undo or a redo ran since) from any other refusal with @paged-media/helpers' isNotAmendable, which reads the contract's WorkerError { kind: \"notAmendable\" } from a mutate outcome's error or a mutationFailed payload; the patterns are a comparison of an error's kind with the literal and a constant holding it",
+      "owner": ["platform/shared/helpers/src/amend.ts"],
+      "patterns": [
+        "\\.kind\\s*[!=]==?\\s*[\"']notAmendable[\"']",
+        "[\"']notAmendable[\"']\\s*[!=]==?\\s*[\\w.?]*\\.kind\\b",
+        "=\\s*[\"']notAmendable[\"']\\s*;",
+        "case\\s+[\"']notAmendable[\"']"
+      ],
+      "extensions": [".ts", ".tsx", ".mjs"],
+      "baseline": []
+    },
+    {
       "name": "layer-manifest-codec",
       "description": "read and write paged.image's layer manifest (PGIL) with image-js layers_persist.rs (LayerStack::export / import); the object model's field-level mirror pgil.ts is held to it by the fixtures the owner writes (image-js src/layers/pgil_parity.rs -> glue/test/fixtures/pgil-parity.json, glue/test/pgil-parity.spec.ts); the patterns are the format's magic",
       "owner": ["modules/image/image-js/src/layers_persist.rs"],

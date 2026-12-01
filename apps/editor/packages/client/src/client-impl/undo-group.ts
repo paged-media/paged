@@ -20,6 +20,8 @@
 // The bookkeeping of an open undo group (`CanvasClient.beginUndoGroup`).
 // Internal to `@paged-media/client`: not exported from the package index.
 
+import { isNotAmendable } from "@paged-media/helpers";
+
 import type { WorkerToMain } from "../protocol";
 
 /** The bookkeeping of one open undo group. */
@@ -43,7 +45,7 @@ export class UndoGroupState {
       if (
         joining !== null &&
         reply.kind === "mutationFailed" &&
-        reply.payload.error.kind === "notAmendable"
+        isNotAmendable(reply.payload)
       ) {
         this.seq = null;
         reply = await send(null);

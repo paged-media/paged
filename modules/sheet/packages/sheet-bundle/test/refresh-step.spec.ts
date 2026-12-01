@@ -5,6 +5,7 @@
 
 import { describe, expect, it } from "bun:test";
 
+import { isNotAmendable } from "@paged-media/helpers";
 import type {
   DocumentChangeEvent,
   MutateOptions,
@@ -12,11 +13,7 @@ import type {
   MutationOutcome,
 } from "@paged-media/plugin-api";
 
-import {
-  createRefreshSteps,
-  isNotAmendable,
-  seqTracking,
-} from "../src/refresh-step";
+import { createRefreshSteps, seqTracking } from "../src/refresh-step";
 import { commitVersion } from "../src/version-commit";
 
 import { fakeBundleHost } from "./fake-host";

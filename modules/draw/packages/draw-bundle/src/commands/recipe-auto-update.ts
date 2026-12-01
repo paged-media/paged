@@ -62,6 +62,7 @@
 // It is on by default; the bundle's storage key `recipes.autoUpdate` set
 // to `false` turns it off (`setRecipeAutoUpdate`).
 
+import { isNotAmendable } from "@paged-media/helpers";
 import type {
   BundleHost,
   DocumentChangeEvent,
@@ -167,22 +168,6 @@ export function recipeAutoUpdateOf(
 type Pending = DocumentChangeEvent | "baseline" | "open" | "setting";
 
 const keyOf = (r: RecipeRef): string => `${r.kind}/${r.id}`;
-
-const NOT_AMENDABLE = "notAmendable";
-
-/** Is a refused outcome's error the engine's `notAmendable`? (It is the
- *  `mutationFailed` payload, `{ error: { kind, details } }`.) */
-const isNotAmendable = (error: unknown): boolean => {
-  const inner =
-    error && typeof error === "object"
-      ? ((error as { error?: unknown }).error ?? error)
-      : null;
-  return (
-    !!inner &&
-    typeof inner === "object" &&
-    (inner as { kind?: unknown }).kind === NOT_AMENDABLE
-  );
-};
 
 /** Every recipe's source ids, read off the links (one walk per revision). */
 async function sourcesByRecipe(

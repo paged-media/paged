@@ -29,6 +29,7 @@
 //
 // On a host without `document.mutate.amend@1` the view is the host itself.
 
+import { isNotAmendable } from "@paged-media/helpers";
 import type {
   BundleHost,
   MutateOptions,
@@ -61,20 +62,6 @@ export interface RefreshSteps {
    *  none, into the step the refresh's first write makes. */
   begin(appliedSeq?: number): StepWrites;
   dispose(): void;
-}
-
-/** Is a refused outcome's error the engine's `notAmendable`? (It is the
- *  `mutationFailed` payload, `{ error: { kind, details } }`.) */
-export function isNotAmendable(error: unknown): boolean {
-  const inner =
-    error && typeof error === "object"
-      ? ((error as { error?: unknown }).error ?? error)
-      : null;
-  return (
-    !!inner &&
-    typeof inner === "object" &&
-    (inner as { kind?: unknown }).kind === "notAmendable"
-  );
 }
 
 /** A view of `host` whose `document.mutate` is `mutate`; every other door
