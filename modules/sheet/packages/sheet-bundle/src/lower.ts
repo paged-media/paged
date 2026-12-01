@@ -119,6 +119,7 @@ import {
 } from "../../sheet-host-model/src";
 
 import type { FrameBox, SheetEngine } from "./engine";
+import { seqTracking } from "./refresh-step";
 import { readKnownSwatchIds } from "./swatch-mints";
 
 /**
@@ -3126,37 +3127,6 @@ function paginatePages(
   throw new Error("engine wasm predates paginate_areas");
 }
 
-/** A view of `host` whose `document.mutate` remembers the `appliedSeq` of
- *  the last write it applied (the step a chain record amends). */
-function seqTracking(host: BundleHost): {
-  host: BundleHost;
-  last(): number | undefined;
-} {
-  let last: number | undefined;
-  const doc = host.document;
-  const document = new Proxy(doc, {
-    get(target, key) {
-      if (key === "mutate")
-        return async (...args: Parameters<typeof doc.mutate>) => {
-          const out = await target.mutate(...args);
-          if (out.applied && out.appliedSeq !== undefined)
-            last = out.appliedSeq;
-          return out;
-        };
-      const v = Reflect.get(target, key, target) as unknown;
-      return typeof v === "function" ? v.bind(target) : v;
-    },
-  });
-  const view = new Proxy(host, {
-    get(target, key) {
-      if (key === "document") return document;
-      const v = Reflect.get(target, key, target) as unknown;
-      return typeof v === "function" ? v.bind(target) : v;
-    },
-  });
-  return { host: view, last: () => last };
-}
-
 /** The chain record a pass leaves (ADR 522 amendment): the key it is
  *  compared by (with the frame it rides) and the write that stamps it on
  *  the chain's first frame. Null when a table has no id. */
@@ -3217,7 +3187,7 @@ async function stampChainRecord(
   if (seq === undefined) {
     // The pass wrote nothing, yet the record changed: only the sheet's
     // name can (a rename). That write is the page's refresh of the rename,
-    // a step of its own as every page refresh after a workbook edit is.
+    // in the step its host writes into (the rename's, sheet ADR 534).
     if (prevKey === undefined) return prevKey;
     const r = await host.document.mutate(stamp.op());
     if (!r.applied) {
@@ -3528,9 +3498,13 @@ export const CHAIN_REFLOW_DEBOUNCE_MS = 150;
  *  on demand (`refresh()`, after workbook edits), always REPLACING the
  *  placement's own tables rather than adding new ones. */
 export interface ChainSubscription extends Disposable {
-  /** Re-paginate now (serialised behind any pass in flight). With the
-   *  sheet's name, when it was renamed: the record is re-stamped with it. */
-  refresh(sheetName?: string): Promise<ChainLowerResult | null>;
+  /** Re-paginate now (serialised behind any pass in flight), writing through
+   *  `via` (a refresh's step, sheet ADR 534). With the sheet's name, when it
+   *  was renamed: the record is re-stamped with it. */
+  refresh(
+    sheetName?: string,
+    via?: BundleHost,
+  ): Promise<ChainLowerResult | null>;
   /** The latest pass (null before the first). */
   current(): ChainLowerResult | null;
   /** Resolves when the pass in flight (if any) has finished. */
@@ -3581,14 +3555,17 @@ export function subscribeChainReflow(
   let inflight: Promise<ChainLowerResult | null> = Promise.resolve(last);
   let disposed = false;
 
-  const run = (renamed?: string): Promise<ChainLowerResult | null> => {
+  const run = (
+    renamed?: string,
+    via = host,
+  ): Promise<ChainLowerResult | null> => {
     if (renamed) sheetName = renamed;
     inflight = inflight.then(async () => {
       if (disposed) return last;
       const chain = await resolveChain(host, chainStoryId);
       if (chain.length === 0) return last;
       last = await paginatePass(
-        host,
+        via,
         engine,
         sheet,
         range,
@@ -3617,7 +3594,7 @@ export function subscribeChainReflow(
   });
 
   return {
-    refresh: (name?: string) => run(name),
+    refresh: (name?: string, via?: BundleHost) => run(name, via),
     current: () => last,
     idle: () => inflight,
     dispose() {

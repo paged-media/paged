@@ -56,7 +56,9 @@
 // `setDocumentMetadata` wrote, so labels from before read unchanged.
 // Every op of a batch, across all seven kinds, reaches ONE plugin-level
 // planner (`batch`): one engine pass, one saved version, one label.
-// Document undo reverts the label; the follower here reloads the version
+// The page refresh the write provokes (placed tables, their bindings,
+// charts, chains) joins the label's undo step (its `followUp`, sheet ADR
+// 534). Document undo reverts both; the follower here reloads the version
 // the label now names (the baseline version stands for "no label"). The
 // `workbook.xlsx` part stays what it was: a cache, refreshed (debounced)
 // after every change. A document open prefers the version its label names.
@@ -73,6 +75,7 @@ import type {
   Address,
   BundleHost,
   DataProviderHandle,
+  ObjectFollowUp,
   ObjectKindContribution,
   ObjectModelHandle,
   ObjectOp,
@@ -107,6 +110,7 @@ import {
   type ChartElements,
 } from "./lower-chart";
 import type { CellRegion, ObjectBridge, WorkbookSession } from "./session";
+import { commitVersion } from "./version-commit";
 import {
   chartStyleFromIds,
   emptyStyleRefs,
@@ -1474,7 +1478,8 @@ export function contributeObjectModel(
     const next = await snapshot(engine);
     parts.push(...next.parts);
     loadedHash = next.hash;
-    bridge.afterWrite(pending.regions);
+    // Its commit hands the page refresh its undo step (sheet ADR 534).
+    bridge.afterWrite(pending.regions, bridge.refreshJoins());
     // The same content hash is the same workbook: the write changed nothing.
     return {
       ok: true,
@@ -1505,12 +1510,6 @@ export function contributeObjectModel(
         caller: PLUGIN_ID,
       },
     } as const;
-  }
-
-  async function writeParts(parts: readonly PartChange[]): Promise<void> {
-    for (const part of parts) {
-      if (part.bytes) await host.parts.write(part.path, part.bytes);
-    }
   }
 
   /** The kind an op targets: a `create` names it (qualified or bare),
@@ -1598,6 +1597,9 @@ export function contributeObjectModel(
     for (const index of deletedCharts)
       for (const c of await chartPageRemovals(index))
         mutations.push(...chartRemovalOps(c));
+    // The registry commits the label, then the page refresh joins its step.
+    const followUp: ObjectFollowUp = (step) =>
+      bridge.refreshInStep(step.appliedSeq);
     if (mutations.length > 0)
       return {
         kind: "both",
@@ -1606,6 +1608,7 @@ export function contributeObjectModel(
         host: "doc",
         labelKey: VERSION_SUB_KEY,
         labelValue: JSON.stringify(r.hash),
+        followUp,
       };
     return {
       kind: "state",
@@ -1615,6 +1618,7 @@ export function contributeObjectModel(
       // JSON text, so the registry stores data.wb as a string even for an
       // all-digit hash.
       labelValue: JSON.stringify(r.hash),
+      followUp,
     };
   }
 
@@ -1626,35 +1630,7 @@ export function contributeObjectModel(
   ): Promise<void> {
     const r = await write(() => [apply]);
     if (!r.ok) throw new Error(r.reason);
-    await writeParts(r.parts);
-    // A write that changed nothing (a replace with no match) is no undo
-    // step: an empty one would make the next undo take back nothing
-    // (finding SHT-2).
-    if (!r.changed) return;
-    const label = await labelMutation(r.hash);
-    // Page changes that belong to the write (a deleted chart's placed
-    // copies) ride the label's mutation: one document undo step.
-    const page = (await pageOps?.()) ?? [];
-    let outcome =
-      page.length > 0
-        ? await host.document.mutate({
-            op: "batch",
-            args: { ops: [...page, label] },
-          } as never)
-        : await host.document.mutate(label as never);
-    if (page.length > 0 && !(outcome as { applied?: boolean }).applied) {
-      host.log.warn(
-        "object model: the page part of the write was refused — the workbook changed, the page did not",
-        outcome,
-      );
-      outcome = await host.document.mutate(label as never);
-    }
-    if (!(outcome as { applied?: boolean }).applied) {
-      host.log.warn(
-        "object model: the version label was refused — the change is not an undo step",
-        outcome,
-      );
-    }
+    await commitVersion(host, bridge, r, () => labelMutation(r.hash), pageOps);
   }
 
   // ── versions: undo / redo / open ─────────────────────────────────────

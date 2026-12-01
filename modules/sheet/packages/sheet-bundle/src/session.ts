@@ -156,6 +156,12 @@ import type {
   NamedStyleUsage,
 } from "./engine-docstyles";
 import { readKnownSwatchIds } from "./swatch-mints";
+import type { ObjectBridge } from "./object-bridge";
+import {
+  createRefreshSteps,
+  STEP_WAIT_MS,
+  type StepWrites,
+} from "./refresh-step";
 import {
   anchorGeometry,
   cellAddress,
@@ -396,39 +402,7 @@ export interface PlaceOptions {
 /** The gap (pt) between a print area's placed areas. */
 const PLACE_GAP_PT = 12;
 
-export interface ObjectBridge {
-  engine(): SheetEngine | null;
-  /** Bumps whenever the workbook is REPLACED (import, blank, CSV, dataset,
-   *  document switch) — a version history belongs to one workbook. */
-  epoch(): number;
-  /** After an object-model write: caches dropped, the placements refreshed
-   *  and the cache part re-saved (debounced), listeners told. */
-  afterWrite(regions: readonly CellRegion[] | null): void;
-  /** Swap in a stored version's bytes (document undo/redo, or the version
-   *  the open document's label names). Placements are KEPT and NOT
-   *  refreshed: the document's own history already restored the page. */
-  loadVersion(bytes: Uint8Array, name: string): boolean;
-  /** Rename the workbook (its display / file name). */
-  setName(name: string): void;
-  /** The text frames the workbook is placed in (sync; most recent last). */
-  hostFrames(): string[];
-  /** Re-read the document's sheet-bound frames when none are known. */
-  discoverHostFrames(): Promise<string[]>;
-  /** Plan G4 — stop tracking this session's placements of chart `index`
-   *  (it is being deleted) and hand them over: the caller removes their
-   *  page elements in its own write. */
-  takeChartPlacements(index: number): PlacedChart[];
-  /** Plan G4 — re-open the chart slots a stored version's bytes no longer
-   *  carry (right after `loadVersion`, before its chart ops replay). */
-  restoreChartSlots(slots: readonly number[]): void;
-  /** Plan G4 — track again the placed charts the page carries (after a
-   *  document undo or redo, or an open): copies an undo restored refresh
-   *  with later edits. Returns how many were added. */
-  rediscoverCharts(): Promise<number>;
-  /** A sheet was renamed through the object model (`was` its old name):
-   *  the refresh re-stamps the bindings that still carry it. */
-  sheetRenamed(id: number, was: string): void;
-}
+export type { ObjectBridge } from "./object-bridge";
 
 /** The session's reactive state — a plain snapshot the panel renders. */
 export interface SessionState {
@@ -1478,6 +1452,8 @@ export function createWorkbookSession(
   let revision = 0;
   let refreshTimer: ReturnType<typeof setTimeout> | null = null;
   let refreshChain: Promise<void> = Promise.resolve();
+  // Sheet ADR 534 — the undo step each refresh writes into.
+  const refreshSteps = createRefreshSteps(host);
   // S-04 — a per-session counter so minted cell-style ids are unique within
   // one session (paired with a timestamp so they are unique across sessions).
   let nextCellStyleSeq = 1;
@@ -3363,11 +3339,13 @@ export function createWorkbookSession(
     persistDirty = false;
   }
 
-  function markEdited(): void {
+  /** `stepped`: the edit's commit hands its step to `refreshInStep`; the
+   *  refresh waits for it (`STEP_WAIT_MS` at most, sheet ADR 534). */
+  function markEdited(stepped = false): void {
     readCache.clear();
     if (!state.engine) return;
     revision += 1;
-    scheduleRefresh();
+    scheduleRefresh(stepped ? STEP_WAIT_MS : REFRESH_DEBOUNCE_MS);
     schedulePersist();
   }
 
@@ -3916,7 +3894,7 @@ export function createWorkbookSession(
   }
 
   /** Wave 4 — after a burst of edits, refresh what this session placed. */
-  function scheduleRefresh(): void {
+  function scheduleRefresh(delay = REFRESH_DEBOUNCE_MS): void {
     if (
       loweredTables.size === 0 &&
       placedCharts.length === 0 &&
@@ -3933,18 +3911,20 @@ export function createWorkbookSession(
     refreshTimer = setTimeout(() => {
       refreshTimer = null;
       void refreshPlacements();
-    }, REFRESH_DEBOUNCE_MS);
+    }, delay);
   }
 
   /** Refresh every placed table (in place), chart (replaced) and chain
-   *  (re-paginated over its own tables). Serialised: a refresh requested
+   *  (re-paginated over its own tables), as ONE undo step: `into`'s, else
+   *  its first write's (sheet ADR 534). Serialised: a refresh requested
    *  while one runs queues behind it. Never rejects. */
-  function refreshPlacements(): Promise<void> {
+  function refreshPlacements(into?: StepWrites): Promise<void> {
     refreshChain = refreshChain
       .then(async () => {
         const engine = state.engine;
         if (!engine) return;
         const version = revision;
+        const writer = (into ?? refreshSteps.begin()).host;
         // The sheets' names, read once for the whole refresh (the tables'
         // bindings and the chains' records carry them).
         let names: Map<number, string> | null = null;
@@ -3993,7 +3973,7 @@ export function createWorkbookSession(
               // Same cells, new view (a lock): the binding alone records it.
               if (moved) {
                 const placedInfo = info;
-                await ownWrite(() => stampPlacedView(host, placedInfo, name));
+                await ownWrite(() => stampPlacedView(writer, placedInfo, name));
               }
               continue;
             }
@@ -4011,7 +3991,7 @@ export function createWorkbookSession(
             if (bands) {
               const banded = { ...info, headerRows: bands.header || undefined };
               const updated = await ownWrite(() =>
-                refreshLoweredTable(host, banded, next, version, name),
+                refreshLoweredTable(writer, banded, next, version, name),
               );
               loweredTables.set(frameId, updated);
               unverified.delete(frameId);
@@ -4026,7 +4006,7 @@ export function createWorkbookSession(
           // container parts), or the host reshaped the table
           // (`refreshBands`).
           const replaced = await ownWrite(() =>
-            replaceLoweredTable(host, engine, info, next, version, name),
+            replaceLoweredTable(writer, engine, info, next, version, name),
           );
           loweredTables.delete(frameId);
           unverified.delete(frameId);
@@ -4069,7 +4049,7 @@ export function createWorkbookSession(
             continue;
           }
           let replaced: PlacedChart | null = null;
-          await lowerChartToFrame(host, engine, placed.chartIndex, {
+          await lowerChartToFrame(writer, engine, placed.chartIndex, {
             placement: { pageId: placed.pageId, bounds: placed.bounds },
             contentVersion: version,
             replaces: placed,
@@ -4083,7 +4063,7 @@ export function createWorkbookSession(
         for (const chain of chains.values()) {
           // The sheet's name now: a renamed sheet's chain re-stamps its
           // record with it.
-          await chain.sub.refresh(nameOf(chain.sheet) ?? undefined);
+          await chain.sub.refresh(nameOf(chain.sheet) ?? undefined, writer);
         }
       })
       .catch((err) => {
@@ -4887,8 +4867,21 @@ export function createWorkbookSession(
         host.log.warn("chart rediscovery failed", err);
         return 0;
       }),
-    afterWrite(regions) {
-      markEdited();
+    refreshJoins: () => refreshSteps.joins,
+    refreshInStep(seq) {
+      // No step to join, or held while the frame is entered: debounced.
+      const now = seq !== undefined && refreshSteps.joins;
+      if (!now || inFrameActive || suppressRefresh) {
+        scheduleRefresh();
+        return Promise.resolve(seq);
+      }
+      if (refreshTimer !== null) clearTimeout(refreshTimer);
+      refreshTimer = null;
+      const into = refreshSteps.begin(seq);
+      return refreshPlacements(into).then(() => into.step());
+    },
+    afterWrite(regions, stepped) {
+      markEdited(stepped);
       emitter.emit(
         regions && regions.length > 0
           ? { kind: "cells", regions }
@@ -7839,6 +7832,7 @@ export function createWorkbookSession(
     dispose() {
       historySub.dispose();
       foreignChangeSub.dispose();
+      refreshSteps.dispose();
       sheetComments.dispose();
       if (chainTimer !== null) clearTimeout(chainTimer);
       if (windowFitTimer !== null) clearTimeout(windowFitTimer);
