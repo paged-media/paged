@@ -4224,6 +4224,20 @@ name = "paged-colour-math"
 version = "0.0.0"
 
 [[package]]
+name = "paged-compat-ids-census"
+version = "0.0.0"
+dependencies = [
+ "boa_ast",
+ "boa_interner",
+ "boa_parser",
+ "paged-test-resources",
+ "serde",
+ "serde_json",
+ "sha2",
+ "toml",
+]
+
+[[package]]
 name = "paged-compose"
 version = "0.0.0"
 dependencies = [

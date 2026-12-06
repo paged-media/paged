@@ -1,0 +1,281 @@
+# The public input set of the InDesign adapter's script census (engine ADR 1321).
+#
+# Openly licensed repositories of InDesign scripts, each read at one commit.
+# `cargo run -p paged-compat-ids-census -- fetch` fetches them into a cache
+# outside the repository; `-- public` counts them into
+# docs/reference/ids-census.json. Only derived counts are committed: no script,
+# snippet, path or comment.
+#
+# Every entry: `name` (owner/repository), `url`, `commit` (40 hex digits),
+# `license` (an OSI-approved SPDX identifier, as the repository declares it),
+# and optional `include` / `exclude` globs (default: every .jsx, .jsxinc, .js,
+# .idjs and .jsxbin file). A script whose `#target` names another application
+# is left out, so a repository that mixes applications needs no glob for it.
+#
+# Changing this file changes its sha256, which the committed census records:
+# regenerate the census in the same commit.
+
+[census]
+# Vendored libraries and build output, which are not their repository's scripts.
+exclude = [
+    "**/node_modules/**",
+    "**/dist/**",
+    "**/*.min.js",
+    "**/json2.js",
+    "**/json2.jsx",
+    "**/json2.jsxinc",
+    "**/jquery*.js",
+    "**/underscore*.js",
+    "**/lodash*.js",
+    "**/xlsx*.js",
+    "**/papaparse*.js",
+]
+
+[[source]]
+name = "indiscripts/IdExtenso"
+url = "https://github.com/indiscripts/IdExtenso"
+commit = "0c2f70f4afa25aff691ebdc72575103965a66aee"
+license = "MIT"
+include = ["**/*.jsx", "**/*.jsxinc"]
+
+[[source]]
+name = "indiscripts/IdGoodies"
+url = "https://github.com/indiscripts/IdGoodies"
+commit = "e0071425c687844214cd104435ec050121e14501"
+license = "MIT"
+
+[[source]]
+name = "pchiorean/Indentz"
+url = "https://github.com/pchiorean/Indentz"
+commit = "7ce1e0c3df4da1eddcb3ceabc2c97326359d718d"
+license = "MIT"
+include = ["**/*.jsx", "**/*.jsxinc"]
+
+[[source]]
+name = "le-tex/InDesignScripts"
+url = "https://github.com/le-tex/InDesignScripts"
+commit = "bec36490ffdb3755362a0979123df4cbd991c852"
+license = "BSD-2-Clause"
+
+[[source]]
+name = "mindboard/indesign-extendscript"
+url = "https://github.com/mindboard/indesign-extendscript"
+commit = "16a45aa06ba9c2a6fc38024ebc1ca5c2e73186c6"
+license = "MIT"
+include = ["**/*.jsx"]
+
+[[source]]
+name = "mindboard/indesign-extendscript-plugins"
+url = "https://github.com/mindboard/indesign-extendscript-plugins"
+commit = "4a20a770866c967a4859f70ea0475a9e4e0428de"
+license = "MIT"
+include = ["**/*.jsx"]
+
+[[source]]
+name = "mindboard/indesign-uxp-script-examples"
+url = "https://github.com/mindboard/indesign-uxp-script-examples"
+commit = "b92bf2b4ef882ceea56135482bce9fa420b366fc"
+license = "MIT"
+
+[[source]]
+name = "papatangosierra/Manga-Scripts-for-Indesign"
+url = "https://github.com/papatangosierra/Manga-Scripts-for-Indesign"
+commit = "bfee63a4aeb909d0012593c15e3776fb715eb8c9"
+license = "MIT"
+include = ["**/*.jsx"]
+
+[[source]]
+name = "ChengGiKan/InDesign-Scripting"
+url = "https://github.com/ChengGiKan/InDesign-Scripting"
+commit = "3883d684c992b44a3187c78d71c129864473487a"
+license = "MIT"
+
+[[source]]
+name = "oolong32/learn-basiljs"
+url = "https://github.com/oolong32/learn-basiljs"
+commit = "32310fe499d1d3cde411fc03d7315eb79a59e7b4"
+license = "MPL-2.0"
+include = ["**/*.jsx"]
+
+[[source]]
+name = "grefel/addScriptFolderToMenu"
+url = "https://github.com/grefel/addScriptFolderToMenu"
+commit = "a36ac540aa3947ea4040db9fa45b3a82e4312c41"
+license = "GPL-3.0"
+
+[[source]]
+name = "grefel/press2id"
+url = "https://github.com/grefel/press2id"
+commit = "98a987cdae7f7aeed04bd4afc8a7d3655ebcc94f"
+license = "GPL-3.0"
+
+[[source]]
+name = "grefel/createHyperlinks"
+url = "https://github.com/grefel/createHyperlinks"
+commit = "9ac8ea4f1d185d541fa3cf9e3a419e8d65309290"
+license = "GPL-3.0"
+
+[[source]]
+name = "grefel/clearOverrides"
+url = "https://github.com/grefel/clearOverrides"
+commit = "7760df988b582c2f9e3590baa9194ab8075ac3a3"
+license = "GPL-3.0"
+
+[[source]]
+name = "DeFliGra/indesign-scripts-mit"
+url = "https://github.com/DeFliGra/indesign-scripts-mit"
+commit = "94003c237a72bff2a54af4fab9bea610c480b3e1"
+license = "MIT"
+
+[[source]]
+name = "kostis-kounadis/InDesign-Scripts"
+url = "https://github.com/kostis-kounadis/InDesign-Scripts"
+commit = "b66dc4321d1934c535e2c3bc4ee988f6f0d17a64"
+license = "MIT"
+
+[[source]]
+name = "saassscccchhhhhaaaaaa/indesign-add-bleed"
+url = "https://github.com/saassscccchhhhhaaaaaa/indesign-add-bleed"
+commit = "04e7a9dcceeecb015c63c0a31e6ae2dd9c3c6f8d"
+license = "MIT"
+
+[[source]]
+name = "runxel/indesign-scripts"
+url = "https://github.com/runxel/indesign-scripts"
+commit = "43320124ac2ed443a9fd2d525332d7fd07a2e289"
+license = "GPL-3.0"
+
+[[source]]
+name = "vbatushev/iWai"
+url = "https://github.com/vbatushev/iWai"
+commit = "7aed9a29feb1e440afcef5eae566a94315a761f2"
+license = "GPL-3.0"
+
+[[source]]
+name = "vbatushev/InDex5"
+url = "https://github.com/vbatushev/InDex5"
+commit = "df7acec54487ff5fe76232b9e09bd2bb727a10c4"
+license = "GPL-2.0"
+
+[[source]]
+name = "NeonHermit/indd-scripts"
+url = "https://github.com/NeonHermit/indd-scripts"
+commit = "d6a94124bb775faad043516779ed06e0e3cb45bf"
+license = "MIT"
+
+[[source]]
+name = "benpla/indesign_scripts"
+url = "https://github.com/benpla/indesign_scripts"
+commit = "4e562e6a16a4aa4b081acb6c2448eebfc49bf3a3"
+license = "EUPL-1.2"
+
+[[source]]
+name = "jrabausch/indesign-jsdm"
+url = "https://github.com/jrabausch/indesign-jsdm"
+commit = "8e751a06de724ccbf3f7ba5a5b418844bb729a59"
+license = "MIT"
+
+[[source]]
+name = "vladossipov/indesign-scripts"
+url = "https://github.com/vladossipov/indesign-scripts"
+commit = "79b769280df6ab56487742816a8b8eb5b531aa1c"
+license = "MIT"
+
+[[source]]
+name = "CivicSparkMedia/indesign-scripts"
+url = "https://github.com/CivicSparkMedia/indesign-scripts"
+commit = "5392354d20413546fdcb39df54a9e0d95e1826e0"
+license = "GPL-3.0"
+
+[[source]]
+name = "jorgeedvaldo/Indesign-Scripts"
+url = "https://github.com/jorgeedvaldo/Indesign-Scripts"
+commit = "292a4df975ec50ec596e61a2ae80e6e9d07f484b"
+license = "MIT"
+
+[[source]]
+name = "RolandDreger/indesign-uxp-script-snippets"
+url = "https://github.com/RolandDreger/indesign-uxp-script-snippets"
+commit = "8c725427af53312a2788169db467277d09bac373"
+license = "MIT"
+
+[[source]]
+name = "RolandDreger/indesign-word-import"
+url = "https://github.com/RolandDreger/indesign-word-import"
+commit = "6b0d06e170d9345ca88d4c341bfb3ef396aa9d01"
+license = "MIT"
+
+[[source]]
+name = "bastienEichenberger/extendscript-library"
+url = "https://github.com/bastienEichenberger/extendscript-library"
+commit = "bba85c574a7c6e124903c8f9a4463291cd9451f8"
+license = "BSD-2-Clause"
+include = ["lib/indesign/**", "lib/helper/**", "public-scripts/**"]
+
+[[source]]
+name = "UskeS/InDesign-Scripts"
+url = "https://github.com/UskeS/InDesign-Scripts"
+commit = "fec1f1ca8005e1989573a8ba890cd22b4f1ea52e"
+license = "MIT"
+
+[[source]]
+name = "bnCrrthrs/indesign-scripts"
+url = "https://github.com/bnCrrthrs/indesign-scripts"
+commit = "5e4bd9938a72a180dfa5ef73864ecfd891ffbd18"
+license = "GPL-3.0"
+
+[[source]]
+name = "mark1bean/scripts-for-adobe-indesign"
+url = "https://github.com/mark1bean/scripts-for-adobe-indesign"
+commit = "cc808bc3aaea4ca20140d15cfcbc7c7d382af5d3"
+license = "MIT"
+
+[[source]]
+name = "ten-A/Extend_Script_experimentals"
+url = "https://github.com/ten-A/Extend_Script_experimentals"
+commit = "93a5f127c3b77ecae887454f0fdfb34dc173c79d"
+license = "MIT"
+
+[[source]]
+name = "adamkiss/magic-markup-for-indesign"
+url = "https://github.com/adamkiss/magic-markup-for-indesign"
+commit = "2562cc8b334ee65c925dda1fb117bb46b76900b3"
+license = "Apache-2.0"
+
+[[source]]
+name = "ErezVolk/evstuff"
+url = "https://github.com/ErezVolk/evstuff"
+commit = "c6b64b70c620d28411497d9139e80eadb586b7be"
+license = "MIT"
+include = ["indesign/**"]
+
+[[source]]
+name = "SatoruTakahashi7/InDesign-Table-Tools"
+url = "https://github.com/SatoruTakahashi7/InDesign-Table-Tools"
+commit = "e99ea569ff133798a1a4dd3c6b77f056a4bdff13"
+license = "MIT"
+
+[[source]]
+name = "WoodWing/indesign_apply_article_style"
+url = "https://github.com/WoodWing/indesign_apply_article_style"
+commit = "69ad310762f2ce64329f158bcade677ad7de1832"
+license = "Apache-2.0"
+
+[[source]]
+name = "twardoch/lorem-chatum-for-indesign"
+url = "https://github.com/twardoch/lorem-chatum-for-indesign"
+commit = "44d0a39a2eadb61926a9fea8f2b63b254dfaba5a"
+license = "Apache-2.0"
+
+[[source]]
+name = "skilldrick/id_barcode"
+url = "https://github.com/skilldrick/id_barcode"
+commit = "8065f37358d365e1d0f7b59fbea3af741817fb6e"
+license = "MIT"
+
+[[source]]
+name = "aandrejevic/Js-for-Adobe-releases"
+url = "https://github.com/aandrejevic/Js-for-Adobe-releases"
+commit = "a04fb5bdac143e162432ccb5a28153f35bcfe30b"
+license = "GPL-3.0"
+

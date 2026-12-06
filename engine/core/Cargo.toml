@@ -58,6 +58,8 @@ members = [
     "crates/idml-import",
     "crates/idml-export",
     "crates/idml-coverage",
+    # The InDesign adapter (PM-0022): the script census, a developer tool.
+    "crates/paged-compat-ids-census",
     # paged.data's engine crates (PM-0015, moved from modules/data with their
     # history): the binding language, the sync engine, lowering, the store
     # (Turso) and its readers. modules/data keeps its wasm surface (data-js),
