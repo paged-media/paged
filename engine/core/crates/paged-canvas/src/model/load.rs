@@ -125,7 +125,7 @@ impl CanvasModel {
         // Honour the first font and the ICC profile. Take ownership
         // up-front so the model is self-contained — no caller-managed
         // lifetimes leaking through.
-        let font_bytes = opts.fonts.into_iter().next();
+        let font_bytes = opts.fonts.into_iter().next().map(bytes::Bytes::from);
         let font_registry = opts.font_registry;
         let scene_font_registry = opts.scene_font_registry;
         // Concept 2 — profile registry + activation precedence:
@@ -158,7 +158,7 @@ impl CanvasModel {
                 hit
             }),
         };
-        let resolver = build_font_resolver(&font_registry, font_bytes.as_deref());
+        let resolver = build_font_resolver(&font_registry, font_bytes.as_ref());
 
         let t_build = phase_now();
         // Engine ADR 1314 — the spreads a progressive load composes first.
@@ -186,7 +186,7 @@ impl CanvasModel {
         // initial build_document + every subsequent
         // rebuild_after_mutation skips the harvest walk
         // (~225ms/call on a multi-spread fixture).
-        let font_table = build_font_table(&scene, font_bytes.as_deref(), resolver.as_ref());
+        let font_table = build_font_table(&scene, font_bytes.as_ref(), resolver.as_ref());
         let cmyk_transform_cache = paged_renderer::CmykTransformCache::new();
         // Perf-MasterText — empty cache; the initial build_document
         // below populates it as each master-text emit runs.

@@ -49,7 +49,7 @@ impl CanvasModel {
         size_pt: f32,
     ) -> Option<TextMetrics> {
         use paged_renderer::AssetResolver;
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref())?;
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref())?;
         // No family is "the face an un-styled run resolves to": layout gives
         // such a run `[No paragraph style]`'s font, so measure in that face
         // too. The resolver's own fallback differs from it in a document
@@ -120,7 +120,7 @@ impl CanvasModel {
     ) -> Result<Vec<String>, crate::channel::LoadError> {
         // v68 — scene-layer text naming this family re-resolves too.
         let scene_frames = self.scene_layer_frames_naming(|family| family == entry.family);
-        self.font_registry.push(entry);
+        push_font_entry(&mut self.font_registry, entry);
         self.relayout_for_registry_change(scene_frames)
     }
 
@@ -138,7 +138,7 @@ impl CanvasModel {
             crate::channel::FontScope::Document => self.register_font(entry),
             crate::channel::FontScope::SceneLayer => {
                 let frames = self.scene_layer_frames_naming(|family| family == entry.family);
-                self.scene_font_registry.push(entry);
+                push_font_entry(&mut self.scene_font_registry, entry);
                 self.scene_font_resolver = build_font_resolver(&self.scene_font_registry, None);
                 self.rebuild_scene_frames(frames)
             }
@@ -282,8 +282,8 @@ impl CanvasModel {
                 return Vec::new();
             }
         }
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref());
-        let table = build_font_table(&self.scene, self.font_bytes.as_deref(), resolver.as_ref());
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
+        let table = build_font_table(&self.scene, self.font_bytes.as_ref(), resolver.as_ref());
         let old = std::mem::replace(&mut self.font_table, table);
         let new = &self.font_table;
         let changed: std::collections::BTreeSet<&paged_renderer::FontKey> = old
@@ -367,20 +367,24 @@ impl CanvasModel {
 /// registration and an edit that brings in a new family build it alike.
 pub(super) fn build_font_table(
     scene: &Document,
-    default_font: Option<&[u8]>,
+    default_font: Option<&bytes::Bytes>,
     resolver: Option<&BytesResolver>,
 ) -> paged_renderer::FontTable {
     let options = PipelineOptions {
-        font: default_font,
+        font: default_font.map(|b| &b[..]),
         assets: resolver.map(|r| r as &dyn paged_renderer::AssetResolver),
         ..PipelineOptions::default()
     };
-    paged_renderer::FontTable::build(scene, &options)
+    paged_renderer::FontTable::build_sharing(scene, &options, default_font)
 }
 
+/// The resolver over `registry` and the fallback face. It holds the
+/// registry's own buffers, not copies (engine ADR 1318): it is built for
+/// every rebuild, measurement and export, and a copy each time was a copy
+/// of every registered face each time.
 pub(super) fn build_font_resolver(
     registry: &[FontEntry],
-    default_font: Option<&[u8]>,
+    default_font: Option<&bytes::Bytes>,
 ) -> Option<BytesResolver> {
     if registry.is_empty() && default_font.is_none() {
         return None;
@@ -389,9 +393,7 @@ pub(super) fn build_font_resolver(
     for entry in registry {
         r.add_font(&entry.family, entry.style.as_deref(), entry.bytes.clone());
     }
-    if let Some(bytes) = default_font {
-        r.default_font = Some(bytes.to_vec().into());
-    }
+    r.default_font = default_font.cloned();
     Some(r)
 }
 
@@ -484,7 +486,7 @@ pub fn font_registry_from_paths(paths: &[std::path::PathBuf]) -> Vec<FontEntry> 
         out.push(FontEntry {
             family: file.family,
             style: file.style,
-            bytes: file.bytes,
+            bytes: file.bytes.into(),
         });
     }
     out
@@ -654,7 +656,7 @@ pub fn default_face(bytes: &[u8]) -> Option<FontFace> {
     let faces = registry_faces(&[FontEntry {
         family,
         style: None,
-        bytes: bytes.to_vec(),
+        bytes: bytes::Bytes::copy_from_slice(bytes),
     }]);
     faces
         .iter()

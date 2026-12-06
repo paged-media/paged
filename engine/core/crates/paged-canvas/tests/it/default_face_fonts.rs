@@ -76,7 +76,7 @@ fn as_registered() -> CanvasModel {
         font_registry: vec![FontEntry {
             family: "Inter".to_string(),
             style: None,
-            bytes: inter(),
+            bytes: inter().into(),
         }],
         ..CanvasOptions::default()
     };
@@ -305,7 +305,7 @@ fn no_family_measures_in_the_face_an_unstyled_run_is_set_in() {
         font_registry: vec![FontEntry {
             family: "Open Sans".to_string(),
             style: None,
-            bytes: corpus_font("OpenSans.ttf"),
+            bytes: corpus_font("OpenSans.ttf").into(),
         }],
         ..CanvasOptions::default()
     };

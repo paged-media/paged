@@ -149,7 +149,7 @@ pub use compose_opts::{hyphenation_language, hyphenation_limits};
 use decorations::*;
 use deltas::*;
 use font_table::*;
-pub use font_table::{FontKey, FontTable};
+pub use font_table::{font_id_memo, FontIdMemo, FontKey, FontTable};
 use footnotes::*;
 use geom::*;
 pub(crate) use geom::{

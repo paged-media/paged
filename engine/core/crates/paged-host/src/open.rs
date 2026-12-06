@@ -203,7 +203,7 @@ impl OpenOptions {
             entries.push(FontEntry {
                 family,
                 style,
-                bytes,
+                bytes: bytes.into(),
             });
         }
         Ok(entries)
@@ -351,7 +351,7 @@ impl DocSession {
             let reply = self.send(MainToWorkerKind::RegisterFont {
                 family: family.clone(),
                 style: entry.style.clone(),
-                bytes: entry.bytes.into(),
+                bytes: Vec::from(entry.bytes).into(),
                 // A headless host lays out documents; it has no plugin
                 // scene layers for a scene-scoped face to serve.
                 scope: paged_canvas::channel::FontScope::Document,

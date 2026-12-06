@@ -187,7 +187,7 @@ impl CanvasModel {
     pub fn build_for_export(
         &self,
     ) -> Result<paged_renderer::BuiltDocument, crate::channel::LoadError> {
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref());
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
         let resource_providers = self.resource_tiles.provider_entries();
         let options = self.pipeline_options(
             PipelinePurpose::Export,
@@ -480,7 +480,7 @@ impl CanvasModel {
                 }
             }
         }
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref());
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
         let resource_providers = self.resource_tiles.provider_entries();
         let options = self.pipeline_options(
             PipelinePurpose::Export,
@@ -752,7 +752,7 @@ impl CanvasModel {
         let keep = crate::compose::closure(&self.scene, seed);
         let reduced = crate::compose::reduced_scene(&self.scene, &keep);
         let cache = std::mem::take(&mut self.layout_cache);
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref());
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
         let resource_providers = self.resource_tiles.provider_entries();
         let mut options = self.pipeline_options(
             PipelinePurpose::Live,
@@ -855,7 +855,7 @@ impl CanvasModel {
         } else {
             Vec::new()
         });
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref());
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
         // C-6 — build the per-frame provider entry map, borrowing the tile
         // store as the shared provider. Built before `options` so it lives
         // through the build.
@@ -1011,7 +1011,7 @@ impl CanvasModel {
     /// not the scene, the build, the undo history nor the revision.
     pub fn sandbox(&self) -> Result<CanvasModel, LoadError> {
         let opts = CanvasOptions {
-            fonts: self.font_bytes.clone().into_iter().collect(),
+            fonts: self.font_bytes.iter().map(|b| b.to_vec()).collect(),
             font_registry: self.font_registry.clone(),
             scene_font_registry: self.scene_font_registry.clone(),
             cmyk_icc_profile: self.icc_bytes.clone(),
@@ -1044,7 +1044,7 @@ impl CanvasModel {
     }
 
     fn cold_build(&self) -> Result<BuiltDocument, crate::channel::LoadError> {
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_deref());
+        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
         let resource_providers = self.resource_tiles.provider_entries();
         let fresh_hint: std::cell::RefCell<HashMap<String, u32>> = Default::default();
         let mut options = self.pipeline_options(

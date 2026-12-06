@@ -68,7 +68,7 @@ fn lora() -> FontEntry {
     FontEntry {
         family: "Lora".into(),
         style: None,
-        bytes: corpus_font("Lora.ttf"),
+        bytes: corpus_font("Lora.ttf").into(),
     }
 }
 
@@ -167,7 +167,7 @@ fn clearing_one_scope_keeps_the_other() {
     m.register_font(FontEntry {
         family: "Fraunces".into(),
         style: None,
-        bytes: corpus_font("Fraunces-VF.ttf"),
+        bytes: corpus_font("Fraunces-VF.ttf").into(),
     })
     .unwrap();
 

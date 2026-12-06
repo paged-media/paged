@@ -184,7 +184,7 @@ fn scene_text_family_resolves_through_the_registered_fonts_and_reports_misses() 
     m.register_font(paged_canvas::FontEntry {
         family: "Lora".into(),
         style: None,
-        bytes: corpus_font("Lora.ttf"),
+        bytes: corpus_font("Lora.ttf").into(),
     })
     .unwrap();
     assert!(

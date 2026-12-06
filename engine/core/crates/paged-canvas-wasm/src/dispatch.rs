@@ -36,8 +36,9 @@
 
 use paged_canvas::{
     channel::{FontScope, LayoutCacheStats},
-    CanvasModel, CanvasOptions, ColorProfileEntry, FontEntry, MainToWorker, MainToWorkerKind,
-    PageId, WorkerError, WorkerToMain, WorkerToMainKind, PROTOCOL_VERSION,
+    push_color_profile, push_font_entry, CanvasModel, CanvasOptions, ColorProfileEntry, FontEntry,
+    MainToWorker, MainToWorkerKind, PageId, WorkerError, WorkerToMain, WorkerToMainKind,
+    PROTOCOL_VERSION,
 };
 
 /// Wall-clock source for the `rebuild_ms` instrumentation. On wasm this
@@ -1084,7 +1085,7 @@ impl WorkerCore {
                 let entry = FontEntry {
                     family: family.clone(),
                     style,
-                    bytes: bytes.into_vec(),
+                    bytes: bytes.into_vec().into(),
                 };
                 // The worker copy seeds future loads; the LIVE model gets
                 // the face too and re-lays out the stories it changes (it
@@ -1100,9 +1101,9 @@ impl WorkerCore {
                     None => FontChangeReport::default(),
                 };
                 match scope {
-                    FontScope::Document => self.font_registry.push(entry),
-                    FontScope::SceneLayer => self.scene_font_registry.push(entry),
-                }
+                    FontScope::Document => push_font_entry(&mut self.font_registry, entry),
+                    FontScope::SceneLayer => push_font_entry(&mut self.scene_font_registry, entry),
+                };
                 WorkerToMainKind::FontRegistered {
                     family,
                     page_ids: report.page_ids,
@@ -1135,10 +1136,7 @@ impl WorkerCore {
             }
             MainToWorkerKind::RegisterColorProfile { name, bytes } => {
                 let bytes = bytes.into_vec();
-                self.color_profiles.push(ColorProfileEntry {
-                    name: name.clone(),
-                    bytes: bytes.clone(),
-                });
+                push_color_profile(&mut self.color_profiles, name.clone(), bytes.clone());
                 // Keep the LIVE model's registry in sync so a profile
                 // registered after load is immediately resolvable by
                 // SetColorSettings (the worker copy seeds future loads).
@@ -1483,7 +1481,7 @@ impl WorkerCore {
                         style: entry.style.clone(),
                         postscript_name: paged_canvas::font_postscript_name(&entry.bytes),
                         format: paged_canvas::sniff_font_format(&entry.bytes).to_string(),
-                        bytes: paged_canvas::channel::ByteBuf(entry.bytes.clone()),
+                        bytes: paged_canvas::channel::ByteBuf(entry.bytes.to_vec()),
                     },
                     None => WorkerToMainKind::FontFaceBytes {
                         found: false,
