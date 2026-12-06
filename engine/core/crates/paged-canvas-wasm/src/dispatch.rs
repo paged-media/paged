@@ -1980,22 +1980,7 @@ impl WorkerCore {
                 // which `paged script` did, making it the one command in
                 // that crate not going through this dispatcher. A second
                 // door for a parameter is still a second door.
-                let mut effective = paged_script::ScriptBudget::default();
-                if let Some(b) = &budget {
-                    if let Some(v) = b.loop_iterations {
-                        effective.loop_iterations = v;
-                    }
-                    if let Some(v) = b.recursion_depth {
-                        effective.recursion_depth = v;
-                    }
-                    if let Some(v) = b.stack_size {
-                        effective.stack_size = v;
-                    }
-                    // 0 means "no deadline"; the other guards stand.
-                    if let Some(v) = b.wall_clock_ms {
-                        effective.wall_clock_ms = (v > 0).then_some(v);
-                    }
-                }
+                let effective = paged_script::ScriptBudget::from_wire(budget.as_ref());
                 let id = self.next_script_session;
                 self.next_script_session = self.next_script_session.wrapping_add(1).max(1);
                 let step =

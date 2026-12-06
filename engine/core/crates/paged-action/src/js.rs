@@ -213,6 +213,16 @@ pub struct Deadline<'a> {
     pub at_ms: f64,
 }
 
+impl Deadline<'_> {
+    /// Whether the clock has reached the deadline: what [`run_sliced`] asks
+    /// between two slices, and what a host asks at the entry of a host
+    /// function (code that runs inside one instruction, a callback or a
+    /// promise job, meets no slice boundary).
+    pub fn passed(&self) -> bool {
+        (self.clock)() >= self.at_ms
+    }
+}
+
 impl std::fmt::Debug for Deadline<'_> {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         f.debug_struct("Deadline")
@@ -258,6 +268,18 @@ pub fn run_sliced(
         None => Script::parse(src, None, ctx),
     }
     .map_err(Stopped::Js)?;
+    evaluate_sliced(ctx, &script, budget, deadline)
+}
+
+/// [`run_sliced`] for a script the caller has parsed already (a runtime
+/// that tries more than one parse, as `paged-script` does for top-level
+/// `await`).
+pub fn evaluate_sliced(
+    ctx: &mut Context,
+    script: &Script,
+    budget: JsBudget,
+    deadline: Option<Deadline<'_>>,
+) -> Result<JsValue, Stopped> {
     let slices = budget.loop_iterations.saturating_mul(WORK_PER_ITERATION) / u64::from(SLICE) + 1;
     let mut run = std::pin::pin!(script.evaluate_async_with_budget(ctx, SLICE));
     // The future only ever yields to hand the budget back; nothing wakes it.
@@ -267,7 +289,7 @@ pub fn run_sliced(
         if let std::task::Poll::Ready(out) = run.as_mut().poll(&mut task) {
             return out.map_err(Stopped::Js);
         }
-        if deadline.is_some_and(|d| (d.clock)() >= d.at_ms) {
+        if deadline.is_some_and(|d| d.passed()) {
             return Err(Stopped::OverTime);
         }
         spent += 1;

@@ -54,7 +54,6 @@
 //!                          through paged.set
 //!   console.log(...) -> captured into the output log
 
-use std::cell::Cell;
 use std::cell::RefCell;
 
 use boa_engine::{
@@ -62,13 +61,16 @@ use boa_engine::{
     js_string,
     object::{builtins::JsPromise, JsObject, ObjectInitializer},
     property::Attribute,
-    Context, JsArgs, JsError, JsNativeError, JsResult, JsValue, NativeFunction, Script, Source,
+    Context, JsArgs, JsError, JsNativeError, JsResult, JsValue, Script, Source,
 };
 use paged_canvas::channel::{CollectionName, Mutation};
 pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
 
 mod actions;
 pub use actions::clear_actions;
+mod budget;
+use budget::{budgeted_context, guarded, native_clock};
+pub use budget::{classify_budget_message, format_error, Clock, ScriptBudget, ScriptBudgetKind};
 mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
@@ -86,122 +88,6 @@ use serde::{Deserialize, Serialize};
 // home — ADR 019); re-exported here so existing consumers (`paged-run`) and the
 // Boa bridge keep referencing it as before.
 pub use paged_introspect::catalog::{api_catalog, ApiCatalog};
-
-/// Which runtime budget a script exhausted. Surfaced as the typed
-/// half of a `ScriptResult` so the host (editor REPL, plugin runner,
-/// headless conformance) can distinguish a *budget* abort from an
-/// ordinary script exception and react accordingly (e.g. show a
-/// "script hit its time/iteration limit" banner instead of a generic
-/// error). B-09 / W-08: this is the typed-exhaustion contract the
-/// plugin repos asked for.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum ScriptBudgetKind {
-    /// `loop_iteration_limit` tripped — a runaway / pathologically
-    /// long pure-JS loop. Enforced natively by Boa's bytecode loop
-    /// opcode.
-    Iterations,
-    /// `recursion_limit` tripped — unbounded / too-deep recursion.
-    Recursion,
-    /// `stack_size_limit` tripped — VM value-stack overflow guard.
-    StackSize,
-    /// The wall-clock deadline elapsed while the script was inside a
-    /// host call (`paged.*` / `console.*`). The single-threaded
-    /// wasm worker cannot preempt a pure-JS loop, so this fires at
-    /// the next host-function boundary — see the `ScriptBudget`
-    /// wall-clock note.
-    WallClock,
-}
-
-impl ScriptBudgetKind {
-    /// Stable lower-case tag for log lines and message matching.
-    #[must_use]
-    pub fn as_str(self) -> &'static str {
-        match self {
-            ScriptBudgetKind::Iterations => "iterations",
-            ScriptBudgetKind::Recursion => "recursion",
-            ScriptBudgetKind::StackSize => "stackSize",
-            ScriptBudgetKind::WallClock => "wallClock",
-        }
-    }
-}
-
-/// Per-execution runtime budget. Hosts tighten or loosen this through
-/// `execute_script_with`; `execute_script` uses `Default`. Every field
-/// maps onto a concrete Boa guard or the bridge's wall-clock deadline:
-///
-/// - `loop_iterations` → `RuntimeLimits::set_loop_iteration_limit`
-///   (kills `while (true) {}` and friends; generous enough that a
-///   script touching every element of a large document never trips
-///   it, tight enough that an infinite loop dies promptly).
-/// - `recursion_depth` → `RuntimeLimits::set_recursion_limit`.
-/// - `stack_size`      → `RuntimeLimits::set_stack_size_limit`.
-/// - `wall_clock_ms`   → the bridge-level deadline (this crate; Boa
-///   has no native instruction-level wall-clock interrupt in its
-///   synchronous run loop — see the wall-clock note below).
-///
-/// ## Wall-clock guarantee (and the wasm limitation, stated precisely)
-///
-/// Boa 0.22 runs scripts to completion **synchronously** inside
-/// `Context::eval`. Its bytecode loop consults no clock and exposes no
-/// host interrupt hook on the synchronous path (the only instruction
-/// counter, `instructions_remaining`, is `#[cfg(feature = "fuzz")]`
-/// only). The canvas worker is single-threaded wasm, so there is no
-/// second thread that could set an interrupt flag mid-loop. We
-/// therefore CANNOT preempt an arbitrary pure-JS busy loop on the wall
-/// clock — that class is bounded only by `loop_iterations`.
-///
-/// What `wall_clock_ms` *does* guarantee: the deadline is checked at
-/// the entry of **every** `paged.*` / `console.*` host function (the
-/// only way a script reaches the document, the only way it can block
-/// on a slow native, and the cadence at which any host-call-driven
-/// loop ticks). So a script blocked in a long native call CHAIN, a
-/// pathological per-iteration host call, or a loop that does any work
-/// through the bridge terminates within one host call of the deadline,
-/// with a typed `WallClock` exhaustion. A breach raises Boa's
-/// **non-catchable** `RuntimeLimit` error, so user `try/catch` cannot
-/// swallow it and the engine unwinds cleanly back to the embedder.
-///
-/// True preemption of a host-call-free CPU loop would require
-/// terminating the whole Web Worker from the main thread (an editor-
-/// side concern, outside this crate). `loop_iterations` is the
-/// in-crate backstop for that class.
-#[derive(Debug, Clone, Copy)]
-pub struct ScriptBudget {
-    pub loop_iterations: u64,
-    pub recursion_depth: usize,
-    pub stack_size: usize,
-    /// Wall-clock ceiling in milliseconds, enforced at host-call
-    /// boundaries. `None` disables the deadline (loop/recursion/stack
-    /// guards still apply).
-    pub wall_clock_ms: Option<u64>,
-}
-
-/// Default budget. Preserves the values that shipped with the PARTIAL
-/// B-09 landing (10M loop iterations, Boa's default 512 recursion) and
-/// adds the previously-absent wall-clock ceiling + an explicit stack
-/// guard.
-impl Default for ScriptBudget {
-    fn default() -> Self {
-        Self {
-            loop_iterations: 10_000_000,
-            recursion_depth: 512,
-            // Boa's own default stack size limit; made explicit so the
-            // guard classifies as a typed `StackSize` exhaustion.
-            stack_size: boa_engine::vm::RuntimeLimits::default().stack_size_limit(),
-            // 2 s: long enough for a heavy document sweep that calls
-            // through the bridge, short enough that a stuck native
-            // chain in the editor REPL doesn't feel like a hang.
-            wall_clock_ms: Some(2_000),
-        }
-    }
-}
-
-/// Wall-clock source, in milliseconds (same unit + shape as the canvas
-/// worker's `Clock`: `js_sys::Date::now` on wasm, a monotonic-ish
-/// native clock in tests). Injected by the host so this crate stays
-/// wasm-clean — it never touches `std::time` on its own.
-pub type Clock<'a> = dyn Fn() -> f64 + 'a;
 
 /// Result of one `execute_script` call. Output is the accumulated
 /// `console.log` / `console.warn` / etc. lines (in emission order).
@@ -250,70 +136,6 @@ pub struct ScriptResult {
 thread_local! {
     static MODEL_PTR: RefCell<Option<*mut CanvasModel>> = const { RefCell::new(None) };
     static OUTPUT: RefCell<Vec<String>> = const { RefCell::new(Vec::new()) };
-    /// Wall-clock deadline state for the in-flight `execute_script`
-    /// call. `clock` returns "now" in ms; `deadline_ms` is the absolute
-    /// ms value past which any host-function entry aborts. Both are
-    /// cleared on exit so a deadline can never leak across calls. The
-    /// clock is a boxed closure (the host injects it) — single-threaded
-    /// by construction, like `MODEL_PTR`.
-    static DEADLINE: RefCell<Option<DeadlineState>> = const { RefCell::new(None) };
-    /// Set once when the deadline first trips, so every subsequent host
-    /// call in the same execution short-circuits to the same typed
-    /// abort (and so the classifier can recover the kind even though
-    /// Boa's runtime-limit errors carry no message of ours).
-    static DEADLINE_TRIPPED: Cell<bool> = const { Cell::new(false) };
-}
-
-struct DeadlineState {
-    /// Borrowed clock reference, lifetime-erased to `'static`. SAFETY
-    /// contract (same as `MODEL_PTR`): only dereferenced inside
-    /// `check_deadline`, which only runs while this `execute_script_with`
-    /// call is on the stack; the slot is cleared before the call
-    /// returns, so the reference is never read after the real clock is
-    /// gone. Single-threaded by construction.
-    clock: &'static Clock<'static>,
-    deadline_ms: f64,
-}
-
-/// Sentinel embedded in the wall-clock abort message so `classify_*`
-/// can tell a deadline breach apart from Boa's own loop/recursion
-/// runtime limits.
-const WALL_CLOCK_SENTINEL: &str = "paged:wall-clock-deadline";
-
-/// Returns `Err(non-catchable engine error)` when the wall-clock
-/// deadline has passed; `Ok(())` otherwise (or when no deadline is
-/// set). Called at the top of every host function — the only place a
-/// single-threaded synchronous engine can observe the clock without a
-/// native VM interrupt hook (which Boa 0.22 does not expose). Once
-/// tripped it stays tripped for the rest of the execution.
-fn check_deadline() -> JsResult<()> {
-    if DEADLINE_TRIPPED.with(Cell::get) {
-        return Err(deadline_error());
-    }
-    let over = DEADLINE.with(|d| {
-        d.borrow()
-            .as_ref()
-            .is_some_and(|s| (s.clock)() >= s.deadline_ms)
-    });
-    if over {
-        DEADLINE_TRIPPED.with(|c| c.set(true));
-        return Err(deadline_error());
-    }
-    Ok(())
-}
-
-fn deadline_error() -> boa_engine::JsError {
-    // Boa's engine errors are NON-catchable, so a user `try { ... }
-    // catch {}` cannot swallow the abort — it unwinds straight back to
-    // the embedder, exactly like the native loop/recursion limits
-    // (`EngineError::RuntimeLimit`). Their kinds are a closed set with
-    // no wall clock, so the deadline travels as the engine error that
-    // carries a message; the sentinel lets the classifier recover the
-    // `WallClock` kind.
-    boa_engine::error::PanicError::new(format!(
-        "{WALL_CLOCK_SENTINEL}: script exceeded its time budget"
-    ))
-    .into()
 }
 
 fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
@@ -331,30 +153,6 @@ fn push_output(line: String) {
     OUTPUT.with(|o| o.borrow_mut().push(line));
 }
 
-/// B-09 (plugin platform) / W-08 (plugin-web transforms) — runtime
-/// budgets. Boa runs synchronously inside the worker, so a runaway
-/// script hangs the editor unless the engine itself bails. The budget
-/// combines Boa's native `RuntimeLimits` (loop / recursion / stack)
-/// with a bridge-level wall-clock deadline checked at host-call
-/// boundaries. See `ScriptBudget` for the full mechanism + the precise
-/// wasm wall-clock guarantee.
-fn budgeted_context(budget: &ScriptBudget) -> Context {
-    // The engine's one sandbox (core ADR 1015, ADR 1059). On wasm the clock
-    // is fixed (v71: the bridge runs promise jobs, and Boa's job loop reads
-    // the context clock; its default panics on wasm32-unknown-unknown); no
-    // timer jobs are ever queued (scripts have no setTimeout), and the
-    // wall-clock budget has its own host-injected clock. Native keeps Boa's.
-    paged_action::js::sandbox_context(paged_action::js::Sandbox {
-        budget: paged_action::js::JsBudget {
-            loop_iterations: budget.loop_iterations,
-            recursion_depth: budget.recursion_depth,
-        },
-        stack_size: Some(budget.stack_size),
-        fixed_clock: cfg!(target_arch = "wasm32"),
-    })
-    .expect("a Boa context builds")
-}
-
 /// Run `source` against the given `CanvasModel` with the default
 /// budget and a native wall-clock. Every write the script issues lands
 /// as an `Operation` via `apply_mutation`, so undo/redo work
@@ -366,31 +164,6 @@ fn budgeted_context(budget: &ScriptBudget) -> Context {
 /// call `execute_script_with` directly.
 pub fn execute_script(model: &mut CanvasModel, source: &str) -> ScriptResult {
     execute_script_with(model, source, ScriptBudget::default(), &native_clock)
-}
-
-/// Native millisecond clock used by `execute_script`. Monotonic enough
-/// for a deadline: `Instant` since a process-lifetime anchor. Kept
-/// behind a `cfg` so the crate never references `std::time` on wasm32,
-/// where the host injects `js_sys::Date::now` instead.
-#[cfg(not(target_arch = "wasm32"))]
-fn native_clock() -> f64 {
-    use std::sync::OnceLock;
-    use std::time::Instant;
-    static ANCHOR: OnceLock<Instant> = OnceLock::new();
-    let anchor = ANCHOR.get_or_init(Instant::now);
-    anchor.elapsed().as_secs_f64() * 1000.0
-}
-
-/// On wasm32 the host MUST supply a clock via `execute_script_with`;
-/// the default `execute_script` falls back to a zero clock, which
-/// disables only the wall-clock deadline (loop / recursion / stack
-/// guards still apply). The wasm worker always uses
-/// `execute_script_with(js_sys::Date::now)`, so this fallback is never
-/// the live path — it exists so the crate compiles wasm-clean without
-/// `std::time`.
-#[cfg(target_arch = "wasm32")]
-fn native_clock() -> f64 {
-    0.0
 }
 
 /// Run `source` with an explicit `budget` and host-injected `clock`.
@@ -491,8 +264,7 @@ impl Drop for SegmentGuard {
     fn drop(&mut self) {
         // `try_with`: a thread that is ending may already have dropped them.
         let _ = MODEL_PTR.try_with(|p| *p.borrow_mut() = None);
-        let _ = DEADLINE.try_with(|d| *d.borrow_mut() = None);
-        let _ = DEADLINE_TRIPPED.try_with(|c| c.set(false));
+        budget::disarm();
     }
 }
 
@@ -500,7 +272,7 @@ impl Drop for SegmentGuard {
 /// script this is `false`, also after one that panicked.
 #[doc(hidden)]
 pub fn segment_armed() -> bool {
-    MODEL_PTR.with(|p| p.borrow().is_some()) || DEADLINE.with(|d| d.borrow().is_some())
+    MODEL_PTR.with(|p| p.borrow().is_some()) || budget::armed()
 }
 
 /// Arm the per-segment thread-locals (model, deadline) for one synchronous
@@ -518,35 +290,14 @@ fn enter_segment(
     // From here on: the host's clock below may panic.
     let guard = SegmentGuard;
     OUTPUT.with(|o| o.borrow_mut().clear());
-    DEADLINE_TRIPPED.with(|c| c.set(false));
-    // Clear any stale deadline up front too, so a `wall_clock_ms: None`
-    // run never inherits a previous call's clock reference.
-    DEADLINE.with(|d| *d.borrow_mut() = None);
-    if let Some(ms) = budget.wall_clock_ms {
-        let deadline_ms = clock() + ms as f64;
-        // Lifetime-erase the borrowed clock to `'static` so it can live
-        // in the thread-local for the duration of this segment. SAFETY:
-        // the DEADLINE slot is cleared by `leave_segment` before the
-        // segment's caller returns, and `check_deadline` — the only
-        // reader — only runs synchronously inside the segment on this
-        // same stack. Single-threaded, same contract as `MODEL_PTR`.
-        let clock_static: &'static Clock<'static> =
-            unsafe { std::mem::transmute::<&Clock<'_>, &'static Clock<'static>>(clock) };
-        DEADLINE.with(|d| {
-            *d.borrow_mut() = Some(DeadlineState {
-                clock: clock_static,
-                deadline_ms,
-            });
-        });
-    }
+    budget::arm(budget, clock);
     guard
 }
 
 fn leave_segment() -> Vec<String> {
     let output = OUTPUT.with(|o| std::mem::take(&mut *o.borrow_mut()));
     MODEL_PTR.with(|p| *p.borrow_mut() = None);
-    DEADLINE.with(|d| *d.borrow_mut() = None);
-    DEADLINE_TRIPPED.with(|c| c.set(false));
+    budget::disarm();
     output
 }
 
@@ -569,7 +320,7 @@ pub fn start_script(
     let _segment = enter_segment(model, &budget, clock);
     host_bridge::open_queue(host_objects);
     let mut ctx = budgeted_context(&budget);
-    let outcome = evaluate(&mut ctx, source);
+    let outcome = evaluate(&mut ctx, source, &budget);
     let session = ScriptSession {
         id: session_id,
         pending: Vec::new(),
@@ -717,39 +468,11 @@ impl ScriptSession {
     }
 }
 
-/// Recover the typed `ScriptBudgetKind` from a budget-abort message.
-/// The error crosses to the hosts as a string, so we match on the
-/// (stable) message text `budget_abort_message` writes + our own
-/// wall-clock sentinel. Returns `None` for ordinary script errors.
-pub fn classify_budget_message(msg: &str) -> Option<ScriptBudgetKind> {
-    // Only "runtime budget exceeded: ..." lines are budget aborts;
-    // `format_error` prefixes exactly that for Boa's runtime limits.
-    if !msg.contains("runtime budget exceeded") {
-        return None;
-    }
-    // NB: match on the sentinel only — the generic prefix
-    // "runtime budget exceeded" itself contains the substring
-    // "time budget", so we must not key WallClock off that.
-    if msg.contains(WALL_CLOCK_SENTINEL) {
-        Some(ScriptBudgetKind::WallClock)
-    } else if msg.contains("loop iteration") {
-        Some(ScriptBudgetKind::Iterations)
-    } else if msg.contains("recursive calls") {
-        Some(ScriptBudgetKind::Recursion)
-    } else if msg.contains("call stack") {
-        Some(ScriptBudgetKind::StackSize)
-    } else {
-        // Unknown RuntimeLimit message — still a budget abort; default
-        // to Iterations rather than mislabel it as an ordinary error.
-        Some(ScriptBudgetKind::Iterations)
-    }
-}
-
 /// Install the bridge and evaluate `source`. A source that parses only
 /// with top-level `await` runs as the body of an async function (its
 /// `return` value is what prints), so `await paged.get(plugin, …)` works
 /// at the top level; every other source runs exactly as before.
-fn evaluate(ctx: &mut Context, source: &str) -> Outcome {
+fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
     if let Err(e) = install_bridge(ctx) {
         return Outcome::Failed(format!("bridge install: {}", format_error(&e, ctx)));
     }
@@ -785,21 +508,23 @@ fn evaluate(ctx: &mut Context, source: &str) -> Outcome {
             return Outcome::Failed(format!("bootstrap: {}", format_error(&e, ctx)));
         }
     }
+    // The run itself evaluates sliced, under the whole-run work budget and
+    // the wall clock (engine ADR 1323): the one mechanism.
     let script = match Script::parse(Source::from_bytes(source.as_bytes()), None, ctx) {
         Ok(script) => script,
         Err(e) if source.contains("await") => {
             let wrapped = format!("(async () => {{\n{source}\n}})()");
-            match ctx.eval(Source::from_bytes(wrapped.as_bytes())) {
-                Ok(v) => return outcome_of(v),
+            match Script::parse(Source::from_bytes(wrapped.as_bytes()), None, ctx) {
+                Ok(script) => script,
                 // Report the ORIGINAL parse error: the wrapper is ours.
                 Err(_) => return Outcome::Failed(format_error(&e, ctx)),
             }
         }
         Err(e) => return Outcome::Failed(format_error(&e, ctx)),
     };
-    match script.evaluate(ctx) {
+    match budget::evaluate(ctx, &script, budget) {
         Ok(v) => outcome_of(v),
-        Err(e) => Outcome::Failed(format_error(&e, ctx)),
+        Err(e) => Outcome::Failed(e),
     }
 }
 
@@ -810,20 +535,6 @@ fn outcome_of(v: JsValue) -> Outcome {
         }
         _ => Outcome::Value(v),
     }
-}
-
-/// Wrap a host function pointer so the wall-clock deadline is checked
-/// before it runs. This is the single point where the synchronous
-/// engine observes the clock (Boa 0.22 has no native per-instruction
-/// interrupt on its sync run loop): every `paged.*` / `console.*` call
-/// — the only way a script reaches the document or blocks on a slow
-/// native — passes through here. A fn pointer is `Copy`, so the `move`
-/// closure satisfies `from_copy_closure`'s `Copy` bound.
-fn guarded(f: fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>) -> NativeFunction {
-    NativeFunction::from_copy_closure(move |this, args, ctx| {
-        check_deadline()?;
-        f(this, args, ctx)
-    })
 }
 
 fn install_bridge(ctx: &mut Context) -> JsResult<()> {
@@ -6890,56 +6601,6 @@ fn format_value_at(value: &JsValue, ctx: &mut Context, depth: usize) -> String {
         return serde_json::to_string(&json).unwrap_or_else(|_| "[opaque]".to_string());
     }
     "[opaque]".to_string()
-}
-
-/// A thrown error as one line of text: `Name: message` for an Error object
-/// (with a `stack` the script set itself), the value for any other throw,
-/// and `runtime budget exceeded: RuntimeLimit: …` for a tripped budget,
-/// which [`classify_budget_message`] reads back. Every runtime on the one
-/// sandbox reports errors through it (engine ADR 1319).
-pub fn format_error(err: &boa_engine::JsError, ctx: &mut Context) -> String {
-    // B-09 — a tripped runtime limit is an ENGINE error, which Boa
-    // refuses to convert to a JS value. Surface it as a plain string
-    // before touching the value path.
-    if let Some(engine) = err.as_engine() {
-        let loop_limit = ctx.runtime_limits().loop_iteration_limit();
-        return match budget_abort_message(engine, loop_limit) {
-            Some(message) => format!("runtime budget exceeded: {message}"),
-            None => format!("engine error: {engine}"),
-        };
-    }
-    // Boa exposes the thrown value via `into_opaque(ctx)`; reuse the
-    // value formatter so Error objects come out as "Name: message".
-    match err.clone().into_opaque(ctx) {
-        Ok(opaque) => format_value(&opaque, ctx),
-        Err(e) => format!("engine error: {e}"),
-    }
-}
-
-/// What a budget abort reports: the text Boa 0.21's `RuntimeLimit`
-/// native error displayed (`RuntimeLimit: <message>`, its messages word
-/// for word), which `classify_budget_message`, the hosts and the CLI's
-/// output read, and the wall-clock deadline's message in the same form.
-/// `None` for an engine error that is not a budget (an internal Boa
-/// panic).
-fn budget_abort_message(engine: &boa_engine::EngineError, loop_limit: u64) -> Option<String> {
-    use boa_engine::{EngineError, RuntimeLimitError};
-    let message = match engine {
-        EngineError::RuntimeLimit(RuntimeLimitError::LoopIteration) => {
-            format!("Maximum loop iteration limit {loop_limit} exceeded")
-        }
-        EngineError::RuntimeLimit(RuntimeLimitError::Recursion) => {
-            "exceeded maximum number of recursive calls".to_string()
-        }
-        EngineError::RuntimeLimit(RuntimeLimitError::StackSize) => {
-            "exceeded maximum call stack length".to_string()
-        }
-        EngineError::Panic(panic) if panic.message().starts_with(WALL_CLOCK_SENTINEL) => {
-            panic.message().to_string()
-        }
-        _ => return None,
-    };
-    Some(format!("RuntimeLimit: {message}"))
 }
 
 #[cfg(test)]

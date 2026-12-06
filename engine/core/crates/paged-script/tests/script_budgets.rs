@@ -110,7 +110,16 @@ fn advancing_clock(start_ms: f64, step_ms: f64) -> impl Fn() -> f64 {
 #[test]
 fn infinite_loop_terminates_with_an_iterations_budget_error() {
     let mut model = load();
-    let result = execute_script(&mut model, "while (true) {}");
+    // The default budget on a clock that stands still: since the run is
+    // sliced (engine ADR 1323) a slow build can reach the 2 s deadline
+    // before ten million iterations, and this test is about the loop.
+    let frozen = advancing_clock(0.0, 0.0);
+    let result = execute_script_with(
+        &mut model,
+        "while (true) {}",
+        ScriptBudget::default(),
+        &frozen,
+    );
     let err = result.error.expect("runaway loop must surface an error");
     assert!(
         err.to_lowercase().contains("loop"),
@@ -222,6 +231,74 @@ fn wall_clock_deadline_terminates_a_loop_with_host_calls() {
         err.to_lowercase().contains("time") || err.contains("wall-clock"),
         "wall-clock error should name the time budget, got: {err}"
     );
+}
+
+/// Engine ADR 1323 — one budget mechanism: the run is sliced, and the clock
+/// is read between slices, so a busy loop that never calls the host is
+/// stopped by the wall clock, long before the loop budget (raised out of
+/// reach here) would stop it.
+#[test]
+fn wall_clock_deadline_stops_a_busy_loop_with_no_host_call() {
+    let mut model = load();
+    let budget = ScriptBudget {
+        loop_iterations: u64::MAX / 128,
+        wall_clock_ms: Some(50),
+        ..ScriptBudget::default()
+    };
+    let reads = Cell::new(0u32);
+    let clock = || {
+        reads.set(reads.get() + 1);
+        f64::from(reads.get()) * 10.0
+    };
+    for source in [
+        "for (;;) {}",
+        "let n = 0; while (true) { n++; }",
+        // Every frame stays under Boa's per-frame loop limit: only the
+        // whole run's clock and work budgets see it.
+        "function spin(k) { for (let i = 0; i < 1000; i++) {} return spin; } \
+         for (;;) { spin(1); }",
+    ] {
+        reads.set(0);
+        let result = execute_script_with(&mut model, source, budget, &clock);
+        assert_eq!(
+            result.budget_kind,
+            Some(ScriptBudgetKind::WallClock),
+            "{source}: {:?}",
+            result.error
+        );
+        let err = result.error.expect("a stopped run says why");
+        assert!(err.contains("time budget"), "{err}");
+        // Stopped at a slice boundary within a few reads of the deadline,
+        // not after the loop budget ran out.
+        assert!(reads.get() < 20, "{source}: {} clock reads", reads.get());
+    }
+}
+
+/// The whole run's work budget counts every frame: nested loops that each
+/// stay under Boa's per-frame limit are stopped, typed as `Iterations`.
+#[test]
+fn the_whole_run_work_budget_stops_nested_loops() {
+    let mut model = load();
+    let budget = ScriptBudget {
+        loop_iterations: 10_000,
+        wall_clock_ms: None,
+        ..ScriptBudget::default()
+    };
+    let clock = advancing_clock(0.0, 0.0);
+    let result = execute_script_with(
+        &mut model,
+        "function inner() { for (let i = 0; i < 9000; i++) {} } \
+         for (let j = 0; j < 9000; j++) { inner(); }",
+        budget,
+        &clock,
+    );
+    assert_eq!(
+        result.budget_kind,
+        Some(ScriptBudgetKind::Iterations),
+        "{:?}",
+        result.error
+    );
+    assert!(result.error.unwrap().contains("whole run"));
 }
 
 #[test]
@@ -354,7 +431,13 @@ fn engine_is_reusable_after_a_loop_budget_abort() {
     // call, but the thread-local deadline / model-pointer state must be
     // cleared cleanly so the next call is unaffected.
     let mut model = load();
-    let runaway = execute_script(&mut model, "while (true) {}");
+    let frozen = advancing_clock(0.0, 0.0);
+    let runaway = execute_script_with(
+        &mut model,
+        "while (true) {}",
+        ScriptBudget::default(),
+        &frozen,
+    );
     assert_eq!(runaway.budget_kind, Some(ScriptBudgetKind::Iterations));
 
     // Next script runs cleanly and can still mutate the document.
