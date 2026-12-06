@@ -17,7 +17,7 @@
  */
 
 //! `paged export` — IDML, `.paged`, or PDF, from the editor's own
-//! exporters.
+//! exporters, through the host's export (engine ADR 1317).
 //!
 //! PDF goes through the same begin/page/finish session the editor's
 //! Export dialog drives, so the CLI and the dialog produce the same
@@ -28,10 +28,9 @@
 use std::path::Path;
 
 use anyhow::{bail, Context, Result};
-use paged_canvas::channel::{ExportPdfWireOptions, MainToWorkerKind, WorkerToMainKind};
+use paged_host::{ExportFormat, PdfExportOptions};
 
 use crate::engine::Session;
-use crate::expect_reply;
 use crate::options::DocumentOptions;
 
 /// PDF knobs. Everything else on `ExportPdfWireOptions` keeps its
@@ -41,7 +40,7 @@ use crate::options::DocumentOptions;
 pub struct PdfOptions {
     /// "pdf17" (default) or "pdfx4". X-4 needs a resolvable output
     /// intent — give one here or let the document's profile serve.
-    #[arg(long, default_value = "pdf17")]
+    #[arg(long, default_value = paged_host::export::DEFAULT_PDF_STANDARD)]
     pub standard: String,
     /// Output-intent profile NAME, resolved against what this run
     /// registered. Defaults to the working space.
@@ -70,6 +69,31 @@ pub struct PdfOptions {
     pub comments: bool,
 }
 
+impl PdfOptions {
+    /// The host's PDF options these flags spell.
+    pub fn host(&self) -> Result<PdfExportOptions> {
+        let (page_from, page_to) = match &self.pages {
+            Some(spec) => {
+                let (from, to) = paged_host::export::parse_page_range(spec)?;
+                (Some(from), Some(to))
+            }
+            None => (None, None),
+        };
+        Ok(PdfExportOptions {
+            standard: self.standard.clone(),
+            output_intent: self.output_intent.clone(),
+            output_condition: self.output_condition.clone(),
+            marks: self.marks,
+            page_from,
+            page_to,
+            bookmarks: self.bookmarks,
+            tagged: self.tagged,
+            comments: self.comments,
+            ..PdfExportOptions::default()
+        })
+    }
+}
+
 pub fn run(
     doc: &Path,
     opts: &DocumentOptions,
@@ -87,101 +111,19 @@ pub fn run(
 
 /// The format a path names, so `-o out.pdf` needs no second flag.
 pub fn format_for(path: &Path) -> Result<&'static str> {
-    match path
-        .extension()
-        .and_then(|e| e.to_str())
-        .map(str::to_ascii_lowercase)
-        .as_deref()
-    {
-        Some("pdf") => Ok("pdf"),
-        Some("idml") => Ok("idml"),
-        Some("paged") => Ok("paged"),
-        _ => bail!(
-            "cannot tell the format of {} — name it .pdf, .idml or .paged",
-            path.display()
-        ),
-    }
+    Ok(ExportFormat::for_path(path)?.as_str())
 }
 
 /// Export the session's CURRENT model — which is the point: after
 /// `paged script` has authored into it, this writes what the script
-/// made, not what was loaded.
+/// made, not what was loaded. The PDF flags are read only for a PDF.
 pub fn export_bytes(session: &mut Session, format: &str, pdf: &PdfOptions) -> Result<Vec<u8>> {
-    let bytes = match format {
-        "idml" => {
-            let reply = session.send(MainToWorkerKind::ExportIdml { link_base: None })?;
-            let (bytes, lost) = expect_reply!(reply,
-                WorkerToMainKind::IdmlExported { idml_bytes, lost, .. } => (idml_bytes, lost),
-                "export idml")?;
-            // The loss ledger is the export's own honesty about what
-            // IDML could not carry. Printing it is the difference
-            // between a silent downgrade and an informed one.
-            for line in &lost {
-                eprintln!("lost in translation to IDML: {}", line.message);
-            }
-            bytes.into_vec()
-        }
-        "paged" => {
-            let reply = session.send(MainToWorkerKind::ExportPaged {})?;
-            expect_reply!(reply, WorkerToMainKind::PagedExported { bytes } => bytes.into_vec(),
-                "export paged")?
-        }
-        "pdf" => export_pdf(session, pdf)?,
-        other => bail!("unsupported format {other:?} (idml|paged|pdf)"),
+    let Some(format) = ExportFormat::parse(format) else {
+        bail!("unsupported format {format:?} (idml|paged|pdf)");
     };
-    Ok(bytes)
-}
-
-fn export_pdf(session: &mut Session, pdf: &PdfOptions) -> Result<Vec<u8>> {
-    let (page_from, page_to) = match &pdf.pages {
-        Some(spec) => {
-            let (a, b) = spec
-                .split_once('-')
-                .with_context(|| format!("--pages wants FROM-TO, got {spec:?}"))?;
-            (Some(a.trim().parse()?), Some(b.trim().parse()?))
-        }
-        None => (None, None),
+    let options = match format {
+        ExportFormat::Pdf => pdf.host()?,
+        ExportFormat::Idml | ExportFormat::Paged => PdfExportOptions::default(),
     };
-    let options = ExportPdfWireOptions {
-        standard: Some(pdf.standard.clone()),
-        output_intent_profile: pdf.output_intent.clone(),
-        output_condition: pdf.output_condition.clone(),
-        page_from,
-        page_to,
-        crop_marks: pdf.marks,
-        registration_marks: pdf.marks,
-        color_bars: pdf.marks,
-        page_info: pdf.marks,
-        bookmarks: pdf.bookmarks,
-        comments: pdf.comments,
-        tagged: pdf.tagged,
-        ..Default::default()
-    };
-
-    let reply = session.send(MainToWorkerKind::ExportPdfBegin { options })?;
-    let (id, total) = expect_reply!(reply,
-        WorkerToMainKind::ExportPdfBegun { session, page_count } => (session, page_count),
-        "begin pdf export")?;
-
-    // The editor pumps this a page at a time so its progress bar can
-    // move; a CLI pumps it to the end, but through the same session so
-    // a page that poisons the writer fails here exactly as it does
-    // there.
-    for _ in 0..total {
-        let reply = session.send(MainToWorkerKind::ExportPdfPage { session: id })?;
-        expect_reply!(reply, WorkerToMainKind::ExportPdfProgress { .. } => (), "export pdf page")?;
-    }
-
-    let reply = session.send(MainToWorkerKind::ExportPdfFinish { session: id })?;
-    let (bytes, diagnostics, findings) = expect_reply!(reply,
-        WorkerToMainKind::PdfExported { pdf_bytes, diagnostics, findings } =>
-            (pdf_bytes, diagnostics, findings),
-        "finish pdf export")?;
-    for line in &diagnostics {
-        eprintln!("pdf: {line}");
-    }
-    if !findings.is_empty() {
-        eprintln!("pdf: {} preflight finding(s)", findings.len());
-    }
-    Ok(bytes.into_vec())
+    Ok(paged_host::export::export(session, format, &options)?)
 }

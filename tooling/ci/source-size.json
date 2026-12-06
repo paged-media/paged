@@ -36,7 +36,7 @@
     "engine/core/crates/paged-scene/src/lib.rs": 3164,
     "modules/slide/pptx-export/src/slide.rs": 3068,
     "modules/slide/slide-native/src/lib.rs": 2988,
-    "engine/core/crates/paged-canvas-wasm/src/dispatch.rs": 2832,
+    "engine/core/crates/paged-canvas-wasm/src/dispatch.rs": 2830,
     "modules/sheet/sheet-js/src/core.rs": 2738,
     "modules/image/image-js/src/stroke.rs": 2701,
     "apps/editor/apps/canvas/src/object-commands.ts": 2685,

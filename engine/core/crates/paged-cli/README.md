@@ -70,8 +70,9 @@ Every document command takes the same asset flags:
 
 ### Fonts and colour: the ordering rule
 
-It is the reason `options.rs` exists as a type rather than a set of
-flags. Fonts are registered **before** `LoadDocument`, because the
+It is the reason opening a document is one function, the application
+host's `DocSession::open` (`crates/paged-host`, engine ADR 1317), which
+every subcommand and every other surface calls. Fonts are registered **before** `LoadDocument`, because the
 registry seeds shaping at load and a later registration cannot
 retroactively shape anything. A colour profile is registered and then
 made the working space with `SetColorSettings` **after** load, because

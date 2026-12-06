@@ -4175,16 +4175,15 @@ dependencies = [
  "base64",
  "clap",
  "crc32fast",
- "idml-import",
  "image",
  "paged-canvas",
- "paged-canvas-wasm",
  "paged-color",
  "paged-data-core",
  "paged-data-session",
  "paged-data-store",
  "paged-fidelity",
  "paged-gen",
+ "paged-host",
  "paged-introspect",
  "paged-mcp",
  "paged-model",
@@ -4194,7 +4193,6 @@ dependencies = [
  "paged-raster",
  "paged-repo",
  "paged-script",
- "paged-svg",
  "paged-template",
  "paged-test-resources",
  "paged-wire",
@@ -4547,6 +4545,28 @@ dependencies = [
  "vello_cpu",
  "web-sys",
  "wgpu",
+]
+
+[[package]]
+name = "paged-host"
+version = "0.0.0"
+dependencies = [
+ "anyhow",
+ "idml-import",
+ "paged-canvas",
+ "paged-canvas-wasm",
+ "paged-color",
+ "paged-compose",
+ "paged-gen",
+ "paged-model",
+ "paged-mutate",
+ "paged-raster",
+ "paged-renderer",
+ "paged-script",
+ "paged-svg",
+ "paged-wire",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]

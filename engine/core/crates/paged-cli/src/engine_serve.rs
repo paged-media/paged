@@ -71,6 +71,8 @@ use anyhow::{anyhow, Context as _, Result};
 use base64::Engine as _;
 use serde_json::{json, Value};
 
+use paged_host::OpenOptions;
+
 use crate::options::DocumentOptions;
 use crate::session::EngineSession;
 
@@ -174,12 +176,12 @@ fn call_cmyk_profile(icc: &str) -> Result<Vec<u8>> {
     let bytes = b64()
         .decode(icc)
         .map_err(|e| BadCall(format!("`cmykProfile` is not base64: {e}")))?;
-    crate::options::check_cmyk_icc(&bytes).map_err(|e| BadCall(format!("`cmykProfile` {e}")))?;
+    paged_host::check_cmyk_icc(&bytes).map_err(|e| BadCall(format!("`cmykProfile` {e}")))?;
     Ok(bytes)
 }
 
 /// One call: load, script, render, export, in a fresh session.
-pub fn run_call(assets: &DocumentOptions, call: &Value) -> Result<Value> {
+pub fn run_call(assets: &OpenOptions, call: &Value) -> Result<Value> {
     let scratch = std::env::temp_dir().join(format!(
         "paged-engine-{}-{}",
         std::process::id(),
@@ -294,7 +296,7 @@ fn call_suffix() -> String {
 }
 
 /// What answers one call: [`run_call`], or a test's stand-in.
-type Runner = fn(&DocumentOptions, &Value) -> Result<Value>;
+type Runner = fn(&OpenOptions, &Value) -> Result<Value>;
 
 /// What a panic carried, as text.
 fn panic_text(payload: &(dyn std::any::Any + Send)) -> &str {
@@ -308,7 +310,7 @@ fn panic_text(payload: &(dyn std::any::Any + Send)) -> &str {
 /// One call, with a panic inside the engine turned into an error. Every
 /// call has its own engine session and scratch directory, so nothing the
 /// panic left half-done is seen by the next call; the worker lives on.
-fn run_guarded(run: Runner, assets: &DocumentOptions, call: &Value) -> Result<Value, CallFailed> {
+fn run_guarded(run: Runner, assets: &OpenOptions, call: &Value) -> Result<Value, CallFailed> {
     match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(assets, call))) {
         Ok(Ok(out)) => Ok(out),
         Ok(Err(e)) => Err(CallFailed::Refused(e)),
@@ -329,7 +331,7 @@ enum CallFailed {
     Panicked,
 }
 
-fn handle(mut stream: TcpStream, assets: &DocumentOptions, run: Runner) -> Result<()> {
+fn handle(mut stream: TcpStream, assets: &OpenOptions, run: Runner) -> Result<()> {
     // A caller that stops sending must not hold a worker forever.
     stream.set_read_timeout(Some(READ_TIMEOUT))?;
     let mut reader = BufReader::new(stream.try_clone()?);
@@ -425,7 +427,7 @@ impl Concurrency {
     }
 }
 
-fn worker(rx: Arc<Mutex<Receiver<TcpStream>>>, assets: Arc<DocumentOptions>, run: Runner) {
+fn worker(rx: Arc<Mutex<Receiver<TcpStream>>>, assets: Arc<OpenOptions>, run: Runner) {
     loop {
         // The lock is held only to take the next connection, not while
         // answering it, so the workers answer in parallel.
@@ -455,6 +457,7 @@ pub fn run(port: u16, bind: &str, assets: DocumentOptions, conc: Concurrency) ->
     // The flags every call's engine opens with are checked once, here:
     // a bad profile or an unreadable fallback face is the operator's
     // error, and a server that starts with one fails every call.
+    let assets = assets.host();
     assets.check_cmyk_profile()?;
     assets.fallback_font()?;
     let listener =
@@ -493,18 +496,15 @@ pub fn run(port: u16, bind: &str, assets: DocumentOptions, conc: Concurrency) ->
 mod tests {
     use super::*;
 
-    fn assets() -> DocumentOptions {
-        DocumentOptions {
-            fonts: Vec::new(),
-            font_family: Vec::new(),
-            font: None,
+    fn assets() -> OpenOptions {
+        OpenOptions {
             no_default_font: true,
-            cmyk_profile: None,
+            ..OpenOptions::default()
         }
     }
 
     /// Stands in for the engine: panics when the call says so.
-    fn runner(_: &DocumentOptions, call: &Value) -> Result<Value> {
+    fn runner(_: &OpenOptions, call: &Value) -> Result<Value> {
         if call["panic"] == json!(true) {
             panic!("the engine hit a bug");
         }

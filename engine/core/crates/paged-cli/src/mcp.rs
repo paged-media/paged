@@ -77,7 +77,7 @@ impl LocalHost {
         let scratch = std::env::temp_dir().join(format!("paged-mcp-{}", std::process::id()));
         LocalHost {
             lib: DiskLibrary::new(library),
-            engine: RefCell::new(EngineSession::new(assets)),
+            engine: RefCell::new(EngineSession::new(assets.host())),
             opened: RefCell::new(None),
             run,
             scratch,

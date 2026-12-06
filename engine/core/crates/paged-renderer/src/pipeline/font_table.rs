@@ -304,7 +304,32 @@ impl FontTable {
     }
 
     pub fn build(document: &Document, options: &PipelineOptions) -> Self {
-        let fallback = options.font.map(Bytes::copy_from_slice);
+        Self::build_sharing(document, options, None)
+    }
+
+    /// [`Self::build`], handed the buffer `options.font` points into
+    /// (engine ADR 1318): the table then holds that buffer instead of a
+    /// copy of it, so a caller that keeps its fallback face as `Bytes`
+    /// (`CanvasModel`) has the face once, and the font-id memo names it
+    /// once across builds. A buffer that is not the one `options.font`
+    /// points into is ignored and the face is copied, as `build` does.
+    pub fn build_sharing(
+        document: &Document,
+        options: &PipelineOptions,
+        fallback: Option<&Bytes>,
+    ) -> Self {
+        // The faces no table, resolver or registry holds any more leave
+        // the memo now, not at its next miss: a session that only ever
+        // reloads the same faces never misses again.
+        prune_font_ids();
+        let fallback = match (options.font, fallback) {
+            (Some(slice), Some(shared))
+                if shared.as_ptr() == slice.as_ptr() && shared.len() == slice.len() =>
+            {
+                Some(shared.clone())
+            }
+            (slice, _) => slice.map(Bytes::copy_from_slice),
+        };
         let mut cache: HashMap<FontKey, Bytes> = HashMap::new();
         let mut substituted: std::collections::BTreeSet<FontKey> =
             std::collections::BTreeSet::new();
@@ -951,7 +976,7 @@ pub(super) fn font_id(bytes: &Bytes) -> u32 {
         // font, say): drop it, or every load pins a copy of its font until
         // the bound below (PAR-1). A `'static` buffer never
         // reads unique and is never freed, so it stays.
-        ids.retain(|_, (held, _)| !held.is_unique());
+        retain_held(&mut ids);
         // Bounded: a long session that loads many documents must not pin
         // every font buffer it ever saw. Clearing only costs re-hashing.
         if ids.len() >= 256 {
@@ -959,6 +984,38 @@ pub(super) fn font_id(bytes: &Bytes) -> u32 {
         }
         ids.insert(key, (bytes.clone(), id));
         id
+    })
+}
+
+/// Drop the memo's entries whose buffer nothing else holds (see
+/// [`font_id`]).
+fn retain_held(ids: &mut HashMap<(usize, usize), (Bytes, u32)>) {
+    ids.retain(|_, (held, _)| !held.is_unique());
+}
+
+/// [`retain_held`] on this thread's memo: [`FontTable::build_sharing`]
+/// runs it once per table.
+fn prune_font_ids() {
+    FONT_IDS.with(|ids| retain_held(&mut ids.borrow_mut()));
+}
+
+/// What [`font_id`]'s memo holds on this thread: its entries, and the
+/// bytes of the face buffers they keep alive (each buffer counted once).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct FontIdMemo {
+    pub entries: usize,
+    pub bytes: usize,
+}
+
+/// The font-id memo's size on this thread (engine ADR 1318): how a long
+/// session proves that loading the same document again does not grow it.
+pub fn font_id_memo() -> FontIdMemo {
+    FONT_IDS.with(|ids| {
+        let ids = ids.borrow();
+        FontIdMemo {
+            entries: ids.len(),
+            bytes: ids.keys().map(|(_, len)| len).sum(),
+        }
     })
 }
 
@@ -992,5 +1049,55 @@ mod font_id_memo_tests {
             FONT_IDS.with(|ids| !ids.borrow().contains_key(&first_key)),
             "the dropped buffer's entry must go"
         );
+    }
+
+    /// Engine ADR 1318 — a buffer nothing holds leaves the memo at the next
+    /// table build, without waiting for a miss; one still held stays.
+    #[test]
+    fn a_table_build_prunes_the_faces_nothing_holds() {
+        let kept = Bytes::from(vec![3u8; 2048]);
+        let gone = Bytes::from(vec![4u8; 2048]);
+        font_id(&kept);
+        font_id(&gone);
+        let gone_key = (gone.as_ptr() as usize, gone.len());
+        drop(gone);
+        let document = Document::default();
+        let _ = FontTable::build(&document, &PipelineOptions::default());
+        FONT_IDS.with(|ids| {
+            let ids = ids.borrow();
+            assert!(
+                !ids.contains_key(&gone_key),
+                "the dropped buffer's entry goes"
+            );
+            assert!(ids.contains_key(&(kept.as_ptr() as usize, kept.len())));
+        });
+    }
+
+    /// The fallback face handed over as the buffer it is is held, not
+    /// copied; any other buffer is ignored.
+    #[test]
+    fn a_shared_fallback_is_held_not_copied() {
+        let face = Bytes::from(
+            std::fs::read(concat!(
+                env!("CARGO_MANIFEST_DIR"),
+                "/../../corpus/fonts/Lora.ttf"
+            ))
+            .expect("read Lora"),
+        );
+        let document = Document::default();
+        let options = PipelineOptions {
+            font: Some(&face[..]),
+            ..PipelineOptions::default()
+        };
+        let shared = FontTable::build_sharing(&document, &options, Some(&face));
+        assert_eq!(
+            shared.fallback.as_ref().map(|b| b.as_ptr()),
+            Some(face.as_ptr())
+        );
+        let other = Bytes::from(face.to_vec());
+        let copied = FontTable::build_sharing(&document, &options, Some(&other));
+        let held = copied.fallback.as_ref().map(|b| b.as_ptr());
+        assert_ne!(held, Some(face.as_ptr()));
+        assert_ne!(held, Some(other.as_ptr()));
     }
 }

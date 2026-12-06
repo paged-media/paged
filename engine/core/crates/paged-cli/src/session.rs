@@ -92,9 +92,10 @@ use paged_canvas::PageId;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
+use paged_host::{Notice, OpenOptions};
+
 use crate::engine::Session;
 use crate::expect_reply;
-use crate::options::DocumentOptions;
 
 #[derive(Deserialize)]
 #[serde(tag = "cmd", rename_all = "kebab-case")]
@@ -256,7 +257,7 @@ struct Live {
     /// Asset flags that arrived as their own `register-*` commands.
     /// Applied at the next load or blank document, which is exactly
     /// what those replies promise.
-    pending: DocumentOptions,
+    pending: OpenOptions,
 }
 
 impl Default for Live {
@@ -266,12 +267,9 @@ impl Default for Live {
             handle: None,
             // The protocol's fallback face is `defaultFont`, the caller's
             // to give (its docs say so): no bundled face stands in here.
-            pending: DocumentOptions {
-                fonts: Vec::new(),
-                font_family: Vec::new(),
-                font: None,
+            pending: OpenOptions {
                 no_default_font: true,
-                cmyk_profile: None,
+                ..OpenOptions::default()
             },
         }
     }
@@ -286,7 +284,7 @@ impl Live {
         font_family: &[String],
         cmyk_profile: Option<&str>,
         default_font: Option<&str>,
-    ) -> DocumentOptions {
+    ) -> OpenOptions {
         let mut opts = self.pending.clone();
         opts.fonts
             .extend(fonts.iter().map(std::path::PathBuf::from));
@@ -355,7 +353,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
             // The one door: registry, then load, then the working
             // colour space — the ordering rule lives in `open`, and
             // this command used to carry its own copy of it.
-            let handle = opts.open(&mut live.session, std::path::Path::new(&path))?;
+            let handle = live.session.open(std::path::Path::new(&path), &opts)?;
             let page_ids: Vec<String> = handle.page_ids.iter().map(|p| p.0.clone()).collect();
             let resp = json!({
                 "ok": true,
@@ -380,7 +378,7 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                 cmyk_profile.as_deref(),
                 default_font.as_deref(),
             );
-            opts.register_fonts(&mut live.session)?;
+            live.session.register_fonts(&opts)?;
             let font = opts.fallback_font()?;
             let reply = live.session.send(MainToWorkerKind::NewBlankDocument {
                 width_pt: width,
@@ -532,24 +530,13 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
                     .map(|p| p.size_pt[0])
                     .ok_or_else(|| anyhow!("page {} has no size", page_id.0))?
             };
-            let target_width_px = (width_pt * dpi / 72.0).round().max(1.0) as u32;
-            let reply = live.session.send(MainToWorkerKind::RequestSnapshot {
-                page_id: page_id.clone(),
-                target_width_px,
-                dpi: Some(dpi),
-                hide_items: Vec::new(),
-                // ADR 205 — a file the user keeps: drawn as the exports draw it.
-                markers: false,
-                only: Vec::new(),
-                clip: None,
-                format: Default::default(),
-                background: Default::default(),
-                trim: false,
-                quality: None,
-                story: None,
-            })?;
-            let png = expect_reply!(reply, WorkerToMainKind::SnapshotReady(p) => p,
-                format!("render page {}", page_id.0))?;
+            let png = paged_host::render::snapshot(
+                &mut live.session,
+                &page_id,
+                width_pt,
+                dpi,
+                &format!("render page {}", page_id.0),
+            )?;
             std::fs::write(&out, &png.png_bytes).with_context(|| format!("write {out}"))?;
             Ok(json!({
                 "ok": true,
@@ -566,24 +553,17 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
         } => {
             let bytes = match format.as_str() {
                 "idml" => {
-                    let reply = live
-                        .session
-                        .send(MainToWorkerKind::ExportIdml { link_base: None })?;
-                    let (bytes, lost) = expect_reply!(reply,
-                        WorkerToMainKind::IdmlExported { idml_bytes, lost, .. } => (idml_bytes, lost),
-                        "export idml")?;
-                    for line in &lost {
-                        eprintln!("lost in translation to IDML: {}", line.message);
+                    let idml = paged_host::export::export_idml(&mut live.session, None)?;
+                    for loss in idml.lost {
+                        live.session.notice(Notice::IdmlLoss {
+                            message: loss.message,
+                        });
                     }
-                    bytes.into_vec()
+                    idml.bytes
                 }
                 // The container scheme tracks the engine wire protocol;
                 // the export kind stamps the binary's own version.
-                "paged" => {
-                    let reply = live.session.send(MainToWorkerKind::ExportPaged {})?;
-                    expect_reply!(reply, WorkerToMainKind::PagedExported { bytes } => bytes.into_vec(),
-                        "export paged")?
-                }
+                "paged" => paged_host::export::export_paged(&mut live.session)?,
                 "pdf" => export_pdf(&mut live.session, options)?,
                 other => {
                     return Err(anyhow!(
@@ -599,27 +579,16 @@ fn handle(live: &mut Live, req: Request) -> Result<Value> {
     }
 }
 
-/// Export the live model to PDF through the same begin/page/finish
-/// session the editor's Export dialog drives, so a page that poisons
-/// the writer fails here exactly as it does there.
+/// Export the live model to PDF through the host's export, the same
+/// begin/page/finish session the editor's Export dialog drives. The
+/// options are the wire's own (`ExportPdfWireOptions`), as the protocol
+/// has always taken them; the writer's diagnostics are not printed here.
 fn export_pdf(session: &mut Session, options: Option<Value>) -> Result<Vec<u8>> {
     let wire: paged_canvas::channel::ExportPdfWireOptions = match options {
         Some(v) => serde_json::from_value(v).context("`options` is not ExportPdfWireOptions")?,
         None => Default::default(),
     };
-    let reply = session.send(MainToWorkerKind::ExportPdfBegin { options: wire })?;
-    let (id, page_count) = expect_reply!(reply,
-        WorkerToMainKind::ExportPdfBegun { session, page_count } => (session, page_count),
-        "begin pdf export")?;
-    for _ in 0..page_count {
-        let reply = session.send(MainToWorkerKind::ExportPdfPage { session: id })?;
-        expect_reply!(reply, WorkerToMainKind::ExportPdfProgress { .. } => (),
-            "export pdf page")?;
-    }
-    let reply = session.send(MainToWorkerKind::ExportPdfFinish { session: id })?;
-    let bytes = expect_reply!(reply, WorkerToMainKind::PdfExported { pdf_bytes, .. } => pdf_bytes,
-        "finish pdf")?;
-    Ok(bytes.into_vec())
+    Ok(paged_host::export::export_pdf(session, wire)?.bytes)
 }
 
 /// Lower-case hex encoding for the canonical state hash.
@@ -674,7 +643,7 @@ pub struct EngineSession {
 
 impl EngineSession {
     /// A session whose loads use `assets` (fonts, colour profile).
-    pub fn new(assets: DocumentOptions) -> EngineSession {
+    pub fn new(assets: OpenOptions) -> EngineSession {
         EngineSession {
             live: Live {
                 pending: assets,

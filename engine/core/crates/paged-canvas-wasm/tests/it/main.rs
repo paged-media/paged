@@ -8,5 +8,6 @@ mod committed_change_reports;
 mod dispatch;
 mod edit_reports;
 mod no_async_exports;
+mod registries;
 mod scene_cache;
 mod script_data;

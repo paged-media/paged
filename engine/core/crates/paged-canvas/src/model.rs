@@ -197,7 +197,46 @@ pub struct FontEntry {
     /// `None` registers the family bare and matches every style via
     /// the bare-family fall-through in `BytesResolver::resolve_font`.
     pub style: Option<String>,
-    pub bytes: Vec<u8>,
+    /// The face file, shared (engine ADR 1318): every registry, resolver
+    /// and font table that holds this face holds this one buffer, so a
+    /// font is one allocation however many loads and builds use it, and
+    /// the renderer's font-id memo (keyed by buffer) names it once.
+    pub bytes: bytes::Bytes,
+}
+
+/// Add `entry` to `registry` unless the latest registration of its
+/// `(family, style)` is the same face (engine ADR 1318). Registering a
+/// face again changes no lookup — the resolver keeps the last face per
+/// key, `font_face_lookup` the first — so a host that registers its
+/// fonts before every load (`paged-host`'s open does) no longer grows
+/// the registry by a copy of every face per load. Returns whether the
+/// entry was added.
+pub fn push_font_entry(registry: &mut Vec<FontEntry>, entry: FontEntry) -> bool {
+    let latest = registry
+        .iter()
+        .rev()
+        .find(|e| e.family == entry.family && e.style == entry.style);
+    if latest.is_some_and(|e| e.bytes == entry.bytes) {
+        return false;
+    }
+    registry.push(entry);
+    true
+}
+
+/// [`push_font_entry`]'s rule for colour profiles, by name: the profile
+/// `bytes` is not added under `name` again when the registry already ends
+/// with it there. Returns whether it was added.
+pub fn push_color_profile(
+    registry: &mut Vec<ColorProfileEntry>,
+    name: String,
+    bytes: Vec<u8>,
+) -> bool {
+    let latest = registry.iter().rev().find(|e| e.name == name);
+    if latest.is_some_and(|e| e.bytes == bytes) {
+        return false;
+    }
+    registry.push(ColorProfileEntry { name, bytes });
+    true
 }
 
 /// One-time facts about a loaded document. Sent to the main thread
@@ -586,7 +625,9 @@ pub struct CanvasModel {
     resource_render_scale: f32,
     /// Owned option inputs. `PipelineOptions` borrows from these on
     /// every rebuild; storing them owned keeps the worker self-contained.
-    font_bytes: Option<Vec<u8>>,
+    /// The fallback face is shared with the resolver and the font table
+    /// built over it (engine ADR 1318).
+    font_bytes: Option<bytes::Bytes>,
     /// Named per-family payloads consulted via `BytesResolver` during
     /// every (re)build. Owned by the model so the assets resolver
     /// borrowed in `PipelineOptions` doesn't need lifetimes leaking out.

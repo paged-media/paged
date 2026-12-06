@@ -66,7 +66,7 @@ fn registry_faces_name_variable_instances_like_indesign() {
     let entry = |family: &str, style: Option<&str>, file: &str| FontEntry {
         family: family.into(),
         style: style.map(str::to_string),
-        bytes: std::fs::read(dir.join(file)).expect(file),
+        bytes: std::fs::read(dir.join(file)).expect(file).into(),
     };
     let faces = registry_faces(&[
         entry("Fraunces", None, "Fraunces-VF.ttf"),
@@ -1505,7 +1505,7 @@ fn model_with_font(family: &str) -> Option<CanvasModel> {
         font_registry: vec![FontEntry {
             family: family.to_string(),
             style: None,
-            bytes: font,
+            bytes: font.into(),
         }],
         ..Default::default()
     };
@@ -1609,7 +1609,7 @@ fn font_face_lookup_serves_registered_bytes_and_misses_unknown() {
     let registry = vec![FontEntry {
         family: "Inter".to_string(),
         style: Some("Regular".to_string()),
-        bytes: bytes.clone(),
+        bytes: bytes.clone().into(),
     }];
     let hit = font_face_lookup(&registry, "Inter", None).expect("style-agnostic hit");
     assert_eq!(hit.bytes, bytes, "bytes serve exactly as registered");
@@ -1633,23 +1633,23 @@ fn font_face_lookup_prefers_exact_style_then_first_face() {
         FontEntry {
             family: "Demo".to_string(),
             style: None,
-            bytes: b"REGULAR".to_vec(),
+            bytes: b"REGULAR".to_vec().into(),
         },
         FontEntry {
             family: "Demo".to_string(),
             style: Some("Bold".to_string()),
-            bytes: b"BOLD".to_vec(),
+            bytes: b"BOLD".to_vec().into(),
         },
     ];
     assert_eq!(
         font_face_lookup(&registry, "Demo", Some("Bold"))
             .unwrap()
             .bytes,
-        b"BOLD"
+        &b"BOLD"[..]
     );
     assert_eq!(
         font_face_lookup(&registry, "Demo", None).unwrap().bytes,
-        b"REGULAR"
+        &b"REGULAR"[..]
     );
 }
 
