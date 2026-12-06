@@ -166,6 +166,7 @@ pub fn run(
         assets: assets.host(),
         notices: NoticeSink::Stderr,
         console: ConsoleSink::Keep,
+        profiles: Vec::new(),
     });
     let given = match doc {
         Some(doc) => Some(app.open_file(doc, &OpenOptions::default())?),
