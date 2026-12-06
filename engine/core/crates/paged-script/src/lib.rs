@@ -74,10 +74,13 @@ pub use host::{active_document, run_on_host, set_active_document, ScriptDocument
 /// paged's object model (engine ADR 1322).
 pub mod object_model;
 mod outcome;
+mod segment;
 use budget::{budgeted_context, native_clock};
 pub use budget::{classify_budget_message, format_error, Clock, ScriptBudget, ScriptBudgetKind};
 use host::guarded;
 use outcome::{element_id_address_of, format_value, outcome_of, Outcome};
+pub use segment::segment_armed;
+use segment::{enter_segment, leave_segment};
 mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
@@ -260,54 +263,6 @@ impl std::fmt::Debug for ScriptSession {
             .field("rounds", &self.rounds)
             .finish_non_exhaustive()
     }
-}
-
-/// Disarms the per-segment thread-locals when it goes out of scope, so a
-/// panic or an early return inside a segment cannot leave the model
-/// pointer or the clock reference behind for a later host call to read
-/// after the borrow they were made from has ended.
-#[must_use = "the segment is disarmed when the guard is dropped"]
-struct SegmentGuard;
-
-impl Drop for SegmentGuard {
-    fn drop(&mut self) {
-        // `try_with`: a thread that is ending may already have dropped them.
-        let _ = MODEL_PTR.try_with(|p| *p.borrow_mut() = None);
-        budget::disarm();
-    }
-}
-
-/// Whether a segment's model pointer or clock is armed. Outside a running
-/// script this is `false`, also after one that panicked.
-#[doc(hidden)]
-pub fn segment_armed() -> bool {
-    MODEL_PTR.with(|p| p.borrow().is_some()) || budget::armed() || host::armed()
-}
-
-/// Arm the per-segment thread-locals (model, deadline) for one synchronous
-/// stretch of a script. The returned guard disarms them when the caller's
-/// frame ends, however it ends ([`leave_segment`] does so earlier, on the
-/// ordinary path); both run on the same stack, which is what keeps the
-/// lifetime-erased pointers sound.
-fn enter_segment(
-    model: &mut CanvasModel,
-    budget: &ScriptBudget,
-    clock: &Clock<'_>,
-) -> SegmentGuard {
-    let ptr = model as *mut CanvasModel;
-    MODEL_PTR.with(|p| *p.borrow_mut() = Some(ptr));
-    // From here on: the host's clock below may panic.
-    let guard = SegmentGuard;
-    OUTPUT.with(|o| o.borrow_mut().clear());
-    budget::arm(budget, clock);
-    guard
-}
-
-fn leave_segment() -> Vec<String> {
-    let output = OUTPUT.with(|o| std::mem::take(&mut *o.borrow_mut()));
-    MODEL_PTR.with(|p| *p.borrow_mut() = None);
-    budget::disarm();
-    output
 }
 
 /// v71 — start a script. `host_objects`: the caller answers
@@ -1342,6 +1297,13 @@ fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             guarded(object_model::paragraphs),
             js_string!("paragraphs"),
             1,
+        )
+        .function(guarded(documents::read), js_string!("read"), 1)
+        .function(guarded(documents::digest), js_string!("digest"), 0)
+        .function(
+            guarded(documents::template_fields),
+            js_string!("templateFields"),
+            0,
         )
         .build();
     // Core ADR 1015 — `paged.actions.*`: the action registry.

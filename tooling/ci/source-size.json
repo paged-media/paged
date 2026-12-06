@@ -11,7 +11,7 @@
     "engine/core/crates/paged-canvas/src/channel.rs": 7665,
     "modules/image/image-js/src/layers.rs": 7662,
     "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 7012,
-    "engine/core/crates/paged-script/src/lib.rs": 6490,
+    "engine/core/crates/paged-script/src/lib.rs": 6452,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6312,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6144,
     "engine/core/crates/idml-import/src/spread.rs": 5868,

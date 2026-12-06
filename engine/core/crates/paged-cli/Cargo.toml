@@ -17,7 +17,6 @@ path = "src/main.rs"
 # options. Every subcommand drives documents through it.
 paged-host = { path = "../paged-host" }
 paged-host-api = { path = "../paged-host-api" }
-paged-pixel = { path = "../paged-pixel" }
 # The document lane. `paged-canvas` brings the CPU rasterizer (its
 # default `cpu` feature) and, through it, the renderer, the PDF
 # exporter, mutate, store and colour — so this leaf crate can hold every

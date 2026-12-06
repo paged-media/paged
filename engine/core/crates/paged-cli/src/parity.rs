@@ -1,0 +1,506 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The command line and scripting are one surface (PM-0022 §2, engine ADR
+//! 1323): every command of `cli.json` paired with its scripting
+//! counterpart, every document-lifecycle function of the scripting catalog
+//! paired with its command, and every flag that fills one of the host's
+//! option types mapped onto the type's fields. A command with no
+//! counterpart, and a lifecycle function with no command, carry the reason
+//! here; the tests (`tests/it/cli_script_parity.rs`) fail on anything
+//! missing, and the generated `docs/reference/cli-script-parity.json` is
+//! held current.
+
+use serde::Serialize;
+use serde_json::{json, Value};
+
+/// What a command is to scripting.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Counterpart {
+    /// The script does the same through these (`paged.*` functions of the
+    /// catalog, `kind.member`s of the object model). `conformance` names the
+    /// byte-for-byte test that runs both doors on the same fixture.
+    Script {
+        members: &'static [&'static str],
+        conformance: Option<&'static str>,
+        note: &'static str,
+    },
+    /// A process mode or a tool, not a document operation.
+    Process { reason: &'static str },
+    /// A gap with its reason and what closes it.
+    Pending { reason: &'static str },
+}
+
+const fn script(
+    members: &'static [&'static str],
+    conformance: Option<&'static str>,
+) -> Counterpart {
+    Counterpart::Script {
+        members,
+        conformance,
+        note: "",
+    }
+}
+
+const fn noted(
+    members: &'static [&'static str],
+    conformance: Option<&'static str>,
+    note: &'static str,
+) -> Counterpart {
+    Counterpart::Script {
+        members,
+        conformance,
+        note,
+    }
+}
+
+const READ: &[&str] = &["paged.read", "document.read"];
+
+/// Every command (a leaf of the command tree), as `cli.json` names it.
+pub const COMMANDS: &[(&str, Counterpart)] = &[
+    (
+        "render",
+        script(
+            &["document.render", "paged.renderDocument"],
+            Some("render_png"),
+        ),
+    ),
+    (
+        "inspect",
+        noted(
+            &[
+                "paged.documentInfo",
+                "paged.pages",
+                "paged.stories",
+                "paged.digest",
+            ],
+            None,
+            "a report of the document's info, pages, stories and page digests, each a script read",
+        ),
+    ),
+    (
+        "export",
+        script(
+            &["document.export", "paged.exportDocument"],
+            Some("export_pdf_idml_paged"),
+        ),
+    ),
+    (
+        "script",
+        Counterpart::Process {
+            reason: "the door scripts run through: it starts the application host a script \
+                     opens, saves and exports documents on",
+        },
+    ),
+    (
+        "package",
+        script(
+            &["document.package", "paged.packageDocument"],
+            Some("package_folder"),
+        ),
+    ),
+    (
+        "new",
+        script(&["paged.create", "document.save"], Some("new_document")),
+    ),
+    (
+        "gen emit",
+        Counterpart::Process {
+            reason: "a development tool: writes the engine's generated test fixtures, no document \
+                     is open",
+        },
+    ),
+    (
+        "gen emit-all",
+        Counterpart::Process {
+            reason: "a development tool: writes every generated test fixture",
+        },
+    ),
+    (
+        "diff",
+        Counterpart::Process {
+            reason: "the fidelity harness: compares two PNG files, no document is open",
+        },
+    ),
+    ("read layers", script(READ, Some("reads"))),
+    ("read collection", script(READ, Some("reads"))),
+    ("read frame-chain", script(READ, Some("reads"))),
+    ("read story-content", script(READ, Some("reads"))),
+    ("read style-properties", script(READ, None)),
+    ("read placeholders", script(READ, None)),
+    ("read color-preview", script(READ, None)),
+    ("read color-compute", script(READ, None)),
+    ("read gradient-detail", script(READ, None)),
+    ("read element-properties", script(READ, Some("reads"))),
+    ("read snippet", script(READ, None)),
+    ("read element-geometry", script(READ, Some("reads"))),
+    ("read group-leaves", script(READ, None)),
+    ("read path-anchors", script(READ, None)),
+    ("read text-outlines", script(READ, None)),
+    (
+        "read snap-point",
+        noted(
+            READ,
+            None,
+            "--grid first turns the session's grid snapping on (SetSnapSettings), a setting \
+             rather than a read",
+        ),
+    ),
+    ("read planar-regions", script(READ, None)),
+    ("read measure-text", script(READ, None)),
+    ("read placed-asset", script(READ, None)),
+    ("read font-face", script(READ, None)),
+    ("read swatch-library", script(READ, None)),
+    (
+        "place",
+        script(&["frame.place", "paged.placeFile"], Some("place_file")),
+    ),
+    ("set", script(&["paged.set"], Some("set_property"))),
+    ("get", script(&["paged.get"], None)),
+    (
+        "invoke",
+        noted(
+            &["paged.batch"],
+            None,
+            "a wire operation by name and arguments: what paged.batch applies (scripts also \
+             call each by its named paged.* function)",
+        ),
+    ),
+    (
+        "ops",
+        Counterpart::Process {
+            reason: "lists the operations `invoke` takes: the scripting catalog's own list, \
+                     which documents paged.* rather than acting on a document",
+        },
+    ),
+    (
+        "data batch",
+        Counterpart::Pending {
+            reason: "paged.data's batch runner lives in paged-cli's data session; it moves into \
+                     the host with the Rust data merge (PM-0022 Phase 5)",
+        },
+    ),
+    (
+        "data bindings",
+        Counterpart::Pending {
+            reason: "the bindings a document's labels carry are read by paged-cli's data \
+                     session; a script reads its data as paged.data.* (paged script --source), \
+                     the bindings themselves move into the host with the Rust data merge \
+                     (PM-0022 Phase 5)",
+        },
+    ),
+    (
+        "data apply",
+        Counterpart::Pending {
+            reason: "applying the bindings at a record runs in paged-cli's data session \
+                     (fetching, lowering, swatches); it moves into the host, and so to \
+                     scripts, with the Rust data merge (PM-0022 Phase 5)",
+        },
+    ),
+    ("parts list", script(READ, None)),
+    ("parts read", script(READ, None)),
+    (
+        "parts write",
+        Counterpart::Pending {
+            reason: "writing a .paged container's part is the modules' door (the plug-in host's \
+                     parts); paged.* has no part write yet",
+        },
+    ),
+    (
+        "parts delete",
+        Counterpart::Pending {
+            reason: "deleting a container part is the modules' door, as writing one is",
+        },
+    ),
+    ("query", script(&["paged.query"], Some("reads"))),
+    (
+        "comments",
+        Counterpart::Process {
+            reason: "reads the comment annotations of a PDF file; no document is open",
+        },
+    ),
+    (
+        "describe",
+        Counterpart::Process {
+            reason: "describes the API itself (the scripting catalog and the protocol); a script \
+                     reads its rows as paged.schema",
+        },
+    ),
+    ("digest", script(&["paged.digest"], Some("reads"))),
+    (
+        "session",
+        Counterpart::Process {
+            reason: "a process mode: the NDJSON session a host drives",
+        },
+    ),
+    (
+        "mcp",
+        Counterpart::Process {
+            reason: "a process mode: the MCP server a model drives (its run_script tool is a \
+                     paged.* script)",
+        },
+    ),
+    (
+        "engine-serve",
+        Counterpart::Process {
+            reason: "a process mode: the HTTP service (its /run takes a paged.* script)",
+        },
+    ),
+    (
+        "template fields",
+        script(&["paged.templateFields"], Some("template")),
+    ),
+    (
+        "template fill",
+        script(
+            &["document.fillTemplate", "paged.fillTemplate"],
+            Some("template"),
+        ),
+    ),
+    (
+        "template check",
+        noted(
+            &["paged.open", "document.fillTemplate", "paged.digest"],
+            None,
+            "a verdict the command composes: the template refilled with the submission's values, \
+             compared page by page; a script composes it from the same three",
+        ),
+    ),
+    (
+        "library import",
+        Counterpart::Process {
+            reason: "the local library `paged mcp` serves: a process's store, not a document \
+                     operation",
+        },
+    ),
+    (
+        "library list",
+        Counterpart::Process {
+            reason: "the local library `paged mcp` serves",
+        },
+    ),
+];
+
+/// Every document-lifecycle function of the catalog (`kind: document`) and
+/// its command, or why a command line has none.
+pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
+    ("paged.open", Ok("export")),
+    ("paged.create", Ok("new")),
+    (
+        "paged.documents",
+        Err("a command works on one document: the one its DOC names"),
+    ),
+    (
+        "paged.activeDocument",
+        Err("a command works on one document: the one its DOC names"),
+    ),
+    (
+        "paged.activateDocument",
+        Err("a command works on one document: the one its DOC names"),
+    ),
+    (
+        "paged.selectDocument",
+        Err("a command works on one document: the one its DOC names"),
+    ),
+    ("paged.documentInfo", Ok("inspect")),
+    ("paged.saveDocument", Ok("export")),
+    (
+        "paged.closeDocument",
+        Err("a command's document closes when the command ends; -o saves it first"),
+    ),
+    ("paged.exportDocument", Ok("export")),
+    ("paged.renderDocument", Ok("render")),
+    ("paged.packageDocument", Ok("package")),
+    ("paged.placeFile", Ok("place")),
+    ("paged.fillTemplate", Ok("template fill")),
+    ("paged.exportProfiles", Ok("export")),
+];
+
+/// The flags that fill one of the host's option types, mapped onto its
+/// fields.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct OptionMap {
+    /// Where the flags are: a flattened group (`DocumentOptions`,
+    /// `PdfOptions`) or a command's own (`render`).
+    pub flags: &'static str,
+    /// The host's option type they fill.
+    pub host_type: &'static str,
+    /// Each flag (by its long name, or a positional by its id) and the
+    /// fields it fills.
+    pub fields: &'static [(&'static str, &'static [&'static str])],
+    /// The type's fields no flag fills, and why.
+    pub unflagged: &'static [(&'static str, &'static str)],
+    /// The command's flags that are not options of the type (its document,
+    /// its output, how it prints), and why.
+    pub not_options: &'static [(&'static str, &'static str)],
+}
+
+pub const OPTION_MAPS: &[OptionMap] = &[
+    OptionMap {
+        flags: "DocumentOptions",
+        host_type: "OpenOptions",
+        fields: &[
+            ("fonts", &["fonts"]),
+            ("font-family", &["fontFamily"]),
+            ("font", &["font"]),
+            ("no-default-font", &["noDefaultFont"]),
+            ("cmyk-profile", &["cmykProfile"]),
+        ],
+        unflagged: &[(
+            "copy",
+            "a command opens its document to read it or to write -o; it never saves over it, so \
+             it has no use for an untitled copy",
+        )],
+        not_options: &[],
+    },
+    OptionMap {
+        flags: "PdfOptions",
+        host_type: "PdfExportOptions",
+        fields: &[
+            ("profile", &["profile"]),
+            ("standard", &["standard"]),
+            ("output-intent", &["outputIntent"]),
+            ("output-condition", &["outputCondition"]),
+            ("marks", &["marks"]),
+            ("pages", &["pageFrom", "pageTo"]),
+            ("bookmarks", &["bookmarks"]),
+            ("tagged", &["tagged"]),
+            ("comments", &["comments"]),
+            ("bleed", &["bleed"]),
+            ("downsample-ppi", &["downsamplePpi"]),
+            ("color-policy", &["colorPolicy"]),
+        ],
+        unflagged: &[],
+        not_options: &[],
+    },
+    OptionMap {
+        flags: "render",
+        host_type: "RenderOptions",
+        fields: &[("page", &["page"]), ("all", &["all"]), ("dpi", &["dpi"])],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: the render's path"),
+        ],
+    },
+    OptionMap {
+        flags: "package",
+        host_type: "PackageOptions",
+        fields: &[
+            ("instructions", &["instructions"]),
+            ("no-paged", &["noPaged"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the folder written: the package's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "place",
+        host_type: "PlaceOptions",
+        fields: &[
+            ("fit", &["fit"]),
+            ("transform", &["transform"]),
+            ("layers", &["layers"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("frame", "the frame placed into: the call's frame"),
+            ("image", "the file placed: the call's path"),
+            ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "new",
+        host_type: "NewDocument",
+        fields: &[
+            ("size", &["size"]),
+            ("pages", &["pages"]),
+            ("facing", &["facing"]),
+        ],
+        unflagged: &[
+            (
+                "widthPt",
+                "the command line spells a page size with --size: a name or WxH in points",
+            ),
+            (
+                "heightPt",
+                "the command line spells a page size with --size: a name or WxH in points",
+            ),
+        ],
+        not_options: &[
+            (
+                "format",
+                "what is written: doc.save's path names it by its extension",
+            ),
+            ("out", "the file written: doc.save's path"),
+        ],
+    },
+];
+
+/// The table as `docs/reference/cli-script-parity.json` holds it.
+pub fn table() -> Value {
+    let pairs = COMMANDS
+        .iter()
+        .filter(|(_, c)| matches!(c, Counterpart::Script { .. }))
+        .count();
+    let process = COMMANDS
+        .iter()
+        .filter(|(_, c)| matches!(c, Counterpart::Process { .. }))
+        .count();
+    let pending = COMMANDS.len() - pairs - process;
+    json!({
+        "about": "The command line and scripting are one surface (PM-0022 §2, engine ADR 1323): \
+                  every command of paged-cli/cli.json with its scripting counterpart, every \
+                  document-lifecycle function of the scripting catalog with its command, every \
+                  flag that fills a host option type with the fields it fills. Generated from \
+                  paged-cli's parity table (`cargo run -p paged-cli --example \
+                  emit-cli-script-parity`); tests fail on a command or a function with no \
+                  counterpart and no recorded reason, on a flag and a field that do not map, and \
+                  while this file is stale. `conformance` names the test that runs both doors on \
+                  one fixture and compares the outputs byte for byte.",
+        "summary": {
+            "commands": COMMANDS.len(),
+            "pairs": pairs,
+            "process": process,
+            "pending": pending,
+            "capabilities": CAPABILITIES.len(),
+            "capabilitiesWithACommand": CAPABILITIES.iter().filter(|(_, c)| c.is_ok()).count(),
+        },
+        "commands": COMMANDS.iter().map(|(command, c)| json!({ "command": command, "counterpart": c })).collect::<Vec<_>>(),
+        "capabilities": CAPABILITIES.iter().map(|(f, c)| match c {
+            Ok(command) => json!({ "function": f, "command": command }),
+            Err(reason) => json!({ "function": f, "reason": reason }),
+        }).collect::<Vec<_>>(),
+        "options": OPTION_MAPS.iter().map(|m| json!({
+            "flags": m.flags,
+            "hostType": m.host_type,
+            "fields": m.fields.iter().map(|(flag, fields)| json!({ "flag": flag, "fields": fields })).collect::<Vec<_>>(),
+            "unflagged": m.unflagged.iter().map(|(field, reason)| json!({ "field": field, "reason": reason })).collect::<Vec<_>>(),
+            "notOptions": m.not_options.iter().map(|(flag, reason)| json!({ "flag": flag, "reason": reason })).collect::<Vec<_>>(),
+        })).collect::<Vec<_>>(),
+    })
+}

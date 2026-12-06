@@ -183,3 +183,53 @@ everything else when the binary is missing.
   written with the matrix from the cases and doors the run executed
   (`PARITY_WRITE=1`). Regenerate it in the same commit as a case or a door.
 - **A new surface** is a `SURFACES` entry (`matrix.ts`) and its doors.
+
+## The command line and scripting
+
+The matrix above measures the catalog's operations through every surface. The
+command line's commands are a second axis, held the same way (PM-0022 §2,
+engine ADR 1323): **the command line and scripting are one surface.** A command
+and the `paged.*` script that does the same call the same `paged-host`
+function with the same option types (`paged-host-api`'s `OpenOptions`,
+`PdfExportOptions`, `RenderOptions`, `PackageOptions`, `PlaceOptions`,
+`NewDocument`), so their outputs are the same bytes.
+
+The table is
+[`engine/core/docs/reference/cli-script-parity.json`](../../engine/core/docs/reference/cli-script-parity.json),
+generated from `paged-cli/src/parity.rs`
+(`cargo run -p paged-cli --example emit-cli-script-parity`). It holds:
+
+- **every command** of `cli.json` (54 leaves) with its scripting counterpart —
+  a `paged.*` function of the catalog or a member of the object model
+  (`docs/reference/object-model.json`) — or the recorded reason it has none:
+  37 pairs, 12 process modes and tools (`script`, `session`, `mcp`,
+  `engine-serve`, `library …`, `gen …`, `diff`, `comments`, `describe`, `ops`),
+  5 pending with what closes them (`data batch`, `data bindings`, `data apply`
+  move into the host with the Rust data merge, PM-0022 Phase 5; `parts write`
+  and `parts delete` are the modules' door);
+- **every document-lifecycle function** of the catalog (`kind: document`, 15)
+  with its command, or why a command line has none (one document per command;
+  a command's document closes when it ends);
+- **every flag that fills a host option type**, mapped onto the type's fields
+  and back, with the fields no flag fills and the flags that are no option
+  (the document, the output, how a command prints) each with its reason.
+
+`paged-cli/tests/it/cli_script_parity.rs` fails on a command or a function
+with no counterpart and no reason, on a counterpart that does not exist, on a
+flag and a field that do not map, and while the JSON is stale.
+`tests/it/script_conformance.rs` runs each pair that names a conformance test
+through the `paged` binary and through `paged script` on the same fixture and
+compares the outputs byte for byte: `export` (PDF, IDML, `.paged`, a PDF
+profile), `render`, `package` (every file), `new`, `place`, `set`, `template
+fill` and `template fields`, and the reads (`paged read … --compact` and
+`paged.read(request)` print the same text; `digest`, `query`).
+
+### Adding a command or a lifecycle function
+
+- **A new command** fails the parity test until it has a row in `parity.rs`: a
+  scripting counterpart (and, for a document operation, a conformance test), or
+  a process or pending reason. Then regenerate the JSON.
+- **A new flag** that fills a host option type is mapped onto its field; a new
+  field of an option type gets its flag or a recorded reason.
+- **A new `paged.*` function of kind `document`** gets its command or a reason
+  in `CAPABILITIES`.

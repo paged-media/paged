@@ -69,6 +69,7 @@ pub mod link;
 mod open;
 pub mod package;
 pub mod profiles;
+pub mod reads;
 pub mod render;
 mod session;
 pub mod template;

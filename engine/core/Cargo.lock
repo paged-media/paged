@@ -4190,7 +4190,6 @@ dependencies = [
  "paged-model",
  "paged-mutate",
  "paged-pdf-annots",
- "paged-pixel",
  "paged-raster",
  "paged-repo",
  "paged-script",

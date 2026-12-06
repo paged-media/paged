@@ -699,6 +699,12 @@ fn host_functions() -> Vec<HostFn> {
            "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."),
         f!("paged.paragraphs", "(storyId)", "string[] (storyRange addresses) JSON | null", "read",
            "A story's paragraphs as storyRange addresses, in order: offsets count characters and not paragraph marks, as every story range does. null for a story the document does not have. The object model's story.paragraphs (engine ADR 1322)."),
+        f!("paged.read", "(request)", "reply JSON", "read",
+           "Ask one of the engine's diagnostic reads of the document the call acts on: a wire request that only answers ({ kind: \"requestFrameChain\", payload: { storyId } }, requestLayers, requestCollection, requestStoryContent, requestElementGeometry, requestSnapPoint, readPagedPart, …), answered with the reply's JSON — the text `paged read --compact` prints, byte for byte. Anything that is not a read throws invalid; a refusal throws refused. Needs a document host."),
+        f!("paged.digest", "()", "{pageDigests, combined, stateHash} JSON", "read",
+           "The verification oracle: every page's display-list digest, their FNV-1a fold and the model's state hash — what `paged digest` prints."),
+        f!("paged.templateFields", "()", "TemplateFieldSummary[] JSON", "read",
+           "The template's fields (engine ADR 1001): each field's name, kind, constraints and value — what `paged template fields --json` lists."),
         f!("paged.exportProfiles", "(kind)", "[{name, kind, description}] JSON", "document",
            "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."),
         // --- console (captured into the run output) ---

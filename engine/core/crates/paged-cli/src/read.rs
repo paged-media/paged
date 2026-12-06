@@ -369,7 +369,7 @@ pub fn run(what: &ReadCommand) -> Result<()> {
     // `[137,80,78,71,…]` on a terminal is not an answer.
     match what {
         ReadCommand::Layers { .. } => {
-            let reply = session.send(MainToWorkerKind::RequestLayers)?;
+            let reply = paged_host::reads::read(&mut session, MainToWorkerKind::RequestLayers)?;
             emit(&reply, compact)
         }
         ReadCommand::Collection { name, .. } => {
@@ -378,19 +378,28 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                     "{name:?} is not a collection. See `paged read collection --help`."
                 ));
             };
-            let reply = session.send(MainToWorkerKind::RequestCollection { name: collection })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestCollection { name: collection },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::FrameChain { story_id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestFrameChain {
-                story_id: story_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestFrameChain {
+                    story_id: story_id.clone(),
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::StoryContent { story_id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestStoryContent {
-                story_id: story_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestStoryContent {
+                    story_id: story_id.clone(),
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::StyleProperties {
@@ -407,20 +416,29 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                              object | cell | table"
                 )
             })?;
-            let reply = session.send(MainToWorkerKind::RequestStyleProperties {
-                collection,
-                style_id: style_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestStyleProperties {
+                    collection,
+                    style_id: style_id.clone(),
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::Placeholders { .. } => {
-            let reply = session.send(MainToWorkerKind::RequestDocumentPlaceholders)?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestDocumentPlaceholders,
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::ColorPreview { swatch_id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestColorPreview {
-                swatch_id: swatch_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestColorPreview {
+                    swatch_id: swatch_id.clone(),
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::ColorCompute {
@@ -430,51 +448,74 @@ pub fn run(what: &ReadCommand) -> Result<()> {
             model,
             ..
         } => {
-            let reply = session.send(MainToWorkerKind::RequestColorCompute {
-                space: space.clone(),
-                value: value.clone(),
-                tint: *tint,
-                model: model.clone(),
-                alternate_space: None,
-                alternate_value: None,
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestColorCompute {
+                    space: space.clone(),
+                    value: value.clone(),
+                    tint: *tint,
+                    model: model.clone(),
+                    alternate_space: None,
+                    alternate_value: None,
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::GradientDetail { gradient_id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestGradientDetail {
-                gradient_id: gradient_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestGradientDetail {
+                    gradient_id: gradient_id.clone(),
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::ElementProperties { id, .. } => {
-            let reply =
-                session.send(MainToWorkerKind::RequestElementProperties { id: address(id)? })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestElementProperties { id: address(id)? },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::Snippet { ids, .. } => {
-            let reply = session.send(MainToWorkerKind::ExportElements {
-                element_ids: addresses(ids)?,
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::ExportElements {
+                    element_ids: addresses(ids)?,
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::ElementGeometry { ids, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestElementGeometry {
-                ids: addresses(ids)?,
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestElementGeometry {
+                    ids: addresses(ids)?,
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::GroupLeaves { group_id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestGroupLeaves {
-                group_id: group_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestGroupLeaves {
+                    group_id: group_id.clone(),
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::PathAnchors { id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestPathAnchors { id: address(id)? })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestPathAnchors { id: address(id)? },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::TextOutlines { id, .. } => {
-            let reply = session.send(MainToWorkerKind::RequestTextOutlines { id: address(id)? })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestTextOutlines { id: address(id)? },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::SnapPoint {
@@ -498,24 +539,30 @@ pub fn run(what: &ReadCommand) -> Result<()> {
                 .into_iter()
                 .map(|id| paged_canvas::snap_point::SnapExclude { id, anchors: None })
                 .collect();
-            let reply = session.send(MainToWorkerKind::RequestSnapPoint {
-                query: paged_canvas::snap_point::SnapPointQuery {
-                    page_id: paged_wire::PageId(page.clone()),
-                    point: [*x, *y],
-                    camera_scale: *camera_scale,
-                    exclude,
-                    extra_points: Vec::new(),
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestSnapPoint {
+                    query: paged_canvas::snap_point::SnapPointQuery {
+                        page_id: paged_wire::PageId(page.clone()),
+                        point: [*x, *y],
+                        camera_scale: *camera_scale,
+                        exclude,
+                        extra_points: Vec::new(),
+                    },
                 },
-            })?;
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::PlanarRegions { ids, point, .. } => {
             // clap's `num_args = 2` gives a Vec; the wire wants a pair.
             let point = point.as_ref().map(|xy| [xy[0], xy[1]]);
-            let reply = session.send(MainToWorkerKind::RequestPlanarRegions {
-                element_ids: addresses(ids)?,
-                point,
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestPlanarRegions {
+                    element_ids: addresses(ids)?,
+                    point,
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::MeasureText {
@@ -525,20 +572,26 @@ pub fn run(what: &ReadCommand) -> Result<()> {
             style,
             ..
         } => {
-            let reply = session.send(MainToWorkerKind::RequestMeasureText {
-                family: family.clone(),
-                style: style.clone(),
-                text: text.clone(),
-                size_pt: *size_pt,
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestMeasureText {
+                    family: family.clone(),
+                    style: style.clone(),
+                    text: text.clone(),
+                    size_pt: *size_pt,
+                },
+            )?;
             emit(&reply, compact)
         }
         ReadCommand::PlacedAsset {
             element_id, out, ..
         } => {
-            let reply = session.send(MainToWorkerKind::RequestPlacedAssetBytes {
-                element_id: element_id.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestPlacedAssetBytes {
+                    element_id: element_id.clone(),
+                },
+            )?;
             if let WorkerToMainKind::PlacedAssetBytes {
                 element_id,
                 found,
@@ -566,10 +619,13 @@ pub fn run(what: &ReadCommand) -> Result<()> {
         ReadCommand::FontFace {
             family, style, out, ..
         } => {
-            let reply = session.send(MainToWorkerKind::RequestFontFaceBytes {
-                family: family.clone(),
-                style: style.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::RequestFontFaceBytes {
+                    family: family.clone(),
+                    style: style.clone(),
+                },
+            )?;
             if let WorkerToMainKind::FontFaceBytes {
                 found,
                 family,
@@ -595,9 +651,12 @@ pub fn run(what: &ReadCommand) -> Result<()> {
             emit(&reply, compact)
         }
         ReadCommand::SwatchLibrary { group, out, .. } => {
-            let reply = session.send(MainToWorkerKind::ExportSwatchLibrary {
-                group_id: group.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::ExportSwatchLibrary {
+                    group_id: group.clone(),
+                },
+            )?;
             match &reply {
                 WorkerToMainKind::SwatchLibraryExported { ase_bytes } => {
                     std::fs::write(out, ase_bytes.as_slice())?;

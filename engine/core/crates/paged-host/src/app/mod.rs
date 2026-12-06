@@ -335,7 +335,7 @@ impl App {
         let d = self.doc_mut(doc)?;
         let file = d.file.clone().unwrap_or_else(|| PathBuf::from(&d.name));
         let assets = d.assets.clone();
-        crate::package::build(&mut d.session, &file, &assets, out, options)
+        crate::package::into_folder(&mut d.session, &file, &assets, out, options)
     }
 
     /// Place the native file `file` into the frame `frame`: what `paged
@@ -660,6 +660,14 @@ impl DocumentHost for App {
         values: &[TemplateFieldValue],
     ) -> std::result::Result<(), HostError> {
         Ok(self.fill(doc, values.to_vec())?)
+    }
+
+    fn read(
+        &mut self,
+        doc: DocHandle,
+        request: &paged_canvas::channel::MainToWorkerKind,
+    ) -> std::result::Result<paged_canvas::channel::WorkerToMainKind, HostError> {
+        Ok(crate::reads::read(self.session(doc)?, request.clone())?)
     }
 
     fn asset(&mut self, path: &VPath) -> std::result::Result<Vec<u8>, HostError> {

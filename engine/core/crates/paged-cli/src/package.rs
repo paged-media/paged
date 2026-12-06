@@ -46,7 +46,7 @@
 
 use std::path::Path;
 
-use anyhow::{bail, Context, Result};
+use anyhow::Result;
 
 use crate::engine::Session;
 use crate::options::DocumentOptions;
@@ -65,58 +65,21 @@ pub struct PackageOptions<'a> {
 }
 
 pub fn run(doc: &Path, opts: &DocumentOptions, out: &Path, pkg: PackageOptions<'_>) -> Result<()> {
-    if out.exists()
-        && std::fs::read_dir(out)
-            .with_context(|| format!("read {}", out.display()))?
-            .next()
-            .is_some()
-    {
-        bail!(
-            "{} is not empty — a package goes into a new folder",
-            out.display()
-        );
-    }
-    // CLI-8: the document opens before the folder is made, and a package
-    // that fails after that takes back what it made, so a retry may use
-    // the same folder.
+    // CLI-8: a folder that cannot take the package is refused before the
+    // document opens; the host's package makes it, and takes back what it
+    // made when the package fails.
+    paged_host::package::check_folder(out)?;
     let mut session = Session::new();
     opts.open(&mut session, doc)?;
-    let existed = out.exists();
-    std::fs::create_dir_all(out.join(LINKS_DIR))
-        .with_context(|| format!("create {}", out.display()))?;
-    let made = out.to_path_buf();
     let host = paged_host::PackageOptions {
         instructions: pkg.instructions.map(str::to_string),
         no_paged: pkg.no_paged,
     };
-    let result = out
-        .canonicalize()
-        .with_context(|| format!("resolve {}", out.display()))
-        .and_then(|out| {
-            let done = paged_host::package::build(&mut session, doc, &opts.host(), &out, &host)?;
-            if pkg.json {
-                println!("{}", serde_json::to_string_pretty(&done.report)?);
-            } else {
-                print!("{}", done.text());
-            }
-            Ok(())
-        });
-    if result.is_err() {
-        // The folder was new or empty, so all it holds is this run's.
-        if existed {
-            if let Ok(entries) = std::fs::read_dir(&made) {
-                for entry in entries.flatten() {
-                    let path = entry.path();
-                    let _ = if path.is_dir() {
-                        std::fs::remove_dir_all(&path)
-                    } else {
-                        std::fs::remove_file(&path)
-                    };
-                }
-            }
-        } else {
-            let _ = std::fs::remove_dir_all(&made);
-        }
+    let done = paged_host::package::into_folder(&mut session, doc, &opts.host(), out, &host)?;
+    if pkg.json {
+        println!("{}", serde_json::to_string_pretty(&done.report)?);
+    } else {
+        print!("{}", done.text());
     }
-    result
+    Ok(())
 }

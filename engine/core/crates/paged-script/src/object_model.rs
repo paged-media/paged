@@ -287,6 +287,22 @@ pub const KINDS: &[Kind] = &[
                 },
                 "Insert a page after a page (or at the end); answers the new page.",
             ),
+            method(
+                "read",
+                "paged.read",
+                This::None,
+                &[Arg::Value],
+                Returns::Json,
+                "Ask one of the engine's diagnostic reads (`paged read`'s requests).",
+            ),
+            method(
+                "query",
+                "paged.query",
+                This::None,
+                &[Arg::Value],
+                Returns::Objects { kind: "auto" },
+                "The objects a selector matches, in document order.",
+            ),
         ],
     },
     Kind {

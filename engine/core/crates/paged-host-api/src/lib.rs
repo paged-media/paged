@@ -174,6 +174,18 @@ pub trait DocumentHost {
         Err(unsupported("place"))
     }
 
+    /// Ask one of the engine's diagnostic reads of a document: a wire
+    /// request that only answers (`paged read`'s), answered as the wire
+    /// answers it.
+    fn read(
+        &mut self,
+        doc: DocHandle,
+        request: &paged_canvas::channel::MainToWorkerKind,
+    ) -> Result<paged_canvas::channel::WorkerToMainKind, HostError> {
+        let _ = (doc, request);
+        Err(unsupported("answer the engine's reads"))
+    }
+
     /// Fill a template's fields as a filler (engine ADR 1001): the
     /// session takes the filler role, so a value the template does not
     /// permit is refused.

@@ -227,6 +227,30 @@
           },
           "summary": "Insert a page after a page (or at the end); answers the new page.",
           "this": "none"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.read",
+          "name": "read",
+          "returns": "json",
+          "summary": "Ask one of the engine's diagnostic reads (`paged read`'s requests).",
+          "this": "none"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.query",
+          "name": "query",
+          "returns": {
+            "objects": {
+              "kind": "auto"
+            }
+          },
+          "summary": "The objects a selector matches, in document order.",
+          "this": "none"
         }
       ],
       "properties": [

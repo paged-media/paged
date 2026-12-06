@@ -65,3 +65,43 @@ fn paragraphs() {
     );
     assert_eq!(ok(&mut m, "paged.paragraphs('Story/none')"), "null");
 }
+
+#[test]
+fn read() {
+    covers!("script:paged.read");
+    // The reads go through a document host (the command line's: its
+    // conformance tests compare them with `paged read`, byte for byte).
+    let mut m = blank();
+    let e = err(&mut m, "paged.read({ kind: 'requestLayers' })");
+    assert!(e.contains("noDocumentHost"), "{e}");
+    let e = err(&mut m, "paged.read({ kind: 'nonsense' })");
+    assert!(e.contains("invalidRequest"), "{e}");
+}
+
+#[test]
+fn digest() {
+    covers!("script:paged.digest");
+    let mut m = blank();
+    let out = reads(&mut m, "paged.digest()");
+    let want = serde_json::to_string(&m.digest_report()).unwrap();
+    assert_eq!(out, want);
+    let pid = page_id(&mut m);
+    ok(
+        &mut m,
+        &format!("paged.insertOval({pid:?}, [10, 10, 50, 50])"),
+    );
+    assert_ne!(
+        ok(&mut m, "paged.digest()"),
+        want,
+        "a write moves the digest"
+    );
+}
+
+#[test]
+fn template_fields() {
+    covers!("script:paged.templateFields");
+    let mut m = blank();
+    assert_eq!(reads(&mut m, "paged.templateFields()"), "[]");
+    let want = serde_json::to_string(&m.template_fields()).unwrap();
+    assert_eq!(ok(&mut m, "paged.templateFields()"), want);
+}

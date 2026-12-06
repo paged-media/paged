@@ -233,4 +233,30 @@ impl CanvasModel {
         }
         items
     }
+
+    /// The verification oracle (engine ADR 1323): every page's display-list
+    /// digest, their FNV-1a fold and the model's state hash. `paged digest`,
+    /// the NDJSON session's `digest` and a script's `paged.digest()` answer
+    /// it, byte for byte.
+    pub fn digest_report(&self) -> serde_json::Value {
+        use std::fmt::Write as _;
+        let mut page_digests = serde_json::Map::new();
+        let mut combined: u64 = paged_pixel::FNV1A_64_OFFSET;
+        for page_id in self.page_ids() {
+            let digest = self
+                .display_list_for_page(page_id)
+                .map_or(0, |dl| dl.digest());
+            combined = combined.wrapping_mul(paged_pixel::FNV1A_64_PRIME) ^ digest;
+            page_digests.insert(page_id.0.clone(), serde_json::json!(digest));
+        }
+        let mut state = String::new();
+        for b in self.current_state_hash() {
+            let _ = write!(state, "{b:02x}");
+        }
+        serde_json::json!({
+            "pageDigests": page_digests,
+            "combined": combined,
+            "stateHash": state,
+        })
+    }
 }

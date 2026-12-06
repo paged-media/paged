@@ -75,6 +75,62 @@ impl Packaged {
     }
 }
 
+/// Refuse a package folder that exists and is not empty: a package goes
+/// into a new folder.
+pub fn check_folder(out: &Path) -> Result<()> {
+    if out.exists()
+        && std::fs::read_dir(out)
+            .io_context(|| format!("read {}", out.display()))?
+            .next()
+            .is_some()
+    {
+        return Err(crate::Error::invalid(format!(
+            "{} is not empty — a package goes into a new folder",
+            out.display()
+        )));
+    }
+    Ok(())
+}
+
+/// The package of the document `doc` into the folder `out`, new or empty:
+/// the folder made, the package [`build`] there, and on a failure what it
+/// made taken back, so a retry may use the same folder. What `paged
+/// package` and a script's `doc.package(folder)` write (engine ADR 1323).
+pub fn into_folder(
+    session: &mut DocSession,
+    doc: &Path,
+    opts: &OpenOptions,
+    out: &Path,
+    pkg: &PackageOptions,
+) -> Result<Packaged> {
+    check_folder(out)?;
+    let existed = out.exists();
+    std::fs::create_dir_all(out.join(LINKS_DIR))
+        .io_context(|| format!("create {}", out.display()))?;
+    let result = out
+        .canonicalize()
+        .io_context(|| format!("resolve {}", out.display()))
+        .and_then(|resolved| build(session, doc, opts, &resolved, pkg));
+    if result.is_err() {
+        // The folder was new or empty, so all it holds is this run's.
+        if existed {
+            if let Ok(entries) = std::fs::read_dir(out) {
+                for entry in entries.flatten() {
+                    let path = entry.path();
+                    let _ = if path.is_dir() {
+                        std::fs::remove_dir_all(&path)
+                    } else {
+                        std::fs::remove_file(&path)
+                    };
+                }
+            }
+        } else {
+            let _ = std::fs::remove_dir_all(out);
+        }
+    }
+    result
+}
+
 /// The package of the document `doc`, open in `session` with `opts`,
 /// into the folder `out` (made, empty, resolved).
 pub fn build(

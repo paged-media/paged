@@ -340,3 +340,48 @@ pub(crate) fn profiles(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsRe
     let list = with_host(|h| h.export_profiles(kind)).unwrap_or_default();
     json_value(&serde_json::to_value(list).unwrap_or_default(), ctx)
 }
+
+/// `paged.read(request)` → the reply's JSON: one of the engine's
+/// diagnostic reads (`paged read`'s requests, `{ kind, payload }` as the
+/// wire spells them), asked of the document the call acts on through the
+/// host. The same text `paged read --compact` prints.
+pub(crate) fn read(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let json =
+        paged_action::js::value_to_json(args.get_or_undefined(0), ctx)?.unwrap_or(Value::Null);
+    let request: paged_canvas::channel::MainToWorkerKind =
+        serde_json::from_value(json).map_err(|e| {
+            throw(
+                "invalidRequest",
+                format!("a read is {{ kind, payload }}: {e}"),
+                ctx,
+            )
+        })?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    let reply = on_host("the engine's reads", ctx, |h| h.read(doc, &request))?;
+    match reply {
+        paged_canvas::channel::WorkerToMainKind::MutationFailed { error } => Err(throw(
+            "refused",
+            serde_json::to_string(&error).unwrap_or_default(),
+            ctx,
+        )),
+        paged_canvas::channel::WorkerToMainKind::PagedPartFailed { error } => {
+            Err(throw("refused", error, ctx))
+        }
+        reply => Ok(js_string!(serde_json::to_string(&reply).unwrap_or_default()).into()),
+    }
+}
+
+/// `paged.digest()` → the verification oracle's JSON (`paged digest`'s):
+/// every page's display-list digest, their fold, the state hash.
+pub(crate) fn digest(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
+    let report = crate::with_model(|m| m.digest_report());
+    Ok(js_string!(serde_json::to_string(&report).unwrap_or_default()).into())
+}
+
+/// `paged.templateFields()` → the template's fields, their kinds and values
+/// (`TemplateFieldSummary[]` JSON): what `paged template fields --json`
+/// lists.
+pub(crate) fn template_fields(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
+    let rows = crate::with_model(|m| m.template_fields());
+    Ok(js_string!(serde_json::to_string(&rows).unwrap_or_default()).into())
+}

@@ -189,9 +189,12 @@ pub fn run(what: &PartsCommand) -> Result<()> {
         } => {
             let mut session = Session::new();
             assets.open(&mut session, doc)?;
-            let reply = session.send(MainToWorkerKind::ListPagedParts {
-                prefix: prefix.clone(),
-            })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::ListPagedParts {
+                    prefix: prefix.clone(),
+                },
+            )?;
             if let Some(e) = failed(&reply) {
                 return Err(anyhow!("{e}"));
             }
@@ -213,7 +216,10 @@ pub fn run(what: &PartsCommand) -> Result<()> {
         } => {
             let mut session = Session::new();
             assets.open(&mut session, doc)?;
-            let reply = session.send(MainToWorkerKind::ReadPagedPart { path: path.clone() })?;
+            let reply = paged_host::reads::read(
+                &mut session,
+                MainToWorkerKind::ReadPagedPart { path: path.clone() },
+            )?;
             if let Some(e) = failed(&reply) {
                 return Err(anyhow!("{e}"));
             }

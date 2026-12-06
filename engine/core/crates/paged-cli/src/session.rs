@@ -321,18 +321,7 @@ fn emit(out: &mut impl Write, value: &Value) -> Result<()> {
 /// subcommand, so the two surfaces cannot answer the same question
 /// differently — which two copies of a hash fold eventually always do.
 pub fn digest_payload(m: &paged_canvas::CanvasModel) -> Value {
-    let mut page_digests = serde_json::Map::new();
-    let mut combined: u64 = paged_pixel::FNV1A_64_OFFSET;
-    for page_id in m.page_ids() {
-        let digest = m.display_list_for_page(page_id).map_or(0, |dl| dl.digest());
-        combined = combined.wrapping_mul(paged_pixel::FNV1A_64_PRIME) ^ digest;
-        page_digests.insert(page_id.0.clone(), json!(digest));
-    }
-    json!({
-        "pageDigests": page_digests,
-        "combined": combined,
-        "stateHash": hex(&m.current_state_hash()),
-    })
+    m.digest_report()
 }
 
 fn handle(live: &mut Live, req: Request) -> Result<Value> {
@@ -589,16 +578,6 @@ fn export_pdf(session: &mut Session, options: Option<Value>) -> Result<Vec<u8>> 
         None => Default::default(),
     };
     Ok(paged_host::export::export_pdf(session, wire)?.bytes)
-}
-
-/// Lower-case hex encoding for the canonical state hash.
-fn hex(bytes: &[u8]) -> String {
-    use std::fmt::Write as _;
-    let mut out = String::with_capacity(bytes.len() * 2);
-    for b in bytes {
-        let _ = write!(out, "{b:02x}");
-    }
-    out
 }
 
 /// Resolve a `render`/page reference that is either a zero-based page

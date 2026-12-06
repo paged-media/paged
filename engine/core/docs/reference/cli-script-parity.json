@@ -1,0 +1,916 @@
+{
+  "about": "The command line and scripting are one surface (PM-0022 §2, engine ADR 1323): every command of paged-cli/cli.json with its scripting counterpart, every document-lifecycle function of the scripting catalog with its command, every flag that fills a host option type with the fields it fills. Generated from paged-cli's parity table (`cargo run -p paged-cli --example emit-cli-script-parity`); tests fail on a command or a function with no counterpart and no recorded reason, on a flag and a field that do not map, and while this file is stale. `conformance` names the test that runs both doors on one fixture and compares the outputs byte for byte.",
+  "capabilities": [
+    {
+      "command": "export",
+      "function": "paged.open"
+    },
+    {
+      "command": "new",
+      "function": "paged.create"
+    },
+    {
+      "function": "paged.documents",
+      "reason": "a command works on one document: the one its DOC names"
+    },
+    {
+      "function": "paged.activeDocument",
+      "reason": "a command works on one document: the one its DOC names"
+    },
+    {
+      "function": "paged.activateDocument",
+      "reason": "a command works on one document: the one its DOC names"
+    },
+    {
+      "function": "paged.selectDocument",
+      "reason": "a command works on one document: the one its DOC names"
+    },
+    {
+      "command": "inspect",
+      "function": "paged.documentInfo"
+    },
+    {
+      "command": "export",
+      "function": "paged.saveDocument"
+    },
+    {
+      "function": "paged.closeDocument",
+      "reason": "a command's document closes when the command ends; -o saves it first"
+    },
+    {
+      "command": "export",
+      "function": "paged.exportDocument"
+    },
+    {
+      "command": "render",
+      "function": "paged.renderDocument"
+    },
+    {
+      "command": "package",
+      "function": "paged.packageDocument"
+    },
+    {
+      "command": "place",
+      "function": "paged.placeFile"
+    },
+    {
+      "command": "template fill",
+      "function": "paged.fillTemplate"
+    },
+    {
+      "command": "export",
+      "function": "paged.exportProfiles"
+    }
+  ],
+  "commands": [
+    {
+      "command": "render",
+      "counterpart": {
+        "conformance": "render_png",
+        "kind": "script",
+        "members": [
+          "document.render",
+          "paged.renderDocument"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "inspect",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.documentInfo",
+          "paged.pages",
+          "paged.stories",
+          "paged.digest"
+        ],
+        "note": "a report of the document's info, pages, stories and page digests, each a script read"
+      }
+    },
+    {
+      "command": "export",
+      "counterpart": {
+        "conformance": "export_pdf_idml_paged",
+        "kind": "script",
+        "members": [
+          "document.export",
+          "paged.exportDocument"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "script",
+      "counterpart": {
+        "kind": "process",
+        "reason": "the door scripts run through: it starts the application host a script opens, saves and exports documents on"
+      }
+    },
+    {
+      "command": "package",
+      "counterpart": {
+        "conformance": "package_folder",
+        "kind": "script",
+        "members": [
+          "document.package",
+          "paged.packageDocument"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "new",
+      "counterpart": {
+        "conformance": "new_document",
+        "kind": "script",
+        "members": [
+          "paged.create",
+          "document.save"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "gen emit",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a development tool: writes the engine's generated test fixtures, no document is open"
+      }
+    },
+    {
+      "command": "gen emit-all",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a development tool: writes every generated test fixture"
+      }
+    },
+    {
+      "command": "diff",
+      "counterpart": {
+        "kind": "process",
+        "reason": "the fidelity harness: compares two PNG files, no document is open"
+      }
+    },
+    {
+      "command": "read layers",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read collection",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read frame-chain",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read story-content",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read style-properties",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read placeholders",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read color-preview",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read color-compute",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read gradient-detail",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read element-properties",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read snippet",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read element-geometry",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read group-leaves",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read path-anchors",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read text-outlines",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read snap-point",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": "--grid first turns the session's grid snapping on (SetSnapSettings), a setting rather than a read"
+      }
+    },
+    {
+      "command": "read planar-regions",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read measure-text",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read placed-asset",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read font-face",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "read swatch-library",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "place",
+      "counterpart": {
+        "conformance": "place_file",
+        "kind": "script",
+        "members": [
+          "frame.place",
+          "paged.placeFile"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "set",
+      "counterpart": {
+        "conformance": "set_property",
+        "kind": "script",
+        "members": [
+          "paged.set"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "get",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.get"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "invoke",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.batch"
+        ],
+        "note": "a wire operation by name and arguments: what paged.batch applies (scripts also call each by its named paged.* function)"
+      }
+    },
+    {
+      "command": "ops",
+      "counterpart": {
+        "kind": "process",
+        "reason": "lists the operations `invoke` takes: the scripting catalog's own list, which documents paged.* rather than acting on a document"
+      }
+    },
+    {
+      "command": "data batch",
+      "counterpart": {
+        "kind": "pending",
+        "reason": "paged.data's batch runner lives in paged-cli's data session; it moves into the host with the Rust data merge (PM-0022 Phase 5)"
+      }
+    },
+    {
+      "command": "data bindings",
+      "counterpart": {
+        "kind": "pending",
+        "reason": "the bindings a document's labels carry are read by paged-cli's data session; a script reads its data as paged.data.* (paged script --source), the bindings themselves move into the host with the Rust data merge (PM-0022 Phase 5)"
+      }
+    },
+    {
+      "command": "data apply",
+      "counterpart": {
+        "kind": "pending",
+        "reason": "applying the bindings at a record runs in paged-cli's data session (fetching, lowering, swatches); it moves into the host, and so to scripts, with the Rust data merge (PM-0022 Phase 5)"
+      }
+    },
+    {
+      "command": "parts list",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "parts read",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.read",
+          "document.read"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "parts write",
+      "counterpart": {
+        "kind": "pending",
+        "reason": "writing a .paged container's part is the modules' door (the plug-in host's parts); paged.* has no part write yet"
+      }
+    },
+    {
+      "command": "parts delete",
+      "counterpart": {
+        "kind": "pending",
+        "reason": "deleting a container part is the modules' door, as writing one is"
+      }
+    },
+    {
+      "command": "query",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.query"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "comments",
+      "counterpart": {
+        "kind": "process",
+        "reason": "reads the comment annotations of a PDF file; no document is open"
+      }
+    },
+    {
+      "command": "describe",
+      "counterpart": {
+        "kind": "process",
+        "reason": "describes the API itself (the scripting catalog and the protocol); a script reads its rows as paged.schema"
+      }
+    },
+    {
+      "command": "digest",
+      "counterpart": {
+        "conformance": "reads",
+        "kind": "script",
+        "members": [
+          "paged.digest"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "session",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a process mode: the NDJSON session a host drives"
+      }
+    },
+    {
+      "command": "mcp",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a process mode: the MCP server a model drives (its run_script tool is a paged.* script)"
+      }
+    },
+    {
+      "command": "engine-serve",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a process mode: the HTTP service (its /run takes a paged.* script)"
+      }
+    },
+    {
+      "command": "template fields",
+      "counterpart": {
+        "conformance": "template",
+        "kind": "script",
+        "members": [
+          "paged.templateFields"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "template fill",
+      "counterpart": {
+        "conformance": "template",
+        "kind": "script",
+        "members": [
+          "document.fillTemplate",
+          "paged.fillTemplate"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "template check",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "paged.open",
+          "document.fillTemplate",
+          "paged.digest"
+        ],
+        "note": "a verdict the command composes: the template refilled with the submission's values, compared page by page; a script composes it from the same three"
+      }
+    },
+    {
+      "command": "library import",
+      "counterpart": {
+        "kind": "process",
+        "reason": "the local library `paged mcp` serves: a process's store, not a document operation"
+      }
+    },
+    {
+      "command": "library list",
+      "counterpart": {
+        "kind": "process",
+        "reason": "the local library `paged mcp` serves"
+      }
+    }
+  ],
+  "options": [
+    {
+      "fields": [
+        {
+          "fields": [
+            "fonts"
+          ],
+          "flag": "fonts"
+        },
+        {
+          "fields": [
+            "fontFamily"
+          ],
+          "flag": "font-family"
+        },
+        {
+          "fields": [
+            "font"
+          ],
+          "flag": "font"
+        },
+        {
+          "fields": [
+            "noDefaultFont"
+          ],
+          "flag": "no-default-font"
+        },
+        {
+          "fields": [
+            "cmykProfile"
+          ],
+          "flag": "cmyk-profile"
+        }
+      ],
+      "flags": "DocumentOptions",
+      "hostType": "OpenOptions",
+      "notOptions": [],
+      "unflagged": [
+        {
+          "field": "copy",
+          "reason": "a command opens its document to read it or to write -o; it never saves over it, so it has no use for an untitled copy"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "profile"
+          ],
+          "flag": "profile"
+        },
+        {
+          "fields": [
+            "standard"
+          ],
+          "flag": "standard"
+        },
+        {
+          "fields": [
+            "outputIntent"
+          ],
+          "flag": "output-intent"
+        },
+        {
+          "fields": [
+            "outputCondition"
+          ],
+          "flag": "output-condition"
+        },
+        {
+          "fields": [
+            "marks"
+          ],
+          "flag": "marks"
+        },
+        {
+          "fields": [
+            "pageFrom",
+            "pageTo"
+          ],
+          "flag": "pages"
+        },
+        {
+          "fields": [
+            "bookmarks"
+          ],
+          "flag": "bookmarks"
+        },
+        {
+          "fields": [
+            "tagged"
+          ],
+          "flag": "tagged"
+        },
+        {
+          "fields": [
+            "comments"
+          ],
+          "flag": "comments"
+        },
+        {
+          "fields": [
+            "bleed"
+          ],
+          "flag": "bleed"
+        },
+        {
+          "fields": [
+            "downsamplePpi"
+          ],
+          "flag": "downsample-ppi"
+        },
+        {
+          "fields": [
+            "colorPolicy"
+          ],
+          "flag": "color-policy"
+        }
+      ],
+      "flags": "PdfOptions",
+      "hostType": "PdfExportOptions",
+      "notOptions": [],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "page"
+          ],
+          "flag": "page"
+        },
+        {
+          "fields": [
+            "all"
+          ],
+          "flag": "all"
+        },
+        {
+          "fields": [
+            "dpi"
+          ],
+          "flag": "dpi"
+        }
+      ],
+      "flags": "render",
+      "hostType": "RenderOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: the render's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "instructions"
+          ],
+          "flag": "instructions"
+        },
+        {
+          "fields": [
+            "noPaged"
+          ],
+          "flag": "no-paged"
+        }
+      ],
+      "flags": "package",
+      "hostType": "PackageOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the folder written: the package's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "fit"
+          ],
+          "flag": "fit"
+        },
+        {
+          "fields": [
+            "transform"
+          ],
+          "flag": "transform"
+        },
+        {
+          "fields": [
+            "layers"
+          ],
+          "flag": "layers"
+        }
+      ],
+      "flags": "place",
+      "hostType": "PlaceOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "frame",
+          "reason": "the frame placed into: the call's frame"
+        },
+        {
+          "flag": "image",
+          "reason": "the file placed: the call's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "size"
+          ],
+          "flag": "size"
+        },
+        {
+          "fields": [
+            "pages"
+          ],
+          "flag": "pages"
+        },
+        {
+          "fields": [
+            "facing"
+          ],
+          "flag": "facing"
+        }
+      ],
+      "flags": "new",
+      "hostType": "NewDocument",
+      "notOptions": [
+        {
+          "flag": "format",
+          "reason": "what is written: doc.save's path names it by its extension"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": [
+        {
+          "field": "widthPt",
+          "reason": "the command line spells a page size with --size: a name or WxH in points"
+        },
+        {
+          "field": "heightPt",
+          "reason": "the command line spells a page size with --size: a name or WxH in points"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "capabilities": 15,
+    "capabilitiesWithACommand": 10,
+    "commands": 54,
+    "pairs": 37,
+    "pending": 5,
+    "process": 12
+  }
+}
