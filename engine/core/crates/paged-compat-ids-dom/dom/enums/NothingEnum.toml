@@ -1,0 +1,9 @@
+# "No object": what a reference property answers when it points nowhere
+# (a last frame's `nextTextFrame`).
+name = "NothingEnum"
+
+[[value]]
+name = "NOTHING"
+fourcc = "nada"
+value = 1851876449
+source = "public-doc"

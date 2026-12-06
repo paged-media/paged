@@ -4222,6 +4222,23 @@ name = "paged-colour-math"
 version = "0.0.0"
 
 [[package]]
+name = "paged-compat-ids-dom"
+version = "0.0.0"
+dependencies = [
+ "boa_engine",
+ "getrandom 0.4.3",
+ "paged-action",
+ "paged-host-api",
+ "paged-introspect",
+ "paged-script",
+ "paged-wire",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "toml",
+]
+
+[[package]]
 name = "paged-compose"
 version = "0.0.0"
 dependencies = [
@@ -4536,6 +4553,15 @@ dependencies = [
  "paged-wire",
  "serde",
  "serde_json",
+]
+
+[[package]]
+name = "paged-host-api"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "serde",
+ "tempfile",
 ]
 
 [[package]]

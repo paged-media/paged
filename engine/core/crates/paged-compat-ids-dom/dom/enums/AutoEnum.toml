@@ -1,0 +1,9 @@
+# "Automatic": the script measurement unit's default, which follows the
+# document's own units. The number is unconfirmed (`tbd`).
+name = "AutoEnum"
+
+[[value]]
+name = "AUTO_VALUE"
+fourcc = "auto"
+value = 1635087471
+source = "tbd"

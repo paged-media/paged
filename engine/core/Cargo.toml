@@ -48,6 +48,12 @@ members = [
     "crates/paged-canvas-wasm",
     "crates/paged-export-pdf",
     "crates/paged-script",
+    # Engine ADR 1319 — the generic document host every script runtime, the
+    # command line and the servers reach documents through.
+    "crates/paged-host-api",
+    # PM-0022 — the InDesign Server compatibility adapter (`paged-compat-*`:
+    # the adapter layer, which nothing outside it may depend on).
+    "crates/paged-compat-ids-dom",
     "crates/paged-run",
     "crates/paged-cli",
     "crates/paged-host",

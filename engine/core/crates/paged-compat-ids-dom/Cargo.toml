@@ -1,0 +1,53 @@
+[package]
+name = "paged-compat-ids-dom"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The InDesign Server compatibility adapter's scripting object model (PM-0022, engine ADR 1320): ExtendScript and UXP scripts run in the engine's one sandbox, InDesign's names and numbers mapped onto paged's generic surfaces through the document host. Wasm-clean."
+
+[lints]
+workspace = true
+
+[features]
+default = ["gen"]
+# `dom-gen`: read `dom/`, check it against the catalog, write the runtime's
+# tables and `docs/reference/ids-dom.json`.
+gen = ["dep:toml"]
+
+[[bin]]
+name = "dom-gen"
+required-features = ["gen"]
+
+[dependencies]
+# The engine's interpreter, as paged-action and paged-script build it (Annex
+# B, engine ADR 001 amendment of 2026-12-06).
+boa_engine = { version = "0.22", default-features = false, features = ["annex-b"] }
+# The one sandbox: the context, the sliced whole-run and wall-clock budget.
+paged-action = { path = "../paged-action" }
+# The set planner and the error formatting of paged's own scripts.
+paged-script = { path = "../paged-script" }
+# The generic document host the adapter reaches documents through.
+paged-host-api = { path = "../paged-host-api" }
+# The catalog the description's bindings are checked against.
+paged-introspect = { path = "../paged-introspect" }
+# The selector grammar of `collection:` bindings.
+paged-wire = { path = "../paged-wire" }
+serde = { workspace = true }
+serde_json = "1"
+toml = { version = "1", optional = true }
+
+# Boa pulls in getrandom 0.4 (through rand); on wasm32-unknown-unknown it
+# needs a backend named, as paged-canvas-wasm names it, so this crate checks
+# for wasm on its own.
+[target.'cfg(target_arch = "wasm32")'.dependencies]
+getrandom = { version = "0.4", features = ["wasm_js"] }
+
+[dev-dependencies]
+paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
+tempfile = "3"
+
+[[test]]
+name = "description"
+required-features = ["gen"]

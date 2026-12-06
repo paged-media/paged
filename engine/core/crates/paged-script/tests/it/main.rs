@@ -25,5 +25,6 @@ mod script_basics;
 mod script_frame_proxy;
 mod script_surface;
 mod scripting_feature_evidence;
+mod set_planner;
 mod story_range_text_paths;
 mod story_text_reads;

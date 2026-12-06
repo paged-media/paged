@@ -1,0 +1,418 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! # paged-compat-ids-dom — the InDesign Server scripting adapter (PM-0022)
+//!
+//! A compatibility adapter: it runs ExtendScript (`.jsx`) and UXP (`.idjs`)
+//! scripts written for InDesign Server against paged, mapping InDesign's
+//! class, member and enumeration names, its enumeration and error numbers
+//! and its specifiers onto paged's own surfaces. It reaches documents only
+//! through generic paged surfaces: the document host
+//! ([`paged_host_api::DocumentHost`], engine ADR 1319), paged's object model
+//! and catalog, the wire's mutations and the set planner
+//! ([`paged_script::plan`]). Nothing outside the `paged-compat-*` layer
+//! depends on it.
+//!
+//! - [`run`] runs one script in the engine's one sandbox
+//!   ([`paged_action::js`]) with Annex B, a whole-run work budget and a
+//!   preemptive wall-clock budget, and answers its completion value, its
+//!   console lines, the script arguments it leaves and the error it ended
+//!   in, shaped as InDesign shapes errors (a number, a message, a line) with
+//!   paged's code beside them.
+//! - The object model is described in `dom/` (classes, enumerations,
+//!   errors; engine ADR 1320); `dom-gen` writes the runtime's tables
+//!   (`src/generated/`) and `docs/reference/ids-dom.json`, with the coverage
+//!   computed from the bindings.
+//! - Phase 0 executes the members bound to constants, no-ops, the adapter's
+//!   own resolvers (`app.scriptArgs`, the script preferences) and the host's
+//!   name; a member bound to paged's object model, a collection or a host
+//!   operation not wired yet throws `notYetBound`, an unsupported one
+//!   `unsupported`, an unknown one `unknownMember` — never a silent no-op.
+
+pub mod description;
+mod dom;
+pub mod error;
+pub mod es;
+#[cfg(feature = "gen")]
+pub mod gen;
+pub mod generated;
+mod uxp;
+mod value;
+
+use std::cell::RefCell;
+
+use boa_engine::Context;
+use paged_action::js::{run_sliced, sandbox_context, Deadline, JsBudget, Sandbox, Stopped};
+use paged_host_api::{ConsoleChannel, DocumentHost, VPath};
+use serde::{Deserialize, Serialize};
+
+pub use description::Bind;
+pub use error::IdsError;
+pub use value::IdsValue;
+
+/// The host operations a `session:` binding may name, and whether this
+/// runtime already executes it.
+pub const SESSION_OPS: &[(&str, bool)] = &[
+    ("documents", false),
+    ("open", false),
+    ("host-name", true),
+    ("document-name", false),
+    ("document-path", false),
+    ("save", false),
+    ("close", false),
+    ("export", false),
+];
+
+/// The adapter's own resolvers a `native:` binding may name, and whether
+/// this runtime already executes it.
+pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
+    ("script-args", true),
+    ("script-args.get-value", true),
+    ("script-args.set-value", true),
+    ("script-args.is-defined", true),
+    ("script-args.clear", true),
+    ("compat-version", true),
+    ("script-preferences", true),
+    ("measurement-unit", true),
+];
+
+/// The version of the scripting object model the adapter answers as
+/// `app.version` (engine ADR 1320; the desktop probe confirms the members
+/// it describes against this version).
+pub const COMPAT_VERSION: &str = "20.0";
+
+/// Whether this runtime executes a binding (the rest throws `notYetBound`
+/// until paged's object model carries it).
+pub fn runnable(bind: &Bind) -> bool {
+    match bind {
+        Bind::Const { .. } | Bind::Noop { .. } => true,
+        Bind::Native { resolver } => NATIVE_RESOLVERS
+            .iter()
+            .any(|(r, done)| r == resolver && *done),
+        Bind::Session { op } => SESSION_OPS.iter().any(|(o, done)| o == op && *done),
+        Bind::Object { .. }
+        | Bind::Path { .. }
+        | Bind::PathOnDoc { .. }
+        | Bind::Collection { .. }
+        | Bind::Unsupported { .. } => false,
+    }
+}
+
+/// The language of a script.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Language {
+    /// `.jsx`: ExtendScript, with `$`, the preprocessor directives and the
+    /// object model as globals.
+    ExtendScript,
+    /// `.idjs`: UXP, with `require("indesign")` and `require("uxp")`.
+    Uxp,
+}
+
+/// Where a script comes from.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Origin {
+    /// A file of the host's sandbox: errors name it, and when the request's
+    /// `source` is empty the runtime reads the script from it.
+    File(VPath),
+    /// Text the client sent.
+    Text,
+}
+
+/// The budget of one run. `wall_clock_ms` of `None` runs without a
+/// deadline (the work budget still applies).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunBudget {
+    pub loop_iterations: u64,
+    pub recursion_depth: usize,
+    pub wall_clock_ms: Option<u64>,
+}
+
+impl Default for RunBudget {
+    /// A server job's budget: a hundred million loop iterations' work, the
+    /// sandbox's recursion depth, a minute.
+    fn default() -> Self {
+        RunBudget {
+            loop_iterations: 100_000_000,
+            recursion_depth: 512,
+            wall_clock_ms: Some(60_000),
+        }
+    }
+}
+
+/// One script run.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunRequest {
+    pub language: Language,
+    pub source: String,
+    pub origin: Origin,
+    /// `app.scriptArgs` when the run starts, in order.
+    pub args: Vec<(String, String)>,
+    pub budget: RunBudget,
+}
+
+/// A line a script printed.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ConsoleLine {
+    pub channel: ConsoleChannel,
+    pub text: String,
+}
+
+/// A described member the run reached that paged does not run (yet).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct UnsupportedUse {
+    /// `Class.member`.
+    pub member: String,
+    /// The binding's `unsupported:` code, or `notYetBound`.
+    pub code: String,
+    pub count: u32,
+}
+
+/// What a run answers.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct RunOutcome {
+    /// The completion value (ExtendScript) or the value handed to
+    /// `require("uxp").script.setResult` (UXP); `Undefined` after an error.
+    pub result: IdsValue,
+    pub error: Option<IdsError>,
+    pub console: Vec<ConsoleLine>,
+    /// `app.scriptArgs` when the run ended, in order.
+    pub script_args_out: Vec<(String, String)>,
+    pub unsupported: Vec<UnsupportedUse>,
+}
+
+/// What the adapter keeps on the host for the session: the application
+/// preferences scripts set (they last from one run to the next, as an
+/// application's preferences do).
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct DomSessionState {
+    pub(crate) prefs: std::collections::BTreeMap<String, dom::Stored>,
+}
+
+/// The state of one run, held in its context while it runs.
+pub(crate) struct RunState {
+    pub console: Vec<ConsoleLine>,
+    /// A `$.write` not yet ended by a newline.
+    pub pending: String,
+    pub args: Vec<(String, String)>,
+    pub session: DomSessionState,
+    pub host_name: String,
+    pub unsupported: Vec<UnsupportedUse>,
+    pub dom: dom::Registry,
+    /// `require("uxp").script.setResult`'s value.
+    pub uxp_result: Option<boa_engine::JsValue>,
+}
+
+impl RunState {
+    pub fn line(&mut self, channel: ConsoleChannel, text: String) {
+        self.console.push(ConsoleLine { channel, text });
+    }
+
+    pub fn count(&mut self, member: String, code: &str) {
+        match self
+            .unsupported
+            .iter_mut()
+            .find(|u| u.member == member && u.code == code)
+        {
+            Some(u) => u.count += 1,
+            None => self.unsupported.push(UnsupportedUse {
+                member,
+                code: code.to_string(),
+                count: 1,
+            }),
+        }
+    }
+}
+
+/// The run's state, borrowed for `f`. `f` must not call into JavaScript.
+pub(crate) fn with_state<R>(ctx: &Context, f: impl FnOnce(&mut RunState) -> R) -> R {
+    let cell = ctx
+        .get_data::<RefCell<RunState>>()
+        .expect("a run's context holds its state");
+    f(&mut cell.borrow_mut())
+}
+
+/// The outcome of a run that ended before the script started: the arguments
+/// come back as they went in.
+fn outcome_error(error: IdsError, args: &[(String, String)]) -> RunOutcome {
+    RunOutcome {
+        result: IdsValue::Undefined,
+        error: Some(error),
+        console: Vec::new(),
+        script_args_out: args.to_vec(),
+        unsupported: Vec::new(),
+    }
+}
+
+/// Run one script on `host` (see the crate documentation). The host's
+/// documents and the adapter's session state outlive the run; the console
+/// lines are also handed to [`DocumentHost::console`] when it ends.
+pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
+    let path = match &req.origin {
+        Origin::File(p) => Some(p.clone()),
+        Origin::Text => None,
+    };
+    let file = path.as_ref().map(ToString::to_string);
+    let mut source = req.source.clone();
+    if source.is_empty() {
+        if let Some(p) = &path {
+            match host.fs().read(p) {
+                Ok(bytes) => source = String::from_utf8_lossy(&bytes).into_owned(),
+                Err(e) => {
+                    return outcome_error(
+                        IdsError::of(
+                            "include",
+                            "",
+                            "",
+                            &format!("cannot read the script {p}: {e}"),
+                            file,
+                        ),
+                        &req.args,
+                    )
+                }
+            }
+        }
+    }
+    let source = source
+        .strip_prefix('\u{feff}')
+        .unwrap_or(&source)
+        .to_string();
+    let source = match req.language {
+        Language::ExtendScript => match es::preprocess(&source) {
+            Ok(pre) => pre.source,
+            Err(mut e) => {
+                e.file = file;
+                return outcome_error(e, &req.args);
+            }
+        },
+        Language::Uxp => source,
+    };
+
+    let session = std::mem::take(host.state().get_or_default::<DomSessionState>());
+    let budget = JsBudget {
+        loop_iterations: req.budget.loop_iterations,
+        recursion_depth: req.budget.recursion_depth,
+    };
+    let mut ctx = match sandbox_context(Sandbox {
+        budget,
+        stack_size: None,
+        // Boa's own clock panics on wasm32-unknown-unknown (engine ADR 1059).
+        fixed_clock: cfg!(target_arch = "wasm32"),
+    }) {
+        Ok(ctx) => ctx,
+        Err(e) => {
+            *host.state().get_or_default::<DomSessionState>() = session;
+            return outcome_error(IdsError::of("internal", "", "", &e, file), &req.args);
+        }
+    };
+    ctx.insert_data(RefCell::new(RunState {
+        console: Vec::new(),
+        pending: String::new(),
+        args: req.args.clone(),
+        session,
+        host_name: host.host_info().name,
+        unsupported: Vec::new(),
+        dom: dom::Registry::default(),
+        uxp_result: None,
+    }));
+
+    let installed = match req.language {
+        Language::ExtendScript => {
+            dom::install_globals(&mut ctx).and_then(|()| es::install(&mut ctx))
+        }
+        Language::Uxp => uxp::install(&mut ctx),
+    };
+    let evaluated = match installed {
+        Err(e) => Err(Stopped::Js(e)),
+        Ok(()) => {
+            let host_ro: &dyn DocumentHost = &*host;
+            let clock = || host_ro.now_ms();
+            let deadline = req.budget.wall_clock_ms.map(|ms| Deadline {
+                clock: &clock,
+                at_ms: host_ro.now_ms() + ms as f64,
+            });
+            let path = file.as_deref().map(std::path::Path::new);
+            run_sliced(&mut ctx, &source, path, budget, deadline)
+        }
+    };
+
+    let (result, error) = match evaluated {
+        Ok(value) => {
+            let value = match req.language {
+                Language::Uxp => with_state(&ctx, |s| s.uxp_result.take()).unwrap_or_default(),
+                Language::ExtendScript => value,
+            };
+            (value::to_ids(&value, &mut ctx), None)
+        }
+        Err(Stopped::Js(e)) => (
+            IdsValue::Undefined,
+            Some(error::from_js(&e, &mut ctx, file, &source)),
+        ),
+        Err(Stopped::OverBudget) => (
+            IdsValue::Undefined,
+            Some(IdsError::of("overBudget", "", "", "loop", file)),
+        ),
+        Err(Stopped::OverTime) => (
+            IdsValue::Undefined,
+            Some(IdsError::of(
+                "overTime",
+                "",
+                "",
+                &req.budget.wall_clock_ms.unwrap_or_default().to_string(),
+                file,
+            )),
+        ),
+    };
+
+    let state = ctx
+        .remove_data::<RefCell<RunState>>()
+        .expect("a run's context holds its state")
+        .into_inner();
+    let RunState {
+        mut console,
+        pending,
+        args,
+        session,
+        unsupported,
+        ..
+    } = state;
+    if !pending.is_empty() {
+        console.push(ConsoleLine {
+            channel: ConsoleChannel::Log,
+            text: pending,
+        });
+    }
+    drop(ctx);
+    *host.state().get_or_default::<DomSessionState>() = session;
+    for line in &console {
+        host.console(line.channel, &line.text);
+    }
+    RunOutcome {
+        result,
+        error,
+        console,
+        script_args_out: args,
+        unsupported,
+    }
+}

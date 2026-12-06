@@ -1,0 +1,18 @@
+# Which dialogs a script may show. The numbers are unconfirmed (`tbd`):
+# the desktop probe records them.
+name = "UserInteractionLevels"
+
+[[value]]
+name = "INTERACT_WITH_ALL"
+value = 1699311169
+source = "tbd"
+
+[[value]]
+name = "INTERACT_WITH_ALERTS"
+value = 1699311170
+source = "tbd"
+
+[[value]]
+name = "NEVER_INTERACT"
+value = 1699640946
+source = "tbd"

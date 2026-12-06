@@ -1,0 +1,49 @@
+name = "TextFrame"
+collection = "TextFrames"
+address = "frame"
+specifier = "{parent}/textFrame[@id={id}]"
+
+[[member]]
+name = "contents"
+type = "string"
+access = "rw"
+bind = "unsupported:frame-contents"
+needs = "object:frame.contents (the text a frame of a thread holds, read and replaced)"
+
+[[member]]
+name = "geometricBounds"
+type = "bounds"
+units = "bounds"
+access = "rw"
+bind = "object:frame.frameBounds"
+
+[[member]]
+name = "label"
+type = "string"
+access = "rw"
+bind = "unsupported:script-label"
+needs = "object:frame.label (an item's plain-text label; paged's labels take only x-paged: keys with a JSON value)"
+
+[[member]]
+name = "overflows"
+type = "bool"
+bind = "unsupported:frame-overflows"
+needs = "object:frame.overflows (the story runs on past this frame)"
+
+[[member]]
+name = "parentStory"
+type = "Story"
+bind = "unsupported:frame-story"
+needs = "object:frame.story (the story a text frame shows)"
+
+[[member]]
+name = "nextTextFrame"
+type = "TextFrame|enum:NothingEnum"
+access = "rw"
+bind = "object:frame.nextTextFrame"
+
+[[member]]
+name = "previousTextFrame"
+type = "TextFrame|enum:NothingEnum"
+access = "rw"
+bind = "object:frame.previousTextFrame"

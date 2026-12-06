@@ -1,0 +1,11 @@
+# A paragraph of a story: a range of its text.
+name = "Paragraph"
+collection = "Paragraphs"
+address = "storyRange"
+specifier = "{parent}/paragraph[{index}]"
+
+[[member]]
+name = "contents"
+type = "string"
+access = "rw"
+bind = "object:story.content"
