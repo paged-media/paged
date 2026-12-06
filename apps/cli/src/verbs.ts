@@ -626,7 +626,7 @@ const run: Verb = {
   name: "run",
   usage: "<doc> <script.js> [-- args…]",
   summary:
-    "run a JS module with `paged` = host.objects + typed commands (global, and the default export's argument); saves when it wrote",
+    "run a JS module with `paged` = host.objects + typed commands, and `paged.model` = paged's object model (global, and the default export's argument); saves when it wrote",
   min: 2,
   max: 2,
   options: [OUT, NO_SAVE, OUTPUT_FORMAT],
@@ -684,6 +684,9 @@ const run: Verb = {
         return o.invoke(command, cmdArgs);
       },
       onDidChange: o.onDidChange.bind(o),
+      /** paged's object model (extensions ADR 1112): the one a plug-in's
+       *  `host.model` is, as the CLI's own host holds it. */
+      model: s.driver.model,
       undo: () => s.driver.document.undo(),
       redo: () => s.driver.document.redo(),
       async export(format: string, out: string) {
@@ -704,6 +707,11 @@ const run: Verb = {
     const g = globalThis as { paged?: unknown };
     const prev = g.paged;
     g.paged = paged;
+    // A write through the model is a `paged.*` run that wrote (the
+    // `scriptResult` change; the doors above count their own writes).
+    const changes = s.driver.document.onDidChange((e) => {
+      if (e.kind === "scriptResult") writes++;
+    });
     let result: unknown;
     try {
       const mod = (await import(
@@ -718,6 +726,7 @@ const run: Verb = {
         { logs },
       );
     } finally {
+      changes.dispose();
       g.paged = prev;
     }
     const saved = await saveIfAsked(

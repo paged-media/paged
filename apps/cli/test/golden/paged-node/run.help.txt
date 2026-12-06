@@ -3,7 +3,7 @@ $ paged-node run --help
 # stdout
 paged-node run <doc> <script.js> [-- args…]
 
-run a JS module with `paged` = host.objects + typed commands (global, and the default export's argument); saves when it wrote
+run a JS module with `paged` = host.objects + typed commands, and `paged.model` = paged's object model (global, and the default export's argument); saves when it wrote
 
 options:
   -o, --out <file>                   write the result here (format from the extension: .paged, .idml, .pdf)
