@@ -8,6 +8,7 @@ $ paged ids run hello.jsx --arg who=paged --json
       "text": "Hello, paged"
     }
   ],
+  "error": null,
   "errorNumber": 0,
   "errorString": null,
   "scriptArgs": [

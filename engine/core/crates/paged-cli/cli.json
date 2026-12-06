@@ -7602,6 +7602,20 @@
             },
             {
               "defaults": [],
+              "help": "A script to run after it on the same host, as a later `RunScript` of the session runs (the documents the first left open are open), repeatable; it takes no script arguments. Its outcome follows the first's (`then` in the JSON)",
+              "long": "then",
+              "name": "then",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SCRIPT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "A script argument, repeatable: `--arg name=value`, read with `app.scriptArgs.getValue(\"name\")`",
               "long": "arg",
               "name": "args",
@@ -7630,7 +7644,7 @@
             },
             {
               "defaults": [],
-              "help": "Print the outcome as JSON: the typed result, what the script wrote, its arguments as it left them",
+              "help": "Print the outcome as JSON: the typed result, what the script wrote, its arguments as it left them, the error with its line and file",
               "long": "json",
               "name": "json",
               "positional": false,
@@ -7641,9 +7655,79 @@
               "valueNames": [
                 "JSON"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
             }
           ],
-          "longAbout": "Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server.\n\nPrints what the script wrote, then its result; a script that fails exits 1 with InDesign's error number and message.",
+          "longAbout": "Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server.\n\nPrints what the script wrote, then its result; a script that fails exits 1 with InDesign's error number and message. Documents open with the font and profile flags every command takes.",
           "name": "run",
           "subcommands": []
         }

@@ -463,12 +463,19 @@ pub enum IdsCommand {
     /// `RunScript` runs it, without a server.
     ///
     /// Prints what the script wrote, then its result; a script that fails
-    /// exits 1 with InDesign's error number and message.
+    /// exits 1 with InDesign's error number and message. Documents open with
+    /// the font and profile flags every command takes.
     Run {
         /// The script. Inside the working directory, the scripts' file
         /// system, it is read through it (as `scriptFile`); elsewhere its
         /// text is sent (as `scriptText`).
         script: PathBuf,
+        /// A script to run after it on the same host, as a later `RunScript`
+        /// of the session runs (the documents the first left open are open),
+        /// repeatable; it takes no script arguments. Its outcome follows the
+        /// first's (`then` in the JSON).
+        #[arg(long = "then", value_name = "SCRIPT")]
+        then: Vec<PathBuf>,
         /// A script argument, repeatable: `--arg name=value`, read with
         /// `app.scriptArgs.getValue("name")`.
         #[arg(long = "arg", value_name = "NAME=VALUE", value_parser = crate::ids::name_value)]
@@ -478,9 +485,12 @@ pub enum IdsCommand {
         #[arg(long)]
         lang: Option<String>,
         /// Print the outcome as JSON: the typed result, what the script
-        /// wrote, its arguments as it left them.
+        /// wrote, its arguments as it left them, the error with its line and
+        /// file.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
     },
 }
 
