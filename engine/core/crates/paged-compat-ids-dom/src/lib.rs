@@ -51,6 +51,7 @@ pub mod es;
 #[cfg(feature = "gen")]
 pub mod gen;
 pub mod generated;
+mod host;
 mod uxp;
 mod value;
 
@@ -203,11 +204,12 @@ pub struct RunOutcome {
 }
 
 /// What the adapter keeps on the host for the session: the application
-/// preferences scripts set (they last from one run to the next, as an
-/// application's preferences do).
+/// preferences scripts set and the environment `$.setenv` writes (they
+/// last from one run to the next, as an application's do).
 #[derive(Debug, Clone, Default, PartialEq)]
 pub struct DomSessionState {
     pub(crate) prefs: std::collections::BTreeMap<String, dom::Stored>,
+    pub(crate) env: std::collections::BTreeMap<String, String>,
 }
 
 /// The state of one run, held in its context while it runs.
@@ -222,6 +224,8 @@ pub(crate) struct RunState {
     pub dom: dom::Registry,
     /// `require("uxp").script.setResult`'s value.
     pub uxp_result: Option<boa_engine::JsValue>,
+    /// ExtendScript's state: units, open files, `$`.
+    pub es: es::EsState,
 }
 
 impl RunState {
@@ -265,6 +269,26 @@ fn outcome_error(error: IdsError, args: &[(String, String)]) -> RunOutcome {
     }
 }
 
+/// The script's text: the request's, or its file's.
+fn script_text(host: &mut dyn DocumentHost, req: &RunRequest) -> Result<String, IdsError> {
+    if !req.source.is_empty() {
+        return Ok(req.source.clone());
+    }
+    let Origin::File(p) = &req.origin else {
+        return Ok(String::new());
+    };
+    match host.fs().read(p) {
+        Ok(bytes) => Ok(es::pre::decode(&bytes)),
+        Err(_) => Err(IdsError::of(
+            "include",
+            "",
+            "",
+            "File or folder does not exist",
+            Some(p.to_string()),
+        )),
+    }
+}
+
 /// Run one script on `host` (see the crate documentation). The host's
 /// documents and the adapter's session state outlive the run; the console
 /// lines are also handed to [`DocumentHost::console`] when it ends.
@@ -274,39 +298,23 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         Origin::Text => None,
     };
     let file = path.as_ref().map(ToString::to_string);
-    let mut source = req.source.clone();
-    if source.is_empty() {
-        if let Some(p) = &path {
-            match host.fs().read(p) {
-                Ok(bytes) => source = String::from_utf8_lossy(&bytes).into_owned(),
-                Err(e) => {
-                    return outcome_error(
-                        IdsError::of(
-                            "include",
-                            "",
-                            "",
-                            &format!("cannot read the script {p}: {e}"),
-                            file,
-                        ),
-                        &req.args,
-                    )
-                }
+    let folders = es::path::Folders::default();
+    let current = path
+        .as_ref()
+        .and_then(VPath::parent)
+        .unwrap_or_else(VPath::root);
+    let text = match script_text(host, &req) {
+        Ok(t) => t,
+        Err(e) => return outcome_error(e, &req.args),
+    };
+    let unit = match req.language {
+        Language::ExtendScript => {
+            match es::preprocess(&text, path.as_ref(), &*host.fs(), &folders, &current) {
+                Ok(unit) => unit,
+                Err(e) => return outcome_error(e, &req.args),
             }
         }
-    }
-    let source = source
-        .strip_prefix('\u{feff}')
-        .unwrap_or(&source)
-        .to_string();
-    let source = match req.language {
-        Language::ExtendScript => match es::preprocess(&source) {
-            Ok(pre) => pre.source,
-            Err(mut e) => {
-                e.file = file;
-                return outcome_error(e, &req.args);
-            }
-        },
-        Language::Uxp => source,
+        Language::Uxp => es::Unit::plain(&text, path.clone()),
     };
 
     let session = std::mem::take(host.state().get_or_default::<DomSessionState>());
@@ -326,16 +334,27 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
             return outcome_error(IdsError::of("internal", "", "", &e, file), &req.args);
         }
     };
+    let host_name = host.host_info().name;
+    let started = host.now_ms();
     ctx.insert_data(RefCell::new(RunState {
         console: Vec::new(),
         pending: String::new(),
         args: req.args.clone(),
         session,
-        host_name: host.host_info().name,
+        host_name,
         unsupported: Vec::new(),
         dom: dom::Registry::default(),
         uxp_result: None,
+        es: es::EsState::new(folders, current, started),
     }));
+
+    // From here until the link is dropped the host is reached through it
+    // only (host.rs).
+    let link = host::HostLink::new(host);
+    ctx.insert_data(host::HostData(link.clone()));
+    let main = es::add_unit(&ctx, unit);
+    let source = with_state(&ctx, |s| s.es.units[main].source.clone());
+    let unit_path = es::unit_path(main);
 
     let installed = match req.language {
         Language::ExtendScript => {
@@ -346,14 +365,19 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
     let evaluated = match installed {
         Err(e) => Err(Stopped::Js(e)),
         Ok(()) => {
-            let host_ro: &dyn DocumentHost = &*host;
-            let clock = || host_ro.now_ms();
+            let clock_link = link.clone();
+            let clock = move || clock_link.now_ms();
             let deadline = req.budget.wall_clock_ms.map(|ms| Deadline {
                 clock: &clock,
-                at_ms: host_ro.now_ms() + ms as f64,
+                at_ms: started + ms as f64,
             });
-            let path = file.as_deref().map(std::path::Path::new);
-            run_sliced(&mut ctx, &source, path, budget, deadline)
+            run_sliced(
+                &mut ctx,
+                &source,
+                Some(std::path::Path::new(&unit_path)),
+                budget,
+                deadline,
+            )
         }
     };
 
@@ -367,7 +391,7 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         }
         Err(Stopped::Js(e)) => (
             IdsValue::Undefined,
-            Some(error::from_js(&e, &mut ctx, file, &source)),
+            Some(error::from_js(&e, &mut ctx, file)),
         ),
         Err(Stopped::OverBudget) => (
             IdsValue::Undefined,
@@ -384,11 +408,16 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
             )),
         ),
     };
+    // What a script wrote and did not close reaches the sandbox.
+    es::file::flush_all(&ctx);
 
     let state = ctx
         .remove_data::<RefCell<RunState>>()
         .expect("a run's context holds its state")
         .into_inner();
+    ctx.remove_data::<host::HostData>();
+    drop(ctx);
+    drop(link);
     let RunState {
         mut console,
         pending,
@@ -403,7 +432,6 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
             text: pending,
         });
     }
-    drop(ctx);
     *host.state().get_or_default::<DomSessionState>() = session;
     for line in &console {
         host.console(line.channel, &line.text);

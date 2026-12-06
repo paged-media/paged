@@ -20,7 +20,7 @@
 //! the file, and paged's code (`pagedCode`) beside them. The numbers and
 //! message templates are described in `dom/errors.toml`.
 
-use boa_engine::{js_string, Context, JsError, JsNativeError, JsValue};
+use boa_engine::{js_string, Context, JsError, JsNativeError};
 use serde::{Deserialize, Serialize};
 
 use crate::description::ErrorDef;
@@ -44,6 +44,17 @@ pub const CODES: &[&str] = &[
     "include",
     "overBudget",
     "overTime",
+    "syntaxVariable",
+    "syntaxNoValue",
+    "syntaxBrace",
+    "syntaxString",
+    "notAConstructor",
+    "range",
+    "uri",
+    "readOnlyProperty",
+    "io",
+    "sandbox",
+    "stackOverrun",
 ];
 
 /// An error a run ended in.
@@ -107,25 +118,6 @@ pub(crate) fn throw(
     JsError::from_opaque(obj.into())
 }
 
-/// The code of an engine error by its constructor's name and message.
-fn classify(name: &str, message: &str) -> &'static str {
-    match name {
-        "SyntaxError" => "syntax",
-        "ReferenceError" => "reference",
-        "TypeError"
-            if message.contains("not a function")
-                || message.contains("callable")
-                || message.contains("not a constructor") =>
-        {
-            "notAFunction"
-        }
-        "TypeError" if message.contains("undefined") || message.contains("null") => {
-            "undefinedObject"
-        }
-        _ => "error",
-    }
-}
-
 /// The line of an error from its text: the innermost script frame of the
 /// stack (`at f (file.jsx:3:7)`), or a parse error's `at line 3, col 7`.
 pub(crate) fn line_of(text: &str) -> Option<u32> {
@@ -153,7 +145,7 @@ pub(crate) fn line_of(text: &str) -> Option<u32> {
 /// instructions (calls, property reads), so a failed read of a global
 /// binding reports the position before it, or none: the first line at or
 /// after that one where the name occurs as a word is where it was read.
-fn line_of_name(name: &str, from: Option<u32>, source: &str) -> Option<u32> {
+pub(crate) fn line_of_name(name: &str, from: Option<u32>, source: &str) -> Option<u32> {
     let word = |c: char| c.is_alphanumeric() || c == '_' || c == '$';
     let from = from.unwrap_or(1).max(1) as usize;
     source
@@ -176,61 +168,57 @@ fn string_prop(obj: &boa_engine::JsObject, key: &str, ctx: &mut Context) -> Opti
     v.as_string().map(|s| s.to_std_string_escaped())
 }
 
-/// The [`IdsError`] of an error a script ended in; `source` is the script
-/// as it ran.
-pub(crate) fn from_js(
-    e: &JsError,
-    ctx: &mut Context,
-    file: Option<String>,
-    source: &str,
-) -> IdsError {
+/// The [`IdsError`] of an error a script ended in, shaped as ExtendScript
+/// shapes it (`es::errors`): its number, message, and the file and line
+/// the author wrote. `file` names the script when nothing else does.
+pub(crate) fn from_js(e: &JsError, ctx: &mut Context, file: Option<String>) -> IdsError {
     let text = e.to_string();
-    let mut line = line_of(&text);
-    if let Some(native) = e.as_native() {
-        if let Some(name) = native.message().strip_suffix(" is not defined") {
-            line = line_of_name(name, line, source);
-        }
-    }
     if e.as_engine().is_some() {
         let formatted = paged_script::format_error(e, ctx);
         let mut out = match paged_script::classify_budget_message(&formatted) {
             Some(kind) => IdsError::of("overBudget", "", "", kind.as_str(), file),
             None => IdsError::of("internal", "", "", &formatted, file),
         };
-        out.line = line;
+        out.line = line_of(&text);
         return out;
     }
-    let thrown: Option<JsValue> = e.clone().into_opaque(ctx).ok();
-    if let Some(obj) = thrown.as_ref().and_then(JsValue::as_object) {
-        // One of ours, or a script's own error that names its number.
-        let code = string_prop(&obj, "pagedCode", ctx);
-        let number = obj
-            .get(js_string!("number"), ctx)
-            .ok()
-            .and_then(|v| v.as_number());
-        if code.is_some() || number.is_some() {
-            let message = string_prop(&obj, "message", ctx).unwrap_or_default();
-            let code = code.unwrap_or_else(|| "error".to_string());
-            return IdsError {
-                number: number.map_or(def(&code).number, |n| n as i32),
-                message,
-                line,
-                file,
-                paged_code: code,
-            };
-        }
-    }
-    if let Ok(native) = e.try_native(ctx) {
-        let name = native.kind().to_string();
-        let message = native.message().to_string();
-        let code = classify(&name, &message);
-        let mut out = IdsError::of(code, "", "", &format!("{name}: {message}"), file);
-        out.line = line;
+    let thrown = match e.clone().into_opaque(ctx) {
+        Ok(v) => v,
+        Err(_) => return IdsError::of("internal", "", "", &text, file),
+    };
+    let Some(obj) = thrown.as_object() else {
+        // A thrown string or number: its text, at the line the stack names.
+        let message = thrown
+            .to_string(ctx)
+            .map(|s| s.to_std_string_escaped())
+            .unwrap_or_default();
+        let mut out = IdsError::of("error", "", "", &message, file);
+        out.line = line_of(&text);
         return out;
+    };
+    let _ = crate::es::errors::shape_value(&thrown, ctx);
+    let code = string_prop(&obj, "pagedCode", ctx);
+    let number = obj
+        .get(js_string!("number"), ctx)
+        .ok()
+        .and_then(|v| v.as_number());
+    let message = string_prop(&obj, "message", ctx).unwrap_or_else(|| text.clone());
+    let line = obj
+        .get(js_string!("line"), ctx)
+        .ok()
+        .and_then(|v| v.as_number())
+        .map(|n| n as u32);
+    let file = string_prop(&obj, "fileName", ctx)
+        .filter(|f| !f.is_empty())
+        .or(file);
+    let code = code.unwrap_or_else(|| "error".to_string());
+    IdsError {
+        number: number.map_or(def(&code).number, |n| n as i32),
+        message,
+        line,
+        file,
+        paged_code: code,
     }
-    let mut out = IdsError::of("error", "", "", &paged_script::format_error(e, ctx), file);
-    out.line = line;
-    out
 }
 
 #[cfg(test)]
@@ -257,20 +245,5 @@ mod tests {
         assert_eq!(line_of_name("nope", Some(4), source), Some(4));
         assert_eq!(line_of_name("absent", None, source), None);
         assert_eq!(line_of_name("absent", Some(2), source), Some(2));
-    }
-
-    #[test]
-    fn engine_errors_take_extendscripts_codes() {
-        assert_eq!(classify("ReferenceError", "x is not defined"), "reference");
-        assert_eq!(
-            classify("TypeError", "not a callable function"),
-            "notAFunction"
-        );
-        assert_eq!(
-            classify("TypeError", "cannot read property of undefined"),
-            "undefinedObject"
-        );
-        assert_eq!(classify("SyntaxError", "x"), "syntax");
-        assert_eq!(classify("RangeError", "x"), "error");
     }
 }

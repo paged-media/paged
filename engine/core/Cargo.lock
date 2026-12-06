@@ -4240,6 +4240,7 @@ name = "paged-compat-ids-dom"
 version = "0.0.0"
 dependencies = [
  "boa_engine",
+ "encoding_rs",
  "getrandom 0.4.3",
  "paged-action",
  "paged-host-api",

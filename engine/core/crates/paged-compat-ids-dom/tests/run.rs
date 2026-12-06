@@ -308,9 +308,13 @@ fn engine_errors_take_extendscripts_numbers_and_lines() {
     let e = err(&mut host, "var a = 1;\nnoSuchName + 1;");
     assert_eq!((e.number, e.paged_code.as_str()), (2, "reference"));
     assert_eq!(e.line, Some(2));
+    // ExtendScript's own number and message for a missing operand.
     let e = err(&mut host, "var a = 1;\nvar b = ;");
-    assert_eq!((e.number, e.paged_code.as_str()), (25, "syntax"));
+    assert_eq!((e.number, e.paged_code.as_str()), (23, "syntaxNoValue"));
+    assert_eq!(e.message, "; does not have a value");
     assert_eq!(e.line, Some(2));
+    let e = err(&mut host, "var a = 1;\nvar b = (1;");
+    assert_eq!((e.number, e.paged_code.as_str()), (25, "syntax"));
     let e = err(&mut host, "var o;\n\no.x");
     assert_eq!((e.number, e.paged_code.as_str()), (21, "undefinedObject"));
     assert_eq!(e.line, Some(3));

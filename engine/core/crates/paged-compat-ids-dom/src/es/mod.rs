@@ -16,27 +16,44 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! ExtendScript: what a `.jsx` script has that JavaScript does not.
+//! ExtendScript: what a `.jsx` script has that JavaScript does not (engine
+//! ADR 1326). The language itself is Boa's, with Annex B (engine ADR 001,
+//! amendment of 2026-12-06); this layer adds:
 //!
-//! - The preprocessor directives (`#target`, `#targetengine`, `#strict`,
-//!   `#script`, `#include`, `#includepath`, and their `//@` spellings).
-//!   [`preprocess`] reads them and blanks the `#` lines, so line numbers
-//!   stay those of the file. `#include` is refused until Phase 1, which
-//!   resolves it through the host's sandbox.
-//! - The `$` object: `$.writeln` and `$.write` print to the console.
+//! - the preprocessor ([`pre`]): directives, `#include` through the host's
+//!   sandbox with a line map back to the files, and ExtendScript's syntax
+//!   beyond ECMAScript rewritten line for line ([`dialect`]);
+//! - `$` ([`dollar`]), member by member, nothing silent;
+//! - `File` and `Folder` over the sandbox (`file.rs` and `prelude.js`),
+//!   with ExtendScript's path spellings ([`path`]) and encodings;
+//! - the engine's errors shaped as ExtendScript's ([`errors`]): its numbers,
+//!   class names and messages, `line`, `fileName`, `source`, `start`.
 //!
-//! The rest of the dialect (ExtendScript's error messages, `File` and
-//! `Folder`, the `$` members beyond printing, operator overloading, XML
-//! literals) arrives with the later phases; the language itself is Boa's,
-//! with Annex B (engine ADR 001, amendment of 2026-12-06).
+//! Every script the run evaluates (the script, each `$.evalFile`) is a
+//! [`pre::Unit`] the engine knows by the path `es-unit-<n>`; positions in
+//! it map back to the files the author wrote.
 
-use boa_engine::object::ObjectInitializer;
+pub(crate) mod codec;
+pub(crate) mod dialect;
+pub(crate) mod dollar;
+pub(crate) mod errors;
+pub(crate) mod file;
+pub(crate) mod lex;
+pub mod path;
+pub mod pre;
+
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+use boa_engine::object::FunctionObjectBuilder;
 use boa_engine::property::Attribute;
-use boa_engine::{js_string, Context, JsResult, JsValue, NativeFunction};
-use paged_host_api::ConsoleChannel;
+use boa_engine::{Context, JsError, JsResult, JsString, JsSymbol, JsValue, NativeFunction, Source};
+use paged_host_api::VPath;
 
-use crate::error::IdsError;
+use crate::error::{throw, IdsError};
 use crate::with_state;
+
+pub use pre::{preprocess, SourceFile, Unit};
 
 /// A preprocessor directive.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -53,154 +70,135 @@ pub enum Directive {
     Other(String, String),
 }
 
-/// A script after the preprocessor: its text with the `#` lines blanked,
-/// and the directives it named, in order.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct Preprocessed {
-    pub source: String,
-    pub directives: Vec<Directive>,
+/// The ExtendScript state of a run.
+pub(crate) struct EsState {
+    /// The units evaluated, the script's first.
+    pub units: Vec<Rc<Unit>>,
+    /// The symbol that marks a shaped error.
+    pub shaped: Option<JsSymbol>,
+    /// `$.error`.
+    pub last_error: Option<JsValue>,
+    pub folders: path::Folders,
+    /// `Folder.current`.
+    pub current: VPath,
+    pub open: file::OpenFiles,
+    pub eval_depth: usize,
+    /// When `$.hiresTimer` was last read.
+    pub hires_last: Option<f64>,
+    pub started_ms: f64,
+    /// `$.engineName`.
+    pub engine_name: String,
+    /// The `$` members a script sets and reads back (`level`, `locale`).
+    pub kept: BTreeMap<&'static str, JsValue>,
 }
 
-fn directive(line: &str) -> Option<(String, String)> {
-    let body = line
-        .trim_start()
-        .strip_prefix('#')
-        .or_else(|| line.trim_start().strip_prefix("//@"))?;
-    let mut parts = body.splitn(2, char::is_whitespace);
-    let name = parts.next()?.to_string();
-    if name.is_empty() || !name.chars().all(|c| c.is_ascii_alphabetic()) {
-        return None;
-    }
-    let arg = parts
-        .next()
-        .unwrap_or("")
-        .trim()
-        .trim_end_matches(';')
-        .trim()
-        .trim_matches(|c| c == '"' || c == '\'')
-        .to_string();
-    Some((name, arg))
-}
-
-/// Read and blank the directives (see the module documentation).
-pub fn preprocess(source: &str) -> Result<Preprocessed, IdsError> {
-    let mut out = String::with_capacity(source.len());
-    let mut directives = Vec::new();
-    for (i, line) in source.split_inclusive('\n').enumerate() {
-        let Some((name, arg)) = directive(line) else {
-            out.push_str(line);
-            continue;
-        };
-        let directive = match name.to_ascii_lowercase().as_str() {
-            "target" => Directive::Target(arg),
-            "targetengine" => Directive::TargetEngine(arg),
-            "include" => Directive::Include(arg),
-            "includepath" => Directive::IncludePath(arg),
-            _ => Directive::Other(name, arg),
-        };
-        if let Directive::Include(file) = &directive {
-            let mut e = IdsError::of(
-                "include",
-                "",
-                "",
-                &format!("#include {file:?}: including files arrives with Phase 1"),
-                None,
-            );
-            e.line = Some(i as u32 + 1);
-            return Err(e);
+impl EsState {
+    pub fn new(folders: path::Folders, current: VPath, started_ms: f64) -> EsState {
+        EsState {
+            units: Vec::new(),
+            shaped: None,
+            last_error: None,
+            folders,
+            current,
+            open: file::OpenFiles::default(),
+            eval_depth: 0,
+            hires_last: None,
+            started_ms,
+            engine_name: "main".to_string(),
+            kept: BTreeMap::new(),
         }
-        directives.push(directive);
-        // A `//@` line is a comment already; a `#` line becomes empty.
-        if line.trim_start().starts_with('#') {
-            if line.ends_with('\n') {
-                out.push('\n');
+    }
+}
+
+const UNIT_PREFIX: &str = "es-unit-";
+
+/// The path the engine knows the prelude by (`prelude.js`).
+pub(crate) const PRELUDE_PATH: &str = "paged-es-prelude";
+
+/// The path the engine knows unit `i` by.
+pub(crate) fn unit_path(i: usize) -> String {
+    format!("{UNIT_PREFIX}{i}")
+}
+
+/// The unit a path names.
+pub(crate) fn unit_index(path: &str) -> Option<usize> {
+    path.strip_prefix(UNIT_PREFIX)?.parse().ok()
+}
+
+/// Register a unit of the run; its index.
+pub(crate) fn add_unit(ctx: &Context, unit: Unit) -> usize {
+    with_state(ctx, |s| {
+        if let Some(Directive::TargetEngine(name)) = unit
+            .directives
+            .iter()
+            .find(|d| matches!(d, Directive::TargetEngine(_)))
+        {
+            if s.es.units.is_empty() && !name.is_empty() {
+                s.es.engine_name = name.clone();
             }
-        } else {
-            out.push_str(line);
         }
-    }
-    Ok(Preprocessed {
-        source: out,
-        directives,
+        s.es.units.push(Rc::new(unit));
+        s.es.units.len() - 1
     })
 }
 
-/// The arguments as text, joined as `$.write` joins them.
-fn joined(args: &[JsValue], ctx: &mut Context) -> JsResult<String> {
-    let mut text = String::new();
-    for arg in args {
-        text.push_str(&arg.to_string(ctx)?.to_std_string_escaped());
-    }
-    Ok(text)
+/// The adapter's error for a member paged does not support, counted.
+pub(crate) fn unsupported(ctx: &mut Context, member: &str, reason: &str) -> JsError {
+    with_state(ctx, |s| s.count(member.to_string(), "unsupported"));
+    let (class, name) = member.rsplit_once('.').unwrap_or(("", member));
+    throw(ctx, "unsupported", class, name, reason)
 }
 
-fn writeln(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let text = joined(args, ctx)?;
-    with_state(ctx, |s| {
-        let line = std::mem::take(&mut s.pending) + &text;
-        s.line(ConsoleChannel::Log, line);
-    });
-    Ok(JsValue::undefined())
+/// ExtendScript's `IOError` 48 for a file that is not there, at the line
+/// that asked.
+pub(crate) fn io_error(ctx: &mut Context) -> JsError {
+    errors::make(
+        ctx,
+        "io",
+        "IOError",
+        "File or folder does not exist".into(),
+        None,
+    )
 }
 
-fn write(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let text = joined(args, ctx)?;
-    with_state(ctx, |s| {
-        // A newline in the text ends a line.
-        let mut parts = text.split('\n').peekable();
-        while let Some(part) = parts.next() {
-            s.pending.push_str(part);
-            if parts.peek().is_some() {
-                let line = std::mem::take(&mut s.pending);
-                s.line(ConsoleChannel::Log, line);
-            }
-        }
-    });
-    Ok(JsValue::undefined())
+/// A preprocessor error (an include) as the error object a script catches.
+pub(crate) fn directive_error(ctx: &mut Context, e: &IdsError) -> JsError {
+    let name = if e.paged_code == "stackOverrun" {
+        "InternalError"
+    } else {
+        "IOError"
+    };
+    let at = e.line.map(|l| (e.file.clone().unwrap_or_default(), l));
+    let code = crate::error::CODES
+        .iter()
+        .find(|c| **c == e.paged_code)
+        .copied()
+        .unwrap_or("include");
+    errors::make(ctx, code, name, e.message.clone(), at)
 }
 
-/// The `$` object.
+/// The ExtendScript globals: `$`, `File`, `Folder`, the error quirks and
+/// the function the `catch` rewrite calls.
 pub(crate) fn install(ctx: &mut Context) -> JsResult<()> {
-    let dollar = ObjectInitializer::new(ctx)
-        .function(
-            NativeFunction::from_fn_ptr(writeln),
-            js_string!("writeln"),
-            1,
-        )
-        .function(NativeFunction::from_fn_ptr(write), js_string!("write"), 1)
-        .build();
-    ctx.register_global_property(js_string!("$"), dollar, Attribute::empty())?;
+    dollar::install(ctx)?;
+    let shape =
+        FunctionObjectBuilder::new(ctx.realm(), NativeFunction::from_fn_ptr(errors::shape_fn))
+            .name(JsString::from(dialect::SHAPE_FN))
+            .length(1)
+            .build();
+    ctx.register_global_property(JsString::from(dialect::SHAPE_FN), shape, Attribute::empty())?;
+    let prelude = boa_engine::Script::parse(
+        Source::from_bytes(include_str!("prelude.js"))
+            .with_path(std::path::Path::new(PRELUDE_PATH)),
+        None,
+        ctx,
+    )?
+    .evaluate(ctx)?;
+    let natives = file::natives(ctx);
+    let global = ctx.global_object();
+    let f = prelude.as_callable().ok_or_else(|| {
+        boa_engine::JsNativeError::typ().with_message("the prelude is a function")
+    })?;
+    f.call(&JsValue::undefined(), &[natives.into(), global.into()], ctx)?;
     Ok(())
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn directives_are_read_and_blanked_keeping_lines() {
-        let pre =
-            preprocess("#target indesign\n#targetengine \"session\"\n//@strict on\nvar a = 1;\n")
-                .unwrap();
-        assert_eq!(pre.source, "\n\n//@strict on\nvar a = 1;\n");
-        assert_eq!(
-            pre.directives,
-            vec![
-                Directive::Target("indesign".into()),
-                Directive::TargetEngine("session".into()),
-                Directive::Other("strict".into(), "on".into()),
-            ]
-        );
-        // `#` inside code is not a directive.
-        let pre = preprocess("var s = '#x';\n  # not a directive name 1\n").unwrap();
-        assert_eq!(pre.source, "var s = '#x';\n  # not a directive name 1\n");
-    }
-
-    #[test]
-    fn include_is_refused_with_its_line() {
-        let e = preprocess("var a;\n#include \"lib.jsxinc\"\n").unwrap_err();
-        assert_eq!(e.paged_code, "include");
-        assert_eq!(e.line, Some(2));
-        assert!(e.message.contains("lib.jsxinc"), "{}", e.message);
-    }
 }
