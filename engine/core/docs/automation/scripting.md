@@ -48,6 +48,12 @@ are paged's: `standard`, `print`, `print-marks`, `screen`
 needs a CMYK output intent: `outputIntent` names a registered profile, else the
 working space's is used, as `paged export --profile print` does.
 
+A long-lived host (an instance of a server) can keep a script's context by name (engine ADR 1328):
+`paged_script::run_on_host_in(host, Some("name"), …)`, or `App::run_script_in`, runs a script in
+the host's persistent engine of that name, where the globals and functions its earlier runs left
+are; a run in no engine starts afresh, and an engine whose run a budget stopped starts afresh too.
+InDesign's `#targetengine` maps onto the same engines (ADR 1329).
+
 ## Objects
 
 An object is a reference: its document and its address, resolved on every

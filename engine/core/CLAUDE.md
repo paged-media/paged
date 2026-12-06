@@ -177,9 +177,12 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
   sandboxed file system and a state slot per adapter. Wasm-clean; `TestHost` behind `test-host`.
 - `crates/paged-serve/` — the one HTTP server and runtime (ADR 1324), the only crate with HTTP
   code (hyper on tokio): a protocol is a `Service` of plain requests and responses, a connection
-  keeps its `ConnId` and typed state slots, instances (`Pool`) are threads that own a document
-  host behind a bounded queue. `paged serve` (alias `engine-serve`) is paged's HTTP API on it.
-  Native only; a core-ci guard keeps it out of the wasm-clean crates' trees.
+  keeps its `ConnId` and typed state slots. Instances (`Pool`, ADR 1328) own a `Worker` that
+  answers a call's bytes, in a supervised child process (`paged internal-instance`, the default)
+  or on a thread, with sticky sessions, time limits, restarts, the admin endpoint, per-instance
+  logs and a configuration home; `PAGED_SERVE_FAULTS=1` injects crashes for the tests. `paged
+serve` (alias `engine-serve`) is paged's HTTP API on it. Native only; a core-ci guard keeps it
+  out of the wasm-clean crates' trees.
 - `crates/paged-compat-ids-dom/` — the InDesign Server scripting adapter (PM-0022, ADR 1320). A
   `paged-compat-*` crate: nothing outside that layer depends on it but the `paged` binary
   (paged-cli), which assembles the adapter's commands (`tooling/ci/adapter-layer.mjs`, run by
@@ -198,7 +201,9 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
   `tooling/oracle/indesign/scripting/` (`run-script.sh`, the semantics probe).
 - `crates/paged-compat-ids-soap/` — InDesign Server's SOAP interface as a service of `paged-serve`
   (ADR 1325): the codec (fuzzed: `fuzz` target `ids_soap`), our own WSDL, the result typing,
-  sessions bound to their connection, the single-dash flags; `paged ids serve/run/wsdl`.
+  sessions bound to their connection and an instance, InDesign Server's whole flag table
+  (`flags::FLAGS` = `docs/automation/ids-flags.md`, held by a test; ADR 1329); `paged ids
+serve/run/wsdl`.
 - `crates/paged-gen/` — IDML fixture generator (the `paged-gen` bin).
 - `crates/paged-sdk/` — published SDK wasm surface: a WebGPU
   `ViewerSession` (load IDML → present to OffscreenCanvas/Canvas via

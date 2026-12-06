@@ -2,7 +2,8 @@
 
 `paged ids serve` takes InDesign Server's command-line flags and maps each onto paged's server
 (`paged-serve`: instances, isolation, sessions, timeouts, the admin endpoint, logs, the
-configuration home; [ADR 1328](../adr/1328-the-server-runs-instances-in-supervised-processes.md)).
+configuration home; [ADR 1328](../adr/1328-instances-run-in-supervised-processes.md)), as
+[ADR 1329](../adr/1329-indesign-servers-command-line-engines-and-uxp-map-onto-the-server.md) decides.
 This page is the table; `paged-compat-ids-soap`'s `flags::FLAGS` is the same table in code, and the
 test `the_documented_flags_are_the_parsed_ones` (`crates/paged-compat-ids-soap/tests/flags_doc.rs`)
 reads this page, holds every row to the code, and parses each flag.

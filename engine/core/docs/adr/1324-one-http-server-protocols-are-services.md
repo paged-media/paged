@@ -159,3 +159,14 @@ log line per call after the greeting.
 - A protocol keeps per-connection state in a slot, not in a map keyed by address.
 - The deployments of the headless lane may switch to `paged serve` at any time; `engine-serve`
   stays as long as one starts it.
+
+## Amendment 2026-12-06 — instances run a worker, in a supervised process by default
+
+[ADR 1328](1328-instances-run-in-supervised-processes.md) replaces §6's closure-based `Pool<H>`: an
+instance owns a `Worker` that answers a call's bytes, on a thread or in a child process its
+supervisor restarts after a panic, a crash or a call past the deadline, behind one dispatcher that
+also binds sessions to instances; the admin port of §5 is ADR 1328's `Admin`, and a listener may
+answer line commands beside HTTP. §7's `paged serve` gains `--instances` (`--workers` its alias),
+`--isolation` (process by default), `--script-timeout`, `--port-per-instance`, `--admin-port` and
+`--home`; an instance that crashed is answered 500 and a call past the limit 504, and the greeting
+names the address bound.
