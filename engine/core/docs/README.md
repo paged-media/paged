@@ -7,6 +7,7 @@ What this folder holds.
   document bytes to pixels, the mutation path, the surfaces (wasm packages, viewer, command
   line, scripting), where a document is stored, releases, and the test gates.
 - [`status.md`](status.md): what ships today, the limits of what ships, and what is not built.
+- [`automation/status.md`](automation/status.md): the InDesign Server compatibility programme (PM-0022), phase by phase.
 - [`adr/`](adr/README.md): the decision records of this repository: fourteen that predate
   the numbering scheme (001 to 028) and 100–124.
 
