@@ -35,8 +35,8 @@ use std::path::Path;
 
 use serde_json::Value;
 
-use crate::case::{digest, Case, ExportCompare, Recording};
-use crate::runner::Observation;
+use super::case::{digest, Case, ExportCompare, Recording};
+use super::runner::Observation;
 
 /// The dimensions, in the order reports list them.
 pub const DIMENSIONS: [&str; 6] = ["result", "console", "error", "state", "exports", "pdf"];
@@ -174,7 +174,10 @@ fn error(case: &Case, rec: &Recording, obs: &Observation) -> Verdict {
             e["number"], e["message"]
         )),
         (Some(a), Some(b)) => {
-            for field in &case.config.compare.error {
+            // A surface compares the fields it carries (SOAP's answer has
+            // the number and the message, not the line).
+            let carried = |f: &str| obs.error_fields.as_ref().is_none_or(|c| c.contains(&f));
+            for field in case.config.compare.error.iter().filter(|f| carried(f)) {
                 let (x, y) = (&a[field.as_str()], &b[field.as_str()]);
                 if x != y && !(x.is_number() && y.is_number() && x.as_f64() == y.as_f64()) {
                     return Verdict::Fail(format!("{field}: InDesign {x}, paged {y}"));
@@ -259,7 +262,7 @@ fn pdf(case: &Case, obs: &Observation, pdftoppm: Option<&Path>) -> Verdict {
             .map(|n| n.to_string_lossy().into_owned())
             .unwrap_or_default();
         let reference = case.dir.join("recorded").join(name);
-        match crate::pdf::compare(tool, &reference, &got.bytes, &case.config.pdf) {
+        match super::pdf::compare(tool, &reference, &got.bytes, &case.config.pdf) {
             Ok(None) => {}
             Ok(Some(why)) => return Verdict::Fail(format!("{}: {why}", e.path)),
             Err(why) => return Verdict::Fail(format!("{}: {why}", e.path)),

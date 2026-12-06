@@ -206,20 +206,20 @@ pub(crate) fn export_file(
         .extension()
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    let (wanted, options) =
-        match format {
-            Some("PDF_TYPE") => {
-                let profile = profile_of(ctx, class, member, args.get_or_undefined(3))?;
-                let mut options = Map::new();
-                options.insert("profile".into(), json!(profile));
-                if let Some((first, last)) = page_span(ctx, doc, class, member)? {
-                    options.insert("pageFrom".into(), json!(first));
-                    options.insert("pageTo".into(), json!(last));
-                }
-                ("pdf", Value::Object(options))
+    let (wanted, options) = match format {
+        Some("PDF_TYPE") => {
+            let profile = profile_of(ctx, class, member, args.get_or_undefined(3))?;
+            let mut options = Map::new();
+            options.insert("profile".into(), json!(profile));
+            if let Some((first, last)) = page_span(ctx, doc, class, member)? {
+                options.insert("pageFrom".into(), json!(first));
+                options.insert("pageTo".into(), json!(last));
             }
-            Some("INDESIGN_MARKUP") => ("idml", Value::Null),
-            Some(other) => return Err(unsupported(
+            ("pdf", Value::Object(options))
+        }
+        Some("INDESIGN_MARKUP") => ("idml", Value::Null),
+        Some(other) => {
+            return Err(unsupported(
                 ctx,
                 class.name,
                 member.name,
@@ -227,18 +227,19 @@ pub(crate) fn export_file(
                 &format!(
                     "ExportFormat.{other}: paged exports PDF and IDML here (Phase 4 adds images)"
                 ),
-            )),
-            None => {
-                let received = super::received(ctx, args.get_or_undefined(0))?;
-                return Err(throw(
-                    ctx,
-                    "invalidParameter",
-                    class.name,
-                    member.name,
-                    &format!("ExportFormat enumerator or String, but received {received}."),
-                ));
-            }
-        };
+            ))
+        }
+        None => {
+            let received = super::received(ctx, args.get_or_undefined(0))?;
+            return Err(throw(
+                ctx,
+                "invalidParameter",
+                class.name,
+                member.name,
+                &format!("ExportFormat enumerator or String, but received {received}."),
+            ));
+        }
+    };
     if ext != wanted {
         return Err(unsupported(
             ctx,

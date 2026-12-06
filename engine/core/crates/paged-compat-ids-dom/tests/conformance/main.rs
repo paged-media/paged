@@ -40,92 +40,14 @@
 //!   cargo nextest run --profile corpus --run-ignored only -p paged-compat-ids-dom --test conformance
 //! ```
 
-mod case;
-mod compare;
-mod pdf;
-mod ratchet;
-mod runner;
+mod harness;
 
-use std::collections::BTreeMap;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 
-use case::Case;
-use compare::Verdict;
+use harness::compare::Verdict;
+use harness::runner::{AdapterRunner, Runner};
+use harness::{case, engine, pdf, public_cases, ratchet, replay};
 use paged_test_resources::Resource;
-use ratchet::Verdicts;
-use runner::{AdapterRunner, Runner};
-
-/// `engine/core`.
-fn engine() -> PathBuf {
-    Path::new(env!("CARGO_MANIFEST_DIR")).join("../..")
-}
-
-fn public_cases() -> PathBuf {
-    engine().join("corpus/ids-scripts")
-}
-
-fn dump_state() -> PathBuf {
-    public_cases().join("lib/dump-state.jsx")
-}
-
-/// `pdftoppm` on `PATH`, looked up without reporting (only a case that
-/// needs it reports its absence).
-fn pdftoppm() -> Option<PathBuf> {
-    let path = std::env::var_os("PATH")?;
-    std::env::split_paths(&path)
-        .map(|d| d.join("pdftoppm"))
-        .find(|p| p.is_file())
-}
-
-/// Replay `cases`: the recording problems (missing or stale recordings)
-/// and the verdicts.
-fn replay(cases: &[Case], runner: &mut dyn Runner) -> (Vec<String>, Verdicts) {
-    let tool = pdftoppm();
-    let dump = dump_state();
-    let mut problems = Vec::new();
-    let mut verdicts = Verdicts::new();
-    for case in cases {
-        let rec = match case.recording() {
-            Ok(r) => r,
-            Err(e) => {
-                problems.push(format!("{}: {e}", case.name));
-                continue;
-            }
-        };
-        if rec.schema != "paged.ids-conformance-recording/1" || rec.case != case.name {
-            problems.push(format!(
-                "{}: the recording is {} of case {}",
-                case.name, rec.schema, rec.case
-            ));
-        }
-        match case.inputs_hash(&dump) {
-            Ok(h) if h == rec.inputs => {}
-            Ok(_) => problems.push(format!(
-                "{}: the case changed since it was recorded; re-record it \
-                 (bash tooling/oracle/indesign/scripting/run-conformance.sh {})",
-                case.name, case.name
-            )),
-            Err(e) => problems.push(format!("{}: {e}", case.name)),
-        }
-        let dims = match runner.run(case, &dump) {
-            Ok(obs) => compare::compare(case, &rec, &obs, tool.as_deref()),
-            Err(e) => compare::DIMENSIONS
-                .iter()
-                .map(|d| (*d, Verdict::Fail(format!("the runner failed: {e}"))))
-                .collect::<BTreeMap<_, _>>(),
-        };
-        for (d, v) in &dims {
-            if let Verdict::Unavailable(why) = v {
-                paged_test_resources::unavailable(
-                    Resource::Tools,
-                    format_args!("{} / {d}: {why}", case.name),
-                );
-            }
-        }
-        verdicts.insert(case.name.clone(), (case.config.covers.clone(), dims));
-    }
-    (problems, verdicts)
-}
 
 /// Replay the cases under `root` and hold them to the ratchet at `path`.
 fn hold(root: &Path, ratchet_path: &Path) {

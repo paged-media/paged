@@ -13,6 +13,13 @@ mod golden;
 mod golden_document;
 mod golden_hosts;
 mod golden_read;
+// The InDesign conformance harness (engine ADRs 1326, 1327), shared with
+// paged-compat-ids-dom's replay; ids_surfaces runs it over this binary's
+// surfaces.
+#[allow(dead_code)]
+#[path = "../../../paged-compat-ids-dom/tests/conformance/harness.rs"]
+mod ids_harness;
+mod ids_surfaces;
 mod invoke_surface;
 mod mcp_stdio;
 mod object_surface;

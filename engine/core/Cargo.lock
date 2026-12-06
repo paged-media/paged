@@ -4283,6 +4283,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "toml",
  "ureq",
  "zip",
 ]
