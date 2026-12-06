@@ -397,3 +397,49 @@ fn the_model_names_only_what_exists() {
         );
     }
 }
+
+/// A host whose sandbox holds the InDesign scripting conformance template
+/// at `/basic.idml`: two A4 pages, each placed on its spread by an
+/// ItemTransform, its frames by theirs (engine ADR 1327).
+fn template_host() -> (TestHost, tempfile::TempDir) {
+    let dir = tempfile::tempdir().unwrap();
+    std::fs::copy(
+        concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/../../corpus/ids-scripts/templates/basic.idml"
+        ),
+        dir.path().join("basic.idml"),
+    )
+    .expect("the template");
+    let host = TestHost::with_options(dir.path(), CanvasOptions::default());
+    (host, dir)
+}
+
+#[test]
+fn positions_go_through_the_item_s_transform() {
+    let (mut host, _dir) = template_host();
+    let out = lines(
+        &mut host,
+        r#"
+        const d = paged.open("/basic.idml");
+        const r = (b) => JSON.stringify(b.map((n) => Math.round(n * 1000) / 1000));
+        const head = d.frames.toArray().find((f) => f.label === "headline");
+        // Stored in the frame's own coordinates, placed by its transform.
+        console.log(r(head.frameBounds), r(head.get("frameBounds", { origin: "spread" })));
+        console.log(r(d.pages[0].pageBounds), r(d.pages[1].get("pageBounds", { origin: "spread" })));
+        head.frameBounds = [100, 100, 200, 300];
+        console.log(r(head.frameBounds), r(head.get("frameBounds", { units: "mm" })));
+        head.set("frameBounds", [-320, -197, -300, -97], { origin: "spread" });
+        console.log(r(head.frameBounds));
+        "#,
+    );
+    assert_eq!(
+        out,
+        [
+            "[72,72,120,523.276] [-348.945,-225.638,-300.945,225.638]",
+            "[0,0,841.89,595.276] [-420.945,-297.638,420.945,297.638]",
+            "[100,100,200,300] [35.278,35.278,70.556,105.833]",
+            "[100.945,100.638,120.945,200.638]"
+        ]
+    );
+}

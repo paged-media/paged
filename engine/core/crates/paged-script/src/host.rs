@@ -160,7 +160,7 @@ pub(crate) fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
 
 /// Disarms the host thread-locals when the run's frame ends, however it
 /// ends.
-struct HostGuard;
+pub(crate) struct HostGuard;
 
 impl Drop for HostGuard {
     fn drop(&mut self) {
@@ -171,42 +171,32 @@ impl Drop for HostGuard {
     }
 }
 
-/// Run `source` on `host` (engine ADR 1323): its documents, the active one
-/// acted on by default, `paged.open` / `paged.create` and the documents'
-/// save, export and close reaching the host. The same evaluation, budgets
-/// and conclusion as a run on one model ([`crate::start_script`]); a
-/// plugin address finds no object registry (`noHost`).
-pub fn run_on_host(
+/// Arm `paged.*` on `host` for one run: the host, no selection, nothing
+/// touched yet, the output, the budget's deadline and the host-object
+/// queue. The returned guard disarms them.
+pub(crate) fn arm(
     host: &mut dyn DocumentHost,
-    source: &str,
-    budget: ScriptBudget,
+    budget: &ScriptBudget,
     clock: &Clock<'_>,
-) -> ScriptResult {
-    // SAFETY: the pointer lives in `HOST` only while this frame runs (the
-    // guard clears it), and the host outlives the frame.
+) -> HostGuard {
+    // SAFETY: the pointer lives in `HOST` only while the guard does (it
+    // clears it), and the caller keeps the host alive and leaves it to the
+    // run until then.
     let ptr: HostPtr = unsafe {
         std::mem::transmute::<*mut (dyn DocumentHost + '_), HostPtr>(host as *mut dyn DocumentHost)
     };
     HOST.with(|h| h.set(Some(ptr)));
-    let _guard = HostGuard;
     SELECTED.with(|s| s.set(None));
     TOUCHED.with(|t| t.borrow_mut().clear());
     crate::begin_output();
-    budget::arm(&budget, clock);
+    budget::arm(budget, clock);
     crate::host_bridge::open_queue(false);
+    HostGuard
+}
 
-    let mut ctx = budget::budgeted_context(&budget);
-    let mut outcome = crate::evaluate(&mut ctx, source, &budget);
-    if !matches!(outcome, Outcome::Failed(_)) {
-        if let Err(e) = ctx.run_jobs() {
-            outcome = Outcome::Failed(crate::format_error(&e, &mut ctx));
-        }
-    }
-    let _ = crate::host_bridge::close_queue();
-    let error = outcome::conclude(&outcome, &mut ctx, &[]);
-    let budget_kind = error.as_deref().and_then(crate::classify_budget_message);
-
-    // One run, one undo step per document it wrote.
+/// One run, one undo step per document it wrote: the writes, and the pages
+/// they changed in the active document.
+pub(crate) fn fold() -> (u64, Option<Vec<paged_canvas::PageId>>) {
     let touched = TOUCHED.with(|t| std::mem::take(&mut *t.borrow_mut()));
     let active = with_host(active_document).flatten();
     let mut writes = 0u64;
@@ -225,6 +215,32 @@ pub fn run_on_host(
             page_ids = Some(model.in_document_order(&pages));
         }
     }
+    (writes, page_ids)
+}
+
+/// Run `source` on `host` (engine ADR 1323): its documents, the active one
+/// acted on by default, `paged.open` / `paged.create` and the documents'
+/// save, export and close reaching the host. The same evaluation, budgets
+/// and conclusion as a run on one model ([`crate::start_script`]); a
+/// plugin address finds no object registry (`noHost`).
+pub fn run_on_host(
+    host: &mut dyn DocumentHost,
+    source: &str,
+    budget: ScriptBudget,
+    clock: &Clock<'_>,
+) -> ScriptResult {
+    let _guard = arm(host, &budget, clock);
+    let mut ctx = budget::budgeted_context(&budget);
+    let mut outcome = crate::evaluate(&mut ctx, source, &budget);
+    if !matches!(outcome, Outcome::Failed(_)) {
+        if let Err(e) = ctx.run_jobs() {
+            outcome = Outcome::Failed(crate::format_error(&e, &mut ctx));
+        }
+    }
+    let _ = crate::host_bridge::close_queue();
+    let error = outcome::conclude(&outcome, &mut ctx, &[]);
+    let budget_kind = error.as_deref().and_then(crate::classify_budget_message);
+    let (writes, page_ids) = fold();
     let output = crate::take_output();
     ScriptResult {
         output,

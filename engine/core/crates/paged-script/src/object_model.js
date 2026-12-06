@@ -8,6 +8,9 @@
 // debug build, which a script run's thread does not have to spare.
 "use strict";
 {
+  // The bridge, held here: a runtime that embeds the model may take the
+  // global away once this block has run (engine ADR 1327).
+  const paged = globalThis.paged;
   const MODEL = __PAGED_OBJECT_MODEL__;
 
   // ------------------------------------------------------------ the table
@@ -342,6 +345,69 @@
       bounds[3] + sign * x,
     ];
   }
+  // A position row (IDML's GeometricBounds) holds the object's bounds in
+  // its own coordinates; its ItemTransform places them on the spread. The
+  // transform `[a, b, c, d, tx, ty]` of `t`: a page's moves its bounds to
+  // its origin on the spread, an item's is its `frameTransform`.
+  function placement(t, inner) {
+    if (t.kind.name === "page") {
+      const [x, y] = pageOrigin(t.doc, idOf(t.address));
+      return [1, 0, 0, 1, x - inner[1], y - inner[0]];
+    }
+    const raw = within(t.doc, () => paged.get(t.address, "frameTransform"));
+    const v = raw === null || raw === undefined ? null : JSON.parse(raw);
+    const m = v && Array.isArray(v.value) ? v.value : null;
+    return m && m.length === 6 ? m : [1, 0, 0, 1, 0, 0];
+  }
+  // The box `[top, left, bottom, right]` through `m`: the bounds of its
+  // four corners.
+  function through(m, box) {
+    const xs = [];
+    const ys = [];
+    for (const [x, y] of [
+      [box[1], box[0]],
+      [box[3], box[0]],
+      [box[1], box[2]],
+      [box[3], box[2]],
+    ]) {
+      xs.push(m[0] * x + m[2] * y + m[4]);
+      ys.push(m[1] * x + m[3] * y + m[5]);
+    }
+    return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
+  }
+  // `m` undone: an axis-aligned transform (no rotation, no skew) inverts to
+  // one; any other cannot take a box back.
+  function inverse(t, path, m) {
+    if (m[1] !== 0 || m[2] !== 0 || m[0] === 0 || m[3] === 0) {
+      throw new TypeError(
+        t.kind.name +
+          "." +
+          path +
+          ": the item is rotated or skewed; set its frameTransform",
+      );
+    }
+    return [1 / m[0], 0, 0, 1 / m[3], -m[4] / m[0], -m[5] / m[3]];
+  }
+  // Stored bounds as the script's origin sees them, in points.
+  function positioned(t, v, opts) {
+    const spread = through(placement(t, v), v);
+    if (originOf(opts) !== "page") return spread;
+    return shift(spread, pageOrigin(t.doc, originPage(t)), -1);
+  }
+  // Bounds in the script's origin, in points, as the row stores them.
+  function stored(t, path, b, opts) {
+    const raw = within(t.doc, () => paged.get(t.address, path));
+    const now = raw === null || raw === undefined ? null : JSON.parse(raw);
+    const inner =
+      now && Array.isArray(now.value)
+        ? now.value
+        : [0, 0, b[2] - b[0], b[3] - b[1]];
+    const spread =
+      originOf(opts) === "page"
+        ? shift(b, pageOrigin(t.doc, originPage(t)), 1)
+        : b;
+    return through(inverse(t, path, placement(t, inner)), spread);
+  }
 
   function refValue(doc, ref, v, list) {
     if (v === null || v === undefined || v === "") return list ? [] : null;
@@ -393,9 +459,7 @@
     if (!row.units) return v;
     const f = scale(opts);
     if (row.units === "bounds" && Array.isArray(v)) {
-      if (row.origin && originOf(opts) === "page") {
-        v = shift(v, pageOrigin(t.doc, originPage(t)), -1);
-      }
+      if (row.origin) v = positioned(t, v, opts);
       return v.map((n) => n / f);
     }
     if (row.units === "lengths" && Array.isArray(v)) return v.map((n) => n / f);
@@ -410,11 +474,8 @@
     if (!row.units || v === null || v === undefined) return v;
     const f = scale(opts);
     if (row.units === "bounds" && Array.isArray(v)) {
-      let b = v.map((n) => n * f);
-      if (row.origin && originOf(opts) === "page") {
-        b = shift(b, pageOrigin(t.doc, originPage(t)), 1);
-      }
-      return b;
+      const b = v.map((n) => n * f);
+      return row.origin ? stored(t, row.path, b, opts) : b;
     }
     if (row.units === "lengths" && Array.isArray(v)) return v.map((n) => n * f);
     if (row.units === "length" && typeof v === "number") return v * f;

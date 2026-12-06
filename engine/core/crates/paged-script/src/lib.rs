@@ -69,7 +69,9 @@ mod actions;
 pub use actions::clear_actions;
 mod budget;
 mod documents;
+mod embed;
 mod host;
+pub use embed::{embed_on_host, Embedded, EmbeddedOutcome};
 pub use host::{active_document, run_on_host, set_active_document, ScriptDocuments};
 /// paged's object model (engine ADR 1322).
 pub mod object_model;
@@ -402,17 +404,8 @@ impl ScriptSession {
 /// `return` value is what prints), so `await paged.get(plugin, …)` works
 /// at the top level; every other source runs exactly as before.
 fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
-    if let Err(e) = install_bridge(ctx) {
-        return Outcome::Failed(format!("bridge install: {}", format_error(&e, ctx)));
-    }
-    for code in [
-        include_str!("frame.js"),
-        host_bridge::TRACK_BOOTSTRAP,
-        object_model::bootstrap(),
-    ] {
-        if let Err(e) = ctx.eval(Source::from_bytes(code.as_bytes())) {
-            return Outcome::Failed(format!("bootstrap: {}", format_error(&e, ctx)));
-        }
+    if let Err(e) = embed::install_runtime(ctx) {
+        return Outcome::Failed(e);
     }
     // The run itself evaluates sliced, under the whole-run work budget and
     // the wall clock (engine ADR 1323): the one mechanism.
@@ -434,7 +427,7 @@ fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
     }
 }
 
-fn install_bridge(ctx: &mut Context) -> JsResult<()> {
+pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
     let paged = ObjectInitializer::new(ctx)
         .function(guarded(paged_set), js_string!("set"), 3)
         .function(guarded(paged_get), js_string!("get"), 2)
