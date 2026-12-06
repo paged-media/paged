@@ -1251,8 +1251,12 @@ export function normalizeCoreType(t: CoreCatalogRow["type"]): ValueType | null {
     case "list": {
       const of =
         t.of === "struct"
-          ? t.shape === "swatch ref"
-            ? ({ kind: "ref", to: "swatch" } as ValueType)
+          ? t.shape?.endsWith(" ref")
+            ? // A list of references (`swatch ref`, `textFrame ref`).
+              ({
+                kind: "ref",
+                to: t.shape.slice(0, -" ref".length),
+              } as ValueType)
             : ({
                 kind: "struct",
                 fields: {},
