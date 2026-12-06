@@ -1,0 +1,52 @@
+name = "Document"
+collection = "Documents"
+address = "doc"
+specifier = "/document[@id={id}]"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "session:document-name"
+
+[[member]]
+name = "fullName"
+type = "file"
+bind = "session:document-path"
+
+[[member]]
+name = "pages"
+type = "Pages"
+bind = "collection:page"
+
+[[member]]
+name = "spreads"
+type = "Spreads"
+bind = "collection:spread"
+
+[[member]]
+name = "stories"
+type = "Stories"
+bind = "collection:story"
+
+[[member]]
+name = "textFrames"
+type = "TextFrames"
+bind = "collection:textFrame"
+
+[[member]]
+name = "save"
+kind = "method"
+type = "Document"
+bind = "session:save"
+
+[[member]]
+name = "close"
+kind = "method"
+type = "undefined"
+bind = "session:close"
+
+[[member]]
+name = "exportFile"
+kind = "method"
+type = "undefined"
+bind = "session:export"

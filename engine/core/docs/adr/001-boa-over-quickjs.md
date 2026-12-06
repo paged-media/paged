@@ -103,3 +103,27 @@ that stopped it, separately from an ordinary script error.
 The preemption limit in the third Consequences bullet still holds: the wall clock is checked
 only at the entry of a host function, so a loop that makes no host call is bounded by
 `loop_iterations` alone (`crates/paged-script/src/lib.rs:123-148`, `:249-263`).
+
+## Amendment — 2026-12-06
+
+The decision stands; Boa 0.22 is still the only runtime. Two things changed, recorded in full in
+[ADR 1319](1319-scripts-share-one-sandbox-and-reach-documents-through-a-generic-host.md) for
+[PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md), whose ExtendScript
+scripts need both.
+
+**1. Annex B is on.** `boa_engine` is built with `features = ["annex-b"]` in
+`crates/paged-action/Cargo.toml:24` (the sandbox every context is built in) and
+`crates/paged-script/Cargo.toml:15`, still with `default-features = false`. The web-legacy
+built-ins (`substr`, `escape`, `unescape`, `trimLeft`, `getYear`, …) and syntax (block-level
+function declarations hoisted to the function, `if (x) function f() {}`, HTML-like comments) now
+run in every context. No existing test of either crate changed;
+`crates/paged-action/tests/it.rs` (`the_sandbox_speaks_annex_b`) and
+`crates/paged-script/tests/it/set_planner.rs` (`scripts_speak_annex_b`) hold it.
+
+**2. A busy loop can be stopped on the wall clock.** `paged_action::js::run_sliced`
+(`crates/paged-action/src/js.rs:248`) evaluates in slices of Boa's instruction budget (`SLICE`,
+`:198`) and, given a `Deadline` (`:211`) with the host's clock, stops at the first slice
+boundary past it, whether or not the script calls the host. The third Consequences bullet's
+ceiling ("true preemption of a host-call-free busy loop") no longer binds a runtime that
+evaluates through `run_sliced`, as the InDesign scripting adapter does. `paged-script`'s own run
+still evaluates with `Script::evaluate` and the host-call deadline described above.

@@ -110,8 +110,9 @@ engine, `$`, `File`/`Folder`, E4X syntax, triple-quoted strings, the `XML` class
 find/change, UXP.
 
 The counts are untyped: `contents` on a story and on a cell are one name. Typing each use by
-its receiver (`Story.contents`) needs the adapter's object-model description, which Phase 1
-writes; `typed::ObjectModel` is where it joins.
+its receiver (`Story.contents`) needs the adapter's object-model description (ADR 1320), which
+covers the first slice's classes; `typed::ObjectModel` is where it joins, once the description
+reaches the classes the census sees most.
 
 **The public input set** is `sources.toml`: 40 repositories of InDesign scripts under
 OSI-approved licences (MIT, BSD, Apache, GPL, MPL, EUPL), each by URL, pinned commit, SPDX
@@ -173,5 +174,8 @@ counted, never a silent no-op.
   messages are those of the recording host's language.
 - A source added to `sources.toml` is fetched and counted in the same commit; the census grows
   by its inputs, never by hand.
-- `boa_parser` and `boa_ast` are built with Annex B in a workspace build, which PM-0022 turns on
-  for `paged-script` as well.
+- The census parses with Annex B as the scripting runtime does since
+  [ADR 1319](1319-scripts-share-one-sandbox-and-reach-documents-through-a-generic-host.md).
+- The recording settles numbers [ADR 1320](1320-the-indesign-object-model-is-described-generated-and-measured.md)'s
+  description holds as `tbd`: the enumeration values and error numbers there are checked
+  against it, and a confirmed one changes its `source`.

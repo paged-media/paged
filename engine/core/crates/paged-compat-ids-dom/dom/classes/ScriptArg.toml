@@ -1,0 +1,28 @@
+# `app.scriptArgs`: the name/value pairs a client hands a script run, and
+# the ones the script sets for the client to read back.
+name = "ScriptArg"
+specifier = "/script-arg"
+
+[[member]]
+name = "getValue"
+kind = "method"
+type = "string"
+bind = "native:script-args.get-value"
+
+[[member]]
+name = "setValue"
+kind = "method"
+type = "undefined"
+bind = "native:script-args.set-value"
+
+[[member]]
+name = "isDefined"
+kind = "method"
+type = "bool"
+bind = "native:script-args.is-defined"
+
+[[member]]
+name = "clear"
+kind = "method"
+type = "undefined"
+bind = "native:script-args.clear"

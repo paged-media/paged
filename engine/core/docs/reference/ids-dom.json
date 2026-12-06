@@ -1,0 +1,821 @@
+{
+  "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
+  "coverage": {
+    "total": {
+      "members": 40,
+      "bound": 32,
+      "unsupported": 8,
+      "runnable": 11
+    },
+    "percent": 80.0,
+    "byClass": {
+      "Application": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 4
+      },
+      "Document": {
+        "members": 9,
+        "bound": 9,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "Page": {
+        "members": 5,
+        "bound": 3,
+        "unsupported": 2,
+        "runnable": 0
+      },
+      "Paragraph": {
+        "members": 1,
+        "bound": 1,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "ScriptArg": {
+        "members": 4,
+        "bound": 4,
+        "unsupported": 0,
+        "runnable": 4
+      },
+      "ScriptPreference": {
+        "members": 3,
+        "bound": 3,
+        "unsupported": 0,
+        "runnable": 3
+      },
+      "Spread": {
+        "members": 2,
+        "bound": 2,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "Story": {
+        "members": 3,
+        "bound": 1,
+        "unsupported": 2,
+        "runnable": 0
+      },
+      "TextFrame": {
+        "members": 7,
+        "bound": 3,
+        "unsupported": 4,
+        "runnable": 0
+      }
+    },
+    "byBind": {
+      "collection": 7,
+      "native": 8,
+      "noop": 2,
+      "object": 7,
+      "session": 8,
+      "unsupported": 8
+    }
+  },
+  "needs": [
+    {
+      "needs": "collection:story.paragraphs (a story's paragraphs as range objects)",
+      "members": [
+        "Story.paragraphs"
+      ]
+    },
+    {
+      "needs": "object:frame.contents (the text a frame of a thread holds, read and replaced)",
+      "members": [
+        "TextFrame.contents"
+      ]
+    },
+    {
+      "needs": "object:frame.label (an item's plain-text label; paged's labels take only x-paged: keys with a JSON value)",
+      "members": [
+        "TextFrame.label"
+      ]
+    },
+    {
+      "needs": "object:frame.overflows (the story runs on past this frame)",
+      "members": [
+        "TextFrame.overflows"
+      ]
+    },
+    {
+      "needs": "object:frame.story (the story a text frame shows)",
+      "members": [
+        "TextFrame.parentStory"
+      ]
+    },
+    {
+      "needs": "object:page.name (the page's number as its section numbers it)",
+      "members": [
+        "Page.name"
+      ]
+    },
+    {
+      "needs": "object:page.spread (the spread that holds the page)",
+      "members": [
+        "Page.parent"
+      ]
+    },
+    {
+      "needs": "object:story.frames (the frames a story threads through, in order)",
+      "members": [
+        "Story.textContainers"
+      ]
+    }
+  ],
+  "classes": [
+    {
+      "name": "Application",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/",
+      "members": [
+        {
+          "name": "documents",
+          "kind": "property",
+          "type": "Documents",
+          "units": "none",
+          "access": "r",
+          "bind": "session:documents"
+        },
+        {
+          "name": "open",
+          "kind": "method",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "session:open"
+        },
+        {
+          "name": "scriptArgs",
+          "kind": "property",
+          "type": "ScriptArg",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args"
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "session:host-name"
+        },
+        {
+          "name": "version",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:compat-version"
+        },
+        {
+          "name": "scriptPreferences",
+          "kind": "property",
+          "type": "ScriptPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-preferences"
+        }
+      ]
+    },
+    {
+      "name": "Document",
+      "extends": null,
+      "collection": "Documents",
+      "address": "doc",
+      "specifier": "/document[@id={id}]",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "session:document-name"
+        },
+        {
+          "name": "fullName",
+          "kind": "property",
+          "type": "file",
+          "units": "none",
+          "access": "r",
+          "bind": "session:document-path"
+        },
+        {
+          "name": "pages",
+          "kind": "property",
+          "type": "Pages",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:page"
+        },
+        {
+          "name": "spreads",
+          "kind": "property",
+          "type": "Spreads",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:spread"
+        },
+        {
+          "name": "stories",
+          "kind": "property",
+          "type": "Stories",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:story"
+        },
+        {
+          "name": "textFrames",
+          "kind": "property",
+          "type": "TextFrames",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:textFrame"
+        },
+        {
+          "name": "save",
+          "kind": "method",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "session:save"
+        },
+        {
+          "name": "close",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "session:close"
+        },
+        {
+          "name": "exportFile",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "session:export"
+        }
+      ]
+    },
+    {
+      "name": "Page",
+      "extends": null,
+      "collection": "Pages",
+      "address": "page",
+      "specifier": "{parent}/page[@id={id}]",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:page-name",
+          "needs": "object:page.name (the page's number as its section numbers it)"
+        },
+        {
+          "name": "bounds",
+          "kind": "property",
+          "type": "bounds",
+          "units": "bounds",
+          "access": "r",
+          "bind": "object:page.pageBounds"
+        },
+        {
+          "name": "documentOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.index"
+        },
+        {
+          "name": "textFrames",
+          "kind": "property",
+          "type": "TextFrames",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:{self} > textFrame"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Spread",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:page-parent",
+          "needs": "object:page.spread (the spread that holds the page)"
+        }
+      ]
+    },
+    {
+      "name": "Paragraph",
+      "extends": null,
+      "collection": "Paragraphs",
+      "address": "storyRange",
+      "specifier": "{parent}/paragraph[{index}]",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:story.content"
+        }
+      ]
+    },
+    {
+      "name": "ScriptArg",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/script-arg",
+      "members": [
+        {
+          "name": "getValue",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.get-value"
+        },
+        {
+          "name": "setValue",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.set-value"
+        },
+        {
+          "name": "isDefined",
+          "kind": "method",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.is-defined"
+        },
+        {
+          "name": "clear",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.clear"
+        }
+      ]
+    },
+    {
+      "name": "ScriptPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/script-preference",
+      "members": [
+        {
+          "name": "userInteractionLevel",
+          "kind": "property",
+          "type": "enum:UserInteractionLevels",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a server shows no dialogs",
+          "default": "UserInteractionLevels.INTERACT_WITH_ALL"
+        },
+        {
+          "name": "enableRedraw",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a server has no screen to redraw",
+          "default": "true"
+        },
+        {
+          "name": "measurementUnit",
+          "kind": "property",
+          "type": "enum:MeasurementUnits|enum:AutoEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:measurement-unit",
+          "default": "AutoEnum.AUTO_VALUE"
+        }
+      ]
+    },
+    {
+      "name": "Spread",
+      "extends": null,
+      "collection": "Spreads",
+      "address": "spread",
+      "specifier": "{parent}/spread[@id={id}]",
+      "members": [
+        {
+          "name": "pages",
+          "kind": "property",
+          "type": "Pages",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:{self} > page"
+        },
+        {
+          "name": "textFrames",
+          "kind": "property",
+          "type": "TextFrames",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:{self} > page > textFrame"
+        }
+      ]
+    },
+    {
+      "name": "Story",
+      "extends": null,
+      "collection": "Stories",
+      "address": "story",
+      "specifier": "{parent}/story[@id={id}]",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:story.content"
+        },
+        {
+          "name": "paragraphs",
+          "kind": "property",
+          "type": "Paragraphs",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:story-paragraphs",
+          "needs": "collection:story.paragraphs (a story's paragraphs as range objects)"
+        },
+        {
+          "name": "textContainers",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:story-frames",
+          "needs": "object:story.frames (the frames a story threads through, in order)"
+        }
+      ]
+    },
+    {
+      "name": "TextFrame",
+      "extends": null,
+      "collection": "TextFrames",
+      "address": "frame",
+      "specifier": "{parent}/textFrame[@id={id}]",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "unsupported:frame-contents",
+          "needs": "object:frame.contents (the text a frame of a thread holds, read and replaced)"
+        },
+        {
+          "name": "geometricBounds",
+          "kind": "property",
+          "type": "bounds",
+          "units": "bounds",
+          "access": "rw",
+          "bind": "object:frame.frameBounds"
+        },
+        {
+          "name": "label",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "unsupported:script-label",
+          "needs": "object:frame.label (an item's plain-text label; paged's labels take only x-paged: keys with a JSON value)"
+        },
+        {
+          "name": "overflows",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:frame-overflows",
+          "needs": "object:frame.overflows (the story runs on past this frame)"
+        },
+        {
+          "name": "parentStory",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:frame-story",
+          "needs": "object:frame.story (the story a text frame shows)"
+        },
+        {
+          "name": "nextTextFrame",
+          "kind": "property",
+          "type": "TextFrame|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.nextTextFrame"
+        },
+        {
+          "name": "previousTextFrame",
+          "kind": "property",
+          "type": "TextFrame|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.previousTextFrame"
+        }
+      ]
+    }
+  ],
+  "collections": [
+    {
+      "name": "Documents",
+      "item": "Document"
+    },
+    {
+      "name": "Pages",
+      "item": "Page"
+    },
+    {
+      "name": "Paragraphs",
+      "item": "Paragraph"
+    },
+    {
+      "name": "Spreads",
+      "item": "Spread"
+    },
+    {
+      "name": "Stories",
+      "item": "Story"
+    },
+    {
+      "name": "TextFrames",
+      "item": "TextFrame"
+    }
+  ],
+  "enums": [
+    {
+      "name": "AutoEnum",
+      "values": [
+        {
+          "name": "AUTO_VALUE",
+          "value": 1635087471,
+          "fourcc": "auto",
+          "source": "tbd"
+        }
+      ]
+    },
+    {
+      "name": "ExportFormat",
+      "values": [
+        {
+          "name": "PDF_TYPE",
+          "value": 1952403524,
+          "source": "tbd"
+        },
+        {
+          "name": "JPG",
+          "value": 1246775072,
+          "fourcc": "JPG ",
+          "source": "tbd"
+        },
+        {
+          "name": "PNG_FORMAT",
+          "value": 1347307296,
+          "fourcc": "PNG ",
+          "source": "tbd"
+        },
+        {
+          "name": "INDESIGN_MARKUP",
+          "value": 1229213004,
+          "fourcc": "IDML",
+          "source": "tbd"
+        }
+      ]
+    },
+    {
+      "name": "MeasurementUnits",
+      "values": [
+        {
+          "name": "POINTS",
+          "value": 2054188905,
+          "fourcc": "zpoi",
+          "idml": "Points",
+          "source": "public-doc"
+        },
+        {
+          "name": "PICAS",
+          "value": 2054187363,
+          "fourcc": "zpic",
+          "idml": "Picas",
+          "source": "public-doc"
+        },
+        {
+          "name": "INCHES",
+          "value": 2053729891,
+          "fourcc": "zinc",
+          "idml": "Inches",
+          "source": "public-doc"
+        },
+        {
+          "name": "INCHES_DECIMAL",
+          "value": 2053729892,
+          "fourcc": "zind",
+          "idml": "InchesDecimal",
+          "source": "public-doc"
+        },
+        {
+          "name": "MILLIMETERS",
+          "value": 2053991795,
+          "fourcc": "zmms",
+          "idml": "Millimeters",
+          "source": "public-doc"
+        },
+        {
+          "name": "CENTIMETERS",
+          "value": 2053336435,
+          "fourcc": "zcms",
+          "idml": "Centimeters",
+          "source": "public-doc"
+        },
+        {
+          "name": "CICEROS",
+          "value": 2053335395,
+          "fourcc": "zcic",
+          "idml": "Ciceros",
+          "source": "public-doc"
+        },
+        {
+          "name": "AGATES",
+          "value": 2051106676,
+          "fourcc": "zAgt",
+          "idml": "Agates",
+          "source": "tbd"
+        },
+        {
+          "name": "PIXELS",
+          "value": 2054187384,
+          "fourcc": "zpix",
+          "idml": "Pixels",
+          "source": "public-doc"
+        }
+      ]
+    },
+    {
+      "name": "NothingEnum",
+      "values": [
+        {
+          "name": "NOTHING",
+          "value": 1851876449,
+          "fourcc": "nada",
+          "source": "public-doc"
+        }
+      ]
+    },
+    {
+      "name": "SaveOptions",
+      "values": [
+        {
+          "name": "NO",
+          "value": 1852776480,
+          "fourcc": "no  ",
+          "source": "public-doc"
+        },
+        {
+          "name": "YES",
+          "value": 2036691744,
+          "fourcc": "yes ",
+          "source": "public-doc"
+        },
+        {
+          "name": "ASK",
+          "value": 1634954016,
+          "fourcc": "ask ",
+          "source": "public-doc"
+        }
+      ]
+    },
+    {
+      "name": "UserInteractionLevels",
+      "values": [
+        {
+          "name": "INTERACT_WITH_ALL",
+          "value": 1699311169,
+          "source": "tbd"
+        },
+        {
+          "name": "INTERACT_WITH_ALERTS",
+          "value": 1699311170,
+          "source": "tbd"
+        },
+        {
+          "name": "NEVER_INTERACT",
+          "value": 1699640946,
+          "source": "tbd"
+        }
+      ]
+    }
+  ],
+  "errors": [
+    {
+      "code": "error",
+      "number": 1,
+      "message": "{detail}",
+      "source": "tbd"
+    },
+    {
+      "code": "reference",
+      "number": 2,
+      "message": "{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "undefinedObject",
+      "number": 21,
+      "message": "{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "notAFunction",
+      "number": 24,
+      "message": "{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "syntax",
+      "number": 25,
+      "message": "{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "internal",
+      "number": 33,
+      "message": "Internal error: {detail}",
+      "source": "tbd"
+    },
+    {
+      "code": "unknownMember",
+      "number": 55,
+      "message": "Object does not support the property or method '{member}'",
+      "source": "observed"
+    },
+    {
+      "code": "notYetBound",
+      "number": 55,
+      "message": "Object does not support the property or method '{member}' (paged: {class}.{member} is described but not bound yet)",
+      "source": "paged"
+    },
+    {
+      "code": "unsupported",
+      "number": 55,
+      "message": "Object does not support the property or method '{member}' (paged does not support {class}.{member}: {detail})",
+      "source": "paged"
+    },
+    {
+      "code": "readOnly",
+      "number": 30480,
+      "message": "The property '{member}' of {class} is read only",
+      "source": "tbd"
+    },
+    {
+      "code": "invalidValue",
+      "number": 30477,
+      "message": "Invalid value for set property '{member}'. Expected {detail}",
+      "source": "tbd"
+    },
+    {
+      "code": "invalidParameter",
+      "number": 30476,
+      "message": "Invalid value for parameter of method '{member}'. Expected {detail}",
+      "source": "tbd"
+    },
+    {
+      "code": "include",
+      "number": 48,
+      "message": "{detail}",
+      "source": "tbd"
+    },
+    {
+      "code": "overBudget",
+      "number": 0,
+      "message": "the script ran over its {detail} budget",
+      "source": "paged"
+    },
+    {
+      "code": "overTime",
+      "number": 0,
+      "message": "the script ran over its wall-clock budget of {detail} ms",
+      "source": "paged"
+    }
+  ]
+}

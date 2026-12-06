@@ -1,0 +1,22 @@
+name = "Story"
+collection = "Stories"
+address = "story"
+specifier = "{parent}/story[@id={id}]"
+
+[[member]]
+name = "contents"
+type = "string"
+access = "rw"
+bind = "object:story.content"
+
+[[member]]
+name = "paragraphs"
+type = "Paragraphs"
+bind = "unsupported:story-paragraphs"
+needs = "collection:story.paragraphs (a story's paragraphs as range objects)"
+
+[[member]]
+name = "textContainers"
+type = "array"
+bind = "unsupported:story-frames"
+needs = "object:story.frames (the frames a story threads through, in order)"

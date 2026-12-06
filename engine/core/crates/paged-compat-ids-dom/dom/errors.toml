@@ -1,0 +1,96 @@
+# The errors the adapter throws: `code` is the error's `pagedCode`, `number`
+# the number a script reads from `e.number`, `message` the template of
+# `e.message` ({member}, {class}, {detail}). `source` says where a number
+# comes from: `observed` in the desktop application's ExtendScript engine,
+# `public-doc`, `tbd` until the desktop probe records it, or `paged` for a
+# condition that has no counterpart (a run's budgets).
+
+[[error]]
+code = "error"
+number = 1
+message = "{detail}"
+source = "tbd"
+
+[[error]]
+code = "reference"
+number = 2
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "undefinedObject"
+number = 21
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "notAFunction"
+number = 24
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "syntax"
+number = 25
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "internal"
+number = 33
+message = "Internal error: {detail}"
+source = "tbd"
+
+[[error]]
+code = "unknownMember"
+number = 55
+message = "Object does not support the property or method '{member}'"
+source = "observed"
+
+[[error]]
+code = "notYetBound"
+number = 55
+message = "Object does not support the property or method '{member}' (paged: {class}.{member} is described but not bound yet)"
+source = "paged"
+
+[[error]]
+code = "unsupported"
+number = 55
+message = "Object does not support the property or method '{member}' (paged does not support {class}.{member}: {detail})"
+source = "paged"
+
+[[error]]
+code = "readOnly"
+number = 30480
+message = "The property '{member}' of {class} is read only"
+source = "tbd"
+
+[[error]]
+code = "invalidValue"
+number = 30477
+message = "Invalid value for set property '{member}'. Expected {detail}"
+source = "tbd"
+
+[[error]]
+code = "invalidParameter"
+number = 30476
+message = "Invalid value for parameter of method '{member}'. Expected {detail}"
+source = "tbd"
+
+[[error]]
+code = "include"
+number = 48
+message = "{detail}"
+source = "tbd"
+
+[[error]]
+code = "overBudget"
+number = 0
+message = "the script ran over its {detail} budget"
+source = "paged"
+
+[[error]]
+code = "overTime"
+number = 0
+message = "the script ran over its wall-clock budget of {detail} ms"
+source = "paged"

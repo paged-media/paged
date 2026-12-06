@@ -48,6 +48,14 @@ members = [
     "crates/paged-canvas-wasm",
     "crates/paged-export-pdf",
     "crates/paged-script",
+    # Engine ADR 1319 — the generic document host every script runtime, the
+    # command line and the servers reach documents through.
+    "crates/paged-host-api",
+    # PM-0022 — the InDesign Server compatibility adapter (`paged-compat-*`:
+    # the adapter layer, which nothing outside it may depend on).
+    "crates/paged-compat-ids-dom",
+    # Its script census (engine ADR 1321), a developer tool.
+    "crates/paged-compat-ids-census",
     "crates/paged-run",
     "crates/paged-cli",
     "crates/paged-perf",
@@ -58,8 +66,6 @@ members = [
     "crates/idml-import",
     "crates/idml-export",
     "crates/idml-coverage",
-    # The InDesign adapter (PM-0022): the script census, a developer tool.
-    "crates/paged-compat-ids-census",
     # paged.data's engine crates (PM-0015, moved from modules/data with their
     # history): the binding language, the sync engine, lowering, the store
     # (Turso) and its readers. modules/data keeps its wasm surface (data-js),

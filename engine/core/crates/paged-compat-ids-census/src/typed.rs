@@ -18,8 +18,8 @@
 
 //! Where typed inference joins the census. Census v0 counts member names
 //! without their receivers: `contents` read on a story and on a cell are one
-//! name. Once the adapter's object-model description exists (Phase 1), an
-//! implementation of [`ObjectModel`] names the classes that carry a member,
+//! name. Over the adapter's object-model description (`paged-compat-ids-dom`,
+//! ADR 1320), an implementation of [`ObjectModel`] names the classes that carry a member,
 //! and the census attributes each use to a `Class.member` pair (the receiver
 //! inferred from `app`, the collections and the assignments a script makes,
 //! falling back to every class that carries the name). The coverage ratchet

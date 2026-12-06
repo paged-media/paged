@@ -1,0 +1,314 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Engine ADR 1320 — the object model's description: the generated files
+//! are current, the description passes its checks (every member bound,
+//! every `object:` and `path:` binding a catalog row, every IDML spelling a
+//! value of its row, every class reached from Application), and each check
+//! fires on a description that breaks it.
+
+use paged_compat_ids_dom::description::{
+    Access, Bind, ClassDef, EnumDef, EnumValue, MemberDef, MemberKind, Source, Units,
+};
+use paged_compat_ids_dom::gen::{coverage, crate_dir, load, outputs, validate, Description};
+use paged_compat_ids_dom::generated::{CLASSES, COLLECTIONS, ENUMS, ERRORS};
+
+fn description() -> Description {
+    load(&crate_dir().join("dom")).unwrap_or_else(|problems| panic!("{problems:#?}"))
+}
+
+#[test]
+fn the_description_passes_its_checks() {
+    let problems = validate(&description());
+    assert!(problems.is_empty(), "{problems:#?}");
+}
+
+#[test]
+fn the_generated_files_are_current() {
+    let d = description();
+    let mut stale = Vec::new();
+    for (rel, content) in outputs(&d) {
+        let path = crate_dir().join(&rel);
+        if std::fs::read_to_string(&path).unwrap_or_default() != content {
+            stale.push(rel.display().to_string());
+        }
+    }
+    assert!(
+        stale.is_empty(),
+        "stale: {stale:?} — run `cargo run -p paged-compat-ids-dom --bin dom-gen`"
+    );
+    // And the runtime's tables are the description.
+    assert_eq!(CLASSES, d.classes.as_slice());
+    assert_eq!(COLLECTIONS, d.collections.as_slice());
+    assert_eq!(ENUMS, d.enums.as_slice());
+    assert_eq!(ERRORS, d.errors.as_slice());
+}
+
+#[test]
+fn coverage_is_computed_from_the_bindings() {
+    let d = description();
+    let c = coverage(&d);
+    let members: u32 = d.classes.iter().map(|c| c.members.len() as u32).sum();
+    let unsupported = d
+        .classes
+        .iter()
+        .flat_map(|c| c.members)
+        .filter(|m| matches!(m.bind, Bind::Unsupported { .. }))
+        .count() as u32;
+    assert_eq!(c.total.members, members);
+    assert_eq!(c.total.unsupported, unsupported);
+    assert_eq!(c.total.bound, members - unsupported);
+    assert!(c.total.runnable <= c.total.bound);
+    // Every unsupported member of the seed says what paged's object model
+    // needs for it.
+    for class in &d.classes {
+        for m in class.members {
+            if matches!(m.bind, Bind::Unsupported { .. }) {
+                assert!(
+                    m.needs.is_some(),
+                    "{}.{} needs nothing?",
+                    class.name,
+                    m.name
+                );
+            }
+        }
+    }
+}
+
+fn member(name: &'static str, ty: &'static str, bind: Bind) -> MemberDef {
+    MemberDef {
+        name,
+        kind: MemberKind::Property,
+        ty,
+        units: Units::None,
+        access: Access::R,
+        bind,
+        needs: None,
+        default: None,
+    }
+}
+
+fn leak<T>(v: Vec<T>) -> &'static [T] {
+    Box::leak(v.into_boxed_slice())
+}
+
+/// The seed with one class's members replaced.
+fn with_members(class: &str, members: Vec<MemberDef>) -> Description {
+    let mut d = description();
+    let at = d.classes.iter().position(|c| c.name == class).unwrap();
+    d.classes[at] = ClassDef {
+        members: leak(members),
+        ..d.classes[at]
+    };
+    d
+}
+
+fn fires(d: &Description, needle: &str) {
+    let problems = validate(d);
+    assert!(
+        problems.iter().any(|p| p.contains(needle)),
+        "no problem mentions {needle:?}: {problems:#?}"
+    );
+}
+
+#[test]
+fn a_binding_must_name_a_catalog_row() {
+    let d = with_members(
+        "TextFrame",
+        vec![
+            member(
+                "a",
+                "bounds",
+                Bind::Object {
+                    kind: "frame",
+                    member: "noSuchMember",
+                },
+            ),
+            member("b", "string", Bind::Path { path: "noSuchPath" }),
+            member(
+                "c",
+                "string",
+                Bind::Object {
+                    kind: "page",
+                    member: "pageBounds",
+                },
+            ),
+            MemberDef {
+                access: Access::Rw,
+                ..member(
+                    "d",
+                    "number",
+                    Bind::Object {
+                        kind: "frame",
+                        member: "pdfPageCount",
+                    },
+                )
+            },
+        ],
+    );
+    fires(
+        &d,
+        "TextFrame.a: paged's object model has no frame.noSuchMember",
+    );
+    fires(
+        &d,
+        "TextFrame.b: the catalog has no path \"noSuchPath\" on frame",
+    );
+    fires(
+        &d,
+        "TextFrame.c: object:page.pageBounds on a class whose objects are frame",
+    );
+    fires(
+        &d,
+        "TextFrame.d: writable, but frame.pdfPageCount is derived",
+    );
+}
+
+#[test]
+fn bindings_name_known_operations_resolvers_and_selectors() {
+    let d = with_members(
+        "Document",
+        vec![
+            member("a", "string", Bind::Session { op: "teleport" }),
+            member("b", "string", Bind::Native { resolver: "magic" }),
+            member("c", "Pages", Bind::Collection { selector: "page[" }),
+            member("d", "string", Bind::Const { value: "not json" }),
+            member("e", "string", Bind::Unsupported { code: "Bad Code" }),
+            member("f", "NoSuchClass", Bind::Const { value: "1" }),
+        ],
+    );
+    fires(&d, "Document.a: session:teleport is not a host operation");
+    fires(&d, "Document.b: native:magic is not a resolver");
+    fires(&d, "Document.c: selector \"page[\"");
+    fires(&d, "Document.d: const:not json is not JSON");
+    fires(&d, "Document.e: unsupported:Bad Code is a kebab-case code");
+    fires(&d, "Document.f: type \"NoSuchClass\"");
+}
+
+#[test]
+fn an_idml_spelling_must_be_a_value_of_its_row() {
+    let mut d = description();
+    d.enums.push(EnumDef {
+        name: "EndCap",
+        catalog: Some("frame.frameStrokeEndCap"),
+        values: leak(vec![
+            EnumValue {
+                name: "BUTT",
+                value: 1,
+                fourcc: None,
+                idml: Some("ButtEndCap"),
+                source: Source::Tbd,
+            },
+            EnumValue {
+                name: "FLAT",
+                value: 2,
+                fourcc: None,
+                idml: Some("FlatEndCap"),
+                source: Source::Tbd,
+            },
+        ]),
+    });
+    fires(
+        &d,
+        "EndCap: the IDML spelling \"FlatEndCap\" is not a value of frame.frameStrokeEndCap",
+    );
+    assert!(!validate(&d).iter().any(|p| p.contains("ButtEndCap")));
+
+    // A member typed by an enumeration and bound to an enum row is held to
+    // the row's values too.
+    let mut d = with_members(
+        "TextFrame",
+        vec![member(
+            "endCap",
+            "enum:EndCap",
+            Bind::Object {
+                kind: "frame",
+                member: "frameStrokeEndCap",
+            },
+        )],
+    );
+    d.enums.push(EnumDef {
+        name: "EndCap",
+        catalog: None,
+        values: leak(vec![EnumValue {
+            name: "ROUND",
+            value: 1,
+            fourcc: None,
+            idml: Some("Roundish"),
+            source: Source::Tbd,
+        }]),
+    });
+    fires(
+        &d,
+        "TextFrame.endCap: EndCap's IDML spelling \"Roundish\" is not a value",
+    );
+}
+
+#[test]
+fn every_class_is_reached_from_application() {
+    let mut d = description();
+    d.classes.push(ClassDef {
+        name: "Orphan",
+        extends: None,
+        collection: None,
+        address: None,
+        specifier: "/orphan",
+        members: &[],
+    });
+    fires(&d, "Orphan is not reached from Application");
+}
+
+#[test]
+fn a_member_without_a_binding_does_not_load() {
+    let dir = tempfile::tempdir().unwrap();
+    let dom = dir.path();
+    std::fs::create_dir_all(dom.join("classes")).unwrap();
+    std::fs::create_dir_all(dom.join("enums")).unwrap();
+    std::fs::write(
+        dom.join("classes/Application.toml"),
+        "name = \"Application\"\n[[member]]\nname = \"x\"\ntype = \"string\"\n",
+    )
+    .unwrap();
+    std::fs::write(dom.join("errors.toml"), "").unwrap();
+    let problems = load(dom).unwrap_err();
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.contains("Application.x: no binding")),
+        "{problems:#?}"
+    );
+}
+
+#[test]
+fn enumeration_values_are_their_four_characters() {
+    for e in ENUMS {
+        for v in e.values {
+            if let Some(code) = v.fourcc {
+                assert_eq!(
+                    paged_compat_ids_dom::description::fourcc_value(code),
+                    Some(v.value),
+                    "{}.{}",
+                    e.name,
+                    v.name
+                );
+            }
+        }
+    }
+    let save = ENUMS.iter().find(|e| e.name == "SaveOptions").unwrap();
+    assert_eq!(save.values[0].value, 0x6E6F_2020);
+}

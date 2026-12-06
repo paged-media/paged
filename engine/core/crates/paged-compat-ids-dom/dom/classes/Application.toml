@@ -1,0 +1,35 @@
+# The application object (`app`). Written by us from public documentation
+# and observed behaviour (PM-0022 §4); engine ADR 1320 describes the format.
+name = "Application"
+specifier = "/"
+
+[[member]]
+name = "documents"
+type = "Documents"
+bind = "session:documents"
+
+[[member]]
+name = "open"
+kind = "method"
+type = "Document"
+bind = "session:open"
+
+[[member]]
+name = "scriptArgs"
+type = "ScriptArg"
+bind = "native:script-args"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "session:host-name"
+
+[[member]]
+name = "version"
+type = "string"
+bind = "native:compat-version"
+
+[[member]]
+name = "scriptPreferences"
+type = "ScriptPreference"
+bind = "native:script-preferences"

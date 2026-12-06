@@ -9,8 +9,10 @@ publish = false
 # Pure-Rust JS engine. Compiles cleanly to wasm32-unknown-unknown
 # without a libc sysroot or wasm-capable clang — the canvas wasm
 # build is back to vanilla `cargo build --target wasm32-unknown-
-# unknown` once this is the only scripting dep.
-boa_engine = { version = "0.22", default-features = false }
+# unknown` once this is the only scripting dep. Annex B: ExtendScript and
+# older plugin code rely on the web-legacy syntax and built-ins (engine ADR
+# 001 amendment of 2026-12-06); paged-action, the sandbox, turns it on too.
+boa_engine = { version = "0.22", default-features = false, features = ["annex-b"] }
 
 paged-canvas = { path = "../paged-canvas" }
 paged-mutate = { path = "../paged-mutate" }

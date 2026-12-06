@@ -1,0 +1,32 @@
+name = "Page"
+collection = "Pages"
+address = "page"
+specifier = "{parent}/page[@id={id}]"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "unsupported:page-name"
+needs = "object:page.name (the page's number as its section numbers it)"
+
+[[member]]
+name = "bounds"
+type = "bounds"
+units = "bounds"
+bind = "object:page.pageBounds"
+
+[[member]]
+name = "documentOffset"
+type = "number"
+bind = "object:page.index"
+
+[[member]]
+name = "textFrames"
+type = "TextFrames"
+bind = "collection:{self} > textFrame"
+
+[[member]]
+name = "parent"
+type = "Spread"
+bind = "unsupported:page-parent"
+needs = "object:page.spread (the spread that holds the page)"

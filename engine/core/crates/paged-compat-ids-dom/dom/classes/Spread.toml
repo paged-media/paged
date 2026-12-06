@@ -1,0 +1,14 @@
+name = "Spread"
+collection = "Spreads"
+address = "spread"
+specifier = "{parent}/spread[@id={id}]"
+
+[[member]]
+name = "pages"
+type = "Pages"
+bind = "collection:{self} > page"
+
+[[member]]
+name = "textFrames"
+type = "TextFrames"
+bind = "collection:{self} > page > textFrame"

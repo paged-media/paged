@@ -1,0 +1,25 @@
+# `app.scriptPreferences`: kept for the session, like every application
+# preference.
+name = "ScriptPreference"
+specifier = "/script-preference"
+
+[[member]]
+name = "userInteractionLevel"
+type = "enum:UserInteractionLevels"
+access = "rw"
+bind = "noop:a server shows no dialogs"
+default = "UserInteractionLevels.INTERACT_WITH_ALL"
+
+[[member]]
+name = "enableRedraw"
+type = "bool"
+access = "rw"
+bind = "noop:a server has no screen to redraw"
+default = "true"
+
+[[member]]
+name = "measurementUnit"
+type = "enum:MeasurementUnits|enum:AutoEnum"
+access = "rw"
+bind = "native:measurement-unit"
+default = "AutoEnum.AUTO_VALUE"

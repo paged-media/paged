@@ -1,0 +1,21 @@
+# What closing a document does with unsaved changes. The values are the
+# four-character codes the public scripting reference lists.
+name = "SaveOptions"
+
+[[value]]
+name = "NO"
+fourcc = "no  "
+value = 1852776480
+source = "public-doc"
+
+[[value]]
+name = "YES"
+fourcc = "yes "
+value = 2036691744
+source = "public-doc"
+
+[[value]]
+name = "ASK"
+fourcc = "ask "
+value = 1634954016
+source = "public-doc"
