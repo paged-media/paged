@@ -264,6 +264,16 @@ fn deadline_error() -> boa_engine::JsError {
     boa_engine::error::PanicError::new(deadline_message()).into()
 }
 
+/// The budget's per-frame limits on a context built earlier (a persistent
+/// engine's), as [`budgeted_context`] sets them on a new one.
+pub(crate) fn apply_limits(ctx: &mut Context, budget: &ScriptBudget) {
+    let work = budget.work();
+    let limits = ctx.runtime_limits_mut();
+    limits.set_loop_iteration_limit(work.loop_iterations);
+    limits.set_recursion_limit(work.recursion_depth);
+    limits.set_stack_size_limit(budget.stack_size);
+}
+
 /// B-09 (plugin platform) / W-08 (plugin-web transforms) — the context a
 /// run evaluates in: the engine's one sandbox with the budget's per-frame
 /// limits.

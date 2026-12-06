@@ -69,8 +69,11 @@ mod actions;
 pub use actions::clear_actions;
 mod budget;
 mod documents;
+pub mod engines;
 mod host;
-pub use host::{active_document, run_on_host, set_active_document, ScriptDocuments};
+pub use host::{
+    active_document, run_on_host, run_on_host_in, set_active_document, ScriptDocuments,
+};
 /// paged's object model (engine ADR 1322).
 pub mod object_model;
 mod outcome;
@@ -402,8 +405,17 @@ impl ScriptSession {
 /// `return` value is what prints), so `await paged.get(plugin, …)` works
 /// at the top level; every other source runs exactly as before.
 fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
+    if let Err(e) = install(ctx) {
+        return Outcome::Failed(e);
+    }
+    evaluate_installed(ctx, source, budget)
+}
+
+/// Install the bridge, the frame proxy and the object model into a fresh
+/// context: once per context (a persistent engine keeps them).
+fn install(ctx: &mut Context) -> Result<(), String> {
     if let Err(e) = install_bridge(ctx) {
-        return Outcome::Failed(format!("bridge install: {}", format_error(&e, ctx)));
+        return Err(format!("bridge install: {}", format_error(&e, ctx)));
     }
     for code in [
         include_str!("frame.js"),
@@ -411,9 +423,14 @@ fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
         object_model::bootstrap(),
     ] {
         if let Err(e) = ctx.eval(Source::from_bytes(code.as_bytes())) {
-            return Outcome::Failed(format!("bootstrap: {}", format_error(&e, ctx)));
+            return Err(format!("bootstrap: {}", format_error(&e, ctx)));
         }
     }
+    Ok(())
+}
+
+/// [`evaluate`] in a context [`install`] has set up.
+fn evaluate_installed(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
     // The run itself evaluates sliced, under the whole-run work budget and
     // the wall clock (engine ADR 1323): the one mechanism.
     let script = match Script::parse(Source::from_bytes(source.as_bytes()), None, ctx) {

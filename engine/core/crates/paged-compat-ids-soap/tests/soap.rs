@@ -682,3 +682,63 @@ fn the_admin_port_answers_ping_and_status() {
     assert!(out.contains("\"isolation\":\"thread\""), "{out}");
     assert_eq!(out.matches("\"index\"").count(), 2, "{out}");
 }
+
+/// A startup script runs on the instance's host before the first call: a
+/// function it defines in a persistent engine (`#targetengine`) is there
+/// for the calls that name the engine, and a failing startup script does
+/// not stop the start.
+#[test]
+fn startup_scripts_prepare_the_instance_and_its_engines() {
+    use paged_compat_ids_soap::codec::RunScriptParameters;
+    use paged_compat_ids_soap::worker::{answer, Call, StartupScript};
+    let dir = tempfile::tempdir().unwrap();
+    let host = Box::new(TestHost::new(dir.path())) as Host;
+    let mut log = Vec::new();
+    let mut w = worker::worker(
+        host,
+        ServerSettings::default(),
+        &[
+            StartupScript {
+                name: "a-lib.jsx".into(),
+                text: "#targetengine \"session\"\nfunction greet(n) { return 'hello ' + n; }\n$.writeln('loaded')".into(),
+            },
+            StartupScript {
+                name: "b-broken.jsx".into(),
+                text: "nothing.here".into(),
+            },
+        ],
+        paged_compat_ids_dom::RunBudget::default(),
+        &mut |line| log.push(line),
+    );
+    assert!(
+        log.iter().any(|l| l.contains("a-lib.jsx: loaded")),
+        "{log:?}"
+    );
+    assert!(
+        log.iter().any(|l| l.contains("b-broken.jsx failed")),
+        "{log:?}"
+    );
+    let call = |w: &mut Box<dyn paged_serve::Worker>, text: &str| {
+        let request = serde_json::to_vec(&Call {
+            params: RunScriptParameters {
+                script_text: Some(text.into()),
+                ..RunScriptParameters::default()
+            },
+            budget: paged_compat_ids_dom::RunBudget::default(),
+        })
+        .unwrap();
+        answer(&w.call(&request)).unwrap().response
+    };
+    let r = call(&mut w, "#targetengine \"session\"\ngreet('paged')");
+    assert_eq!(
+        r.script_result,
+        Some(paged_compat_ids_dom::IdsValue::String("hello paged".into())),
+        "{r:?}"
+    );
+    let r = call(&mut w, "typeof greet");
+    assert_eq!(
+        r.script_result,
+        Some(paged_compat_ids_dom::IdsValue::String("undefined".into())),
+        "main runs anew"
+    );
+}

@@ -395,9 +395,20 @@ impl App {
     /// Run a script on this host: its documents, its sandbox, the active
     /// document as the one `paged.*` acts on (engine ADR 1323).
     pub fn run_script(&mut self, source: &str, budget: ScriptBudget) -> ScriptResult {
+        self.run_script_in(None, source, budget)
+    }
+
+    /// [`App::run_script`] in the host's persistent engine `engine` (engine
+    /// ADR 1328): what its earlier runs left in their globals is there.
+    pub fn run_script_in(
+        &mut self,
+        engine: Option<&str>,
+        source: &str,
+        budget: ScriptBudget,
+    ) -> ScriptResult {
         let started = self.started;
         let clock = move || started.elapsed().as_secs_f64() * 1000.0;
-        paged_script::run_on_host(self, source, budget, &clock)
+        paged_script::run_on_host_in(self, engine, source, budget, &clock)
     }
 
     /// Whether a document changed since it was opened or last saved.
