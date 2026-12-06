@@ -16,12 +16,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Conformance case (engine ADR 1326): the specifiers of objects read by
-// index. A document's id counts up over the application's session, so it
-// is normalised; ids inside the document are the document's own.
+// Conformance case (engine ADR 1326, amended by 1327): the specifiers of
+// objects read by index, by reference and through their collections. A
+// document's id counts up over the application's session, and the ids of
+// the objects inside are given when the document is opened (an IDML's Self
+// ids are not kept: the semantics probe's ids.idml.*), so every id is
+// normalised; the forms are compared (an index, an id, the "//" of a
+// reference, the document by its id or by its index).
 var work = app.scriptArgs.getValue("work");
 var doc = app.open(File(work + "/input/basic.idml"), false);
 function spec(o) {
-    return o.toSpecifier().replace(/document\[@id=[0-9]+\]/g, "document[@id=<n>]");
+    return o.toSpecifier().replace(/\[@id=[0-9]+\]/g, "[@id=<n>]");
 }
-[spec(doc), spec(doc.pages[1]), spec(doc.textFrames[0]), spec(doc.textFrames[0].parentStory)];
+var frame = doc.textFrames[0];
+[spec(doc), spec(doc.pages[1]), spec(frame), spec(frame.parentStory),
+    spec(doc.stories[0]), spec(doc.pages[0].textFrames[0]), spec(frame.parentPage),
+    spec(doc.pages[1].parent), spec(frame.parentStory.textContainers[0]),
+    spec(app.documents[0]), frame.parentStory.id === doc.stories.itemByID(frame.parentStory.id).id];

@@ -6,12 +6,19 @@
     "locale": "GERMAN_LOCALE"
   },
   "date": "2026-12-06",
-  "inputs": "047a99485faa2e24b51d5b564e26102fdf111012cd50cb3b9ed134c4d17f2f29",
+  "inputs": "7e3368a6f60def613e66ea02be0715407528903eb4c921dc48bc6341e28ef536",
   "result": [
     "/document[@id=<n>]",
     "/document[@id=<n>]/page[1]",
     "/document[@id=<n>]/text-frame[0]",
-    "/document[@id=<n>]//story[@id=262]"
+    "/document[@id=<n>]//story[@id=<n>]",
+    "/document[@id=<n>]/story[0]",
+    "/document[@id=<n>]/page[0]/text-frame[0]",
+    "/document[@id=<n>]//page[@id=<n>]",
+    "/document[@id=<n>]//spread[@id=<n>]",
+    "/document[@id=<n>]//text-frame[@id=<n>]",
+    "/document[0]",
+    true
   ],
   "resultType": "Array",
   "console": "",
