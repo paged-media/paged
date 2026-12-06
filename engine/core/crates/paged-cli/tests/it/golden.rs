@@ -757,7 +757,7 @@ const NO_INPUT_ERROR: &[(&str, &str)] = &[
 /// Leaf commands that never exit on their own, so no exit-0 transcript:
 /// each with why, and the golden that stands in for it.
 const NO_EXIT_ZERO: &[(&str, &str)] = &[(
-    "paged engine-serve",
+    "paged serve",
     "serves until it is killed, so its success golden is the HTTP exchange (`call.txt`): the greeting, a call answered, two refused",
 )];
 

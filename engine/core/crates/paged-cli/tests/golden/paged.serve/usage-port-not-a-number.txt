@@ -1,4 +1,4 @@
-$ paged engine-serve --port http
+$ paged serve --port http
 --- exit: 2
 --- stdout
 (empty)

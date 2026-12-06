@@ -372,9 +372,13 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
-    /// Serve the engine over HTTP for paged.server's headless lane: stateless
-    /// `POST /run` calls that bring a document and take back the result.
-    EngineServe {
+    /// Serve paged's HTTP API: stateless `POST /run` calls that bring a
+    /// document and take back the result (paged.server's headless lane).
+    ///
+    /// `engine-serve` is the same command under its earlier name, which the
+    /// deployments of the headless lane start (engine ADR 1324).
+    #[command(visible_alias = "engine-serve")]
+    Serve {
         /// Port to listen on.
         #[arg(long, default_value_t = 8080)]
         port: u16,
@@ -605,7 +609,7 @@ fn arg_json(arg: &clap::Arg) -> Value {
 }
 
 fn command_json(cmd: &clap::Command) -> Value {
-    json!({
+    let mut row = json!({
         "name": cmd.get_name(),
         "about": cmd.get_about().map(|a| a.to_string()),
         "longAbout": cmd.get_long_about().map(|a| a.to_string()),
@@ -619,7 +623,14 @@ fn command_json(cmd: &clap::Command) -> Value {
             .filter(|s| s.get_name() != "help")
             .map(command_json)
             .collect::<Vec<_>>(),
-    })
+    });
+    // The other spellings of a command (`serve`'s `engine-serve`), so the
+    // generated reference names them.
+    let aliases: Vec<&str> = cmd.get_visible_aliases().collect();
+    if !aliases.is_empty() {
+        row["aliases"] = json!(aliases);
+    }
+    row
 }
 
 /// The whole command tree as JSON, walked out of the parser.

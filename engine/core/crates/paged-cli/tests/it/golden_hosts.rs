@@ -18,7 +18,7 @@
 
 //! Goldens of the container and host commands: `parts`, `library`,
 //! `session` (and `paged-run`, which must answer it byte for byte),
-//! `mcp` (and the MCP tool catalog) and `engine-serve`.
+//! `mcp` (and the MCP tool catalog) and `serve` (also spelled `engine-serve`).
 //!
 //! The protocol commands' success goldens are their transcripts: the
 //! requests sent, one reply per line, canonicalised like every other
@@ -505,7 +505,7 @@ fn mcp() {
     check_golden(&golden_dir("paged mcp").join("tool-catalog.txt"), &text);
 }
 
-// ── engine-serve ────────────────────────────────────────────────────
+// ── serve (engine-serve) ────────────────────────────────────────────
 
 fn free_port() -> u16 {
     TcpListener::bind(("127.0.0.1", 0))
@@ -541,20 +541,30 @@ fn post(port: u16, body: &str) -> (u16, Value) {
 }
 
 #[test]
-fn engine_serve() {
-    covers!("cli:paged engine-serve");
-    let fx = Fx::new("engine-serve");
-    fx.help("paged engine-serve");
-    fx.run(&["engine-serve", "--port", "http"])
+fn serve() {
+    covers!("cli:paged serve");
+    let fx = Fx::new("serve");
+    fx.help("paged serve");
+    // `engine-serve` is the same command under its earlier name.
+    let help = |name: &str| {
+        let out = fx.run(&[name, "--help"]).code(0);
+        out.stdout.clone()
+    };
+    assert_eq!(
+        help("engine-serve"),
+        help("serve"),
+        "one command, two spellings"
+    );
+    fx.run(&["serve", "--port", "http"])
         .code(2)
-        .golden("paged engine-serve", "usage-port-not-a-number");
+        .golden("paged serve", "usage-port-not-a-number");
     // A port somebody holds: the bind fails, exit 1.
     let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = held.local_addr().unwrap().port().to_string();
-    fx.run(&["engine-serve", "--port", &port])
+    fx.run(&["serve", "--port", &port])
         .code(1)
         .mask(&port, "<PORT>")
-        .golden("paged engine-serve", "input-port-in-use");
+        .golden("paged serve", "input-port-in-use");
     drop(held);
 
     // Success: serve, take one call, answer it.
@@ -563,12 +573,12 @@ fn engine_serve() {
     let mut child = fx
         .command(
             env!("CARGO_BIN_EXE_paged"),
-            &["engine-serve", "--port", &port.to_string()],
+            &["serve", "--port", &port.to_string()],
         )
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .spawn()
-        .expect("spawn engine-serve");
+        .expect("spawn serve");
     let mut up = false;
     for _ in 0..200 {
         if TcpStream::connect(("127.0.0.1", port)).is_ok() {
@@ -577,7 +587,7 @@ fn engine_serve() {
         }
         std::thread::sleep(Duration::from_millis(25));
     }
-    assert!(up, "engine-serve listens on {port}");
+    assert!(up, "serve listens on {port}");
     let b64 = base64::engine::general_purpose::STANDARD;
     let call = json!({
         "file": b64.encode(fx.read("blank.paged")),
@@ -619,7 +629,7 @@ fn engine_serve() {
         serde_json::to_string_pretty(&canonical(&v, None)).unwrap()
     };
     let transcript = format!(
-        "$ paged engine-serve --port <PORT>\n--- stderr (first line)\n{greeting}\n\
+        "$ paged serve --port <PORT>\n--- stderr (first line)\n{greeting}\n\
          --- POST /run (blank document, a script)\n{ok_status}\n{}\n\
          --- POST /run (no document)\n{refused_status}\n{}\n\
          --- POST /run (not JSON)\n{bad_status}\n{}\n",
@@ -627,10 +637,7 @@ fn engine_serve() {
         mask(&refused),
         mask(&bad),
     );
-    check_golden(
-        &golden_dir("paged engine-serve").join("call.txt"),
-        &transcript,
-    );
+    check_golden(&golden_dir("paged serve").join("call.txt"), &transcript);
 }
 
 /// A template: `headline`, a text field of at most 20 characters ("Old

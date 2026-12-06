@@ -31,7 +31,6 @@ pub mod comments;
 pub mod data;
 pub mod diff;
 pub mod engine;
-pub mod engine_serve;
 pub mod export;
 pub mod fetch;
 pub mod gen;
@@ -49,6 +48,7 @@ pub mod query;
 pub mod read;
 pub mod render;
 pub mod script;
+pub mod serve;
 pub mod session;
 pub mod template;
 

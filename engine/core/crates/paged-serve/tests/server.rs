@@ -1,0 +1,472 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The server end to end over real sockets, with a client written byte by
+//! byte: keep-alive and connection identity, chunked bodies,
+//! `Expect: 100-continue`, HTTP/1.0, the body limit and timeouts, mounts and
+//! several listeners, a panicking service, graceful shutdown, the log.
+
+use std::io::{BufRead, BufReader, Read, Write};
+use std::net::{SocketAddr, TcpStream};
+use std::sync::{Arc, Mutex};
+use std::time::Duration;
+
+use paged_serve::{
+    Config, ConnectionCtx, Log, Pool, PoolConfig, Rejection, Request, RequestLog, Response, Routes,
+    Server, Service,
+};
+
+/// Answers `conn=<id> n=<requests on it> seen=<slot> body=<body>`; panics on
+/// a body of `panic`.
+struct Echo;
+
+#[derive(Default)]
+struct Seen(u32);
+
+impl Service for Echo {
+    fn name(&self) -> &str {
+        "echo"
+    }
+    fn call(&self, request: Request, conn: &mut ConnectionCtx) -> Response {
+        if request.body == b"panic" {
+            panic!("a bug in the service");
+        }
+        let seen = conn.slot_or_insert_with(Seen::default);
+        seen.0 += 1;
+        let seen = seen.0;
+        Response::text(
+            200,
+            format!(
+                "conn={} n={} seen={seen} mount={} sub={} body={}",
+                conn.id().0,
+                conn.requests(),
+                request.mount,
+                request.sub_path(),
+                String::from_utf8_lossy(&request.body)
+            ),
+        )
+    }
+    fn max_body(&self) -> usize {
+        1024
+    }
+    fn reject(&self, why: &Rejection) -> Response {
+        Response::text(why.status(), format!("echo refuses: {why}"))
+    }
+}
+
+struct Other;
+
+impl Service for Other {
+    fn name(&self) -> &str {
+        "other"
+    }
+    fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
+        Response::text(200, format!("other {}", request.path)).closing()
+    }
+}
+
+/// A response as read off the socket: status, headers (lower-case names),
+/// body by its content-length.
+#[derive(Debug)]
+struct Answer {
+    line: String,
+    status: u16,
+    headers: Vec<(String, String)>,
+    body: String,
+}
+
+impl Answer {
+    fn header(&self, name: &str) -> Option<&str> {
+        self.headers
+            .iter()
+            .find(|(k, _)| k == name)
+            .map(|(_, v)| v.as_str())
+    }
+}
+
+fn read_answer(r: &mut BufReader<TcpStream>) -> Option<Answer> {
+    let mut line = String::new();
+    if r.read_line(&mut line).ok()? == 0 {
+        return None;
+    }
+    let line = line.trim_end().to_string();
+    let status = line.split_whitespace().nth(1)?.parse().ok()?;
+    let mut headers = Vec::new();
+    loop {
+        let mut h = String::new();
+        r.read_line(&mut h).ok()?;
+        let h = h.trim_end();
+        if h.is_empty() {
+            break;
+        }
+        let (k, v) = h.split_once(':')?;
+        headers.push((k.trim().to_ascii_lowercase(), v.trim().to_string()));
+    }
+    let len: usize = headers
+        .iter()
+        .find(|(k, _)| k == "content-length")
+        .and_then(|(_, v)| v.parse().ok())
+        .unwrap_or(0);
+    let mut body = vec![0u8; len];
+    r.read_exact(&mut body).ok()?;
+    Some(Answer {
+        line,
+        status,
+        headers,
+        body: String::from_utf8_lossy(&body).into_owned(),
+    })
+}
+
+struct Client {
+    w: TcpStream,
+    r: BufReader<TcpStream>,
+}
+
+impl Client {
+    fn connect(addr: SocketAddr) -> Client {
+        let w = TcpStream::connect(addr).unwrap();
+        w.set_read_timeout(Some(Duration::from_secs(10))).unwrap();
+        let r = BufReader::new(w.try_clone().unwrap());
+        Client { w, r }
+    }
+    fn send(&mut self, bytes: &[u8]) {
+        self.w.write_all(bytes).unwrap();
+    }
+    fn post(&mut self, path: &str, body: &str) -> Answer {
+        self.send(
+            format!(
+                "POST {path} HTTP/1.1\r\nhost: x\r\ncontent-length: {}\r\n\r\n{body}",
+                body.len()
+            )
+            .as_bytes(),
+        );
+        self.answer()
+    }
+    fn answer(&mut self) -> Answer {
+        read_answer(&mut self.r).expect("an answer")
+    }
+    /// Whether the server closed the connection (EOF before any byte).
+    fn closed(&mut self) -> bool {
+        let mut b = [0u8; 1];
+        matches!(self.r.read(&mut b), Ok(0))
+    }
+}
+
+fn start(config: Config) -> paged_serve::ServerHandle {
+    Server::new(config)
+        .listen(
+            ("127.0.0.1", 0),
+            Routes::new()
+                .mount("/echo", Arc::new(Echo))
+                .fallback(Arc::new(Other)),
+        )
+        .unwrap()
+        .start()
+        .unwrap()
+}
+
+fn quiet() -> Config {
+    Config {
+        log: Log::Off,
+        ..Config::default()
+    }
+}
+
+#[test]
+fn keep_alive_keeps_one_identity_and_its_state() {
+    let server = start(quiet());
+    let addr = server.local_addrs()[0];
+    let mut a = Client::connect(addr);
+    let first = a.post("/echo", "one");
+    assert_eq!(first.status, 200, "{first:?}");
+    let second = a.post("/echo/x", "two");
+    let id = |b: &str| b.split_whitespace().next().unwrap().to_string();
+    assert_eq!(id(&first.body), id(&second.body), "one connection, one id");
+    assert!(second.body.contains(" n=2 seen=2 "), "{}", second.body);
+    assert!(
+        second.body.contains("mount=/echo sub=/x"),
+        "{}",
+        second.body
+    );
+
+    let mut b = Client::connect(addr);
+    let other = b.post("/echo", "three");
+    assert_ne!(
+        id(&other.body),
+        id(&first.body),
+        "another connection, another id"
+    );
+    assert!(other.body.contains(" n=1 seen=1 "), "{}", other.body);
+}
+
+#[test]
+fn chunked_bodies_are_read_whole() {
+    let server = start(quiet());
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.send(b"POST /echo HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n4\r\nchun\r\n3\r\nked\r\n0\r\n\r\n");
+    let a = c.answer();
+    assert_eq!(a.status, 200);
+    assert!(a.body.ends_with("body=chunked"), "{}", a.body);
+    // The connection carries on after a chunked request.
+    assert!(c.post("/echo", "next").body.contains(" n=2 "));
+}
+
+#[test]
+fn expect_continue_is_answered_before_the_body() {
+    let server = start(quiet());
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.send(b"POST /echo HTTP/1.1\r\nhost: x\r\ncontent-length: 5\r\nexpect: 100-continue\r\n\r\n");
+    let go = c.answer();
+    assert_eq!(go.status, 100, "{go:?}");
+    c.send(b"hello");
+    let a = c.answer();
+    assert_eq!(a.status, 200);
+    assert!(a.body.ends_with("body=hello"));
+
+    // A body over the limit is refused without the go-ahead.
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.send(
+        b"POST /echo HTTP/1.1\r\nhost: x\r\ncontent-length: 5000\r\nexpect: 100-continue\r\n\r\n",
+    );
+    let a = c.answer();
+    assert_eq!(a.status, 413, "{a:?}");
+    assert!(
+        a.body.starts_with("echo refuses:"),
+        "the service shapes it: {}",
+        a.body
+    );
+    assert_eq!(a.header("connection"), Some("close"));
+}
+
+#[test]
+fn http_1_0_is_answered_and_closed() {
+    let server = start(quiet());
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.send(b"POST /echo HTTP/1.0\r\ncontent-length: 3\r\n\r\nold");
+    let a = c.answer();
+    assert_eq!(a.status, 200);
+    assert!(a.line.starts_with("HTTP/1.0 200"), "{}", a.line);
+    assert!(a.body.ends_with("body=old"));
+    assert!(c.closed(), "an HTTP/1.0 request without keep-alive closes");
+
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.send(b"GET /echo HTTP/1.0\r\nconnection: keep-alive\r\n\r\n");
+    assert_eq!(c.answer().status, 200);
+    c.send(b"GET /echo HTTP/1.0\r\nconnection: keep-alive\r\n\r\n");
+    assert!(c.answer().body.contains(" n=2 "), "kept alive when asked");
+}
+
+#[test]
+fn a_chunked_body_over_the_limit_is_refused() {
+    let server = start(quiet());
+    let mut c = Client::connect(server.local_addrs()[0]);
+    let chunk = "x".repeat(800);
+    c.send(
+        format!(
+            "POST /echo HTTP/1.1\r\nhost: x\r\ntransfer-encoding: chunked\r\n\r\n{:x}\r\n{chunk}\r\n{:x}\r\n{chunk}\r\n0\r\n\r\n",
+            chunk.len(),
+            chunk.len()
+        )
+        .as_bytes(),
+    );
+    let a = c.answer();
+    assert_eq!(a.status, 413, "{a:?}");
+    assert!(c.closed());
+}
+
+#[test]
+fn a_body_that_stops_arriving_times_out() {
+    let server = start(Config {
+        body_timeout: Duration::from_millis(300),
+        ..quiet()
+    });
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.send(b"POST /echo HTTP/1.1\r\nhost: x\r\ncontent-length: 10\r\n\r\nabc");
+    let a = c.answer();
+    assert_eq!(a.status, 408, "{a:?}");
+    assert!(c.closed());
+}
+
+#[test]
+fn a_silent_connection_is_closed_after_the_header_timeout() {
+    let server = start(Config {
+        header_timeout: Duration::from_millis(300),
+        ..quiet()
+    });
+    let mut c = Client::connect(server.local_addrs()[0]);
+    assert_eq!(c.post("/echo", "a").status, 200);
+    // Idle on a kept-alive connection longer than the header timeout.
+    std::thread::sleep(Duration::from_millis(800));
+    assert!(c.closed(), "an idle keep-alive connection is closed");
+}
+
+#[test]
+fn the_fallback_answers_and_may_close() {
+    let server = start(quiet());
+    let mut c = Client::connect(server.local_addrs()[0]);
+    let a = c.post("/elsewhere?x=1", "");
+    assert_eq!(a.status, 200);
+    assert_eq!(a.body, "other /elsewhere");
+    assert_eq!(a.header("connection"), Some("close"));
+    assert!(c.closed(), "the service asked to close");
+}
+
+#[test]
+fn no_route_is_404() {
+    let server = Server::new(quiet())
+        .listen(
+            ("127.0.0.1", 0),
+            Routes::new().mount("/echo", Arc::new(Echo)),
+        )
+        .unwrap()
+        .start()
+        .unwrap();
+    let mut c = Client::connect(server.local_addrs()[0]);
+    assert_eq!(c.post("/nothing", "").status, 404);
+    assert_eq!(c.post("/echo", "still here").status, 200);
+}
+
+#[test]
+fn a_panicking_service_answers_500_and_the_server_goes_on() {
+    let server = start(quiet());
+    let addr = server.local_addrs()[0];
+    let mut c = Client::connect(addr);
+    let a = c.post("/echo", "panic");
+    assert_eq!(a.status, 500);
+    assert!(!a.body.contains("a bug"), "the panic stays in the log");
+    let mut c = Client::connect(addr);
+    assert_eq!(c.post("/echo", "fine").status, 200);
+}
+
+#[test]
+fn several_listeners_route_on_their_own() {
+    let server = Server::new(quiet())
+        .listen(("127.0.0.1", 0), Routes::new().fallback(Arc::new(Echo)))
+        .unwrap()
+        .listen(("127.0.0.1", 0), Routes::new().fallback(Arc::new(Other)))
+        .unwrap()
+        .start()
+        .unwrap();
+    let [a, b] = server.local_addrs() else {
+        panic!("two listeners")
+    };
+    assert_ne!(a.port(), b.port());
+    assert!(Client::connect(*a)
+        .post("/p", "x")
+        .body
+        .starts_with("conn="));
+    assert_eq!(Client::connect(*b).post("/p", "x").body, "other /p");
+}
+
+#[test]
+fn an_address_in_use_fails_at_listen() {
+    let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = held.local_addr().unwrap().port();
+    let err = Server::new(quiet())
+        .listen(("127.0.0.1", port), Routes::new())
+        .err()
+        .expect("the port is held");
+    assert_eq!(err.kind(), std::io::ErrorKind::AddrInUse);
+}
+
+/// A service that waits on an instance: the pool behind a service.
+struct Slow {
+    pool: Pool<u32>,
+}
+
+impl Service for Slow {
+    fn name(&self) -> &str {
+        "slow"
+    }
+    fn call(&self, _: Request, _: &mut ConnectionCtx) -> Response {
+        match self.pool.call(|n| {
+            std::thread::sleep(Duration::from_millis(300));
+            *n += 1;
+            *n
+        }) {
+            Ok(n) => Response::text(200, n.to_string()),
+            Err(e) => Response::text(503, e.to_string()),
+        }
+    }
+}
+
+#[test]
+fn shutdown_lets_the_call_in_flight_finish_then_stops() {
+    let pool = Pool::start(PoolConfig::default(), || Ok(0u32)).unwrap();
+    let server = Server::new(quiet())
+        .listen(
+            ("127.0.0.1", 0),
+            Routes::new().fallback(Arc::new(Slow { pool })),
+        )
+        .unwrap()
+        .start()
+        .unwrap();
+    let addr = server.local_addrs()[0];
+    let mut idle = Client::connect(addr);
+    let mut busy = Client::connect(addr);
+    busy.send(b"GET / HTTP/1.1\r\nhost: x\r\n\r\n");
+    std::thread::sleep(Duration::from_millis(100));
+    let stopping = std::thread::spawn(move || {
+        server.shutdown();
+        server.join();
+    });
+    let a = busy.answer();
+    assert_eq!(
+        (a.status, a.body.as_str()),
+        (200, "1"),
+        "the call in flight is answered"
+    );
+    assert!(idle.closed(), "an idle connection is closed");
+    stopping.join().unwrap();
+    assert!(
+        TcpStream::connect(addr).is_err(),
+        "nothing listens after the shutdown"
+    );
+}
+
+#[test]
+fn every_request_is_logged() {
+    let lines: Arc<Mutex<Vec<RequestLog>>> = Arc::default();
+    let sink = lines.clone();
+    let server = start(Config {
+        log: Log::With(Arc::new(move |l: &RequestLog| {
+            sink.lock().unwrap().push(l.clone())
+        })),
+        ..Config::default()
+    });
+    let mut c = Client::connect(server.local_addrs()[0]);
+    c.post("/echo", "abc");
+    c.post("/zzz", "");
+    drop(server);
+    let lines = lines.lock().unwrap();
+    assert_eq!(lines.len(), 2);
+    assert_eq!(
+        (
+            lines[0].service.as_str(),
+            lines[0].status,
+            lines[0].bytes_in
+        ),
+        ("echo", 200, 3)
+    );
+    assert_eq!(lines[0].conn, lines[1].conn);
+    assert_eq!(
+        (lines[1].service.as_str(), lines[1].path.as_str()),
+        ("other", "/zzz")
+    );
+    assert!(lines[0].to_json().starts_with("{\"event\":\"request\""));
+}

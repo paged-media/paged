@@ -60,7 +60,7 @@ All three golden suites share the rules; only the file layout differs.
 `tests/it/golden.rs` is the harness (`Fx`, a working directory per test; `Run`, one finished
 command; the normalisers) and the gate. `golden_document.rs` holds the document commands,
 `golden_read.rs` the `paged read` questions, `golden_hosts.rs` `parts`, `library`,
-`session`, `mcp` and `engine-serve`. A golden lives at
+`session`, `mcp` and `serve` (also spelled `engine-serve`). A golden lives at
 `tests/golden/<command path with dots>/<case>.txt` (`paged read layers` →
 `tests/golden/paged.read.layers/seeded.txt`).
 
@@ -73,7 +73,7 @@ source of `cli.json`) and fails for a command path that has
 - for a command that runs: no case with exit 0, or no case with exit 1 (the CLI's own input
   error), unless `NO_INPUT_ERROR` / `NO_EXIT_ZERO` says why in a sentence (`ops` and
   `describe` read no input, `session` and `mcp` answer a bad request on the protocol,
-  `engine-serve` serves until it is killed and its success golden is the HTTP exchange);
+  `serve` serves until it is killed and its success golden is the HTTP exchange);
 
 and for a golden directory no command produces, or a golden file no case names. So a new
 subcommand fails until its tests exist, and a removed one fails until its goldens go.

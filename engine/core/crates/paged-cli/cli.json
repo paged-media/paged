@@ -6405,7 +6405,10 @@
       "subcommands": []
     },
     {
-      "about": "Serve the engine over HTTP for paged.server's headless lane: stateless `POST /run` calls that bring a document and take back the result",
+      "about": "Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane)",
+      "aliases": [
+        "engine-serve"
+      ],
       "args": [
         {
           "defaults": [
@@ -6540,8 +6543,8 @@
           ]
         }
       ],
-      "longAbout": null,
-      "name": "engine-serve",
+      "longAbout": "Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane).\n\n`engine-serve` is the same command under its earlier name, which the deployments of the headless lane start (engine ADR 1324).",
+      "name": "serve",
       "subcommands": []
     },
     {

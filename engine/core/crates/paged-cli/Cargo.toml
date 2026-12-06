@@ -12,6 +12,9 @@ name = "paged"
 path = "src/main.rs"
 
 [dependencies]
+# The one HTTP server and runtime (engine ADR 1324): `paged serve` is a
+# service of it.
+paged-serve = { path = "../paged-serve" }
 # The application host (engine ADR 1317): the engine session, opening with
 # fonts and profiles, links, place, export, render and package, with their
 # options. Every subcommand drives documents through it.
@@ -23,7 +26,7 @@ paged-pixel = { path = "../paged-pixel" }
 # subcommand without the dependency cycle that keeps `paged-inspect` and
 # `paged-export` in separate binaries.
 paged-canvas = { path = "../paged-canvas" }
-# The template policy's roles (`template` in the session, engine-serve).
+# The template policy's roles (`template` in the session, `serve`).
 paged-template = { path = "../paged-template" }
 # `paged set`, `paged read` and `paged data` name a `PropertyPath` and a
 # `Value`. Both come through `paged-canvas` already; naming the crate

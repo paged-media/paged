@@ -175,6 +175,11 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
 - `crates/paged-host-api/` — the generic document host (ADR 1319): the `DocumentHost` trait
   scripts, the CLI and the servers open, save, export and close documents through, with a
   sandboxed file system and a state slot per adapter. Wasm-clean; `TestHost` behind `test-host`.
+- `crates/paged-serve/` — the one HTTP server and runtime (ADR 1324), the only crate with HTTP
+  code (hyper on tokio): a protocol is a `Service` of plain requests and responses, a connection
+  keeps its `ConnId` and typed state slots, instances (`Pool`) are threads that own a document
+  host behind a bounded queue. `paged serve` (alias `engine-serve`) is paged's HTTP API on it.
+  Native only; a core-ci guard keeps it out of the wasm-clean crates' trees.
 - `crates/paged-compat-ids-dom/` — the InDesign Server scripting adapter (PM-0022, ADR 1320). A
   `paged-compat-*` crate: nothing outside that layer depends on it. Its object model is described
   in `dom/*.toml`; after editing it run `cargo run -p paged-compat-ids-dom --bin dom-gen` (writes
