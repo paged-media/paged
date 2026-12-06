@@ -46,12 +46,19 @@ surface; the InDesign surfaces are an adapter that maps onto it.
   exports by named export profile, resolves links and fonts, and gives scripts a sandboxed file
   system; a server runtime with instances, sessions, isolation and supervision that protocols
   plug into; and an asynchronous job model with assets in and out by URL. paged's own surfaces
-  use them: the CLI, MCP, a paged HTTP API, and `paged.*` scripts, which gain opening, saving
-  and exporting documents through the same host.
-- **The adapter** (`paged-compat-ids-*`) holds everything that is InDesign's alone: the object
-  model and its ExtendScript and UXP layers, the SOAP protocol, the cloud REST routes and
-  schemas, Adobe's preset names and `.joboptions`, InDesign's text indexing, units and ruler
-  origin, enumeration and error numbers, object specifiers and its GREP dialect.
+  use them: the CLI, MCP, a paged HTTP API, and `paged.*` scripts.
+- **paged's own object model.** paged scripting gets an object model of its own, in paged's
+  vocabulary: documents opened, saved, exported and closed from a script; object references and
+  collections; operations over every item of a collection; properties read and written as a
+  whole; values in a chosen measurement unit. It is generated from the scripting catalog's object
+  kinds and property schemas, so it grows with paged's capabilities, and the same model reaches
+  plug-ins through plugin-sdk and `paged-node`.
+- **The adapter** (`paged-compat-ids-*`) holds only what is InDesign's alone: the mapping of
+  InDesign's class, member and enumeration names onto paged's object model, the ExtendScript
+  extras (`$`, `File`/`Folder`, `#include`) and the UXP entry points, the SOAP protocol, the
+  cloud REST routes and schemas, Adobe's preset names and `.joboptions`, InDesign's text
+  indexing and ruler origin, its enumeration and error numbers, object specifiers and its GREP
+  dialect.
 - **Dependencies point one way.** The adapter depends on the core, never the reverse; a CI check
   fails when a crate outside `paged-compat-*` depends on one inside it.
 - **Capability first.** When the adapter needs something paged cannot do, the capability is added
@@ -79,7 +86,7 @@ All in `engine/core`'s workspace.
 | `paged-host` | core | Its native implementation, which the CLI, MCP, the servers and paged's scripts use, so every surface opens, links and exports through one path. |
 | `paged-serve` | core | The one HTTP server and runtime: listening, keep-alive, chunked bodies, connection identity with per-connection state, instances, sessions, queues, child-process isolation, supervision, logs. Protocols plug in as services (a plain request, connection-context and response interface) and never open a socket of their own. It is the only crate that uses an async HTTP stack (hyper 1 with tokio); a CI check keeps it out of the wasm builds. |
 | `paged-jobs` | core | Asynchronous jobs: submit, status, assets in and out by URL, a working folder per job. |
-| `paged-compat-ids-dom` | adapter | The scripting object model and its ExtendScript and UXP layers, on `paged-script`'s sandbox and the host interface. |
+| `paged-compat-ids-dom` | adapter | InDesign's scripting object model as a mapping onto paged's, with the ExtendScript and UXP layers, in `paged-script`'s sandbox. |
 | `paged-compat-ids-soap` | adapter | The SOAP protocol as a service of `paged-serve`: the codec, the WSDL, the result typing, InDesign Server's sessions bound to their connection, and its command-line flags mapped onto the server's settings. No HTTP code of its own; the codec is fuzzed. |
 | `paged-compat-ids-cloud` | adapter | The cloud REST routes and schemas, a service of `paged-serve` mapped onto `paged-jobs`. |
 | `paged-compat-ids-census` | adapter | The tool that measures which parts of the object model scripts use, and the coverage ratchet. Never linked into a product. |
