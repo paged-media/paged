@@ -60,8 +60,9 @@
 //!
 //! **What this gate cannot see.** It counts message KINDS, and
 //! `Mutate` has been one of them since the colour-profile activation in
-//! `options.rs`. So a subcommand that reaches a mutation the CLI could
-//! not express before — `paged place` and `ReplaceImageBytes`, added
+//! the host's open (`paged-host`). So a subcommand that reaches a
+//! mutation the CLI could not express before — `paged place` and
+//! `ReplaceImageBytes`, added
 //! 2026-09-11 — moves nothing here. The second axis (which of the 117
 //! mutation ops each surface can send) is the capability matrix's, not
 //! this file's; a reader who wants "can the CLI place an image" must
@@ -242,13 +243,17 @@ fn tag(name: &str) -> String {
     }
 }
 
-/// The kinds this crate sends, derived from its own source: a
-/// `MainToWorkerKind::X` in `src/` is the evidence that some subcommand
-/// can ask for X.
+/// The kinds this crate sends, derived from its own source and the
+/// application host's it drives documents through (`paged-host`, engine
+/// ADR 1317): a `MainToWorkerKind::X` in either `src/` is the evidence
+/// that some subcommand can ask for X.
 fn kinds_the_cli_sends() -> BTreeSet<String> {
     let mut out = BTreeSet::new();
-    let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-    for entry in std::fs::read_dir(&dir).expect("read src/") {
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    let files = [root.join("src"), root.join("../paged-host/src")]
+        .into_iter()
+        .flat_map(|dir| std::fs::read_dir(dir).expect("read src/"));
+    for entry in files {
         let path = entry.expect("dir entry").path();
         if path.extension().and_then(|e| e.to_str()) != Some("rs") {
             continue;

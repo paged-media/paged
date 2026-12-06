@@ -45,34 +45,19 @@
 //! An `.svg` is not a picture for a frame but drawing: it goes through
 //! the engine's SVG import (`RequestSvgImport`) as native, editable page
 //! items fitted into the frame's box, and replaces the frame. `paged
-//! script` does the same for every link `paged.placeImage` names
-//! (`crate::link`).
+//! script` does the same for every link `paged.placeImage` names. Both
+//! are the host's place (`paged_host::place`, engine ADR 1317); the flags
+//! are its `PlaceOptions`.
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, bail, Context, Result};
-use paged_wire::ElementId;
+use anyhow::{Context, Result};
+use paged_host::link::{check_placeable, frame_address, parse_transform};
+use paged_host::{PlaceOptions, Placed};
 
 use crate::engine::Session;
 use crate::export::PdfOptions;
-use crate::link::{check_placeable, is_svg, place_bytes, place_psd_layers, place_svg};
 use crate::options::DocumentOptions;
-
-/// `a,b,c,d,tx,ty` — the placed image's own transform, in the same
-/// order IDML writes an `ItemTransform`.
-fn parse_transform(spec: &str) -> Result<[f32; 6]> {
-    let parts: Vec<&str> = spec.split(',').map(str::trim).collect();
-    if parts.len() != 6 {
-        bail!("--transform wants six comma-separated numbers a,b,c,d,tx,ty, got {spec:?}");
-    }
-    let mut out = [0.0f32; 6];
-    for (slot, text) in out.iter_mut().zip(parts) {
-        *slot = text
-            .parse::<f32>()
-            .with_context(|| format!("--transform component {text:?}"))?;
-    }
-    Ok(out)
-}
 
 #[allow(clippy::too_many_arguments)]
 pub fn run(
@@ -92,33 +77,33 @@ pub fn run(
     let bytes = std::fs::read(image).with_context(|| format!("read {}", image.display()))?;
     // Parsed before the session opens: a typo in the address should
     // cost a message, not a document load.
-    ElementId::parse(frame)
-        .ok_or_else(|| anyhow!("{frame:?} is not an element address — try `rectangle:<id>`"))?;
-    let transform = transform.map(parse_transform).transpose()?;
+    frame_address(frame)?;
+    let opts = PlaceOptions {
+        fit: fit.map(str::to_string),
+        transform: transform.map(parse_transform).transpose()?,
+        layers,
+    };
 
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
 
-    let n = bytes.len();
-    let what = if layers {
-        // A PSD's layers become frames; the frame they stood in for goes
-        // (`link::place_psd_layers`).
-        let done = place_psd_layers(&mut session, frame, bytes)?;
-        for note in &done.notes {
-            eprintln!("psd: {note}");
+    let what = match paged_host::place(&mut session, frame, image, bytes, &opts)? {
+        // A PSD's layers become frames; the frame they stood in for goes.
+        Placed::PsdLayers(done) => {
+            for note in &done.notes {
+                eprintln!("psd: {note}");
+            }
+            format!("PSD, {} layers", done.items)
         }
-        format!("PSD, {} layers", done.items)
-    } else if is_svg(image) {
         // An SVG becomes native page items in the frame's box; the
-        // frame it stood in for goes (`link::place_svg`).
-        let done = place_svg(&mut session, frame, bytes)?;
-        for note in &done.notes {
-            eprintln!("svg: {note}");
+        // frame it stood in for goes.
+        Placed::Svg(done) => {
+            for note in &done.notes {
+                eprintln!("svg: {note}");
+            }
+            format!("SVG, {} items", done.items)
         }
-        format!("SVG, {} items", done.items)
-    } else {
-        place_bytes(&mut session, frame, bytes, fit, transform)?;
-        format!("{n} bytes")
+        Placed::Raster { bytes } => format!("{bytes} bytes"),
     };
 
     match out {
@@ -145,20 +130,5 @@ pub fn run(
             );
             Ok(())
         }
-    }
-}
-
-#[cfg(test)]
-mod tests {
-    use super::*;
-
-    #[test]
-    fn a_transform_is_six_numbers() {
-        assert_eq!(
-            parse_transform("0.48, 0, 0, 0.48, -1.01, 91.13").expect("parses"),
-            [0.48, 0.0, 0.0, 0.48, -1.01, 91.13]
-        );
-        assert!(parse_transform("1,0,0,1,0").is_err());
-        assert!(parse_transform("1,0,0,1,0,x").is_err());
     }
 }

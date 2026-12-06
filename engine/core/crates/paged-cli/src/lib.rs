@@ -38,7 +38,6 @@ pub mod gen;
 pub mod inspect;
 pub mod invoke;
 pub mod library;
-pub mod link;
 pub mod mcp;
 pub mod new;
 pub mod object;
@@ -52,6 +51,10 @@ pub mod render;
 pub mod script;
 pub mod session;
 pub mod template;
+
+/// The host's reply narrowing, used across the subcommands as
+/// `crate::expect_reply!`.
+pub use paged_host::expect_reply;
 
 /// The version `paged --version` reports and the network client names: the
 /// release's (`0.<protocol>.<patch>`) when the build was told one, as the

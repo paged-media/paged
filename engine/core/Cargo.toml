@@ -50,6 +50,7 @@ members = [
     "crates/paged-script",
     "crates/paged-run",
     "crates/paged-cli",
+    "crates/paged-host",
     "crates/paged-perf",
     # The IDML adapter: reader, writer and the static coverage inventory of
     # both. They lived in paged-media/plugin-publish and were git-depended

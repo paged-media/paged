@@ -63,7 +63,7 @@ pub enum Command {
         #[arg(long)]
         all: bool,
         /// Resolution. 72 makes one pixel one point.
-        #[arg(long, default_value_t = 144.0)]
+        #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
         dpi: f32,
         /// Output PNG (or directory, with `--all`).
         #[arg(short, long)]

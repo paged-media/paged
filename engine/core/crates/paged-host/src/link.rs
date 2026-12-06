@@ -16,10 +16,10 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Files into frames, shared by `paged place` and `paged script`.
+//! Links found on disk, and files into frames.
 //!
 //! **Raster images** go in as inline bytes (`ReplaceImageBytes`), the one
-//! image lane this CLI's documents have: the canvas installs no link
+//! image lane a host's documents have: the canvas installs no link
 //! resolver, so a `placeImage(uri)` link alone renders nothing.
 //!
 //! **SVG** goes in as native page items: the engine's own SVG import
@@ -28,20 +28,21 @@
 //! stood in for is removed — an SVG has no place *inside* a graphic
 //! frame, it becomes the paths, groups and swatches it draws.
 //!
-//! **After a script**, every link `paged.placeImage` left unresolved is
-//! looked up on disk (absolute, `file://`, or relative to the script's
-//! folder, the document's folder, then the working directory) and
-//! embedded the same way, so a script can say `placeImage(frame,
-//! "photo.jpg")` and the saved document carries the picture.
+//! **A link a document cannot resolve** is looked up on disk by
+//! [`LinkResolution`] (absolute, `file:`, or relative to its bases in
+//! order) and embedded the same way ([`embed_links`]), so a script can
+//! say `placeImage(frame, "photo.jpg")` and the saved document carries
+//! the picture.
 
 use std::path::{Path, PathBuf};
 
-use anyhow::{anyhow, bail, Context, Result};
 use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
 use paged_mutate::{PropertyPath, Value};
 use paged_wire::{ElementId, PageId};
+use serde::{Deserialize, Serialize};
 
-use crate::engine::Session;
+use crate::error::{Error, ErrorKind, IoContext, Result};
+use crate::session::DocSession;
 
 /// Raster formats the engine decodes, from the workspace `image`
 /// features. JPEG 2000 is deliberately absent — it is not in that
@@ -61,12 +62,13 @@ pub fn is_svg(path: &Path) -> bool {
     matches!(extension(path).as_str(), "svg" | "svgz")
 }
 
+/// Whether the engine can place `image`: a raster it decodes, or an SVG.
 pub fn check_placeable(image: &Path) -> Result<()> {
     let ext = extension(image);
     if DECODABLE.contains(&ext.as_str()) || is_svg(image) {
         return Ok(());
     }
-    bail!(
+    Err(Error::invalid(format!(
         "the engine decodes {} and imports .svg — {} is {}. Transcode it first; \
          placing bytes it cannot decode leaves the frame blank.",
         DECODABLE.join(" / "),
@@ -76,23 +78,149 @@ pub fn check_placeable(image: &Path) -> Result<()> {
         } else {
             format!("a .{ext}")
         }
-    )
+    )))
 }
 
-/// A link's file on disk: `file://` and `file:` stripped, percent
-/// escapes decoded, then the path itself when absolute, else the first
-/// of `bases` that holds it.
-pub fn resolve_link(uri: &str, bases: &[PathBuf]) -> Option<PathBuf> {
-    let raw = uri
-        .strip_prefix("file://")
-        .or_else(|| uri.strip_prefix("file:"))
-        .unwrap_or(uri);
-    let decoded = percent_decode(raw);
-    let path = PathBuf::from(&decoded);
-    if path.is_absolute() {
-        return path.is_file().then_some(path);
+/// How a file goes into a frame, defined once for every surface: the
+/// command line's `paged place` flags fill it, and a script's option
+/// object deserialises into it (`fit`, `transform`, `layers`; an unknown
+/// key is refused).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlaceOptions {
+    /// A `<FrameFittingOption>` fitting mode (`FillProportionally`, …),
+    /// resolved into the picture's transform on place.
+    pub fit: Option<String>,
+    /// The placed picture's own transform, `[a, b, c, d, tx, ty]` in the
+    /// order IDML writes an `ItemTransform`; it wins over `fit`'s.
+    pub transform: Option<[f32; 6]>,
+    /// A PSD's layers as frames (engine ADR 1099) instead of its
+    /// composite in the frame.
+    pub layers: bool,
+}
+
+/// `a,b,c,d,tx,ty`, the spelling of [`PlaceOptions::transform`] on a
+/// command line.
+pub fn parse_transform(spec: &str) -> Result<[f32; 6]> {
+    let parts: Vec<&str> = spec.split(',').map(str::trim).collect();
+    if parts.len() != 6 {
+        return Err(Error::invalid(format!(
+            "--transform wants six comma-separated numbers a,b,c,d,tx,ty, got {spec:?}"
+        )));
     }
-    bases.iter().map(|b| b.join(&path)).find(|p| p.is_file())
+    let mut out = [0.0f32; 6];
+    for (slot, text) in out.iter_mut().zip(parts) {
+        *slot = text.parse::<f32>().map_err(|e| {
+            Error::caused(
+                ErrorKind::Invalid,
+                e,
+                format!("--transform component {text:?}"),
+            )
+        })?;
+    }
+    Ok(out)
+}
+
+/// The frame address `frame` names, or the error that says how to spell
+/// one.
+pub fn frame_address(frame: &str) -> Result<ElementId> {
+    ElementId::parse(frame).ok_or_else(|| {
+        Error::invalid(format!(
+            "{frame:?} is not an element address — try `rectangle:<id>`"
+        ))
+    })
+}
+
+/// What [`place`] put into the frame.
+pub enum Placed {
+    /// The picture's bytes, in the frame.
+    Raster { bytes: usize },
+    /// An SVG's page items, in the frame's place.
+    Svg(PlacedItems),
+    /// A PSD's layers as frames, in the frame's place.
+    PsdLayers(PlacedItems),
+}
+
+/// Put the file `image`, whose contents are `bytes`, into the graphic
+/// frame `frame`: a PSD's layers as frames with `layers`, an SVG as page
+/// items, anything else as the picture in the frame. The checks that
+/// need no document ([`check_placeable`], [`frame_address`]) are the
+/// caller's to make first, so a mistake costs no load.
+pub fn place(
+    session: &mut DocSession,
+    frame: &str,
+    image: &Path,
+    bytes: Vec<u8>,
+    opts: &PlaceOptions,
+) -> Result<Placed> {
+    Ok(if opts.layers {
+        Placed::PsdLayers(place_psd_layers(session, frame, bytes)?)
+    } else if is_svg(image) {
+        Placed::Svg(place_svg(session, frame, bytes)?)
+    } else {
+        let n = bytes.len();
+        place_bytes(session, frame, bytes, opts.fit.as_deref(), opts.transform)?;
+        Placed::Raster { bytes: n }
+    })
+}
+
+/// Where a document's links are looked for on disk: the folders a
+/// relative link is tried against, in order.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct LinkResolution {
+    pub bases: Vec<PathBuf>,
+}
+
+impl LinkResolution {
+    pub fn new(bases: Vec<PathBuf>) -> Self {
+        Self { bases }
+    }
+
+    /// The folders `files` stand in (an empty parent is the working
+    /// directory, `.`), then the working directory itself: where a run
+    /// of a script against a document looks for what the script names.
+    pub fn beside(files: &[&Path]) -> Result<Self> {
+        let mut bases: Vec<PathBuf> = Vec::new();
+        for base in files.iter().filter_map(|f| f.parent()) {
+            bases.push(if base.as_os_str().is_empty() {
+                PathBuf::from(".")
+            } else {
+                base.to_path_buf()
+            });
+        }
+        bases.push(std::env::current_dir()?);
+        Ok(Self { bases })
+    }
+
+    /// A link's file on disk: the path [`link_path`] reads, when
+    /// absolute, else the first of the bases that holds it. `None` when
+    /// no such file exists.
+    pub fn resolve(&self, uri: &str) -> Option<PathBuf> {
+        let path = link_path(uri)?;
+        if path.is_absolute() {
+            return path.is_file().then_some(path);
+        }
+        self.bases
+            .iter()
+            .map(|b| b.join(&path))
+            .find(|p| p.is_file())
+    }
+}
+
+/// The path a link spells: a `file:` URI (`file:/a`, `file:///a`) as the
+/// path after its scheme, anything without a scheme as itself, percent
+/// escapes decoded. `None` for an empty link and for one with another
+/// scheme (`https://…`), which names no file on this machine.
+pub fn link_path(uri: &str) -> Option<PathBuf> {
+    if uri.is_empty() {
+        return None;
+    }
+    let raw = match uri.strip_prefix("file:") {
+        Some(rest) => rest.strip_prefix("//").unwrap_or(rest),
+        None if uri.contains("://") => return None,
+        None => uri,
+    };
+    Some(PathBuf::from(percent_decode(raw)))
 }
 
 fn percent_decode(s: &str) -> String {
@@ -101,8 +229,9 @@ fn percent_decode(s: &str) -> String {
     let mut i = 0;
     while i < bytes.len() {
         if bytes[i] == b'%' && i + 2 < bytes.len() {
-            if let Ok(v) = u8::from_str_radix(&s[i + 1..i + 3], 16) {
-                out.push(v);
+            let hex = std::str::from_utf8(&bytes[i + 1..i + 3]).unwrap_or("");
+            if let Ok(b) = u8::from_str_radix(hex, 16) {
+                out.push(b);
                 i += 3;
                 continue;
             }
@@ -113,11 +242,16 @@ fn percent_decode(s: &str) -> String {
     String::from_utf8_lossy(&out).into_owned()
 }
 
+/// A mutation's reply as success, or the engine's refusal in its words.
 pub fn applied(reply: WorkerToMainKind, what: &str) -> Result<()> {
     match reply {
         WorkerToMainKind::MutationApplied { .. } => Ok(()),
-        WorkerToMainKind::MutationFailed { error } => Err(anyhow!("{what}: {error}")),
-        other => Err(anyhow!("{what}: the engine answered {other:?}")),
+        WorkerToMainKind::MutationFailed { error } => {
+            Err(Error::engine(format!("{what}: {error}")))
+        }
+        other => Err(Error::engine(format!(
+            "{what}: the engine answered {other:?}"
+        ))),
     }
 }
 
@@ -126,7 +260,7 @@ pub fn applied(reply: WorkerToMainKind, what: &str) -> Result<()> {
 /// `fit` names no content fit (`None`, `FrameToContent`) or the frame is
 /// not a Rectangle (only Rectangles carry a fitting).
 fn fitted_transform(
-    session: &Session,
+    session: &DocSession,
     self_id: &str,
     fit: &str,
     bytes: &[u8],
@@ -135,7 +269,8 @@ fn fitted_transform(
     let Some(mode) = FitMode::from_idml(fit) else {
         return Ok(None);
     };
-    let info = paged_raster::probe(bytes).context("read the image's pixel size")?;
+    let info = paged_raster::probe(bytes)
+        .map_err(|e| Error::caused(ErrorKind::Invalid, e, "read the image's pixel size"))?;
     let (w, h) = (info.width, info.height);
     let model = session.model()?;
     let rect = model
@@ -157,14 +292,13 @@ fn fitted_transform(
 /// also `oval:` / `polygon:`), with an optional fitting and an optional
 /// explicit image transform (which wins over the fitting's).
 pub fn place_bytes(
-    session: &mut Session,
+    session: &mut DocSession,
     frame: &str,
     bytes: Vec<u8>,
     fit: Option<&str>,
     transform: Option<[f32; 6]>,
 ) -> Result<()> {
-    let element_id = ElementId::parse(frame)
-        .ok_or_else(|| anyhow!("{frame:?} is not an element address — try `rectangle:<id>`"))?;
+    let element_id = frame_address(frame)?;
     let reply = session.send(MainToWorkerKind::Mutate(Mutation::ReplaceImageBytes {
         element_id: frame.to_string(),
         bytes: Some(bytes.clone().into()),
@@ -180,10 +314,10 @@ pub fn place_bytes(
         }))?;
         applied(reply, "set the fitting")?;
     }
-    // A fit is not a flag the picture remembers: InDesign RESOLVES it on
-    // place, into the inner `<Image>`'s `ItemTransform`, and writes that
-    // transform out. Do the same, so the model, the render and the
-    // exported IDML all carry the fitted placement.
+    // A fit is not a flag the picture remembers: IDML RESOLVES it on
+    // place, into the inner `<Image>`'s `ItemTransform`, and carries that
+    // transform. Do the same, so the model, the render and the exported
+    // IDML all carry the fitted placement.
     let transform = match (transform, fit) {
         (Some(t), _) => Some(t),
         (None, Some(fit)) => fitted_transform(session, element_id.raw_id(), fit, &bytes)?,
@@ -204,7 +338,7 @@ pub fn place_bytes(
 /// left, bottom, right]`): the frame's bounds carried through its
 /// transform into its spread, then onto the spread page that holds the
 /// box's centre.
-pub fn frame_box(session: &Session, self_id: &str) -> Result<(PageId, [f32; 4])> {
+pub fn frame_box(session: &DocSession, self_id: &str) -> Result<(PageId, [f32; 4])> {
     let model = session.model()?;
     let apply = |t: Option<[f32; 6]>, x: f32, y: f32| match t {
         Some([a, b, c, d, e, f]) => (a * x + c * y + e, b * x + d * y + f),
@@ -253,23 +387,24 @@ pub fn frame_box(session: &Session, self_id: &str) -> Result<(PageId, [f32; 4])>
             .iter()
             .find(|(_, [pt, pl, pb, pr])| cx >= *pl && cx <= *pr && cy >= *pt && cy <= *pb)
             .or(pages.first())
-            .ok_or_else(|| anyhow!("{self_id} stands on a spread with no page"))?;
+            .ok_or_else(|| Error::invalid(format!("{self_id} stands on a spread with no page")))?;
         return Ok((PageId(id.clone()), [t - pt, l - pl, b - pt, r - pl]));
     }
-    bail!("no graphic frame {self_id} in the document")
+    Err(Error::invalid(format!(
+        "no graphic frame {self_id} in the document"
+    )))
 }
 
-/// What an SVG import made, for the report line.
-pub struct SvgPlaced {
+/// What an import into a frame made, for the report line.
+pub struct PlacedItems {
     pub items: u32,
     pub notes: Vec<String>,
 }
 
 /// Import the SVG `bytes` as native page items fitted proportionally and
 /// centred in the box of the frame `frame`, then remove that frame.
-pub fn place_svg(session: &mut Session, frame: &str, bytes: Vec<u8>) -> Result<SvgPlaced> {
-    let element_id = ElementId::parse(frame)
-        .ok_or_else(|| anyhow!("{frame:?} is not an element address — try `rectangle:<id>`"))?;
+pub fn place_svg(session: &mut DocSession, frame: &str, bytes: Vec<u8>) -> Result<PlacedItems> {
+    let element_id = frame_address(frame)?;
     let self_id = element_id.raw_id().to_string();
     let (page_id, [t, l, b, r]) = frame_box(session, &self_id)?;
     let mut plan = |options: paged_svg::SvgImportOptions| -> Result<paged_svg::SvgImportPlan> {
@@ -279,16 +414,18 @@ pub fn place_svg(session: &mut Session, frame: &str, bytes: Vec<u8>) -> Result<S
             options,
         })? {
             WorkerToMainKind::SvgImportPlanned(plan) => Ok(plan),
-            other => bail!("import the SVG: the engine answered {other:?}"),
+            other => Err(Error::engine(format!(
+                "import the SVG: the engine answered {other:?}"
+            ))),
         }
     };
     // First at its own size, to learn it; then at the scale that fits.
     let natural = plan(paged_svg::SvgImportOptions::default())?;
     if let Some(error) = natural.error {
-        bail!("import the SVG: {error}");
+        return Err(Error::engine(format!("import the SVG: {error}")));
     }
     if !(natural.width > 0.0 && natural.height > 0.0) {
-        bail!("import the SVG: it draws nothing");
+        return Err(Error::engine("import the SVG: it draws nothing"));
     }
     let (bw, bh) = (r - l, b - t);
     let scale = (bw / natural.width).min(bh / natural.height);
@@ -299,10 +436,10 @@ pub fn place_svg(session: &mut Session, frame: &str, bytes: Vec<u8>) -> Result<S
         ..Default::default()
     })?;
     let mutation = fitted.mutation.ok_or_else(|| {
-        anyhow!(
+        Error::engine(format!(
             "import the SVG: {}",
             fitted.error.unwrap_or_else(|| "it draws nothing".into())
-        )
+        ))
     })?;
     applied(
         session.send(MainToWorkerKind::Mutate(mutation))?,
@@ -315,7 +452,7 @@ pub fn place_svg(session: &mut Session, frame: &str, bytes: Vec<u8>) -> Result<S
         }))?,
         "remove the frame the SVG replaced",
     )?;
-    Ok(SvgPlaced {
+    Ok(PlacedItems {
         items: fitted.report.items,
         notes: fitted
             .report
@@ -328,9 +465,12 @@ pub fn place_svg(session: &mut Session, frame: &str, bytes: Vec<u8>) -> Result<S
 
 /// Engine ADR 1099 — place the PSD `bytes`' layers as frames, the
 /// canvas's top-left at the frame `frame`'s, then remove that frame.
-pub fn place_psd_layers(session: &mut Session, frame: &str, bytes: Vec<u8>) -> Result<SvgPlaced> {
-    let element_id = ElementId::parse(frame)
-        .ok_or_else(|| anyhow!("{frame:?} is not an element address — try `rectangle:<id>`"))?;
+pub fn place_psd_layers(
+    session: &mut DocSession,
+    frame: &str,
+    bytes: Vec<u8>,
+) -> Result<PlacedItems> {
+    let element_id = frame_address(frame)?;
     let self_id = element_id.raw_id().to_string();
     let (page_id, [t, l, _, _]) = frame_box(session, &self_id)?;
     let plan = match session.send(MainToWorkerKind::RequestPsdLayersPlace {
@@ -342,13 +482,17 @@ pub fn place_psd_layers(session: &mut Session, frame: &str, bytes: Vec<u8>) -> R
         },
     })? {
         WorkerToMainKind::PsdLayersPlanned(plan) => plan,
-        other => bail!("place the PSD's layers: the engine answered {other:?}"),
+        other => {
+            return Err(Error::engine(format!(
+                "place the PSD's layers: the engine answered {other:?}"
+            )))
+        }
     };
     let mutation = plan.mutation.ok_or_else(|| {
-        anyhow!(
+        Error::engine(format!(
             "place the PSD's layers: {}",
             plan.error.unwrap_or_else(|| "nothing to place".into())
-        )
+        ))
     })?;
     applied(
         session.send(MainToWorkerKind::Mutate(mutation))?,
@@ -361,58 +505,66 @@ pub fn place_psd_layers(session: &mut Session, frame: &str, bytes: Vec<u8>) -> R
         }))?,
         "remove the frame the layers replaced",
     )?;
-    Ok(SvgPlaced {
+    Ok(PlacedItems {
         items: plan.layers,
         notes: plan.losses.iter().map(ToString::to_string).collect(),
     })
 }
 
-/// Embed every image link the document cannot resolve but the disk can:
-/// `bases` in order (the script's folder, the document's, the working
-/// directory). Returns one report line per placed file, and the links
-/// still missing.
-pub fn embed_links(session: &mut Session, bases: &[PathBuf]) -> Result<(Vec<String>, Vec<String>)> {
+/// What [`embed_links`] did: one report line per placed file, and one
+/// per link still missing.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct EmbeddedLinks {
+    pub placed: Vec<String>,
+    pub unresolved: Vec<String>,
+}
+
+/// Embed every image link the document cannot resolve but the disk can,
+/// looked up through `links`.
+pub fn embed_links(session: &mut DocSession, links: &LinkResolution) -> Result<EmbeddedLinks> {
     let missing: Vec<_> = session
         .model()?
         .links()
         .into_iter()
         .filter(|l| l.status == "missing")
         .collect();
-    let (mut placed, mut unresolved) = (Vec::new(), Vec::new());
+    let mut done = EmbeddedLinks::default();
     for link in missing {
         let frame = format!(
             "{}:{}",
             link.host_kind.to_ascii_lowercase(),
             link.host_self_id
         );
-        let Some(path) = resolve_link(&link.uri, bases) else {
-            unresolved.push(format!("{frame} → {} (no such file)", link.uri));
+        let Some(path) = links.resolve(&link.uri) else {
+            done.unresolved
+                .push(format!("{frame} → {} (no such file)", link.uri));
             continue;
         };
         if let Err(e) = check_placeable(&path) {
-            unresolved.push(format!("{frame} → {e}"));
+            done.unresolved.push(format!("{frame} → {e}"));
             continue;
         }
-        let bytes = std::fs::read(&path).with_context(|| format!("read {}", path.display()))?;
+        let bytes = std::fs::read(&path).io_context(|| format!("read {}", path.display()))?;
         if is_svg(&path) {
-            let done = place_svg(session, &frame, bytes)?;
-            placed.push(format!(
+            let svg = place_svg(session, &frame, bytes)?;
+            done.placed.push(format!(
                 "{frame} ← {} (SVG, {} items)",
                 path.display(),
-                done.items
+                svg.items
             ));
         } else {
             let fit = fitting_of(session, &frame);
             let n = bytes.len();
             place_bytes(session, &frame, bytes, fit.as_deref(), None)?;
-            placed.push(format!("{frame} ← {} ({n} bytes)", path.display()));
+            done.placed
+                .push(format!("{frame} ← {} ({n} bytes)", path.display()));
         }
     }
-    Ok((placed, unresolved))
+    Ok(done)
 }
 
 /// The fitting a frame asks for (`placeImage`'s `fit`), if any.
-fn fitting_of(session: &mut Session, frame: &str) -> Option<String> {
+fn fitting_of(session: &mut DocSession, frame: &str) -> Option<String> {
     match session.send(MainToWorkerKind::RequestGet {
         address: frame.to_string(),
         path: "frameFittingType".to_string(),
@@ -438,22 +590,75 @@ mod tests {
     }
 
     #[test]
+    fn a_transform_is_six_numbers() {
+        assert_eq!(
+            parse_transform("0.48, 0, 0, 0.48, -1.01, 91.13").expect("parses"),
+            [0.48, 0.0, 0.0, 0.48, -1.01, 91.13]
+        );
+        assert!(parse_transform("1,0,0,1,0").is_err());
+        let err = parse_transform("1,0,0,1,0,x").unwrap_err();
+        assert_eq!(err.kind(), ErrorKind::Invalid);
+        assert_eq!(err.to_string(), "--transform component \"x\"");
+    }
+
+    #[test]
+    fn place_options_read_from_a_script_s_object() {
+        let opts: PlaceOptions =
+            serde_json::from_str(r#"{"fit":"FillProportionally","transform":[1,0,0,1,5,6]}"#)
+                .unwrap();
+        assert_eq!(opts.fit.as_deref(), Some("FillProportionally"));
+        assert_eq!(opts.transform, Some([1.0, 0.0, 0.0, 1.0, 5.0, 6.0]));
+        assert!(!opts.layers);
+        assert!(serde_json::from_str::<PlaceOptions>(r#"{"fitt":"x"}"#).is_err());
+    }
+
+    #[test]
+    fn a_link_spells_a_path() {
+        assert_eq!(
+            link_path("file:/Users/me/Links/a%20b.jpg"),
+            Some(PathBuf::from("/Users/me/Links/a b.jpg"))
+        );
+        assert_eq!(
+            link_path("file:///Users/me/c.tif"),
+            Some(PathBuf::from("/Users/me/c.tif"))
+        );
+        assert_eq!(
+            link_path("assets/CODE%201.jpg"),
+            Some(PathBuf::from("assets/CODE 1.jpg"))
+        );
+        assert_eq!(link_path("https://example.com/x.png"), None);
+        assert_eq!(link_path(""), None);
+        // A `%` before a multi-byte character is not an escape, and
+        // reading it as one must not split the character.
+        assert_eq!(link_path("%aé.png"), Some(PathBuf::from("%aé.png")));
+    }
+
+    #[test]
     fn a_link_resolves_absolute_file_uri_and_relative() {
-        let dir = std::env::temp_dir().join(format!("paged-link-{}", std::process::id()));
+        let dir = std::env::temp_dir().join(format!("paged-host-link-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
         let file = dir.join("my photo.png");
         std::fs::write(&file, b"x").unwrap();
         let abs = file.to_string_lossy().to_string();
-        assert_eq!(resolve_link(&abs, &[]), Some(file.clone()));
+        let none = LinkResolution::default();
+        assert_eq!(none.resolve(&abs), Some(file.clone()));
+        assert_eq!(none.resolve(&format!("file://{abs}")), Some(file.clone()));
+        let bases = LinkResolution::new(vec![PathBuf::from("/nowhere"), dir.clone()]);
+        assert_eq!(bases.resolve("my%20photo.png"), Some(file.clone()));
+        assert_eq!(bases.resolve("absent.png"), None);
         assert_eq!(
-            resolve_link(&format!("file://{abs}"), &[]),
-            Some(file.clone())
+            none.resolve(&dir.join("absent.png").to_string_lossy()),
+            None
         );
-        assert_eq!(
-            resolve_link("my%20photo.png", &[PathBuf::from("/nowhere"), dir.clone()]),
-            Some(file.clone())
-        );
-        assert_eq!(resolve_link("absent.png", std::slice::from_ref(&dir)), None);
         std::fs::remove_dir_all(&dir).unwrap();
+    }
+
+    #[test]
+    fn beside_puts_the_folders_first_and_the_working_directory_last() {
+        let links =
+            LinkResolution::beside(&[Path::new("a/script.js"), Path::new("doc.idml")]).unwrap();
+        assert_eq!(links.bases[0], PathBuf::from("a"));
+        assert_eq!(links.bases[1], PathBuf::from("."));
+        assert_eq!(links.bases[2], std::env::current_dir().unwrap());
     }
 }

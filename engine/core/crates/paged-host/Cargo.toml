@@ -1,0 +1,31 @@
+[package]
+name = "paged-host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The application host every paged surface drives: a document session over the engine's typed wire, opening with fonts and colour profiles, link resolution, place, export, render and package, with their options defined once (engine ADR 1317)."
+
+[lints]
+workspace = true
+
+[dependencies]
+# The editor's own dispatcher (`WorkerCore`) and the wire it speaks.
+paged-canvas = { path = "../paged-canvas" }
+paged-canvas-wasm = { path = "../paged-canvas-wasm" }
+# CMYK profile resolution (`--cmyk-profile` → `PAGED_CMYK_PROFILE` → the
+# declared profile), read off the designmap BEFORE the load.
+paged-color = { path = "../paged-color" }
+idml-import = { path = "../idml-import" }
+# Place: the fit resolved into the picture's transform, its pixel size from
+# its header, the SVG import's options, the frame addresses.
+paged-model = { path = "../paged-model" }
+paged-mutate = { path = "../paged-mutate" }
+paged-raster = { path = "../paged-raster" }
+paged-svg = { path = "../paged-svg" }
+paged-wire = { path = "../paged-wire" }
+paged-script = { path = "../paged-script" }
+anyhow = { workspace = true }
+serde = { workspace = true }
+serde_json = "1"

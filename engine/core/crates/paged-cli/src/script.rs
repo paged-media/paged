@@ -51,6 +51,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
+use paged_host::LinkResolution;
 
 use paged_canvas::channel::ScriptBudgetWire;
 
@@ -76,10 +77,10 @@ pub struct ScriptOptions {
     #[arg(long, value_name = "FILE.png")]
     pub render: Option<PathBuf>,
     /// Which page `--render` takes (1-based, or a page id).
-    #[arg(long, default_value = "1")]
+    #[arg(long, default_value = paged_host::render::DEFAULT_PAGE)]
     pub page: String,
     /// Render resolution.
-    #[arg(long, default_value_t = 144.0)]
+    #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
     pub dpi: f32,
     /// The session's role (engine ADR 1001): `author` may write a
     /// template's policy, `filler` is bound by it. Default: `editor`.
@@ -169,28 +170,20 @@ pub fn run(
     // `paged.placeImage(frame, uri)` only writes a link, and this CLI's
     // documents resolve none: embed every one the disk can serve (an SVG
     // as native items), looked up next to the script, the document, then
-    // in the working directory (`crate::link`).
-    let mut bases: Vec<PathBuf> = Vec::new();
-    for base in [script.parent(), doc.parent()].into_iter().flatten() {
-        bases.push(if base.as_os_str().is_empty() {
-            PathBuf::from(".")
-        } else {
-            base.to_path_buf()
-        });
-    }
-    bases.push(std::env::current_dir()?);
-    let (placed, unresolved) = crate::link::embed_links(&mut session, &bases)?;
-    for line in &placed {
+    // in the working directory (`paged_host::embed_links`).
+    let links = LinkResolution::beside(&[script, doc])?;
+    let embedded = paged_host::embed_links(&mut session, &links)?;
+    for line in &embedded.placed {
         println!("placed {line}");
     }
-    for line in &unresolved {
+    for line in &embedded.unresolved {
         eprintln!("warning: link not embedded: {line}");
     }
 
     // The document was blank when it loaded, so the load-time check
     // had no runs to look at; the script has just made some.
-    if let Ok(model) = session.model() {
-        crate::options::warn_if_nothing_shaped(&model.handle().stats);
+    if let Some(stats) = session.model().ok().map(|m| m.handle().stats) {
+        session.warn_if_nothing_shaped(&stats);
     }
 
     // Without `-o` the authored document goes nowhere. That used to pass
