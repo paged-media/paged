@@ -44,7 +44,8 @@ script is `./templates/a.idml` beside the server, and nothing above it is reacha
   (paged's export profiles), `logs/` (the request log and one log per instance).
 - **The admin endpoint** (`-adminport N`): `GET /status`, `GET /instances`, `POST
 /instances/<n>/restart`, `POST /shutdown`, and InDesign Server's `ping` (the last activity) and
-  `kill` sent as a word on a plain socket.
+  `kill` sent as a word on a plain socket. It has no authentication, as InDesign
+  Server's has none: it listens on `--bind`'s address, so keep it on loopback or a trusted network.
 
 Each request is one JSON line on standard error, and so is each event of an instance (a crash, a
 restart, a call past the limit); with a home both also go to its `logs/`:

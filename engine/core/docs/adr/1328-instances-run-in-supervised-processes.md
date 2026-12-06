@@ -93,7 +93,9 @@ rebuilt when its call ends), `GET /ping`, `POST /shutdown`. Beside HTTP, a liste
 HTTP method starts with one) sends a word and gets a line of text back, without a line end, and is
 closed; the admin endpoint answers `ping` (the last activity, `YYYY-MM-DD HH:MM:SS`, UTC),
 `status` (the status as JSON) and `kill` (stops the server, answering nothing). The sockets stay
-`paged-serve`'s: the adapter maps InDesign Server's `-adminport` onto this listener.
+`paged-serve`'s: the adapter maps InDesign Server's `-adminport` onto this listener. The endpoint
+has no authentication, as InDesign Server's has none: it listens on the server's address (`--bind`,
+loopback by default), and a deployment exposes it only where its clients are trusted.
 
 ### 6. Logs
 

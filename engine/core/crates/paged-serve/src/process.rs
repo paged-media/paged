@@ -226,6 +226,10 @@ fn start(
     // a few times before the instance stops.
     let attempts = if why.is_none() { 1 } else { START_ATTEMPTS };
     for attempt in 0..attempts {
+        // A pool that is stopping starts nothing more.
+        if shared.lock().stopping {
+            return Err("the pool is stopping".into());
+        }
         if attempt > 0 {
             std::thread::sleep(Duration::from_millis(100 << attempt));
         }
@@ -353,6 +357,9 @@ pub(crate) fn supervise(
             shared.event(index, "call", Some(ms), None);
         }
         let _ = job.reply.send(outcome);
+        if shared.lock().stopping {
+            return;
+        }
         if let Some(why) = restart {
             // A restart the administrator asked for killed the child: this
             // start is that restart.
