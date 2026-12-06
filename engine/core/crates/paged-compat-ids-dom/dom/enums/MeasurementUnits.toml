@@ -1,0 +1,67 @@
+# Measurement units. The values are the four-character codes the public
+# scripting reference lists; the IDML spellings are those of a view
+# preference's measurement-unit attributes.
+name = "MeasurementUnits"
+
+[[value]]
+name = "POINTS"
+fourcc = "zpoi"
+value = 2054188905
+idml = "Points"
+source = "public-doc"
+
+[[value]]
+name = "PICAS"
+fourcc = "zpic"
+value = 2054187363
+idml = "Picas"
+source = "public-doc"
+
+[[value]]
+name = "INCHES"
+fourcc = "zinc"
+value = 2053729891
+idml = "Inches"
+source = "public-doc"
+
+[[value]]
+name = "INCHES_DECIMAL"
+fourcc = "zind"
+value = 2053729892
+idml = "InchesDecimal"
+source = "public-doc"
+
+[[value]]
+name = "MILLIMETERS"
+fourcc = "zmms"
+value = 2053991795
+idml = "Millimeters"
+source = "public-doc"
+
+[[value]]
+name = "CENTIMETERS"
+fourcc = "zcms"
+value = 2053336435
+idml = "Centimeters"
+source = "public-doc"
+
+[[value]]
+name = "CICEROS"
+fourcc = "zcic"
+value = 2053335395
+idml = "Ciceros"
+source = "public-doc"
+
+[[value]]
+name = "AGATES"
+fourcc = "zAgt"
+value = 2051106676
+idml = "Agates"
+source = "tbd"
+
+[[value]]
+name = "PIXELS"
+fourcc = "zpix"
+value = 2054187384
+idml = "Pixels"
+source = "public-doc"

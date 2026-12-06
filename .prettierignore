@@ -29,12 +29,14 @@ apps/editor/scripts/feat-vocabulary.json
 # hand-kept public API listing, read by docs tooling and api-catalog.test.ts
 engine/core/web/idml-viewer/api-catalog.json
 # Rust tests compare these with serde_json's output (paged-cli,
-# paged-introspect, paged-wire --features schema, idml-coverage)
+# paged-introspect, paged-wire --features schema, idml-coverage,
+# paged-compat-ids-dom's dom-gen)
 engine/core/crates/paged-cli/cli.json
 engine/core/crates/paged-introspect/catalog.json
 engine/core/crates/paged-wire/schema/mutation.schema.json
 **/census.json
 **/idml-coverage*.json
+engine/core/docs/reference/ids-dom.json
 # image-js tests/it/object_schema.rs, glue/test/object-model-manifest.spec.ts
 modules/image/glue/src/object-model/generated/
 modules/image/glue/object-model/

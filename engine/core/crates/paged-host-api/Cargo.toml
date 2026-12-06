@@ -1,0 +1,30 @@
+[package]
+name = "paged-host-api"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The generic document host (engine ADR 1319): the trait through which a script runtime, the command line or a server opens, saves, exports and closes paged documents, reads assets and fonts, and reaches a sandboxed file system. Wasm-clean; adapters build on it."
+
+[lints]
+workspace = true
+
+[features]
+default = []
+# A sandboxed file system over a directory of the native file system.
+dir-fs = []
+# `TestHost`: a host over a directory, documents opened through the engine's
+# own loader and exported through its own PDF path. Native only; for tests.
+test-host = ["dir-fs"]
+
+[dependencies]
+paged-canvas = { path = "../paged-canvas" }
+serde = { workspace = true }
+
+[dev-dependencies]
+tempfile = "3"
+
+[[test]]
+name = "test_host"
+required-features = ["test-host"]

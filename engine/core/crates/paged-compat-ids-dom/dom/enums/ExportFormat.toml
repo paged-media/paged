@@ -1,0 +1,26 @@
+# The formats `exportFile` writes. The numbers are unconfirmed (`tbd`):
+# the desktop probe records them.
+name = "ExportFormat"
+
+[[value]]
+name = "PDF_TYPE"
+value = 1952403524
+source = "tbd"
+
+[[value]]
+name = "JPG"
+fourcc = "JPG "
+value = 1246775072
+source = "tbd"
+
+[[value]]
+name = "PNG_FORMAT"
+fourcc = "PNG "
+value = 1347307296
+source = "tbd"
+
+[[value]]
+name = "INDESIGN_MARKUP"
+fourcc = "IDML"
+value = 1229213004
+source = "tbd"

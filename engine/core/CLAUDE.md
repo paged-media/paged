@@ -169,7 +169,16 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
 - `crates/paged-action/` — actions (ADR 1015): the registry, chains, the content-addressed
   cache key the SDK's `actions@1` shares (`tests/keys.json`), and JS actions in a bare Boa
   context with a fixed clock. Data transforms (data ADR 562) and paged.data's build scripts run
-  on it; `paged-script` exposes it as `paged.actions.*`.
+  on it; `paged-script` exposes it as `paged.actions.*`. Every JS runtime builds its context
+  there; `run_sliced` evaluates under the whole-run work budget and the host's wall clock (ADR
+  1319).
+- `crates/paged-host-api/` — the generic document host (ADR 1319): the `DocumentHost` trait
+  scripts, the CLI and the servers open, save, export and close documents through, with a
+  sandboxed file system and a state slot per adapter. Wasm-clean; `TestHost` behind `test-host`.
+- `crates/paged-compat-ids-dom/` — the InDesign Server scripting adapter (PM-0022, ADR 1320). A
+  `paged-compat-*` crate: nothing outside that layer depends on it. Its object model is described
+  in `dom/*.toml`; after editing it run `cargo run -p paged-compat-ids-dom --bin dom-gen` (writes
+  `src/generated/` and `docs/reference/ids-dom.json`; a test fails while they are stale).
 - `crates/paged-gen/` — IDML fixture generator (the `paged-gen` bin).
 - `crates/paged-sdk/` — published SDK wasm surface: a WebGPU
   `ViewerSession` (load IDML → present to OffscreenCanvas/Canvas via

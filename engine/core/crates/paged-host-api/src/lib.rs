@@ -1,0 +1,128 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! # paged-host-api — the generic document host (engine ADR 1319)
+//!
+//! A [`DocumentHost`] holds the documents a session has open and does the
+//! work that touches the world outside a document: it opens and creates
+//! documents, saves, exports and closes them, reads linked assets, lists
+//! fonts and export profiles, and owns the sandboxed file system
+//! ([`SandboxFs`]) a script sees. paged's own scripts, the command line, the
+//! servers and the compatibility adapters (crates named `paged-compat-*`) all
+//! reach documents through this one trait, in paged's vocabulary; an adapter
+//! maps another product's names onto it and keeps its own state in the
+//! host's [`HostState`] slot.
+//!
+//! The crate is wasm-clean: it reads no clock and touches no file system of
+//! its own. A host supplies both ([`DocumentHost::now_ms`],
+//! [`DocumentHost::fs`]). [`MemFs`] is an in-memory file system any host may
+//! use; `DirFs` (feature `dir-fs`) and `TestHost` (feature `test-host`) are
+//! native.
+//!
+//! ## Lifetime and threading
+//!
+//! A host lives for a session, not for one script: the documents it holds
+//! and its [`HostState`] survive from one script run to the next, so a
+//! client may open a document in one run and export it in the next. A host
+//! is used from one thread (the script engine's), and nothing here is
+//! `Send`.
+
+mod fs;
+mod path;
+mod state;
+#[cfg(feature = "test-host")]
+mod test_host;
+mod types;
+
+#[cfg(feature = "dir-fs")]
+pub use fs::DirFs;
+pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
+pub use paged_canvas::CanvasModel;
+pub use path::VPath;
+pub use state::HostState;
+#[cfg(feature = "test-host")]
+pub use test_host::TestHost;
+pub use types::{
+    ConsoleChannel, DocHandle, DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo,
+    FontSource, HostError, HostErrorKind, HostInfo, NewDocument, OpenOptions, PageRange,
+    PdfSettings, ProfileKind, SaveChoice,
+};
+
+/// The document host of a session (engine ADR 1319). See the crate
+/// documentation for what lives how long.
+pub trait DocumentHost {
+    /// The open documents, in the order they were opened.
+    fn documents(&self) -> Vec<DocHandle>;
+
+    /// Open the document at `path` (IDML or `.paged`).
+    fn open(&mut self, path: &VPath, options: &OpenOptions) -> Result<DocHandle, HostError>;
+
+    /// Create a new, untitled document.
+    fn create(&mut self, spec: &NewDocument) -> Result<DocHandle, HostError>;
+
+    /// The model of an open document: what reads and writes go through
+    /// (the catalog's paths, the wire's mutations, the set planner).
+    fn model(&mut self, doc: DocHandle) -> Result<&mut CanvasModel, HostError>;
+
+    /// What the host knows about an open document.
+    fn info(&self, doc: DocHandle) -> Result<DocumentInfo, HostError>;
+
+    /// Save a document to `to`, or to the path it was opened from or last
+    /// saved to. The extension picks the format (`.idml` writes IDML,
+    /// anything else `.paged`). With `copy`, the document keeps its path and
+    /// its unsaved state; otherwise it takes `to` as its path and counts as
+    /// saved. Answers the path written.
+    fn save(&mut self, doc: DocHandle, to: Option<&VPath>, copy: bool) -> Result<VPath, HostError>;
+
+    /// Close a document, saving it first when `choice` says so.
+    fn close(&mut self, doc: DocHandle, choice: SaveChoice) -> Result<(), HostError>;
+
+    /// Export a document.
+    fn export(
+        &mut self,
+        doc: DocHandle,
+        request: &ExportRequest,
+    ) -> Result<ExportReport, HostError>;
+
+    /// The bytes of a linked asset, resolved by the host's link policy.
+    fn asset(&mut self, path: &VPath) -> Result<Vec<u8>, HostError>;
+
+    /// The export profiles of a kind the host offers, by name.
+    fn export_profiles(&self, kind: ProfileKind) -> Vec<ExportProfile>;
+
+    /// The fonts documents can use.
+    fn fonts(&self) -> Vec<FontInfo>;
+
+    /// The sandboxed file system scripts see.
+    fn fs(&mut self) -> &mut dyn SandboxFs;
+
+    /// A line a script printed. A host logs it, streams it to a client, or
+    /// drops it; the runtime also returns it with the run's outcome.
+    fn console(&mut self, channel: ConsoleChannel, line: &str);
+
+    /// State kept for the session by whoever runs scripts on this host
+    /// (an adapter's preferences and id maps), keyed by type.
+    fn state(&mut self) -> &mut HostState;
+
+    /// The host's name, version and platform.
+    fn host_info(&self) -> HostInfo;
+
+    /// Milliseconds on a monotonic clock: what a script's wall-clock
+    /// budget is measured against.
+    fn now_ms(&self) -> f64;
+}
