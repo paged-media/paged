@@ -53,6 +53,19 @@ surface; the InDesign surfaces are an adapter that maps onto it.
   whole; values in a chosen measurement unit. It is generated from the scripting catalog's object
   kinds and property schemas, so it grows with paged's capabilities, and the same model reaches
   plug-ins through plugin-sdk and `paged-node`.
+- **The CLI and scripting are one surface.** Every document-level capability of the `paged` CLI
+  (open, render, export, package, place, template fill, data apply, the reads) is reachable
+  from a paged script, and every document capability a script gains has its CLI command. Both
+  call the same `paged-host` functions; options are defined once in `paged-host` and both the
+  CLI's flags and the scripts' option objects are derived from that one definition, so names,
+  defaults and validation cannot drift; errors are the same errors, mapped to the CLI's exit
+  codes. A generated table pairs every command of `cli.json` with its scripting counterpart and
+  fails CI when one has none without a recorded reason (the process modes, such as `serve`,
+  `mcp` and `session`, are the recorded exceptions). Conformance tests run each pair through
+  both doors on the same fixtures and compare the outputs byte for byte. This extends the
+  surface-parity programme of `docs/development/surface-parity.md` from the catalog's operations
+  to the CLI's commands, and the InDesign adapter inherits it: what a script can do through the
+  adapter, paged's CLI and paged's scripts can do too.
 - **The adapter** (`paged-compat-ids-*`) holds only what is InDesign's alone: the mapping of
   InDesign's class, member and enumeration names onto paged's object model, the ExtendScript
   extras (`$`, `File`/`Folder`, `#include`) and the UXP entry points, the SOAP protocol, the
