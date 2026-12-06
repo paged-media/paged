@@ -4,9 +4,9 @@ address = "frame"
 specifier = "text-frame"
 
 # The text set in the frame, as InDesign spells it (engine ADR 1327). Read:
-# paged's `frame.frameText`. Written: the story's text when the frame
-# holds the whole story; a frame of a thread throws (paged has no writable
-# share of a thread yet).
+# paged's `frame.frameText`. Written: the frame's share of its story, as a
+# story range's `content` (an overset frame's hidden text and the thread's
+# other frames' stay, as in InDesign).
 [[member]]
 name = "contents"
 type = "string"

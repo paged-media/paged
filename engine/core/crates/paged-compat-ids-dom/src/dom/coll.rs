@@ -83,12 +83,10 @@ pub(crate) fn documents() -> Coll {
     }
 }
 
-/// The open documents as InDesign lists them: the most recently opened
-/// first.
+/// The open documents as InDesign lists those it opened without a window:
+/// in the order they were opened.
 pub(crate) fn document_order(ctx: &mut Context) -> JsResult<Vec<u32>> {
-    let mut docs = model::documents(ctx)?;
-    docs.reverse();
-    Ok(docs)
+    model::documents(ctx)
 }
 
 /// What `selector` matches in document `doc`, page items in InDesign's

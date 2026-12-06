@@ -47,7 +47,7 @@ model; the door only turns its objects into addresses.
 | InDesign | paged |
 |---|---|
 | `app.open(file, showingWindow)` | `paged.open` — an IDML as an untitled copy (InDesign converts it), paged's own document (also under an `.indd` name, PM-0022 §3) as itself; an InDesign document is refused naming `paged ids converter` (Phase 3A opens the sibling IDML) |
-| `app.documents`, `app.activeDocument` | the host's documents, newest first; the active one is the last opened with a window (a server opens with `showingWindow` false, and then none is: 90884, as the desktop answers) |
+| `app.documents`, `app.activeDocument` | the host's documents, in the order they were opened; the active one is the last opened with a window (a server opens with `showingWindow` false, and then none is: 90884, as the desktop answers) |
 | `Document` `name`, `fullName`, `saved`, `modified` | the host's document info; `fullName` a `File`, 90938 while untitled |
 | `Document` `pages`, `spreads`, `stories` | the model's collections `doc.pages`, `doc.spreads`, `doc.stories` |
 | `Document.textFrames`, `Spread.textFrames`, `Page.textFrames` | the selectors `{self} > spread > page > textFrame, {self} > spread > textFrame` and their spread's and page's, in InDesign's stacking order (each spread's front first) |
@@ -56,7 +56,7 @@ model; the door only turns its objects into addresses.
 | `Spread.pages` | `spread.pages` |
 | `Story` `contents`, `paragraphs`, `textContainers` | `story.content`, the model's `story.paragraphs`, `story.frames` |
 | `Paragraph.contents` | the range's `content`, with the paragraph mark InDesign's text has (`\r` but on the last) |
-| `TextFrame` `contents` | read `frame.frameText`; written as the story's `content` when the frame holds the whole story |
+| `TextFrame` `contents` | read `frame.frameText`; written as the `content` of the story range the frame shows (located from the story's text, the thread's frames' texts and `paged.paragraphs`' ranges), so an overset frame's hidden text and the thread's other frames' stay, as InDesign leaves them |
 | `TextFrame` `geometricBounds`, `label`, `overflows`, `parentStory`, `parentPage`, `next`/`previousTextFrame` | `frame.frameBounds` in the script's unit, `frame.label`, `frame.overflows`, `frame.story`, `frame.page`, `frame.nextTextFrame`/`previousTextFrame` |
 
 Every class has `id`, `index`, `parent`, `isValid` and `toSpecifier` where InDesign has them. The
@@ -65,6 +65,8 @@ description has 11 classes and 80 members, all bound and all run (ADR 1320's see
 
 ### 3. What the adapter keeps: InDesign's alone
 
+- **The documents' order**: as they were opened (InDesign lists the documents it opened
+  without a window so).
 - **Ids.** A `Self` InDesign wrote (`u` and the id in hex) reads back as that number; any other
   `Self` is numbered for the session (from 2⁴⁰ up, so the two never meet); a document's id is
   its handle. InDesign gives an opened IDML's objects ids of its own (the semantics probe:
@@ -130,8 +132,7 @@ was German, the messages are given in English):
 | `host` | 1 | a host call that failed, with the host's sentence |
 
 A use paged cannot serve yet throws InDesign's 55 with a `pagedCode` and is counted: a
-collection's `add` (Phase 2B), a frame of a thread written (paged's `frame.frameText` is
-read-only), a unit paged has not, a list of page ranges, an export format other than PDF and IDML
+collection's `add` (Phase 2B), a unit paged has not, a list of page ranges, an export format other than PDF and IDML
 (Phase 4), a path whose extension does not name the format (paged's export names its format by
 the extension), a preset no table row names.
 
@@ -162,7 +163,8 @@ the extension), a preset no table row names.
 - `crates/paged-compat-ids-dom/tests/dom.rs`: opening (untitled, the window rule, 90938, 90884,
   90886, 45 after closing, 29446), frames through the model in the script's units (inches, text
   measurements, `AUTO_VALUE`; 30477, 30480; ciceros counted), the text spelling (a frame, a story,
-  paragraphs with their marks), ids and specifiers, invalid objects, every item, one undo step per
+  paragraphs with their marks, an overset frame's text written and its hidden rest kept), ids
+  and specifiers, invalid objects, every item, one undo step per
   run, a PDF through both spellings of the preset with a page range (byte-identical), the formats
   and page lists refused, a document saved as `.indd` and reopened, an InDesign document refused.
 - `crates/paged-compat-ids-dom/tests/conformance/`: the ratchet at 15 of 15.
@@ -180,8 +182,9 @@ the extension), a preset no table row names.
 - Left, with where it goes: the ruler origin (InDesign's default is the spread's top-left; the
   slice reads page coordinates, which agree on single-page spreads; Phase 2B), the document's ruler
   units for `AUTO_VALUE`, ciceros and agates (paged's model would gain them), a group member's
-  bounds (its group's transform is not composed yet; Phase 2B), a frame of a thread written (Phase
-  3B's text ranges), `add` and the page-item kinds (Phase 2B), presets and image exports (Phase
+  bounds (its group's transform is not composed yet; Phase 2B), a writable `frame.frameText` in
+  paged's own model (the adapter locates a frame's range from paged's reads; Phase 3B's text
+  ranges make it paged's), `add` and the page-item kinds (Phase 2B), presets and image exports (Phase
   4), opening INDD through its sibling IDML (Phase 3A). `app.resolve` is not bound: InDesign
   20.0.1 desktop has no such method (it answers 24).
 - Every member of the description is bound, so coverage is 100 % of the description; the census

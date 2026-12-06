@@ -105,15 +105,15 @@ fn an_idml_opens_untitled_and_a_window_makes_it_active() {
     assert_eq!((e.number, e.paged_code.as_str()), (90884, "noDocuments"));
     assert_eq!(err(&mut host, "app.selection").number, 90886);
     // Opened with a window (the default), it is active; the documents list
-    // the newest first.
+    // in the order they were opened, as InDesign lists windowless ones.
     assert_eq!(
         ok(
             &mut host,
             "var b = app.open(File('/in/basic.idml'));
-             [app.documents.length, app.activeDocument.id === b.id, app.documents[0].id === b.id,
-              app.documents[1].id < b.id, app.documents.item(0).index].join(' ')"
+             [app.documents.length, app.activeDocument.id === b.id, app.documents[1].id === b.id,
+              app.documents[0].id < b.id, app.documents.item(1).index].join(' ')"
         ),
-        "2 true true true 0"
+        "2 true true true 1"
     );
     // Closed, a reference is invalid: InDesign's 45.
     let e = err(
@@ -208,6 +208,27 @@ fn text_is_spelled_as_indesign_spells_it() {
          | First%20paragraph%20of%20the%20body.%0D | Second%20paragraph%20of%20the%20body. | 1 | body \
          | One%0DTwo%0Alines | 2 | First%0DTwo%0Alines"
     );
+}
+
+/// An overset frame's contents are the text it shows; written, they replace
+/// that text and the hidden rest stays, as InDesign does.
+#[test]
+fn an_overset_frame_s_contents_are_what_it_shows() {
+    let (_dir, mut host) = host();
+    let out = ok(
+        &mut host,
+        &format!(
+            "{OPEN}var head; for (var i = 0; i < doc.textFrames.length; i++) if (doc.textFrames[i].label === 'headline') head = doc.textFrames[i];
+             var words = []; for (var w = 0; w < 60; w++) words.push('word' + w);
+             head.contents = words.join(' ');
+             var shown = head.contents, all = head.parentStory.contents;
+             head.contents = 'X';
+             var after = head.parentStory.contents;
+             [head.overflows || shown.length < all.length, shown.length < all.length,
+              after === 'X' + all.substring(shown.length), after.length < all.length].join(' ')"
+        ),
+    );
+    assert_eq!(out, "true true true true");
 }
 
 #[test]

@@ -366,8 +366,12 @@ fn invalid(ctx: &mut Context, e: &JsError, class: &ClassDef, member: &MemberDef)
     throw(ctx, "invalidValue", class.name, member.name, &message)
 }
 
-/// `TextFrame.contents =`: the story's text when the frame holds the whole
-/// story; a frame of a thread has no writable share in paged yet.
+/// `TextFrame.contents =`: the frame's share of its story replaced, as
+/// InDesign replaces it — an overset frame's hidden text and the other
+/// frames' of a thread stay. The share is located from paged's reads (the
+/// story's text, each frame's text, the paragraphs' ranges) and written as
+/// the story range's `content`: the adapter maps InDesign's offsets, the
+/// write is paged's.
 fn set_frame_contents(
     ctx: &mut Context,
     doc: u32,
@@ -389,21 +393,67 @@ fn set_frame_contents(
             "only a text frame holds text",
         ));
     };
-    let frames = model::get(ctx, doc, &story, "frames", None)
-        .map(|v| model::strings(&v))
-        .unwrap_or_default();
-    if frames.len() > 1 {
-        return Err(unsupported(
-            ctx,
-            class.name,
-            member.name,
-            "frame-contents-thread",
-            "a frame of a thread: paged's frame.frameText is read-only (a writable share \
-             of a thread comes with Phase 3B's text ranges)",
+    let range = frame_range(ctx, doc, &story, frame)
+        .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
+    let v = Value::String(from_indesign(&text));
+    model::set(ctx, doc, &range, "content", &v, None).map_err(|e| invalid(ctx, &e, class, member))
+}
+
+/// The story range (`storyRange:<id>@a..b`) a text frame's text is: where
+/// its text starts in the story's (after the frames before it in the
+/// thread, a paragraph break between two frames skipped), in the range
+/// offsets paged counts (no mark between two of its paragraphs that are
+/// one style range's; one between two that are not).
+fn frame_range(ctx: &mut Context, doc: u32, story: &str, frame: &str) -> JsResult<String> {
+    let text_of = |ctx: &mut Context, at: &str, path: &str| -> JsResult<Vec<char>> {
+        let v = model::get(ctx, doc, at, path, None)?;
+        Ok(v.as_str().unwrap_or("").chars().collect())
+    };
+    let all = text_of(ctx, story, "content")?;
+    let thread = model::strings(&model::get(ctx, doc, story, "frames", None)?);
+    let mut at = 0usize;
+    let mut span = (0usize, 0usize);
+    for f in &thread {
+        let own = text_of(ctx, f, "frameText")?;
+        let starts = |p: usize| all.get(p..p + own.len()) == Some(own.as_slice());
+        if !starts(at) && all.get(at) == Some(&'\n') && starts(at + 1) {
+            at += 1;
+        }
+        span = (at, at + own.len());
+        if f == frame {
+            break;
+        }
+        at = span.1;
+    }
+    // The story's text is its paragraphs joined by "\n"; a range counts
+    // each paragraph's characters, and the "\n" between two paragraphs of
+    // one style range, not the one between two style ranges.
+    let mut offsets = Vec::new();
+    for p in model::items(ctx, doc, story, "paragraphs")? {
+        let (_, bounds) = p.rsplit_once('@').unwrap_or(("", "0..0"));
+        let (a, b) = bounds.split_once("..").unwrap_or(("0", "0"));
+        offsets.push((
+            a.parse::<usize>().unwrap_or(0),
+            b.parse::<usize>().unwrap_or(0),
         ));
     }
-    let v = Value::String(from_indesign(&text));
-    model::set(ctx, doc, &story, "content", &v, None).map_err(|e| invalid(ctx, &e, class, member))
+    let to_offset = |pos: usize| -> usize {
+        let mut cursor = 0usize;
+        for (a, b) in &offsets {
+            let len = b - a;
+            if pos <= cursor + len {
+                return a + (pos - cursor);
+            }
+            cursor += len + 1;
+        }
+        offsets.last().map_or(0, |(_, b)| *b)
+    };
+    let id = story.strip_prefix("story:").unwrap_or(story);
+    Ok(format!(
+        "storyRange:{id}@{}..{}",
+        to_offset(span.0),
+        to_offset(span.1)
+    ))
 }
 
 /// The position of `address` in `list`.
