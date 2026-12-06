@@ -36,16 +36,29 @@
 //!   the load, the CMYK profile resolved and made the working space after
 //!   it, in the one order that works.
 //! * [`LinkResolution`] and [`embed_links`] — a link's file found on disk
-//!   and embedded; [`place_bytes`], [`place_svg`] and [`place_psd_layers`]
-//!   put a file into a frame.
+//!   and embedded; [`place`] puts a file into a frame (a picture, an SVG's
+//!   page items, a PSD's layers).
 //! * [`export`] — IDML, `.paged` and PDF through the editor's exporters;
 //!   [`render`] — pages as the editor rasterises them; [`package`] — the
 //!   document, its links and its fonts collected into one folder.
+//!
+//! **Options are defined once.** [`OpenOptions`], [`PdfExportOptions`],
+//! [`RenderOptions`], [`PackageOptions`] and [`PlaceOptions`] are plain
+//! structs with serde (camelCase keys, defaults for absent keys, unknown
+//! keys refused), their defaults and checks here: the command line's flags
+//! fill them, and a script's option object deserialises into the same
+//! types, so the command line and scripting are one surface.
+//!
+//! **One error.** The host answers with [`Error`], whose [`ErrorKind`] each
+//! surface maps (the command line to its error status, a script to an
+//! exception, a service to a status).
 //!
 //! What the host has to say while it works (a substituted colour profile,
 //! text no font answered for, what IDML could not carry) is a [`Notice`],
 //! delivered to the session's [`NoticeSink`]: standard error for a command
 //! line, kept on the session for a service.
+//!
+//! This is the generic host; compatibility adapters build on it.
 //!
 //! Native only: the host reads and writes files.
 
