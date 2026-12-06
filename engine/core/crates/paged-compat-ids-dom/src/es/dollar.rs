@@ -397,7 +397,8 @@ pub(crate) fn install(ctx: &mut Context) -> JsResult<()> {
         ("hiresTimer", NativeFunction::from_fn_ptr(hires_timer)),
         ("includePath", NativeFunction::from_fn_ptr(include_path)),
     ];
-    let kept_members: [(&'static str, fn() -> JsValue); 6] = [
+    type Kept = (&'static str, fn() -> JsValue);
+    let kept_members: [Kept; 6] = [
         ("level", || JsValue::from(0)),
         ("flags", || JsValue::from(0)),
         ("strict", || JsValue::from(true)),

@@ -38,6 +38,12 @@
 //!   errors; engine ADR 1320); `dom-gen` writes the runtime's tables
 //!   (`src/generated/`) and `docs/reference/ids-dom.json`, with the coverage
 //!   computed from the bindings.
+//! - ExtendScript ([`es`], engine ADR 1326): `#include` through the host's
+//!   sandbox with a line map back to the files, ExtendScript's own syntax,
+//!   `$`, `File` and `Folder` over the sandbox, and the engine's errors with
+//!   ExtendScript's numbers, names and messages. The conformance cases
+//!   (`corpus/ids-scripts`, `tests/conformance`) measure it against
+//!   InDesign.
 //! - Phase 0 executes the members bound to constants, no-ops, the adapter's
 //!   own resolvers (`app.scriptArgs`, the script preferences) and the host's
 //!   name; a member bound to paged's object model, a collection or a host

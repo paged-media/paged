@@ -73,7 +73,9 @@ impl Default for Policy {
 }
 
 /// The thresholds of a PDF comparison (`paged-fidelity`'s measures, per
-/// page, both PDFs rasterised by `pdftoppm`).
+/// page, both PDFs rasterised by `pdftoppm`). The defaults are
+/// `paged-fidelity`'s own pass criteria; a case loosens them only with a
+/// stated reason.
 #[derive(Debug, Clone, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct PdfPolicy {
@@ -91,13 +93,13 @@ fn dpi() -> u32 {
     72
 }
 fn max_mean_de() -> f64 {
-    2.0
+    paged_fidelity::MEAN_DELTA_E_THRESHOLD
 }
 fn max_p99_de() -> f64 {
-    30.0
+    paged_fidelity::P99_DELTA_E_THRESHOLD
 }
 fn min_ssim() -> f64 {
-    0.9
+    paged_fidelity::SSIM_THRESHOLD
 }
 
 impl Default for PdfPolicy {

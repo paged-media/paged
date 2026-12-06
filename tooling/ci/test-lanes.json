@@ -205,6 +205,12 @@
       "files": ["engine/core/scripts/measurements-from-fidelity.test.mjs"]
     },
     {
+      "name": "core / ids-conformance recorder",
+      "workflow": "ids-conformance.yml",
+      "evidence": "bun test tooling/oracle/indesign/scripting",
+      "files": ["tooling/oracle/indesign/scripting/**"]
+    },
+    {
       "name": "extensions / plugin-sdk",
       "workflow": "extensions-vitest.yml",
       "evidence": "cd packages/plugin-sdk && bun run test",

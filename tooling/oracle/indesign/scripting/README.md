@@ -12,12 +12,32 @@ replays what is recorded here.
 | `semantics-probe.jsx`     | Asks InDesign how its scripting runtime behaves in the corners a compatible runtime must reproduce |
 | `record.sh`               | Generates the probe's templates, runs the probe, writes `recorded/semantics.json`                  |
 | `recorded/semantics.json` | The recording (`paged.ids-semantics/1`)                                                            |
+| `run-conformance.sh`      | Records the conformance cases (engine ADR 1326) with InDesign                                      |
+| `conformance.mjs`         | The recorder `run-conformance.sh` runs: lays a case out, runs it, writes its recording             |
+| `conformance.test.mjs`    | The recorder's tests (CI: `core / ids-conformance`)                                                |
+
+## Record the conformance cases
+
+```bash
+bash tooling/oracle/indesign/scripting/run-conformance.sh [case ...]
+bash tooling/oracle/indesign/scripting/run-conformance.sh --cases "$PAGED_CORPUS_DIR/ids-scripts" [case ...]
+```
+
+Each case of `engine/core/corpus/ids-scripts` (engine
+[ADR 1326](../../../../engine/core/docs/adr/1326-extendscript-runs-as-extendscript-and-conformance-is-measured.md))
+is laid out in a temporary folder (its files and mounts), run through `run-script.sh --state
+engine/core/corpus/ids-scripts/lib/dump-state.jsx` with its arguments (`{work}` the folder), and
+recorded in `<case>/recorded/indesign.json` (result, console, error, state, the files the run
+left and their digests, the digest of the case's inputs), with a copy of each export the case
+compares by content. The folder's path never reaches a recording. The lock is taken once for all
+cases. The replay is `cargo nextest run -p paged-compat-ids-dom --test conformance`; it refuses a
+case changed since its recording.
 
 ## Run a script
 
 ```bash
 bash tooling/oracle/indesign/scripting/run-script.sh [--out result.json] [--raw value.txt] \
-  [--timeout 900] script.jsx [name=value ...]
+  [--state dump.jsx] [--timeout 900] script.jsx [name=value ...]
 ```
 
 The script runs through `osascript` with the raw `do script` event and the JavaScript
@@ -27,11 +47,16 @@ caller holds it). A generated shim around the script:
 
 - clears `app.scriptArgs` and sets one value per `name=value` argument (percent-encoded on
   the way in, so a value may hold quotes, newlines and any text), and clears them again after;
-- captures `$.write` and `$.writeln`, and gives the application an `app.consoleout`, which
-  InDesign Server has and the desktop does not. An expando on `app` is dropped without an
-  error, so the shim puts the method on `Application.prototype` and deletes it afterwards;
+- captures `$.write` and `$.writeln` (each argument as `String()` gives it), and gives the
+  application an `app.consoleout`, which InDesign Server has and the desktop does not. An
+  expando on `app` is dropped without an error, so the shim puts the method on
+  `Application.prototype` and deletes it afterwards;
 - evaluates the script with `$.evalFile`, whose value is the completion value of the
-  script's last expression statement;
+  script's last expression statement. `$.evalFile` runs a file in the scope of the function
+  that calls it, so the shim calls it from a function of its own, where the script's
+  variables cannot replace the shim's;
+- with `--state`, evaluates that file too, before anything is closed, and reports its
+  completion value (a string) as `state`;
 - restores the script preferences (interaction level, measurement unit, redraw) and closes,
   without saving, every document the script left open;
 - writes the result:
@@ -48,7 +73,8 @@ caller holds it). A generated shim around the script:
 `result` is a string, number or boolean as itself, an array element by element, an
 InDesign object as its `toSpecifier()`, anything else as `String(value)`. `resultType` is
 `typeof`, or the class name of an object (`Array`, `Document`). `error` is `null` or
-`{ number, message, line }`. A `closed` list names documents the script left open.
+`{ number, message, line, name, fileName }`. A `closed` list names documents the script left
+open.
 
 Exit codes: `0` the script ran (an error it raised is in the result), `2` usage, `3` InDesign
 did not answer (most often a modal dialog), `4` no result was written.

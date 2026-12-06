@@ -258,8 +258,8 @@ pub(crate) fn tokens(src: &str) -> Vec<Token> {
         let prev = out.iter().rev().find(|t| t.kind != Kind::Comment);
         let (kind, end) = if rest.starts_with("//") {
             (Kind::Comment, i + rest.find('\n').unwrap_or(rest.len()))
-        } else if rest.starts_with("/*") {
-            let end = rest[2..].find("*/").map_or(src.len(), |e| i + 2 + e + 2);
+        } else if let Some(body) = rest.strip_prefix("/*") {
+            let end = body.find("*/").map_or(src.len(), |e| i + 2 + e + 2);
             if src[i..end].contains('\n') {
                 newline = true;
             }

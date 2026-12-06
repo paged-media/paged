@@ -227,3 +227,55 @@ fn every_case_is_well_formed() {
         }
     }
 }
+
+/// The PDF dimension: InDesign's reference against itself passes; paged's
+/// own export of the template (the engine's PDF, not yet reachable from a
+/// script) is measured against it, and its extra page fails the page
+/// count. Needs `pdftoppm`: unavailable without it, never a pass.
+#[test]
+fn the_pdf_dimension_measures_pages() {
+    use paged_host_api::{DocumentHost, ExportRequest, OpenOptions, PageRange, PdfSettings, VPath};
+    let Some(tool) = paged_test_resources::tool("pdftoppm") else {
+        return;
+    };
+    let cases = case::load_cases(&public_cases()).expect("the cases load");
+    let export = cases
+        .iter()
+        .find(|c| c.name == "export-pdf")
+        .expect("the export-pdf case");
+    let reference = export.dir.join("recorded/page2.pdf");
+    let policy = &export.config.pdf;
+    let bytes = std::fs::read(&reference).expect("the reference PDF");
+    assert_eq!(pdf::compare(&tool, &reference, &bytes, policy), Ok(None));
+
+    let root = tempfile::tempdir().expect("a sandbox");
+    export.layout(root.path()).expect("the job's folder");
+    let paths = vec![engine().join("corpus/fonts/OpenSans.ttf")];
+    let options = paged_canvas::CanvasOptions {
+        font_registry: paged_canvas::font_registry_from_paths(&paths),
+        ..Default::default()
+    };
+    let mut host = paged_host_api::TestHost::with_options(root.path(), options);
+    let p = |s: &str| VPath::parse(s).expect("a sandbox path");
+    let doc = host
+        .open(&p("/input/basic.idml"), &OpenOptions::default())
+        .expect("the template opens");
+    let mut written = |pages, to: &str| {
+        let request = ExportRequest::Pdf {
+            settings: PdfSettings::Profile("pdf17".into()),
+            pages,
+            to: p(to),
+        };
+        host.export(doc, &request).expect("the engine exports");
+        std::fs::read(root.path().join(to.trim_start_matches('/'))).expect("the PDF")
+    };
+    let page2 = written(PageRange::Span { first: 1, last: 1 }, "/page2.pdf");
+    match pdf::compare(&tool, &reference, &page2, policy) {
+        Ok(None) => println!("paged's page 2 is within the export-pdf thresholds"),
+        Ok(Some(why)) => println!("paged's page 2: {why}"),
+        Err(e) => panic!("{e}"),
+    }
+    let both = written(PageRange::All, "/both.pdf");
+    let why = pdf::compare(&tool, &reference, &both, policy).expect("measured");
+    assert_eq!(why.as_deref(), Some("2 page(s), InDesign 1"));
+}

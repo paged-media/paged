@@ -1,0 +1,122 @@
+name: core / ids-conformance
+concurrency:
+  # A newer push to a pull request cancels the older run. Main pushes share
+  # one group per event type: a running main run always finishes, and a newer
+  # push replaces the one still waiting, so direct pushes queue at most one.
+  # A re-dispatch on the same wip/* branch cancels its older dispatched run,
+  # running or not: only a work branch's newest commit needs checking.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, github.event_name) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/wip/')) }}
+
+# The InDesign Server scripting conformance lane (engine ADR 1326): the cases
+# of engine/core/corpus/ids-scripts replayed through the adapter and held to
+# docs/reference/ids-conformance.json, and the recorder's own tests. CI
+# never drives InDesign: it replays the committed recordings
+# (tooling/oracle/indesign/scripting/run-conformance.sh makes them on a
+# machine with InDesign). core / ci runs the replay with the workspace too;
+# this lane is the one its inputs trigger, with pdftoppm required.
+on:
+  push:
+    branches: [main]
+    paths:
+      - "engine/core/crates/paged-compat-ids-dom/**"
+      - "engine/core/crates/paged-host-api/**"
+      - "engine/core/crates/paged-action/**"
+      - "engine/core/crates/paged-script/**"
+      - "engine/core/crates/paged-fidelity/**"
+      - "engine/core/corpus/ids-scripts/**"
+      - "engine/core/corpus/fonts/**"
+      - "engine/core/docs/reference/ids-conformance.json"
+      - "engine/core/Cargo.lock"
+      - "tooling/oracle/indesign/scripting/**"
+      - ".github/workflows/ids-conformance.yml"
+  pull_request:
+    paths:
+      - "engine/core/crates/paged-compat-ids-dom/**"
+      - "engine/core/crates/paged-host-api/**"
+      - "engine/core/crates/paged-action/**"
+      - "engine/core/crates/paged-script/**"
+      - "engine/core/crates/paged-fidelity/**"
+      - "engine/core/corpus/ids-scripts/**"
+      - "engine/core/corpus/fonts/**"
+      - "engine/core/docs/reference/ids-conformance.json"
+      - "engine/core/Cargo.lock"
+      - "tooling/oracle/indesign/scripting/**"
+      - ".github/workflows/ids-conformance.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  CARGO_TERM_COLOR: always
+  RUSTFLAGS: -Dwarnings
+  NEXTEST_NO_TESTS: fail
+  CARGO_PROFILE_DEV_DEBUG: line-tables-only
+
+jobs:
+  replay:
+    name: replay the recordings
+    runs-on: ubuntu-latest
+    # A bound on a hang (the default is six hours); generous for a cold cache.
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: engine/core
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - id: pin
+        run: echo "channel=$(bash scripts/rust-channel.sh)" >> "$GITHUB_OUTPUT"
+      - uses: dtolnay/rust-toolchain@df2a88e9fe4098bad09cb42c3dec7187f15861fc # master, 2026-11-28
+        with:
+          toolchain: ${{ steps.pin.outputs.channel }}
+          components: clippy
+          targets: wasm32-unknown-unknown
+      - name: mold (the Rust linker on Linux, .cargo/config.toml)
+        uses: rui314/setup-mold@339e96b4ff1f3bd865856ba4cbbe8818a7acb038 # v1
+      - uses: Swatinem/rust-cache@d1527c8f67ef9af357290475d4af4b0fab8f12e0 # v2.9.3
+        with:
+          workspaces: engine/core -> target
+          prefix-key: v0-rust-ids-conformance
+          # Only main writes the cache; pull requests restore main's (A10).
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - uses: taiki-e/install-action@073e1fd0bc889c9aee68dbaaa927cde1b5653a83 # v2.90.11
+        with:
+          tool: nextest
+      - name: install poppler (pdftoppm, the PDF dimension)
+        timeout-minutes: 8
+        run: |
+          set -euo pipefail
+          sudo sed -i 's|azure.archive.ubuntu.com|archive.ubuntu.com|g' \
+              /etc/apt/sources.list /etc/apt/sources.list.d/*.list \
+              /etc/apt/sources.list.d/*.sources 2>/dev/null || true
+          sudo apt-get update && sudo apt-get install -y --no-install-recommends poppler-utils
+          command -v pdftoppm
+      - name: skip log
+        run: echo "PAGED_SKIP_LOG=$RUNNER_TEMP/paged-skips.tsv" >> "$GITHUB_ENV"
+      - name: clippy (host and wasm32; the adapter is wasm-clean)
+        run: |
+          cargo clippy -p paged-compat-ids-dom --all-targets -- -D warnings
+          cargo clippy -p paged-compat-ids-dom --target wasm32-unknown-unknown -- -D warnings
+      # pdftoppm is installed above: a PDF dimension that reports it
+      # unavailable fails here instead of skipping.
+      - name: the conformance replay and the adapter's tests
+        env:
+          PAGED_REQUIRE_TOOLS: "1"
+        run: cargo nextest run -p paged-compat-ids-dom --profile ci --no-fail-fast
+      - name: lane report
+        if: ${{ !cancelled() }}
+        run: python3 ../../tooling/rust/skip-report.py --lane "ids conformance (Linux)" --junit target/nextest/ci/junit.xml
+
+  recorder:
+    name: the recorder's tests
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - name: conformance.mjs (layout, digests, normalisation, the recordings)
+        run: bun test tooling/oracle/indesign/scripting
