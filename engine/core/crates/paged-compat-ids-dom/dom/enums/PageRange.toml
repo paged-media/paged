@@ -1,0 +1,10 @@
+# The page range of a PDF export when it is not a list of pages.
+# `app.pdfExportPreferences.pageRange` reads this number in InDesign 20.0.1
+# before a script sets it, and `PageRange.ALL_PAGES` restores it.
+name = "PageRange"
+
+[[value]]
+name = "ALL_PAGES"
+fourcc = "prna"
+value = 1886547553
+source = "observed"

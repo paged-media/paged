@@ -58,6 +58,7 @@ pub mod es;
 pub mod gen;
 pub mod generated;
 mod host;
+mod model;
 mod uxp;
 mod value;
 
@@ -75,14 +76,17 @@ pub use value::IdsValue;
 /// The host operations a `session:` binding may name, and whether this
 /// runtime already executes it.
 pub const SESSION_OPS: &[(&str, bool)] = &[
-    ("documents", false),
-    ("open", false),
+    ("documents", true),
+    ("active-document", true),
+    ("open", true),
     ("host-name", true),
-    ("document-name", false),
-    ("document-path", false),
-    ("save", false),
-    ("close", false),
-    ("export", false),
+    ("document-name", true),
+    ("document-path", true),
+    ("document-saved", true),
+    ("document-modified", true),
+    ("save", true),
+    ("close", true),
+    ("export", true),
 ];
 
 /// The adapter's own resolvers a `native:` binding may name, and whether
@@ -97,6 +101,19 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("script-preferences", true),
     ("measurement-unit", true),
     ("console-out", true),
+    ("pdf-export-presets", true),
+    ("pdf-export-preferences", true),
+    ("pdf-page-range", true),
+    ("preset-name", true),
+    ("selection", true),
+    ("to-specifier", true),
+    ("object-id", true),
+    ("object-index", true),
+    ("is-valid", true),
+    ("parent", true),
+    ("document-offset", true),
+    ("frame-contents", true),
+    ("paragraph-contents", true),
 ];
 
 /// The version of the scripting object model the adapter answers as
@@ -104,20 +121,22 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
 /// it describes against this version).
 pub const COMPAT_VERSION: &str = "20.0";
 
-/// Whether this runtime executes a binding (the rest throws `notYetBound`
-/// until paged's object model carries it).
+/// Whether this runtime executes a binding (the rest throws `notYetBound`).
+/// Members of paged's object model, catalog paths and selectors run through
+/// paged's own object model (engine ADR 1327).
 pub fn runnable(bind: &Bind) -> bool {
     match bind {
-        Bind::Const { .. } | Bind::Noop { .. } => true,
+        Bind::Const { .. }
+        | Bind::Noop { .. }
+        | Bind::Object { .. }
+        | Bind::Path { .. }
+        | Bind::PathOnDoc { .. }
+        | Bind::Collection { .. } => true,
         Bind::Native { resolver } => NATIVE_RESOLVERS
             .iter()
             .any(|(r, done)| r == resolver && *done),
         Bind::Session { op } => SESSION_OPS.iter().any(|(o, done)| o == op && *done),
-        Bind::Object { .. }
-        | Bind::Path { .. }
-        | Bind::PathOnDoc { .. }
-        | Bind::Collection { .. }
-        | Bind::Unsupported { .. } => false,
+        Bind::Unsupported { .. } => false,
     }
 }
 
@@ -217,6 +236,11 @@ pub struct RunOutcome {
 pub struct DomSessionState {
     pub(crate) prefs: std::collections::BTreeMap<String, dom::Stored>,
     pub(crate) env: std::collections::BTreeMap<String, String>,
+    /// The document InDesign calls active: the last opened with a window.
+    pub(crate) active: Option<u32>,
+    /// The ids given to objects whose `Self` is not InDesign's number, by
+    /// document and `Self`.
+    pub(crate) ids: std::collections::BTreeMap<(u32, String), i64>,
 }
 
 /// The state of one run, held in its context while it runs.
@@ -233,6 +257,8 @@ pub(crate) struct RunState {
     pub uxp_result: Option<boa_engine::JsValue>,
     /// ExtendScript's state: units, open files, `$`.
     pub es: es::EsState,
+    /// The door to paged's object model (`model.js`), once installed.
+    pub model: Option<boa_engine::JsObject>,
 }
 
 impl RunState {
@@ -353,22 +379,43 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         dom: dom::Registry::default(),
         uxp_result: None,
         es: es::EsState::new(folders, current, started),
+        model: None,
     }));
 
-    // From here until the link is dropped the host is reached through it
-    // only (host.rs).
-    let link = host::HostLink::new(host);
+    // From here until the link is dropped and paged's object model is
+    // finished, the host is reached through those two only (host.rs): one
+    // pointer, each use exclusive, never nested.
+    let raw: *mut (dyn DocumentHost + '_) = host;
+    // SAFETY: `raw` is `host`'s own borrow, which this function holds and
+    // leaves alone until both users are gone.
+    let link = host::HostLink::new(unsafe { &mut *raw });
     ctx.insert_data(host::HostData(link.clone()));
+    let paged_clock_link = link.clone();
+    let paged_clock = move || paged_clock_link.now_ms();
+    let paged_budget = paged_script::ScriptBudget {
+        loop_iterations: req.budget.loop_iterations,
+        recursion_depth: req.budget.recursion_depth,
+        wall_clock_ms: req.budget.wall_clock_ms,
+        ..paged_script::ScriptBudget::default()
+    };
+    // SAFETY: as the link's; paged's calls and the adapter's natives take
+    // the host one at a time.
+    let embedded = paged_script::embed_on_host(unsafe { &mut *raw }, &paged_budget, &paged_clock);
     let main = es::add_unit(&ctx, unit);
     let source = with_state(&ctx, |s| s.es.units[main].source.clone());
     let unit_path = es::unit_path(main);
 
-    let installed = match req.language {
-        Language::ExtendScript => {
-            dom::install_globals(&mut ctx).and_then(|()| es::install(&mut ctx))
-        }
-        Language::Uxp => uxp::install(&mut ctx),
-    };
+    // paged's object model first: it leaves no global behind, and the
+    // language's globals follow.
+    let installed = embedded
+        .install(&mut ctx)
+        .and_then(|paged| model::install(&mut ctx, paged))
+        .and_then(|()| match req.language {
+            Language::ExtendScript => {
+                dom::install_globals(&mut ctx).and_then(|()| es::install(&mut ctx))
+            }
+            Language::Uxp => uxp::install(&mut ctx),
+        });
     let evaluated = match installed {
         Err(e) => Err(Stopped::Js(e)),
         Ok(()) => {
@@ -417,6 +464,9 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
     };
     // What a script wrote and did not close reaches the sandbox.
     es::file::flush_all(&ctx);
+    // The run's writes to each document are one undo step.
+    let _ = embedded.finish();
+    drop(paged_clock);
 
     let state = ctx
         .remove_data::<RefCell<RunState>>()

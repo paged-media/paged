@@ -800,7 +800,9 @@ pub fn description() -> Value {
 
 /// `paged.paragraphs(storyId)` → the story's paragraphs as `storyRange`
 /// addresses (JSON), offsets counting characters as the story's ranges do
-/// (no paragraph marks); `null` for a story the document does not have.
+/// (no paragraph marks), each range without its mark; every paragraph of a
+/// style range is one (engine ADR 1327); `null` for a story the document
+/// does not have.
 pub(crate) fn paragraphs(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let given = args
         .get_or_undefined(0)
@@ -809,25 +811,31 @@ pub(crate) fn paragraphs(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> Js
     let story_id = given.strip_prefix("story:").unwrap_or(&given).to_string();
     let ranges = crate::with_model(|m| {
         let story = m.scene().stories.iter().find(|s| s.self_id == story_id)?;
+        let range = |start: u32, end: u32| {
+            paged_wire::Address::StoryRange {
+                story_id: story_id.clone(),
+                start,
+                end,
+                cell: None,
+                paragraph: None,
+            }
+            .to_string()
+        };
         let mut offset = 0u32;
         let mut out = Vec::with_capacity(story.story.paragraphs.len());
         for para in &story.story.paragraphs {
-            let len: u32 = para
-                .runs
-                .iter()
-                .map(|r| r.text.chars().count() as u32)
-                .sum();
-            out.push(
-                paged_wire::Address::StoryRange {
-                    story_id: story_id.clone(),
-                    start: offset,
-                    end: offset + len,
-                    cell: None,
-                    paragraph: None,
+            // A model paragraph holds the run of paragraphs one style range
+            // spans (IDML's `<Br />` kept as "\n" in its runs): each is a
+            // paragraph of its own, the "\n" a character between them.
+            let mut start = offset;
+            for ch in para.runs.iter().flat_map(|r| r.text.chars()) {
+                if ch == '\n' {
+                    out.push(range(start, offset));
+                    start = offset + 1;
                 }
-                .to_string(),
-            );
-            offset += len;
+                offset += 1;
+            }
+            out.push(range(start, offset));
         }
         Some(out)
     });

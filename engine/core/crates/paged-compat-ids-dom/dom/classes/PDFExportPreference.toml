@@ -1,0 +1,13 @@
+# `app.pdfExportPreferences`: kept for the session, like every application
+# preference; `exportFile` reads them (engine ADR 1327).
+name = "PDFExportPreference"
+specifier = "/pdf-export-preference"
+
+# The pages a PDF export writes: `PageRange.ALL_PAGES`, or the pages'
+# names, one or a span ("2", "1-3"). paged exports one span of pages.
+[[member]]
+name = "pageRange"
+type = "string|enum:PageRange"
+access = "rw"
+bind = "native:pdf-page-range"
+default = "PageRange.ALL_PAGES"

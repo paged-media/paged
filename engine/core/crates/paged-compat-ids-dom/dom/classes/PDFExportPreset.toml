@@ -1,0 +1,23 @@
+# A PDF export preset of the application: InDesign's built-in presets that
+# map onto paged's own export profiles (engine ADR 1327). An adapter object:
+# it names no document object of paged's. Phase 4 maps the other built-in
+# presets and the `.joboptions` files.
+name = "PDFExportPreset"
+collection = "PDFExportPresets"
+specifier = "pdf-export-preset"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "native:preset-name"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

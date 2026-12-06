@@ -14,7 +14,7 @@ pub static ENUMS: &[EnumDef] = &[
                 value: 1635087471,
                 fourcc: Some("auto"),
                 idml: None,
-                source: Source::Tbd,
+                source: Source::Observed,
             },
         ],
     },
@@ -131,6 +131,19 @@ pub static ENUMS: &[EnumDef] = &[
                 fourcc: Some("nada"),
                 idml: None,
                 source: Source::PublicDoc,
+            },
+        ],
+    },
+    EnumDef {
+        name: "PageRange",
+        catalog: None,
+        values: &[
+            EnumValue {
+                name: "ALL_PAGES",
+                value: 1886547553,
+                fourcc: Some("prna"),
+                idml: None,
+                source: Source::Observed,
             },
         ],
     },

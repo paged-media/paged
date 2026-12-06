@@ -443,3 +443,26 @@ fn positions_go_through_the_item_s_transform() {
         ]
     );
 }
+
+#[test]
+fn every_paragraph_of_a_style_range_is_one() {
+    let (mut host, _dir) = template_host();
+    let out = lines(
+        &mut host,
+        r#"
+        const d = paged.open("/basic.idml");
+        // IDML keeps both paragraphs of the body in one style range.
+        const s = d.stories.toArray().find((x) => x.content.indexOf("\n") > 0);
+        console.log(s.paragraphs.map((p) => p.address.replace(/^.*@/, "") + "=" + p.content).join(" | "));
+        s.paragraphs[1].content = "Two";
+        console.log(JSON.stringify(s.content), s.paragraphs.length);
+        "#,
+    );
+    assert_eq!(
+        out,
+        [
+            "0..28=First paragraph of the body. | 29..58=Second paragraph of the body.",
+            "\"First paragraph of the body.\\nTwo\" 2"
+        ]
+    );
+}
