@@ -61,6 +61,7 @@ default-filter = """
   | (binary_id(paged-canvas::it) & test(=ruler_guides_handle::document_handle_exposes_ruler_guides_from_real_idml))
   | (binary_id(paged-repo::it) & test(=repo::corpus_files_round_trip))
   | (binary_id(paged-compat-ids-census::it) & test(=corpus::the_private_scripts_are_counted))
+  | (binary_id(paged-compat-ids-dom::conformance) & test(=the_private_cases_hold_their_ratchet))
   | (binary_id(image-conformance::it) & (
         test(/^psd_composite_oracle::/)
       | test(/^psd_vector_mask_corpus::/)

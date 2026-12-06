@@ -1,6 +1,10 @@
 # ADR 1320 — The InDesign object model is described in TOML, generated, and measured from its bindings
 
-- **Status:** Accepted 2026-12-06.
+- **Status:** Accepted 2026-12-06. Amended 2026-12-06 by
+  [ADR 1326](1326-extendscript-runs-as-extendscript-and-conformance-is-measured.md): the
+  preprocessor includes files, `$` has its members, the engine's errors take ExtendScript's
+  numbers and names also in a `catch` block (the `include` number, 48, is observed), and
+  `app.scriptArgs.setValue` takes strings only, as InDesign does.
 - **Scope:** the compatibility adapter `paged-compat-ids-dom`
   ([PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md)): its description
   (`dom/classes/*.toml`, `dom/enums/*.toml`, `dom/errors.toml`), its generator (`dom-gen`, feature

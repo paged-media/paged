@@ -1,0 +1,25 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "uncaught-error",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "759d9f9309fa64bb93c3380141bf51b2981c3793fe66702f2c25d0fa3bcf6a3e",
+  "result": null,
+  "resultType": "undefined",
+  "console": "before\n",
+  "error": {
+    "number": 2,
+    "message": "notDefinedInLib is undefined",
+    "line": 22,
+    "name": "ReferenceError",
+    "fileName": "{work}/lib/boom.jsxinc"
+  },
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

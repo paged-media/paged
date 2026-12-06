@@ -185,7 +185,11 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
   (paged-cli), which assembles the adapter's commands (`tooling/ci/adapter-layer.mjs`, run by
   core-ci). Its object model is described
   in `dom/*.toml`; after editing it run `cargo run -p paged-compat-ids-dom --bin dom-gen` (writes
-  `src/generated/` and `docs/reference/ids-dom.json`; a test fails while they are stale).
+  `src/generated/` and `docs/reference/ids-dom.json`; a test fails while they are stale). Its
+  ExtendScript layer (`src/es/`: `#include`, `$`, `File`/`Folder`, error shapes) is ADR 1326. The
+  conformance cases are `corpus/ids-scripts/` (recorded with
+  `tooling/oracle/indesign/scripting/run-conformance.sh`); `--test conformance` replays them
+  against `docs/reference/ids-conformance.json` (`PAGED_IDS_CONFORMANCE_WRITE=1` records a rise).
 - `crates/paged-compat-ids-census/` — the adapter's script census (ADR 1321), a developer tool
   no product links: which members openly licensed scripts use. `sources.toml` pins the
   repositories; `cargo run -p paged-compat-ids-census -- fetch` then `-- public` writes

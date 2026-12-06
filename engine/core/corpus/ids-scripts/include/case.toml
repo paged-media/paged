@@ -1,0 +1,9 @@
+# #include, //@include, #includepath, an include inside an expression and
+# $.evalFile, with the file and line each included line reports.
+description = "#include relative to the script, through #includepath, inside an expression; $.evalFile"
+covers = ["#include", "$.evalFile", "$.fileName", "$.line"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

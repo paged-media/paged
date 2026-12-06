@@ -1,0 +1,76 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "error-shape",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "585122bef2c2c6a2fc9f9afbc89bc54dfc99e8635d23f3c554b3b6883fe1d161",
+  "result": [
+    [
+      2,
+      "ReferenceError",
+      "pagedUndefinedName is undefined",
+      40
+    ],
+    [
+      21,
+      "TypeError",
+      "undefined is not an object",
+      41
+    ],
+    [
+      24,
+      "ReferenceError",
+      "o.missing is not a function",
+      42
+    ],
+    [
+      22,
+      "ReferenceError",
+      "n does not have a constructor",
+      43
+    ],
+    [
+      1,
+      "Error",
+      "own message",
+      44
+    ],
+    [
+      46,
+      "ReferenceError",
+      "version is read only",
+      45
+    ],
+    [
+      48,
+      "IOError",
+      "File or folder does not exist",
+      46
+    ],
+    [
+      41,
+      "RangeError"
+    ],
+    [
+      31,
+      "URIError"
+    ],
+    [
+      "script.jsx",
+      52,
+      "ReferenceError: pagedAnotherUndefinedName is undefined",
+      true
+    ]
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

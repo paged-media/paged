@@ -1,0 +1,19 @@
+# Save under a new name, then close.
+description = "Document.save to a new file, Document.close, app.documents after"
+covers = ["save", "close", "documents"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+# InDesign writes INDD, paged its own format under the same name
+# (PM-0022 §3): the file is compared by its presence.
+[[export]]
+path = "output/saved.indd"
+compare = "exists"

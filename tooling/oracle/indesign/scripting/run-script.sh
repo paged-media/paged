@@ -28,6 +28,10 @@
 #   --out <file>    write the JSON result here (default: stdout)
 #   --raw <file>    also write the completion value, as text, here
 #   --timeout <s>   seconds to wait for InDesign (default 900)
+#   --state <jsx>   after the script, evaluate this file too (before the
+#                   documents are closed) and put its completion value, a
+#                   string, in the result as `state` (the conformance
+#                   harness's dump-state.jsx)
 #
 # Each name=value argument becomes `app.scriptArgs.setValue(name, value)`
 # before the script runs; the script arguments are cleared before and after.
@@ -35,7 +39,8 @@
 # The result:
 #
 #   { "result": <value>, "resultType": "<type>", "console": "<text>",
-#     "error": null | { "number": n, "message": "...", "line": n } }
+#     "error": null | { "number": n, "message": "...", "line": n,
+#                       "name": "...", "fileName": "..." } }
 #
 # `result` is the completion value of `$.evalFile` (the value of the
 # script's last expression statement): a string, number or boolean as
@@ -64,18 +69,24 @@ die() {
 
 OUT=""
 RAW=""
+STATE=""
 TIMEOUT=900
 while [ $# -gt 0 ]; do
     case "$1" in
         --out) OUT="${2:?--out needs a file}"; shift 2 ;;
         --raw) RAW="${2:?--raw needs a file}"; shift 2 ;;
+        --state) STATE="${2:?--state needs a file}"; shift 2 ;;
         --timeout) TIMEOUT="${2:?--timeout needs seconds}"; shift 2 ;;
         --) shift; break ;;
         -*) die 2 "unknown option $1" ;;
         *) break ;;
     esac
 done
-[ $# -ge 1 ] || die 2 "usage: run-script.sh [--out file] [--raw file] [--timeout s] <script.jsx> [name=value ...]"
+[ $# -ge 1 ] || die 2 "usage: run-script.sh [--out file] [--raw file] [--state jsx] [--timeout s] <script.jsx> [name=value ...]"
+if [ -n "$STATE" ]; then
+    [ -f "$STATE" ] || die 2 "no such state script: $STATE"
+    STATE="$(cd "$(dirname "$STATE")" && pwd)/$(basename "$STATE")"
+fi
 [ "$(uname -s)" = "Darwin" ] || die 2 "this drives Adobe InDesign through osascript; macOS only"
 [ -f "$1" ] || die 2 "no such script: $1"
 SCRIPT="$(cd "$(dirname "$1")" && pwd)/$(basename "$1")"
@@ -108,8 +119,13 @@ ARGS="${ARGS%,}"
 cat >"$SHIM" <<JSX
 // The run-script.sh shim (generated): script arguments, console capture,
 // the completion value and the error, written as JSON to the result file.
+//
+// \$.evalFile runs a file in the scope of the function that calls it, so
+// the script runs in a function of its own, where its variables cannot
+// replace the shim's.
+function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
 (function () {
-    var RESULT = "$RESULT", RAW = "$RAWOUT", SCRIPT = "$SCRIPT";
+    var RESULT = "$RESULT", RAW = "$RAWOUT", SCRIPT = "$SCRIPT", STATE = "$STATE";
     var ARGS = [$ARGS];
     var out = [];
     function str(s) {
@@ -168,24 +184,43 @@ cat >"$SHIM" <<JSX
     for (var i = 0; i < ARGS.length; i++) {
         app.scriptArgs.setValue(decodeURIComponent(ARGS[i][0]), decodeURIComponent(ARGS[i][1]));
     }
-    $.write = function () { out.push(Array.prototype.join.call(arguments, "")); };
-    $.writeln = function () { out.push(Array.prototype.join.call(arguments, "") + "\\n"); };
+    // Each argument as String() gives it, as $.write itself prints them
+    // (join would print null and undefined as nothing).
+    function joined(args) {
+        var s = "";
+        for (var i = 0; i < args.length; i++) s += String(args[i]);
+        return s;
+    }
+    $.write = function () { out.push(joined(arguments)); };
+    $.writeln = function () { out.push(joined(arguments) + "\\n"); };
     // An expando on app is dropped without an error; the class's prototype
     // takes one.
     Application.prototype.consoleout = function (s) { out.push(String(s) + "\\n"); };
     var result, error = "null", type = "undefined";
     try {
-        result = $.evalFile(File(SCRIPT));
+        result = pagedRunScriptFile(File(SCRIPT));
         type = typeName(result);
     } catch (e) {
+        var isObject = e !== null && typeof e === "object";
         error = "{" + '"number":' + (typeof e.number === "number" ? e.number : "null") +
             ',"message":' + str(e.message === undefined ? e : e.message) +
-            ',"line":' + (typeof e.line === "number" ? e.line : "null") + "}";
+            ',"line":' + (typeof e.line === "number" ? e.line : "null") +
+            ',"name":' + (isObject && e.name !== undefined ? str(e.name) : "null") +
+            ',"fileName":' + (isObject && e.fileName !== undefined ? str(e.fileName) : "null") + "}";
     }
     $.write = hadWrite;
     $.writeln = hadWriteln;
     delete Application.prototype.consoleout;
     app.scriptArgs.clear();
+    // The state the script left, read before anything is closed.
+    var state = "";
+    if (STATE !== "") {
+        try {
+            state = ',\\n  "state": ' + str(pagedRunScriptFile(File(STATE)));
+        } catch (e) {
+            state = ',\\n  "state": ' + str('{"error":' + (typeof e.number === "number" ? e.number : 0) + "}");
+        }
+    }
     // Close what the script left open, newest first, without saving.
     var closed = [];
     for (var d = app.documents.length - 1; d >= 0; d--) {
@@ -203,7 +238,7 @@ cat >"$SHIM" <<JSX
     var json = "{\\n" + '  "result": ' + value(result, 0) + ",\\n" +
         '  "resultType": ' + str(type) + ",\\n" +
         '  "console": ' + str(out.join("")) + ",\\n" +
-        '  "error": ' + error +
+        '  "error": ' + error + state +
         (closed.length ? ',\\n  "closed": [' + closed.join(",") + "]" : "") + "\\n}\\n";
     write(RESULT, json);
     if (result !== undefined && result !== null) write(RAW, String(result));

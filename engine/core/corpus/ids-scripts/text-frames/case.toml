@@ -1,0 +1,13 @@
+# Reads every text frame's contents in collection order.
+description = "doc.textFrames in collection order, their contents, a page's text frames"
+covers = ["text frames", "contents"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

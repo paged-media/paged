@@ -81,7 +81,7 @@ source = "observed"
 code = "include"
 number = 48
 message = "{detail}"
-source = "tbd"
+source = "observed"
 
 [[error]]
 code = "overBudget"
@@ -94,3 +94,72 @@ code = "overTime"
 number = 0
 message = "the script ran over its wall-clock budget of {detail} ms"
 source = "paged"
+
+# ExtendScript's own errors for the engine's mistakes and its I/O (engine
+# ADR 1326), as the desktop's ExtendScript raises them.
+
+[[error]]
+code = "syntaxVariable"
+number = 17
+message = "Variable name expected"
+source = "observed"
+
+[[error]]
+code = "syntaxNoValue"
+number = 23
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "syntaxBrace"
+number = 14
+message = "No matching closing brace found"
+source = "observed"
+
+[[error]]
+code = "syntaxString"
+number = 4
+message = "Unterminated string constant"
+source = "observed"
+
+[[error]]
+code = "notAConstructor"
+number = 22
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "range"
+number = 41
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "uri"
+number = 31
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "readOnlyProperty"
+number = 46
+message = "{member} is read only"
+source = "observed"
+
+[[error]]
+code = "io"
+number = 48
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "sandbox"
+number = 48
+message = "the path {detail} leaves the sandbox"
+source = "paged"
+
+[[error]]
+code = "stackOverrun"
+number = 27
+message = "Stack overrun"
+source = "observed"

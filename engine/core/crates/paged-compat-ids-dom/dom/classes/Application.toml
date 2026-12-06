@@ -33,3 +33,11 @@ bind = "native:compat-version"
 name = "scriptPreferences"
 type = "ScriptPreference"
 bind = "native:script-preferences"
+
+# InDesign Server's console: a line on the server's console (the run's
+# console and the host's).
+[[member]]
+name = "consoleout"
+kind = "method"
+type = "undefined"
+bind = "native:console-out"

@@ -1,0 +1,13 @@
+# geometricBounds in millimetres through the script preferences.
+description = "geometricBounds read and written in millimetres"
+covers = ["geometricBounds", "scriptPreferences.measurementUnit"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

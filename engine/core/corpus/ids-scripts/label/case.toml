@@ -1,0 +1,13 @@
+# Script labels: read every frame's, write one, read it back.
+description = "a text frame's label read and written"
+covers = ["label"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

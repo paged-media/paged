@@ -72,6 +72,16 @@ pub static CLASSES: &[ClassDef] = &[
                 needs: None,
                 default: None,
             },
+            MemberDef {
+                name: "consoleout",
+                kind: MemberKind::Method,
+                ty: "undefined",
+                units: Units::None,
+                access: Access::R,
+                bind: Bind::Native { resolver: "console-out" },
+                needs: None,
+                default: None,
+            },
         ],
     },
     ClassDef {

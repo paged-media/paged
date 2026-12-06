@@ -3,4 +3,4 @@ $ paged ids run broken.jsx
 --- stdout
 (empty)
 --- stderr
-Error: ReferenceError: notDefined is not defined (error 2)
+Error: notDefined is undefined (error 2)

@@ -1,0 +1,91 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "bounds-millimeters",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "af7d2b23cd1ed39684f73a09620dd63b25593bb4ce6419dd9476ad3015ac63a2",
+  "result": [
+    [
+      49.389,
+      25.4,
+      141.111,
+      184.6
+    ],
+    [
+      25.4,
+      25.4,
+      42.333,
+      184.6
+    ],
+    [
+      25.4,
+      25.4,
+      70.556,
+      184.6
+    ],
+    [
+      20,
+      20,
+      40,
+      100
+    ],
+    "MILLIMETERS"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              56.6929,
+              56.6929,
+              113.3858,
+              283.4646
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

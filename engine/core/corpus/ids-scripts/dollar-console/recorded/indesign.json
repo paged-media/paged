@@ -1,0 +1,33 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "dollar-console",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "5390a269b973a9acf3b6fc9ad8f94e3f7e12bf8ccde1ef866022bbfa2677c841",
+  "result": [
+    "object",
+    true,
+    0,
+    "main",
+    "string",
+    "string",
+    "string",
+    "[Helper Object]",
+    "number",
+    "undefined",
+    null,
+    "script.jsx",
+    29
+  ],
+  "resultType": "Array",
+  "console": "one\ntwo more\nthree\nfrom consoleout\n1truenull\ntail",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

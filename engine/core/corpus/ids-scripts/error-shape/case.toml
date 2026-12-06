@@ -1,0 +1,9 @@
+# The shape of errors a script catches: number, class name, message, line,
+# file.
+description = "caught errors: e.number, e.name, e.message, e.line, e.fileName"
+covers = ["errors"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

@@ -1,0 +1,14 @@
+# Replaces a frame's text, found by its label, from a script argument.
+description = "writing a text frame's contents; the story follows"
+covers = ["contents", "label", "scriptArgs"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+headline = "Quarterly Report 2026"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

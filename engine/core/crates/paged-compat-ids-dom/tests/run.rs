@@ -148,14 +148,16 @@ fn script_args_go_in_and_come_out() {
             var seen = app.scriptArgs.getValue("job") + ":" + app.scriptArgs.isDefined("job")
                 + ":" + app.scriptArgs.isDefined("nope") + ":" + app.scriptArgs.getValue("nope");
             app.scriptArgs.setValue("status", "done");
-            app.scriptArgs.setValue("job", 7);
+            app.scriptArgs.setValue("job", "7");
+            try { app.scriptArgs.setValue("job", 8); } catch (e) { seen += ":" + e.number; }
             seen;
         "#,
     );
     req.args = vec![("job".into(), "42".into()), ("mode".into(), "draft".into())];
     let out = run(&mut host, req);
     assert!(out.error.is_none(), "{:?}", out.error);
-    assert_eq!(out.result, IdsValue::String("42:true:false:".into()));
+    // A value that is no string is refused, as InDesign refuses it.
+    assert_eq!(out.result, IdsValue::String("42:true:false::30477".into()));
     assert_eq!(
         out.script_args_out,
         vec![
@@ -308,9 +310,13 @@ fn engine_errors_take_extendscripts_numbers_and_lines() {
     let e = err(&mut host, "var a = 1;\nnoSuchName + 1;");
     assert_eq!((e.number, e.paged_code.as_str()), (2, "reference"));
     assert_eq!(e.line, Some(2));
+    // ExtendScript's own number and message for a missing operand.
     let e = err(&mut host, "var a = 1;\nvar b = ;");
-    assert_eq!((e.number, e.paged_code.as_str()), (25, "syntax"));
+    assert_eq!((e.number, e.paged_code.as_str()), (23, "syntaxNoValue"));
+    assert_eq!(e.message, "; does not have a value");
     assert_eq!(e.line, Some(2));
+    let e = err(&mut host, "var a = 1;\nvar b = (1;");
+    assert_eq!((e.number, e.paged_code.as_str()), (25, "syntax"));
     let e = err(&mut host, "var o;\n\no.x");
     assert_eq!((e.number, e.paged_code.as_str()), (21, "undefinedObject"));
     assert_eq!(e.line, Some(3));
