@@ -74,7 +74,7 @@ pub mod render;
 mod session;
 pub mod template;
 
-pub use app::{App, AppOptions, Mount, MountFs};
+pub use app::{App, AppOptions, ConsoleSink, Mount, MountFs};
 pub use error::{Error, ErrorKind, Result, ResultExt};
 pub use export::{ExportFormat, PdfExportOptions};
 pub use link::{embed_links, place, LinkResolution, PlaceOptions, Placed};

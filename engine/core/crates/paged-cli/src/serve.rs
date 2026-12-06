@@ -57,6 +57,12 @@
 //! faces, and the bundled fallback face (or `--font`; none with
 //! `--no-default-font`) sets text no registered family answers for.
 //!
+//! A call runs on an application host of its own (`paged-host`'s `App`,
+//! engine ADR 1323) whose sandbox is the call's scratch directory: it
+//! opens, fills, runs, renders and exports through the functions
+//! `paged template fill`, `paged script`, `paged render` and
+//! `paged export` use (engine ADR 1324).
+//!
 //! Concurrency: `--workers` instances of the server's pool (default: the
 //! machine's parallelism) each answer one call at a time, and every call
 //! gets its own engine session and scratch directory, so concurrent calls
@@ -77,10 +83,17 @@ use paged_serve::{
 };
 use serde_json::{json, Value};
 
-use paged_host::{OpenOptions, OpenOptionsExt};
+use paged_canvas::channel::ExportPdfWireOptions;
+use paged_canvas::template::TemplateFieldValue;
+use paged_host::template::Filled;
+use paged_host::{
+    App, AppOptions, ConsoleSink, ExportFormat, Mount, NoticeSink, OpenOptions, OpenOptionsExt,
+    RenderOptions,
+};
+use paged_host_api::VPath;
+use paged_script::ScriptBudget;
 
 use crate::options::DocumentOptions;
-use crate::session::EngineSession;
 
 /// Calls carry whole documents; anything larger is refused.
 const BODY_MAX: usize = 256 * 1024 * 1024;
@@ -174,7 +187,11 @@ fn call_cmyk_profile(icc: &str) -> Result<Vec<u8>> {
     Ok(bytes)
 }
 
-/// One call: load, script, render, export, in a fresh session.
+/// One call on an application host of its own (engine ADR 1323), its
+/// sandbox the call's scratch directory: open, fill the template, run the
+/// script, render and export through the functions `paged export`,
+/// `paged render`, `paged template fill` and `paged script` reach — one
+/// path, the command line's.
 pub fn run_call(assets: &OpenOptions, call: &Value) -> Result<Value> {
     let scratch = std::env::temp_dir().join(format!(
         "paged-engine-{}-{}",
@@ -223,49 +240,74 @@ pub fn run_call(assets: &OpenOptions, call: &Value) -> Result<Value> {
             std::fs::write(&path, call_cmyk_profile(icc)?)?;
             call_assets.cmyk_profile = Some(path.to_string_lossy().into_owned());
         }
-        let mut engine = EngineSession::new(call_assets);
-        engine.request(json!({ "cmd": "load", "path": input }))?;
+        let mut app = App::new(AppOptions {
+            mounts: vec![Mount {
+                at: VPath::root(),
+                dir: scratch.clone(),
+                writable: true,
+            }],
+            assets: call_assets,
+            notices: NoticeSink::Stderr,
+            console: ConsoleSink::Discard,
+        });
+        let doc = app.open_file(&input, &OpenOptions::default())?;
+        app.activate(Some(doc));
         if let Some(template) = call.get("template").filter(|t| !t.is_null()) {
+            let bad = |e: serde_json::Error| BadCall(format!("`template`: {e}"));
             let values = template
                 .get("values")
                 .cloned()
                 .ok_or_else(|| BadCall("`template` needs `values`".into()))?;
-            let mut req = json!({ "cmd": "template", "values": values });
-            if let Some(role) = template.get("role").filter(|r| !r.is_null()) {
-                req["role"] = role.clone();
-            }
-            let r = engine
-                .request(req)
-                .map_err(|e| BadCall(format!("`template`: {e}")))?;
-            if r["ok"] != json!(true) {
-                return Err(TemplateRefused(r).into());
+            let values: Vec<TemplateFieldValue> = serde_json::from_value(values).map_err(bad)?;
+            let role = match template.get("role").filter(|r| !r.is_null()) {
+                Some(role) => serde_json::from_value(role.clone()).map_err(bad)?,
+                None => paged_template::Role::Filler,
+            };
+            match paged_host::template::fill_as(app.session(doc)?, values, role)? {
+                Filled::Applied => {}
+                Filled::Refused(problems) => {
+                    return Err(
+                        TemplateRefused(json!({ "ok": false, "problems": problems })).into(),
+                    )
+                }
+                Filled::Failed(error) => {
+                    return Err(TemplateRefused(json!({ "ok": false, "error": error })).into())
+                }
             }
         }
         let mut out = json!({ "output": [], "error": null });
         if let Some(source) = call["script"].as_str() {
-            let r = engine.request(json!({ "cmd": "run-script", "source": source }))?;
-            out["output"] = r["result"]["output"].clone();
-            out["error"] = r["result"]["error"].clone();
+            // The editor's budgets, as the session's scripts always ran.
+            let result = app.run_script(source, ScriptBudget::default());
+            out["output"] = json!(result.output);
+            out["error"] = json!(result.error);
         }
         if let Some(render) = call.get("render").filter(|r| r.is_object()) {
-            let page = render["page"].as_u64().unwrap_or(1).max(1) - 1;
+            let page = render["page"].as_u64().unwrap_or(1).max(1);
             let png = scratch.join("page.png");
-            engine.request(json!({ "cmd": "render", "page": page, "dpi": render["dpi"].as_f64().unwrap_or(96.0), "out": png }))?;
+            let options = RenderOptions {
+                page: Some(page.to_string()),
+                all: false,
+                dpi: render["dpi"].as_f64().unwrap_or(96.0) as f32,
+            };
+            app.render_file(doc, &png, &options, |_| {})?;
             out["png"] = json!(b64().encode(std::fs::read(&png)?));
         }
         let mut files = Vec::new();
-        for (i, ask) in asks.iter().enumerate() {
-            let file = scratch.join(format!("out-{i}.{}", ask.format));
-            let mut req = json!({ "cmd": "export", "format": ask.format, "out": file });
-            if let Some(pdf) = &ask.pdf {
-                req["options"] = pdf.clone();
-            }
-            engine
-                .request(req)
+        for ask in &asks {
+            let format = ExportFormat::parse(&ask.format)
+                .ok_or_else(|| anyhow!("`export` format \"{}\"", ask.format))?;
+            let pdf: ExportPdfWireOptions = match &ask.pdf {
+                Some(pdf) => serde_json::from_value(pdf.clone())
+                    .context("`options` is not ExportPdfWireOptions")
+                    .with_context(|| format!("export {}", ask.format))?,
+                None => ExportPdfWireOptions::default(),
+            };
+            let bytes = paged_host::export::export_wire(app.session(doc)?, format, pdf)
                 .with_context(|| format!("export {}", ask.format))?;
             files.push(json!({
                 "format": ask.format,
-                "file": b64().encode(std::fs::read(&file)?),
+                "file": b64().encode(bytes),
             }));
         }
         if many {

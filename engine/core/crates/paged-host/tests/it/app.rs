@@ -21,7 +21,7 @@
 
 use std::path::Path;
 
-use paged_host::{App, AppOptions, ExportFormat, Mount, NoticeSink};
+use paged_host::{App, AppOptions, ConsoleSink, ExportFormat, Mount, NoticeSink};
 use paged_host_api::{
     DocumentHost, ExportRequest, HostErrorKind, NewDocument, OpenOptions, PageRange, PdfSettings,
     ProfileKind, RenderOptions, SaveChoice, VPath,
@@ -61,6 +61,7 @@ fn host(dir: &Path) -> App {
         ],
         assets: OpenOptions::default(),
         notices: NoticeSink::Keep,
+        console: ConsoleSink::Keep,
     })
 }
 

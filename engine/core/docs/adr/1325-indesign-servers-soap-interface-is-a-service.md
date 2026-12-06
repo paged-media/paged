@@ -146,10 +146,12 @@ same function, without HTTP.
 ### 7. The instance's host
 
 The factory of `paged ids serve` builds the instance's `DocumentHost` over the working directory
-(the scripts' file system). paged-host's multi-document application host (PM-0022 Phase 1, core
-track) had not landed on main when this did, so the host is `paged-host-api`'s `TestHost` behind a
-thin wrapper in `paged-cli/src/ids.rs` (what scripts print is echoed with `-console` and kept
-nowhere else); whichever of the two lands second puts paged-host's host in its place. A call that
+(the scripts' file system): paged-host's application host `App` (engine ADR 1323), its sandbox the
+working directory mounted read-write at `/`, so an instance opens, saves, exports and closes
+documents through the functions the command line's commands use. What scripts print through the
+host is echoed to standard error with `-console` and kept nowhere else (`ConsoleSink`); `paged ids
+run` builds the same host and drops it. (This decision landed first with `paged-host-api`'s
+`TestHost` behind a wrapper in `paged-cli/src/ids.rs`, until `App` reached main.) A call that
 panics answers a `SOAP-ENV:Server` fault and the instance's host is rebuilt (its open documents
 are closed); a full queue answers a `SOAP-ENV:Server` fault with status 503.
 

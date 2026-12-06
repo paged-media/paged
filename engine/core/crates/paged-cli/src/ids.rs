@@ -30,88 +30,30 @@ use paged_compat_ids_dom::{IdsValue, RunBudget};
 use paged_compat_ids_soap::codec::RunScriptParameters;
 use paged_compat_ids_soap::flags::{self, Parsed};
 use paged_compat_ids_soap::{script, wsdl, Host};
-use paged_host_api::{
-    CanvasModel, ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile,
-    ExportReport, ExportRequest, FontInfo, HostError, HostInfo, HostState, NewDocument,
-    OpenOptions, ProfileKind, SandboxFs, SaveChoice, TestHost, VPath,
-};
+use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
+use paged_host_api::VPath;
 use serde_json::json;
 
-/// The document host of an instance, its sandbox the directory `root`.
-///
-/// paged-host's multi-document application host (PM-0022 Phase 1, core
-/// track) takes this place when it lands; until then the generic host of
-/// `paged-host-api` serves, documents opened with the engine's loader and
-/// exported through its own writers. What scripts print is echoed to
-/// standard error with `echo`, and kept nowhere else (a server runs for
-/// long).
-struct InstanceHost {
-    inner: TestHost,
-    echo: bool,
-}
-
+/// The document host of an instance: paged's application host (engine ADR
+/// 1323), its sandbox the directory `root` (read-write, at `/`), the
+/// documents opened, saved and exported through the functions the command
+/// line's commands use. What scripts print through the host is echoed to
+/// standard error with `echo` and kept nowhere (a server runs for long).
 fn instance_host(root: &Path, echo: bool) -> Host {
-    Box::new(InstanceHost {
-        inner: TestHost::new(root),
-        echo,
-    })
-}
-
-impl DocumentHost for InstanceHost {
-    fn documents(&self) -> Vec<DocHandle> {
-        self.inner.documents()
-    }
-    fn open(&mut self, path: &VPath, options: &OpenOptions) -> Result<DocHandle, HostError> {
-        self.inner.open(path, options)
-    }
-    fn create(&mut self, spec: &NewDocument) -> Result<DocHandle, HostError> {
-        self.inner.create(spec)
-    }
-    fn model(&mut self, doc: DocHandle) -> Result<&mut CanvasModel, HostError> {
-        self.inner.model(doc)
-    }
-    fn info(&self, doc: DocHandle) -> Result<DocumentInfo, HostError> {
-        self.inner.info(doc)
-    }
-    fn save(&mut self, doc: DocHandle, to: Option<&VPath>, copy: bool) -> Result<VPath, HostError> {
-        self.inner.save(doc, to, copy)
-    }
-    fn close(&mut self, doc: DocHandle, choice: SaveChoice) -> Result<(), HostError> {
-        self.inner.close(doc, choice)
-    }
-    fn export(
-        &mut self,
-        doc: DocHandle,
-        request: &ExportRequest,
-    ) -> Result<ExportReport, HostError> {
-        self.inner.export(doc, request)
-    }
-    fn asset(&mut self, path: &VPath) -> Result<Vec<u8>, HostError> {
-        self.inner.asset(path)
-    }
-    fn export_profiles(&self, kind: ProfileKind) -> Vec<ExportProfile> {
-        self.inner.export_profiles(kind)
-    }
-    fn fonts(&self) -> Vec<FontInfo> {
-        self.inner.fonts()
-    }
-    fn fs(&mut self) -> &mut dyn SandboxFs {
-        self.inner.fs()
-    }
-    fn console(&mut self, _channel: ConsoleChannel, line: &str) {
-        if self.echo {
-            eprintln!("{line}");
-        }
-    }
-    fn state(&mut self) -> &mut HostState {
-        self.inner.state()
-    }
-    fn host_info(&self) -> HostInfo {
-        self.inner.host_info()
-    }
-    fn now_ms(&self) -> f64 {
-        self.inner.now_ms()
-    }
+    Box::new(App::new(AppOptions {
+        mounts: vec![Mount {
+            at: VPath::root(),
+            dir: root.to_path_buf(),
+            writable: true,
+        }],
+        assets: OpenOptions::default(),
+        notices: NoticeSink::Stderr,
+        console: if echo {
+            ConsoleSink::Stderr
+        } else {
+            ConsoleSink::Discard
+        },
+    }))
 }
 
 /// `paged ids serve <InDesign Server's flags>`.

@@ -119,6 +119,14 @@ working. The workers are a pool of `--workers` instances with no state (each cal
 engine session and scratch directory: ADR 953's statelessness) behind a queue of `--queue` calls;
 a full queue answers 503 at once, a panic 500 with the instance answering the next call.
 
+A call runs on an application host of its own, paged-host's `App` (engine ADR 1323), its sandbox the
+call's scratch directory: it opens the document, fills the template's fields
+(`template::fill_as`, the role the call names), runs the script (`App::run_script`, the editor's
+budgets as before), renders (`App::render_file`) and exports (`export::export_wire`, which
+`paged export`'s `export` reaches with the PDF options resolved) through the functions the command
+line's `paged template fill`, `paged script`, `paged render` and `paged export` use: one path, not
+the session protocol's second one. A call's PDF options keep the wire's spelling.
+
 What changed on the wire: responses carry hyper's `date` header and the canonical reason phrase
 (a 422 says `Unprocessable Entity` where the old server wrote `Error`); chunked bodies and
 `Expect: 100-continue` work; a body over 256 MiB is refused as before (413, `{"error": "the

@@ -144,4 +144,8 @@ failure) is `package::into_folder`; `paged new` creates through `App`.
   `data apply` (paged.data's session lives in `paged-cli` until the Rust data merge, PM-0022
   Phase 5) and `parts write`, `parts delete` (the modules' door).
 - A wasm host (the editor's worker) keeps evaluating scripts on one model; a server keeps an `App`
-  per session.
+  per session: `paged serve` one per call, its sandbox the call's scratch directory (engine ADR
+  1324), and `paged ids` one per instance, its sandbox the working directory (engine ADR 1325).
+  `AppOptions::console` says where what scripts print through the host goes: kept for a command,
+  echoed or dropped by a server. `export::export_wire` is the export with the wire's PDF options,
+  which `export` reaches after resolving paged's; `template::fill_as` the fill in a named role.

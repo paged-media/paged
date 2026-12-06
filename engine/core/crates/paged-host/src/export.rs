@@ -140,11 +140,28 @@ pub struct PdfExport {
 /// Export the session's CURRENT model as `format` — which is the point:
 /// after a script has authored into it, this writes what the script made,
 /// not what was loaded. What IDML could not carry, and what the PDF
-/// writer reports, are said as notices.
+/// writer reports, are said as notices. The PDF options are paged's (a
+/// profile they name resolved first): what `paged export`'s flags and a
+/// script's option object fill.
 pub fn export(
     session: &mut DocSession,
     format: ExportFormat,
     pdf: &PdfExportOptions,
+) -> Result<Vec<u8>> {
+    let wire = match format {
+        ExportFormat::Pdf => crate::profiles::resolve_pdf(pdf)?.wire_options(),
+        _ => ExportPdfWireOptions::default(),
+    };
+    export_wire(session, format, wire)
+}
+
+/// [`export`] with the PDF options as the wire spells them, every one the
+/// writer takes (`paged serve`'s calls send them so): the same writers and
+/// the same notices.
+pub fn export_wire(
+    session: &mut DocSession,
+    format: ExportFormat,
+    pdf: ExportPdfWireOptions,
 ) -> Result<Vec<u8>> {
     Ok(match format {
         ExportFormat::Idml => {
@@ -161,7 +178,7 @@ pub fn export(
         }
         ExportFormat::Paged => export_paged(session)?,
         ExportFormat::Pdf => {
-            let out = export_pdf(session, crate::profiles::resolve_pdf(pdf)?.wire_options())?;
+            let out = export_pdf(session, pdf)?;
             for line in out.diagnostics {
                 session.notice(Notice::PdfDiagnostic { line });
             }

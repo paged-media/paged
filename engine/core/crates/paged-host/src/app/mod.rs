@@ -61,6 +61,23 @@ pub struct AppOptions {
     pub assets: OpenOptions,
     /// Where the documents' notices go.
     pub notices: NoticeSink,
+    /// Where the lines scripts print through the host go.
+    pub console: ConsoleSink,
+}
+
+/// Where the lines scripts print through the host
+/// ([`DocumentHost::console`]) go.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub enum ConsoleSink {
+    /// Kept until [`App::take_console`]: a command's choice, which reports
+    /// them when it ends.
+    #[default]
+    Keep,
+    /// Written to standard error as they arise and kept nowhere: a server's
+    /// choice with its console on (a server runs for long).
+    Stderr,
+    /// Dropped: a server's choice with its console off.
+    Discard,
 }
 
 /// One open document.
@@ -85,6 +102,7 @@ pub struct App {
     assets: OpenOptions,
     notices: NoticeSink,
     state: HostState,
+    console_sink: ConsoleSink,
     console: Vec<(ConsoleChannel, String)>,
     started: std::time::Instant,
 }
@@ -120,6 +138,7 @@ impl App {
             assets: options.assets,
             notices: options.notices,
             state: HostState::default(),
+            console_sink: options.console,
             console: Vec::new(),
             started: std::time::Instant::now(),
         }
@@ -712,7 +731,11 @@ impl DocumentHost for App {
     }
 
     fn console(&mut self, channel: ConsoleChannel, line: &str) {
-        self.console.push((channel, line.to_string()));
+        match self.console_sink {
+            ConsoleSink::Keep => self.console.push((channel, line.to_string())),
+            ConsoleSink::Stderr => eprintln!("{line}"),
+            ConsoleSink::Discard => {}
+        }
     }
 
     fn state(&mut self) -> &mut HostState {

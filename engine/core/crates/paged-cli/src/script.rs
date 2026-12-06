@@ -51,7 +51,7 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use paged_host::{App, AppOptions, LinkResolution, Mount, NoticeSink, OpenOptions};
+use paged_host::{App, AppOptions, ConsoleSink, LinkResolution, Mount, NoticeSink, OpenOptions};
 
 use paged_canvas::channel::ScriptBudgetWire;
 
@@ -165,6 +165,7 @@ pub fn run(
         mounts: mounts(opts)?,
         assets: assets.host(),
         notices: NoticeSink::Stderr,
+        console: ConsoleSink::Keep,
     });
     let given = match doc {
         Some(doc) => Some(app.open_file(doc, &OpenOptions::default())?),

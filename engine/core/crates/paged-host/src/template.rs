@@ -59,34 +59,60 @@ fn as_fields_take(
         .collect())
 }
 
-/// Fill `values` in a filler session: the session takes the filler role,
-/// then sets the fields as one step. An error names what was refused.
-pub fn fill(session: &mut DocSession, values: Vec<TemplateFieldValue>) -> Result<()> {
+/// What a fill came to.
+pub enum Filled {
+    /// The fields are set, as one step.
+    Applied,
+    /// The values do not fit their fields: the engine's problems, nothing
+    /// set.
+    Refused(Vec<paged_canvas::template::TemplateFieldProblem>),
+    /// The engine refused the step (the role may not, say).
+    Failed(paged_canvas::channel::WorkerError),
+}
+
+/// Fill `values` in a session of `role`: the session takes the role, then
+/// sets the fields as one step. `paged serve`'s template fills through it
+/// with the role its call names; [`fill`] as a filler.
+pub fn fill_as(
+    session: &mut DocSession,
+    values: Vec<TemplateFieldValue>,
+    role: paged_template::Role,
+) -> Result<Filled> {
     let values = as_fields_take(session, values)?;
     let policy = paged_template::SessionPolicy {
-        role: paged_template::Role::Filler,
+        role,
         overrides: vec![],
     };
     match session.send(MainToWorkerKind::SetSessionPolicy { policy })? {
         WorkerToMainKind::SessionPolicyApplied { .. } => {}
         other => {
             return Err(Error::engine(format!(
-                "the engine did not take the filler role: {other:?}"
+                "the engine did not take the role: {other:?}"
             )))
         }
     }
     match session.send(MainToWorkerKind::SetTemplateFields { values })? {
-        WorkerToMainKind::MutationApplied { .. } => Ok(()),
-        WorkerToMainKind::TemplateFieldsRefused { problems } => Err(Error::invalid(format!(
+        WorkerToMainKind::MutationApplied { .. } => Ok(Filled::Applied),
+        WorkerToMainKind::TemplateFieldsRefused { problems } => Ok(Filled::Refused(problems)),
+        WorkerToMainKind::MutationFailed { error } => Ok(Filled::Failed(error)),
+        other => Err(Error::engine(format!(
+            "fill: the engine answered {other:?}"
+        ))),
+    }
+}
+
+/// Fill `values` in a filler session ([`fill_as`]). An error names what was
+/// refused.
+pub fn fill(session: &mut DocSession, values: Vec<TemplateFieldValue>) -> Result<()> {
+    match fill_as(session, values, paged_template::Role::Filler)? {
+        Filled::Applied => Ok(()),
+        Filled::Refused(problems) => Err(Error::invalid(format!(
             "values do not fit their fields: {}",
             serde_json::to_string(&problems).unwrap_or_default()
         ))),
-        WorkerToMainKind::MutationFailed { error } => Err(Error::engine(format!(
+        Filled::Failed(error) => Err(Error::engine(format!(
             "fill refused: {}",
             serde_json::to_string(&error).unwrap_or_default()
-        ))),
-        other => Err(Error::engine(format!(
-            "fill: the engine answered {other:?}"
         ))),
     }
 }
