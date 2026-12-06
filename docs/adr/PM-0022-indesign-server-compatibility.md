@@ -77,11 +77,11 @@ All in `engine/core`'s workspace.
 |---|---|---|
 | `paged-host-api` | core | The document-host interface (wasm-clean): open several documents, save, close, export by profile, assets, fonts, a sandboxed file system, console. |
 | `paged-host` | core | Its native implementation, which the CLI, MCP, the servers and paged's scripts use, so every surface opens, links and exports through one path. |
-| `paged-serve` | core | The server runtime: instances, sessions, queues, child-process isolation, supervision, logs; protocols plug in as services. The only crates that use an async HTTP stack (hyper 1 with tokio) are this one and the protocol adapters; a CI check keeps it out of the wasm builds. |
+| `paged-serve` | core | The one HTTP server and runtime: listening, keep-alive, chunked bodies, connection identity with per-connection state, instances, sessions, queues, child-process isolation, supervision, logs. Protocols plug in as services (a plain request, connection-context and response interface) and never open a socket of their own. It is the only crate that uses an async HTTP stack (hyper 1 with tokio); a CI check keeps it out of the wasm builds. |
 | `paged-jobs` | core | Asynchronous jobs: submit, status, assets in and out by URL, a working folder per job. |
 | `paged-compat-ids-dom` | adapter | The scripting object model and its ExtendScript and UXP layers, on `paged-script`'s sandbox and the host interface. |
-| `paged-compat-ids-soap` | adapter | The SOAP codec, the WSDL and the session mapping, as a service of `paged-serve`. Pure codec; fuzzed. |
-| `paged-compat-ids-cloud` | adapter | The cloud REST routes and schemas, mapped onto `paged-jobs`. |
+| `paged-compat-ids-soap` | adapter | The SOAP protocol as a service of `paged-serve`: the codec, the WSDL, the result typing, InDesign Server's sessions bound to their connection, and its command-line flags mapped onto the server's settings. No HTTP code of its own; the codec is fuzzed. |
+| `paged-compat-ids-cloud` | adapter | The cloud REST routes and schemas, a service of `paged-serve` mapped onto `paged-jobs`. |
 | `paged-compat-ids-census` | adapter | The tool that measures which parts of the object model scripts use, and the coverage ratchet. Never linked into a product. |
 
 paged's own surfaces are `paged serve` (paged's HTTP API, successor of `engine-serve`'s `/run`)
