@@ -642,7 +642,7 @@ pub fn kinds() -> Vec<Kind> {
 
 fn every_kind() -> Vec<Kind> {
     let mut out: Vec<Kind> = KINDS.to_vec();
-    for schema in paged_introspect::api_catalog().object_schemas.keys() {
+    for schema in paged_introspect::object_schema::object_schemas().keys() {
         if !out.iter().any(|k| k.schema == schema.as_str()) {
             let name: &'static str = Box::leak(schema.clone().into_boxed_str());
             out.push(Kind {
@@ -728,7 +728,7 @@ fn property(row: &paged_introspect::object_schema::ObjectSchemaRow) -> Value {
 /// (the catalog's rows), collections and methods; the documents API; the
 /// collection and object members; the units.
 pub fn description() -> Value {
-    let schemas = paged_introspect::api_catalog().object_schemas;
+    let schemas = paged_introspect::object_schema::object_schemas();
     let kinds: Vec<Value> = kinds()
         .iter()
         .map(|k| {

@@ -346,28 +346,53 @@ pub(crate) fn profiles(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsRe
 /// wire spells them), asked of the document the call acts on through the
 /// host. The same text `paged read --compact` prints.
 pub(crate) fn read(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    use paged_canvas::channel::{MainToWorker, WorkerToMain, WorkerToMainKind, PROTOCOL_VERSION};
     let json =
         paged_action::js::value_to_json(args.get_or_undefined(0), ctx)?.unwrap_or(Value::Null);
-    let request: paged_canvas::channel::MainToWorkerKind =
-        serde_json::from_value(json).map_err(|e| {
-            throw(
-                "invalidRequest",
-                format!("a read is {{ kind, payload }}: {e}"),
-                ctx,
-            )
-        })?;
+    let invalid = |e: String, ctx: &mut Context| {
+        throw(
+            "invalidRequest",
+            format!("a read is {{ kind, payload }}: {e}"),
+            ctx,
+        )
+    };
+    // The request is read as the dispatcher reads a message (a
+    // `MainToWorker` from text) and the reply written as it writes one (a
+    // `WorkerToMain` to text): the wire's enums are (de)serialized the one
+    // way the engine's wasm already holds, not a second, larger way.
+    let Value::Object(mut message) = json else {
+        return Err(invalid("not an object".into(), ctx));
+    };
+    message.insert("seq".into(), 0.into());
+    message.insert("protocol".into(), PROTOCOL_VERSION.0.into());
+    let request = serde_json::from_str::<MainToWorker>(&Value::Object(message).to_string())
+        .map_err(|e| invalid(e.to_string(), ctx))?
+        .kind;
     let doc = doc_arg(&JsValue::undefined(), ctx)?;
     let reply = on_host("the engine's reads", ctx, |h| h.read(doc, &request))?;
     match reply {
-        paged_canvas::channel::WorkerToMainKind::MutationFailed { error } => Err(throw(
+        WorkerToMainKind::MutationFailed { error } => Err(throw(
             "refused",
             serde_json::to_string(&error).unwrap_or_default(),
             ctx,
         )),
-        paged_canvas::channel::WorkerToMainKind::PagedPartFailed { error } => {
-            Err(throw("refused", error, ctx))
+        WorkerToMainKind::PagedPartFailed { error } => Err(throw("refused", error, ctx)),
+        kind => {
+            let envelope = WorkerToMain {
+                seq: None,
+                protocol: PROTOCOL_VERSION,
+                kind,
+            };
+            let text = serde_json::to_string(&envelope).unwrap_or_default();
+            // `{"seq":null,"protocol":N,` + the reply's own members: the
+            // reply alone is `{` + those members, as `paged read` prints it.
+            let head = format!("{{\"seq\":null,\"protocol\":{},", PROTOCOL_VERSION.0);
+            let reply = match text.strip_prefix(&head) {
+                Some(members) => format!("{{{members}"),
+                None => text,
+            };
+            Ok(js_string!(reply).into())
         }
-        reply => Ok(js_string!(serde_json::to_string(&reply).unwrap_or_default()).into()),
     }
 }
 
