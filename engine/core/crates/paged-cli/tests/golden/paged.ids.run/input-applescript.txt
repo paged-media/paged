@@ -1,0 +1,6 @@
+$ paged ids run hello.jsx --lang applescript
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: AppleScript is not supported: paged runs JavaScript (ExtendScript) and UXP scripts (error 1)

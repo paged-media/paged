@@ -1,0 +1,15 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:IDSP="http://ns.adobe.com/InDesign/soap/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance">
+  <SOAP-ENV:Header><IDSP:sessionID>3</IDSP:sessionID></SOAP-ENV:Header>
+  <SOAP-ENV:Body>
+    <IDSP:RunScript>
+      <runScriptParameters>
+        <scriptText>if (a &lt; b &amp;&amp; c) { "&#x263A;" } else { app.scriptArgs.getValue("x") }</scriptText>
+        <scriptLanguage>javascript</scriptLanguage>
+        <scriptFile xsi:nil="true"/>
+        <scriptArgs><name>x</name><value>1</value></scriptArgs>
+        <scriptArgs><name>y</name><value><![CDATA[<b>]]></value></scriptArgs>
+      </runScriptParameters>
+    </IDSP:RunScript>
+  </SOAP-ENV:Body>
+</SOAP-ENV:Envelope>

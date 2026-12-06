@@ -1,0 +1,2 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:ns1="http://ns.adobe.com/InDesign/soap/"><SOAP-ENV:Body><ns1:RunScript><runScriptParameters><scriptFile>/scripts/report.idjs</scriptFile><scriptLanguage>UXPScript</scriptLanguage></runScriptParameters></ns1:RunScript></SOAP-ENV:Body></SOAP-ENV:Envelope>

@@ -57,6 +57,7 @@ pub const TARGETS: &[Target] = &[
     ("svg_import", svg_import),
     ("raster", raster),
     ("pdf_import", pdf_import),
+    ("ids_soap", ids_soap),
 ];
 
 /// The sound packages the `*_parts` targets rebuild with one part replaced.
@@ -352,4 +353,32 @@ pub fn pdf_import(data: &[u8]) {
     let _ = pdf_import::pdf_comments(data);
     let _ = pdf_import::pdf_place(data, r#"{"page":0,"placement":[1,0,0,1,0,0]}"#);
     let _ = pdf_import::pdf_reconstruct(data, "{}", Vec::new());
+}
+
+// ------------------------------------------------- InDesign Server SOAP
+
+/// A request envelope read (paged-compat-ids-soap, engine ADR 1325), and the
+/// answers the service writes from what it read: a fault with the reader's
+/// message, a response carrying the script text as a string result, and the
+/// plan of a script file's language.
+pub fn ids_soap(data: &[u8]) {
+    use paged_compat_ids_soap::codec;
+    match codec::decode(data) {
+        Err(fault) => {
+            let _ = codec::encode_fault(&fault);
+        }
+        Ok(envelope) => {
+            if let codec::Operation::RunScript(params) = envelope.operation {
+                let _ = codec::encode_run_script(&codec::RunScriptResult {
+                    error_number: 0,
+                    error_string: params.script_language.clone(),
+                    script_result: params
+                        .script_text
+                        .clone()
+                        .map(paged_compat_ids_dom::IdsValue::String),
+                });
+                let _ = paged_compat_ids_soap::script::plan(&params);
+            }
+        }
+    }
 }

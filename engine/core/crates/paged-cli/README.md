@@ -52,7 +52,8 @@ paged parts   list|read|write <doc> …     # a .paged container's content parts
 paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
 paged session                       # the paged-run NDJSON protocol
-paged engine-serve [--port N] [--workers N] [--queue N]   # the engine over HTTP
+paged serve   [--port N] [--workers N] [--queue N]   # paged's HTTP API (also: engine-serve)
+paged ids     serve -port N | wsdl | run <script>    # InDesign Server compatibility
 ```
 
 Every document command takes the same asset flags:
@@ -278,11 +279,13 @@ Two behaviours worth knowing:
 
 `run-script` keeps the shipped 2 s budget — see above.
 
-## `paged engine-serve`
+## `paged serve` (also `paged engine-serve`)
 
-The engine as a small HTTP service (paged.server's headless lane runs it in a container;
-locally it runs on a port). It keeps nothing between calls: each call brings the document
-and takes back what the engine made of it, so any instance answers any call.
+paged's own HTTP API, a service of the one server `paged-serve` (engine ADR 1324):
+paged.server's headless lane runs it in a container, locally it runs on a port. It keeps
+nothing between calls: each call brings the document and takes back what the engine made
+of it, so any instance answers any call. `engine-serve` is the same command under its
+earlier name, which the lane's container starts; both spellings take the same flags.
 
 `POST /run` takes JSON:
 
@@ -302,11 +305,28 @@ server's `--cmyk-profile`, the call's `cmykProfile` (which wins for that call), 
 the document declares. A call the engine cannot answer is `422 {error}`, a body that is not
 JSON `400`. `GET /healthz` answers `ok`.
 
-Concurrency: `--workers` threads (default: the machine's parallelism) each answer one call
-at a time, every call on an engine session and scratch directory of its own, so concurrent
-calls share no document state. Calls beyond the workers wait in a queue of `--queue`
-connections (default 64); one more is answered `503` at once, for the caller to retry. A
-caller that stops sending for 60 s is dropped.
+Concurrency: `--workers` instances of the server's pool (default: the machine's
+parallelism) each answer one call at a time, every call on an engine session and scratch
+directory of its own, so concurrent calls share no document state. Calls beyond the workers
+wait in a queue of `--queue` calls (default 64); one more is answered `503` at once, for
+the caller to retry. A call that panics inside the engine is answered `500` and the
+instance answers the next one. Every answer closes its connection. A caller that takes
+more than 60 s to send a request's head or body is dropped. One JSON line per request goes
+to standard error (`{"event":"request",…}`).
+
+## `paged ids`
+
+InDesign Server compatibility (PM-0022), an adapter on the generic core:
+
+- `paged ids serve -port N [-configuration NAME] [-console] [--bind ADDR]` serves InDesign
+  Server's SOAP interface (`RunScript`, `BeginSession`, `EndSession`) on `paged-serve`,
+  with one instance whose documents persist between calls; the WSDL is at
+  `GET /service?wsdl` (engine ADR 1325, `docs/automation/soap.md`).
+- `paged ids wsdl [--location URL]` prints that description.
+- `paged ids run <script> [--arg name=value]… [--lang javascript|uxpscript] [--json]` runs
+  a script as `RunScript` runs it, through the same function, without HTTP.
+
+Scripts see the working directory as their file system.
 
 ## What it is not
 

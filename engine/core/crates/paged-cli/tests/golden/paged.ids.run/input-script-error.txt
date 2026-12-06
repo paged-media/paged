@@ -1,0 +1,6 @@
+$ paged ids run broken.jsx
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: notDefined is undefined (error 2)

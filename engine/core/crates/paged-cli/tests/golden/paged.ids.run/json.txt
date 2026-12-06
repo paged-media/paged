@@ -1,0 +1,26 @@
+$ paged ids run hello.jsx --arg who=paged --json
+--- exit: 0
+--- stdout
+{
+  "console": [
+    {
+      "channel": "log",
+      "text": "Hello, paged"
+    }
+  ],
+  "errorNumber": 0,
+  "errorString": null,
+  "scriptArgs": [
+    [
+      "who",
+      "paged"
+    ]
+  ],
+  "scriptResult": {
+    "type": "int",
+    "value": 2
+  },
+  "unsupported": []
+}
+--- stderr
+(empty)

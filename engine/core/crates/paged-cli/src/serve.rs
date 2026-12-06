@@ -16,10 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! `paged engine-serve`: the engine as a small HTTP service, for paged.server's
-//! headless lane (a Cloudflare Container runs this binary; local development
-//! runs it on a port). Stateless: each call brings the working document and
-//! takes back what the engine made of it, so any instance can answer any call.
+//! `paged serve` (also spelled `paged engine-serve`, its earlier name):
+//! paged's own HTTP API, a service of the one server, `paged-serve` (engine
+//! ADR 1324). paged.server's headless lane calls it (server ADR 953: a
+//! Cloudflare Container runs this binary; local development runs it on a
+//! port). Stateless: each call brings the working document and takes back
+//! what the engine made of it, so any instance can answer any call.
 //!
 //! `POST /run` with JSON `{file, template?, script?, render?: {page, dpi?},
 //! export?, cmykProfile?}`: `file` is the `.paged` (or `.idml`) as base64;
@@ -27,7 +29,9 @@
 //! renders a page (1-based) and/or exports, and
 //! answers `{output, error, png?, file?, format?, files?}` with bytes as
 //! base64. `GET /healthz` answers `ok`. Nothing else is served, and nothing
-//! is kept between calls.
+//! is kept between calls. Every answer closes its connection, as the
+//! service always did, so a caller that reads to the end of the stream
+//! keeps working.
 //!
 //! `export` is `true` (the `.paged`, as before), a format (`"paged"`,
 //! `"pdf"`, `"idml"`), an object `{format, pdf?}` whose `pdf` is the PDF
@@ -53,22 +57,24 @@
 //! faces, and the bundled fallback face (or `--font`; none with
 //! `--no-default-font`) sets text no registered family answers for.
 //!
-//! Concurrency: `--workers` threads (default: the machine's parallelism)
-//! each answer one call at a time, and every call gets its own engine
-//! session and scratch directory, so concurrent calls share nothing. Calls
-//! beyond the workers wait in a queue of `--queue` connections (default
-//! 64); a call that finds the queue full is answered 503 at once, so a
-//! caller can back off instead of hanging.
+//! Concurrency: `--workers` instances of the server's pool (default: the
+//! machine's parallelism) each answer one call at a time, and every call
+//! gets its own engine session and scratch directory, so concurrent calls
+//! share nothing. Calls beyond the workers wait in a queue of `--queue`
+//! (default 64); a call that finds the queue full is answered 503 at once,
+//! so a caller can back off instead of hanging. A call that panics inside
+//! the engine is answered 500 and the instance answers the next one.
 
-use std::io::{BufRead, BufReader, Read, Write};
-use std::net::{TcpListener, TcpStream};
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::mpsc::{sync_channel, Receiver, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::sync::Arc;
 use std::time::Duration;
 
 use anyhow::{anyhow, Context as _, Result};
 use base64::Engine as _;
+use paged_serve::{
+    CallError, Config, ConnectionCtx, Pool, PoolConfig, Rejection, Request, Response, Routes,
+    Server, Service,
+};
 use serde_json::{json, Value};
 
 use paged_host::OpenOptions;
@@ -79,28 +85,16 @@ use crate::session::EngineSession;
 /// Calls carry whole documents; anything larger is refused.
 const BODY_MAX: usize = 256 * 1024 * 1024;
 
-/// How long a worker waits on a silent caller before dropping it.
+/// How long the server waits on a silent caller before dropping it.
 const READ_TIMEOUT: Duration = Duration::from_secs(60);
 
 fn b64() -> base64::engine::GeneralPurpose {
     base64::engine::general_purpose::STANDARD
 }
 
-fn respond(stream: &mut TcpStream, status: u16, body: &Value) -> Result<()> {
-    let text = body.to_string();
-    let reason = match status {
-        200 => "OK",
-        400 => "Bad Request",
-        500 => "Internal Server Error",
-        503 => "Service Unavailable",
-        _ => "Error",
-    };
-    write!(
-        stream,
-        "HTTP/1.1 {status} {reason}\r\ncontent-type: application/json\r\ncontent-length: {}\r\nconnection: close\r\n\r\n{text}",
-        text.len()
-    )?;
-    Ok(())
+/// A JSON answer that closes its connection.
+fn json_response(status: u16, body: &Value) -> Response {
+    Response::with_body(status, "application/json", body.to_string()).closing()
 }
 
 /// One export a call asks for: the format and, for PDF, its options.
@@ -296,121 +290,11 @@ fn call_suffix() -> String {
 }
 
 /// What answers one call: [`run_call`], or a test's stand-in.
-type Runner = fn(&OpenOptions, &Value) -> Result<Value>;
+pub type Runner = fn(&OpenOptions, &Value) -> Result<Value>;
 
-/// What a panic carried, as text.
-fn panic_text(payload: &(dyn std::any::Any + Send)) -> &str {
-    payload
-        .downcast_ref::<&str>()
-        .copied()
-        .or_else(|| payload.downcast_ref::<String>().map(String::as_str))
-        .unwrap_or("no message")
-}
-
-/// One call, with a panic inside the engine turned into an error. Every
-/// call has its own engine session and scratch directory, so nothing the
-/// panic left half-done is seen by the next call; the worker lives on.
-fn run_guarded(run: Runner, assets: &OpenOptions, call: &Value) -> Result<Value, CallFailed> {
-    match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| run(assets, call))) {
-        Ok(Ok(out)) => Ok(out),
-        Ok(Err(e)) => Err(CallFailed::Refused(e)),
-        Err(payload) => {
-            // The server's log names it; the caller is told only that the
-            // engine failed, not what its internals said.
-            eprintln!("engine call panicked: {}", panic_text(payload.as_ref()));
-            Err(CallFailed::Panicked)
-        }
-    }
-}
-
-/// How a call that gave no result ended.
-enum CallFailed {
-    /// The call was wrong, or the engine could not carry it out.
-    Refused(anyhow::Error),
-    /// The engine panicked: its fault, not the caller's.
-    Panicked,
-}
-
-fn handle(mut stream: TcpStream, assets: &OpenOptions, run: Runner) -> Result<()> {
-    // A caller that stops sending must not hold a worker forever.
-    stream.set_read_timeout(Some(READ_TIMEOUT))?;
-    let mut reader = BufReader::new(stream.try_clone()?);
-    let mut line = String::new();
-    reader.read_line(&mut line)?;
-    let mut parts = line.split_whitespace();
-    let (method, path) = (parts.next().unwrap_or(""), parts.next().unwrap_or(""));
-    let mut length = 0usize;
-    loop {
-        let mut h = String::new();
-        reader.read_line(&mut h)?;
-        let h = h.trim_end();
-        if h.is_empty() {
-            break;
-        }
-        if let Some((k, v)) = h.split_once(':') {
-            if k.eq_ignore_ascii_case("content-length") {
-                length = v.trim().parse().context("content-length")?;
-            }
-        }
-    }
-    match (method, path) {
-        ("GET", "/healthz") => respond(&mut stream, 200, &json!("ok")),
-        ("POST", "/run") => {
-            if length > BODY_MAX {
-                return respond(
-                    &mut stream,
-                    413,
-                    &json!({ "error": "the document is too large" }),
-                );
-            }
-            let mut body = vec![0u8; length];
-            reader.read_exact(&mut body)?;
-            // CLI-9: a body that is not JSON is the caller's error, said
-            // as one (400 with a JSON error body), not a dropped connection.
-            let call: Value = match serde_json::from_slice(&body) {
-                Ok(call) => call,
-                Err(e) => {
-                    return respond(
-                        &mut stream,
-                        400,
-                        &json!({ "error": format!("the request body is not JSON: {e}") }),
-                    );
-                }
-            };
-            match run_guarded(run, assets, &call) {
-                Ok(out) => respond(&mut stream, 200, &out),
-                Err(CallFailed::Panicked) => respond(
-                    &mut stream,
-                    500,
-                    &json!({ "error": "the engine failed on this call (an internal error)" }),
-                ),
-                Err(CallFailed::Refused(e)) => {
-                    if let Some(TemplateRefused(r)) = e.downcast_ref::<TemplateRefused>() {
-                        let mut body = json!({ "error": "the template refused the values" });
-                        if let Some(p) = r.get("problems") {
-                            body["problems"] = p.clone();
-                        }
-                        if let Some(err) = r.get("error") {
-                            body["refusal"] = err.clone();
-                        }
-                        return respond(&mut stream, 422, &body);
-                    }
-                    let status = if e.is::<BadCall>() { 400 } else { 422 };
-                    respond(&mut stream, status, &json!({ "error": format!("{e:#}") }))
-                }
-            }
-        }
-        _ => respond(
-            &mut stream,
-            404,
-            &json!({ "error": "POST /run or GET /healthz" }),
-        ),
-    }
-}
-
-/// How the server spreads calls: `workers` threads, each answering one call
-/// at a time with its own engine session, behind a queue of `queue`
-/// connections.
+/// How the server spreads calls: `workers` instances, each answering one
+/// call at a time with its own engine session, behind a queue of `queue`
+/// calls.
 #[derive(Debug, Clone, Copy)]
 pub struct Concurrency {
     pub workers: usize,
@@ -427,29 +311,109 @@ impl Concurrency {
     }
 }
 
-fn worker(rx: Arc<Mutex<Receiver<TcpStream>>>, assets: Arc<OpenOptions>, run: Runner) {
-    loop {
-        // The lock is held only to take the next connection, not while
-        // answering it, so the workers answer in parallel.
-        let next = rx.lock().map(|r| r.recv());
-        match next {
-            Ok(Ok(stream)) => {
-                // The call itself is guarded in `handle`; this catches a
-                // panic in the reading and answering around it, so a worker
-                // never ends on one connection.
-                let answered = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-                    handle(stream, &assets, run)
-                }));
-                match answered {
-                    Ok(Ok(())) => {}
-                    Ok(Err(e)) => eprintln!("engine call failed: {e}"),
-                    Err(payload) => {
-                        eprintln!("engine worker panicked: {}", panic_text(payload.as_ref()))
-                    }
-                }
+/// paged's HTTP API as a service of the server: `POST /run` and
+/// `GET /healthz`.
+pub struct RunService {
+    /// Stateless instances: every call opens its own engine session.
+    pool: Pool<()>,
+    assets: Arc<OpenOptions>,
+    run: Runner,
+}
+
+impl RunService {
+    /// The service over `conc.workers` instances, each call answered by
+    /// `run` with the server's `assets`.
+    pub fn start(assets: OpenOptions, conc: Concurrency, run: Runner) -> Result<RunService> {
+        let pool = Pool::start(
+            PoolConfig {
+                name: "paged-engine".into(),
+                instances: conc.workers,
+                queue: conc.queue,
+            },
+            || Ok(()),
+        )
+        .map_err(|e| anyhow!(e))?;
+        Ok(RunService {
+            pool,
+            assets: Arc::new(assets),
+            run,
+        })
+    }
+
+    fn run(&self, body: &[u8]) -> Response {
+        // CLI-9: a body that is not JSON is the caller's error, said as one
+        // (400 with a JSON error body), not a dropped connection.
+        let call: Value = match serde_json::from_slice(body) {
+            Ok(call) => call,
+            Err(e) => {
+                return json_response(
+                    400,
+                    &json!({ "error": format!("the request body is not JSON: {e}") }),
+                )
             }
-            _ => return,
+        };
+        let (assets, run) = (self.assets.clone(), self.run);
+        match self.pool.call(move |_: &mut ()| run(&assets, &call)) {
+            Ok(Ok(out)) => json_response(200, &out),
+            Ok(Err(e)) => {
+                if let Some(TemplateRefused(r)) = e.downcast_ref::<TemplateRefused>() {
+                    let mut body = json!({ "error": "the template refused the values" });
+                    if let Some(p) = r.get("problems") {
+                        body["problems"] = p.clone();
+                    }
+                    if let Some(err) = r.get("error") {
+                        body["refusal"] = err.clone();
+                    }
+                    return json_response(422, &body);
+                }
+                let status = if e.is::<BadCall>() { 400 } else { 422 };
+                json_response(status, &json!({ "error": format!("{e:#}") }))
+            }
+            // The server's log names it; the caller is told only that the
+            // engine failed, not what its internals said. Every call has its
+            // own engine session and scratch directory, so nothing the panic
+            // left half-done is seen by the next call.
+            Err(CallError::Panicked(why)) => {
+                eprintln!("engine call panicked: {why}");
+                json_response(
+                    500,
+                    &json!({ "error": "the engine failed on this call (an internal error)" }),
+                )
+            }
+            Err(CallError::Busy) => json_response(
+                503,
+                &json!({ "error": "every engine worker is busy and the queue is full; retry later" }),
+            ),
+            Err(CallError::Stopped) => {
+                json_response(503, &json!({ "error": "every engine worker has stopped" }))
+            }
         }
+    }
+}
+
+impl Service for RunService {
+    fn name(&self) -> &str {
+        "paged"
+    }
+
+    fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
+        match (request.method.as_str(), request.path.as_str()) {
+            ("GET", "/healthz") => json_response(200, &json!("ok")),
+            ("POST", "/run") => self.run(&request.body),
+            _ => json_response(404, &json!({ "error": "POST /run or GET /healthz" })),
+        }
+    }
+
+    fn max_body(&self) -> usize {
+        BODY_MAX
+    }
+
+    fn reject(&self, why: &Rejection) -> Response {
+        let error = match why {
+            Rejection::TooLarge { .. } => "the document is too large".to_string(),
+            other => other.to_string(),
+        };
+        json_response(why.status(), &json!({ "error": error }))
     }
 }
 
@@ -460,35 +424,18 @@ pub fn run(port: u16, bind: &str, assets: DocumentOptions, conc: Concurrency) ->
     let assets = assets.host();
     assets.check_cmyk_profile()?;
     assets.fallback_font()?;
-    let listener =
-        TcpListener::bind((bind, port)).with_context(|| format!("binding {bind}:{port}"))?;
+    let service = RunService::start(assets, conc, run_call)?;
+    let server = Server::new(Config {
+        header_timeout: READ_TIMEOUT,
+        body_timeout: READ_TIMEOUT,
+        ..Config::default()
+    })
+    .listen((bind, port), Routes::new().fallback(Arc::new(service)))
+    .with_context(|| format!("binding {bind}:{port}"))?
+    .start()?;
     eprintln!("paged engine on {bind}:{port}");
     eprintln!("{} worker(s), queue {}", conc.workers, conc.queue);
-    let (tx, rx) = sync_channel::<TcpStream>(conc.queue);
-    let rx = Arc::new(Mutex::new(rx));
-    let assets = Arc::new(assets);
-    for _ in 0..conc.workers {
-        let (rx, assets) = (rx.clone(), assets.clone());
-        std::thread::spawn(move || worker(rx, assets, run_call));
-    }
-    for stream in listener.incoming() {
-        match stream {
-            Ok(s) => match tx.try_send(s) {
-                Ok(()) => {}
-                Err(TrySendError::Full(mut s)) => {
-                    let _ = respond(
-                        &mut s,
-                        503,
-                        &json!({ "error": "every engine worker is busy and the queue is full; retry later" }),
-                    );
-                }
-                Err(TrySendError::Disconnected(_)) => {
-                    return Err(anyhow!("every engine worker has stopped"));
-                }
-            },
-            Err(e) => eprintln!("accept failed: {e}"),
-        }
-    }
+    server.join();
     Ok(())
 }
 
@@ -511,73 +458,41 @@ mod tests {
         Ok(json!({ "echo": call["n"] }))
     }
 
-    fn post(port: u16, body: &str) -> String {
-        let mut s = TcpStream::connect(("127.0.0.1", port)).expect("connect");
-        write!(
-            s,
-            "POST /run HTTP/1.1\r\ncontent-length: {}\r\n\r\n{body}",
-            body.len()
-        )
-        .expect("send");
-        let mut answer = String::new();
-        s.read_to_string(&mut answer).expect("an answer");
-        answer
+    fn post(service: &RunService, body: &str) -> Response {
+        let addr = "127.0.0.1:1".parse().unwrap();
+        let mut ctx = ConnectionCtx::new(paged_serve::ConnId(1), addr, addr);
+        let mut request = Request::new("POST", "/run");
+        request.body = body.as_bytes().to_vec();
+        service.call(request, &mut ctx)
     }
 
     /// One worker, so a worker lost to a panic would leave nobody to answer
-    /// the next call: the panicking call is answered 500 and the server
+    /// the next call: the panicking call is answered 500 and the service
     /// answers the calls after it.
     #[test]
     fn a_panicking_call_is_answered_and_the_worker_lives_on() {
-        let listener = TcpListener::bind(("127.0.0.1", 0)).expect("bind");
-        let port = listener.local_addr().expect("addr").port();
-        let (tx, rx) = sync_channel::<TcpStream>(8);
-        let rx = Arc::new(Mutex::new(rx));
-        let only_worker = std::thread::spawn(move || worker(rx, Arc::new(assets()), runner));
-        std::thread::spawn(move || {
-            for stream in listener.incoming().flatten() {
-                if tx.send(stream).is_err() {
-                    return;
-                }
-            }
-        });
-
+        let service = RunService::start(assets(), Concurrency::new(Some(1), 8), runner).unwrap();
         for round in 0..3 {
-            let answer = post(port, r#"{"panic":true}"#);
+            let answer = post(&service, r#"{"panic":true}"#);
+            let text = String::from_utf8_lossy(&answer.body).into_owned();
+            assert_eq!(answer.status, 500, "round {round}: {text}");
+            assert!(answer.close, "every answer closes its connection");
+            assert!(text.contains("the engine failed on this call"), "{text}");
             assert!(
-                answer.starts_with("HTTP/1.1 500 Internal Server Error\r\n"),
-                "round {round}: {answer}"
+                !text.contains("hit a bug"),
+                "the panic's text stays in the server's log: {text}"
             );
-            assert!(
-                answer.contains("the engine failed on this call"),
-                "{answer}"
-            );
-            assert!(
-                !answer.contains("hit a bug"),
-                "the panic's text stays in the server's log: {answer}"
-            );
-            let answer = post(port, &format!(r#"{{"n":{round}}}"#));
-            assert!(answer.starts_with("HTTP/1.1 200 OK\r\n"), "{answer}");
-            assert!(
-                answer.ends_with(&format!(r#"{{"echo":{round}}}"#)),
-                "{answer}"
-            );
+            let answer = post(&service, &format!(r#"{{"n":{round}}}"#));
+            assert_eq!(answer.status, 200);
+            assert_eq!(answer.body, format!(r#"{{"echo":{round}}}"#).into_bytes());
         }
-        assert!(
-            !only_worker.is_finished(),
-            "the worker must still be running"
-        );
     }
 
     #[test]
-    fn a_guarded_call_reports_a_panic_as_one() {
-        assert!(matches!(
-            run_guarded(runner, &assets(), &json!({ "panic": true })),
-            Err(CallFailed::Panicked)
-        ));
-        assert!(matches!(
-            run_guarded(runner, &assets(), &json!({ "n": 1 })),
-            Ok(v) if v == json!({ "echo": 1 })
-        ));
+    fn a_body_too_large_is_refused_in_json() {
+        let service = RunService::start(assets(), Concurrency::new(Some(1), 8), runner).unwrap();
+        let answer = service.reject(&Rejection::TooLarge { limit: BODY_MAX });
+        assert_eq!(answer.status, 413);
+        assert_eq!(answer.body, br#"{"error":"the document is too large"}"#);
     }
 }

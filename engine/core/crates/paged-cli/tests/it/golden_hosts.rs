@@ -18,7 +18,8 @@
 
 //! Goldens of the container and host commands: `parts`, `library`,
 //! `session` (and `paged-run`, which must answer it byte for byte),
-//! `mcp` (and the MCP tool catalog) and `engine-serve`.
+//! `mcp` (and the MCP tool catalog), `serve` (also spelled `engine-serve`)
+//! and `ids`.
 //!
 //! The protocol commands' success goldens are their transcripts: the
 //! requests sent, one reply per line, canonicalised like every other
@@ -505,7 +506,7 @@ fn mcp() {
     check_golden(&golden_dir("paged mcp").join("tool-catalog.txt"), &text);
 }
 
-// ── engine-serve ────────────────────────────────────────────────────
+// ── serve (engine-serve) ────────────────────────────────────────────
 
 fn free_port() -> u16 {
     TcpListener::bind(("127.0.0.1", 0))
@@ -541,20 +542,30 @@ fn post(port: u16, body: &str) -> (u16, Value) {
 }
 
 #[test]
-fn engine_serve() {
-    covers!("cli:paged engine-serve");
-    let fx = Fx::new("engine-serve");
-    fx.help("paged engine-serve");
-    fx.run(&["engine-serve", "--port", "http"])
+fn serve() {
+    covers!("cli:paged serve");
+    let fx = Fx::new("serve");
+    fx.help("paged serve");
+    // `engine-serve` is the same command under its earlier name.
+    let help = |name: &str| {
+        let out = fx.run(&[name, "--help"]).code(0);
+        out.stdout.clone()
+    };
+    assert_eq!(
+        help("engine-serve"),
+        help("serve"),
+        "one command, two spellings"
+    );
+    fx.run(&["serve", "--port", "http"])
         .code(2)
-        .golden("paged engine-serve", "usage-port-not-a-number");
+        .golden("paged serve", "usage-port-not-a-number");
     // A port somebody holds: the bind fails, exit 1.
     let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
     let port = held.local_addr().unwrap().port().to_string();
-    fx.run(&["engine-serve", "--port", &port])
+    fx.run(&["serve", "--port", &port])
         .code(1)
         .mask(&port, "<PORT>")
-        .golden("paged engine-serve", "input-port-in-use");
+        .golden("paged serve", "input-port-in-use");
     drop(held);
 
     // Success: serve, take one call, answer it.
@@ -563,12 +574,12 @@ fn engine_serve() {
     let mut child = fx
         .command(
             env!("CARGO_BIN_EXE_paged"),
-            &["engine-serve", "--port", &port.to_string()],
+            &["serve", "--port", &port.to_string()],
         )
         .stdout(std::process::Stdio::null())
         .stderr(std::process::Stdio::piped())
         .spawn()
-        .expect("spawn engine-serve");
+        .expect("spawn serve");
     let mut up = false;
     for _ in 0..200 {
         if TcpStream::connect(("127.0.0.1", port)).is_ok() {
@@ -577,7 +588,7 @@ fn engine_serve() {
         }
         std::thread::sleep(Duration::from_millis(25));
     }
-    assert!(up, "engine-serve listens on {port}");
+    assert!(up, "serve listens on {port}");
     let b64 = base64::engine::general_purpose::STANDARD;
     let call = json!({
         "file": b64.encode(fx.read("blank.paged")),
@@ -619,7 +630,7 @@ fn engine_serve() {
         serde_json::to_string_pretty(&canonical(&v, None)).unwrap()
     };
     let transcript = format!(
-        "$ paged engine-serve --port <PORT>\n--- stderr (first line)\n{greeting}\n\
+        "$ paged serve --port <PORT>\n--- stderr (first line)\n{greeting}\n\
          --- POST /run (blank document, a script)\n{ok_status}\n{}\n\
          --- POST /run (no document)\n{refused_status}\n{}\n\
          --- POST /run (not JSON)\n{bad_status}\n{}\n",
@@ -627,10 +638,7 @@ fn engine_serve() {
         mask(&refused),
         mask(&bad),
     );
-    check_golden(
-        &golden_dir("paged engine-serve").join("call.txt"),
-        &transcript,
-    );
+    check_golden(&golden_dir("paged serve").join("call.txt"), &transcript);
 }
 
 /// A template: `headline`, a text field of at most 20 characters ("Old
@@ -988,4 +996,159 @@ fn data_batch() {
     fx.run_stdin(&["data", "batch", "-"], Some(BATCH_JOB.as_bytes()))
         .code(0)
         .golden("paged data batch", "job-stdin");
+}
+
+// ── ids ─────────────────────────────────────────────────────────────
+
+#[test]
+fn ids() {
+    covers!("cli:paged ids");
+    let fx = Fx::new("ids");
+    fx.help("paged ids");
+    fx.run(&["ids"])
+        .code(2)
+        .golden("paged ids", "usage-no-subcommand");
+}
+
+#[test]
+fn ids_wsdl() {
+    covers!("cli:paged ids wsdl");
+    let fx = Fx::new("ids-wsdl");
+    fx.help("paged ids wsdl");
+    fx.run(&["ids", "wsdl", "--port", "1"])
+        .code(2)
+        .golden("paged ids wsdl", "usage-unknown-flag");
+    fx.run(&[
+        "ids",
+        "wsdl",
+        "--location",
+        "http://ids.example:18383/service",
+    ])
+    .code(0)
+    .golden("paged ids wsdl", "description");
+}
+
+#[test]
+fn ids_run() {
+    covers!("cli:paged ids run");
+    let fx = Fx::new("ids-run");
+    fx.help("paged ids run");
+    fx.write(
+        "hello.jsx",
+        "$.writeln('Hello, ' + app.scriptArgs.getValue('who'));\n1 + 1\n",
+    );
+    fx.write("broken.jsx", "// no such name\nnotDefined.x;\n");
+    fx.run(&["ids", "run", "hello.jsx", "--arg", "who"])
+        .code(2)
+        .golden("paged ids run", "usage-arg-without-value");
+    fx.run(&["ids", "run", "hello.jsx", "--arg", "who=paged"])
+        .code(0)
+        .golden("paged ids run", "result");
+    fx.run(&["ids", "run", "hello.jsx", "--arg", "who=paged", "--json"])
+        .code(0)
+        .golden("paged ids run", "json");
+    fx.run(&["ids", "run", "broken.jsx"])
+        .code(1)
+        .golden("paged ids run", "input-script-error");
+    fx.run(&["ids", "run", "hello.jsx", "--lang", "applescript"])
+        .code(1)
+        .golden("paged ids run", "input-applescript");
+    fx.run(&["ids", "run", "missing.jsx"])
+        .code(1)
+        .golden("paged ids run", "input-missing-script");
+}
+
+/// One SOAP call on a connection of its own: the status and the body.
+fn soap_post(port: u16, body: &str) -> (u16, String) {
+    let xml = format!(
+        r#"<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:IDSP="http://ns.adobe.com/InDesign/soap/"><SOAP-ENV:Body>{body}</SOAP-ENV:Body></SOAP-ENV:Envelope>"#
+    );
+    let mut s = TcpStream::connect(("127.0.0.1", port)).expect("connect");
+    write!(
+        s,
+        "POST /service HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\ncontent-type: text/xml; charset=utf-8\r\ncontent-length: {}\r\n\r\n{xml}",
+        xml.len()
+    )
+    .unwrap();
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    let status = out
+        .split_whitespace()
+        .nth(1)
+        .and_then(|s| s.parse().ok())
+        .unwrap_or(0);
+    let body = out
+        .split_once("\r\n\r\n")
+        .map(|(_, b)| b.to_string())
+        .unwrap_or_default();
+    (status, body)
+}
+
+#[test]
+fn ids_serve() {
+    covers!("cli:paged ids serve");
+    let fx = Fx::new("ids-serve");
+    // `--help` and `-help` both print the server's own usage.
+    fx.help("paged ids serve");
+    fx.run(&["ids", "serve"])
+        .code(2)
+        .golden("paged ids serve", "usage-no-port");
+    fx.run(&["ids", "serve", "-port", "1", "-turbo"])
+        .code(2)
+        .golden("paged ids serve", "usage-unknown-flag");
+    let held = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = held.local_addr().unwrap().port().to_string();
+    fx.run(&["ids", "serve", "-port", &port])
+        .code(1)
+        .mask(&port, "<PORT>")
+        .golden("paged ids serve", "input-port-in-use");
+    drop(held);
+
+    // Success: serve, answer a RunScript and a BeginSession.
+    let port = free_port();
+    let mut child = fx
+        .command(
+            env!("CARGO_BIN_EXE_paged"),
+            &["ids", "serve", "-port", &port.to_string()],
+        )
+        .stdout(std::process::Stdio::null())
+        .stderr(std::process::Stdio::piped())
+        .spawn()
+        .expect("spawn ids serve");
+    let mut up = false;
+    for _ in 0..200 {
+        if TcpStream::connect(("127.0.0.1", port)).is_ok() {
+            up = true;
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(25));
+    }
+    assert!(up, "ids serve listens on {port}");
+    let (run_status, run) = soap_post(
+        port,
+        "<IDSP:RunScript><runScriptParameters><scriptText>1+1</scriptText><scriptLanguage>javascript</scriptLanguage></runScriptParameters></IDSP:RunScript>",
+    );
+    let (begin_status, begin) = soap_post(port, "<IDSP:BeginSession/>");
+    let (bad_status, bad) = soap_post(port, "<IDSP:Explode/>");
+    let _ = child.kill();
+    let out = child.wait_with_output().expect("wait");
+    let greeting = String::from_utf8_lossy(&out.stderr)
+        .lines()
+        .next()
+        .unwrap_or_default()
+        .replace(&port.to_string(), "<PORT>");
+    assert_eq!(run_status, 200, "{run}");
+    assert!(
+        run.contains(r#"<data xsi:type="xsd:long">2</data>"#),
+        "{run}"
+    );
+    assert_eq!(begin_status, 200, "{begin}");
+    assert_eq!(bad_status, 500, "{bad}");
+    let transcript = format!(
+        "$ paged ids serve -port <PORT>\n--- stderr (first line)\n{greeting}\n\
+         --- RunScript 1+1\n{run_status}\n{run}\n\
+         --- BeginSession\n{begin_status}\n{begin}\n\
+         --- an operation the service does not have\n{bad_status}\n{bad}\n"
+    );
+    check_golden(&golden_dir("paged ids serve").join("call.txt"), &transcript);
 }

@@ -752,14 +752,24 @@ const NO_INPUT_ERROR: &[(&str, &str)] = &[
         "paged mcp",
         "a bad call is answered on the protocol (a JSON-RPC error or `isError`) and the server goes on; the exit code is not where it reports it",
     ),
+    (
+        "paged ids wsdl",
+        "prints the service description the binary carries and reads nothing, so the only wrong input is a wrong flag, which is the usage error",
+    ),
 ];
 
 /// Leaf commands that never exit on their own, so no exit-0 transcript:
 /// each with why, and the golden that stands in for it.
-const NO_EXIT_ZERO: &[(&str, &str)] = &[(
-    "paged engine-serve",
-    "serves until it is killed, so its success golden is the HTTP exchange (`call.txt`): the greeting, a call answered, two refused",
-)];
+const NO_EXIT_ZERO: &[(&str, &str)] = &[
+    (
+        "paged serve",
+        "serves until it is killed, so its success golden is the HTTP exchange (`call.txt`): the greeting, a call answered, two refused",
+    ),
+    (
+        "paged ids serve",
+        "serves until it is killed, so its success golden is the SOAP exchange (`call.txt`): the greeting, a RunScript, a BeginSession, a fault",
+    ),
+];
 
 fn golden_files(dir: &Path) -> Vec<(String, String)> {
     let mut out = Vec::new();
