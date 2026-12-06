@@ -44,7 +44,9 @@ flags fill: an unknown key throws `invalidOptions`. Paths are sandbox paths: on
 the command line the working directory is `/` unless `--mount VPATH=DIR` or
 `--mount-read-only VPATH=DIR` name the folders the script reaches. PDF profiles
 are paged's: `standard`, `print`, `print-marks`, `screen`
-(`paged.exportProfiles("pdf")`).
+(`paged.exportProfiles("pdf")`). `print` and `print-marks` write PDF/X-4, which
+needs a CMYK output intent: `outputIntent` names a registered profile, else the
+working space's is used, as `paged export --profile print` does.
 
 ## Objects
 

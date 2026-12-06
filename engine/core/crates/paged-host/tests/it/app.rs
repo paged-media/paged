@@ -255,7 +255,7 @@ fn a_script_opens_exports_and_closes_documents_itself() {
         const a = paged.open("/in/a.idml");
         const b = paged.open("/in/b.idml", { copy: true });
         console.log(paged.documents().length, paged.activeDocument() === b, a.name, b.name);
-        a.export("/out/a.pdf", { profile: "print-marks" });
+        a.export("/out/a.pdf", { profile: "screen" });
         b.saveCopy("/out/b.paged");
         const fresh = paged.create({ size: "letter", pages: 2 });
         fresh.save("/out/fresh.idml");
