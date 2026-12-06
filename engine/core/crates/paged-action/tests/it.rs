@@ -329,3 +329,82 @@ fn a_value_too_large_for_json_is_refused_not_allocated() {
         json!({ "a": [1, null, 3], "b": { "c": "x" } })
     );
 }
+
+/// Engine ADR 001 (amendment of 2026-12-06): the sandbox speaks Annex B, the
+/// web-legacy syntax and built-ins ExtendScript relies on, in every context
+/// (an action, a build script, the editor's scripts).
+#[test]
+fn the_sandbox_speaks_annex_b() {
+    use paged_action::js::eval;
+    let budget = JsBudget::default();
+    let cases = [
+        ("'abcdef'.substr(2, 3)", json!("cde")),
+        ("'abcdef'.substr(-2)", json!("ef")),
+        ("escape('a b&\u{fc}')", json!("a%20b%26%FC")),
+        ("unescape('%u00FC%20x')", json!("\u{fc} x")),
+        ("'  x '.trimLeft() + '|'", json!("x |")),
+        // A function declared in a block is hoisted to the function's scope.
+        (
+            "(function () { { function f() { return 1; } } return f(); })()",
+            json!(1),
+        ),
+        (
+            "(function () { if (true) function g() { return 2; } return g(); })()",
+            json!(2),
+        ),
+        // Before the block runs, the name is declared and undefined.
+        (
+            "(function () { var t = typeof h; { function h() {} } return t; })()",
+            json!("undefined"),
+        ),
+        // At the top level of a script too.
+        ("{ function top() { return 3; } } top()", json!(3)),
+    ];
+    for (source, want) in cases {
+        assert_eq!(eval(source, budget), Ok(Some(want)), "{source}");
+    }
+}
+
+/// A wall-clock deadline stops a busy loop that never calls the host, at the
+/// next slice boundary; the clock is the host's.
+#[test]
+fn a_deadline_preempts_a_busy_loop() {
+    use paged_action::js::{run_sliced, sandbox_context, Deadline, Sandbox, Stopped};
+    use std::cell::Cell;
+    let budget = JsBudget {
+        loop_iterations: u64::MAX / 128,
+        recursion_depth: 64,
+    };
+    let ticks = Cell::new(0.0f64);
+    let clock = || {
+        ticks.set(ticks.get() + 1.0);
+        ticks.get()
+    };
+    let mut ctx = sandbox_context(Sandbox::pure(budget)).unwrap();
+    let out = run_sliced(
+        &mut ctx,
+        "for (;;) {}",
+        None,
+        budget,
+        Some(Deadline {
+            clock: &clock,
+            at_ms: 50.0,
+        }),
+    );
+    assert!(matches!(out, Err(Stopped::OverTime)), "{out:?}");
+    assert!(ticks.get() >= 50.0);
+    // Work that ends first returns its value; the clock does not matter.
+    let mut ctx = sandbox_context(Sandbox::pure(budget)).unwrap();
+    let out = run_sliced(
+        &mut ctx,
+        "6 * 7",
+        Some(std::path::Path::new("answer.jsx")),
+        budget,
+        Some(Deadline {
+            clock: &|| 0.0,
+            at_ms: 1.0,
+        }),
+    )
+    .unwrap();
+    assert_eq!(out.as_number(), Some(42.0));
+}

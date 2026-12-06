@@ -200,20 +200,64 @@ const SLICE: u32 = 1 << 16;
 /// What a run over its whole-run budget fails with.
 pub const OVER_BUDGET: &str = "the script ran over its loop budget for the whole run";
 
-/// Evaluate `source` in `ctx`, stopping once the whole run has spent the
-/// work `budget.loop_iterations` buys. Boa's own loop limit is per call
-/// frame; this one counts every instruction of the script and of the
-/// functions it calls, however they nest or recurse. A context whose run
-/// was stopped is left mid-script: drop it.
+/// What a run past its wall-clock deadline fails with.
+pub const OVER_TIME: &str = "the script ran over its wall-clock budget";
+
+/// A wall-clock deadline for a sliced run (engine ADR 1319): `clock` answers
+/// "now" in milliseconds (the host's clock, so this crate never reads
+/// `std::time`, which wasm32-unknown-unknown lacks); the run stops at the
+/// first slice boundary at or past `at_ms`.
+#[derive(Clone, Copy)]
+pub struct Deadline<'a> {
+    pub clock: &'a dyn Fn() -> f64,
+    pub at_ms: f64,
+}
+
+impl std::fmt::Debug for Deadline<'_> {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Deadline")
+            .field("at_ms", &self.at_ms)
+            .finish_non_exhaustive()
+    }
+}
+
+/// Why a sliced run stopped without a value.
+#[derive(Debug)]
+pub enum Stopped {
+    /// The source did not parse, or the script threw (or tripped one of
+    /// Boa's per-frame limits, an engine error).
+    Js(boa_engine::JsError),
+    /// The whole run spent the work its loop budget buys ([`OVER_BUDGET`]).
+    OverBudget,
+    /// The wall clock passed the deadline ([`OVER_TIME`]).
+    OverTime,
+}
+
+/// Parse `source` (named `path` in positions and stack lines, when given)
+/// and evaluate it in `ctx` in slices: the whole run stops once it has spent
+/// the work `budget.loop_iterations` buys, and, with a `deadline`, at the
+/// first slice boundary past it. Boa's own loop limit is per call frame;
+/// this one counts every instruction of the script and of the functions it
+/// calls, however they nest or recurse, and the clock is read between
+/// slices, so a busy loop that never calls the host is stopped too. A
+/// context whose run was stopped is left mid-script: drop it.
 ///
-/// A callback a built-in calls (`forEach`, a `sort` comparator) runs to
-/// its end inside one instruction; Boa's per-frame limits bound it.
-pub fn eval_within_budget(
+/// A callback a built-in calls (`forEach`, a `sort` comparator) runs to its
+/// end inside one instruction, and so does a host function; Boa's per-frame
+/// limits bound the first, the host the second.
+pub fn run_sliced(
     ctx: &mut Context,
     source: &str,
+    path: Option<&std::path::Path>,
     budget: JsBudget,
-) -> Result<JsValue, String> {
-    let script = Script::parse(Source::from_bytes(source), None, ctx).map_err(message)?;
+    deadline: Option<Deadline<'_>>,
+) -> Result<JsValue, Stopped> {
+    let src = Source::from_bytes(source);
+    let script = match path {
+        Some(path) => Script::parse(src.with_path(path), None, ctx),
+        None => Script::parse(src, None, ctx),
+    }
+    .map_err(Stopped::Js)?;
     let slices = budget.loop_iterations.saturating_mul(WORK_PER_ITERATION) / u64::from(SLICE) + 1;
     let mut run = std::pin::pin!(script.evaluate_async_with_budget(ctx, SLICE));
     // The future only ever yields to hand the budget back; nothing wakes it.
@@ -221,11 +265,27 @@ pub fn eval_within_budget(
     let mut spent = 0u64;
     while spent < slices {
         if let std::task::Poll::Ready(out) = run.as_mut().poll(&mut task) {
-            return out.map_err(message);
+            return out.map_err(Stopped::Js);
+        }
+        if deadline.is_some_and(|d| (d.clock)() >= d.at_ms) {
+            return Err(Stopped::OverTime);
         }
         spent += 1;
     }
-    Err(OVER_BUDGET.to_string())
+    Err(Stopped::OverBudget)
+}
+
+/// [`run_sliced`] with no deadline, the error as its first line.
+pub fn eval_within_budget(
+    ctx: &mut Context,
+    source: &str,
+    budget: JsBudget,
+) -> Result<JsValue, String> {
+    run_sliced(ctx, source, None, budget, None).map_err(|stopped| match stopped {
+        Stopped::Js(e) => message(e),
+        Stopped::OverBudget => OVER_BUDGET.to_string(),
+        Stopped::OverTime => OVER_TIME.to_string(),
+    })
 }
 
 /// The most array slots and properties one value may have to cross as JSON.

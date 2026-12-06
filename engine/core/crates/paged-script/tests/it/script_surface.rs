@@ -66,11 +66,13 @@ const BATCH_ONLY_COUNT: usize = 1;
 /// the bridge emits `Mutation::X` at the site that implements the fn,
 /// so the variant appearing there IS the evidence a fn reaches it.
 fn ops_the_bridge_names() -> BTreeSet<String> {
-    // The bridge's source: lib.rs and the module it keeps the path
-    // operations in.
+    // The bridge's source: lib.rs, the module it keeps the path
+    // operations in, and the set planner `paged.set` plans through
+    // (engine ADR 1319).
     let src = [
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
+        include_str!("../../src/plan.rs"),
     ]
     .concat();
     let src = src.as_str();

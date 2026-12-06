@@ -74,9 +74,12 @@ pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
 mod path_ops;
+/// The set planner at the value level (engine ADR 1319).
+pub mod plan;
 use paged_canvas::CanvasModel;
 use paged_canvas::PageId;
 use path_ops::*;
+use plan::SetRefusal;
 use serde::{Deserialize, Serialize};
 
 // The capability catalog is owned by `paged-introspect` (the neutral, published
@@ -718,7 +721,7 @@ impl ScriptSession {
 /// The error crosses to the hosts as a string, so we match on the
 /// (stable) message text `budget_abort_message` writes + our own
 /// wall-clock sentinel. Returns `None` for ordinary script errors.
-fn classify_budget_message(msg: &str) -> Option<ScriptBudgetKind> {
+pub fn classify_budget_message(msg: &str) -> Option<ScriptBudgetKind> {
     // Only "runtime budget exceeded: ..." lines are budget aborts;
     // `format_error` prefixes exactly that for Boa's runtime limits.
     if !msg.contains("runtime budget exceeded") {
@@ -1653,101 +1656,40 @@ fn js_address(value: &JsValue, ctx: &mut Context) -> Option<paged_wire::Address>
     paged_wire::Address::parse(&s).ok()
 }
 
-/// Why `paged.set` plans no write.
-enum SetRefusal {
-    /// The target, or the path on it, does not resolve.
-    Unresolved,
-    /// The value does not fit the path's schema: the schema's reason,
-    /// which names the accepted values (engine ADR 1315).
-    Value(String),
-}
-
-/// `paged.set(address, path, value)` through `Mutation::Set`: coerce the
-/// JS value against the path's schema on the target's kind. The planned
-/// mutation, or why there is none.
-fn plan_set_virtual(
-    address: paged_wire::Address,
-    path: &str,
-    value: &JsValue,
-    ctx: &mut Context,
-) -> Result<Mutation, SetRefusal> {
-    let target = with_model(|m| m.target_of(&address)).map_err(|_| SetRefusal::Unresolved)?;
-    let family = match &target {
-        paged_wire::VirtualTarget::Style { family, .. } => Some(family.as_str()),
-        _ => None,
-    };
-    let schema = paged_introspect::virtual_paths::schema_for(target.address_kind(), family, path)
-        .ok_or(SetRefusal::Unresolved)?;
-    let value = js_to_value_by_schema(value, &schema, ctx).map_err(SetRefusal::Value)?;
-    Ok(Mutation::Set {
-        address,
-        path: path.to_string(),
-        value,
-    })
+/// A JS value as the planner's input ([`plan::SetValue`]): a number JSON
+/// cannot hold stays a number, anything that converts is its JSON, anything
+/// else (`undefined`, a symbol, a bigint, a value too large) is absent.
+fn js_set_value(value: &JsValue, ctx: &mut Context) -> plan::SetValue {
+    if let Some(n) = value.as_number() {
+        if !n.is_finite() {
+            return plan::SetValue::NonFinite(n);
+        }
+    }
+    match paged_action::js::value_to_json(value, ctx) {
+        Ok(Some(json)) => plan::SetValue::Json(json),
+        _ => plan::SetValue::Absent,
+    }
 }
 
 /// The ONE mutation `paged.set(target, path, value)` applies, or why it
-/// does not resolve. Shared by `paged.set` and the core half of an object
-/// `paged.batch`.
+/// does not resolve ([`plan::set_value`], engine ADR 1319). Shared by
+/// `paged.set` and the core half of an object `paged.batch`.
 fn plan_set(
     target: &JsValue,
     path: &str,
     value_arg: &JsValue,
     ctx: &mut Context,
 ) -> Result<Mutation, SetRefusal> {
-    let element_id = target
-        .as_string()
-        .and_then(|s| parse_element_id(&s.to_std_string_escaped()));
-    let Some(element_id) = element_id else {
-        // Any other object (ADR 131 address string, or the deprecated
-        // target object) goes through `Set`.
-        let address = js_address(target, ctx).ok_or(SetRefusal::Unresolved)?;
-        return plan_set_virtual(address, path, value_arg, ctx);
-    };
-
-    // W1.20 (groups v2) — `paged.set("group:<id>", "groupTransform",
-    // [a,b,c,d,tx,ty])` moves/scales/rotates a group as a UNIT (members'
-    // effective transforms + the hit-test follow). This is distinct
-    // from `frameTransform` on a group, which writes only the group's
-    // own metadata transform (the v1 store-only arm). Routed to the
-    // dedicated `SetGroupTransform` mutation rather than
-    // `SetElementProperty`.
-    if path == "groupTransform" {
-        let paged_canvas::element_selection::ElementId::Group(group_id) = element_id else {
-            return Err(SetRefusal::Unresolved);
-        };
-        // `null` clears to identity; a 6-element array sets the matrix.
-        let transform = if value_arg.is_null() {
-            None
-        } else {
-            match js_value_to_wire(value_arg, paged_mutate::PropertyPath::FrameTransform, ctx) {
-                Some(paged_mutate::Value::Transform(t)) => t,
-                _ => {
-                    return Err(SetRefusal::Value(
-                        "a transform is [a, b, c, d, tx, ty]".to_string(),
-                    ))
-                }
-            }
-        };
-        return Ok(Mutation::SetGroupTransform {
-            group_id,
-            transform,
-        });
+    let value = js_set_value(value_arg, ctx);
+    // An element id or address string plans by what it names; the
+    // deprecated target object always goes through `Set`.
+    if let Some(s) = target.as_string() {
+        let address = paged_wire::Address::parse(&s.to_std_string_escaped())
+            .map_err(|_| SetRefusal::Unresolved)?;
+        return with_model(|m| plan::set_value(m, &address, path, value));
     }
-
-    let Some(wire_path) = parse_property_path(path) else {
-        // Not an element `PropertyPath`: a virtual path on the element
-        // (`imageUri`, `labels[x-paged:k]`) goes through `Set`.
-        let address = paged_wire::Address::from(element_id);
-        return plan_set_virtual(address, path, value_arg, ctx);
-    };
-    let wire_value =
-        js_value_to_wire_checked(value_arg, wire_path, ctx).map_err(SetRefusal::Value)?;
-    Ok(Mutation::SetElementProperty {
-        element_id,
-        path: wire_path,
-        value: wire_value,
-    })
+    let address = js_address(target, ctx).ok_or(SetRefusal::Unresolved)?;
+    with_model(|m| plan::virtual_set(m, address, path, value))
 }
 
 /// v71 — a `plugin:` address string (ADR 131), which only the HOST's
@@ -3159,7 +3101,7 @@ fn paged_insert_path(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> Js
     // The anchors take the spellings `frame_path_from_json` takes: `[x, y]`
     // or `{ anchor, left?, right? }`, a missing handle on its anchor.
     let Some(anchors) = from_js::<Vec<serde_json::Value>>(args.get_or_undefined(1), ctx)
-        .and_then(|a| a.iter().map(json_anchor).collect::<Option<Vec<_>>>())
+        .and_then(|a| a.iter().map(plan::json_anchor).collect::<Option<Vec<_>>>())
     else {
         return Ok(JsValue::null());
     };
@@ -6813,222 +6755,13 @@ fn js_value_to_wire(
 
 /// [`js_value_to_wire`], with the reason a value is refused: the schema's
 /// own words for a scalar or a `{ type, value }` wrapper (an enum's
-/// members, a number's range; engine ADR 1315).
+/// members, a number's range; engine ADR 1315). [`plan::value_to_wire`].
 fn js_value_to_wire_checked(
     value: &JsValue,
     path: paged_mutate::PropertyPath,
     ctx: &mut Context,
 ) -> Result<paged_mutate::Value, String> {
-    // ADR 132 — scalars coerce against the path's SCHEMA: the wire form
-    // (`Length` / `Text` / `ColorRef` / `Bool`), the range and, for a
-    // closed enum, the members. This replaces the hand list that chose
-    // `Text` over `ColorRef` by path and turned every number into a
-    // `Length`; a string on a length path may carry a unit (`"3mm"`).
-    let schema = paged_introspect::catalog::schema(path);
-    if let Some(s) = value.as_string() {
-        let s = s.to_std_string_escaped();
-        return paged_introspect::schema::coerce(
-            &schema,
-            paged_introspect::schema::Input::Text(&s),
-        );
-    }
-    if let Some(input) = js_scalar(value) {
-        return paged_introspect::schema::coerce(&schema, input);
-    }
-    let unconvertible = || {
-        format!(
-            "expected {:?}, got a value of another shape",
-            schema.value_type
-        )
-    };
-    if value.as_object().is_none() {
-        return Err(unconvertible());
-    }
-    if let Some(converted) = natural_form_to_wire(value, path, ctx) {
-        return converted.ok_or_else(unconvertible);
-    }
-    // `{ type, value }` shape — round-trip via JSON, then through the
-    // schema, so a typed `{ type: "enum" }` is checked against the
-    // members and a `{ type: "number" }` lands in the wire form.
-    let json = paged_action::js::value_to_json(value, ctx)
-        .ok()
-        .flatten()
-        .ok_or_else(unconvertible)?;
-    let wire = serde_json::from_value::<paged_mutate::Value>(json).map_err(|_| unconvertible())?;
-    paged_introspect::schema::validate(&schema, &wire)
-}
-
-/// A structured value in a path's natural JS form rather than the
-/// `{ type, value }` wrapper: `Some` with its conversion (`None` inside
-/// when it does not convert), or `None` when the value is not in one.
-fn natural_form_to_wire(
-    value: &JsValue,
-    path: paged_mutate::PropertyPath,
-    ctx: &mut Context,
-) -> Option<Option<paged_mutate::Value>> {
-    use paged_mutate::PropertyPath as P;
-    use paged_mutate::Value as W;
-    let obj = value.as_object()?;
-    // Structured paths whose natural JS form is not the `{ type,
-    // value }` wrapper: a script hands a path as its anchors, and a
-    // dash array (and a gradient start, engine ADR 1007) as its
-    // numbers. Without these arms the bridge read
-    // `[6, 3]` as nothing and `[a, b, c, d]` as BOUNDS, and a bare
-    // `{ anchors }` failed the wrapper's decode — `paged.set` returned
-    // false on paths the catalog advertises as settable.
-    // Engine ADR 1039 — an instance's tint and 9-slice guides are
-    // number lists too (`[]` clears).
-    if matches!(
-        path,
-        P::FramePath
-            | P::FrameStrokeDashArray
-            | P::SymbolInstanceTint
-            | P::SymbolInstanceNineSlice
-            | P::FrameGradientFillStart
-    ) {
-        let Some(json) = paged_action::js::value_to_json(value, ctx).ok().flatten() else {
-            return Some(None);
-        };
-        let is_wrapper = json.get("type").is_some() && json.get("value").is_some();
-        if !is_wrapper {
-            return Some(match path {
-                P::FramePath => frame_path_from_json(&json),
-                _ => json.as_array().and_then(|items| {
-                    items
-                        .iter()
-                        .map(|n| n.as_f64().map(|n| n as f32))
-                        .collect::<Option<Vec<f32>>>()
-                        .map(W::Lengths)
-                }),
-            });
-        }
-    }
-    if obj.is_array() {
-        let len = obj
-            .get(js_string!("length"), ctx)
-            .ok()
-            .and_then(|l| l.to_length(ctx).ok())
-            .unwrap_or(0) as usize;
-        let numbers = |n: usize, ctx: &mut Context| -> Option<Vec<f32>> {
-            (0..n)
-                .map(|i| {
-                    obj.get(i as u32, ctx)
-                        .ok()
-                        .and_then(|v| v.as_number())
-                        .map(|v| v as f32)
-                })
-                .collect()
-        };
-        if len == 4 {
-            return Some(numbers(4, ctx).map(|v| W::Bounds([v[0], v[1], v[2], v[3]])));
-        }
-        if len == 6 {
-            return Some(
-                numbers(6, ctx).map(|v| W::Transform(Some([v[0], v[1], v[2], v[3], v[4], v[5]]))),
-            );
-        }
-    }
-    None
-}
-
-/// A JS scalar as the surface-neutral coercion input; `None` for
-/// objects and arrays (and `undefined`).
-fn js_scalar(value: &JsValue) -> Option<paged_introspect::schema::Input<'static>> {
-    use paged_introspect::schema::Input;
-    if value.is_null() {
-        return Some(Input::Null);
-    }
-    if let Some(b) = value.as_boolean() {
-        return Some(Input::Bool(b));
-    }
-    if let Some(n) = value.as_number() {
-        return Some(Input::Number(n));
-    }
-    // Strings borrow from the JS value, so each caller converts them in
-    // place (`Input::Text`) rather than through this helper.
-    None
-}
-
-/// Convert a JS value for a path whose schema is known — the `Set`
-/// lane, where the path may be virtual (`tint`, `labels[k]`,
-/// `rows[2].height`) and so has no `PropertyPath` to dispatch on. One
-/// conversion for every JSON-holding surface: `schema::from_json`.
-fn js_to_value_by_schema(
-    value: &JsValue,
-    schema: &paged_introspect::schema::PropertySchema,
-    ctx: &mut Context,
-) -> Result<paged_mutate::Value, String> {
-    let json = if value.is_null() {
-        serde_json::Value::Null
-    } else {
-        paged_action::js::value_to_json(value, ctx)
-            .ok()
-            .flatten()
-            .ok_or_else(|| format!("expected {:?}", schema.value_type))?
-    };
-    paged_introspect::schema::from_json(schema, &json)
-}
-
-/// One point `[x, y]` of a path in its script spelling.
-fn json_point(v: &serde_json::Value) -> Option<[f32; 2]> {
-    let a = v.as_array()?;
-    if a.len() != 2 {
-        return None;
-    }
-    Some([a[0].as_f64()? as f32, a[1].as_f64()? as f32])
-}
-
-/// One anchor in its script spellings: `[x, y]` (a corner) or
-/// `{ anchor, left?, right? }` (a missing handle sits on the anchor).
-fn json_anchor(v: &serde_json::Value) -> Option<paged_mutate::operation::PathAnchorSpec> {
-    if v.is_array() {
-        let p = json_point(v)?;
-        return Some(paged_mutate::operation::PathAnchorSpec {
-            anchor: p,
-            left: p,
-            right: p,
-        });
-    }
-    let at = json_point(v.get("anchor")?)?;
-    let handle = |key: &str| match v.get(key) {
-        None | Some(serde_json::Value::Null) => Some(at),
-        Some(h) => json_point(h),
-    };
-    Some(paged_mutate::operation::PathAnchorSpec {
-        anchor: at,
-        left: handle("left")?,
-        right: handle("right")?,
-    })
-}
-
-/// A whole path in its script spellings: an anchor array, or
-/// `{ anchors, subpathStarts? }`. An anchor is `[x, y]` (a corner — both
-/// handles on the anchor) or `{ anchor, left?, right? }` (a missing
-/// handle sits on the anchor). `subpathStarts` defaults to `[0]`, one
-/// contour.
-fn frame_path_from_json(json: &serde_json::Value) -> Option<paged_mutate::Value> {
-    let (anchors, starts) = match json {
-        serde_json::Value::Array(_) => (json, None),
-        serde_json::Value::Object(o) => (o.get("anchors")?, o.get("subpathStarts")),
-        _ => return None,
-    };
-    let anchors = anchors
-        .as_array()?
-        .iter()
-        .map(json_anchor)
-        .collect::<Option<Vec<_>>>()?;
-    let subpath_starts = match starts {
-        None | Some(serde_json::Value::Null) => vec![0],
-        Some(s) => s
-            .as_array()?
-            .iter()
-            .map(|n| n.as_u64().map(|n| n as usize))
-            .collect::<Option<Vec<usize>>>()?,
-    };
-    Some(paged_mutate::Value::FramePath {
-        anchors,
-        subpath_starts,
-    })
+    plan::value_to_wire(js_set_value(value, ctx), path)
 }
 
 // ---------------------------------------------------------------- formatting
@@ -7159,7 +6892,12 @@ fn format_value_at(value: &JsValue, ctx: &mut Context, depth: usize) -> String {
     "[opaque]".to_string()
 }
 
-fn format_error(err: &boa_engine::JsError, ctx: &mut Context) -> String {
+/// A thrown error as one line of text: `Name: message` for an Error object
+/// (with a `stack` the script set itself), the value for any other throw,
+/// and `runtime budget exceeded: RuntimeLimit: …` for a tripped budget,
+/// which [`classify_budget_message`] reads back. Every runtime on the one
+/// sandbox reports errors through it (engine ADR 1319).
+pub fn format_error(err: &boa_engine::JsError, ctx: &mut Context) -> String {
     // B-09 — a tripped runtime limit is an ENGINE error, which Boa
     // refuses to convert to a JS value. Surface it as a plain string
     // before touching the value path.
