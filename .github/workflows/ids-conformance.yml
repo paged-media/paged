@@ -17,7 +17,7 @@ concurrency:
 # this lane is the one its inputs trigger, with pdftoppm required.
 on:
   push:
-    branches: [main, wip/ids-es]
+    branches: [main]
     paths:
       - "engine/core/crates/paged-compat-ids-dom/**"
       - "engine/core/crates/paged-host-api/**"
