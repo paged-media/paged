@@ -8,6 +8,8 @@ What this folder holds.
   line, scripting), where a document is stored, releases, and the test gates.
 - [`status.md`](status.md): what ships today, the limits of what ships, and what is not built.
 - [`automation/status.md`](automation/status.md): the InDesign Server compatibility programme (PM-0022), phase by phase.
+- [`automation/scripting.md`](automation/scripting.md): `paged.*` scripts on a document host —
+  documents opened, saved and exported from a script, and paged's object model.
 - [`adr/`](adr/README.md): the decision records of this repository: fourteen that predate
   the numbering scheme (001 to 028) and 100–124.
 
@@ -22,6 +24,9 @@ Reference:
 - [`reference/protocol-governance.md`](reference/protocol-governance.md): when the wire
   protocol number is bumped, and how it relates to package and plugin-API versions.
 - [`reference/release-flow.md`](reference/release-flow.md): an engine release, step by step.
+- [`reference/object-model.json`](reference/object-model.json) and
+  [`reference/cli-script-parity.json`](reference/cli-script-parity.json): paged's object model
+  and the command line ↔ scripting parity table, generated (engine ADRs 1322, 1323).
 
 Design notes for single mechanisms. Each describes intent at the time it was written;
 status notes inside say where the code went another way.
