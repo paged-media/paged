@@ -22,7 +22,7 @@
 
 /// The WSDL 1.1 description of the service, its endpoint at `location`.
 pub fn wsdl(location: &str) -> String {
-    TEMPLATE.replace("{LOCATION}", &quick_xml::escape::escape(location))
+    TEMPLATE.replace("{LOCATION}", &paged_fmt::xml::escape_attr(location))
 }
 
 /// The endpoint a client that reached the server as `host` (a `Host`

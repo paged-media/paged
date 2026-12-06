@@ -18,6 +18,8 @@ paged-compat-ids-dom = { path = "../paged-compat-ids-dom", default-features = fa
 # The document host an instance owns.
 paged-host-api = { path = "../paged-host-api" }
 quick-xml = { workspace = true }
+# XML escaping: the one implementation every writer uses.
+paged-fmt = { path = "../paged-fmt" }
 
 [dev-dependencies]
 paged-host-api = { path = "../paged-host-api", features = ["test-host"] }

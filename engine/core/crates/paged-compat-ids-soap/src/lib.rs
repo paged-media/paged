@@ -23,9 +23,10 @@
 //! `EndSession`, as a [`paged_serve::Service`]. It holds what is InDesign
 //! Server's alone and maps it onto paged's generic core:
 //!
-//! - [`codec`]: the document/literal envelopes read and written on
-//!   `quick-xml`, faults for malformed messages, results typed with
-//!   `xsi:type` from [`paged_compat_ids_dom::IdsValue`];
+//! - [`codec`]: the document/literal envelopes read on `quick-xml` and
+//!   written with the engine's one XML escaping (`paged_fmt::xml`), faults
+//!   for malformed messages, results typed with `xsi:type` from
+//!   [`paged_compat_ids_dom::IdsValue`];
 //! - [`wsdl`]: the service description, written for paged;
 //! - [`script`]: which language and source a `RunScript` names, run through
 //!   [`paged_compat_ids_dom::run`] on the instance's document host

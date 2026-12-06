@@ -182,7 +182,7 @@ fn run_script(text: &str, args: &[(&str, &str)]) -> String {
         .collect();
     format!(
         "<IDSP:RunScript><runScriptParameters><scriptText>{}</scriptText><scriptLanguage>javascript</scriptLanguage>{args}</runScriptParameters></IDSP:RunScript>",
-        text.replace('&', "&amp;").replace('<', "&lt;")
+        paged_fmt::xml::escape_text(text)
     )
 }
 

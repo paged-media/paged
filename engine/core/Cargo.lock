@@ -4326,6 +4326,7 @@ name = "paged-compat-ids-soap"
 version = "0.0.0"
 dependencies = [
  "paged-compat-ids-dom",
+ "paged-fmt",
  "paged-host-api",
  "paged-serve",
  "quick-xml 0.41.0",

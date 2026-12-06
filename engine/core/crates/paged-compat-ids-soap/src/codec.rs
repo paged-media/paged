@@ -399,8 +399,8 @@ const OPEN: &str = concat!(
 );
 const CLOSE: &str = "</SOAP-ENV:Body></SOAP-ENV:Envelope>";
 
-fn escape(text: &str) -> std::borrow::Cow<'_, str> {
-    quick_xml::escape::escape(text)
+fn escape(text: &str) -> String {
+    paged_fmt::xml::escape_text(text)
 }
 
 fn envelope(body: &str) -> String {

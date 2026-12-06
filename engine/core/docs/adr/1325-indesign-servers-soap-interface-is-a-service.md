@@ -47,6 +47,8 @@ SOAP 1.1, document/literal, on `quick-xml`'s namespace-resolving reader into a s
   count at 100 000, the body by the service (64 MiB).
 - Malformed XML, a missing `Body`, an unknown operation or a session ID that is not a number answer
   a `SOAP-ENV:Client` fault, with HTTP status 500 (SOAP 1.1 §6.2).
+- Responses, faults and the WSDL escape their text and attributes through the engine's one XML
+  escaping (`paged_fmt::xml`, held to by the single-owner ratchet).
 
 A `RunScript` exchange (the test `one_plus_one_is_a_long`; whitespace added):
 
