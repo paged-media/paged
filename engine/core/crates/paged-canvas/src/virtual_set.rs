@@ -127,7 +127,7 @@ fn bool_of(v: &Value) -> Option<bool> {
     }
 }
 
-fn family_collection(f: StyleFamily) -> StyleCollection {
+pub(crate) fn family_collection(f: StyleFamily) -> StyleCollection {
     match f {
         StyleFamily::Paragraph => StyleCollection::Paragraph,
         StyleFamily::Character => StyleCollection::Character,
@@ -705,7 +705,17 @@ impl CanvasModel {
             (VirtualTarget::Element { element_id }, "setPluginMetadata") => {
                 m(Mutation::SetPluginMetadata {
                     element_id: element_id.clone(),
-                    key: segment(path).ok_or_else(bad)?.to_string(),
+                    // An item's plain label is written as `label`, its one
+                    // path; `labels[…]` stay the plugins' keys.
+                    key: match (path, segment(path)) {
+                        ("label", _) => super::object_rows::ITEM_LABEL_KEY,
+                        (_, Some(super::object_rows::ITEM_LABEL_KEY)) => {
+                            return Err(format!("{what}: an item's plain label is `label`"))
+                        }
+                        (_, None) => return Err(bad()),
+                        (_, Some(key)) => key,
+                    }
+                    .to_string(),
                     value: text_of(v).ok_or_else(bad)?,
                     caller: None,
                 })
@@ -1173,7 +1183,7 @@ impl CanvasModel {
         // A story's text, read-only: a story answers its paragraphs joined
         // by `\n` (the separator `insertText` splits on), a text frame its
         // story's (the whole thread), a range its characters.
-        if let Some(read) = self.derived_row(address, path) {
+        if let Some(read) = self.object_row(address, path) {
             return read;
         }
         if path == "text" || path == CONTENT_PATH {
@@ -1804,64 +1814,6 @@ impl CanvasModel {
             });
         }
         Ok(Some(Mutation::Batch { ops }))
-    }
-
-    /// Extensions ADR 332 — the derived rows (`DERIVED_PATHS`): what the
-    /// collections report, read as properties. `None` for any other path
-    /// (and for the table counts, which the table arm reads).
-    fn derived_row(&self, address: &VirtualTarget, path: &str) -> Option<Result<Value, ReadError>> {
-        lookup_derived(address.address_kind(), path)?;
-        let what = format!("{}.{path}", address.address_kind());
-        let missing = || ReadError::NotFound(format!("{what}: the target does not exist"));
-        let count = |n: u32| Value::Length(Some(n as f32));
-        Some(match address {
-            VirtualTarget::Doc => Ok(count(self.built.pages.len() as u32)),
-            VirtualTarget::Page { page_id } => self
-                .pages()
-                .into_iter()
-                .find(|p| p.self_id == *page_id)
-                .map(|p| count(p.index))
-                .ok_or_else(missing),
-            VirtualTarget::Spread { spread_id } => self
-                .spreads()
-                .into_iter()
-                .find(|s| s.self_id == *spread_id)
-                .map(|s| match path {
-                    "label" => Value::Text(s.label),
-                    _ => count(s.page_count),
-                })
-                .ok_or_else(missing),
-            VirtualTarget::Master { master_id } => self
-                .master_pages()
-                .into_iter()
-                .find(|m| m.self_id == *master_id)
-                .map(|m| match path {
-                    "label" => Value::Text(m.label),
-                    _ => count(m.page_count),
-                })
-                .ok_or_else(missing),
-            VirtualTarget::Story { story_id } => self
-                .stories()
-                .into_iter()
-                .find(|s| s.self_id == *story_id)
-                .map(|s| match path {
-                    "characterCount" => count(s.character_count),
-                    "paragraphCount" => count(s.paragraph_count),
-                    _ => Value::Bool(s.overset),
-                })
-                .ok_or_else(missing),
-            VirtualTarget::Swatch { swatch_id } => self
-                .swatches()
-                .into_iter()
-                .find(|s| s.self_id == *swatch_id)
-                .map(|s| Value::Text(s.kind))
-                .ok_or_else(missing),
-            VirtualTarget::Style { family, style_id } => self
-                .style_properties(family_collection(*family), style_id)
-                .map(|p| Value::Text(p.based_on.unwrap_or_default()))
-                .ok_or_else(missing),
-            _ => return None,
-        })
     }
 
     fn label_list(&self, self_id: &str) -> Option<&[(String, String)]> {

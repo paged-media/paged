@@ -124,14 +124,21 @@ Raising it _on the wire_ would be protocol drift, so `ExecuteScript` and
 validates its corpus against the shipped default, and quietly raising it
 there would let an example that times out in the editor pass the gate.
 
-There is deliberately no `paged.save` / `paged.render` in the bridge —
-it holds only a `&mut CanvasModel` and runs identically inside a browser
-worker, where a filesystem verb is meaningless. Compose at the CLI
-instead:
+`paged script` runs on the application host (engine ADR 1323): a script
+opens, creates, saves, exports, renders and closes documents itself
+(`paged.open`, `paged.create`, `doc.save`, `doc.export`, `doc.render`,
+`doc.close`) through the same host functions the commands call, in the
+sandbox `--mount VPATH=DIR` / `--mount-read-only VPATH=DIR` name (the
+working directory at `/` when none is named). DOC is optional; given, it
+is the script's active document, and `-o` / `--render` still write it:
 
 ```bash
 paged script doc.paged build.js -o out.pdf --render p1.png
+paged script job.js --mount /in=./templates --mount /out=./out
 ```
+
+Scripts, documents and paged's object model:
+[`docs/automation/scripting.md`](../../docs/automation/scripting.md).
 
 ### Images and SVG from a script
 

@@ -195,7 +195,7 @@ pub use model::{
     font_face_lookup, font_postscript_name, push_color_profile, push_font_entry, registry_faces,
     sniff_font_format, AppliedRecord, CanvasModel, CanvasOptions, ColorProfileEntry,
     ColorSettingsState, CompositionStep, DocumentHandle, DocumentStats, FontEntry,
-    FrameMutationOutcome, LoggedMutation, RebuildStats, MAX_APPLIED_LOG,
+    FrameMutationOutcome, LoggedMutation, RebuildStats, ITEM_LABEL_KEY, MAX_APPLIED_LOG,
 };
 /// Reads faces off the filesystem, so it exists only where there is one.
 #[cfg(not(target_arch = "wasm32"))]

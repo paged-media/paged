@@ -18,6 +18,7 @@ mod dtp_examples;
 mod enum_values;
 mod host_bridge;
 mod host_functions;
+mod object_model;
 mod object_model_query;
 mod object_model_surface;
 mod script_authoring_surface;

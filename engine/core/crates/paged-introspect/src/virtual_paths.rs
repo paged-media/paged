@@ -516,6 +516,19 @@ pub const VIRTUAL_PATHS: &[VirtualPath] = &[
         "setPluginMetadata",
         "value",
     ),
+    // Engine ADR 1322 — an item's own plain-text label: any text, kept as
+    // the item's `Label` key-value pair (where IDML keeps a script label),
+    // so it round-trips; `labels[x-paged:…]` stay the plugins' JSON.
+    v(
+        "frame",
+        "label",
+        text().required().idml(idml![child(
+            TextFrame | Rectangle | Oval | GraphicLine | Polygon,
+            Label
+        )]),
+        "setPluginMetadata",
+        "value",
+    ),
     v(
         "group",
         "groupTransform",
@@ -674,6 +687,34 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     d("table", "tableFooterRowCount", count().derived().required()),
     // Every family's: a style of the same family, or "" at the root.
     d("style", "basedOn", reference(RefKind::Style).read_only()),
+    // Engine ADR 1322 — paged's object model: what an item, a page and a
+    // story are part of, and what of a thread a frame holds.
+    // A text frame's story; null for any other item.
+    d("frame", "story", reference(RefKind::Story).derived()),
+    // The page an item is on; null on the pasteboard.
+    d("frame", "page", reference(RefKind::Page).derived()),
+    // The text set in this frame: its share of the thread, paragraphs
+    // joined by `\n`; null for an item that is not a text frame.
+    d("frame", "frameText", text().derived()),
+    // The thread's text does not fit: this is the last frame of an
+    // overset story.
+    d("frame", "overflows", bool_().derived().required()),
+    // The frames the story flows through, head first (their `Self` ids,
+    // space-separated, as a colour group's members).
+    d(
+        "story",
+        "frames",
+        list_of("textFrame ref", Wire::Text).derived(),
+    ),
+    // The page's spread.
+    d(
+        "page",
+        "spread",
+        reference(RefKind::Spread).derived().required(),
+    ),
+    // The page's name as it is displayed: its folio, numbered by its
+    // section ("3", "iv", "A-2").
+    d("page", "name", text().derived().required()),
 ];
 
 /// A derived row of `(address kind, path)`.
@@ -1185,6 +1226,17 @@ mod tests {
     /// (element, attribute) pairs that legitimately reach more than one
     /// path, each with the exact set of paths it reaches.
     const SHARED_IDML_ATTRIBUTES: &[(&str, &str, &[&str])] = &[
+        // An item's `<Label>` holds its plain label (the `Label` key) and
+        // the plugins' `x-paged:` keys (engine ADR 1322).
+        ("TextFrame", "Label", &["frame:label", "frame:labels[key]"]),
+        ("Rectangle", "Label", &["frame:label", "frame:labels[key]"]),
+        ("Oval", "Label", &["frame:label", "frame:labels[key]"]),
+        (
+            "GraphicLine",
+            "Label",
+            &["frame:label", "frame:labels[key]"],
+        ),
+        ("Polygon", "Label", &["frame:label", "frame:labels[key]"]),
         // A group's own transform: the frame path accepts a group too.
         (
             "Group",

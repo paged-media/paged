@@ -71,6 +71,8 @@ mod budget;
 mod documents;
 mod host;
 pub use host::{active_document, run_on_host, set_active_document, ScriptDocuments};
+/// paged's object model (engine ADR 1322).
+pub mod object_model;
 mod outcome;
 use budget::{budgeted_context, native_clock};
 pub use budget::{classify_budget_message, format_error, Clock, ScriptBudget, ScriptBudgetKind};
@@ -448,37 +450,10 @@ fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
     if let Err(e) = install_bridge(ctx) {
         return Outcome::Failed(format!("bridge install: {}", format_error(&e, ctx)));
     }
-    let bootstrap = r#"
-        (function () {
-            const baseSet = paged.set;
-            const baseGet = paged.get;
-            paged.frame = function (id) {
-                return new Proxy({}, {
-                    set(_t, prop, value) {
-                        // A refused write throws (finding SCR-12): a
-                        // script must not run on as if it landed. The
-                        // trap's `false` alone is silent outside strict
-                        // mode, so the refusal is raised here.
-                        if (baseSet(id, String(prop), value) !== true) {
-                            throw new TypeError(
-                                "paged.frame(" + JSON.stringify(id) + ")." +
-                                String(prop) + ": the write was refused");
-                        }
-                        return true;
-                    },
-                    get(_t, prop) {
-                        const raw = baseGet(id, String(prop));
-                        if (raw === null || raw === undefined) return null;
-                        try { return JSON.parse(raw); } catch (_) { return raw; }
-                    },
-                });
-            };
-        })();
-    "#;
     for code in [
-        bootstrap,
+        include_str!("frame.js"),
         host_bridge::TRACK_BOOTSTRAP,
-        include_str!("object_model.js"),
+        object_model::bootstrap(),
     ] {
         if let Err(e) = ctx.eval(Source::from_bytes(code.as_bytes())) {
             return Outcome::Failed(format!("bootstrap: {}", format_error(&e, ctx)));
@@ -1361,6 +1336,11 @@ fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(
             budget::guarded(documents::profiles),
             js_string!("exportProfiles"),
+            1,
+        )
+        .function(
+            guarded(object_model::paragraphs),
+            js_string!("paragraphs"),
             1,
         )
         .build();

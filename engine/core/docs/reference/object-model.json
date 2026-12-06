@@ -1,0 +1,6335 @@
+{
+  "about": "paged's object model (engine ADR 1322): the objects a paged.* script holds. Generated from the scripting catalog (`cargo run -p paged-script --example emit-object-model`); a test fails while it is stale. Properties are the catalog's rows of each kind's object schema, read and written by their paths; `units` marks a length (converted to the script's unit), `origin` a position in spread coordinates (converted to the script's origin), `object` a reference read as an object of that kind.",
+  "collection": {
+    "everyItem": "reads answer an array; writes apply to every item as one paged.batch",
+    "methods": [
+      "item",
+      "itemByName",
+      "itemById",
+      "where",
+      "everyItem",
+      "toArray"
+    ],
+    "properties": [
+      "length"
+    ]
+  },
+  "documents": {
+    "document": {
+      "methods": [
+        {
+          "args": "(path?)",
+          "calls": "paged.saveDocument",
+          "name": "save"
+        },
+        {
+          "args": "(path)",
+          "calls": "paged.saveDocument",
+          "name": "saveCopy"
+        },
+        {
+          "args": "({ save }?)",
+          "calls": "paged.closeDocument",
+          "name": "close"
+        },
+        {
+          "args": "(path, options?)",
+          "calls": "paged.exportDocument",
+          "name": "export"
+        },
+        {
+          "args": "(path, options?)",
+          "calls": "paged.renderDocument",
+          "name": "render"
+        },
+        {
+          "args": "(folder, options?)",
+          "calls": "paged.packageDocument",
+          "name": "package"
+        },
+        {
+          "args": "(values)",
+          "calls": "paged.fillTemplate",
+          "name": "fillTemplate"
+        },
+        {
+          "args": "()",
+          "calls": "paged.activateDocument",
+          "name": "activate"
+        },
+        {
+          "args": "(f)",
+          "calls": "paged.selectDocument",
+          "name": "within"
+        }
+      ],
+      "properties": [
+        "handle",
+        "name",
+        "path",
+        "modified",
+        "pageCount",
+        "isValid"
+      ]
+    },
+    "functions": [
+      "paged.open",
+      "paged.create",
+      "paged.documents",
+      "paged.activeDocument"
+    ]
+  },
+  "kinds": [
+    {
+      "addressKinds": [
+        "doc"
+      ],
+      "collections": [
+        {
+          "name": "pages",
+          "of": "page",
+          "source": {
+            "collection": "pages",
+            "kind": "catalog",
+            "prefix": "page:"
+          },
+          "summary": "The body pages, in document order."
+        },
+        {
+          "name": "spreads",
+          "of": "spread",
+          "source": {
+            "collection": "spreads",
+            "kind": "catalog",
+            "prefix": "spread:"
+          },
+          "summary": "The spreads, in document order."
+        },
+        {
+          "name": "masters",
+          "of": "master",
+          "source": {
+            "collection": "masterPages",
+            "kind": "catalog",
+            "prefix": "master:"
+          },
+          "summary": "The master spreads."
+        },
+        {
+          "name": "stories",
+          "of": "story",
+          "source": {
+            "collection": "stories",
+            "kind": "catalog",
+            "prefix": "story:"
+          },
+          "summary": "The stories."
+        },
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "spread frame"
+          },
+          "summary": "Every page item on the spreads, the members of groups included, in document order."
+        },
+        {
+          "name": "layers",
+          "of": "layer",
+          "source": {
+            "collection": "layers",
+            "kind": "catalog",
+            "prefix": "layer:"
+          },
+          "summary": "The layers, front to back."
+        },
+        {
+          "name": "swatches",
+          "of": "swatch",
+          "source": {
+            "collection": "swatches",
+            "kind": "catalog",
+            "prefix": "swatch:"
+          },
+          "summary": "The swatches."
+        },
+        {
+          "name": "paragraphStyles",
+          "of": "style",
+          "source": {
+            "collection": "paragraphStyles",
+            "kind": "catalog",
+            "prefix": "style:paragraph/"
+          },
+          "summary": "The paragraph styles."
+        },
+        {
+          "name": "characterStyles",
+          "of": "style",
+          "source": {
+            "collection": "characterStyles",
+            "kind": "catalog",
+            "prefix": "style:character/"
+          },
+          "summary": "The character styles."
+        },
+        {
+          "name": "objectStyles",
+          "of": "style",
+          "source": {
+            "collection": "objectStyles",
+            "kind": "catalog",
+            "prefix": "style:object/"
+          },
+          "summary": "The object styles."
+        },
+        {
+          "name": "sections",
+          "of": "section",
+          "source": {
+            "collection": "sections",
+            "kind": "catalog",
+            "prefix": "section:"
+          },
+          "summary": "The numbering sections."
+        }
+      ],
+      "kind": "document",
+      "methods": [
+        {
+          "args": [],
+          "calls": "paged.undo",
+          "name": "undo",
+          "returns": "value",
+          "summary": "Undo the last step.",
+          "this": "none"
+        },
+        {
+          "args": [],
+          "calls": "paged.redo",
+          "name": "redo",
+          "returns": "value",
+          "summary": "Redo the last undone step.",
+          "this": "none"
+        },
+        {
+          "args": [
+            "object"
+          ],
+          "calls": "paged.insertPage",
+          "name": "insertPage",
+          "returns": {
+            "id": {
+              "kind": "page",
+              "prefix": "page:"
+            }
+          },
+          "summary": "Insert a page after a page (or at the end); answers the new page.",
+          "this": "none"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "documentBleedTop",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentBleedBottom",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentBleedInsideOrLeft",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentBleedOutsideOrRight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentSlugTop",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentSlugBottom",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentSlugInsideOrLeft",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentSlugRightOrOutside",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentGlobalLightAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentGlobalLightAltitude",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteNumberingStyle",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Arabic",
+              "UpperRoman",
+              "LowerRoman",
+              "UpperLetters",
+              "LowerLetters",
+              "Asterisks",
+              "Kanji",
+              "ArabicAlifBaTah",
+              "ArabicAbjad",
+              "HebrewBiblical",
+              "HebrewNonStandard",
+              "SingleLeadingZeros",
+              "DoubleLeadingZeros",
+              "TripleLeadingZeros"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteStartAt",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteRestartNumbering",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "DontRestart",
+              "PageRestart",
+              "SpreadRestart",
+              "SectionRestart"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnotePrefix",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteSuffix",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteShowPrefixSuffix",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoPrefixSuffix",
+              "PrefixSuffixReference",
+              "PrefixSuffixText",
+              "PrefixSuffixBoth"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteEnableStraddling",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteNoSplitting",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteSpaceBetween",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteSpacer",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteRuleOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentFootnoteContinuingRuleOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentShowHiddenText",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentShowFieldCodes",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentTrackChanges",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentTrackChangesAuthor",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentMarkupView",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "simple",
+              "all",
+              "none",
+              "original"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "defaultFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "defaultStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "defaultStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cmykProfile",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "rgbPolicy",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "PreserveEmbedded",
+              "ConvertToWorking",
+              "Off"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "renderingIntent",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Perceptual",
+              "Saturation",
+              "RelativeColorimetric",
+              "AbsoluteColorimetric"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "blackPointCompensation",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "proofProfile",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "proofSimulatePaperWhite",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "proofIntent",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Perceptual",
+              "Saturation",
+              "RelativeColorimetric",
+              "AbsoluteColorimetric"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "facingPages",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "useStandardLabForSpots",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "activeConditionSet",
+          "nullable": false,
+          "object": "condition",
+          "type": {
+            "kind": "ref",
+            "to": "condition"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "labels[]",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "pageCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        }
+      ],
+      "schema": "doc",
+      "summary": "An open document: its pages, spreads, stories and frames, its resources, its lifecycle (save, saveCopy, close, export, render, package)."
+    },
+    {
+      "addressKinds": [
+        "page"
+      ],
+      "collections": [
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > frame"
+          },
+          "summary": "The page items on the page (a group as one item)."
+        }
+      ],
+      "kind": "page",
+      "methods": [
+        {
+          "args": [],
+          "calls": "paged.deletePage",
+          "name": "delete",
+          "returns": "value",
+          "summary": "Delete the page.",
+          "this": "id"
+        },
+        {
+          "args": [],
+          "calls": "paged.duplicatePage",
+          "name": "duplicate",
+          "returns": {
+            "id": {
+              "kind": "page",
+              "prefix": "page:"
+            }
+          },
+          "summary": "Duplicate the page after it; answers the copy.",
+          "this": "id"
+        },
+        {
+          "args": [
+            "object"
+          ],
+          "calls": "paged.movePage",
+          "name": "move",
+          "returns": "value",
+          "summary": "Move the page after another (or to the front).",
+          "this": "id"
+        },
+        {
+          "args": [
+            "pageBounds"
+          ],
+          "calls": "paged.insertTextFrame",
+          "name": "insertTextFrame",
+          "returns": {
+            "object": {
+              "kind": "frame"
+            }
+          },
+          "summary": "A new text frame at bounds on the page; answers it.",
+          "this": "id"
+        },
+        {
+          "args": [
+            "pageBounds"
+          ],
+          "calls": "paged.insertFrame",
+          "name": "insertFrame",
+          "returns": {
+            "object": {
+              "kind": "frame"
+            }
+          },
+          "summary": "A new graphic frame at bounds on the page; answers it.",
+          "this": "id"
+        },
+        {
+          "args": [
+            "pageBounds"
+          ],
+          "calls": "paged.insertOval",
+          "name": "insertOval",
+          "returns": {
+            "object": {
+              "kind": "frame"
+            }
+          },
+          "summary": "A new oval at bounds on the page; answers it.",
+          "this": "id"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "pageBounds",
+          "nullable": false,
+          "origin": true,
+          "type": {
+            "kind": "bounds"
+          },
+          "units": "bounds"
+        },
+        {
+          "access": "readWrite",
+          "name": "pageCanvasOrigin",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "pageMarginTop",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "pageMarginBottom",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "pageMarginLeft",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "pageMarginRight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "pageColumnCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "pageColumnGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedMaster",
+          "nullable": true,
+          "object": "master",
+          "type": {
+            "kind": "ref",
+            "to": "master"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "labels[]",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "index",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "spread",
+          "nullable": false,
+          "object": "spread",
+          "type": {
+            "kind": "ref",
+            "to": "spread"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "name",
+          "nullable": false,
+          "type": {
+            "kind": "text"
+          }
+        }
+      ],
+      "schema": "page",
+      "summary": "A body page: its frames, its spread, its name as displayed."
+    },
+    {
+      "addressKinds": [
+        "spread"
+      ],
+      "collections": [
+        {
+          "name": "pages",
+          "of": "page",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page"
+          },
+          "summary": "The spread's pages, left to right."
+        },
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} frame"
+          },
+          "summary": "Every page item on the spread, the members of groups included."
+        }
+      ],
+      "kind": "spread",
+      "methods": [],
+      "properties": [
+        {
+          "access": "derived",
+          "name": "label",
+          "nullable": false,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "pageCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        }
+      ],
+      "schema": "spread",
+      "summary": "A spread: its pages and the items on it."
+    },
+    {
+      "addressKinds": [
+        "master"
+      ],
+      "collections": [
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > frame"
+          },
+          "summary": "The page items on the master."
+        }
+      ],
+      "kind": "master",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "name",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "label",
+          "nullable": false,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "pageCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        }
+      ],
+      "schema": "master",
+      "summary": "A master spread."
+    },
+    {
+      "addressKinds": [
+        "story"
+      ],
+      "collections": [
+        {
+          "name": "paragraphs",
+          "of": "paragraph",
+          "source": {
+            "kind": "function",
+            "name": "paged.paragraphs"
+          },
+          "summary": "The story's paragraphs, as text ranges."
+        },
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "row",
+            "path": "frames",
+            "prefix": "textFrame:"
+          },
+          "summary": "The text frames the story flows through, head first."
+        }
+      ],
+      "kind": "story",
+      "methods": [
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.insertText",
+          "name": "insertText",
+          "returns": "value",
+          "summary": "Insert text at a character offset; \\n splits paragraphs.",
+          "this": "id"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.deleteRange",
+          "name": "deleteRange",
+          "returns": "value",
+          "summary": "Delete the characters [start, end).",
+          "this": "id"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.insertTable",
+          "name": "insertTable",
+          "returns": "value",
+          "summary": "A new table at the end of the story.",
+          "this": "id"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "flowGrow",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "flowGrowMaxPages",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "flowGrowCopyFrameOptions",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "characterCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "paragraphCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "overset",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "frames",
+          "nullable": false,
+          "object": "frame",
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "ref",
+              "to": "textFrame"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "heavy": true,
+          "name": "content",
+          "nullable": true,
+          "type": {
+            "kind": "text",
+            "multiline": true
+          }
+        }
+      ],
+      "schema": "story",
+      "summary": "A story: its text, its paragraphs, the frames it flows through."
+    },
+    {
+      "addressKinds": [
+        "storyRange"
+      ],
+      "collections": [],
+      "kind": "paragraph",
+      "methods": [
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.applyStyle",
+          "name": "applyStyle",
+          "returns": "value",
+          "summary": "Apply a paragraph or character style to the range.",
+          "this": "range"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "characterFontSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLeading",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterTracking",
+          "nullable": true,
+          "type": {
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpaceBefore",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpaceAfter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphFirstLineIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedParagraphStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "paragraphStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedConditions",
+          "nullable": true,
+          "object": "condition",
+          "type": {
+            "kind": "ref",
+            "to": "condition"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "LeftAlign",
+              "CenterAlign",
+              "RightAlign",
+              "LeftJustified",
+              "CenterJustified",
+              "RightJustified",
+              "FullyJustified",
+              "ToBindingSide",
+              "AwayFromBindingSide"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStylePdfExportTag",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStyleNextStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "paragraphStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphAppliedNumberingList",
+          "nullable": true,
+          "object": "numberingList",
+          "type": {
+            "kind": "ref",
+            "to": "numberingList"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontFamily",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontStyle",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterKerningMethod",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Metrics",
+              "Optical",
+              "None"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterCase",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "AllCaps",
+              "SmallCaps",
+              "CapToSmallCap"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterPosition",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Superscript",
+              "Subscript",
+              "OTSuperscript",
+              "OTSubscript",
+              "OTNumerator",
+              "OTDenominator"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLanguage",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "language"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterBaselineShift",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHorizontalScale",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterVerticalScale",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterSkew",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderline",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrikethru",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterNoBreak",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLigatures",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterOtfFeatures",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHidden",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderlineType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "none",
+              "single",
+              "words",
+              "double",
+              "thick",
+              "dotted",
+              "dashed",
+              "dotDash",
+              "dotDotDash",
+              "wave",
+              "doubleWave"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderlineColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterDoubleStrikethrough",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ltr",
+              "rtl",
+              "auto"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ltr",
+              "rtl"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterEastAsianFont",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexFont",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexFontSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexBold",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexItalic",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexScript",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontHint",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "default",
+              "eastAsia",
+              "cs"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterContentControl",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphLeftIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRightIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDropCapCharacters",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDropCapLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphHyphenation",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphHyphenationZone",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepLinesTogether",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepWithNext",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepAllLinesTogether",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepFirstLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepLastLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStartParagraph",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Anywhere",
+              "NextColumn",
+              "NextFrame",
+              "NextPage",
+              "NextOddPage",
+              "NextEvenPage"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SingleColumn",
+              "SpanColumns",
+              "SplitColumns"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanSplitColumnCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "keywords": [
+              "All"
+            ],
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnMinSpaceBefore",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnMinSpaceAfter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSplitColumnInsideGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSplitColumnOutsideGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRuleAbove",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "ParagraphRuleSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRuleBelow",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "ParagraphRuleSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphTabStops",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "TabStopSpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphListType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoList",
+              "BulletList",
+              "NumberedList"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletCharacter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingFormat",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletsTextAfter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingExpression",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingStartAt",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingContinue",
+          "nullable": true,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingLevel",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingApplyRestartPolicy",
+          "nullable": true,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletsCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphComposer",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "HL Composer",
+              "HL Single",
+              "HL Composer Optyca",
+              "HL Single Optyca",
+              "HL Composer J",
+              "HL Single J",
+              "Word First-fit"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphAutoLeading",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSingleWordJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "FullyJustified",
+              "LeftAlign",
+              "CenterAlign",
+              "RightAlign"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphLastLineIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBalanceRaggedLines",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoBalancing",
+              "FullyBalanced",
+              "PyramidShape",
+              "VeeShape"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "heavy": true,
+          "name": "content",
+          "nullable": true,
+          "type": {
+            "kind": "text",
+            "multiline": true
+          }
+        }
+      ],
+      "schema": "story",
+      "summary": "A range of a story's text: one paragraph. Its properties are the story's character and paragraph rows, read and written for the range."
+    },
+    {
+      "addressKinds": [
+        "textFrame",
+        "rectangle",
+        "oval",
+        "polygon",
+        "graphicLine",
+        "group",
+        "instance"
+      ],
+      "collections": [
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > frame"
+          },
+          "summary": "A group's members."
+        }
+      ],
+      "kind": "frame",
+      "methods": [
+        {
+          "args": [],
+          "calls": "paged.deleteElement",
+          "name": "delete",
+          "returns": "value",
+          "summary": "Delete the item.",
+          "this": "address"
+        },
+        {
+          "args": [
+            "length",
+            "length"
+          ],
+          "calls": "paged.duplicateElements",
+          "name": "duplicate",
+          "returns": {
+            "objects": {
+              "kind": "frame"
+            }
+          },
+          "summary": "Copies of the item offset by (dx, dy); answers them.",
+          "this": "addressList"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.placeFile",
+          "name": "place",
+          "returns": "value",
+          "summary": "Place a file of the sandbox in the frame (PlaceOptions).",
+          "this": "address"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.reorderElement",
+          "name": "reorder",
+          "returns": "value",
+          "summary": "Raise or lower the item: front, back, forward, backward or { index }.",
+          "this": "address"
+        },
+        {
+          "args": [
+            "object"
+          ],
+          "calls": "paged.linkFrames",
+          "name": "link",
+          "returns": "value",
+          "summary": "Thread this text frame's overflow into an empty text frame.",
+          "this": "address"
+        },
+        {
+          "args": [],
+          "calls": "paged.unlinkFrames",
+          "name": "unlink",
+          "returns": "value",
+          "summary": "Break the thread leaving this text frame.",
+          "this": "address"
+        },
+        {
+          "args": [],
+          "calls": "paged.dissolveGroup",
+          "name": "ungroup",
+          "returns": "value",
+          "summary": "Dissolve a group; its members stay.",
+          "this": "address"
+        },
+        {
+          "args": [],
+          "calls": "paged.inspect",
+          "name": "inspect",
+          "returns": "json",
+          "summary": "Every property of the item, as the Inspector reads it.",
+          "this": "address"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "frameBounds",
+          "nullable": false,
+          "origin": true,
+          "type": {
+            "kind": "bounds"
+          },
+          "units": "bounds"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTransform",
+          "nullable": true,
+          "type": {
+            "kind": "transform"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "imageContentTransform",
+          "nullable": true,
+          "type": {
+            "kind": "transform"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedObjectStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "objectStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "itemLayer",
+          "nullable": true,
+          "object": "layer",
+          "type": {
+            "kind": "ref",
+            "to": "layer"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInsetSpacing",
+          "nullable": false,
+          "type": {
+            "kind": "bounds"
+          },
+          "units": "bounds"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeEndCap",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ButtEndCap",
+              "RoundEndCap",
+              "ProjectingEndCap"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeStartArrowhead",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "SimpleArrowHead",
+              "SimpleWideArrowHead",
+              "TriangleArrowHead",
+              "TriangleWideArrowHead",
+              "BarbedArrowHead",
+              "CurvedArrowHead",
+              "CircleArrowHead",
+              "CircleSolidArrowHead",
+              "SquareArrowHead",
+              "SquareSolidArrowHead",
+              "BarArrowHead"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeEndArrowhead",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "SimpleArrowHead",
+              "SimpleWideArrowHead",
+              "TriangleArrowHead",
+              "TriangleWideArrowHead",
+              "BarbedArrowHead",
+              "CurvedArrowHead",
+              "CircleArrowHead",
+              "CircleSolidArrowHead",
+              "SquareArrowHead",
+              "SquareSolidArrowHead",
+              "BarArrowHead"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTextWrapMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "BoundingBoxTextWrap",
+              "Contour",
+              "JumpObjectTextWrap",
+              "NextColumnTextWrap"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTextWrapOffsets",
+          "nullable": false,
+          "type": {
+            "kind": "bounds"
+          },
+          "units": "bounds"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTextWrapContourType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "BoundingBox",
+              "DetectEdges",
+              "AlphaChannel",
+              "PhotoshopPath",
+              "GraphicFrame",
+              "SameAsClipping",
+              "UserModifiedPath"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameTextWrapContourIncludeInside",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFittingCrops",
+          "nullable": false,
+          "type": {
+            "kind": "bounds"
+          },
+          "units": "bounds"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFittingType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "Proportionally",
+              "FillProportionally",
+              "ContentToFrame",
+              "CenterContent",
+              "FrameToContent",
+              "ContentAwareFit"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadow",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "Drop"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowXOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowYOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "framePath",
+          "nullable": false,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "FramePath"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameNonprinting",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientFillAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientFillLength",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientStrokeAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientStrokeLength",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "textFrameColumnCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textFrameColumnGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "textFrameColumnBalance",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textFrameVerticalJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "TopAlign",
+              "CenterAlign",
+              "BottomAlign",
+              "JustifyAlign"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textFrameAutoSizing",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Off",
+              "HeightOnly",
+              "WidthOnly",
+              "HeightAndWidth",
+              "HeightAndWidthProportionally"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textFrameFirstBaseline",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "AscentOffset",
+              "CapHeight",
+              "XHeight",
+              "EmBoxHeight",
+              "LeadingOffset",
+              "FixedHeight"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textWrapInvert",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFittingReferencePoint",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "TopLeftAnchor",
+              "TopCenterAnchor",
+              "TopRightAnchor",
+              "LeftCenterAnchor",
+              "CenterAnchor",
+              "RightCenterAnchor",
+              "BottomLeftAnchor",
+              "BottomCenterAnchor",
+              "BottomRightAnchor"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameAutoFit",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "framePdfPage",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillRule",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NonZero",
+              "EvenOdd"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameImageAdjustments",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "RasterOp"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameMedia",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "MediaItem"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientStrokeMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Within",
+              "Along",
+              "Across"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientFillStart",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapeSides",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapeStarInset",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapePieStart",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapePieEnd",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapePreset",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapePresetAdjust",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameShapePresetText",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeStartOfficeHead",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeEndOfficeHead",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillMesh",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "MeshFillSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "framePatternTransform",
+          "nullable": true,
+          "type": {
+            "kind": "transform"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "StrokeStyle/$ID/Solid",
+              "StrokeStyle/$ID/Dashed",
+              "StrokeStyle/$ID/Dotted",
+              "StrokeStyle/$ID/Japanese Dots",
+              "StrokeStyle/$ID/Wavy",
+              "StrokeStyle/$ID/Thick - Thick",
+              "StrokeStyle/$ID/Thick - Thin",
+              "StrokeStyle/$ID/Thin - Thick",
+              "StrokeStyle/$ID/Thin - Thin"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeJoin",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "MiterEndJoin",
+              "RoundEndJoin",
+              "BevelEndJoin"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeMiterLimit",
+          "nullable": true,
+          "type": {
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeAlignment",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "CenterAlignment",
+              "InsideAlignment",
+              "OutsideAlignment"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeGapColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeGapTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeDashArray",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerOptionTopLeft",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "RoundedCorner",
+              "InverseRoundedCorner",
+              "InsetCorner",
+              "BeveledCorner",
+              "FancyCorner"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerOptionTopRight",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "RoundedCorner",
+              "InverseRoundedCorner",
+              "InsetCorner",
+              "BeveledCorner",
+              "FancyCorner"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerOptionBottomLeft",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "RoundedCorner",
+              "InverseRoundedCorner",
+              "InsetCorner",
+              "BeveledCorner",
+              "FancyCorner"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerOptionBottomRight",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "RoundedCorner",
+              "InverseRoundedCorner",
+              "InsetCorner",
+              "BeveledCorner",
+              "FancyCorner"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerRadiusTopLeft",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerRadiusTopRight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerRadiusBottomLeft",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameCornerRadiusBottomRight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameRotationAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameScaleX",
+          "nullable": true,
+          "type": {
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameScaleY",
+          "nullable": true,
+          "type": {
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFlipH",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFlipV",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOverprintFill",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOverprintStroke",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameOuterGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowSource",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "EdgeSourced",
+              "CenterSourced"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameInnerGlowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelStyle",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "OuterBevel",
+              "InnerBevel",
+              "Emboss",
+              "PillowEmboss"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelTechnique",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SmoothContour",
+              "ChiselHard",
+              "ChiselSoft"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelDepth",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Up",
+              "Down"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelSoften",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelAltitude",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelShadowColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelHighlightOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBevelShadowOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinDistance",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameSatinInvert",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFeatherWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFeatherCornerType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Sharp",
+              "Rounded",
+              "Diffusion"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherEnabled",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherLeftWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherRightWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherTopWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherBottomWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDirectionalFeatherChoke",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentOpacity",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "groupIsolateBlending",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "groupKnockout",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "groupClip",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "groupEffectStack",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "EffectEntrySpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "symbolInstanceTint",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "symbolInstanceNineSlice",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "symbolInstanceSymbol",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowBlendMode",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Dissolve",
+              "Darken",
+              "Multiply",
+              "ColorBurn",
+              "LinearBurn",
+              "DarkerColor",
+              "Lighten",
+              "Screen",
+              "ColorDodge",
+              "LinearDodge",
+              "LighterColor",
+              "Overlay",
+              "SoftLight",
+              "HardLight",
+              "VividLight",
+              "LinearLight",
+              "PinLight",
+              "HardMix",
+              "Difference",
+              "Exclusion",
+              "Subtract",
+              "Divide",
+              "Hue",
+              "Saturation",
+              "Color",
+              "Luminosity"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowSpread",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowNoise",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowKnockedOut",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameDropShadowUseGlobalLight",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameGradientFeather",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "GradientFeatherSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameEffectStack",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "EffectEntrySpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillEffectStack",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "EffectEntrySpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeEffectStack",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "EffectEntrySpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameContentEffectStack",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "EffectEntrySpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameAppearance",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "PaintLayerSpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "pluginMetadata",
+          "nullable": false,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "PluginMetadata"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredPosition",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "InlinePosition",
+              "AboveLine",
+              "Anchored"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchorPoint",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "TopLeftAnchor",
+              "TopCenterAnchor",
+              "TopRightAnchor",
+              "LeftCenterAnchor",
+              "CenterAnchor",
+              "RightCenterAnchor",
+              "BottomLeftAnchor",
+              "BottomCenterAnchor",
+              "BottomRightAnchor"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredXOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredYOffset",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredHorizontalReference",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredVerticalReference",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredHorizontalAlignment",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredVerticalAlignment",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredSpineRelative",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "anchoredLockPosition",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "elementVisible",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "elementLocked",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "itemName",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "imageUri",
+          "nullable": false,
+          "type": {
+            "kind": "ref",
+            "to": "uri"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "labels[]",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "label",
+          "nullable": false,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "groupTransform",
+          "nullable": true,
+          "type": {
+            "kind": "transform"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "imageBytes",
+          "nullable": true,
+          "type": {
+            "kind": "asset",
+            "shape": "data:<mime>;base64,<payload>"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "nextTextFrame",
+          "nullable": true,
+          "object": "frame",
+          "type": {
+            "kind": "ref",
+            "to": "textFrame"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "previousTextFrame",
+          "nullable": true,
+          "object": "frame",
+          "type": {
+            "kind": "ref",
+            "to": "textFrame"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "opacityMask",
+          "nullable": true,
+          "object": "frame",
+          "type": {
+            "kind": "ref",
+            "to": "pageItem"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "opacityMaskType",
+          "nullable": false,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "luminosity",
+              "alpha"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "opacityMaskInvert",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "opacityMaskClip",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "points[].anchor",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "points[].left",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "points[].right",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "points[].curveType",
+          "nullable": false,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Corner",
+              "Smooth"
+            ]
+          }
+        },
+        {
+          "access": "derived",
+          "name": "pdfPageCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "story",
+          "nullable": true,
+          "object": "story",
+          "type": {
+            "kind": "ref",
+            "to": "story"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "page",
+          "nullable": true,
+          "object": "page",
+          "type": {
+            "kind": "ref",
+            "to": "page"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "frameText",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "overflows",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "schema": "frame",
+      "summary": "A page item: a text frame, a graphic frame, a shape, a line, a group. A text frame knows its story and the text it holds."
+    },
+    {
+      "addressKinds": [
+        "layer"
+      ],
+      "collections": [
+        {
+          "name": "frames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > frame"
+          },
+          "summary": "The page items on the layer."
+        }
+      ],
+      "kind": "layer",
+      "methods": [
+        {
+          "args": [],
+          "calls": "paged.layerRemove",
+          "name": "delete",
+          "returns": "value",
+          "summary": "Remove the layer and every item on it.",
+          "this": "id"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "layerVisible",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "layerLocked",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "layerPrintable",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "layerName",
+          "nullable": false,
+          "type": {
+            "kind": "text"
+          }
+        }
+      ],
+      "schema": "layer",
+      "summary": "A layer."
+    },
+    {
+      "addressKinds": [
+        "swatch"
+      ],
+      "collections": [],
+      "kind": "swatch",
+      "methods": [
+        {
+          "args": [],
+          "calls": "paged.deleteSwatch",
+          "name": "delete",
+          "returns": "value",
+          "summary": "Delete the swatch.",
+          "this": "id"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "name",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "space",
+          "nullable": false,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "CMYK",
+              "RGB",
+              "LAB",
+              "Gray"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "value",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "model",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Process",
+              "Spot"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "alternateSpace",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "CMYK",
+              "RGB",
+              "LAB",
+              "Gray"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "alternateValue",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "color",
+          "nullable": false,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "SwatchColorSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "alpha",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "convertToProcess",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "inkAliasTo",
+          "nullable": true,
+          "object": "swatch",
+          "type": {
+            "kind": "ref",
+            "to": "swatch"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "swatchKind",
+          "nullable": false,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "process",
+              "spot",
+              "mixedInk",
+              "unknown",
+              "none",
+              "paper",
+              "black",
+              "registration"
+            ]
+          }
+        }
+      ],
+      "schema": "swatch",
+      "summary": "A colour or swatch."
+    },
+    {
+      "addressKinds": [
+        "style"
+      ],
+      "collections": [],
+      "kind": "style",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "characterFontSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterTracking",
+          "nullable": true,
+          "type": {
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontFamily",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontStyle",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLeading",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpaceBefore",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpaceAfter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphFirstLineIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "LeftAlign",
+              "CenterAlign",
+              "RightAlign",
+              "LeftJustified",
+              "CenterJustified",
+              "RightJustified",
+              "FullyJustified",
+              "ToBindingSide",
+              "AwayFromBindingSide"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStyleNextStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "paragraphStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStylePdfExportTag",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphLeftIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRightIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphHyphenationZone",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepWithNext",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepLinesTogether",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepAllLinesTogether",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepFirstLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepLastLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStartParagraph",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Anywhere",
+              "NextColumn",
+              "NextFrame",
+              "NextPage",
+              "NextOddPage",
+              "NextEvenPage"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphComposer",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "HL Composer",
+              "HL Single",
+              "HL Composer Optyca",
+              "HL Single Optyca",
+              "HL Composer J",
+              "HL Single J",
+              "Word First-fit"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SingleColumn",
+              "SpanColumns",
+              "SplitColumns"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanSplitColumnCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "keywords": [
+              "All"
+            ],
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnMinSpaceBefore",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnMinSpaceAfter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSplitColumnInsideGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSplitColumnOutsideGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphHyphenation",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphListType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoList",
+              "BulletList",
+              "NumberedList"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingFormat",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphAppliedNumberingList",
+          "nullable": true,
+          "object": "numberingList",
+          "type": {
+            "kind": "ref",
+            "to": "numberingList"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletsTextAfter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingExpression",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingStartAt",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingContinue",
+          "nullable": true,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingLevel",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingApplyRestartPolicy",
+          "nullable": true,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletsCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletCharacter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphTabStops",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "TabStopSpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterCase",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "AllCaps",
+              "SmallCaps",
+              "CapToSmallCap"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterPosition",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Superscript",
+              "Subscript",
+              "OTSuperscript",
+              "OTSubscript",
+              "OTNumerator",
+              "OTDenominator"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterBaselineShift",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderline",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrikethru",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLigatures",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterKerningMethod",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Metrics",
+              "Optical",
+              "None"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphAutoLeading",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSingleWordJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "FullyJustified",
+              "LeftAlign",
+              "CenterAlign",
+              "RightAlign"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphLastLineIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBalanceRaggedLines",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoBalancing",
+              "FullyBalanced",
+              "PyramidShape",
+              "VeeShape"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHidden",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderlineType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "none",
+              "single",
+              "words",
+              "double",
+              "thick",
+              "dotted",
+              "dashed",
+              "dotDash",
+              "dotDotDash",
+              "wave",
+              "doubleWave"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderlineColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterDoubleStrikethrough",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ltr",
+              "rtl"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterEastAsianFont",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexFont",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexFontSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexBold",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexItalic",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexScript",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontHint",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "default",
+              "eastAsia",
+              "cs"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ltr",
+              "rtl",
+              "auto"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterNoBreak",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "frameStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "objectStyleStrokeTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "objectStyleCornerRadius",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "objectStyleCornerOption",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "RoundedCorner",
+              "InverseRoundedCorner",
+              "InsetCorner",
+              "BeveledCorner",
+              "FancyCorner"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellVerticalJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "TopAlign",
+              "CenterAlign",
+              "BottomAlign",
+              "JustifyAlign"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellStyleRotationAngle",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellTopEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellTopEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellBottomEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellBottomEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellLeftEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellLeftEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellRightEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellRightEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleHeaderRegionCellStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "cellStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleBodyRegionCellStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "cellStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleFooterRegionCellStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "cellStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleLeftColumnRegionCellStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "cellStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleRightColumnRegionCellStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "cellStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleTopBorderStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleTopBorderStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleBottomBorderStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleBottomBorderStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleLeftBorderStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleLeftBorderStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleRightBorderStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleRightBorderStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleAlternatingFills",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "None",
+              "AlternatingRows",
+              "AlternatingColumns"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleStartRowFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleStartRowFillCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleStartRowFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleEndRowFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleEndRowFillCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "tableStyleEndRowFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "name",
+          "nullable": false,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readOnly",
+          "name": "basedOn",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "style"
+          }
+        }
+      ],
+      "schema": "style",
+      "summary": "A paragraph, character, object, cell or table style: the rows of its family."
+    },
+    {
+      "addressKinds": [],
+      "collections": [],
+      "kind": "section",
+      "methods": [],
+      "properties": [],
+      "schema": "section",
+      "summary": "A numbering section."
+    },
+    {
+      "addressKinds": [
+        "cell"
+      ],
+      "collections": [],
+      "kind": "cell",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "appliedCellStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "cellStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellFillTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellInsetTop",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellInsetLeft",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellInsetBottom",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellInsetRight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellVerticalJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "TopAlign",
+              "CenterAlign",
+              "BottomAlign",
+              "JustifyAlign"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellTopEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellTopEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellTopEdgeStrokeTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellBottomEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellBottomEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellBottomEdgeStrokeTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellLeftEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellLeftEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellLeftEdgeStrokeTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellRightEdgeStrokeColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellRightEdgeStrokeWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "cellRightEdgeStrokeTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "rowStartRow",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Anywhere",
+              "NextColumn",
+              "NextFrame",
+              "NextPage",
+              "NextOddPage",
+              "NextEvenPage"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "rowKeepWithNext",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "rowSpan",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "columnSpan",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        }
+      ],
+      "schema": "cell",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "colorGroup"
+      ],
+      "collections": [],
+      "kind": "colorGroup",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "name",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "members",
+          "nullable": false,
+          "object": "swatch",
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "ref",
+              "to": "swatch"
+            }
+          }
+        }
+      ],
+      "schema": "colorGroup",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "condition"
+      ],
+      "collections": [],
+      "kind": "condition",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "visible",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "schema": "condition",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "field"
+      ],
+      "collections": [],
+      "kind": "field",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "value",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        }
+      ],
+      "schema": "field",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "gradient"
+      ],
+      "collections": [],
+      "kind": "gradient",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "name",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "kind",
+          "nullable": false,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Linear",
+              "Radial"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "stops",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "GradientStopSpec"
+            }
+          }
+        }
+      ],
+      "schema": "gradient",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "guide"
+      ],
+      "collections": [],
+      "kind": "guide",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "position",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        }
+      ],
+      "schema": "guide",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "numberingList"
+      ],
+      "collections": [],
+      "kind": "numberingList",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "name",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "continueAcrossStories",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "continueAcrossDocuments",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        }
+      ],
+      "schema": "numberingList",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "table"
+      ],
+      "collections": [],
+      "kind": "table",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "appliedTableStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "tableStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "rows[].height",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "columns[].width",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "derived",
+          "name": "tableRowCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "tableColumnCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "tableHeaderRowCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "tableFooterRowCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        }
+      ],
+      "schema": "table",
+      "summary": ""
+    },
+    {
+      "addressKinds": [
+        "textVariable"
+      ],
+      "collections": [],
+      "kind": "textVariable",
+      "methods": [],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "textVariableName",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textVariableType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "CustomTextType",
+              "FileNameType",
+              "PageCountType",
+              "CreationDateType",
+              "ModificationDateType",
+              "OutputDateType",
+              "ChapterNumberType",
+              "MatchParagraphStyleType",
+              "MatchCharacterStyleType",
+              "LastPageNumberType",
+              "XrefPageNumberType",
+              "XrefChapterNumberType"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textVariableContents",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textVariableTextBefore",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textVariableTextAfter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "textVariableDateFormat",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        }
+      ],
+      "schema": "textVariable",
+      "summary": ""
+    }
+  ],
+  "object": {
+    "methods": [
+      {
+        "args": "(path, { units, origin }?)",
+        "name": "get"
+      },
+      {
+        "args": "(path, value, { units, origin }?)",
+        "name": "set"
+      }
+    ],
+    "properties": [
+      "document",
+      "kind",
+      "address",
+      "isValid",
+      "properties"
+    ]
+  },
+  "references": [
+    {
+      "kind": "story",
+      "prefix": "story:",
+      "to": "story"
+    },
+    {
+      "kind": "spread",
+      "prefix": "spread:",
+      "to": "spread"
+    },
+    {
+      "kind": "page",
+      "prefix": "page:",
+      "to": "page"
+    },
+    {
+      "kind": "frame",
+      "prefix": "frame:",
+      "to": "textFrame"
+    },
+    {
+      "kind": "frame",
+      "prefix": "frame:",
+      "to": "pageItem"
+    },
+    {
+      "kind": "layer",
+      "prefix": "layer:",
+      "to": "layer"
+    },
+    {
+      "kind": "swatch",
+      "prefix": "swatch:",
+      "to": "swatch"
+    },
+    {
+      "kind": "master",
+      "prefix": "master:",
+      "to": "master"
+    },
+    {
+      "kind": "style",
+      "prefix": "style:paragraph/",
+      "to": "paragraphStyle"
+    },
+    {
+      "kind": "style",
+      "prefix": "style:character/",
+      "to": "characterStyle"
+    },
+    {
+      "kind": "style",
+      "prefix": "style:object/",
+      "to": "objectStyle"
+    },
+    {
+      "kind": "style",
+      "prefix": "style:cell/",
+      "to": "cellStyle"
+    },
+    {
+      "kind": "style",
+      "prefix": "style:table/",
+      "to": "tableStyle"
+    },
+    {
+      "kind": "condition",
+      "prefix": "condition:",
+      "to": "condition"
+    },
+    {
+      "kind": "numberingList",
+      "prefix": "numberingList:",
+      "to": "numberingList"
+    }
+  ],
+  "settings": {
+    "defaultDpi": 72,
+    "defaultOrigin": "page",
+    "defaultUnits": "pt",
+    "origins": [
+      "page",
+      "spread"
+    ],
+    "units": [
+      "pt",
+      "mm",
+      "cm",
+      "in",
+      "pc",
+      "px"
+    ]
+  }
+}

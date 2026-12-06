@@ -109,6 +109,12 @@ pub enum RefKind {
     PageItem,
     /// A style of the target's own family (a definition's `basedOn`).
     Style,
+    /// A story, by its `Self` id (engine ADR 1322: a frame's story).
+    Story,
+    /// A spread, by its `Self` id (a page's spread).
+    Spread,
+    /// A body page, by its `Self` id (the page an item is on).
+    Page,
 }
 
 /// The `paged_mutate::Value` variant the apply layer takes, spelled as

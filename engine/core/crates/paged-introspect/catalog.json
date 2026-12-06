@@ -1709,6 +1709,13 @@
       "summary": "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."
     },
     {
+      "name": "paged.paragraphs",
+      "params": "(storyId)",
+      "returns": "string[] (storyRange addresses) JSON | null",
+      "kind": "read",
+      "summary": "A story's paragraphs as storyRange addresses, in order: offsets count characters and not paragraph marks, as every story range does. null for a story the document does not have. The object model's story.paragraphs (engine ADR 1322)."
+    },
+    {
       "name": "paged.exportProfiles",
       "params": "(kind)",
       "returns": "[{name, kind, description}] JSON",
@@ -15859,6 +15866,48 @@
       ]
     },
     {
+      "addressKind": "frame",
+      "path": "label",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "readWrite",
+      "virtual": {
+        "op": "setPluginMetadata",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "TextFrame",
+          "attribute": "Label",
+          "kind": "properties-child"
+        },
+        {
+          "element": "Rectangle",
+          "attribute": "Label",
+          "kind": "properties-child"
+        },
+        {
+          "element": "Oval",
+          "attribute": "Label",
+          "kind": "properties-child"
+        },
+        {
+          "element": "GraphicLine",
+          "attribute": "Label",
+          "kind": "properties-child"
+        },
+        {
+          "element": "Polygon",
+          "attribute": "Label",
+          "kind": "properties-child"
+        }
+      ]
+    },
+    {
       "addressKind": "group",
       "path": "groupTransform",
       "type": {
@@ -16336,6 +16385,88 @@
       "wire": "text",
       "nullable": true,
       "access": "readOnly",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
+      "path": "story",
+      "type": {
+        "kind": "ref",
+        "to": "story"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
+      "path": "page",
+      "type": {
+        "kind": "ref",
+        "to": "page"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
+      "path": "frameText",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
+      "path": "overflows",
+      "type": {
+        "kind": "bool"
+      },
+      "wire": "bool",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "story",
+      "path": "frames",
+      "type": {
+        "kind": "list",
+        "of": "struct",
+        "shape": "textFrame ref"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "page",
+      "path": "spread",
+      "type": {
+        "kind": "ref",
+        "to": "spread"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "page",
+      "path": "name",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "derived",
       "bindable": false
     },
     {
@@ -22492,6 +22623,48 @@
         ]
       },
       {
+        "addressKind": "frame",
+        "path": "label",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": false,
+        "access": "readWrite",
+        "virtual": {
+          "op": "setPluginMetadata",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "TextFrame",
+            "attribute": "Label",
+            "kind": "properties-child"
+          },
+          {
+            "element": "Rectangle",
+            "attribute": "Label",
+            "kind": "properties-child"
+          },
+          {
+            "element": "Oval",
+            "attribute": "Label",
+            "kind": "properties-child"
+          },
+          {
+            "element": "GraphicLine",
+            "attribute": "Label",
+            "kind": "properties-child"
+          },
+          {
+            "element": "Polygon",
+            "attribute": "Label",
+            "kind": "properties-child"
+          }
+        ]
+      },
+      {
         "addressKind": "group",
         "appliesTo": [
           "group"
@@ -22757,6 +22930,52 @@
         "access": "derived",
         "bindable": false,
         "wire": "length"
+      },
+      {
+        "addressKind": "frame",
+        "path": "story",
+        "type": {
+          "kind": "ref",
+          "to": "story"
+        },
+        "nullable": true,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
+      },
+      {
+        "addressKind": "frame",
+        "path": "page",
+        "type": {
+          "kind": "ref",
+          "to": "page"
+        },
+        "nullable": true,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
+      },
+      {
+        "addressKind": "frame",
+        "path": "frameText",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
+      },
+      {
+        "addressKind": "frame",
+        "path": "overflows",
+        "type": {
+          "kind": "bool"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "bool"
       }
     ],
     "gradient": [
@@ -23325,6 +23544,29 @@
         "access": "derived",
         "bindable": false,
         "wire": "length"
+      },
+      {
+        "addressKind": "page",
+        "path": "spread",
+        "type": {
+          "kind": "ref",
+          "to": "spread"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
+      },
+      {
+        "addressKind": "page",
+        "path": "name",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
       }
     ],
     "section": [
@@ -25281,6 +25523,21 @@
         "access": "derived",
         "bindable": false,
         "wire": "bool"
+      },
+      {
+        "addressKind": "story",
+        "path": "frames",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "ref",
+            "to": "textFrame"
+          }
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
       },
       {
         "addressKind": "storyRange",

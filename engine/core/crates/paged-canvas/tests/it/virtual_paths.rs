@@ -1310,6 +1310,56 @@ fn every_derived_row_reads_what_its_collection_reports() {
                 },
                 Some(Value::Length(None)),
             ),
+            // Engine ADR 1322 — what an item, a page and a story are part
+            // of: the reads the frame chain and the geometry report.
+            ("story", "frames") => {
+                let chain: Vec<String> = m
+                    .frame_chain(&t.story)
+                    .into_iter()
+                    .map(|l| l.frame_id)
+                    .collect();
+                (story_target.clone(), Some(Value::Text(chain.join(" "))))
+            }
+            ("frame", "story" | "frameText" | "overflows") => {
+                let link = m
+                    .frame_chain(&t.story)
+                    .into_iter()
+                    .last()
+                    .expect("the story has a frame");
+                let target = VirtualTarget::Element {
+                    element_id: paged_wire::ElementId::TextFrame(link.frame_id.clone()),
+                };
+                let want = match row.path {
+                    "story" => Some(Value::Text(t.story.clone())),
+                    "overflows" => Some(Value::Bool(link.overflow)),
+                    _ => None,
+                };
+                (target, want)
+            }
+            ("frame", "page") => {
+                let page = m
+                    .element_geometry(std::slice::from_ref(&t.frame))
+                    .into_iter()
+                    .next()
+                    .and_then(|g| g.page_id)
+                    .map_or(Value::Length(None), |p| Value::Text(p.0));
+                (
+                    VirtualTarget::Element {
+                        element_id: t.frame.clone(),
+                    },
+                    Some(page),
+                )
+            }
+            ("page", "spread" | "name") => (
+                VirtualTarget::Page {
+                    page_id: t.page.clone(),
+                },
+                Some(Value::Text(if row.path == "name" {
+                    page.name.clone()
+                } else {
+                    page.spread_id.clone().unwrap_or_default()
+                })),
+            ),
             ("style", "basedOn") => {
                 // Every family's definition answers it; probed on each.
                 for (family, id) in &t.styles {

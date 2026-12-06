@@ -226,10 +226,13 @@ impl App {
         let assets = self.assets.clone();
         let mut session = DocSession::with_sink(self.notices);
         session.register_fonts(&assets)?;
+        // The fallback face an opened document gets: a new one sets its
+        // text in the same face.
+        let font = crate::OpenOptionsExt::fallback_font(&assets)?;
         let reply = session.send(MainToWorkerKind::NewBlankDocument {
             width_pt,
             height_pt,
-            font: None,
+            font,
             pages: (spec.pages > 1).then_some(spec.pages),
             facing_pages: spec.facing,
         })?;

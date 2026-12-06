@@ -177,9 +177,16 @@ pub fn contract_type(t: &TypeJson, path: &str) -> Option<ContractType> {
         ValueType::Struct => open_struct(t.shape),
         ValueType::List => ContractType::List {
             of: Box::new(match t.of {
-                Some(ValueType::Struct) if t.shape == Some("swatch ref") => ContractType::Ref {
-                    to: "swatch".to_string(),
-                },
+                // A list of references (`swatch ref`, `textFrame ref`).
+                Some(ValueType::Struct) if t.shape.is_some_and(|s| s.ends_with(" ref")) => {
+                    ContractType::Ref {
+                        to: t
+                            .shape
+                            .unwrap_or_default()
+                            .trim_end_matches(" ref")
+                            .to_string(),
+                    }
+                }
                 Some(ValueType::Struct) => open_struct(t.shape),
                 Some(item) => contract_type(
                     &TypeJson {

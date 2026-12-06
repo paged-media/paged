@@ -11,7 +11,7 @@
     "engine/core/crates/paged-canvas/src/channel.rs": 7665,
     "modules/image/image-js/src/layers.rs": 7662,
     "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 7012,
-    "engine/core/crates/paged-script/src/lib.rs": 6510,
+    "engine/core/crates/paged-script/src/lib.rs": 6490,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6312,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6144,
     "engine/core/crates/idml-import/src/spread.rs": 5868,
@@ -31,7 +31,7 @@
     "modules/sheet/packages/sheet-bundle/src/lower.ts": 3491,
     "engine/core/crates/paged-renderer/src/pipeline/shapes.rs": 3445,
     "modules/doc/docx-conformance/src/lib.rs": 3256,
-    "engine/core/crates/paged-mutate/src/apply/layer.rs": 3250,
+    "engine/core/crates/paged-mutate/src/apply/layer.rs": 3196,
     "engine/core/crates/paged-wire/src/lib.rs": 3172,
     "engine/core/crates/paged-scene/src/lib.rs": 3164,
     "modules/slide/pptx-export/src/slide.rs": 3068,
@@ -71,13 +71,13 @@
     "modules/image/image-js/src/ingest.rs": 2131,
     "engine/core/crates/paged-canvas/src/snap.rs": 2125,
     "modules/draw/packages/draw-bundle/src/commands/pattern.ts": 2116,
-    "engine/core/crates/paged-canvas/src/virtual_set.rs": 2107,
     "modules/image/image-js/src/layers/fold.rs": 2107,
     "engine/core/crates/paged-cli/src/data.rs": 2088,
     "modules/sheet/sheet-calc/src/lib.rs": 2087,
     "engine/core/crates/paged-canvas/src/explain.rs": 2071,
     "engine/core/crates/idml-export/src/emit.rs": 2067,
     "engine/core/crates/paged-psd/src/layer_pixels.rs": 2064,
+    "engine/core/crates/paged-canvas/src/virtual_set.rs": 2059,
     "engine/core/crates/paged-text/src/compose.rs": 2055
   }
 }

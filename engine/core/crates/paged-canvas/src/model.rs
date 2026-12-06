@@ -42,6 +42,7 @@ mod fonts;
 mod history;
 mod load;
 mod lowering;
+mod object_rows;
 mod package;
 mod page_item_entries;
 mod properties;
@@ -51,6 +52,7 @@ mod resources;
 mod scene_geometry;
 mod scene_layers;
 mod session;
+pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
 #[cfg(test)]
 mod tests;

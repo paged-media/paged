@@ -829,7 +829,7 @@ impl CanvasModel {
 
     // ─────────────────────────────────────────────────────────── text
 
-    fn story_chars(&self, story_id: &str) -> u32 {
+    pub(crate) fn story_chars(&self, story_id: &str) -> u32 {
         self.scene
             .stories
             .iter()

@@ -697,6 +697,8 @@ fn host_functions() -> Vec<HostFn> {
            "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform, layers): a picture in the frame, an SVG or a PSD's layers as page items in its place. What `paged place` does."),
         f!("paged.fillTemplate", "(values)", "true", "document",
            "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."),
+        f!("paged.paragraphs", "(storyId)", "string[] (storyRange addresses) JSON | null", "read",
+           "A story's paragraphs as storyRange addresses, in order: offsets count characters and not paragraph marks, as every story range does. null for a story the document does not have. The object model's story.paragraphs (engine ADR 1322)."),
         f!("paged.exportProfiles", "(kind)", "[{name, kind, description}] JSON", "document",
            "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."),
         // --- console (captured into the run output) ---
