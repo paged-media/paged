@@ -292,7 +292,11 @@ fn a_script_with_no_document_says_so() {
         r#"try { paged.open("/in/nope.idml") } catch (e) { console.log(e.code) }
            try { paged.open("/in/a.idml", { fontz: [] }) } catch (e) { console.log(e.code) }
            try { paged.create({ size: "a4" }).export("/out/x.png", { dpix: 1 }) }
-           catch (e) { console.log(e.code) }"#,
+           catch (e) { console.log(e.code) }
+           try { paged.read({ kind: "nonsense" }) } catch (e) { console.log(e.code) }
+           try { paged.read({ kind: "newBlankDocument", payload: {} }) }
+           catch (e) { console.log(e.code) }
+           console.log(JSON.parse(paged.read({ kind: "requestLayers" })).kind);"#,
         ScriptBudget::default(),
     );
     assert_eq!(result.error, None);
@@ -301,7 +305,10 @@ fn a_script_with_no_document_says_so() {
         [
             "[log] notFound",
             "[log] invalidOptions",
-            "[log] invalidOptions"
+            "[log] invalidOptions",
+            "[log] invalid",
+            "[log] invalid",
+            "[log] layers"
         ]
     );
 }

@@ -137,6 +137,9 @@ failure) is `package::into_folder`; `paged new` creates through `App`.
 - `DocumentHost` gained `render`, `package`, `place`, `fill_template` and `read` with an
   `Unsupported` default; `PdfSettings::Options` carries `PdfExportOptions`. The test host refuses
   open options other than `copy` rather than ignoring them.
+- `read` takes the request as JSON and answers the reply's JSON text: the host (de)serializes the
+  wire's types. Typed, `paged-script` instantiated that code a second time in the engine's wasm
+  (beside the dispatcher's), over a megabyte; the canvas wasm stays within its size budget.
 - Five commands are recorded as pending in the parity table: `data batch`, `data bindings` and
   `data apply` (paged.data's session lives in `paged-cli` until the Rust data merge, PM-0022
   Phase 5) and `parts write`, `parts delete` (the modules' door).

@@ -175,13 +175,13 @@ pub trait DocumentHost {
     }
 
     /// Ask one of the engine's diagnostic reads of a document: a wire
-    /// request that only answers (`paged read`'s), answered as the wire
-    /// answers it.
-    fn read(
-        &mut self,
-        doc: DocHandle,
-        request: &paged_canvas::channel::MainToWorkerKind,
-    ) -> Result<paged_canvas::channel::WorkerToMainKind, HostError> {
+    /// request that only answers (`paged read`'s), as the wire's JSON
+    /// (`{ kind, payload }`), answered with the reply's JSON text, as
+    /// `paged read --compact` prints it. A request that is not a read is
+    /// `Invalid`; a read the engine refuses is `Engine`. JSON in and out:
+    /// the wire's types are (de)serialized by the host, so a runtime that
+    /// only calls this (the editor's wasm) carries no second copy of them.
+    fn read(&mut self, doc: DocHandle, request: &serde_json::Value) -> Result<String, HostError> {
         let _ = (doc, request);
         Err(unsupported("answer the engine's reads"))
     }

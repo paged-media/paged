@@ -69,13 +69,15 @@ fn paragraphs() {
 #[test]
 fn read() {
     covers!("script:paged.read");
-    // The reads go through a document host (the command line's: its
-    // conformance tests compare them with `paged read`, byte for byte).
+    // The reads go through a document host, which parses the request (the
+    // command line's: its conformance tests compare them with `paged read`,
+    // byte for byte; paged-host's tests the codes of a request that is not
+    // a read).
     let mut m = blank();
     let e = err(&mut m, "paged.read({ kind: 'requestLayers' })");
     assert!(e.contains("noDocumentHost"), "{e}");
     let e = err(&mut m, "paged.read({ kind: 'nonsense' })");
-    assert!(e.contains("invalidRequest"), "{e}");
+    assert!(e.contains("noDocumentHost"), "{e}");
 }
 
 #[test]

@@ -665,9 +665,23 @@ impl DocumentHost for App {
     fn read(
         &mut self,
         doc: DocHandle,
-        request: &paged_canvas::channel::MainToWorkerKind,
-    ) -> std::result::Result<paged_canvas::channel::WorkerToMainKind, HostError> {
-        Ok(crate::reads::read(self.session(doc)?, request.clone())?)
+        request: &serde_json::Value,
+    ) -> std::result::Result<String, HostError> {
+        let request: MainToWorkerKind = serde_json::from_value(request.clone()).map_err(|e| {
+            HostError::new(
+                HostErrorKind::Invalid,
+                format!("a read is {{ kind, payload }}: {e}"),
+            )
+        })?;
+        let engine = |message: String| HostError::new(HostErrorKind::Engine, message);
+        match crate::reads::read(self.session(doc)?, request)? {
+            WorkerToMainKind::MutationFailed { error } => {
+                Err(engine(serde_json::to_string(&error).unwrap_or_default()))
+            }
+            WorkerToMainKind::PagedPartFailed { error } => Err(engine(error)),
+            // The text `paged read --compact` prints (paged-cli's `emit`).
+            reply => serde_json::to_string(&reply).map_err(|e| engine(e.to_string())),
+        }
     }
 
     fn asset(&mut self, path: &VPath) -> std::result::Result<Vec<u8>, HostError> {
