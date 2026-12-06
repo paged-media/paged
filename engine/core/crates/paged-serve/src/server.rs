@@ -1,0 +1,537 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The listeners, the routes and the HTTP/1 connections: the one place
+//! that speaks HTTP.
+
+use std::convert::Infallible;
+use std::future::Future;
+use std::net::{SocketAddr, TcpListener as StdListener, ToSocketAddrs};
+use std::pin::pin;
+use std::sync::atomic::{AtomicU64, AtomicUsize, Ordering};
+use std::sync::{Arc, Mutex};
+use std::task::Poll;
+use std::time::{Duration, Instant, SystemTime};
+
+use bytes::Bytes;
+use http_body_util::{BodyExt, Full, LengthLimitError, Limited};
+use hyper::body::Incoming;
+use hyper::header::{CONNECTION, CONTENT_LENGTH};
+use hyper::server::conn::http1;
+use hyper::service::service_fn;
+use hyper_util::rt::{TokioIo, TokioTimer};
+use tokio::sync::{watch, Notify};
+
+use crate::pool::panic_text;
+use crate::{
+    ConnId, ConnectionCtx, HttpVersion, Log, Rejection, Request, RequestLog, Response, Service,
+};
+
+/// The server's timeouts and its log.
+#[derive(Debug, Clone)]
+pub struct Config {
+    /// How long a client may take to send a request's head, counted from
+    /// when the server starts waiting for it. A keep-alive connection that
+    /// sends nothing for this long is closed.
+    pub header_timeout: Duration,
+    /// How long a client may take to send a request's body.
+    pub body_timeout: Duration,
+    /// How long a shutdown waits for the requests in flight.
+    pub shutdown_grace: Duration,
+    pub log: Log,
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Config {
+            header_timeout: Duration::from_secs(300),
+            body_timeout: Duration::from_secs(60),
+            shutdown_grace: Duration::from_secs(10),
+            log: Log::Stderr,
+        }
+    }
+}
+
+/// The services of one listener: mounted by path prefix, the longest
+/// matching prefix wins; the fallback answers every other path.
+#[derive(Clone, Default)]
+pub struct Routes {
+    mounts: Vec<(String, Arc<dyn Service>)>,
+    fallback: Option<Arc<dyn Service>>,
+}
+
+impl Routes {
+    pub fn new() -> Routes {
+        Routes::default()
+    }
+
+    /// `service` answers `prefix` and every path below it (`/run` answers
+    /// `/run` and `/run/x`, not `/runner`).
+    pub fn mount(mut self, prefix: &str, service: Arc<dyn Service>) -> Routes {
+        let trimmed = prefix.trim_end_matches('/');
+        let prefix = if trimmed.starts_with('/') {
+            trimmed.to_string()
+        } else {
+            format!("/{trimmed}")
+        };
+        self.mounts.retain(|(p, _)| *p != prefix);
+        self.mounts.push((prefix, service));
+        self
+    }
+
+    /// `service` answers every path no mount does.
+    pub fn fallback(mut self, service: Arc<dyn Service>) -> Routes {
+        self.fallback = Some(service);
+        self
+    }
+
+    /// The service for `path` and the prefix it was mounted at (empty for
+    /// the fallback).
+    pub fn route(&self, path: &str) -> Option<(&str, &Arc<dyn Service>)> {
+        self.mounts
+            .iter()
+            .filter(|(p, _)| {
+                p.is_empty()
+                    || path
+                        .strip_prefix(p.as_str())
+                        .is_some_and(|rest| rest.is_empty() || rest.starts_with('/'))
+            })
+            .max_by_key(|(p, _)| p.len())
+            .map(|(p, s)| (p.as_str(), s))
+            .or_else(|| self.fallback.as_ref().map(|s| ("", s)))
+    }
+}
+
+/// A server being assembled: its listeners are bound as they are added, so
+/// an address in use fails here, before anything runs.
+pub struct Server {
+    config: Config,
+    listeners: Vec<(StdListener, SocketAddr, Arc<Routes>)>,
+}
+
+/// A running server.
+pub struct ServerHandle {
+    addrs: Vec<SocketAddr>,
+    stop: watch::Sender<bool>,
+    thread: Option<std::thread::JoinHandle<()>>,
+}
+
+impl Server {
+    pub fn new(config: Config) -> Server {
+        Server {
+            config,
+            listeners: Vec::new(),
+        }
+    }
+
+    /// Bind a listener at `addr` serving `routes`. Port 0 takes a free port
+    /// ([`ServerHandle::local_addrs`] says which).
+    pub fn listen(mut self, addr: impl ToSocketAddrs, routes: Routes) -> std::io::Result<Server> {
+        let listener = StdListener::bind(addr)?;
+        listener.set_nonblocking(true)?;
+        let local = listener.local_addr()?;
+        self.listeners.push((listener, local, Arc::new(routes)));
+        Ok(self)
+    }
+
+    /// Start serving on a thread of the server's own.
+    pub fn start(self) -> std::io::Result<ServerHandle> {
+        let runtime = tokio::runtime::Builder::new_current_thread()
+            .enable_io()
+            .enable_time()
+            .thread_name("paged-serve")
+            .build()?;
+        let addrs = self.listeners.iter().map(|(_, a, _)| *a).collect();
+        let (stop, stopping) = watch::channel(false);
+        let config = Arc::new(self.config);
+        let grace = config.shutdown_grace;
+        let listeners = self.listeners;
+        let thread = std::thread::Builder::new()
+            .name("paged-serve".into())
+            .spawn(move || {
+                runtime.block_on(serve(listeners, config, stopping));
+                runtime.shutdown_timeout(grace);
+            })?;
+        Ok(ServerHandle {
+            addrs,
+            stop,
+            thread: Some(thread),
+        })
+    }
+}
+
+impl ServerHandle {
+    /// The listeners' addresses, in the order they were added.
+    pub fn local_addrs(&self) -> &[SocketAddr] {
+        &self.addrs
+    }
+
+    /// Stop accepting, let the requests in flight finish (within the
+    /// configured grace) and close every connection.
+    pub fn shutdown(&self) {
+        let _ = self.stop.send(true);
+    }
+
+    /// Wait until the server has stopped: after [`ServerHandle::shutdown`],
+    /// or never.
+    pub fn join(mut self) {
+        if let Some(t) = self.thread.take() {
+            let _ = t.join();
+        }
+    }
+}
+
+impl Drop for ServerHandle {
+    fn drop(&mut self) {
+        if let Some(t) = self.thread.take() {
+            self.shutdown();
+            let _ = t.join();
+        }
+    }
+}
+
+/// The connections open, and a wake-up when one closes.
+#[derive(Default)]
+struct Live {
+    count: AtomicUsize,
+    closed: Notify,
+}
+
+enum Either<A, B> {
+    Left(A),
+    Right(B),
+}
+
+/// Whichever of two futures ends first.
+async fn first<A: Future, B: Future>(a: A, b: B) -> Either<A::Output, B::Output> {
+    let mut a = pin!(a);
+    let mut b = pin!(b);
+    std::future::poll_fn(|cx| {
+        if let Poll::Ready(x) = a.as_mut().poll(cx) {
+            return Poll::Ready(Either::Left(x));
+        }
+        if let Poll::Ready(y) = b.as_mut().poll(cx) {
+            return Poll::Ready(Either::Right(y));
+        }
+        Poll::Pending
+    })
+    .await
+}
+
+/// Ends when the server is told to stop (or its handle is gone).
+async fn stopped(mut stop: watch::Receiver<bool>) {
+    while !*stop.borrow_and_update() {
+        if stop.changed().await.is_err() {
+            return;
+        }
+    }
+}
+
+async fn serve(
+    listeners: Vec<(StdListener, SocketAddr, Arc<Routes>)>,
+    config: Arc<Config>,
+    stop: watch::Receiver<bool>,
+) {
+    let live = Arc::new(Live::default());
+    let next = Arc::new(AtomicU64::new(1));
+    for (listener, local, routes) in listeners {
+        match tokio::net::TcpListener::from_std(listener) {
+            Ok(listener) => {
+                tokio::spawn(accept(
+                    listener,
+                    local,
+                    routes,
+                    config.clone(),
+                    stop.clone(),
+                    live.clone(),
+                    next.clone(),
+                ));
+            }
+            Err(e) => eprintln!("paged-serve: listener {local}: {e}"),
+        }
+    }
+    stopped(stop).await;
+    let drained = async {
+        loop {
+            let closed = live.closed.notified();
+            if live.count.load(Ordering::SeqCst) == 0 {
+                return;
+            }
+            closed.await;
+        }
+    };
+    let _ = tokio::time::timeout(config.shutdown_grace, drained).await;
+}
+
+async fn accept(
+    listener: tokio::net::TcpListener,
+    local: SocketAddr,
+    routes: Arc<Routes>,
+    config: Arc<Config>,
+    stop: watch::Receiver<bool>,
+    live: Arc<Live>,
+    next: Arc<AtomicU64>,
+) {
+    loop {
+        let (stream, peer) = match first(listener.accept(), stopped(stop.clone())).await {
+            Either::Right(()) => return,
+            Either::Left(Ok(accepted)) => accepted,
+            Either::Left(Err(e)) => {
+                // Out of file descriptors, most often: wait for some to close.
+                eprintln!("paged-serve: accept on {local} failed: {e}");
+                tokio::time::sleep(Duration::from_millis(50)).await;
+                continue;
+            }
+        };
+        let _ = stream.set_nodelay(true);
+        let id = ConnId(next.fetch_add(1, Ordering::Relaxed));
+        live.count.fetch_add(1, Ordering::SeqCst);
+        tokio::spawn(connection(
+            stream,
+            id,
+            peer,
+            local,
+            routes.clone(),
+            config.clone(),
+            stop.clone(),
+            live.clone(),
+        ));
+    }
+}
+
+#[allow(clippy::too_many_arguments)]
+async fn connection(
+    stream: tokio::net::TcpStream,
+    id: ConnId,
+    peer: SocketAddr,
+    local: SocketAddr,
+    routes: Arc<Routes>,
+    config: Arc<Config>,
+    stop: watch::Receiver<bool>,
+    live: Arc<Live>,
+) {
+    {
+        // The connection's state lives as long as the connection: the slots
+        // drop with the last request answered on it.
+        let ctx = Arc::new(Mutex::new(ConnectionCtx::new(id, peer, local)));
+        let svc = {
+            let config = config.clone();
+            service_fn(move |req| handle(req, routes.clone(), config.clone(), ctx.clone()))
+        };
+        let mut builder = http1::Builder::new();
+        builder
+            .timer(TokioTimer::new())
+            .header_read_timeout(config.header_timeout)
+            .keep_alive(true);
+        let conn = builder.serve_connection(TokioIo::new(stream), svc);
+        let mut conn = pin!(conn);
+        if let Either::Right(()) = first(conn.as_mut(), stopped(stop)).await {
+            conn.as_mut().graceful_shutdown();
+            let _ = tokio::time::timeout(config.shutdown_grace, conn.as_mut()).await;
+        }
+    }
+    live.count.fetch_sub(1, Ordering::SeqCst);
+    live.closed.notify_waiters();
+}
+
+fn now_ms() -> u64 {
+    SystemTime::now()
+        .duration_since(SystemTime::UNIX_EPOCH)
+        .map_or(0, |d| d.as_millis() as u64)
+}
+
+/// Read the body within the service's limit and the server's timeout.
+async fn read_body(
+    headers: &hyper::HeaderMap,
+    body: Incoming,
+    limit: usize,
+    timeout: Duration,
+) -> Result<Bytes, Rejection> {
+    let declared = headers
+        .get(CONTENT_LENGTH)
+        .and_then(|v| v.to_str().ok())
+        .and_then(|v| v.trim().parse::<u64>().ok());
+    // Refused before a byte is read, so `Expect: 100-continue` is answered
+    // with the refusal rather than a go-ahead.
+    if declared.is_some_and(|n| n > limit as u64) {
+        return Err(Rejection::TooLarge { limit });
+    }
+    match tokio::time::timeout(timeout, Limited::new(body, limit).collect()).await {
+        Err(_) => Err(Rejection::BodyTimeout),
+        Ok(Err(e)) if e.downcast_ref::<LengthLimitError>().is_some() => {
+            Err(Rejection::TooLarge { limit })
+        }
+        Ok(Err(e)) => Err(Rejection::BadBody(e.to_string())),
+        Ok(Ok(collected)) => Ok(collected.to_bytes()),
+    }
+}
+
+async fn handle(
+    req: hyper::Request<Incoming>,
+    routes: Arc<Routes>,
+    config: Arc<Config>,
+    ctx: Arc<Mutex<ConnectionCtx>>,
+) -> Result<hyper::Response<Full<Bytes>>, Infallible> {
+    let started = Instant::now();
+    let at_ms = now_ms();
+    let (parts, body) = req.into_parts();
+    let path = parts.uri.path().to_string();
+    let (conn, peer, listener) = {
+        let c = ctx.lock().unwrap_or_else(|p| p.into_inner());
+        (c.id(), c.peer(), c.local())
+    };
+    let mut log = RequestLog {
+        at_ms,
+        listener,
+        conn,
+        peer,
+        method: parts.method.as_str().to_string(),
+        path: path.clone(),
+        service: String::new(),
+        status: 0,
+        bytes_in: 0,
+        bytes_out: 0,
+        ms: 0.0,
+    };
+    let response = match routes.route(&path) {
+        None => Response::text(404, format!("nothing is served at {path}")),
+        Some((mount, service)) => {
+            log.service = service.name().to_string();
+            match read_body(
+                &parts.headers,
+                body,
+                service.max_body(),
+                config.body_timeout,
+            )
+            .await
+            {
+                Err(why) => service.reject(&why).closing(),
+                Ok(bytes) => {
+                    log.bytes_in = bytes.len();
+                    let request = Request {
+                        method: parts.method.as_str().to_string(),
+                        path,
+                        query: parts.uri.query().map(str::to_string),
+                        version: if parts.version == hyper::Version::HTTP_10 {
+                            HttpVersion::Http10
+                        } else {
+                            HttpVersion::Http11
+                        },
+                        headers: parts
+                            .headers
+                            .iter()
+                            .map(|(k, v)| {
+                                (
+                                    k.as_str().to_string(),
+                                    String::from_utf8_lossy(v.as_bytes()).into_owned(),
+                                )
+                            })
+                            .collect(),
+                        body: bytes.to_vec(),
+                        mount: mount.to_string(),
+                    };
+                    let service = service.clone();
+                    let call = tokio::task::spawn_blocking(move || {
+                        let mut ctx = ctx.lock().unwrap_or_else(|p| p.into_inner());
+                        ctx.count_request();
+                        service.call(request, &mut ctx)
+                    });
+                    match call.await {
+                        Ok(response) => response,
+                        Err(e) => {
+                            let why = if e.is_panic() {
+                                panic_text(e.into_panic().as_ref())
+                            } else {
+                                "cancelled".to_string()
+                            };
+                            eprintln!("paged-serve: service {} failed: {why}", log.service);
+                            Response::text(500, "the service failed on this request").closing()
+                        }
+                    }
+                }
+            }
+        }
+    };
+    log.status = response.status;
+    log.bytes_out = response.body.len();
+    log.ms = started.elapsed().as_secs_f64() * 1000.0;
+    config.log.write(&log);
+    Ok(to_hyper(response))
+}
+
+fn to_hyper(response: Response) -> hyper::Response<Full<Bytes>> {
+    let mut builder = hyper::Response::builder().status(response.status);
+    for (name, value) in &response.headers {
+        builder = builder.header(name.as_str(), value.as_str());
+    }
+    if response.close {
+        builder = builder.header(CONNECTION, "close");
+    }
+    builder
+        .body(Full::new(Bytes::from(response.body)))
+        .unwrap_or_else(|e| {
+            let mut r = hyper::Response::new(Full::new(Bytes::from(format!(
+                "the service answered a response HTTP cannot carry: {e}"
+            ))));
+            *r.status_mut() = hyper::StatusCode::INTERNAL_SERVER_ERROR;
+            r
+        })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct Named(&'static str);
+    impl Service for Named {
+        fn name(&self) -> &str {
+            self.0
+        }
+        fn call(&self, _: Request, _: &mut ConnectionCtx) -> Response {
+            Response::new(200)
+        }
+    }
+
+    #[test]
+    fn the_longest_mount_wins_and_the_fallback_takes_the_rest() {
+        let routes = Routes::new()
+            .mount("/run", Arc::new(Named("run")))
+            .mount("/run/deep/", Arc::new(Named("deep")))
+            .mount("healthz", Arc::new(Named("health")));
+        let name = |r: &Routes, p: &str| {
+            r.route(p)
+                .map(|(m, s)| (m.to_string(), s.name().to_string()))
+        };
+        assert_eq!(name(&routes, "/run"), Some(("/run".into(), "run".into())));
+        assert_eq!(name(&routes, "/run/x"), Some(("/run".into(), "run".into())));
+        assert_eq!(
+            name(&routes, "/run/deep/x"),
+            Some(("/run/deep".into(), "deep".into()))
+        );
+        assert_eq!(name(&routes, "/runner"), None);
+        assert_eq!(
+            name(&routes, "/healthz"),
+            Some(("/healthz".into(), "health".into()))
+        );
+        let routes = routes.fallback(Arc::new(Named("any")));
+        assert_eq!(
+            name(&routes, "/runner"),
+            Some((String::new(), "any".into()))
+        );
+    }
+}

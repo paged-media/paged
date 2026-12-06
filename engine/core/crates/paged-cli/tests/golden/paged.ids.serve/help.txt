@@ -1,0 +1,17 @@
+$ paged ids serve --help
+--- exit: 0
+--- stdout
+Usage: paged ids serve -port <N> [-configuration <NAME>] [-console] [--bind <ADDR>]
+
+Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession)
+on port N; the service description is at http://<host>:<N>/service?wsdl.
+Scripts run in one instance whose documents persist between calls, and see
+the working directory as their file system.
+
+  -port <N>              the port to listen on (required; 0 takes a free one)
+  -configuration <NAME>  accepted; named configurations come with the full flag table
+  -console               also print what scripts write on standard error
+  --bind <ADDR>          the address to listen on (paged's own flag; default 127.0.0.1)
+  -help                  print this help
+--- stderr
+(empty)

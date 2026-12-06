@@ -199,11 +199,12 @@ The table is
 generated from `paged-cli/src/parity.rs`
 (`cargo run -p paged-cli --example emit-cli-script-parity`). It holds:
 
-- **every command** of `cli.json` (54 leaves) with its scripting counterpart —
+- **every command** of `cli.json` (57 leaves) with its scripting counterpart —
   a `paged.*` function of the catalog or a member of the object model
   (`docs/reference/object-model.json`) — or the recorded reason it has none:
-  37 pairs, 12 process modes and tools (`script`, `session`, `mcp`,
-  `engine-serve`, `library …`, `gen …`, `diff`, `comments`, `describe`, `ops`),
+  37 pairs, 15 process modes and tools (`script`, `session`, `mcp`, `serve`,
+  `ids serve`, `ids run`, `ids wsdl`, `library …`, `gen …`, `diff`,
+  `comments`, `describe`, `ops`),
   5 pending with what closes them (`data batch`, `data bindings`, `data apply`
   move into the host with the Rust data merge, PM-0022 Phase 5; `parts write`
   and `parts delete` are the modules' door);

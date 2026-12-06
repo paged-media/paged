@@ -1,0 +1,4 @@
+<?xml version="1.0"?>
+<SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:IDSP="http://ns.adobe.com/InDesign/soap/">
+<SOAP-ENV:Body><IDSP:EndSession><sessionID>12</sessionID></IDSP:EndSession></SOAP-ENV:Body>
+</SOAP-ENV:Envelope>

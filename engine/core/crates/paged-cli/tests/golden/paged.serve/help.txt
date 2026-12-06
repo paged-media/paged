@@ -1,9 +1,11 @@
-$ paged engine-serve --help
+$ paged serve --help
 --- exit: 0
 --- stdout
-Serve the engine over HTTP for paged.server's headless lane: stateless `POST /run` calls that bring a document and take back the result
+Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane).
 
-Usage: paged engine-serve [OPTIONS]
+`engine-serve` is the same command under its earlier name, which the deployments of the headless lane start (engine ADR 1324).
+
+Usage: paged serve [OPTIONS]
 
 Options:
       --port <PORT>

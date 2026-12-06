@@ -6799,7 +6799,10 @@
       "subcommands": []
     },
     {
-      "about": "Serve the engine over HTTP for paged.server's headless lane: stateless `POST /run` calls that bring a document and take back the result",
+      "about": "Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane)",
+      "aliases": [
+        "engine-serve"
+      ],
       "args": [
         {
           "defaults": [
@@ -6934,8 +6937,8 @@
           ]
         }
       ],
-      "longAbout": null,
-      "name": "engine-serve",
+      "longAbout": "Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane).\n\n`engine-serve` is the same command under its earlier name, which the deployments of the headless lane start (engine ADR 1324).",
+      "name": "serve",
       "subcommands": []
     },
     {
@@ -7524,6 +7527,124 @@
           "args": [],
           "longAbout": null,
           "name": "list",
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "InDesign Server compatibility: serve its SOAP interface, print the service description, run its scripts (PM-0022)",
+      "args": [],
+      "longAbout": null,
+      "name": "ids",
+      "subcommands": [
+        {
+          "about": "Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession), started with its single-dash flags: `-port N`",
+          "args": [
+            {
+              "defaults": [],
+              "help": "InDesign Server's flags, as its command line takes them: `-port N` (required), `-configuration NAME`, `-console`, `-help`",
+              "long": null,
+              "name": "flags",
+              "positional": true,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FLAG"
+              ]
+            }
+          ],
+          "longAbout": "Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession), started with its single-dash flags: `-port N`.\n\nOne instance answers the calls in order, and the documents it opens persist between them. Scripts see the working directory as their file system. `-help` lists the flags.",
+          "name": "serve",
+          "subcommands": []
+        },
+        {
+          "about": "Print the SOAP service description (WSDL) `paged ids serve` serves",
+          "args": [
+            {
+              "defaults": [
+                "http://localhost:18383/service"
+              ],
+              "help": "The endpoint the description names. A running server names the address a client reached it at",
+              "long": "location",
+              "name": "location",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "LOCATION"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "wsdl",
+          "subcommands": []
+        },
+        {
+          "about": "Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The script. Inside the working directory, the scripts' file system, it is read through it (as `scriptFile`); elsewhere its text is sent (as `scriptText`)",
+              "long": null,
+              "name": "script",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SCRIPT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A script argument, repeatable: `--arg name=value`, read with `app.scriptArgs.getValue(\"name\")`",
+              "long": "arg",
+              "name": "args",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME=VALUE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The script language, as `scriptLanguage` names it: `javascript` (the default) or `uxpscript`",
+              "long": "lang",
+              "name": "lang",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "LANG"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Print the outcome as JSON: the typed result, what the script wrote, its arguments as it left them",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            }
+          ],
+          "longAbout": "Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server.\n\nPrints what the script wrote, then its result; a script that fails exits 1 with InDesign's error number and message.",
+          "name": "run",
           "subcommands": []
         }
       ]

@@ -31,7 +31,7 @@ use paged_cli::cli::{Cli, Command, GenCommand};
 /// process quietly with the shell's broken-pipe status (128 + SIGPIPE),
 /// as a command-line tool does, instead of the panic `println!` raises on
 /// EPIPE. Every other panic reports as before. (Resetting SIGPIPE itself
-/// would also end `paged engine-serve` when one client hangs up.)
+/// would also end `paged serve` when one client hangs up.)
 fn quiet_broken_pipe() {
     let report = std::panic::take_hook();
     std::panic::set_hook(Box::new(move |info| {
@@ -235,18 +235,28 @@ fn main() -> Result<()> {
             library.unwrap_or_else(paged_cli::library::DiskLibrary::default_root),
             assets,
         ),
-        Command::EngineServe {
+        Command::Serve {
             port,
             bind,
             workers,
             queue,
             assets,
-        } => paged_cli::engine_serve::run(
+        } => paged_cli::serve::run(
             port,
             &bind,
             assets,
-            paged_cli::engine_serve::Concurrency::new(workers, queue),
+            paged_cli::serve::Concurrency::new(workers, queue),
         ),
+        Command::Ids { what } => match what {
+            paged_cli::cli::IdsCommand::Serve { flags } => paged_cli::ids::serve(&flags),
+            paged_cli::cli::IdsCommand::Wsdl { location } => paged_cli::ids::print_wsdl(&location),
+            paged_cli::cli::IdsCommand::Run {
+                script,
+                args,
+                lang,
+                json,
+            } => paged_cli::ids::run(&script, &args, lang.as_deref(), json),
+        },
         Command::Template { what } => match what {
             paged_cli::cli::TemplateCommand::Fields { doc, json, assets } => {
                 paged_cli::template::fields(&doc, &assets, json)

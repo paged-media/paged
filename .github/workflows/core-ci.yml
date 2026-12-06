@@ -168,6 +168,46 @@ jobs:
             exit 1
           fi
 
+      # PM-0022 §2: compatibility adapters (`paged-compat-*`) build on the
+      # generic core, never the reverse. The check reads every member's
+      # declared dependencies (normal, build, dev) through `cargo metadata`;
+      # the `paged` binary (paged-cli), which assembles the adapter's
+      # commands, is its one recorded exception (tooling/ci/adapter-layer.mjs,
+      # engine ADR 1325).
+      - name: guard — no crate outside paged-compat-* depends on it
+        run: node ../../tooling/ci/adapter-layer.mjs
+
+      # PM-0022 §4, engine ADR 1324: paged-serve is the one crate with an
+      # async HTTP stack (hyper on tokio's runtime and sockets), and nothing
+      # the wasm builds compile reaches it. tokio is in the lockfile without
+      # it too, through wasm-bindgen-futures, but only for emscripten under
+      # an unstable cfg, so no build here has it: the guard looks for hyper,
+      # its companions and tokio's `rt`/`net` features in the normal
+      # dependencies of the wasm-clean crates, on wasm32 and on the host.
+      # paged-serve itself must match, or the pattern has stopped matching.
+      - name: guard — the wasm-clean crates never reach the HTTP stack
+        run: |
+          set -euo pipefail
+          stack='^(hyper|hyper-util|http-body-util) v|^tokio feature "(rt|rt-multi-thread|net)"'
+          host=$(rustc -vV | sed -n 's/^host: //p')
+          tree() { cargo tree --locked -e normal,features --prefix none "$@"; }
+          serve=$(tree -p paged-serve --target "$host")
+          if ! grep -qE "$stack" <<<"$serve"; then
+            echo "::error::the HTTP-stack pattern no longer matches paged-serve"; exit 1
+          fi
+          fail=0
+          for spec in "paged-canvas-wasm" "paged-sdk" "paged-host-api" "paged-compat-ids-dom --no-default-features"; do
+            for target in wasm32-unknown-unknown "$host"; do
+              # shellcheck disable=SC2086 # the spec carries its flags
+              out=$(tree -p $spec --target "$target")
+              if grep -E "$stack" <<<"$out"; then
+                echo "::error::$spec reaches the HTTP stack on $target"
+                fail=1
+              fi
+            done
+          done
+          exit "$fail"
+
       # test-resources and paged-fmt are members of this workspace now
       # (docs/development/one-workspace.md): fmt, clippy and tests of both run
       # in the workspace steps above and below. paged-fmt is compiled into wasm,

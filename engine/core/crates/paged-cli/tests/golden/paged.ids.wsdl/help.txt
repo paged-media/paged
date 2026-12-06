@@ -1,0 +1,12 @@
+$ paged ids wsdl --help
+--- exit: 0
+--- stdout
+Print the SOAP service description (WSDL) `paged ids serve` serves
+
+Usage: paged ids wsdl [OPTIONS]
+
+Options:
+      --location <LOCATION>  The endpoint the description names. A running server names the address a client reached it at [default: http://localhost:18383/service]
+  -h, --help                 Print help
+--- stderr
+(empty)

@@ -1,9 +1,9 @@
 # Engine fuzz targets (cargo-fuzz) over the file parsers: IDML, the native
 # `.paged` model part and container, PSD/PSB, PostScript/EPS, OOXML (the OPC
 # reader, the XML tree, docx, pptx), data expressions, DXF, SVG, the raster
-# decoders and PDF. NOT a member of the engine workspace: the `[workspace]`
-# table below makes this its own root, so `cargo build --workspace` and
-# nextest never compile it. Needs nightly:
+# decoders, PDF and InDesign Server's SOAP envelopes. NOT a member of the
+# engine workspace: the `[workspace]` table below makes this its own root, so
+# `cargo build --workspace` and nextest never compile it. Needs nightly:
 #
 #   cargo +nightly fuzz run --fuzz-dir . psd
 #   cargo +nightly fuzz run --fuzz-dir . idml_import -- -max_total_time=60
@@ -51,6 +51,8 @@ docx-import = { path = "../../../modules/doc/docx-import" }
 pptx-import = { path = "../../../modules/slide/pptx-import" }
 draw-dxf = { path = "../../../modules/draw/crates/draw-dxf" }
 pdf-import = { path = "../../../modules/publish/crates/pdf-import" }
+paged-compat-ids-soap = { path = "../crates/paged-compat-ids-soap" }
+paged-compat-ids-dom = { path = "../crates/paged-compat-ids-dom", default-features = false }
 
 [[bin]]
 name = "idml_import"
@@ -167,6 +169,13 @@ bench = false
 [[bin]]
 name = "pdf_import"
 path = "fuzz_targets/pdf_import.rs"
+test = false
+doc = false
+bench = false
+
+[[bin]]
+name = "ids_soap"
+path = "fuzz_targets/ids_soap.rs"
 test = false
 doc = false
 bench = false

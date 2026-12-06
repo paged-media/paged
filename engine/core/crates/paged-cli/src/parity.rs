@@ -257,9 +257,33 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         },
     ),
     (
-        "engine-serve",
+        "serve",
         Counterpart::Process {
-            reason: "a process mode: the HTTP service (its /run takes a paged.* script)",
+            reason:
+                "a process mode: the HTTP service (engine ADR 1324; `engine-serve` its alias), \
+                     whose /run opens, fills, runs a paged.* script, renders and exports on an \
+                     application host through these same functions",
+        },
+    ),
+    (
+        "ids serve",
+        Counterpart::Process {
+            reason: "a process mode: InDesign Server's SOAP interface (engine ADR 1325), whose \
+                     RunScript runs an InDesign script on an application host",
+        },
+    ),
+    (
+        "ids run",
+        Counterpart::Process {
+            reason:
+                "runs an InDesign script (the compatibility adapter's language, not paged.*) as \
+                     RunScript runs it",
+        },
+    ),
+    (
+        "ids wsdl",
+        Counterpart::Process {
+            reason: "prints the SOAP interface's description; no document is open",
         },
     ),
     (

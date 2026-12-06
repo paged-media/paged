@@ -12,18 +12,28 @@ name = "paged"
 path = "src/main.rs"
 
 [dependencies]
+# The one HTTP server and runtime (engine ADR 1324): `paged serve` is a
+# service of it.
+paged-serve = { path = "../paged-serve" }
+# `paged ids`: the InDesign Server compatibility adapter (PM-0022). This
+# binary is the one crate outside the `paged-compat-*` layer that may name an
+# adapter crate: it assembles the adapter's commands (a core-ci guard, engine
+# ADR 1325). The instance's host is `paged-host-api`'s until paged-host's
+# multi-document host lands.
+paged-compat-ids-soap = { path = "../paged-compat-ids-soap" }
+paged-compat-ids-dom = { path = "../paged-compat-ids-dom", default-features = false }
+paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
 # The application host (engine ADR 1317): the engine session, opening with
 # fonts and profiles, links, place, export, render and package, with their
 # options. Every subcommand drives documents through it.
 paged-host = { path = "../paged-host" }
-paged-host-api = { path = "../paged-host-api" }
 # The document lane. `paged-canvas` brings the CPU rasterizer (its
 # default `cpu` feature) and, through it, the renderer, the PDF
 # exporter, mutate, store and colour — so this leaf crate can hold every
 # subcommand without the dependency cycle that keeps `paged-inspect` and
 # `paged-export` in separate binaries.
 paged-canvas = { path = "../paged-canvas" }
-# The template policy's roles (`template` in the session, engine-serve).
+# The template policy's roles (`template` in the session, `serve`).
 paged-template = { path = "../paged-template" }
 # `paged set`, `paged read` and `paged data` name a `PropertyPath` and a
 # `Value`. Both come through `paged-canvas` already; naming the crate

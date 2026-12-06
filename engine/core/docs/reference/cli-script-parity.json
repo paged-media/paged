@@ -567,10 +567,31 @@
       }
     },
     {
-      "command": "engine-serve",
+      "command": "serve",
       "counterpart": {
         "kind": "process",
-        "reason": "a process mode: the HTTP service (its /run takes a paged.* script)"
+        "reason": "a process mode: the HTTP service (engine ADR 1324; `engine-serve` its alias), whose /run opens, fills, runs a paged.* script, renders and exports on an application host through these same functions"
+      }
+    },
+    {
+      "command": "ids serve",
+      "counterpart": {
+        "kind": "process",
+        "reason": "a process mode: InDesign Server's SOAP interface (engine ADR 1325), whose RunScript runs an InDesign script on an application host"
+      }
+    },
+    {
+      "command": "ids run",
+      "counterpart": {
+        "kind": "process",
+        "reason": "runs an InDesign script (the compatibility adapter's language, not paged.*) as RunScript runs it"
+      }
+    },
+    {
+      "command": "ids wsdl",
+      "counterpart": {
+        "kind": "process",
+        "reason": "prints the SOAP interface's description; no document is open"
       }
     },
     {
@@ -908,9 +929,9 @@
   "summary": {
     "capabilities": 15,
     "capabilitiesWithACommand": 10,
-    "commands": 54,
+    "commands": 57,
     "pairs": 37,
     "pending": 5,
-    "process": 12
+    "process": 15
   }
 }
