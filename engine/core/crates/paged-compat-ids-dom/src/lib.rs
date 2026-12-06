@@ -253,12 +253,14 @@ pub(crate) fn with_state<R>(ctx: &Context, f: impl FnOnce(&mut RunState) -> R) -
     f(&mut cell.borrow_mut())
 }
 
-fn outcome_error(error: IdsError) -> RunOutcome {
+/// The outcome of a run that ended before the script started: the arguments
+/// come back as they went in.
+fn outcome_error(error: IdsError, args: &[(String, String)]) -> RunOutcome {
     RunOutcome {
         result: IdsValue::Undefined,
         error: Some(error),
         console: Vec::new(),
-        script_args_out: Vec::new(),
+        script_args_out: args.to_vec(),
         unsupported: Vec::new(),
     }
 }
@@ -278,13 +280,16 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
             match host.fs().read(p) {
                 Ok(bytes) => source = String::from_utf8_lossy(&bytes).into_owned(),
                 Err(e) => {
-                    return outcome_error(IdsError::of(
-                        "include",
-                        "",
-                        "",
-                        &format!("cannot read the script {p}: {e}"),
-                        file,
-                    ))
+                    return outcome_error(
+                        IdsError::of(
+                            "include",
+                            "",
+                            "",
+                            &format!("cannot read the script {p}: {e}"),
+                            file,
+                        ),
+                        &req.args,
+                    )
                 }
             }
         }
@@ -298,7 +303,7 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
             Ok(pre) => pre.source,
             Err(mut e) => {
                 e.file = file;
-                return outcome_error(e);
+                return outcome_error(e, &req.args);
             }
         },
         Language::Uxp => source,
@@ -318,7 +323,7 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         Ok(ctx) => ctx,
         Err(e) => {
             *host.state().get_or_default::<DomSessionState>() = session;
-            return outcome_error(IdsError::of("internal", "", "", &e, file));
+            return outcome_error(IdsError::of("internal", "", "", &e, file), &req.args);
         }
     };
     ctx.insert_data(RefCell::new(RunState {

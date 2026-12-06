@@ -388,9 +388,16 @@ fn a_script_file_is_read_from_the_sandbox() {
     assert_eq!(e.file.as_deref(), Some("/scripts/job.jsx"));
     assert_eq!((e.paged_code.as_str(), e.line), ("reference", Some(2)));
 
+    // A run that never starts hands the arguments back as they came.
     let mut req = request(Language::ExtendScript, "");
     req.origin = Origin::File(VPath::parse("/scripts/missing.jsx").unwrap());
-    assert!(run(&mut host, req).error.is_some());
+    req.args = vec![("k".into(), "v".into())];
+    let out = run(&mut host, req);
+    assert_eq!(out.error.unwrap().paged_code, "include");
+    assert_eq!(
+        out.script_args_out,
+        vec![("k".to_string(), "v".to_string())]
+    );
 }
 
 #[test]
