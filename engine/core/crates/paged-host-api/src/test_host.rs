@@ -18,8 +18,8 @@
 
 //! A host for tests: a directory as the sandbox, documents opened with the
 //! engine's loader and exported through its own PDF, IDML and `.paged`
-//! writers. Not a product host: no link resolution, no font discovery, no
-//! image export.
+//! writers, with paged's own export profiles. Not a product host: no link
+//! resolution, no font discovery, no image export.
 
 use paged_canvas::export::CanvasExportSession;
 use paged_canvas::{CanvasModel, CanvasOptions, PROTOCOL_VERSION};
@@ -51,12 +51,6 @@ pub struct TestHost {
     pub console: Vec<(ConsoleChannel, String)>,
     started: std::time::Instant,
 }
-
-/// The PDF profiles the test host offers: the engine's two standards.
-const PDF_PROFILES: [(&str, &str); 2] = [
-    ("pdf17", "PDF 1.7"),
-    ("pdfx4", "PDF/X-4 (needs an output intent)"),
-];
 
 impl TestHost {
     /// A host whose sandbox is the directory `root`; documents load with
@@ -124,17 +118,17 @@ impl TestHost {
     ) -> Result<(Vec<u8>, Vec<String>, u32), HostError> {
         let mut options = settings.options();
         if let Some(name) = options.profile.take() {
-            if !PDF_PROFILES.iter().any(|(n, _)| *n == name) {
-                return Err(HostError::new(
+            // paged's own profiles, as every paged host offers them.
+            let profile = crate::profiles::pdf_profile(&name).ok_or_else(|| {
+                HostError::new(
                     HostErrorKind::NotFound,
-                    format!("no PDF profile {name:?}"),
-                ));
-            }
-            // The test host's profiles are the engine's two standards.
-            options = options.over(&crate::PdfExportOptions {
-                standard: name,
-                ..Default::default()
-            });
+                    format!(
+                        "no PDF profile {name:?}: {}",
+                        crate::profiles::pdf_profile_names().join(", ")
+                    ),
+                )
+            })?;
+            options = options.over(&profile);
         }
         let mut options = options.wire_options();
         if let PageRange::Span { first, last } = pages {
@@ -304,17 +298,7 @@ impl DocumentHost for TestHost {
     }
 
     fn export_profiles(&self, kind: ProfileKind) -> Vec<ExportProfile> {
-        match kind {
-            ProfileKind::Pdf => PDF_PROFILES
-                .iter()
-                .map(|(name, description)| ExportProfile {
-                    name: (*name).to_string(),
-                    kind,
-                    description: (*description).to_string(),
-                })
-                .collect(),
-            ProfileKind::Image | ProfileKind::NewDocument => Vec::new(),
-        }
+        crate::profiles::export_profiles(kind)
     }
 
     fn fonts(&self) -> Vec<FontInfo> {

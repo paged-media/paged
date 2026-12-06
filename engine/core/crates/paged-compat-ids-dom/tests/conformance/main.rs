@@ -262,7 +262,7 @@ fn the_pdf_dimension_measures_pages() {
         .expect("the template opens");
     let mut written = |pages, to: &str| {
         let request = ExportRequest::Pdf {
-            settings: PdfSettings::Profile("pdf17".into()),
+            settings: PdfSettings::Profile("standard".into()),
             pages,
             to: p(to),
         };
