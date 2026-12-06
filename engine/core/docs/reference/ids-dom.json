@@ -581,25 +581,26 @@
         {
           "name": "PDF_TYPE",
           "value": 1952403524,
-          "source": "tbd"
+          "fourcc": "t_PD",
+          "source": "observed"
         },
         {
           "name": "JPG",
           "value": 1246775072,
           "fourcc": "JPG ",
-          "source": "tbd"
+          "source": "observed"
         },
         {
           "name": "PNG_FORMAT",
-          "value": 1347307296,
-          "fourcc": "PNG ",
-          "source": "tbd"
+          "value": 1699761735,
+          "fourcc": "ePNG",
+          "source": "observed"
         },
         {
           "name": "INDESIGN_MARKUP",
-          "value": 1229213004,
-          "fourcc": "IDML",
-          "source": "tbd"
+          "value": 1768189292,
+          "fourcc": "idml",
+          "source": "observed"
         }
       ]
     },
@@ -660,7 +661,7 @@
           "value": 2051106676,
           "fourcc": "zAgt",
           "idml": "Agates",
-          "source": "tbd"
+          "source": "observed"
         },
         {
           "name": "PIXELS",
@@ -711,17 +712,20 @@
         {
           "name": "INTERACT_WITH_ALL",
           "value": 1699311169,
-          "source": "tbd"
+          "fourcc": "eInA",
+          "source": "observed"
         },
         {
           "name": "INTERACT_WITH_ALERTS",
           "value": 1699311170,
-          "source": "tbd"
+          "fourcc": "eInB",
+          "source": "observed"
         },
         {
           "name": "NEVER_INTERACT",
           "value": 1699640946,
-          "source": "tbd"
+          "fourcc": "eNvr",
+          "source": "observed"
         }
       ]
     }
@@ -731,7 +735,7 @@
       "code": "error",
       "number": 1,
       "message": "{detail}",
-      "source": "tbd"
+      "source": "observed"
     },
     {
       "code": "reference",
@@ -783,21 +787,21 @@
     },
     {
       "code": "readOnly",
-      "number": 30480,
+      "number": 30474,
       "message": "The property '{member}' of {class} is read only",
-      "source": "tbd"
+      "source": "observed"
     },
     {
       "code": "invalidValue",
       "number": 30477,
       "message": "Invalid value for set property '{member}'. Expected {detail}",
-      "source": "tbd"
+      "source": "observed"
     },
     {
       "code": "invalidParameter",
-      "number": 30476,
+      "number": 30477,
       "message": "Invalid value for parameter of method '{member}'. Expected {detail}",
-      "source": "tbd"
+      "source": "observed"
     },
     {
       "code": "include",

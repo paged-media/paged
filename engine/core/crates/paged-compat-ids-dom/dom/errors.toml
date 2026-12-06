@@ -9,7 +9,7 @@
 code = "error"
 number = 1
 message = "{detail}"
-source = "tbd"
+source = "observed"
 
 [[error]]
 code = "reference"
@@ -61,21 +61,21 @@ source = "paged"
 
 [[error]]
 code = "readOnly"
-number = 30480
+number = 30474
 message = "The property '{member}' of {class} is read only"
-source = "tbd"
+source = "observed"
 
 [[error]]
 code = "invalidValue"
 number = 30477
 message = "Invalid value for set property '{member}'. Expected {detail}"
-source = "tbd"
+source = "observed"
 
 [[error]]
 code = "invalidParameter"
-number = 30476
+number = 30477
 message = "Invalid value for parameter of method '{member}'. Expected {detail}"
-source = "tbd"
+source = "observed"
 
 [[error]]
 code = "include"

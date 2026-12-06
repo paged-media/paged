@@ -4,15 +4,18 @@ name = "UserInteractionLevels"
 
 [[value]]
 name = "INTERACT_WITH_ALL"
+fourcc = "eInA"
 value = 1699311169
-source = "tbd"
+source = "observed"
 
 [[value]]
 name = "INTERACT_WITH_ALERTS"
+fourcc = "eInB"
 value = 1699311170
-source = "tbd"
+source = "observed"
 
 [[value]]
 name = "NEVER_INTERACT"
+fourcc = "eNvr"
 value = 1699640946
-source = "tbd"
+source = "observed"

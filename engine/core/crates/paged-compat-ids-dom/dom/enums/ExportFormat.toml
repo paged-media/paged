@@ -1,26 +1,27 @@
-# The formats `exportFile` writes. The numbers are unconfirmed (`tbd`):
-# the desktop probe records them.
+# The formats `exportFile` writes, as the desktop probe observed them
+# (engine ADR 1321).
 name = "ExportFormat"
 
 [[value]]
 name = "PDF_TYPE"
+fourcc = "t_PD"
 value = 1952403524
-source = "tbd"
+source = "observed"
 
 [[value]]
 name = "JPG"
 fourcc = "JPG "
 value = 1246775072
-source = "tbd"
+source = "observed"
 
 [[value]]
 name = "PNG_FORMAT"
-fourcc = "PNG "
-value = 1347307296
-source = "tbd"
+fourcc = "ePNG"
+value = 1699761735
+source = "observed"
 
 [[value]]
 name = "INDESIGN_MARKUP"
-fourcc = "IDML"
-value = 1229213004
-source = "tbd"
+fourcc = "idml"
+value = 1768189292
+source = "observed"
