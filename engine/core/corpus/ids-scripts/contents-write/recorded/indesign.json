@@ -1,0 +1,67 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "contents-write",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "33e08003152edd18a4f9c917ae39a2dee86c9c0ad015c957223b00ff21ec9dfc",
+  "result": [
+    "Quarterly Report 2026"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Quarterly Report 2026",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Page two text.",
+          "Quarterly Report 2026"
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

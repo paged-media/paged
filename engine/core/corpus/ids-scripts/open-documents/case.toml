@@ -1,0 +1,13 @@
+# Opens the template and counts what the object model sees.
+description = "app.open of an IDML, app.documents, pages, text frames and stories"
+covers = ["open", "documents"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

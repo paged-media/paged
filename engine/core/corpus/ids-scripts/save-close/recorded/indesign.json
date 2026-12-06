@@ -1,0 +1,30 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "save-close",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "5245c755b1db68c597ac028cd5b11e7ae46c223f581e848eb8ed4d2f46ffeaa7",
+  "result": [
+    "saved.indd",
+    true,
+    0,
+    true
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "output/saved.indd",
+      "bytes": 1044480,
+      "sha256": "f0a4d75120cda6f929948cf2bba2a0ad74223f1d4f21df55b4b188be418aa993"
+    }
+  ]
+}

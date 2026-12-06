@@ -1,0 +1,30 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "file-folder",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-06",
+  "inputs": "e4b0d081eb4389b0edf2315bf536e4d770aea00516ea8949078b5be5046a6b29",
+  "result": null,
+  "resultType": "undefined",
+  "console": "create true true true\nopen true UTF-8\ntell 29\nlength 29 exists true name notes.txt\nlines first line|second line, café 2\ndetected UTF-8 first 5\nmac MACINTOSH macintosh 5\ncopy true true 29\nrename true renamed.txt false\nsub true true files\nfiles mac.txt,notes.txt,renamed.txt,sub/\nmasked 3 1\nremove true false false\nfolder remove true false\nmissing false File or folder does not exist -1\nclosed false I/O device is not open []\nencode a%20b/%C3%BC a b\n",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "output/files/mac.txt",
+      "bytes": 5,
+      "sha256": "3dba9171a63140e176f6168129f600f17c8a63ef6810450eb454370cb76537f7"
+    },
+    {
+      "path": "output/files/notes.txt",
+      "bytes": 29,
+      "sha256": "fd09d824e3daed3bf49fe6190259632de3a57fd8b904e9863e49afe8811d0e74"
+    }
+  ]
+}

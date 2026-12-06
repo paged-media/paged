@@ -1,0 +1,13 @@
+# Object specifiers of a frame, a page, the document and a story.
+description = "toSpecifier of objects read by index"
+covers = ["toSpecifier"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

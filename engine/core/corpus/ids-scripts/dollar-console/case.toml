@@ -1,0 +1,8 @@
+# The console ($.write, $.writeln, app.consoleout) and the $ object.
+description = "$.write, $.writeln and app.consoleout on the console; $ members"
+covers = ["console", "$"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

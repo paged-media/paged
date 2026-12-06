@@ -49,7 +49,19 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 [dev-dependencies]
 paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
 tempfile = "3"
+# The conformance harness (tests/conformance, engine ADR 1326): the test
+# host's fonts, the PDF comparison, the cases' TOML, digests, the skip
+# convention.
+paged-canvas = { path = "../paged-canvas" }
+paged-fidelity = { path = "../paged-fidelity" }
+paged-test-resources.workspace = true
+toml = "1"
+sha2 = "0.11"
 
 [[test]]
 name = "description"
 required-features = ["gen"]
+
+[[test]]
+name = "conformance"
+path = "tests/conformance/main.rs"

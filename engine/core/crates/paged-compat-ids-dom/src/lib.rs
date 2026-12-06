@@ -90,6 +90,7 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("compat-version", true),
     ("script-preferences", true),
     ("measurement-unit", true),
+    ("console-out", true),
 ];
 
 /// The version of the scripting object model the adapter answers as

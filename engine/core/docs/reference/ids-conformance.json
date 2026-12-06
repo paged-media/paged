@@ -1,0 +1,278 @@
+{
+  "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
+  "cases": 15,
+  "dimensions": {
+    "console": {
+      "pass": 15
+    },
+    "error": {
+      "fail": 9,
+      "pass": 6
+    },
+    "exports": {
+      "fail": 2,
+      "n/a": 12,
+      "pass": 1
+    },
+    "pdf": {
+      "fail": 1,
+      "n/a": 14
+    },
+    "result": {
+      "fail": 9,
+      "pass": 6
+    },
+    "state": {
+      "fail": 9,
+      "n/a": 6
+    }
+  },
+  "passing": 6,
+  "results": {
+    "bounds-millimeters": {
+      "console": "pass",
+      "covers": [
+        "geometricBounds",
+        "scriptPreferences.measurementUnit"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "bounds-points": {
+      "console": "pass",
+      "covers": [
+        "geometricBounds",
+        "scriptPreferences.measurementUnit"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "contents-write": {
+      "console": "pass",
+      "covers": [
+        "contents",
+        "label",
+        "scriptArgs"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "dollar-console": {
+      "console": "pass",
+      "covers": [
+        "console",
+        "$"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "error-shape": {
+      "console": "pass",
+      "covers": [
+        "errors"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "export-pdf": {
+      "console": "pass",
+      "covers": [
+        "exportFile",
+        "pdfExportPresets",
+        "pdfExportPreferences.pageRange"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": {
+        "fail": "files: missing [\"output/page2.pdf\"], unexpected []"
+      },
+      "pdf": {
+        "fail": "paged wrote no output/page2.pdf"
+      },
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "file-folder": {
+      "console": "pass",
+      "covers": [
+        "File",
+        "Folder",
+        "completion value"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "include": {
+      "console": "pass",
+      "covers": [
+        "#include",
+        "$.evalFile",
+        "$.fileName",
+        "$.line"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "label": {
+      "console": "pass",
+      "covers": [
+        "label"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "open-documents": {
+      "console": "pass",
+      "covers": [
+        "open",
+        "documents"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "save-close": {
+      "console": "pass",
+      "covers": [
+        "save",
+        "close",
+        "documents"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": {
+        "fail": "files: missing [\"output/saved.indd\"], unexpected []"
+      },
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [], paged {\"error\":55}"
+      }
+    },
+    "script-args": {
+      "console": "pass",
+      "covers": [
+        "scriptArgs",
+        "completion value"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "text-frames": {
+      "console": "pass",
+      "covers": [
+        "text frames",
+        "contents"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "to-specifier": {
+      "console": "pass",
+      "covers": [
+        "toSpecifier"
+      ],
+      "error": {
+        "fail": "InDesign ran without an error; paged: 55 \"Object does not support the property or method 'open' (paged: Application.open is described but not bound yet)\""
+      },
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": {
+        "fail": "type: InDesign Array, paged undefined (null)"
+      },
+      "state": {
+        "fail": "state.documents: InDesign [{\"name\":null,\"pages\":2,\"saved\":false,\"stories\":[\"First paragraph of the body.\\r…, paged {\"error\":55}"
+      }
+    },
+    "uncaught-error": {
+      "console": "pass",
+      "covers": [
+        "errors",
+        "#include"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    }
+  },
+  "runner": "adapter",
+  "schema": "paged.ids-conformance/1"
+}

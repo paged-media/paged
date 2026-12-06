@@ -1,0 +1,20 @@
+# File and Folder over the sandbox: create, write, read, copy, rename,
+# remove, list; ends with a var statement (completion value undefined).
+description = "File and Folder: write and read in UTF-8 and the default encoding, copy, rename, remove, getFiles"
+covers = ["File", "Folder", "completion value"]
+kind = "extendscript"
+script = "script.jsx"
+
+[args]
+work = "{work}"
+
+[compare]
+state = false
+
+[[export]]
+path = "output/files/notes.txt"
+compare = "bytes"
+
+[[export]]
+path = "output/files/mac.txt"
+compare = "bytes"

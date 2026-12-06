@@ -100,8 +100,26 @@ impl IdsError {
     }
 }
 
-/// A JavaScript error object for `code`, carrying `number` and
-/// `pagedCode`, to throw from a native function.
+/// The class name ExtendScript gives the error of `code` (`e.name`):
+/// the engine's errors keep their class, an I/O error is an `IOError`,
+/// the object model's errors are plain `Error`s.
+pub fn class_name(code: &str) -> &'static str {
+    match code {
+        "reference" | "notAFunction" | "notAConstructor" | "readOnlyProperty" | "syntaxNoValue" => {
+            "ReferenceError"
+        }
+        "undefinedObject" | "syntaxVariable" => "TypeError",
+        "syntax" | "syntaxBrace" | "syntaxString" => "SyntaxError",
+        "range" => "RangeError",
+        "uri" => "URIError",
+        "io" | "include" | "sandbox" => "IOError",
+        "stackOverrun" => "InternalError",
+        _ => "Error",
+    }
+}
+
+/// A JavaScript error object for `code`, carrying `number`, its class
+/// name and `pagedCode`, to throw from a native function.
 pub(crate) fn throw(
     ctx: &mut Context,
     code: &str,
@@ -115,6 +133,10 @@ pub(crate) fn throw(
         .into_opaque(ctx);
     let _ = obj.set(js_string!("number"), def.number, false, ctx);
     let _ = obj.set(js_string!("pagedCode"), js_string!(code), false, ctx);
+    let name = class_name(code);
+    if name != "Error" {
+        let _ = obj.set(js_string!("name"), js_string!(name), false, ctx);
+    }
     JsError::from_opaque(obj.into())
 }
 

@@ -1,0 +1,10 @@
+# An error no block catches, raised in an included file: the run's error
+# names the included file and its line.
+description = "an uncaught error in an included file: number, message, line, file"
+covers = ["errors", "#include"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false
+error = ["number", "message", "line", "fileName"]

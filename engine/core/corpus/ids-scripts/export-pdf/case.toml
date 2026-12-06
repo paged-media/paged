@@ -1,0 +1,23 @@
+# PDF export of one page through a named preset.
+description = "exportFile as PDF with a preset name and a page range"
+covers = ["exportFile", "pdfExportPresets", "pdfExportPreferences.pageRange"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+# InDesign's built-in "High Quality Print" preset, by the name the
+# recording host's (German) InDesign gives it: InDesign translates the
+# built-in presets' names and has no other name for them. The PDF/X
+# presets, whose names it keeps, embed an output intent profile that may
+# not be redistributed.
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+[[export]]
+path = "output/page2.pdf"
+compare = "pdf"

@@ -1,0 +1,13 @@
+# geometricBounds in points: read every frame's, write one, read it back.
+description = "geometricBounds read and written in points"
+covers = ["geometricBounds", "scriptPreferences.measurementUnit"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

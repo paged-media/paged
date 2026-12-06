@@ -148,14 +148,16 @@ fn script_args_go_in_and_come_out() {
             var seen = app.scriptArgs.getValue("job") + ":" + app.scriptArgs.isDefined("job")
                 + ":" + app.scriptArgs.isDefined("nope") + ":" + app.scriptArgs.getValue("nope");
             app.scriptArgs.setValue("status", "done");
-            app.scriptArgs.setValue("job", 7);
+            app.scriptArgs.setValue("job", "7");
+            try { app.scriptArgs.setValue("job", 8); } catch (e) { seen += ":" + e.number; }
             seen;
         "#,
     );
     req.args = vec![("job".into(), "42".into()), ("mode".into(), "draft".into())];
     let out = run(&mut host, req);
     assert!(out.error.is_none(), "{:?}", out.error);
-    assert_eq!(out.result, IdsValue::String("42:true:false:".into()));
+    // A value that is no string is refused, as InDesign refuses it.
+    assert_eq!(out.result, IdsValue::String("42:true:false::30477".into()));
     assert_eq!(
         out.script_args_out,
         vec![

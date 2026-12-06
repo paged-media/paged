@@ -230,9 +230,74 @@ fn edits(src: &str, file: &str) -> Vec<Edit> {
     out
 }
 
+/// Whether the `{` at token `i` opens a block (a statement or a function
+/// body) rather than an object literal.
+fn opens_block(src: &str, toks: &[Token], i: usize) -> bool {
+    let Some(prev) = i.checked_sub(1).map(|p| &toks[p]) else {
+        return true;
+    };
+    matches!(
+        prev.text(src),
+        ")" | ";" | "{" | "}" | "=>" | "else" | "try" | "finally" | "do"
+    )
+}
+
+/// The token where the statement holding token `i` starts: ExtendScript
+/// counts `$.line` from there. Walks back over what encloses `i` within the
+/// statement (parentheses, brackets, object literals) to the `;`, the
+/// block's `{` or `}`, or the line break that ends the statement before.
+fn statement_start(src: &str, toks: &[Token], i: usize) -> usize {
+    let mut j = i;
+    while j > 0 {
+        let t = &toks[j - 1];
+        match t.text(src) {
+            ";" if t.kind == Kind::Punct => return j,
+            "{" if t.kind == Kind::Punct => {
+                if opens_block(src, toks, j - 1) {
+                    return j;
+                }
+                j -= 1;
+            }
+            ")" | "]" | "}" if t.kind == Kind::Punct => {
+                // Skip what the bracket closes; a block before is the end
+                // of the statement before.
+                let mut depth = 0i32;
+                let mut k = j - 1;
+                loop {
+                    match toks[k].text(src) {
+                        ")" | "]" | "}" => depth += 1,
+                        "(" | "[" | "{" => depth -= 1,
+                        _ => {}
+                    }
+                    if depth == 0 || k == 0 {
+                        break;
+                    }
+                    k -= 1;
+                }
+                if t.is(src, "}") && opens_block(src, toks, k) {
+                    return j;
+                }
+                j = k;
+            }
+            _ => {
+                let here = &toks[j];
+                if here.newline_before
+                    && ends_expression(src, t)
+                    && !continues_expression(src, here)
+                {
+                    return j;
+                }
+                j -= 1;
+            }
+        }
+    }
+    0
+}
+
 /// `$.line` and `$.fileName` read at token `i`, as the literal the reading
-/// code's own position gives: the line and the file the author wrote,
-/// which the engine does not record for a property read.
+/// code's own position gives: the line of the statement that reads it and
+/// the file the author wrote, which the engine does not record for a
+/// property read.
 fn here_literal(src: &str, toks: &[Token], i: usize, file: &str) -> Option<Edit> {
     let w = toks.get(i..i + 3)?;
     if !(w[0].is(src, "$") && w[1].is(src, ".")) {
@@ -248,7 +313,8 @@ fn here_literal(src: &str, toks: &[Token], i: usize, file: &str) -> Option<Edit>
         return None;
     }
     let text = if member == "line" {
-        (src[..w[0].start].matches('\n').count() + 1).to_string()
+        let start = toks[statement_start(src, toks, i)].start;
+        (src[..start].matches('\n').count() + 1).to_string()
     } else {
         serde_json::to_string(file).unwrap_or_else(|_| "\"\"".into())
     };
@@ -408,6 +474,20 @@ mod tests {
             ),
             "a;\nx = [(2), (\"/s/a.jsx\")];\n$.line = 2; o.$.line"
         );
+        // The line of the statement that reads it.
+        let line = |src: &str| {
+            let out = rewrite(src, "");
+            out[out.find("((").map_or(0, |i| i + 1)..]
+                .chars()
+                .skip(1)
+                .take_while(char::is_ascii_digit)
+                .collect::<String>()
+        };
+        assert_eq!(line("a;\nvar x = [1,\n  ($.line)];"), "2");
+        assert_eq!(line("f(function () {\n  return ($.line);\n});"), "2");
+        assert_eq!(line("o = {\n  a: ($.line)\n};"), "1");
+        assert_eq!(line("if (x) {\n  y();\n}\nz(1,\n ($.line))"), "4");
+        assert_eq!(line("a = 1\nb = g(\n ($.line))"), "2");
     }
 
     #[test]

@@ -1,0 +1,15 @@
+# app.scriptArgs in and out, and an `if` statement's completion value.
+description = "scriptArgs getValue, isDefined, setValue (strings only), the completion of an if"
+covers = ["scriptArgs", "completion value"]
+kind = "extendscript"
+script = "script.jsx"
+
+[args]
+job = "42"
+mode = "draft"
+text = "a b; c=d & e %20 \"quoted\""
+empty = ""
+
+# The case opens no document: the state dump has nothing to compare.
+[compare]
+state = false

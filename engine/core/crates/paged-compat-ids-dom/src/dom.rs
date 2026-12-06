@@ -547,6 +547,22 @@ fn call(
         }
         "script-args.set-value" => {
             let name = text_arg(ctx, class, member, args, 0)?;
+            // A value is a string: InDesign refuses a number (30477).
+            let given = args.get_or_undefined(1);
+            if !given.is_string() {
+                let received = if given.is_undefined() {
+                    "nothing".to_string()
+                } else {
+                    given.to_string(ctx)?.to_std_string_escaped()
+                };
+                return Err(throw(
+                    ctx,
+                    "invalidParameter",
+                    class.name,
+                    member.name,
+                    &format!("String, but received {received}."),
+                ));
+            }
             let value = text_arg(ctx, class, member, args, 1)?;
             with_state(ctx, |s| match s.args.iter_mut().find(|(k, _)| *k == name) {
                 Some(slot) => slot.1 = value,
@@ -557,6 +573,17 @@ fn call(
         "script-args.is-defined" => {
             let name = text_arg(ctx, class, member, args, 0)?;
             Ok(with_state(ctx, |s| s.args.iter().any(|(k, _)| *k == name)).into())
+        }
+        "console-out" => {
+            let text = match args.first() {
+                Some(v) => v.to_string(ctx)?.to_std_string_escaped(),
+                None => String::new(),
+            };
+            with_state(ctx, |s| {
+                let line = std::mem::take(&mut s.pending) + &text;
+                s.line(paged_host_api::ConsoleChannel::Log, line);
+            });
+            Ok(JsValue::undefined())
         }
         "script-args.clear" => {
             with_state(ctx, |s| s.args.clear());
