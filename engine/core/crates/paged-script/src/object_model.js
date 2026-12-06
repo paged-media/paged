@@ -660,17 +660,11 @@
   }
 
   // ---------------------------------------------------- the paged.* doors
-  paged.open = function (path, options) {
-    return documentOf(native.open(path, options));
-  };
-  paged.create = function (options) {
-    return documentOf(native.create(options));
-  };
-  paged.documents = function () {
-    return native.documents().map(documentOf);
-  };
-  paged.activeDocument = function () {
-    return documentOf(native.activeDocument());
-  };
+  // The catalog's document functions answer objects (they are catalogued
+  // as natives; these wrap them).
+  paged.open = (path, options) => documentOf(native.open(path, options));
+  paged.create = (options) => documentOf(native.create(options));
+  paged.documents = () => native.documents().map(documentOf);
+  paged.activeDocument = () => documentOf(native.activeDocument());
   paged.Document = Document;
 }

@@ -719,7 +719,9 @@ function automationFunctions(ev, root) {
 function bootstrapFunctions(root) {
   const dir = "engine/core/crates/paged-script/src";
   const out = new Set();
-  for (const f of listFiles(root, [dir]).filter((x) => x.endsWith(".rs"))) {
+  // The bridge's functions defined in script (`paged.frame`), in its Rust
+  // and its bootstrap `.js` files.
+  for (const f of listFiles(root, [dir]).filter((x) => /\.(rs|js)$/.test(x))) {
     const src = readFileSync(join(root, f), "utf8");
     for (const m of src.matchAll(/\bpaged\.([A-Za-z_]\w*)\s*=\s*function\b/g))
       out.add(`paged.${m[1]}`);
