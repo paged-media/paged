@@ -37,6 +37,8 @@ engine/core/crates/paged-wire/schema/mutation.schema.json
 **/census.json
 **/idml-coverage*.json
 engine/core/docs/reference/ids-dom.json
+# paged-compat-ids-census writes it (`-- public`) and its tests read it
+engine/core/docs/reference/ids-census.json
 # image-js tests/it/object_schema.rs, glue/test/object-model-manifest.spec.ts
 modules/image/glue/src/object-model/generated/
 modules/image/glue/object-model/

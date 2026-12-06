@@ -58,6 +58,8 @@ members = [
     # the adapter layer, which nothing outside it may depend on but the
     # `paged` binary that assembles it, behind its `ids` feature).
     "crates/paged-compat-ids-dom",
+    # Its script census (engine ADR 1321), a developer tool.
+    "crates/paged-compat-ids-census",
     "crates/paged-compat-ids-soap",
     "crates/paged-run",
     "crates/paged-cli",

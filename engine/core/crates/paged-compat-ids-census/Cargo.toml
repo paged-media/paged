@@ -1,0 +1,27 @@
+[package]
+name = "paged-compat-ids-census"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The InDesign adapter's script census: which members of the scripting object model openly licensed and private scripts use (PM-0022, engine ADR 1321). A developer tool, never linked into a product."
+
+[lints]
+workspace = true
+
+[dependencies]
+# The parser of the scripting runtime (paged-script's Boa), with Annex B on as
+# the adapter's runtime will have it: ExtendScript sources rely on its legacy
+# syntax. boa_ast's half is on too, so the parser and its scope analysis
+# agree; a workspace build unifies both into every Boa user of the build.
+boa_parser = { version = "0.22", features = ["annex-b"] }
+boa_ast = { version = "0.22", features = ["annex-b"] }
+boa_interner = "0.22"
+serde = { workspace = true }
+serde_json = { workspace = true }
+toml = "1"
+sha2 = "0.11"
+
+[dev-dependencies]
+paged-test-resources.workspace = true

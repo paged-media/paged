@@ -173,7 +173,7 @@ fn script_args_go_in_and_come_out() {
     let e = err(&mut host, "app.scriptArgs.getValue()");
     assert_eq!(
         (e.number, e.paged_code.as_str()),
-        (30476, "invalidParameter")
+        (30477, "invalidParameter")
     );
 }
 

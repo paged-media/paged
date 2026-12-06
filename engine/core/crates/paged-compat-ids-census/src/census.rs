@@ -1,0 +1,393 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The census of many scripts (`paged.ids-census/1`): totals per source,
+//! script counts by extension, language, host and feature, and each member's
+//! document frequency (the scripts that use it, the repositories they come
+//! from, and how many of them read, write or call it).
+//!
+//! The privacy rule follows the IDML census's (aggregate counts only, a
+//! value kept only where several documents carry it): a member name is
+//! published only when at least [`Rules::min_scripts`] scripts from at least
+//! [`Rules::min_repositories`] repositories use it. Nothing else of a script
+//! is kept: no snippet, path, identifier or comment. A file whose bytes an
+//! earlier file already had is counted once, so a vendored copy is not
+//! weighted twice; a script whose `#target` names another application is
+//! left out.
+
+use std::collections::{BTreeMap, BTreeSet, HashSet};
+
+use sha2::{Digest, Sha256};
+
+use crate::sources::hex;
+use crate::usage::Feature;
+use crate::{analyse, Language, Method};
+
+/// When a member name may be published.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Rules {
+    pub min_scripts: usize,
+    pub min_repositories: usize,
+}
+
+impl Rules {
+    /// The rule of the committed census.
+    pub const PUBLIC: Rules = Rules {
+        min_scripts: 3,
+        min_repositories: 2,
+    };
+    /// Every name: for a census that stays on the machine (`target/`).
+    pub const LOCAL: Rules = Rules {
+        min_scripts: 1,
+        min_repositories: 1,
+    };
+}
+
+#[derive(Debug, Clone, Default)]
+struct MemberCount {
+    scripts: usize,
+    repos: BTreeSet<String>,
+    get: usize,
+    set: usize,
+    call: usize,
+}
+
+/// Counts of one source (a repository, or a directory of the private lane).
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct SourceCount {
+    pub name: String,
+    pub commit: Option<String>,
+    pub license: Option<String>,
+    /// Files the globs selected.
+    pub files: usize,
+    /// Files counted as scripts (not duplicates, not another host's).
+    pub scripts: usize,
+    pub duplicates: usize,
+    pub other_host: usize,
+    pub parsed: usize,
+    pub lexical: usize,
+    pub jsxbin: usize,
+}
+
+/// A census in the making.
+#[derive(Debug, Default)]
+pub struct Census {
+    sources: Vec<SourceCount>,
+    seen: HashSet<[u8; 32]>,
+    input: Vec<String>,
+    by_extension: BTreeMap<String, usize>,
+    by_language: BTreeMap<&'static str, usize>,
+    by_host: BTreeMap<&'static str, usize>,
+    by_method: BTreeMap<&'static str, usize>,
+    features: BTreeMap<Feature, usize>,
+    members: BTreeMap<String, MemberCount>,
+}
+
+/// A member name the census reports: an identifier, not a computed key.
+fn reportable(name: &str) -> bool {
+    let mut chars = name.chars();
+    name.len() <= 64
+        && chars
+            .next()
+            .is_some_and(|c| c.is_ascii_alphabetic() || c == '_' || c == '$')
+        && chars.all(|c| c.is_ascii_alphanumeric() || c == '_' || c == '$')
+}
+
+impl Census {
+    pub fn new() -> Census {
+        Census::default()
+    }
+
+    /// Starts a source; the files added next belong to it.
+    pub fn source(&mut self, name: &str, commit: Option<&str>, license: Option<&str>) {
+        self.sources.push(SourceCount {
+            name: name.to_owned(),
+            commit: commit.map(str::to_owned),
+            license: license.map(str::to_owned),
+            ..SourceCount::default()
+        });
+    }
+
+    /// Adds one file of the current source.
+    pub fn add(&mut self, rel: &str, extension: &str, bytes: &[u8]) {
+        let digest: [u8; 32] = Sha256::digest(bytes).into();
+        let source = self.sources.last_mut().expect("a source before its files");
+        self.input
+            .push(format!("{}\t{}\t{}\n", source.name, rel, hex(&digest)));
+        source.files += 1;
+        if !self.seen.insert(digest) {
+            source.duplicates += 1;
+            return;
+        }
+        let report = analyse(extension, bytes);
+        // A local aid; the census itself keeps no path.
+        if std::env::var_os("PAGED_IDS_CENSUS_DEBUG").is_some() {
+            eprintln!(
+                "{}\t{}\t{}\t{}\t{}",
+                source.name,
+                rel,
+                report.method.name(),
+                report.host.name(),
+                report.parse_error.as_deref().unwrap_or("")
+            );
+        }
+        *self.by_host.entry(report.host.name()).or_default() += 1;
+        if !report.host.is_indesign() {
+            source.other_host += 1;
+            return;
+        }
+        source.scripts += 1;
+        match report.method {
+            Method::Parsed => source.parsed += 1,
+            Method::Lexical => source.lexical += 1,
+            Method::Jsxbin => source.jsxbin += 1,
+        }
+        let repo = source.name.clone();
+        *self
+            .by_extension
+            .entry(report.extension.clone())
+            .or_default() += 1;
+        *self.by_language.entry(report.language.name()).or_default() += 1;
+        *self.by_method.entry(report.method.name()).or_default() += 1;
+        for f in &report.usage.flags {
+            *self.features.entry(*f).or_default() += 1;
+        }
+        let u = &report.usage;
+        for name in u.members() {
+            if !reportable(name) {
+                continue;
+            }
+            let m = self.members.entry(name.to_owned()).or_default();
+            m.scripts += 1;
+            m.repos.insert(repo.clone());
+            m.get += usize::from(u.get.contains(name));
+            m.set += usize::from(u.set.contains(name));
+            m.call += usize::from(u.call.contains(name));
+        }
+    }
+
+    /// The sha256 of the input set: every file's source, path and content
+    /// hash, sorted. It changes when any input byte does.
+    pub fn input_sha256(&self) -> String {
+        let mut lines = self.input.clone();
+        lines.sort();
+        let mut h = Sha256::new();
+        for l in &lines {
+            h.update(l.as_bytes());
+        }
+        hex(&h.finalize())
+    }
+
+    pub fn sources(&self) -> &[SourceCount] {
+        &self.sources
+    }
+
+    /// Scripts counted (all sources).
+    pub fn scripts(&self) -> usize {
+        self.sources.iter().map(|s| s.scripts).sum()
+    }
+
+    pub fn method_count(&self, m: Method) -> usize {
+        self.by_method.get(m.name()).copied().unwrap_or(0)
+    }
+
+    pub fn language_count(&self, l: Language) -> usize {
+        self.by_language.get(l.name()).copied().unwrap_or(0)
+    }
+
+    pub fn feature_count(&self, f: Feature) -> usize {
+        self.features.get(&f).copied().unwrap_or(0)
+    }
+
+    fn kept(&self, rules: Rules) -> impl Iterator<Item = (&String, &MemberCount)> {
+        self.members.iter().filter(move |(_, m)| {
+            m.scripts >= rules.min_scripts && m.repos.len() >= rules.min_repositories
+        })
+    }
+
+    /// The `n` members most scripts use that the rules publish, as (name,
+    /// scripts, repositories).
+    pub fn top(&self, rules: Rules, n: usize) -> Vec<(String, usize, usize)> {
+        let mut all: Vec<_> = self
+            .kept(rules)
+            .map(|(k, m)| (k.clone(), m.scripts, m.repos.len()))
+            .collect();
+        all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
+        all.truncate(n);
+        all
+    }
+
+    /// The census as `paged.ids-census/1` JSON, deterministic: no date, no
+    /// machine path; members one per line, by name.
+    pub fn to_json(&self, rules: Rules, sources_file: &str, sources_sha256: &str) -> String {
+        let q = |s: &str| serde_json::to_string(s).expect("string");
+        let map = |m: &BTreeMap<&'static str, usize>| {
+            let parts: Vec<String> = m.iter().map(|(k, v)| format!("{}: {v}", q(k))).collect();
+            format!("{{{}}}", parts.join(", "))
+        };
+        let files: usize = self.sources.iter().map(|s| s.files).sum();
+        let duplicates: usize = self.sources.iter().map(|s| s.duplicates).sum();
+        let other: usize = self.sources.iter().map(|s| s.other_host).sum();
+        let kept = self.kept(rules).count();
+        let mut o = String::new();
+        o.push_str("{\n  \"schema\": \"paged.ids-census/1\",\n");
+        o.push_str(&format!(
+            "  \"input\": {{\"sources\": {}, \"sourcesSha256\": {}, \"inputSha256\": {}}},\n",
+            q(sources_file),
+            q(sources_sha256),
+            q(&self.input_sha256())
+        ));
+        o.push_str(&format!(
+            "  \"rules\": {{\"minScripts\": {}, \"minRepositories\": {}, \
+             \"duplicates\": \"a file whose bytes an earlier file had is counted once\", \
+             \"hosts\": \"a script whose #target names another application is left out\", \
+             \"members\": \"identifier names only, with counts; no snippet, path, script identifier or comment\"}},\n",
+            rules.min_scripts, rules.min_repositories
+        ));
+        o.push_str(&format!(
+            "  \"totals\": {{\"sources\": {}, \"files\": {files}, \"duplicates\": {duplicates}, \"otherHost\": {other}, \
+             \"scripts\": {}, \"parsed\": {}, \"lexical\": {}, \"jsxbin\": {}, \"membersSeen\": {}, \"membersKept\": {kept}}},\n",
+            self.sources.len(),
+            self.scripts(),
+            self.method_count(Method::Parsed),
+            self.method_count(Method::Lexical),
+            self.method_count(Method::Jsxbin),
+            self.members.len(),
+        ));
+        let parts: Vec<String> = self
+            .by_extension
+            .iter()
+            .map(|(k, v)| format!("{}: {v}", q(k)))
+            .collect();
+        o.push_str(&format!("  \"byExtension\": {{{}}},\n", parts.join(", ")));
+        o.push_str(&format!("  \"byLanguage\": {},\n", map(&self.by_language)));
+        o.push_str(&format!("  \"byHost\": {},\n", map(&self.by_host)));
+        let feats: Vec<String> = Feature::ALL
+            .iter()
+            .map(|f| format!("{}: {}", q(f.name()), self.feature_count(*f)))
+            .collect();
+        o.push_str(&format!("  \"features\": {{{}}},\n", feats.join(", ")));
+        o.push_str("  \"sources\": [\n");
+        let rows: Vec<String> = self
+            .sources
+            .iter()
+            .map(|s| {
+                let opt = |v: &Option<String>| v.as_deref().map(q).unwrap_or_else(|| "null".into());
+                format!(
+                    "    {{\"name\": {}, \"commit\": {}, \"license\": {}, \"files\": {}, \"scripts\": {}, \
+                     \"duplicates\": {}, \"otherHost\": {}, \"parsed\": {}, \"lexical\": {}, \"jsxbin\": {}}}",
+                    q(&s.name),
+                    opt(&s.commit),
+                    opt(&s.license),
+                    s.files,
+                    s.scripts,
+                    s.duplicates,
+                    s.other_host,
+                    s.parsed,
+                    s.lexical,
+                    s.jsxbin
+                )
+            })
+            .collect();
+        o.push_str(&rows.join(",\n"));
+        o.push_str("\n  ],\n  \"members\": {\n");
+        let rows: Vec<String> = self
+            .kept(rules)
+            .map(|(k, m)| {
+                format!(
+                    "    {}: {{\"scripts\": {}, \"repos\": {}, \"get\": {}, \"set\": {}, \"call\": {}}}",
+                    q(k),
+                    m.scripts,
+                    m.repos.len(),
+                    m.get,
+                    m.set,
+                    m.call
+                )
+            })
+            .collect();
+        o.push_str(&rows.join(",\n"));
+        o.push_str("\n  }\n}\n");
+        o
+    }
+}
+
+/// A census with each directory under `root` as one source: the private
+/// lane, where a directory stands for a project as a repository does.
+pub fn of_children(root: &std::path::Path) -> Result<Census, String> {
+    let mut c = Census::new();
+    let mut dirs: Vec<std::path::PathBuf> = std::fs::read_dir(root)
+        .map_err(|e| format!("{}: {e}", root.display()))?
+        .flatten()
+        .map(|e| e.path())
+        .filter(|p| p.is_dir())
+        .collect();
+    dirs.sort();
+    for d in &dirs {
+        let name = d
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        add_dir(&mut c, &name, d);
+    }
+    Ok(c)
+}
+
+/// Adds every script file under `dir` as one source.
+pub fn add_dir(census: &mut Census, name: &str, dir: &std::path::Path) {
+    census.source(name, None, None);
+    let globs: Vec<String> = crate::sources::DEFAULT_INCLUDE
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    for (rel, path) in crate::sources::files(dir, &globs, &[]) {
+        let Some(ext) = crate::is_script(&rel) else {
+            continue;
+        };
+        if let Ok(bytes) = std::fs::read(&path) {
+            census.add(&rel, &ext, &bytes);
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_name_needs_three_scripts_from_two_repositories() {
+        let mut c = Census::new();
+        c.source("a", None, None);
+        c.add("1.jsx", "jsx", b"x.onlyHere; x.shared; x.rare;");
+        c.add("2.jsx", "jsx", b"x.onlyHere(); x.shared = 1;");
+        c.add("3.jsx", "jsx", b"x.onlyHere = 2;");
+        c.add("4.jsx", "jsx", b"x.onlyHere = 2;");
+        c.add("5.jsx", "jsx", b"x.onlyHere += 2;");
+        c.source("b", None, None);
+        c.add("6.jsx", "jsx", b"x.shared(); x.rare;");
+        let kept: Vec<String> = c.top(Rules::PUBLIC, 10).into_iter().map(|t| t.0).collect();
+        assert_eq!(kept, ["shared"]);
+        // 4.jsx repeats 3.jsx byte for byte: counted once.
+        assert_eq!(c.sources()[0].duplicates, 1);
+        assert_eq!(c.top(Rules::LOCAL, 10).len(), 3);
+        let json = c.to_json(Rules::PUBLIC, "-", "-");
+        assert!(json.contains(
+            "\"shared\": {\"scripts\": 3, \"repos\": 2, \"get\": 1, \"set\": 1, \"call\": 1}"
+        ));
+        assert!(!json.contains("onlyHere") && !json.contains("rare") && !json.contains("1.jsx"));
+    }
+}
