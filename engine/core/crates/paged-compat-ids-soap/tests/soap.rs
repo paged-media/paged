@@ -27,14 +27,15 @@ use std::net::{SocketAddr, TcpStream};
 use std::sync::Arc;
 use std::time::Duration;
 
+use paged_compat_ids_dom::server::ServerSettings;
 use paged_compat_ids_soap::flags::{parse, Parsed};
-use paged_compat_ids_soap::Host;
+use paged_compat_ids_soap::{worker, Host, Logs, Started};
 use paged_host_api::{
     CanvasModel, ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile,
     ExportReport, ExportRequest, FontInfo, HostError, HostInfo, HostState, NewDocument,
     OpenOptions, ProfileKind, SandboxFs, SaveChoice, TestHost, VPath,
 };
-use paged_serve::{Log, ServerHandle};
+use paged_serve::{InstanceInfo, Isolation};
 
 /// The test host, with a fault to inject: a script that prints `PANIC`
 /// makes the host panic when the run hands it the line.
@@ -99,31 +100,58 @@ impl DocumentHost for Faulty {
 }
 
 struct Served {
-    server: ServerHandle,
+    started: Started,
     dir: tempfile::TempDir,
 }
 
 impl Served {
     fn addr(&self) -> SocketAddr {
-        self.server.local_addrs()[0]
+        self.started.soap[0]
     }
 }
 
-/// The server as `paged ids serve -port 0` starts it, over a sandbox
-/// directory of its own.
+/// The server as `paged ids serve -port 0 --isolation thread` starts it,
+/// over a sandbox directory of its own.
 fn serve() -> Served {
+    serve_with("")
+}
+
+/// The server with `extra` flags; every instance's host is the test host
+/// over one sandbox directory.
+fn serve_with(extra: &str) -> Served {
     let dir = tempfile::tempdir().unwrap();
     let root = Arc::new(dir.path().to_path_buf());
-    let Ok(Parsed::Serve(flags)) = parse(&["-port".to_string(), "0".to_string()]) else {
+    let mut args = vec![
+        "-port".to_string(),
+        "0".to_string(),
+        "--isolation".to_string(),
+        "thread".to_string(),
+    ];
+    args.extend(extra.split_whitespace().map(String::from));
+    let Ok(Parsed::Serve(flags)) = parse(&args) else {
         panic!("the flags parse")
     };
-    let server = paged_compat_ids_soap::start(
+    let budget = paged_compat_ids_soap::budget(&flags);
+    let settings = ServerSettings {
+        use_error_list: flags.error_list,
+        ..ServerSettings::default()
+    };
+    let started = paged_compat_ids_soap::start(
         &flags,
-        move || Ok(Box::new(Faulty(TestHost::new(root.as_ref()))) as Host),
-        Log::Off,
+        Isolation::Thread(Arc::new(move |_: &InstanceInfo| {
+            let host = Box::new(Faulty(TestHost::new(root.as_ref()))) as Host;
+            Ok(worker::worker(
+                host,
+                settings.clone(),
+                &[],
+                budget,
+                &mut |_| {},
+            ))
+        })),
+        Logs::default(),
     )
     .unwrap();
-    Served { server, dir }
+    Served { started, dir }
 }
 
 struct Client {
@@ -467,4 +495,190 @@ fn the_wsdl_is_served() {
             .contains(r#"<soap:address location="http://example.test:18383/service"/>"#),
         "the endpoint is where the client reached the server"
     );
+}
+
+// ── Phase 2A: instances, sessions across them, time limits, the error
+// list, the admin endpoint (engine ADR 1328) ──────────────────────────
+
+/// Leave `name` on the instance (its session's environment).
+fn setenv(c: &mut Client, session: Option<u32>, name: &str) -> Answer {
+    c.call(
+        session,
+        &run_script(&format!("$.setenv('who', '{name}'); 'set'"), &[]),
+    )
+}
+
+/// What the instance holds: the name a script left there.
+fn getenv(c: &mut Client, session: Option<u32>) -> String {
+    let a = c.call(session, &run_script("String($.getenv('who'))", &[]));
+    element(&a.body, "scriptResult")
+        .and_then(|d| d.split('>').nth(1))
+        .and_then(|d| d.split('<').next())
+        .map(str::to_string)
+        .unwrap_or_else(|| a.body.clone())
+}
+
+fn begin(c: &mut Client) -> u32 {
+    let r = c.call(None, "<IDSP:BeginSession/>");
+    element(&r.body, "sessionID").unwrap().parse().unwrap()
+}
+
+/// Two sessions on a pool of two instances behind one port: each stays on
+/// its instance (what one leaves, the other does not see), each stays
+/// bound to its connection.
+#[test]
+fn sessions_stay_on_their_instances() {
+    let s = serve_with("--instances 2");
+    let mut a = Client::connect(s.addr());
+    let mut b = Client::connect(s.addr());
+    let (ia, ib) = (begin(&mut a), begin(&mut b));
+    assert_eq!(
+        element(&setenv(&mut a, Some(ia), "a").body, "errorNumber"),
+        Some("0")
+    );
+    assert_eq!(
+        element(&setenv(&mut b, Some(ib), "b").body, "errorNumber"),
+        Some("0")
+    );
+    for _ in 0..3 {
+        assert_eq!(getenv(&mut a, Some(ia)), "a");
+        assert_eq!(getenv(&mut b, Some(ib)), "b");
+    }
+    // The session's own connection, without the header, stays there too.
+    assert_eq!(getenv(&mut a, None), "a");
+    let refused = b.call(Some(ia), &run_script("1", &[]));
+    assert!(
+        refused.body.contains("Client opened session with ID"),
+        "{}",
+        refused.body
+    );
+    let sessions =
+        || -> Vec<usize> { s.started.pool.status().iter().map(|i| i.sessions).collect() };
+    assert_eq!(sessions(), [1, 1]);
+    drop(a);
+    // The session ends with its connection; its instance is free again.
+    for _ in 0..1000 {
+        if sessions().iter().sum::<usize>() == 1 {
+            break;
+        }
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    assert_eq!(sessions().iter().sum::<usize>(), 1);
+}
+
+/// `--port-per-instance`: each instance on a port of its own, as several
+/// InDesign Servers would run.
+#[test]
+fn each_instance_can_have_its_own_port() {
+    let s = serve_with("--instances 2 --port-per-instance");
+    assert_eq!(s.started.soap.len(), 2);
+    setenv(&mut Client::connect(s.started.soap[0]), None, "first");
+    setenv(&mut Client::connect(s.started.soap[1]), None, "second");
+    assert_eq!(
+        getenv(&mut Client::connect(s.started.soap[0]), None),
+        "first"
+    );
+    assert_eq!(
+        getenv(&mut Client::connect(s.started.soap[1]), None),
+        "second"
+    );
+}
+
+/// `--script-timeout`: a script that never ends is stopped by its own
+/// budget (the one mechanism of engine ADR 1323) and answered as an error;
+/// the instance keeps its state and answers the next call.
+#[test]
+fn a_script_past_the_time_limit_is_stopped_by_its_budget() {
+    let s = serve_with("--script-timeout 0.3");
+    let mut c = Client::connect(s.addr());
+    setenv(&mut c, None, "kept");
+    let t0 = std::time::Instant::now();
+    let a = c.call(None, &run_script("while (true) {}", &[]));
+    assert!(t0.elapsed() < Duration::from_secs(20), "stopped in time");
+    assert_eq!(a.status, 200, "{}", a.body);
+    assert_ne!(element(&a.body, "errorNumber"), Some("0"), "{}", a.body);
+    assert!(
+        element(&a.body, "errorString").is_some_and(|e| e.contains("wall-clock")),
+        "{}",
+        a.body
+    );
+    assert_eq!(getenv(&mut c, None), "kept", "the instance carries on");
+}
+
+/// Without `--script-timeout` no wall clock applies, as InDesign Server
+/// sets none.
+#[test]
+fn no_time_limit_by_default() {
+    let flags = |extra: &[&str]| {
+        let mut args = vec!["-port".to_string(), "0".to_string()];
+        args.extend(extra.iter().map(|s| s.to_string()));
+        match parse(&args) {
+            Ok(Parsed::Serve(f)) => f,
+            other => panic!("{other:?}"),
+        }
+    };
+    assert_eq!(
+        paged_compat_ids_soap::budget(&flags(&[])).wall_clock_ms,
+        None
+    );
+    assert_eq!(
+        paged_compat_ids_soap::budget(&flags(&["--script-timeout", "2"])).wall_clock_ms,
+        Some(2000)
+    );
+}
+
+/// `-errorlist`: the errors scripts end in are kept on the instance, held
+/// to `-maxerrors`.
+#[test]
+fn the_error_list_keeps_the_errors_scripts_end_in() {
+    use paged_compat_ids_dom::server::{configure, record, ErrorList};
+    let dir = tempfile::tempdir().unwrap();
+    let mut host = TestHost::new(dir.path());
+    let error = paged_compat_ids_dom::IdsError::of("error", "", "", "boom", None);
+    record(&mut host, &error);
+    assert!(
+        host.state().get::<ErrorList>().is_none(),
+        "no settings, no list"
+    );
+    configure(
+        &mut host,
+        ServerSettings {
+            use_error_list: true,
+            maximum_errors: 2,
+            ..ServerSettings::default()
+        },
+    );
+    for _ in 0..3 {
+        record(&mut host, &error);
+    }
+    let list = host.state().get::<ErrorList>().unwrap();
+    assert_eq!(list.entries.len(), 2, "held to -maxerrors");
+    assert_eq!(list.entries[0].message, error.message);
+}
+
+/// `-adminport`: the admin endpoint reports the instances, and answers
+/// InDesign Server's `ping` with the last activity.
+#[test]
+fn the_admin_port_answers_ping_and_status() {
+    let held = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+    let port = held.local_addr().unwrap().port();
+    drop(held);
+    let s = serve_with(&format!("--instances 2 -adminport {port}"));
+    let admin = s.started.admin.expect("an admin endpoint");
+    let mut ping = TcpStream::connect(admin).unwrap();
+    ping.set_read_timeout(Some(Duration::from_secs(30)))
+        .unwrap();
+    ping.write_all(b"ping").unwrap();
+    let mut stamp = String::new();
+    ping.read_to_string(&mut stamp).unwrap();
+    assert_eq!(stamp.len(), 19, "YYYY-MM-DD HH:MM:SS: {stamp:?}");
+    let mut c = TcpStream::connect(admin).unwrap();
+    c.set_read_timeout(Some(Duration::from_secs(30))).unwrap();
+    c.write_all(b"GET /instances HTTP/1.1\r\nhost: x\r\nconnection: close\r\n\r\n")
+        .unwrap();
+    let mut out = String::new();
+    c.read_to_string(&mut out).unwrap();
+    assert!(out.starts_with("HTTP/1.1 200"), "{out}");
+    assert!(out.contains("\"isolation\":\"thread\""), "{out}");
+    assert_eq!(out.matches("\"index\"").count(), 2, "{out}");
 }

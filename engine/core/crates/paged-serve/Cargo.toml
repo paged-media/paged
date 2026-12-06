@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "The one HTTP server and runtime of paged (engine ADR 1324, PM-0022): listeners, keep-alive connections with an identity and typed state, chunked bodies, `Expect: 100-continue`, timeouts, graceful shutdown and request logs; protocols plug in as services; instances are threads that own a document host. The only crate with HTTP code. Native only."
+description = "The one HTTP server and runtime of paged (engine ADR 1324, PM-0022): listeners, keep-alive connections with an identity and typed state, chunked bodies, `Expect: 100-continue`, timeouts, graceful shutdown and request logs; protocols plug in as services; instances own a worker each, on a thread or in a supervised child process, with sticky sessions, timeouts, restarts, an admin endpoint, structured logs and a configuration home. The only crate with HTTP code. Native only."
 
 [lints]
 workspace = true
@@ -20,7 +20,11 @@ hyper-util = { version = "0.1.21", default-features = false, features = ["tokio"
 http-body-util = "0.1.5"
 bytes = { workspace = true }
 # A current-thread runtime (`rt`), sockets (`net`), the header, body and
-# shutdown timers (`time`) and the shutdown signal (`sync`).
-tokio = { version = "1.53", default-features = false, features = ["rt", "net", "time", "sync"] }
+# shutdown timers (`time`), the shutdown signal (`sync`) and the line
+# commands' reads and writes (`io-util`).
+tokio = { version = "1.53", default-features = false, features = ["rt", "net", "time", "sync", "io-util"] }
+# The admin endpoint's JSON.
+serde_json = "1"
 
 [dev-dependencies]
+tempfile = "3"

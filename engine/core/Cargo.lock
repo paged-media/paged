@@ -4348,6 +4348,8 @@ dependencies = [
  "paged-host-api",
  "paged-serve",
  "quick-xml 0.41.0",
+ "serde",
+ "serde_json",
  "tempfile",
 ]
 
@@ -5121,6 +5123,8 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "serde_json",
+ "tempfile",
  "tokio",
 ]
 
@@ -7448,6 +7452,7 @@ version = "1.53.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce3335fa71841cda333a58d7615b03901380ecf09d59b3296d21f8bbac0dde4e"
 dependencies = [
+ "bytes",
  "libc",
  "mio",
  "pin-project-lite",

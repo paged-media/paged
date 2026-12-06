@@ -14,6 +14,7 @@ mod golden_document;
 mod golden_hosts;
 mod golden_read;
 mod invoke_surface;
+mod isolation;
 mod mcp_stdio;
 mod object_surface;
 mod package_folder;

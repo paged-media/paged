@@ -27,8 +27,8 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use paged_serve::{
-    Config, ConnectionCtx, Log, Pool, PoolConfig, Rejection, Request, RequestLog, Response, Routes,
-    Server, Service,
+    Config, ConnectionCtx, InstanceInfo, Isolation, Log, Pool, PoolConfig, Rejection, Request,
+    RequestLog, Response, Routes, Server, Service, Worker,
 };
 
 /// Answers `conn=<id> n=<requests on it> seen=<slot> body=<body>`; panics on
@@ -386,9 +386,22 @@ fn an_address_in_use_fails_at_listen() {
 
 /// A service that waits on an instance: the pool behind a service.
 struct Slow {
-    pool: Pool<u32>,
-    /// Told when a call starts on the instance.
+    pool: Pool,
+}
+
+/// Counts its calls, each taking 300 ms; tells `started` when one starts.
+struct Counter {
+    n: u32,
     started: std::sync::mpsc::SyncSender<()>,
+}
+
+impl Worker for Counter {
+    fn call(&mut self, _: &[u8]) -> Vec<u8> {
+        let _ = self.started.try_send(());
+        std::thread::sleep(Duration::from_millis(300));
+        self.n += 1;
+        self.n.to_string().into_bytes()
+    }
 }
 
 impl Service for Slow {
@@ -396,14 +409,8 @@ impl Service for Slow {
         "slow"
     }
     fn call(&self, _: Request, _: &mut ConnectionCtx) -> Response {
-        let started = self.started.clone();
-        match self.pool.call(move |n| {
-            let _ = started.try_send(());
-            std::thread::sleep(Duration::from_millis(300));
-            *n += 1;
-            *n
-        }) {
-            Ok(n) => Response::text(200, n.to_string()),
+        match self.pool.call(Vec::new()) {
+            Ok(n) => Response::text(200, String::from_utf8_lossy(&n).into_owned()),
             Err(e) => Response::text(503, e.to_string()),
         }
     }
@@ -411,12 +418,21 @@ impl Service for Slow {
 
 #[test]
 fn shutdown_lets_the_call_in_flight_finish_then_stops() {
-    let pool = Pool::start(PoolConfig::default(), || Ok(0u32)).unwrap();
     let (started, call_started) = std::sync::mpsc::sync_channel(1);
+    let pool = Pool::start(
+        PoolConfig::default(),
+        Isolation::Thread(Arc::new(move |_: &InstanceInfo| {
+            Ok(Box::new(Counter {
+                n: 0,
+                started: started.clone(),
+            }) as Box<dyn Worker>)
+        })),
+    )
+    .unwrap();
     let server = Server::new(quiet())
         .listen(
             ("127.0.0.1", 0),
-            Routes::new().fallback(Arc::new(Slow { pool, started })),
+            Routes::new().fallback(Arc::new(Slow { pool })),
         )
         .unwrap()
         .start()

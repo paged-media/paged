@@ -33,10 +33,14 @@
 //!   ([`paged_host_api::DocumentHost`]), a `scriptFile` read through the
 //!   host's sandbox; `paged ids run` runs scripts through the same function;
 //! - [`SoapService`]: sessions bound to the connection that began them (a
-//!   slot of `paged-serve`'s connection), the documented error when a
-//!   header names another connection's session, and the calls queued on
-//!   the server's one instance;
-//! - [`flags`]: InDesign Server's single-dash command line.
+//!   slot of `paged-serve`'s connection) and to an instance (a session's
+//!   calls run there), the documented error when a header names another
+//!   connection's session, and the calls on the server's instances;
+//! - [`worker`]: the instance's side of a call, on a thread or in a child
+//!   process: the call as JSON, the startup scripts, the server settings;
+//! - [`flags`]: InDesign Server's command line, every flag mapped onto
+//!   paged's server or refused (engine ADR 1328,
+//!   `docs/automation/ids-flags.md`).
 //!
 //! It has no HTTP code of its own: the server, the connections and the
 //! instances are `paged-serve`'s. Nothing outside the `paged-compat-*`
@@ -46,39 +50,128 @@ pub mod codec;
 pub mod flags;
 pub mod script;
 mod service;
+pub mod worker;
 pub mod wsdl;
 
+use std::net::SocketAddr;
 use std::sync::Arc;
 
-use paged_serve::{Config, Log, Pool, PoolConfig, Routes, Server, ServerHandle};
+use paged_compat_ids_dom::RunBudget;
+use paged_serve::{
+    Admin, Config, EventLog, Isolation, Log, Pool, PoolConfig, Routes, Server, ServerHandle,
+};
 
 pub use service::{Host, Options, SoapService};
 
-/// Start InDesign Server's SOAP interface as `flags` ask: one instance whose
-/// host `factory` builds (on the instance's thread; again after a call
-/// panicked), the service on every path of the port, the WSDL at
-/// `GET /service?wsdl`.
-pub fn start<F>(flags: &flags::Flags, factory: F, log: Log) -> std::io::Result<ServerHandle>
-where
-    F: Fn() -> Result<Host, String> + Send + Sync + 'static,
-{
+/// Where the server's logs go: one line per request, one per instance
+/// event.
+#[derive(Debug, Clone, Default)]
+pub struct Logs {
+    pub requests: Log,
+    pub events: EventLog,
+}
+
+/// A running `paged ids serve`.
+pub struct Started {
+    pub server: ServerHandle,
+    pub pool: Pool,
+    /// The SOAP listeners: one, or one per instance (`--port-per-instance`).
+    pub soap: Vec<SocketAddr>,
+    /// The admin endpoint (`-adminport`).
+    pub admin: Option<SocketAddr>,
+}
+
+/// The budget of a script the server runs: no wall clock unless
+/// `--script-timeout` sets one (InDesign Server sets none), the work budget
+/// of every run (engine ADR 1319).
+pub fn budget(flags: &flags::Flags) -> RunBudget {
+    RunBudget {
+        wall_clock_ms: flags.script_timeout.map(|t| t.as_millis() as u64),
+        ..RunBudget::default()
+    }
+}
+
+/// Start InDesign Server's SOAP interface as `flags` ask: the instances
+/// (`--instances`, isolated as `isolation` says, each building its worker
+/// with [`worker::worker`]), the service on every path of the port (or of
+/// each instance's port), the WSDL at `GET /service?wsdl`, and the admin
+/// endpoint on `-adminport`.
+pub fn start(flags: &flags::Flags, isolation: Isolation, logs: Logs) -> std::io::Result<Started> {
     let pool = Pool::start(
         PoolConfig {
             name: "ids-instance".into(),
-            instances: 1,
-            queue: 64,
+            instances: flags.instances,
+            queue: flags.queue,
+            call_timeout: flags.script_timeout.map(paged_serve::kill_after),
+            events: logs.events.clone(),
+            ..PoolConfig::default()
         },
-        factory,
+        isolation,
     )
     .map_err(std::io::Error::other)?;
-    let service = Arc::new(SoapService::new(pool, Options::default()));
-    Server::new(Config {
-        log,
+    let service = SoapService::new(
+        pool.clone(),
+        Options {
+            budget: budget(flags),
+            script_timeout: flags.script_timeout,
+            ..Options::default()
+        },
+    );
+    let mut server = Server::new(Config {
+        log: logs.requests,
         ..Config::default()
+    });
+    let mut soap = 1;
+    if flags.port_per_instance {
+        soap = flags.instances;
+        for k in 0..flags.instances {
+            let port = if flags.port == 0 {
+                0
+            } else {
+                u16::try_from(usize::from(flags.port) + k).map_err(|_| {
+                    std::io::Error::other(format!("port {} + {k} is past 65535", flags.port))
+                })?
+            };
+            server = server.listen(
+                (flags.bind.as_str(), port),
+                Routes::new().fallback(Arc::new(service.for_instance(k))),
+            )?;
+        }
+    } else {
+        server = server.listen(
+            (flags.bind.as_str(), flags.port),
+            Routes::new().fallback(Arc::new(service)),
+        )?;
+    }
+    let admin = flags.admin_port.map(|port| {
+        let about = serde_json::json!({
+            "command": "paged ids serve",
+            "port": flags.port,
+            "portPerInstance": flags.port_per_instance,
+            "configuration": flags.configuration,
+            "host": flags.host,
+            "home": flags.home_dir(),
+            "scriptTimeout": flags.script_timeout.map(|t| t.as_secs_f64()),
+        });
+        (port, Arc::new(Admin::new(about, vec![pool.clone()])))
+    });
+    if let Some((port, admin)) = &admin {
+        server = server.listen(
+            (flags.bind.as_str(), *port),
+            Routes::new()
+                .fallback(admin.clone())
+                .commands(admin.clone()),
+        )?;
+    }
+    let server = server.start()?;
+    if let Some((_, admin)) = &admin {
+        admin.stop_with(server.stopper());
+    }
+    let addrs = server.local_addrs().to_vec();
+    Ok(Started {
+        pool,
+        soap: addrs[..soap].to_vec(),
+        admin: admin.map(|_| addrs[soap]),
+        server,
     })
-    .listen(
-        (flags.bind.as_str(), flags.port),
-        Routes::new().fallback(service),
-    )?
-    .start()
 }

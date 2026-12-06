@@ -23,15 +23,20 @@
 //! HTTP. This module only assembles: the protocol, the flags and the run are
 //! the adapter's (`paged-compat-ids-soap`).
 
-use std::path::Path;
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
 
 use anyhow::{anyhow, Context as _, Result};
+use paged_compat_ids_dom::server::{ServerSettings, DEFAULT_MAXIMUM_ERRORS};
 use paged_compat_ids_dom::{IdsValue, RunBudget};
 use paged_compat_ids_soap::codec::RunScriptParameters;
-use paged_compat_ids_soap::flags::{self, Parsed};
-use paged_compat_ids_soap::{script, wsdl, Host};
+use paged_compat_ids_soap::flags::{self, IsolationKind, Parsed};
+use paged_compat_ids_soap::worker::StartupScript;
+use paged_compat_ids_soap::{script, wsdl, Host, Logs};
 use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
 use paged_host_api::VPath;
+use paged_serve::{Home, InstanceInfo, Isolation, Worker};
+use serde::{Deserialize, Serialize};
 use serde_json::json;
 
 /// The document host of an instance: paged's application host (engine ADR
@@ -39,52 +44,178 @@ use serde_json::json;
 /// documents opened, saved and exported through the functions the command
 /// line's commands use. What scripts print through the host is echoed to
 /// standard error with `echo` and kept nowhere (a server runs for long).
-fn instance_host(root: &Path, echo: bool) -> Host {
+fn instance_host(
+    root: &Path,
+    echo: bool,
+    assets: OpenOptions,
+    profiles: Vec<paged_host::profiles::NamedProfile>,
+) -> Host {
     Box::new(App::new(AppOptions {
         mounts: vec![Mount {
             at: VPath::root(),
             dir: root.to_path_buf(),
             writable: true,
         }],
-        assets: OpenOptions::default(),
+        assets,
         notices: NoticeSink::Stderr,
         console: if echo {
             ConsoleSink::Stderr
         } else {
             ConsoleSink::Discard
         },
+        profiles,
     }))
+}
+
+/// The settings an instance of `paged ids serve` is built from; they cross
+/// into its child process as JSON (`paged internal-instance ids …`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct IdsInstance {
+    /// The scripts' file system.
+    pub root: PathBuf,
+    /// `-console`.
+    pub echo: bool,
+    /// The fonts every document opens with (the home's `fonts/`).
+    pub assets: OpenOptions,
+    /// The configuration home: its `startup/` scripts and `profiles/`.
+    pub home: Option<PathBuf>,
+    /// `-onstartup`'s scripts, after the home's.
+    pub on_startup: Vec<PathBuf>,
+    pub settings: ServerSettings,
+    pub budget: RunBudget,
+}
+
+/// The startup scripts, read now: an instance reads them each time it
+/// starts, so a script changed between two restarts runs as it is.
+fn startup_scripts(cfg: &IdsInstance) -> Result<Vec<StartupScript>, String> {
+    let mut files = Vec::new();
+    if let Some(home) = &cfg.home {
+        let home = Home::open(home).map_err(|e| format!("{}: {e}", home.display()))?;
+        files.extend(
+            home.startup_scripts(&["jsx", "js", "idjs"])
+                .map_err(|e| format!("{}: {e}", home.startup().display()))?,
+        );
+    }
+    files.extend(cfg.on_startup.iter().cloned());
+    files
+        .iter()
+        .map(|f| {
+            Ok(StartupScript {
+                name: f
+                    .file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                text: std::fs::read_to_string(f)
+                    .map_err(|e| format!("the startup script {}: {e}", f.display()))?,
+            })
+        })
+        .collect()
+}
+
+/// An instance's worker: the host, the settings, the startup scripts run.
+/// What `paged internal-instance ids` runs in a child, and a thread runs in
+/// the server.
+pub fn instance_worker(cfg: &IdsInstance, _: &InstanceInfo) -> Result<Box<dyn Worker>, String> {
+    let profiles = match &cfg.home {
+        Some(home) => paged_host::profiles::load_profiles(&home.join(Home::PROFILES))
+            .map_err(|e| format!("{e:#}"))?,
+        None => Vec::new(),
+    };
+    let scripts = startup_scripts(cfg)?;
+    let host = instance_host(&cfg.root, cfg.echo, cfg.assets.clone(), profiles);
+    Ok(paged_compat_ids_soap::worker::worker(
+        host,
+        cfg.settings.clone(),
+        &scripts,
+        cfg.budget,
+        &mut |line| eprintln!("{line}"),
+    ))
 }
 
 /// `paged ids serve <InDesign Server's flags>`.
 pub fn serve(args: &[String]) -> Result<()> {
     let flags = match flags::parse(args) {
         Ok(Parsed::Help) => {
-            print!("{}", flags::USAGE);
+            print!("{}", flags::usage());
             return Ok(());
         }
         Ok(Parsed::Serve(flags)) => flags,
         Err(message) => {
-            eprint!("error: {message}\n\n{}", flags::USAGE);
+            eprint!("error: {message}\n\n{}", flags::usage());
             std::process::exit(2);
         }
     };
     let root = std::env::current_dir().context("the working directory")?;
-    let echo = flags.console;
-    let server = paged_compat_ids_soap::start(
-        &flags,
-        move || Ok(instance_host(&root, echo)),
-        paged_serve::Log::Stderr,
-    )
-    .with_context(|| format!("binding {}:{}", flags.bind, flags.port))?;
-    let addr = server.local_addrs()[0];
-    eprintln!("paged ids serve on {addr}: InDesign Server's SOAP interface, WSDL at http://{addr}/service?wsdl");
-    if let Some(name) = &flags.configuration {
-        eprintln!(
-            "configuration {name:?} accepted; named configurations come with the full flag table"
-        );
+    let home = flags
+        .home_dir()
+        .map(|h| Home::open(&h).with_context(|| format!("the configuration home {}", h.display())))
+        .transpose()?;
+    let mut assets = OpenOptions::default();
+    if let Some(home) = &home {
+        assets.fonts.push(home.fonts());
+        // An operator's profile that does not read fails the start, not a
+        // call.
+        paged_host::profiles::load_profiles(&home.profiles())?;
     }
-    server.join();
+    let on_startup = flags
+        .on_startup
+        .iter()
+        .map(|p| root.join(p))
+        .collect::<Vec<_>>();
+    let cfg = IdsInstance {
+        root,
+        echo: flags.console,
+        assets,
+        home: home.as_ref().map(|h| h.root().to_path_buf()),
+        on_startup,
+        settings: ServerSettings {
+            port: flags.port,
+            admin_port: flags.admin_port,
+            configuration: flags.configuration.clone().unwrap_or_default(),
+            host_name: flags.host.clone().unwrap_or_default(),
+            use_console: flags.console,
+            use_error_list: flags.error_list,
+            maximum_errors: flags.max_errors.unwrap_or(DEFAULT_MAXIMUM_ERRORS),
+            image_preview: false,
+        },
+        budget: paged_compat_ids_soap::budget(&flags),
+    };
+    let isolation = match flags.isolation {
+        IsolationKind::Thread => Isolation::Thread(Arc::new(move |info: &InstanceInfo| {
+            instance_worker(&cfg, info)
+        })),
+        IsolationKind::Process => Isolation::Process(crate::instance::child_command("ids", &cfg)?),
+    };
+    let logs = Logs {
+        requests: crate::serve::request_log(home.as_ref())?,
+        events: crate::serve::event_log(home.as_ref())?,
+    };
+    let started = paged_compat_ids_soap::start(&flags, isolation, logs)
+        .with_context(|| format!("binding {}:{}", flags.bind, flags.port))?;
+    let addr = started.soap[0];
+    eprintln!("paged ids serve on {addr}: InDesign Server's SOAP interface, WSDL at http://{addr}/service?wsdl");
+    eprintln!(
+        "{} instance(s) ({}){}",
+        flags.instances,
+        started.pool.isolation(),
+        if started.soap.len() > 1 {
+            let ports: Vec<String> = started.soap.iter().map(|a| a.port().to_string()).collect();
+            format!(", on ports {}", ports.join(", "))
+        } else {
+            String::new()
+        }
+    );
+    if let Some(admin) = started.admin {
+        eprintln!("admin endpoint on {admin}");
+    }
+    if let Some(home) = &home {
+        eprintln!("configuration home {}", home.root().display());
+    }
+    for notice in &flags.notices {
+        eprintln!("notice: {notice}");
+    }
+    started.server.join();
     Ok(())
 }
 
@@ -153,7 +284,7 @@ pub fn run(
             }
         }
     }
-    let mut host = instance_host(&root, false);
+    let mut host = instance_host(&root, false, OpenOptions::default(), Vec::new());
     let ran = script::run(host.as_mut(), &params, RunBudget::default());
     let failed = ran.response.error_number != 0;
     if json {

@@ -400,13 +400,35 @@ pub enum Command {
         /// Address to bind. A container binds every address; local use, loopback.
         #[arg(long, default_value = "127.0.0.1")]
         bind: String,
-        /// Calls answered at once, each with its own engine session. Default:
-        /// the machine's parallelism.
-        #[arg(long)]
+        /// Instances: calls answered at once, each with its own engine
+        /// session. Default: the machine's parallelism. `--workers` is its
+        /// earlier name.
+        #[arg(long = "instances", visible_alias = "workers", value_name = "N")]
         workers: Option<usize>,
-        /// Calls that wait for a worker; one more is answered 503 at once.
+        /// Calls that wait for an instance; one more is answered 503 at once.
         #[arg(long, default_value_t = 64)]
         queue: usize,
+        /// Where an instance runs: `process` (each a child process its
+        /// supervisor restarts after a crash or a call past the time limit)
+        /// or `thread` (in the server's process; development and tests).
+        #[arg(long, value_enum, default_value_t = IsolationArg::Process)]
+        isolation: IsolationArg,
+        /// A call's time limit in seconds: the script's wall-clock budget,
+        /// and an instance that does not answer is restarted. Default: the
+        /// script's own budget, no limit on the call.
+        #[arg(long, value_name = "SECONDS")]
+        script_timeout: Option<f64>,
+        /// Instance k listens alone on PORT+k instead of all sharing PORT.
+        #[arg(long)]
+        port_per_instance: bool,
+        /// Serve the admin endpoint (status, instances, restart, shutdown;
+        /// the line commands `ping` and `kill`) on this port.
+        #[arg(long, value_name = "PORT")]
+        admin_port: Option<u16>,
+        /// A configuration home: `fonts/` every document opens with,
+        /// `profiles/` (export profiles), `logs/` (made when missing).
+        #[arg(long, value_name = "DIR")]
+        home: Option<PathBuf>,
         #[command(flatten)]
         assets: DocumentOptions,
     },
@@ -430,6 +452,24 @@ pub enum Command {
         #[command(subcommand)]
         what: IdsCommand,
     },
+    /// An instance of a server, started by its supervisor (engine ADR 1328):
+    /// not for use by hand, and not part of the command reference.
+    #[command(name = "internal-instance", hide = true)]
+    InternalInstance {
+        /// The server the instance belongs to: `serve` or `ids`.
+        kind: String,
+        /// The instance's settings, as JSON.
+        config: String,
+    },
+}
+
+/// Where a server's instances run.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, clap::ValueEnum)]
+pub enum IsolationArg {
+    /// Each instance a supervised child process.
+    Process,
+    /// Each instance a thread of the server.
+    Thread,
 }
 
 #[derive(Debug, clap::Subcommand)]
@@ -437,13 +477,16 @@ pub enum IdsCommand {
     /// Serve InDesign Server's SOAP interface (RunScript, BeginSession,
     /// EndSession), started with its single-dash flags: `-port N`.
     ///
-    /// One instance answers the calls in order, and the documents it opens
-    /// persist between them. Scripts see the working directory as their
+    /// One instance (`--instances N` for more) answers the calls in order,
+    /// and the documents it opens persist between them; each instance is a
+    /// supervised child process. Scripts see the working directory as their
     /// file system. `-help` lists the flags.
     #[command(disable_help_flag = true)]
     Serve {
-        /// InDesign Server's flags, as its command line takes them: `-port N`
-        /// (required), `-configuration NAME`, `-console`, `-help`.
+        /// InDesign Server's flags, as its command line takes them (`-port N`
+        /// required, `-configuration NAME`, `-console`, `-errorlist`,
+        /// `-adminport N`, …), and paged's (`--instances N`,
+        /// `--script-timeout SECONDS`, `--home DIR`, …): `-help` lists them.
         #[arg(
             trailing_var_arg = true,
             allow_hyphen_values = true,
@@ -699,7 +742,7 @@ fn command_json(cmd: &clap::Command) -> Value {
             .collect::<Vec<_>>(),
         "subcommands": cmd
             .get_subcommands()
-            .filter(|s| s.get_name() != "help")
+            .filter(|s| s.get_name() != "help" && !s.is_hide_set())
             .map(command_json)
             .collect::<Vec<_>>(),
     });
@@ -723,9 +766,10 @@ pub fn surface() -> Value {
         "binary": cmd.get_name(),
         "about": cmd.get_about().map(|a| a.to_string()),
         "protocol": paged_canvas::channel::PROTOCOL_VERSION.0,
+        // A hidden command (a server's instance) is no part of the surface.
         "commands": cmd
             .get_subcommands()
-            .filter(|s| s.get_name() != "help")
+            .filter(|s| s.get_name() != "help" && !s.is_hide_set())
             .map(command_json)
             .collect::<Vec<_>>(),
     })

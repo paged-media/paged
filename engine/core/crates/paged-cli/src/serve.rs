@@ -63,14 +63,27 @@
 //! `paged template fill`, `paged script`, `paged render` and
 //! `paged export` use (engine ADR 1324).
 //!
-//! Concurrency: `--workers` instances of the server's pool (default: the
-//! machine's parallelism) each answer one call at a time, and every call
-//! gets its own engine session and scratch directory, so concurrent calls
-//! share nothing. Calls beyond the workers wait in a queue of `--queue`
-//! (default 64); a call that finds the queue full is answered 503 at once,
-//! so a caller can back off instead of hanging. A call that panics inside
-//! the engine is answered 500 and the instance answers the next one.
+//! Concurrency: `--instances` (earlier `--workers`) instances of the
+//! server's pool (default: the machine's parallelism) each answer one call
+//! at a time, and every call gets its own engine session and scratch
+//! directory, so concurrent calls share nothing. Calls beyond the instances
+//! wait in a queue of `--queue` (default 64); a call that finds the queue
+//! full is answered 503 at once, so a caller can back off instead of
+//! hanging.
+//!
+//! Isolation (engine ADR 1328): each instance is a child process of the
+//! server (`--isolation process`, the default) that its supervisor starts
+//! again when it ends, so a crash, a stack overflow or an out-of-memory
+//! abort costs one call, answered 500, and the next call runs. A call that
+//! panics is answered 500 too. `--script-timeout SECONDS` sets the script's
+//! wall-clock budget, and an instance that has not answered a grace later
+//! is killed and the call answered 504. `--isolation thread` runs the
+//! instances as threads (development and tests: a crash ends the server).
+//! `--admin-port` serves the admin endpoint, `--home` a configuration home
+//! (`fonts/`, `profiles/`, `logs/`), `--port-per-instance` gives each
+//! instance a port of its own.
 
+use std::path::PathBuf;
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::Arc;
 use std::time::Duration;
@@ -78,13 +91,16 @@ use std::time::Duration;
 use anyhow::{anyhow, Context as _, Result};
 use base64::Engine as _;
 use paged_serve::{
-    CallError, Config, ConnectionCtx, Pool, PoolConfig, Rejection, Request, Response, Routes,
-    Server, Service,
+    Admin, Affinity, CallError, Config, ConnectionCtx, EventLog, Home, InstanceInfo, Isolation,
+    Log, Pool, PoolConfig, Rejection, Request, RequestLog, Response, Routes, Server, Service,
+    Worker,
 };
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use paged_canvas::channel::ExportPdfWireOptions;
 use paged_canvas::template::TemplateFieldValue;
+use paged_host::profiles::NamedProfile;
 use paged_host::template::Filled;
 use paged_host::{
     App, AppOptions, ConsoleSink, ExportFormat, Mount, NoticeSink, OpenOptions, OpenOptionsExt,
@@ -93,6 +109,7 @@ use paged_host::{
 use paged_host_api::VPath;
 use paged_script::ScriptBudget;
 
+use crate::cli::IsolationArg;
 use crate::options::DocumentOptions;
 
 /// Calls carry whole documents; anything larger is refused.
@@ -192,7 +209,8 @@ fn call_cmyk_profile(icc: &str) -> Result<Vec<u8>> {
 /// script, render and export through the functions `paged export`,
 /// `paged render`, `paged template fill` and `paged script` reach — one
 /// path, the command line's.
-pub fn run_call(assets: &OpenOptions, call: &Value) -> Result<Value> {
+pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
+    let assets = &ctx.assets;
     let scratch = std::env::temp_dir().join(format!(
         "paged-engine-{}-{}",
         std::process::id(),
@@ -249,6 +267,7 @@ pub fn run_call(assets: &OpenOptions, call: &Value) -> Result<Value> {
             assets: call_assets,
             notices: NoticeSink::Stderr,
             console: ConsoleSink::Discard,
+            profiles: ctx.profiles.clone(),
         });
         let doc = app.open_file(&input, &OpenOptions::default())?;
         app.activate(Some(doc));
@@ -277,8 +296,9 @@ pub fn run_call(assets: &OpenOptions, call: &Value) -> Result<Value> {
         }
         let mut out = json!({ "output": [], "error": null });
         if let Some(source) = call["script"].as_str() {
-            // The editor's budgets, as the session's scripts always ran.
-            let result = app.run_script(source, ScriptBudget::default());
+            // The editor's budgets, as the session's scripts always ran, the
+            // wall clock `--script-timeout`'s when it is given.
+            let result = app.run_script(source, ctx.budget);
             out["output"] = json!(result.output);
             out["error"] = json!(result.error);
         }
@@ -331,8 +351,47 @@ fn call_suffix() -> String {
     format!("{nanos}-{}", NEXT.fetch_add(1, Ordering::Relaxed))
 }
 
+/// What every call of an instance runs with: the server's assets, the
+/// operator's export profiles, the script's budget.
+pub struct CallContext {
+    pub assets: OpenOptions,
+    pub profiles: Vec<NamedProfile>,
+    pub budget: ScriptBudget,
+}
+
 /// What answers one call: [`run_call`], or a test's stand-in.
-pub type Runner = fn(&OpenOptions, &Value) -> Result<Value>;
+pub type Runner = fn(&CallContext, &Value) -> Result<Value>;
+
+/// The settings an instance is built from; they cross into its child
+/// process as JSON (`paged internal-instance serve <settings>`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CallSettings {
+    pub assets: OpenOptions,
+    /// A configuration home's `profiles/`.
+    pub profiles: Option<PathBuf>,
+    /// `--script-timeout`, in milliseconds.
+    pub script_timeout_ms: Option<u64>,
+}
+
+impl CallSettings {
+    /// The context every call of an instance runs with.
+    fn context(&self) -> Result<CallContext, String> {
+        let profiles = match &self.profiles {
+            Some(dir) => paged_host::profiles::load_profiles(dir).map_err(|e| format!("{e:#}"))?,
+            None => Vec::new(),
+        };
+        let mut budget = ScriptBudget::default();
+        if let Some(ms) = self.script_timeout_ms {
+            budget.wall_clock_ms = Some(ms);
+        }
+        Ok(CallContext {
+            assets: self.assets.clone(),
+            profiles,
+            budget,
+        })
+    }
+}
 
 /// How the server spreads calls: `workers` instances, each answering one
 /// call at a time with its own engine session, behind a queue of `queue`
@@ -353,68 +412,146 @@ impl Concurrency {
     }
 }
 
+/// The status and JSON body a call's outcome is answered with.
+fn answer_of(result: Result<Value>) -> (u16, Value) {
+    match result {
+        Ok(out) => (200, out),
+        Err(e) => {
+            if let Some(TemplateRefused(r)) = e.downcast_ref::<TemplateRefused>() {
+                let mut body = json!({ "error": "the template refused the values" });
+                if let Some(p) = r.get("problems") {
+                    body["problems"] = p.clone();
+                }
+                if let Some(err) = r.get("error") {
+                    body["refusal"] = err.clone();
+                }
+                return (422, body);
+            }
+            let status = if e.is::<BadCall>() { 400 } else { 422 };
+            (status, json!({ "error": format!("{e:#}") }))
+        }
+    }
+}
+
+/// An instance: answers a call's JSON with `{status, body}`.
+struct RunWorker {
+    ctx: CallContext,
+    run: Runner,
+}
+
+impl Worker for RunWorker {
+    fn call(&mut self, request: &[u8]) -> Vec<u8> {
+        let (status, body) = match serde_json::from_slice::<Value>(request) {
+            Ok(call) => answer_of((self.run)(&self.ctx, &call)),
+            Err(e) => (
+                400,
+                json!({ "error": format!("the request body is not JSON: {e}") }),
+            ),
+        };
+        json!({ "status": status, "body": body })
+            .to_string()
+            .into_bytes()
+    }
+}
+
+/// An instance's worker: what `paged internal-instance serve` runs in a
+/// child, and a thread runs in the server.
+pub fn instance_worker(settings: &CallSettings, run: Runner) -> Result<Box<dyn Worker>, String> {
+    Ok(Box::new(RunWorker {
+        ctx: settings.context()?,
+        run,
+    }))
+}
+
+/// Instances as threads of the server, each call answered by `run`.
+pub fn thread_isolation(settings: CallSettings, run: Runner) -> Isolation {
+    Isolation::Thread(Arc::new(move |_: &InstanceInfo| {
+        instance_worker(&settings, run)
+    }))
+}
+
 /// paged's HTTP API as a service of the server: `POST /run` and
 /// `GET /healthz`.
 pub struct RunService {
     /// Stateless instances: every call opens its own engine session.
-    pool: Pool<()>,
-    assets: Arc<OpenOptions>,
-    run: Runner,
+    pool: Pool,
+    /// The one instance this service's port serves (`--port-per-instance`).
+    instance: Option<usize>,
 }
 
 impl RunService {
-    /// The service over `conc.workers` instances, each call answered by
-    /// `run` with the server's `assets`.
-    pub fn start(assets: OpenOptions, conc: Concurrency, run: Runner) -> Result<RunService> {
+    /// The service over `conc.workers` instances isolated as `isolation`
+    /// says; a call that has not answered after `call_timeout` kills its
+    /// instance.
+    pub fn start(
+        conc: Concurrency,
+        isolation: Isolation,
+        call_timeout: Option<Duration>,
+        events: EventLog,
+    ) -> Result<RunService> {
         let pool = Pool::start(
             PoolConfig {
                 name: "paged-engine".into(),
                 instances: conc.workers,
                 queue: conc.queue,
+                call_timeout,
+                events,
+                ..PoolConfig::default()
             },
-            || Ok(()),
+            isolation,
         )
         .map_err(|e| anyhow!(e))?;
         Ok(RunService {
             pool,
-            assets: Arc::new(assets),
-            run,
+            instance: None,
         })
+    }
+
+    /// The service of instance `i`'s own port.
+    pub fn for_instance(&self, i: usize) -> RunService {
+        RunService {
+            pool: self.pool.clone(),
+            instance: Some(i),
+        }
+    }
+
+    /// The pool the service runs calls on.
+    pub fn pool(&self) -> &Pool {
+        &self.pool
     }
 
     fn run(&self, body: &[u8]) -> Response {
         // CLI-9: a body that is not JSON is the caller's error, said as one
         // (400 with a JSON error body), not a dropped connection.
-        let call: Value = match serde_json::from_slice(body) {
-            Ok(call) => call,
-            Err(e) => {
-                return json_response(
-                    400,
-                    &json!({ "error": format!("the request body is not JSON: {e}") }),
-                )
-            }
+        if let Err(e) = serde_json::from_slice::<serde::de::IgnoredAny>(body) {
+            return json_response(
+                400,
+                &json!({ "error": format!("the request body is not JSON: {e}") }),
+            );
+        }
+        let affinity = match self.instance {
+            Some(i) => Affinity::Instance(i),
+            None => Affinity::Any,
         };
-        let (assets, run) = (self.assets.clone(), self.run);
-        match self.pool.call(move |_: &mut ()| run(&assets, &call)) {
-            Ok(Ok(out)) => json_response(200, &out),
-            Ok(Err(e)) => {
-                if let Some(TemplateRefused(r)) = e.downcast_ref::<TemplateRefused>() {
-                    let mut body = json!({ "error": "the template refused the values" });
-                    if let Some(p) = r.get("problems") {
-                        body["problems"] = p.clone();
-                    }
-                    if let Some(err) = r.get("error") {
-                        body["refusal"] = err.clone();
-                    }
-                    return json_response(422, &body);
-                }
-                let status = if e.is::<BadCall>() { 400 } else { 422 };
-                json_response(status, &json!({ "error": format!("{e:#}") }))
-            }
+        match self.pool.call_on(affinity, body.to_vec()) {
+            Ok(answer) => match serde_json::from_slice::<Value>(&answer) {
+                Ok(a) => json_response(
+                    a["status"]
+                        .as_u64()
+                        .and_then(|s| u16::try_from(s).ok())
+                        .unwrap_or(500),
+                    &a["body"],
+                ),
+                Err(e) => json_response(
+                    500,
+                    &json!({ "error": format!("the engine's answer did not arrive whole: {e}") }),
+                ),
+            },
             // The server's log names it; the caller is told only that the
             // engine failed, not what its internals said. Every call has its
-            // own engine session and scratch directory, so nothing the panic
-            // left half-done is seen by the next call.
+            // own engine session and scratch directory, and a crashed
+            // instance is a new process, so nothing a failure left half-done
+            // is seen by the next call.
             Err(CallError::Panicked(why)) => {
                 eprintln!("engine call panicked: {why}");
                 json_response(
@@ -422,11 +559,22 @@ impl RunService {
                     &json!({ "error": "the engine failed on this call (an internal error)" }),
                 )
             }
+            Err(CallError::Crashed(how)) => {
+                eprintln!("engine instance crashed: {how}");
+                json_response(
+                    500,
+                    &json!({ "error": "the engine failed on this call (its instance crashed and was restarted)" }),
+                )
+            }
+            Err(CallError::TimedOut) => json_response(
+                504,
+                &json!({ "error": "the call ran past the server's time limit; its instance was restarted" }),
+            ),
             Err(CallError::Busy) => json_response(
                 503,
                 &json!({ "error": "every engine worker is busy and the queue is full; retry later" }),
             ),
-            Err(CallError::Stopped) => {
+            Err(CallError::Stopped | CallError::Restarted) => {
                 json_response(503, &json!({ "error": "every engine worker has stopped" }))
             }
         }
@@ -459,24 +607,159 @@ impl Service for RunService {
     }
 }
 
-pub fn run(port: u16, bind: &str, assets: DocumentOptions, conc: Concurrency) -> Result<()> {
+/// `paged serve`'s command line.
+pub struct ServeArgs {
+    pub port: u16,
+    pub bind: String,
+    pub assets: DocumentOptions,
+    pub conc: Concurrency,
+    pub isolation: IsolationArg,
+    pub script_timeout: Option<f64>,
+    pub port_per_instance: bool,
+    pub admin_port: Option<u16>,
+    pub home: Option<PathBuf>,
+}
+
+/// The request log: standard error, and the home's `logs/requests.log`.
+pub fn request_log(home: Option<&Home>) -> Result<Log> {
+    Ok(match home {
+        None => Log::Stderr,
+        Some(home) => {
+            let sink = paged_serve::line_file(&home.logs().join("requests.log"), true)?;
+            Log::With(Arc::new(move |l: &RequestLog| sink(&l.to_json())))
+        }
+    })
+}
+
+/// The instances' events: standard error, and one file per instance in the
+/// home's `logs/`.
+pub fn event_log(home: Option<&Home>) -> Result<EventLog> {
+    let log = EventLog::stderr();
+    Ok(match home {
+        None => log,
+        Some(home) => log.in_dir(&home.logs())?,
+    })
+}
+
+/// `--script-timeout SECONDS`, checked.
+pub fn script_timeout(seconds: Option<f64>) -> Result<Option<Duration>> {
+    match seconds {
+        None => Ok(None),
+        Some(s) if s > 0.0 && s.is_finite() => Ok(Some(Duration::from_secs_f64(s))),
+        Some(s) => Err(anyhow!("--script-timeout wants seconds above 0, not {s}")),
+    }
+}
+
+pub fn run(args: ServeArgs) -> Result<()> {
     // The flags every call's engine opens with are checked once, here:
     // a bad profile or an unreadable fallback face is the operator's
     // error, and a server that starts with one fails every call.
-    let assets = assets.host();
+    let assets = args.assets.host();
     assets.check_cmyk_profile()?;
     assets.fallback_font()?;
-    let service = RunService::start(assets, conc, run_call)?;
-    let server = Server::new(Config {
+    let home = args
+        .home
+        .as_deref()
+        .map(Home::open)
+        .transpose()
+        .context("the configuration home")?;
+    let timeout = script_timeout(args.script_timeout)?;
+    let mut settings = CallSettings {
+        assets,
+        profiles: None,
+        script_timeout_ms: timeout.map(|t| t.as_millis() as u64),
+    };
+    if let Some(home) = &home {
+        settings.assets.fonts.push(home.fonts());
+        paged_host::profiles::load_profiles(&home.profiles())?;
+        settings.profiles = Some(home.profiles());
+        if !home.startup_scripts(&["js"])?.is_empty() {
+            eprintln!(
+                "{}: not run: paged serve keeps nothing between calls, so no instance has a host to start",
+                home.startup().display()
+            );
+        }
+    }
+    let isolation = match args.isolation {
+        IsolationArg::Thread => thread_isolation(settings, run_call),
+        IsolationArg::Process => {
+            Isolation::Process(crate::instance::child_command("serve", &settings)?)
+        }
+    };
+    let service = RunService::start(
+        args.conc,
+        isolation,
+        timeout.map(paged_serve::kill_after),
+        event_log(home.as_ref())?,
+    )?;
+    let pool = service.pool().clone();
+    let mut server = Server::new(Config {
         header_timeout: READ_TIMEOUT,
         body_timeout: READ_TIMEOUT,
+        log: request_log(home.as_ref())?,
         ..Config::default()
-    })
-    .listen((bind, port), Routes::new().fallback(Arc::new(service)))
-    .with_context(|| format!("binding {bind}:{port}"))?
-    .start()?;
-    eprintln!("paged engine on {bind}:{port}");
-    eprintln!("{} worker(s), queue {}", conc.workers, conc.queue);
+    });
+    if args.port_per_instance {
+        for k in 0..args.conc.workers {
+            let port = if args.port == 0 {
+                0
+            } else {
+                u16::try_from(usize::from(args.port) + k)
+                    .map_err(|_| anyhow!("port {} + {k} is past 65535", args.port))?
+            };
+            server = server
+                .listen(
+                    (args.bind.as_str(), port),
+                    Routes::new().fallback(Arc::new(service.for_instance(k))),
+                )
+                .with_context(|| format!("binding {}:{port}", args.bind))?;
+        }
+    } else {
+        server = server
+            .listen(
+                (args.bind.as_str(), args.port),
+                Routes::new().fallback(Arc::new(service)),
+            )
+            .with_context(|| format!("binding {}:{}", args.bind, args.port))?;
+    }
+    let admin = args.admin_port.map(|_| {
+        Arc::new(Admin::new(
+            json!({
+                "command": "paged serve",
+                "port": args.port,
+                "portPerInstance": args.port_per_instance,
+                "home": home.as_ref().map(|h| h.root().to_path_buf()),
+                "scriptTimeout": timeout.map(|t| t.as_secs_f64()),
+            }),
+            vec![pool.clone()],
+        ))
+    });
+    if let (Some(port), Some(admin)) = (args.admin_port, &admin) {
+        server = server
+            .listen(
+                (args.bind.as_str(), port),
+                Routes::new()
+                    .fallback(admin.clone())
+                    .commands(admin.clone()),
+            )
+            .with_context(|| format!("binding the admin port {}:{port}", args.bind))?;
+    }
+    let server = server.start()?;
+    if let Some(admin) = &admin {
+        admin.stop_with(server.stopper());
+    }
+    // The address bound: `--port 0` names the free port taken.
+    eprintln!("paged engine on {}", server.local_addrs()[0]);
+    eprintln!(
+        "{} instance(s) ({}), queue {}",
+        args.conc.workers,
+        pool.isolation(),
+        args.conc.queue
+    );
+    if args.port_per_instance || args.admin_port.is_some() {
+        let addrs: Vec<String> = server.local_addrs().iter().map(|a| a.to_string()).collect();
+        eprintln!("listening on {}", addrs.join(", "));
+    }
     server.join();
     Ok(())
 }
@@ -485,15 +768,28 @@ pub fn run(port: u16, bind: &str, assets: DocumentOptions, conc: Concurrency) ->
 mod tests {
     use super::*;
 
-    fn assets() -> OpenOptions {
-        OpenOptions {
-            no_default_font: true,
-            ..OpenOptions::default()
+    fn settings() -> CallSettings {
+        CallSettings {
+            assets: OpenOptions {
+                no_default_font: true,
+                ..OpenOptions::default()
+            },
+            ..CallSettings::default()
         }
     }
 
+    fn start(runner: Runner) -> RunService {
+        RunService::start(
+            Concurrency::new(Some(1), 8),
+            thread_isolation(settings(), runner),
+            None,
+            EventLog::off(),
+        )
+        .unwrap()
+    }
+
     /// Stands in for the engine: panics when the call says so.
-    fn runner(_: &OpenOptions, call: &Value) -> Result<Value> {
+    fn runner(_: &CallContext, call: &Value) -> Result<Value> {
         if call["panic"] == json!(true) {
             panic!("the engine hit a bug");
         }
@@ -513,7 +809,7 @@ mod tests {
     /// answers the calls after it.
     #[test]
     fn a_panicking_call_is_answered_and_the_worker_lives_on() {
-        let service = RunService::start(assets(), Concurrency::new(Some(1), 8), runner).unwrap();
+        let service = start(runner);
         for round in 0..3 {
             let answer = post(&service, r#"{"panic":true}"#);
             let text = String::from_utf8_lossy(&answer.body).into_owned();
@@ -532,7 +828,7 @@ mod tests {
 
     #[test]
     fn a_body_too_large_is_refused_in_json() {
-        let service = RunService::start(assets(), Concurrency::new(Some(1), 8), runner).unwrap();
+        let service = start(runner);
         let answer = service.reject(&Rejection::TooLarge { limit: BODY_MAX });
         assert_eq!(answer.status, 413);
         assert_eq!(answer.body, br#"{"error":"the document is too large"}"#);

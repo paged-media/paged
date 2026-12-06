@@ -17,26 +17,34 @@
  */
 
 //! The SOAP service on `paged-serve`: requests decoded, sessions checked
-//! against their connection, scripts run on the instance.
+//! against their connection and bound to an instance, scripts run on the
+//! instance.
 
 use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Arc;
+use std::time::Duration;
 
 use paged_compat_ids_dom::RunBudget;
 use paged_host_api::DocumentHost;
-use paged_serve::{CallError, ConnectionCtx, Pool, Rejection, Request, Response, Service};
+use paged_serve::{
+    Affinity, CallError, ConnectionCtx, Pool, Rejection, Request, Response, Service, Sticky,
+};
 
 use crate::codec::{self, Fault, Operation};
-use crate::script;
+use crate::worker::{answer, Call};
 use crate::wsdl;
 
 /// What an instance owns: the document host scripts run against.
 pub type Host = Box<dyn DocumentHost>;
 
 /// The session a connection opened: the slot `BeginSession` fills and
-/// `EndSession` (or the connection's end) empties.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-struct Session(u32);
+/// `EndSession` (or the connection's end) empties. It holds its instance:
+/// the session's calls run there.
+#[derive(Debug)]
+struct Session {
+    id: u32,
+    sticky: Sticky,
+}
 
 /// The service's settings.
 #[derive(Debug, Clone)]
@@ -45,6 +53,8 @@ pub struct Options {
     pub budget: RunBudget,
     /// The largest request a client may send.
     pub max_body: usize,
+    /// The server's per-call limit, for the fault that says it was reached.
+    pub script_timeout: Option<Duration>,
 }
 
 impl Default for Options {
@@ -52,24 +62,39 @@ impl Default for Options {
         Options {
             budget: RunBudget::default(),
             max_body: 64 * 1024 * 1024,
+            script_timeout: None,
         }
     }
 }
 
-/// InDesign Server's SOAP interface as a service (engine ADR 1325).
+/// InDesign Server's SOAP interface as a service (engine ADRs 1325, 1328).
 pub struct SoapService {
-    pool: Pool<Host>,
+    pool: Pool,
     options: Options,
     next_session: Arc<AtomicU32>,
+    /// The one instance this service's port serves (`--port-per-instance`).
+    instance: Option<usize>,
 }
 
 impl SoapService {
     /// The service over `pool`'s instances.
-    pub fn new(pool: Pool<Host>, options: Options) -> SoapService {
+    pub fn new(pool: Pool, options: Options) -> SoapService {
         SoapService {
             pool,
             options,
             next_session: Arc::new(AtomicU32::new(1)),
+            instance: None,
+        }
+    }
+
+    /// The service of instance `i`'s own port; the session IDs are shared
+    /// with the services it was cloned from.
+    pub fn for_instance(&self, i: usize) -> SoapService {
+        SoapService {
+            pool: self.pool.clone(),
+            options: self.options.clone(),
+            next_session: self.next_session.clone(),
+            instance: Some(i),
         }
     }
 
@@ -91,23 +116,64 @@ impl SoapService {
         )
     }
 
+    /// The fault a call that gave no answer is told.
+    fn call_failed(&self, error: CallError) -> Response {
+        let fault = |text: String| Self::fault(&Fault::server(text));
+        match error {
+            CallError::Busy => fault(
+                "the server is busy: every instance is working and the queue is full; retry later"
+                    .into(),
+            )
+            .with_status(503),
+            CallError::Panicked(why) => {
+                eprintln!("paged ids serve: a script run panicked: {why}");
+                fault("the instance failed on this call (an internal error); it was restarted, and the documents it held are closed".into())
+            }
+            CallError::Crashed(how) => fault(format!(
+                "the instance crashed on this call ({how}); it was restarted, and the documents it held are closed"
+            )),
+            CallError::TimedOut => fault(format!(
+                "the call ran past the server's time limit{}; the instance was stopped and restarted, and the documents it held are closed",
+                self.options
+                    .script_timeout
+                    .map(|t| format!(" of {} s", t.as_secs_f64()))
+                    .unwrap_or_default()
+            )),
+            CallError::Restarted => fault(
+                "the instance this session runs on was restarted since its last call; the documents it held are closed; the call did not run".into(),
+            ),
+            CallError::Stopped => fault("no instance is running".into()),
+        }
+    }
+
+    fn begin(&self, conn: &mut ConnectionCtx) -> Response {
+        let sticky = match self.instance {
+            Some(i) => self.pool.stick_to(i),
+            None => self.pool.stick(),
+        };
+        match sticky {
+            Ok(sticky) => {
+                let id = self.next_session.fetch_add(1, Ordering::Relaxed);
+                conn.insert_slot(Session { id, sticky });
+                Self::ok(codec::encode_begin_session(id))
+            }
+            Err(e) => self.call_failed(e),
+        }
+    }
+
     fn post(&self, request: &Request, conn: &mut ConnectionCtx) -> Response {
         let envelope = match codec::decode(&request.body) {
             Ok(e) => e,
             Err(fault) => return Self::fault(&fault),
         };
-        let open = conn.slot::<Session>().copied();
+        let open = conn.slot::<Session>().map(|s| s.id);
         if let Some(target) = envelope.session_id {
             if let Some(err) = mismatch(open, target) {
                 return Self::fault(&err);
             }
         }
         match envelope.operation {
-            Operation::BeginSession => {
-                let id = self.next_session.fetch_add(1, Ordering::Relaxed);
-                conn.insert_slot(Session(id));
-                Self::ok(codec::encode_begin_session(id))
-            }
+            Operation::BeginSession => self.begin(conn),
             Operation::EndSession { session_id } => {
                 let target = session_id.or(envelope.session_id);
                 match (open, target) {
@@ -128,25 +194,26 @@ impl SoapService {
                 }
             }
             Operation::RunScript(params) => {
-                let budget = self.options.budget;
-                match self
-                    .pool
-                    .call(move |host: &mut Host| script::run(host.as_mut(), &params, budget))
-                {
-                    Ok(ran) => Self::ok(codec::encode_run_script(&ran.response)),
-                    Err(CallError::Busy) => Self::fault(&Fault::server(
-                        "the server is busy: every instance is working and the queue is full; retry later",
-                    ))
-                    .with_status(503),
-                    Err(CallError::Panicked(why)) => {
-                        eprintln!("paged ids serve: a script run panicked: {why}");
-                        Self::fault(&Fault::server(
-                            "the instance failed on this call (an internal error); it was restarted, and the documents it held are closed",
-                        ))
-                    }
-                    Err(CallError::Stopped) => {
-                        Self::fault(&Fault::server("no instance is running"))
-                    }
+                let call = Call {
+                    params,
+                    budget: self.options.budget,
+                };
+                let request = match serde_json::to_vec(&call) {
+                    Ok(r) => r,
+                    Err(e) => return Self::fault(&Fault::server(e.to_string())),
+                };
+                // A connection's session keeps its calls on its instance;
+                // without one, a port of an instance's own sends them there,
+                // else the first free instance takes them.
+                let out = match (conn.slot::<Session>(), self.instance) {
+                    (Some(session), _) => self.pool.call_sticky(&mut session.sticky, request),
+                    (None, Some(i)) => self.pool.call_on(Affinity::Instance(i), request),
+                    (None, None) => self.pool.call(request),
+                };
+                match out.map(|bytes| answer(&bytes)) {
+                    Ok(Ok(ran)) => Self::ok(codec::encode_run_script(&ran.response)),
+                    Ok(Err(why)) => Self::fault(&Fault::server(why)),
+                    Err(e) => self.call_failed(e),
                 }
             }
         }
@@ -155,10 +222,10 @@ impl SoapService {
 
 /// The error of a header or `EndSession` naming `target` on a connection
 /// whose session is `open`; `None` when they agree.
-fn mismatch(open: Option<Session>, target: u32) -> Option<Fault> {
+fn mismatch(open: Option<u32>, target: u32) -> Option<Fault> {
     match open {
-        Some(Session(id)) if id == target => None,
-        Some(Session(id)) => Some(Fault::client(format!(
+        Some(id) if id == target => None,
+        Some(id) => Some(Fault::client(format!(
             "Client opened session with ID {id} but the SOAP header targets session with ID {target}!"
         ))),
         None => Some(Fault::client(format!(

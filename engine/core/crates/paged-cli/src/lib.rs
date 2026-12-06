@@ -36,6 +36,7 @@ pub mod fetch;
 pub mod gen;
 pub mod ids;
 pub mod inspect;
+pub mod instance;
 pub mod invoke;
 pub mod library;
 pub mod mcp;

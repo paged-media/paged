@@ -58,6 +58,7 @@ pub mod es;
 pub mod gen;
 pub mod generated;
 mod host;
+pub mod server;
 mod uxp;
 mod value;
 

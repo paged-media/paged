@@ -5,15 +5,41 @@ $ paged ids serve
 --- stderr
 error: -port is required
 
-Usage: paged ids serve -port <N> [-configuration <NAME>] [-console] [--bind <ADDR>]
+Usage: paged ids serve -port <N> [InDesign Server's flags] [paged's flags]
 
 Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession)
 on port N; the service description is at http://<host>:<N>/service?wsdl.
-Scripts run in one instance whose documents persist between calls, and see
-the working directory as their file system.
+Each instance keeps its documents between calls and sees the working
+directory as its file system. InDesign Server's flags match in any case;
+engine/core/docs/automation/ids-flags.md says what each one maps onto.
 
-  -port <N>              the port to listen on (required; 0 takes a free one)
-  -configuration <NAME>  accepted; named configurations come with the full flag table
-  -console               also print what scripts write on standard error
-  --bind <ADDR>          the address to listen on (paged's own flag; default 127.0.0.1)
-  -help                  print this help
+  -port <N>                           the SOAP listener's port; 0 takes a free one
+  -configuration <NAME>               the configuration home `<configurations>/NAME`
+  -console                            what scripts print is echoed on standard error
+  -noconsole                          what scripts print is not echoed (the default)
+  -errorlist                          the instance keeps an error list of the errors scripts end in
+  -noerrorlist                        no error list (the default)
+  -previews                           paged writes no previews into saved documents [accepted, not acted on]
+  -nopreviews                         no previews (what paged does anyway)
+  -iorfile <PATH>                     CORBA is not served (PM-0022 §5): a client that reads the IOR file could not connect [refused]
+  -pluginpath <PATH>                  InDesign plug-ins are not loaded (PM-0022): a script that uses a plug-in's objects fails on them, counted [accepted, not acted on]
+  -LogToApplicationEventLog           the system event log is not written; the structured logs (standard error, the home's logs/) are [accepted, not acted on]
+  -timeout <VALUE>                    its meaning is not documented publicly; not acted on (paged's per-call limit is --script-timeout) [accepted, not acted on]
+  -sleep <VALUE>                      its meaning is not documented publicly; not acted on [accepted, not acted on]
+  -vcusersfile <PATH>                 Version Cue is not served [accepted, not acted on]
+  -help                               prints this usage (also -h, --help)
+  -adminport <N>                      the admin endpoint's port: HTTP and the line commands `ping` and `kill`
+  -heartbeatUpdateInterval <SECONDS>  the admin endpoint's `ping` answers the last activity exactly; no interval applies [accepted, not acted on]
+  -host <NAME>                        the host name the admin endpoint reports (the address bound is --bind)
+  -maxerrors <N>                      the error list's length (ServerSetting.maximumErrors is documented)
+  -onstartup <PATH>                   a script each instance runs at its start, after the home's startup scripts
+  -noblockdialogs                     paged shows no dialogs, so none can block [accepted, not acted on]
+  -noblockss                          BeginSession never waits in paged [accepted, not acted on]
+  --bind <ADDR>                       the address to listen on (default 127.0.0.1)
+  --instances <N>                     how many instances (default 1)
+  --port-per-instance                 instance k listens alone on port+k; without it the instances share the port, a session staying on its instance
+  --isolation <MODE>                  `process` (the default: each instance a supervised child process) or `thread`
+  --script-timeout <SECONDS>          a call's time limit: the script's wall-clock budget, and the supervisor kills an instance that does not answer (default: none)
+  --queue <N>                         calls that wait for an instance; one more is busy (default 64)
+  --home <DIR>                        the configuration home (startup/, fonts/, profiles/, logs/)
+  --configurations <DIR>              where -configuration NAME's homes are (default $PAGED_CONFIGURATIONS, else ~/.paged/configurations)

@@ -47,7 +47,8 @@ pub struct Plan {
 }
 
 /// What a run answers: the SOAP answer, and what only a local caller sees.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct ScriptRun {
     pub response: RunScriptResult,
     pub console: Vec<ConsoleLine>,
@@ -134,6 +135,11 @@ pub fn plan(params: &RunScriptParameters) -> Result<Plan, IdsError> {
         language: by_extension.or(named).unwrap_or(Language::ExtendScript),
         source,
     })
+}
+
+/// A run refused before it started, with `message` as its error.
+pub fn refused(message: String) -> ScriptRun {
+    failed(refusal(message), Vec::new())
 }
 
 fn failed(error: IdsError, args: Vec<(String, String)>) -> ScriptRun {
@@ -236,6 +242,9 @@ pub fn run(
             budget,
         },
     );
+    if let Some(error) = &outcome.error {
+        paged_compat_ids_dom::server::record(host, error);
+    }
     ScriptRun {
         response: response_of(outcome.result, outcome.error.as_ref()),
         console: outcome.console,

@@ -16,30 +16,118 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Instances: threads that each own what a factory builds on them, fed by
-//! one bounded queue.
+//! Instances (engine ADR 1324 §6, ADR 1328): workers that each own what a
+//! factory builds, fed by one dispatcher. A call is a request's bytes and
+//! answers bytes, so it can cross into a child process: an instance is a
+//! thread that owns its worker ([`Isolation::Thread`]: development and
+//! tests) or a supervised child process ([`Isolation::Process`]: the
+//! production default), and the caller cannot tell which.
+//!
+//! - A call goes to any free instance ([`Affinity::Any`]), to one instance
+//!   ([`Affinity::Instance`]: a port of its own), or to the instance a
+//!   [`Sticky`] binding holds (a session stays on its instance).
+//! - The queue is bounded: a call beyond it is [`CallError::Busy`] at once.
+//! - A panic answers [`CallError::Panicked`]; in a child, a crash (an
+//!   abort, a stack overflow, an out-of-memory abort, an exit) answers
+//!   [`CallError::Crashed`]; a call past the pool's deadline answers
+//!   [`CallError::TimedOut`] and its child is killed. Each rebuilds the
+//!   instance (a new worker, or a new child), and the next call runs on it.
+//! - [`Pool::status`] and [`Pool::restart`] serve the admin endpoint.
 
+use std::collections::VecDeque;
 use std::panic::{catch_unwind, AssertUnwindSafe};
-use std::sync::mpsc::{sync_channel, Receiver, SyncSender, TrySendError};
-use std::sync::{Arc, Mutex};
+use std::path::PathBuf;
+use std::sync::mpsc::{sync_channel, SyncSender};
+use std::sync::{Arc, Condvar, Mutex, MutexGuard};
+use std::time::{Duration, Instant};
 
-/// A call an instance runs: the state, and whether the call panicked (the
-/// state is then rebuilt).
-type Job<H> = Box<dyn FnOnce(&mut H) -> bool + Send>;
+use crate::events::{now_ms, Event, EventLog};
 
-/// The builder of an instance's state, called on the instance's thread.
-type Factory<H> = dyn Fn() -> Result<H, String> + Send + Sync;
+/// What runs inside an instance: answers a call's request with bytes. It is
+/// built on the instance's thread (or in its child process), so it need not
+/// be `Send`: a document host is not.
+pub trait Worker {
+    fn call(&mut self, request: &[u8]) -> Vec<u8>;
+}
 
-/// How many instances, and how many calls may wait for one.
+/// Who an instance is, given to the factory that builds its worker.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstanceInfo {
+    /// The pool's name.
+    pub pool: String,
+    /// The instance's index in its pool, from 0.
+    pub index: usize,
+    /// How often the instance has started, from 1.
+    pub generation: u64,
+}
+
+/// What builds an instance's worker, borrowed.
+pub type BuildWorker<'a> = dyn Fn(&InstanceInfo) -> Result<Box<dyn Worker>, String> + 'a;
+
+/// The builder of an instance's worker.
+pub type WorkerFactory =
+    Arc<dyn Fn(&InstanceInfo) -> Result<Box<dyn Worker>, String> + Send + Sync>;
+
+/// The command that starts an instance's child process: the program (the
+/// running `paged`, `std::env::current_exe()`), its arguments (a hidden
+/// subcommand that calls [`crate::serve_child`]) and its environment.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ChildCommand {
+    pub program: PathBuf,
+    pub args: Vec<String>,
+    pub env: Vec<(String, String)>,
+}
+
+/// Where an instance's worker runs.
+#[derive(Clone)]
+pub enum Isolation {
+    /// On a thread of the server's process. A panic is caught and the
+    /// worker rebuilt; a crash ends the whole server, and a call past the
+    /// deadline runs to its end (the event log records it): only the
+    /// budget inside the worker stops a script.
+    Thread(WorkerFactory),
+    /// In a child process the instance's thread supervises: anything that
+    /// ends the child ends only it, and a call past the deadline kills it.
+    Process(ChildCommand),
+}
+
+impl Isolation {
+    fn name(&self) -> &'static str {
+        match self {
+            Isolation::Thread(_) => "thread",
+            Isolation::Process(_) => "process",
+        }
+    }
+}
+
+impl std::fmt::Debug for Isolation {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            Isolation::Thread(_) => f.write_str("Thread(..)"),
+            Isolation::Process(c) => f.debug_tuple("Process").field(c).finish(),
+        }
+    }
+}
+
+/// How many instances, how many calls may wait, and how long a call and a
+/// start may take.
 #[derive(Debug, Clone)]
 pub struct PoolConfig {
     /// The instances' name, in thread names and logs.
     pub name: String,
     /// At least one.
     pub instances: usize,
-    /// Calls that wait for a free instance; one more is answered
+    /// Calls that wait for an instance; one more is answered
     /// [`CallError::Busy`].
     pub queue: usize,
+    /// How long a call may run; `None` lets it run (InDesign Server sets
+    /// none). A child past it is killed.
+    pub call_timeout: Option<Duration>,
+    /// How long an instance may take to start (a child's startup scripts
+    /// included).
+    pub start_timeout: Duration,
+    /// Where the instances' events go.
+    pub events: EventLog,
 }
 
 impl Default for PoolConfig {
@@ -50,8 +138,18 @@ impl Default for PoolConfig {
             name: "instance".into(),
             instances: 1,
             queue: 64,
+            call_timeout: None,
+            start_timeout: Duration::from_secs(120),
+            events: EventLog::off(),
         }
     }
+}
+
+/// How long a supervisor waits for a call whose script has `limit`: the
+/// limit and a grace (two seconds and a tenth of it), so the script's own
+/// budget stops it first and the supervisor only what does not stop.
+pub fn kill_after(limit: Duration) -> Duration {
+    limit + Duration::from_secs(2) + limit / 10
 }
 
 /// Why a call gave no result.
@@ -59,10 +157,20 @@ impl Default for PoolConfig {
 pub enum CallError {
     /// Every instance is busy and the queue is full.
     Busy,
-    /// The call panicked. The message is for the server's log; the instance's
-    /// state was rebuilt.
+    /// The call panicked. The message is for the server's log; the instance
+    /// was rebuilt.
     Panicked(String),
-    /// No instance is running (their state could not be rebuilt).
+    /// The instance's process ended during the call (the text says how:
+    /// a signal, an exit status). It was started again.
+    Crashed(String),
+    /// The call ran past the pool's deadline: its child was killed and
+    /// started again.
+    TimedOut,
+    /// The instance a [`Sticky`] binding names was restarted since the
+    /// binding was made (or last told): what it held is gone.
+    Restarted,
+    /// The instance (or every instance) has stopped: it could not be
+    /// started again.
     Stopped,
 }
 
@@ -71,6 +179,9 @@ impl std::fmt::Display for CallError {
         match self {
             CallError::Busy => f.write_str("every instance is busy and the queue is full"),
             CallError::Panicked(_) => f.write_str("the instance failed on this call"),
+            CallError::Crashed(how) => write!(f, "the instance crashed on this call ({how})"),
+            CallError::TimedOut => f.write_str("the call ran past the server's time limit"),
+            CallError::Restarted => f.write_str("the instance was restarted since"),
             CallError::Stopped => f.write_str("no instance is running"),
         }
     }
@@ -78,19 +189,263 @@ impl std::fmt::Display for CallError {
 
 impl std::error::Error for CallError {}
 
-/// Instances that own an `H` each (see the crate documentation). Cloning
-/// shares the instances.
-pub struct Pool<H: 'static> {
-    tx: SyncSender<Job<H>>,
-    instances: usize,
+/// Which instance a call goes to.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Affinity {
+    /// The first free instance.
+    Any,
+    /// This instance only.
+    Instance(usize),
 }
 
-impl<H: 'static> Clone for Pool<H> {
-    fn clone(&self) -> Self {
-        Pool {
-            tx: self.tx.clone(),
-            instances: self.instances,
+/// What an instance is doing.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum InstanceState {
+    Starting,
+    Idle,
+    Busy,
+    Stopped,
+}
+
+impl InstanceState {
+    pub fn as_str(self) -> &'static str {
+        match self {
+            InstanceState::Starting => "starting",
+            InstanceState::Idle => "idle",
+            InstanceState::Busy => "busy",
+            InstanceState::Stopped => "stopped",
         }
+    }
+}
+
+/// One instance as the admin endpoint reports it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct InstanceStatus {
+    pub index: usize,
+    pub state: InstanceState,
+    /// `thread` or `process`.
+    pub isolation: &'static str,
+    /// The child's process id.
+    pub pid: Option<u32>,
+    /// How often it has started, from 1.
+    pub generation: u64,
+    pub calls: u64,
+    pub panics: u64,
+    pub crashes: u64,
+    pub timeouts: u64,
+    /// Sessions bound to it ([`Sticky`]).
+    pub sessions: usize,
+    /// Calls waiting for it alone.
+    pub queued: usize,
+    /// When it last finished a call (milliseconds since the Unix epoch).
+    pub last_call_ms: Option<u64>,
+}
+
+/// A call waiting for an instance.
+pub(crate) struct Job {
+    pub request: Vec<u8>,
+    pub reply: SyncSender<Result<Vec<u8>, CallError>>,
+}
+
+/// What the dispatcher knows of one instance.
+pub(crate) struct Slot {
+    pub pinned: VecDeque<Job>,
+    pub status: InstanceStatus,
+    pub restart: bool,
+    /// The child, so a restart or the pool's end can kill it.
+    pub child: Option<Arc<Mutex<std::process::Child>>>,
+}
+
+pub(crate) struct Book {
+    pub any: VecDeque<Job>,
+    pub slots: Vec<Slot>,
+    pub stopping: bool,
+    pub last_activity_ms: u64,
+}
+
+pub(crate) struct Shared {
+    pub name: String,
+    pub book: Mutex<Book>,
+    pub cv: Condvar,
+    pub queue: usize,
+    pub events: EventLog,
+    pub call_timeout: Option<Duration>,
+    pub start_timeout: Duration,
+    isolation: &'static str,
+}
+
+/// What an instance's loop is told to do next.
+pub(crate) enum Next {
+    Run(Job),
+    Restart,
+    Stop,
+}
+
+impl Shared {
+    pub fn lock(&self) -> MutexGuard<'_, Book> {
+        self.book.lock().unwrap_or_else(|p| p.into_inner())
+    }
+
+    pub fn event(&self, index: usize, what: &str, ms: Option<f64>, detail: Option<String>) {
+        let (pid, generation) = {
+            let book = self.lock();
+            let s = &book.slots[index].status;
+            (s.pid, s.generation)
+        };
+        self.events.write(&Event {
+            at_ms: now_ms(),
+            pool: self.name.clone(),
+            instance: index,
+            what: what.to_string(),
+            pid,
+            generation,
+            ms,
+            detail,
+        });
+    }
+
+    /// The next thing instance `i` does; waits while there is nothing.
+    pub fn next(&self, i: usize) -> Next {
+        let mut book = self.lock();
+        loop {
+            if book.stopping {
+                return Next::Stop;
+            }
+            if book.slots[i].restart {
+                book.slots[i].restart = false;
+                return Next::Restart;
+            }
+            let job = match book.slots[i].pinned.pop_front() {
+                Some(job) => Some(job),
+                None => book.any.pop_front(),
+            };
+            if let Some(job) = job {
+                book.slots[i].status.state = InstanceState::Busy;
+                book.slots[i].status.queued = book.slots[i].pinned.len();
+                return Next::Run(job);
+            }
+            book.slots[i].status.state = InstanceState::Idle;
+            book = self.cv.wait(book).unwrap_or_else(|p| p.into_inner());
+        }
+    }
+
+    /// A call on instance `i` ended.
+    pub fn finished(&self, i: usize, outcome: &Result<Vec<u8>, CallError>) {
+        let mut book = self.lock();
+        let now = now_ms();
+        book.last_activity_ms = now;
+        let s = &mut book.slots[i].status;
+        s.calls += 1;
+        s.last_call_ms = Some(now);
+        match outcome {
+            Err(CallError::Panicked(_)) => s.panics += 1,
+            Err(CallError::Crashed(_)) => s.crashes += 1,
+            Err(CallError::TimedOut) => s.timeouts += 1,
+            _ => {}
+        }
+    }
+
+    /// Instance `i` (re)started: a new generation.
+    pub fn started(
+        &self,
+        i: usize,
+        pid: Option<u32>,
+        child: Option<Arc<Mutex<std::process::Child>>>,
+    ) {
+        let mut book = self.lock();
+        let slot = &mut book.slots[i];
+        slot.status.generation += 1;
+        slot.status.pid = pid;
+        slot.status.state = InstanceState::Idle;
+        slot.child = child;
+        book.last_activity_ms = now_ms();
+        drop(book);
+        self.cv.notify_all();
+    }
+
+    /// Instance `i` stopped for good: its own calls fail, and so do the
+    /// rest when no instance is left.
+    pub fn stopped(&self, i: usize) {
+        let mut book = self.lock();
+        book.slots[i].status.state = InstanceState::Stopped;
+        book.slots[i].child = None;
+        let pinned: Vec<Job> = book.slots[i].pinned.drain(..).collect();
+        let none_left = book
+            .slots
+            .iter()
+            .all(|s| s.status.state == InstanceState::Stopped);
+        let rest: Vec<Job> = if none_left {
+            book.any.drain(..).collect()
+        } else {
+            Vec::new()
+        };
+        drop(book);
+        for job in pinned.into_iter().chain(rest) {
+            let _ = job.reply.send(Err(CallError::Stopped));
+        }
+        self.cv.notify_all();
+    }
+}
+
+struct Inner {
+    shared: Arc<Shared>,
+}
+
+impl Drop for Inner {
+    fn drop(&mut self) {
+        let children: Vec<_> = {
+            let mut book = self.shared.lock();
+            book.stopping = true;
+            book.slots
+                .iter_mut()
+                .filter_map(|s| s.child.take())
+                .collect()
+        };
+        self.shared.cv.notify_all();
+        for child in children {
+            let mut c = child.lock().unwrap_or_else(|p| p.into_inner());
+            let _ = c.kill();
+            let _ = c.wait();
+        }
+    }
+}
+
+/// Instances (see the module documentation). Cloning shares them; they stop
+/// (their children killed) when the last clone is dropped.
+#[derive(Clone)]
+pub struct Pool {
+    inner: Arc<Inner>,
+}
+
+/// A session bound to an instance: calls through it go to that instance.
+/// Dropping it unbinds the session.
+pub struct Sticky {
+    shared: Arc<Shared>,
+    instance: usize,
+    generation: u64,
+}
+
+impl Sticky {
+    /// The instance the session is bound to.
+    pub fn instance(&self) -> usize {
+        self.instance
+    }
+}
+
+impl Drop for Sticky {
+    fn drop(&mut self) {
+        let mut book = self.shared.lock();
+        let s = &mut book.slots[self.instance].status;
+        s.sessions = s.sessions.saturating_sub(1);
+    }
+}
+
+impl std::fmt::Debug for Sticky {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("Sticky")
+            .field("instance", &self.instance)
+            .field("generation", &self.generation)
+            .finish()
     }
 }
 
@@ -103,31 +458,71 @@ pub(crate) fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
         .unwrap_or_else(|| "no message".to_string())
 }
 
-/// `factory()`, with a panic in it as an error.
-fn build<H>(factory: &Factory<H>) -> Result<H, String> {
-    catch_unwind(AssertUnwindSafe(factory))
+/// `factory(info)`, with a panic in it as an error.
+pub(crate) fn build(factory: &BuildWorker, info: &InstanceInfo) -> Result<Box<dyn Worker>, String> {
+    catch_unwind(AssertUnwindSafe(|| factory(info)))
         .unwrap_or_else(|p| Err(format!("panicked: {}", panic_text(p.as_ref()))))
 }
 
-impl<H: 'static> Pool<H> {
-    /// Start `config.instances` threads, each building its state with
-    /// `factory`. Answers once every instance has built its first state, or
-    /// the first factory error.
-    pub fn start<F>(config: PoolConfig, factory: F) -> Result<Pool<H>, String>
-    where
-        F: Fn() -> Result<H, String> + Send + Sync + 'static,
-    {
+impl Pool {
+    /// Start `config.instances` instances as `isolation` says. Answers once
+    /// every instance has started (built its worker, its child answered
+    /// ready), or the first one's failure.
+    pub fn start(config: PoolConfig, isolation: Isolation) -> Result<Pool, String> {
         let instances = config.instances.max(1);
-        let (tx, rx) = sync_channel::<Job<H>>(config.queue);
-        let rx = Arc::new(Mutex::new(rx));
-        let factory: Arc<Factory<H>> = Arc::new(factory);
+        let slots = (0..instances)
+            .map(|index| Slot {
+                pinned: VecDeque::new(),
+                status: InstanceStatus {
+                    index,
+                    state: InstanceState::Starting,
+                    isolation: isolation.name(),
+                    pid: None,
+                    generation: 0,
+                    calls: 0,
+                    panics: 0,
+                    crashes: 0,
+                    timeouts: 0,
+                    sessions: 0,
+                    queued: 0,
+                    last_call_ms: None,
+                },
+                restart: false,
+                child: None,
+            })
+            .collect();
+        let shared = Arc::new(Shared {
+            name: config.name.clone(),
+            book: Mutex::new(Book {
+                any: VecDeque::new(),
+                slots,
+                stopping: false,
+                last_activity_ms: now_ms(),
+            }),
+            cv: Condvar::new(),
+            queue: config.queue,
+            events: config.events.clone(),
+            call_timeout: config.call_timeout,
+            start_timeout: config.start_timeout,
+            isolation: isolation.name(),
+        });
+        let pool = Pool {
+            inner: Arc::new(Inner {
+                shared: shared.clone(),
+            }),
+        };
         let (ready_tx, ready_rx) = sync_channel::<Result<(), String>>(instances);
-        for n in 0..instances {
-            let (rx, factory, ready) = (rx.clone(), factory.clone(), ready_tx.clone());
-            let name = format!("{}-{n}", config.name);
+        for index in 0..instances {
+            let (shared, ready, isolation) = (shared.clone(), ready_tx.clone(), isolation.clone());
+            let name = format!("{}-{index}", config.name);
             std::thread::Builder::new()
-                .name(name.clone())
-                .spawn(move || instance(name, rx, factory, ready))
+                .name(name)
+                .spawn(move || match isolation {
+                    Isolation::Thread(factory) => thread_instance(shared, index, factory, ready),
+                    Isolation::Process(command) => {
+                        crate::process::supervise(shared, index, command, ready)
+                    }
+                })
                 .map_err(|e| format!("starting {}: {e}", config.name))?;
         }
         drop(ready_tx);
@@ -138,83 +533,272 @@ impl<H: 'static> Pool<H> {
                 Err(_) => return Err(format!("{} stopped while starting", config.name)),
             }
         }
-        Ok(Pool { tx, instances })
+        Ok(pool)
+    }
+
+    fn shared(&self) -> &Arc<Shared> {
+        &self.inner.shared
     }
 
     /// How many instances the pool runs.
     pub fn instances(&self) -> usize {
-        self.instances
+        self.shared().lock().slots.len()
     }
 
-    /// Run `call` on the next free instance and wait for its answer. Answers
+    /// The pool's name.
+    pub fn name(&self) -> &str {
+        &self.shared().name
+    }
+
+    /// `thread` or `process`.
+    pub fn isolation(&self) -> &'static str {
+        self.shared().isolation
+    }
+
+    /// Run `request` on the first free instance and wait for its answer.
+    pub fn call(&self, request: Vec<u8>) -> Result<Vec<u8>, CallError> {
+        self.call_on(Affinity::Any, request)
+    }
+
+    /// Run `request` where `affinity` says and wait for its answer. Answers
     /// [`CallError::Busy`] at once when the queue is full.
-    pub fn call<R, F>(&self, call: F) -> Result<R, CallError>
-    where
-        R: Send + 'static,
-        F: FnOnce(&mut H) -> R + Send + 'static,
-    {
-        let (reply, answer) = sync_channel::<Result<R, String>>(1);
-        let job: Job<H> = Box::new(move |state: &mut H| {
-            let outcome =
-                catch_unwind(AssertUnwindSafe(|| call(state))).map_err(|p| panic_text(p.as_ref()));
-            let panicked = outcome.is_err();
-            let _ = reply.send(outcome);
-            panicked
-        });
-        match self.tx.try_send(job) {
-            Ok(()) => {}
-            Err(TrySendError::Full(_)) => return Err(CallError::Busy),
-            Err(TrySendError::Disconnected(_)) => return Err(CallError::Stopped),
+    pub fn call_on(&self, affinity: Affinity, request: Vec<u8>) -> Result<Vec<u8>, CallError> {
+        let shared = self.shared();
+        let (reply, answer) = sync_channel::<Result<Vec<u8>, CallError>>(1);
+        {
+            let mut book = shared.lock();
+            let alive = |s: &Slot| s.status.state != InstanceState::Stopped;
+            let free = |s: &Slot| s.status.state == InstanceState::Idle && s.pinned.is_empty();
+            let waiting = book.any.len() + book.slots.iter().map(|s| s.pinned.len()).sum::<usize>();
+            let job = Job { request, reply };
+            match affinity {
+                Affinity::Any => {
+                    if !book.slots.iter().any(alive) {
+                        return Err(CallError::Stopped);
+                    }
+                    let idle = book.slots.iter().filter(|s| free(s)).count();
+                    if waiting >= shared.queue + idle {
+                        return Err(CallError::Busy);
+                    }
+                    book.any.push_back(job);
+                }
+                Affinity::Instance(i) => {
+                    let Some(slot) = book.slots.get(i) else {
+                        return Err(CallError::Stopped);
+                    };
+                    if !alive(slot) {
+                        return Err(CallError::Stopped);
+                    }
+                    let idle = usize::from(free(slot));
+                    if waiting >= shared.queue + idle {
+                        return Err(CallError::Busy);
+                    }
+                    book.slots[i].pinned.push_back(job);
+                    book.slots[i].status.queued = book.slots[i].pinned.len();
+                }
+            }
         }
-        match answer.recv() {
-            Ok(Ok(r)) => Ok(r),
-            Ok(Err(message)) => Err(CallError::Panicked(message)),
-            Err(_) => Err(CallError::Stopped),
+        shared.cv.notify_all();
+        // A child past the deadline is killed by its supervisor, which
+        // answers; a thread cannot be stopped from outside and answers when
+        // its call ends (the budget inside the worker is what stops a script).
+        answer.recv().unwrap_or(Err(CallError::Stopped))
+    }
+
+    /// Bind a session to the instance with the fewest sessions (then the
+    /// fewest waiting calls).
+    pub fn stick(&self) -> Result<Sticky, CallError> {
+        let shared = self.shared();
+        let mut book = shared.lock();
+        let best = book
+            .slots
+            .iter()
+            .filter(|s| s.status.state != InstanceState::Stopped)
+            .min_by_key(|s| (s.status.sessions, s.pinned.len(), s.status.index))
+            .map(|s| s.status.index)
+            .ok_or(CallError::Stopped)?;
+        let status = &mut book.slots[best].status;
+        status.sessions += 1;
+        Ok(Sticky {
+            shared: shared.clone(),
+            instance: best,
+            generation: status.generation,
+        })
+    }
+
+    /// Bind a session to instance `i` (a port of its own).
+    pub fn stick_to(&self, i: usize) -> Result<Sticky, CallError> {
+        let shared = self.shared();
+        let mut book = shared.lock();
+        let slot = book.slots.get_mut(i).ok_or(CallError::Stopped)?;
+        slot.status.sessions += 1;
+        Ok(Sticky {
+            shared: shared.clone(),
+            instance: i,
+            generation: slot.status.generation,
+        })
+    }
+
+    /// Run `request` on the session's instance. When that instance was
+    /// restarted since the binding was made (or last told), the call is not
+    /// run and answers [`CallError::Restarted`] once.
+    pub fn call_sticky(&self, sticky: &mut Sticky, request: Vec<u8>) -> Result<Vec<u8>, CallError> {
+        let generation = self.shared().lock().slots[sticky.instance]
+            .status
+            .generation;
+        if generation != sticky.generation {
+            sticky.generation = generation;
+            return Err(CallError::Restarted);
         }
+        let out = self.call_on(Affinity::Instance(sticky.instance), request);
+        if matches!(
+            out,
+            Err(CallError::Panicked(_) | CallError::Crashed(_) | CallError::TimedOut)
+        ) {
+            // The caller was told; the session carries on with the new instance.
+            sticky.generation = self.shared().lock().slots[sticky.instance]
+                .status
+                .generation;
+        }
+        out
+    }
+
+    /// Every instance as the admin endpoint reports it.
+    pub fn status(&self) -> Vec<InstanceStatus> {
+        self.shared()
+            .lock()
+            .slots
+            .iter()
+            .map(|s| s.status.clone())
+            .collect()
+    }
+
+    /// When an instance last started or finished a call (milliseconds since
+    /// the Unix epoch).
+    pub fn last_activity_ms(&self) -> u64 {
+        self.shared().lock().last_activity_ms
+    }
+
+    /// Restart instance `i`: a child is killed at once (a call in flight
+    /// answers [`CallError::Crashed`]); a thread's worker is rebuilt when its
+    /// call in flight ends.
+    pub fn restart(&self, i: usize) -> Result<(), String> {
+        let shared = self.shared();
+        let child = {
+            let mut book = shared.lock();
+            let slot = book
+                .slots
+                .get_mut(i)
+                .ok_or_else(|| format!("there is no instance {i}"))?;
+            if slot.status.state == InstanceState::Stopped {
+                return Err(format!("instance {i} has stopped"));
+            }
+            slot.restart = true;
+            slot.child.clone()
+        };
+        shared.cv.notify_all();
+        if let Some(child) = child {
+            let _ = child.lock().unwrap_or_else(|p| p.into_inner()).kill();
+        }
+        Ok(())
     }
 }
 
-fn instance<H>(
-    name: String,
-    rx: Arc<Mutex<Receiver<Job<H>>>>,
-    factory: Arc<Factory<H>>,
+/// An instance on a thread of the server's process.
+fn thread_instance(
+    shared: Arc<Shared>,
+    index: usize,
+    factory: WorkerFactory,
     ready: SyncSender<Result<(), String>>,
 ) {
-    let mut state = match build(&*factory) {
-        Ok(state) => {
-            let _ = ready.send(Ok(()));
-            state
-        }
+    let info = |generation| InstanceInfo {
+        pool: shared.name.clone(),
+        index,
+        generation,
+    };
+    let mut worker = match build(&*factory, &info(1)) {
+        Ok(w) => w,
         Err(e) => {
-            let _ = ready.send(Err(format!("{name} could not build its state: {e}")));
+            shared.event(index, "start-failed", None, Some(e.clone()));
+            shared.stopped(index);
+            let _ = ready.send(Err(format!(
+                "{}-{index} could not build its worker: {e}",
+                shared.name
+            )));
             return;
         }
     };
+    shared.started(index, None, None);
+    shared.event(index, "started", None, None);
+    let _ = ready.send(Ok(()));
     drop(ready);
+    let rebuild = |worker: &mut Box<dyn Worker>, why: &str| -> bool {
+        let generation = shared.lock().slots[index].status.generation + 1;
+        match build(&*factory, &info(generation)) {
+            Ok(fresh) => {
+                // The old worker may be half-changed by a panic; dropping it
+                // may panic too.
+                let old = std::mem::replace(worker, fresh);
+                let _ = catch_unwind(AssertUnwindSafe(move || drop(old)));
+                shared.started(index, None, None);
+                shared.event(index, "restarted", None, Some(why.to_string()));
+                true
+            }
+            Err(e) => {
+                shared.event(
+                    index,
+                    "stopped",
+                    None,
+                    Some(format!("rebuilding failed: {e}")),
+                );
+                shared.stopped(index);
+                false
+            }
+        }
+    };
     loop {
-        // The lock is held only to take the next call, not while running it,
-        // so the instances run in parallel.
-        let job = match rx.lock().map(|r| r.recv()) {
-            Ok(Ok(job)) => job,
-            _ => return,
+        let job = match shared.next(index) {
+            Next::Stop => return,
+            Next::Restart => {
+                if !rebuild(&mut worker, "restarted by the administrator") {
+                    return;
+                }
+                continue;
+            }
+            Next::Run(job) => job,
         };
-        if job(&mut state) {
-            eprintln!("{name}: a call panicked; rebuilding the instance's state");
-            // The old state may be half-changed by the panic; dropping it may
-            // panic too.
-            let old = std::mem::replace(
-                &mut state,
-                match build(&*factory) {
-                    Ok(fresh) => fresh,
-                    Err(e) => {
-                        eprintln!(
-                            "{name}: the state could not be rebuilt ({e}); the instance stops"
-                        );
-                        return;
-                    }
-                },
+        let started = Instant::now();
+        let outcome = catch_unwind(AssertUnwindSafe(|| {
+            crate::faults::inject(&job.request);
+            worker.call(&job.request)
+        }))
+        .map_err(|p| CallError::Panicked(panic_text(p.as_ref())));
+        let ms = started.elapsed().as_secs_f64() * 1000.0;
+        shared.finished(index, &outcome);
+        if let Some(limit) = shared.call_timeout.filter(|l| started.elapsed() > *l) {
+            shared.event(
+                index,
+                "timed-out",
+                Some(ms),
+                Some(format!(
+                    "the call ran {ms:.0} ms, past {} ms; in thread isolation it ran to its end",
+                    limit.as_millis()
+                )),
             );
-            let _ = catch_unwind(AssertUnwindSafe(move || drop(old)));
+        }
+        let panicked = match &outcome {
+            Err(CallError::Panicked(why)) => Some(why.clone()),
+            _ => None,
+        };
+        let _ = job.reply.send(outcome);
+        match panicked {
+            Some(why) => {
+                shared.event(index, "panicked", Some(ms), Some(why));
+                if !rebuild(&mut worker, "a call panicked") {
+                    return;
+                }
+            }
+            None => shared.event(index, "call", Some(ms), None),
         }
     }
 }
@@ -224,79 +808,147 @@ mod tests {
     use super::*;
     use std::sync::atomic::{AtomicUsize, Ordering};
 
-    #[test]
-    fn calls_share_the_instances_state() {
-        let pool = Pool::start(PoolConfig::default(), || Ok(Vec::<u32>::new())).unwrap();
-        for n in 0..3 {
-            pool.call(move |v: &mut Vec<u32>| v.push(n)).unwrap();
+    /// Appends each request to its state and answers the state.
+    struct Append(Vec<u8>);
+
+    impl Worker for Append {
+        fn call(&mut self, request: &[u8]) -> Vec<u8> {
+            match request {
+                b"panic" => panic!("a bug"),
+                b"wait" => {
+                    std::thread::sleep(Duration::from_millis(200));
+                    self.0.clone()
+                }
+                _ => {
+                    self.0.extend_from_slice(request);
+                    self.0.clone()
+                }
+            }
         }
-        assert_eq!(pool.call(|v| v.clone()).unwrap(), vec![0, 1, 2]);
+    }
+
+    fn threads(built: Arc<AtomicUsize>) -> Isolation {
+        Isolation::Thread(Arc::new(move |_: &InstanceInfo| {
+            built.fetch_add(1, Ordering::SeqCst);
+            Ok(Box::new(Append(Vec::new())) as Box<dyn Worker>)
+        }))
+    }
+
+    fn config(instances: usize, queue: usize) -> PoolConfig {
+        PoolConfig {
+            name: "t".into(),
+            instances,
+            queue,
+            ..PoolConfig::default()
+        }
     }
 
     #[test]
-    fn a_panic_rebuilds_the_state_and_the_next_call_runs() {
+    fn calls_share_the_instances_state() {
+        let pool = Pool::start(PoolConfig::default(), threads(Arc::default())).unwrap();
+        for n in [b"a", b"b"] {
+            pool.call(n.to_vec()).unwrap();
+        }
+        assert_eq!(pool.call(b"c".to_vec()).unwrap(), b"abc");
+    }
+
+    #[test]
+    fn a_panic_rebuilds_the_worker_and_the_next_call_runs() {
         let built = Arc::new(AtomicUsize::new(0));
-        let b = built.clone();
-        let pool = Pool::start(PoolConfig::default(), move || {
-            b.fetch_add(1, Ordering::SeqCst);
-            Ok(vec![1u32])
-        })
-        .unwrap();
-        pool.call(|v: &mut Vec<u32>| v.push(2)).unwrap();
-        let failed = pool.call(|_: &mut Vec<u32>| -> u32 { panic!("a bug") });
-        assert_eq!(failed, Err(CallError::Panicked("a bug".into())));
-        assert_eq!(pool.call(|v| v.clone()).unwrap(), vec![1], "a fresh state");
+        let pool = Pool::start(PoolConfig::default(), threads(built.clone())).unwrap();
+        pool.call(b"x".to_vec()).unwrap();
+        assert_eq!(
+            pool.call(b"panic".to_vec()),
+            Err(CallError::Panicked("a bug".into()))
+        );
+        assert_eq!(pool.call(b"y".to_vec()).unwrap(), b"y", "a fresh worker");
         assert_eq!(built.load(Ordering::SeqCst), 2);
+        let status = &pool.status()[0];
+        assert_eq!((status.generation, status.panics, status.calls), (2, 1, 3));
     }
 
     /// With no queue, a call while the one instance works is busy at once,
     /// and the instance answers the next call when it is free again.
     #[test]
     fn a_full_queue_is_busy_at_once() {
-        let pool = Pool::start(
-            PoolConfig {
-                name: "t".into(),
-                instances: 1,
-                queue: 0,
-            },
-            || Ok(()),
-        )
-        .unwrap();
-        let (hold_tx, hold_rx) = sync_channel::<()>(0);
-        let (started_tx, started_rx) = sync_channel::<()>(0);
-        let hold_rx = Arc::new(Mutex::new(hold_rx));
+        let pool = Pool::start(config(1, 0), threads(Arc::default())).unwrap();
         let p = pool.clone();
         let working = std::thread::spawn(move || loop {
-            // The instance may not wait for work yet right after the start.
-            let (started, hold) = (started_tx.clone(), hold_rx.clone());
-            match p.call(move |_| {
-                started.send(()).unwrap();
-                hold.lock().unwrap().recv().unwrap();
-            }) {
-                Err(CallError::Busy) => std::thread::sleep(std::time::Duration::from_millis(2)),
+            match p.call(b"wait".to_vec()) {
+                Err(CallError::Busy) => std::thread::sleep(Duration::from_millis(2)),
                 other => return other,
             }
         });
-        started_rx.recv().unwrap();
-        assert_eq!(pool.call(|_| 8), Err(CallError::Busy));
-        hold_tx.send(()).unwrap();
+        let mut busy = false;
+        for _ in 0..500 {
+            if pool.status()[0].state == InstanceState::Busy {
+                busy = pool.call(b"z".to_vec()) == Err(CallError::Busy);
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(1));
+        }
         working.join().unwrap().unwrap();
+        assert!(busy, "a call while the instance worked was busy");
         let mut answer = Err(CallError::Busy);
         for _ in 0..500 {
-            answer = pool.call(|_| 7);
+            answer = pool.call(b"q".to_vec());
             if answer != Err(CallError::Busy) {
                 break;
             }
-            std::thread::sleep(std::time::Duration::from_millis(2));
+            std::thread::sleep(Duration::from_millis(2));
         }
-        assert_eq!(answer, Ok(7));
+        assert_eq!(answer, Ok(b"q".to_vec()));
     }
 
     #[test]
     fn a_factory_that_fails_stops_the_start() {
-        let err = Pool::<()>::start(PoolConfig::default(), || Err("no fonts".into()))
-            .err()
-            .unwrap();
+        let err = Pool::start(
+            PoolConfig::default(),
+            Isolation::Thread(Arc::new(|_: &InstanceInfo| Err("no fonts".into()))),
+        )
+        .err()
+        .unwrap();
         assert!(err.contains("no fonts"), "{err}");
+    }
+
+    /// Two sessions on two instances keep apart; a session stays on its
+    /// instance, and the instances' states are their own.
+    #[test]
+    fn a_session_stays_on_its_instance() {
+        let pool = Pool::start(config(2, 8), threads(Arc::default())).unwrap();
+        let mut a = pool.stick().unwrap();
+        let mut b = pool.stick().unwrap();
+        assert_ne!(a.instance(), b.instance(), "the fewest sessions first");
+        for _ in 0..3 {
+            pool.call_sticky(&mut a, b"a".to_vec()).unwrap();
+            pool.call_sticky(&mut b, b"b".to_vec()).unwrap();
+        }
+        assert_eq!(pool.call_sticky(&mut a, b"".to_vec()).unwrap(), b"aaa");
+        assert_eq!(pool.call_sticky(&mut b, b"".to_vec()).unwrap(), b"bbb");
+        assert_eq!(pool.status()[a.instance()].sessions, 1);
+        drop(b);
+        assert_eq!(pool.status().iter().map(|s| s.sessions).sum::<usize>(), 1);
+    }
+
+    /// A restart tells the session once; after it the session carries on
+    /// on the fresh instance.
+    #[test]
+    fn a_restart_is_told_to_the_session_once() {
+        let pool = Pool::start(config(1, 8), threads(Arc::default())).unwrap();
+        let mut s = pool.stick().unwrap();
+        pool.call_sticky(&mut s, b"a".to_vec()).unwrap();
+        pool.restart(0).unwrap();
+        // The rebuild happens on the instance's thread.
+        for _ in 0..500 {
+            if pool.status()[0].generation == 2 {
+                break;
+            }
+            std::thread::sleep(Duration::from_millis(2));
+        }
+        assert_eq!(
+            pool.call_sticky(&mut s, b"b".to_vec()),
+            Err(CallError::Restarted)
+        );
+        assert_eq!(pool.call_sticky(&mut s, b"c".to_vec()).unwrap(), b"c");
     }
 }
