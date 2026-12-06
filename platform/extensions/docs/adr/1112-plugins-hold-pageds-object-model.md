@@ -3,10 +3,12 @@
 - **Status:** Accepted 2026-12-06.
 - **Scope:** `packages/plugin-api/src/model.ts` (the shapes every kind shares: `ModelSurface`,
   `ModelObjectBase`, `ModelCollection`, `ModelEveryItem`, `ModelDocumentLifecycle`,
-  `ModelReference`, `ModelValueOptions`) and `model.generated.ts` (every kind), exported from the
-  contract's index; `BundleHost.model` in `host.ts`; in `packages/plugin-sdk/src`: `model.ts`
-  (`createModelSurface`, `ModelError`, `modelScript`), `model-table.generated.ts`, the wiring and
-  the flag `model@1` in `host-impl.ts`; `scripts/gen-object-model.mjs`; `apps/cli` (`paged-node
+  `ModelReference`, `ModelValueOptions`, and `ModelDoor`, the `BundleHost` member `model` that
+  `host.ts`'s `BundleHost` extends) and `model.generated.ts` (every kind), exported from the
+  contract's index; in `packages/plugin-sdk/src`: `model.ts` (`createModelSurface`,
+  `bundleHostModel`, `ModelError`, `modelScript`), `model-table.generated.ts`, the wiring and the
+  flag `model@1` in `host-impl.ts` (whose media part names moved to `media-names.ts`, so the file
+  stays under its size record); `scripts/gen-object-model.mjs`; `apps/cli` (`paged-node
   run` modules get `paged.model`); the engine's `paged.object` and the every-item fix in
   `crates/paged-script/src/object_model.js` (engine ADR 1322, amendment 1). plugin-sdk and
   plugin-api move to 0.74.3-canary.120, `API_VERSION` to 0.2.565. Phase 1 of
