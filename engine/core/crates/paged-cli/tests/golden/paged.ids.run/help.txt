@@ -1,0 +1,27 @@
+$ paged ids run --help
+--- exit: 0
+--- stdout
+Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server.
+
+Prints what the script wrote, then its result; a script that fails exits 1 with InDesign's error number and message.
+
+Usage: paged ids run [OPTIONS] <SCRIPT>
+
+Arguments:
+  <SCRIPT>
+          The script. Inside the working directory, the scripts' file system, it is read through it (as `scriptFile`); elsewhere its text is sent (as `scriptText`)
+
+Options:
+      --arg <NAME=VALUE>
+          A script argument, repeatable: `--arg name=value`, read with `app.scriptArgs.getValue("name")`
+
+      --lang <LANG>
+          The script language, as `scriptLanguage` names it: `javascript` (the default) or `uxpscript`
+
+      --json
+          Print the outcome as JSON: the typed result, what the script wrote, its arguments as it left them
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

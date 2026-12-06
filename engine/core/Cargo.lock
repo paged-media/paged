@@ -4257,12 +4257,15 @@ dependencies = [
  "image",
  "paged-canvas",
  "paged-color",
+ "paged-compat-ids-dom",
+ "paged-compat-ids-soap",
  "paged-data-core",
  "paged-data-session",
  "paged-data-store",
  "paged-fidelity",
  "paged-gen",
  "paged-host",
+ "paged-host-api",
  "paged-introspect",
  "paged-mcp",
  "paged-model",
@@ -4316,6 +4319,17 @@ dependencies = [
  "serde_json",
  "tempfile",
  "toml",
+]
+
+[[package]]
+name = "paged-compat-ids-soap"
+version = "0.0.0"
+dependencies = [
+ "paged-compat-ids-dom",
+ "paged-host-api",
+ "paged-serve",
+ "quick-xml 0.41.0",
+ "tempfile",
 ]
 
 [[package]]

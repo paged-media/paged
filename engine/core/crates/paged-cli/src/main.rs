@@ -224,6 +224,16 @@ fn main() -> Result<()> {
             assets,
             paged_cli::serve::Concurrency::new(workers, queue),
         ),
+        Command::Ids { what } => match what {
+            paged_cli::cli::IdsCommand::Serve { flags } => paged_cli::ids::serve(&flags),
+            paged_cli::cli::IdsCommand::Wsdl { location } => paged_cli::ids::print_wsdl(&location),
+            paged_cli::cli::IdsCommand::Run {
+                script,
+                args,
+                lang,
+                json,
+            } => paged_cli::ids::run(&script, &args, lang.as_deref(), json),
+        },
         Command::Template { what } => match what {
             paged_cli::cli::TemplateCommand::Fields { doc, json, assets } => {
                 paged_cli::template::fields(&doc, &assets, json)

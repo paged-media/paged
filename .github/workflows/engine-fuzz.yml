@@ -11,6 +11,7 @@ name: engine / fuzz
 #   docx_import, docx_parts          Word
 #   pptx_import, pptx_parts          PowerPoint
 #   data_expr, dxf, svg_import, pdf_import
+#   ids_soap                         InDesign Server's SOAP envelopes
 # Seeds: engine/core/fuzz/seeds/<target>/ (small real files and the hostile
 # inputs of the limit tests), plus every reproducer committed under
 # engine/core/fuzz/regressions/. A crash uploads its artifact and fails the
@@ -140,6 +141,7 @@ jobs:
           - svg_import
           - raster
           - pdf_import
+          - ids_soap
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0

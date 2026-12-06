@@ -31,6 +31,7 @@ Commands:
   serve     Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane) [alias: engine-serve]
   template  A template's fields: list them, fill them as a filler, check a submission changed only its fields
   library   The local library of documents `paged mcp` serves
+  ids       InDesign Server compatibility: serve its SOAP interface, print the service description, run its scripts (PM-0022)
   help      Print this message or the help of the given subcommand(s)
 
 Options:

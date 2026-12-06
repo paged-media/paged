@@ -34,6 +34,7 @@ pub mod engine;
 pub mod export;
 pub mod fetch;
 pub mod gen;
+pub mod ids;
 pub mod inspect;
 pub mod invoke;
 pub mod library;

@@ -409,6 +409,64 @@ pub enum Command {
         #[arg(long, global = true)]
         library: Option<PathBuf>,
     },
+    /// InDesign Server compatibility: serve its SOAP interface, print the
+    /// service description, run its scripts (PM-0022).
+    Ids {
+        #[command(subcommand)]
+        what: IdsCommand,
+    },
+}
+
+#[derive(Debug, clap::Subcommand)]
+pub enum IdsCommand {
+    /// Serve InDesign Server's SOAP interface (RunScript, BeginSession,
+    /// EndSession), started with its single-dash flags: `-port N`.
+    ///
+    /// One instance answers the calls in order, and the documents it opens
+    /// persist between them. Scripts see the working directory as their
+    /// file system. `-help` lists the flags.
+    #[command(disable_help_flag = true)]
+    Serve {
+        /// InDesign Server's flags, as its command line takes them: `-port N`
+        /// (required), `-configuration NAME`, `-console`, `-help`.
+        #[arg(
+            trailing_var_arg = true,
+            allow_hyphen_values = true,
+            num_args = 0..,
+            value_name = "FLAG"
+        )]
+        flags: Vec<String>,
+    },
+    /// Print the SOAP service description (WSDL) `paged ids serve` serves.
+    Wsdl {
+        /// The endpoint the description names. A running server names the
+        /// address a client reached it at.
+        #[arg(long, default_value = "http://localhost:18383/service")]
+        location: String,
+    },
+    /// Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as
+    /// `RunScript` runs it, without a server.
+    ///
+    /// Prints what the script wrote, then its result; a script that fails
+    /// exits 1 with InDesign's error number and message.
+    Run {
+        /// The script. Inside the working directory, the scripts' file
+        /// system, it is read through it (as `scriptFile`); elsewhere its
+        /// text is sent (as `scriptText`).
+        script: PathBuf,
+        /// A script argument, repeatable: `--arg name=value`, read with
+        /// `app.scriptArgs.getValue("name")`.
+        #[arg(long = "arg", value_name = "NAME=VALUE", value_parser = crate::ids::name_value)]
+        args: Vec<(String, String)>,
+        /// The script language, as `scriptLanguage` names it: `javascript`
+        /// (the default) or `uxpscript`.
+        #[arg(long)]
+        lang: Option<String>,
+        /// Print the outcome as JSON: the typed result, what the script
+        /// wrote, its arguments as it left them.
+        #[arg(long)]
+        json: bool,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]

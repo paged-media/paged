@@ -1,0 +1,7 @@
+$ paged ids run hello.jsx --arg who=paged
+--- exit: 0
+--- stdout
+Hello, paged
+2
+--- stderr
+(empty)

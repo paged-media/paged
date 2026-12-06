@@ -1,0 +1,24 @@
+[package]
+name = "paged-compat-ids-soap"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "InDesign Server's SOAP protocol as a service of paged-serve (PM-0022, engine ADR 1325): the SOAP 1.1 codec, our own WSDL, the result typing, sessions bound to their connection, and the server's command-line flags. No HTTP code of its own."
+
+[lints]
+workspace = true
+
+[dependencies]
+# The server runtime the protocol plugs into as a service.
+paged-serve = { path = "../paged-serve" }
+# The scripting adapter whose `run` answers RunScript.
+paged-compat-ids-dom = { path = "../paged-compat-ids-dom", default-features = false }
+# The document host an instance owns.
+paged-host-api = { path = "../paged-host-api" }
+quick-xml = { workspace = true }
+
+[dev-dependencies]
+paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
+tempfile = "3"

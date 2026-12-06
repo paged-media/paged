@@ -55,8 +55,10 @@ members = [
     # it as services. The only crate with HTTP code.
     "crates/paged-serve",
     # PM-0022 — the InDesign Server compatibility adapter (`paged-compat-*`:
-    # the adapter layer, which nothing outside it may depend on).
+    # the adapter layer, which nothing outside it may depend on but the
+    # `paged` binary that assembles it, behind its `ids` feature).
     "crates/paged-compat-ids-dom",
+    "crates/paged-compat-ids-soap",
     "crates/paged-run",
     "crates/paged-cli",
     "crates/paged-host",

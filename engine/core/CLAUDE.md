@@ -181,9 +181,14 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
   host behind a bounded queue. `paged serve` (alias `engine-serve`) is paged's HTTP API on it.
   Native only; a core-ci guard keeps it out of the wasm-clean crates' trees.
 - `crates/paged-compat-ids-dom/` — the InDesign Server scripting adapter (PM-0022, ADR 1320). A
-  `paged-compat-*` crate: nothing outside that layer depends on it. Its object model is described
+  `paged-compat-*` crate: nothing outside that layer depends on it but the `paged` binary
+  (paged-cli), which assembles the adapter's commands (`tooling/ci/adapter-layer.mjs`, run by
+  core-ci). Its object model is described
   in `dom/*.toml`; after editing it run `cargo run -p paged-compat-ids-dom --bin dom-gen` (writes
   `src/generated/` and `docs/reference/ids-dom.json`; a test fails while they are stale).
+- `crates/paged-compat-ids-soap/` — InDesign Server's SOAP interface as a service of `paged-serve`
+  (ADR 1325): the codec (fuzzed: `fuzz` target `ids_soap`), our own WSDL, the result typing,
+  sessions bound to their connection, the single-dash flags; `paged ids serve/run/wsdl`.
 - `crates/paged-gen/` — IDML fixture generator (the `paged-gen` bin).
 - `crates/paged-sdk/` — published SDK wasm surface: a WebGPU
   `ViewerSession` (load IDML → present to OffscreenCanvas/Canvas via
