@@ -1,6 +1,9 @@
 # ADR 1326 — ExtendScript runs as ExtendScript, and conformance is measured against InDesign
 
-- **Status:** Accepted 2026-12-06.
+- **Status:** Accepted 2026-12-06. Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md): the
+  nine document cases pass (the ratchet is 15 of 15), the harness is one module other crates'
+  tests run over SOAP and `paged ids run`, and the `to-specifier` case normalises every id (an
+  opened IDML's ids are InDesign's allocation, as a document's is).
 - **Scope:** Phase 1 of [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md),
   the ExtendScript layer of the adapter `paged-compat-ids-dom` (`src/es/`: the preprocessor
   `pre.rs` and `dialect.rs` on a tokenizer `lex.rs`, `$` in `dollar.rs`, `File` and `Folder` in
@@ -228,8 +231,9 @@ Recorded with InDesign 20.0.1 (German), 2026-12-06:
 | `error-shape` | caught errors | pass | pass | pass | n/a | n/a | n/a |
 | `uncaught-error` | an error in an included file | pass | pass | pass | n/a | n/a | n/a |
 
-Every case that needs only this layer passes. The nine document cases stop at `app.open`
-(`notYetBound`): they wait for the object-model mapping slice and the multi-document host. The
+Every case that needs only this layer passes. The nine document cases stopped at `app.open`
+(`notYetBound`) until the object-model mapping slice ([ADR 1327](1327-indesign-documents-are-pageds-own-objects.md)), which makes all
+fifteen pass. The
 cases that open no document compare no state (their dump would only say "no documents", and
 `app.documents` belongs to the mapping slice). The `export-pdf` case names InDesign's built-in
 "High Quality Print" preset by the recording host's (German) name: InDesign translates the

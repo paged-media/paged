@@ -14,12 +14,21 @@ concurrency:
 # never drives InDesign: it replays the committed recordings
 # (tooling/oracle/indesign/scripting/run-conformance.sh makes them on a
 # machine with InDesign). core / ci runs the replay with the workspace too;
-# this lane is the one its inputs trigger, with pdftoppm required.
+# this lane is the one its inputs trigger, with pdftoppm required. Since
+# engine ADR 1327 it also replays the cases over SOAP and `paged ids run`
+# against the same ratchet, and checks that one job gives one PDF over
+# SOAP, `paged ids run`, `paged serve` and `paged script`.
 on:
   push:
     branches: [main]
     paths:
       - "engine/core/crates/paged-compat-ids-dom/**"
+      - "engine/core/crates/paged-compat-ids-soap/**"
+      - "engine/core/crates/paged-serve/**"
+      - "engine/core/crates/paged-host/**"
+      - "engine/core/crates/paged-cli/src/ids.rs"
+      - "engine/core/crates/paged-cli/src/serve.rs"
+      - "engine/core/crates/paged-cli/tests/it/ids_surfaces.rs"
       - "engine/core/crates/paged-host-api/**"
       - "engine/core/crates/paged-action/**"
       - "engine/core/crates/paged-script/**"
@@ -33,6 +42,12 @@ on:
   pull_request:
     paths:
       - "engine/core/crates/paged-compat-ids-dom/**"
+      - "engine/core/crates/paged-compat-ids-soap/**"
+      - "engine/core/crates/paged-serve/**"
+      - "engine/core/crates/paged-host/**"
+      - "engine/core/crates/paged-cli/src/ids.rs"
+      - "engine/core/crates/paged-cli/src/serve.rs"
+      - "engine/core/crates/paged-cli/tests/it/ids_surfaces.rs"
       - "engine/core/crates/paged-host-api/**"
       - "engine/core/crates/paged-action/**"
       - "engine/core/crates/paged-script/**"
@@ -100,10 +115,15 @@ jobs:
           cargo clippy -p paged-compat-ids-dom --target wasm32-unknown-unknown -- -D warnings
       # pdftoppm is installed above: a PDF dimension that reports it
       # unavailable fails here instead of skipping.
-      - name: the conformance replay and the adapter's tests
+      # With the adapter's tests, engine ADR 1327's: the same cases over
+      # the surfaces the paged binary assembles (SOAP, paged ids run), and
+      # one job's PDF byte for byte across them (paged-cli's ids_surfaces).
+      - name: the conformance replay, the adapter's tests and the surfaces
         env:
           PAGED_REQUIRE_TOOLS: "1"
-        run: cargo nextest run -p paged-compat-ids-dom --profile ci --no-fail-fast
+        run: >-
+          cargo nextest run -p paged-compat-ids-dom -p paged-cli --profile ci --no-fail-fast
+          -E 'package(paged-compat-ids-dom) | (package(paged-cli) & test(/^ids_surfaces::/))'
       - name: lane report
         if: ${{ !cancelled() }}
         run: python3 ../../tooling/rust/skip-report.py --lane "ids conformance (Linux)" --junit target/nextest/ci/junit.xml

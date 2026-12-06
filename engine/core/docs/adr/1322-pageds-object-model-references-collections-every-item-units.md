@@ -1,6 +1,9 @@
 # ADR 1322 — paged's object model: references, collections, every item, units, generated from the catalog
 
-- **Status:** Accepted 2026-12-06.
+- **Status:** Accepted 2026-12-06. Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md):
+  positions go through the item's transform (an IDML frame stores its bounds in its own
+  coordinates; a rotated or skewed item's bounds are refused on write), and `paged.paragraphs`
+  answers every paragraph of a style range (a `<Br />` inside one is `\n` in its run).
 - **Scope:** `paged-script` (`object_model.rs`, `object_model.js`, `paged.paragraphs`;
   `docs/reference/object-model.json` and the `emit-object-model` example), `paged-introspect`
   (derived rows `frame.story`, `frame.page`, `frame.frameText`, `frame.overflows`,

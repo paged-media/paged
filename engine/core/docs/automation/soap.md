@@ -31,8 +31,15 @@ A script runs as `RunScript` runs it without a server, through the same function
 
 ```bash
 paged ids run report.jsx --arg title=Spring --arg year=2027   # prints what it wrote, then its result
-paged ids run report.jsx --json                                # the typed result, the console, the arguments
+paged ids run report.jsx --json                                # the typed result, the console, the arguments, the error
+paged ids run job.jsx --then check.jsx --fonts ./fonts         # a later script of the session; the documents' fonts
 ```
+
+The scripts reach documents through paged's own object model (engine ADR
+1327): `app.open` (an IDML opens untitled, as InDesign converts it),
+documents, pages, spreads, stories, paragraphs and text frames, `exportFile`
+with InDesign's High Quality Print preset (paged's `standard` profile) or
+PDF/X-4 (`print`), `save` and `close`.
 
 ## Call it
 

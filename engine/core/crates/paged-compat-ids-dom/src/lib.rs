@@ -44,11 +44,15 @@
 //!   ExtendScript's numbers, names and messages. The conformance cases
 //!   (`corpus/ids-scripts`, `tests/conformance`) measure it against
 //!   InDesign.
-//! - Phase 0 executes the members bound to constants, no-ops, the adapter's
-//!   own resolvers (`app.scriptArgs`, the script preferences) and the host's
-//!   name; a member bound to paged's object model, a collection or a host
-//!   operation not wired yet throws `notYetBound`, an unsupported one
-//!   `unsupported`, an unknown one `unknownMember` — never a silent no-op.
+//! - The mapping ([`dom`], engine ADR 1327): every document member reaches
+//!   paged's own object model (engine ADR 1322), which the run embeds
+//!   ([`paged_script::embed_on_host`]) without a global and reaches through
+//!   [`model`]: rows read and written by their paths in the script's unit,
+//!   the model's collections, selectors, the document's open, save, export
+//!   and close. The adapter keeps only what is InDesign's: names, ids and
+//!   specifiers, units, text spelling, the collection protocol, presets.
+//!   A use paged cannot serve throws `unsupported` (InDesign's 55, counted),
+//!   an unknown member `unknownMember` — never a silent no-op.
 
 pub mod description;
 mod dom;

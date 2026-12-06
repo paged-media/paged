@@ -186,7 +186,10 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
   core-ci). Its object model is described
   in `dom/*.toml`; after editing it run `cargo run -p paged-compat-ids-dom --bin dom-gen` (writes
   `src/generated/` and `docs/reference/ids-dom.json`; a test fails while they are stale). Its
-  ExtendScript layer (`src/es/`: `#include`, `$`, `File`/`Folder`, error shapes) is ADR 1326. The
+  ExtendScript layer (`src/es/`: `#include`, `$`, `File`/`Folder`, error shapes) is ADR 1326; its
+  mapping onto paged's own object model (`src/dom/`, `src/model.rs`: the run embeds the model
+  through `paged_script::embed_on_host`, the adapter keeps only InDesign's names, ids, units and
+  spellings) is ADR 1327. The
   conformance cases are `corpus/ids-scripts/` (recorded with
   `tooling/oracle/indesign/scripting/run-conformance.sh`); `--test conformance` replays them
   against `docs/reference/ids-conformance.json` (`PAGED_IDS_CONFORMANCE_WRITE=1` records a rise).
