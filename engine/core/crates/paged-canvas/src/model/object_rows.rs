@@ -49,6 +49,15 @@ impl CanvasModel {
         self.derived_row(address, path)
     }
 
+    /// The Label key-value pairs of a page item, a page or a spread.
+    pub(super) fn label_list(&self, self_id: &str) -> Option<&[(String, String)]> {
+        self.scene
+            .spreads
+            .iter()
+            .find_map(|s| s.spread.labels.get(self_id))
+            .map(Vec::as_slice)
+    }
+
     /// An item's plain-text label ([`ITEM_LABEL_KEY`]).
     pub fn item_label(&self, self_id: &str) -> Option<String> {
         self.scene

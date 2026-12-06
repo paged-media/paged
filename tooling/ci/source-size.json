@@ -77,7 +77,7 @@
     "engine/core/crates/paged-canvas/src/explain.rs": 2071,
     "engine/core/crates/idml-export/src/emit.rs": 2067,
     "engine/core/crates/paged-psd/src/layer_pixels.rs": 2064,
-    "engine/core/crates/paged-canvas/src/virtual_set.rs": 2059,
-    "engine/core/crates/paged-text/src/compose.rs": 2055
+    "engine/core/crates/paged-text/src/compose.rs": 2055,
+    "engine/core/crates/paged-canvas/src/virtual_set.rs": 2044
   }
 }

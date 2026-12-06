@@ -37,6 +37,7 @@ mod apply;
 mod build;
 mod collections;
 mod color;
+mod content_span;
 mod element_properties;
 mod fonts;
 mod history;

@@ -195,3 +195,45 @@ fn target_id(t: &VirtualTarget) -> &str {
         _ => unreachable!(),
     }
 }
+
+/// A story's `content` and a paragraph range's are written in the range's
+/// character space: a write replaces exactly those characters, whatever the
+/// paragraph breaks and multi-byte characters before them (the text ops
+/// count UTF-8 bytes and a mark per break).
+#[test]
+fn content_writes_replace_exactly_their_characters() {
+    let mut m = CanvasModel::new_blank("rows", 400.0, 400.0, CanvasOptions::default()).unwrap();
+    let page = m.pages()[0].self_id.clone();
+    m.apply_mutation(&paged_canvas::channel::Mutation::InsertTextFrame {
+        page_id: paged_wire::PageId(page),
+        bounds: (10.0, 10.0, 200.0, 300.0),
+    })
+    .expect("a text frame");
+    let story = m.stories()[0].self_id.clone();
+    let story_target = VirtualTarget::Story {
+        story_id: story.clone(),
+    };
+    let content = |m: &CanvasModel| m.get_property(&story_target, "content");
+    let set = |address: paged_wire::Address, v: &str| paged_canvas::channel::Mutation::Set {
+        address,
+        path: "content".into(),
+        value: Value::Text(v.into()),
+    };
+    m.apply_mutation(&set(story_target.clone().into(), "Grüße\nzwei\nthree"))
+        .unwrap();
+    assert_eq!(content(&m), Ok(Value::Text("Grüße\nzwei\nthree".into())));
+    // The second paragraph, characters 5..9.
+    let range = paged_wire::Address::StoryRange {
+        story_id: story.clone(),
+        start: 5,
+        end: 9,
+        cell: None,
+        paragraph: None,
+    };
+    m.apply_mutation(&set(range, "2")).unwrap();
+    assert_eq!(content(&m), Ok(Value::Text("Grüße\n2\nthree".into())));
+    // The whole story, replaced: nothing of the old text stays.
+    m.apply_mutation(&set(story_target.clone().into(), "€ 12,90"))
+        .unwrap();
+    assert_eq!(content(&m), Ok(Value::Text("€ 12,90".into())));
+}

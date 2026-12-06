@@ -6,7 +6,7 @@
   (derived rows `frame.story`, `frame.page`, `frame.frameText`, `frame.overflows`,
   `story.frames`, `page.spread`, `page.name`; the row `frame.label`; `RefKind::{Story, Spread,
   Page}`), `paged-canvas` (`model/object_rows.rs`: the derived rows moved out of
-  `virtual_set.rs`, a thread's frame ranges, an item's label), `paged-mutate`
+  `virtual_set.rs`, a thread's frame ranges, an item's label; `model/content_span.rs`), `paged-mutate`
   (`apply/metadata_gate.rs`: the gate moved out of `layer.rs`, an item's plain label admitted),
   `docs/automation/scripting.md`. Phase 1, core track, of
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md) (§2, "paged's own
@@ -121,8 +121,10 @@ it is stale.
 - The bootstrap is evaluated with every run (a script the editor runs too); it is a strict block
   rather than a function, because compiling one function of its size costs some 300 KiB of
   native stack in a debug build.
-- Writing a story's `content` replaces its characters with one `deleteRange` and one
-  `insertText`; on a story of several paragraphs the delete's range counts characters without
-  paragraph marks, which leaves its last characters in place — a defect of the `content` row
-  (extensions ADR 332's), not of the model, recorded for its own fix.
+- A story's `content`, and a story range's, are written in the range's own character space:
+  the write maps the range onto the text operations' (UTF-8 bytes and a mark per paragraph break;
+  `model/content_span.rs`), a range that starts at a paragraph's end starting at the next
+  paragraph. Before, a write to a story of several paragraphs, or with a multi-byte character,
+  kept characters of the old text (extensions ADR 332's row; fixed here, with
+  `content_writes_replace_exactly_their_characters`).
 - plugin-sdk's TypeScript side of the model is a later task; it reads `object-model.json`.

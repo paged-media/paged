@@ -1788,14 +1788,7 @@ impl CanvasModel {
             .iter()
             .find(|s| s.self_id == story_id)
             .ok_or_else(|| format!("{what}: the story {story_id} does not exist"))?;
-        let len: u32 = story
-            .story
-            .paragraphs
-            .iter()
-            .flat_map(|p| p.runs.iter())
-            .map(|r| r.text.chars().count() as u32)
-            .sum();
-        let (start, end) = range.map_or((0, len), |(a, b)| (a.min(len), b.min(len)));
+        let (start, end) = super::content_span::content_span(&story.story, range);
         let mut ops = Vec::new();
         if end > start {
             ops.push(Mutation::DeleteRange {
@@ -1814,14 +1807,6 @@ impl CanvasModel {
             });
         }
         Ok(Some(Mutation::Batch { ops }))
-    }
-
-    fn label_list(&self, self_id: &str) -> Option<&[(String, String)]> {
-        self.scene
-            .spreads
-            .iter()
-            .find_map(|s| s.spread.labels.get(self_id))
-            .map(Vec::as_slice)
     }
 
     fn placeholder_at(
