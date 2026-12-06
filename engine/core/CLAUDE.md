@@ -179,6 +179,12 @@ crates/paged-wire/schema/mutation.schema.json`; `cargo test -p paged-wire
   `paged-compat-*` crate: nothing outside that layer depends on it. Its object model is described
   in `dom/*.toml`; after editing it run `cargo run -p paged-compat-ids-dom --bin dom-gen` (writes
   `src/generated/` and `docs/reference/ids-dom.json`; a test fails while they are stale).
+- `crates/paged-compat-ids-census/` — the adapter's script census (ADR 1321), a developer tool
+  no product links: which members openly licensed scripts use. `sources.toml` pins the
+  repositories; `cargo run -p paged-compat-ids-census -- fetch` then `-- public` writes
+  `docs/reference/ids-census.json` (a test fails when `sources.toml` changed without it). The
+  owner's scripts are the `corpus: ids-scripts` lane. Its InDesign half is
+  `tooling/oracle/indesign/scripting/` (`run-script.sh`, the semantics probe).
 - `crates/paged-gen/` — IDML fixture generator (the `paged-gen` bin).
 - `crates/paged-sdk/` — published SDK wasm surface: a WebGPU
   `ViewerSession` (load IDML → present to OffscreenCanvas/Canvas via

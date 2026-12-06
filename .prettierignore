@@ -41,6 +41,8 @@ engine/core/docs/reference/ids-dom.json
 # (engine ADRs 1322, 1323)
 engine/core/docs/reference/object-model.json
 engine/core/docs/reference/cli-script-parity.json
+# paged-compat-ids-census writes it (`-- public`) and its tests read it
+engine/core/docs/reference/ids-census.json
 # image-js tests/it/object_schema.rs, glue/test/object-model-manifest.spec.ts
 modules/image/glue/src/object-model/generated/
 modules/image/glue/object-model/

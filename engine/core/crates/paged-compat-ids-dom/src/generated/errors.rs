@@ -9,7 +9,7 @@ pub static ERRORS: &[ErrorDef] = &[
         code: "error",
         number: 1,
         message: "{detail}",
-        source: Source::Tbd,
+        source: Source::Observed,
     },
     ErrorDef {
         code: "reference",
@@ -61,21 +61,21 @@ pub static ERRORS: &[ErrorDef] = &[
     },
     ErrorDef {
         code: "readOnly",
-        number: 30480,
+        number: 30474,
         message: "The property '{member}' of {class} is read only",
-        source: Source::Tbd,
+        source: Source::Observed,
     },
     ErrorDef {
         code: "invalidValue",
         number: 30477,
         message: "Invalid value for set property '{member}'. Expected {detail}",
-        source: Source::Tbd,
+        source: Source::Observed,
     },
     ErrorDef {
         code: "invalidParameter",
-        number: 30476,
+        number: 30477,
         message: "Invalid value for parameter of method '{member}'. Expected {detail}",
-        source: Source::Tbd,
+        source: Source::Observed,
     },
     ErrorDef {
         code: "include",

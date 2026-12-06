@@ -57,7 +57,7 @@ name = "AGATES"
 fourcc = "zAgt"
 value = 2051106676
 idml = "Agates"
-source = "tbd"
+source = "observed"
 
 [[value]]
 name = "PIXELS"

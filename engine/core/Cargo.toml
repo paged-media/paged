@@ -54,6 +54,8 @@ members = [
     # PM-0022 — the InDesign Server compatibility adapter (`paged-compat-*`:
     # the adapter layer, which nothing outside it may depend on).
     "crates/paged-compat-ids-dom",
+    # Its script census (engine ADR 1321), a developer tool.
+    "crates/paged-compat-ids-census",
     "crates/paged-run",
     "crates/paged-cli",
     "crates/paged-host",

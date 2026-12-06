@@ -208,3 +208,12 @@ take the InDesign GUI for a few seconds and share the lock
   its character (from `ToUnicode`), where its outline is drawn from, its
   size and horizontal scale, its advance, its writing mode (`Identity-V`
   fonts) and angle. Fonts are resolved per page.
+
+## Scripting
+
+`scripting/` is the oracle of the InDesign adapter's scripting runtime
+(PM-0022): `run-script.sh` runs any `.jsx` and reports its completion value,
+console and error as JSON, and `semantics-probe.jsx` records how InDesign's
+scripting behaves (enumerations, collections, specifiers, ids, errors,
+units and rulers, text) into `scripting/recorded/semantics.json`. See
+[scripting/README.md](scripting/README.md).
