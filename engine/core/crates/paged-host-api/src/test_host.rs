@@ -21,7 +21,6 @@
 //! writers. Not a product host: no link resolution, no font discovery, no
 //! image export.
 
-use paged_canvas::channel::ExportPdfWireOptions;
 use paged_canvas::export::CanvasExportSession;
 use paged_canvas::{CanvasModel, CanvasOptions, PROTOCOL_VERSION};
 
@@ -123,21 +122,21 @@ impl TestHost {
         settings: &PdfSettings,
         pages: PageRange,
     ) -> Result<(Vec<u8>, Vec<String>, u32), HostError> {
-        let mut options = match settings {
-            PdfSettings::Options(options) => (**options).clone(),
-            PdfSettings::Profile(name) => {
-                if !PDF_PROFILES.iter().any(|(n, _)| n == name) {
-                    return Err(HostError::new(
-                        HostErrorKind::NotFound,
-                        format!("no PDF profile {name:?}"),
-                    ));
-                }
-                ExportPdfWireOptions {
-                    standard: Some(name.clone()),
-                    ..Default::default()
-                }
+        let mut options = settings.options();
+        if let Some(name) = options.profile.take() {
+            if !PDF_PROFILES.iter().any(|(n, _)| *n == name) {
+                return Err(HostError::new(
+                    HostErrorKind::NotFound,
+                    format!("no PDF profile {name:?}"),
+                ));
             }
-        };
+            // The test host's profiles are the engine's two standards.
+            options = options.over(&crate::PdfExportOptions {
+                standard: name,
+                ..Default::default()
+            });
+        }
+        let mut options = options.wire_options();
         if let PageRange::Span { first, last } = pages {
             options.page_from = Some(first);
             options.page_to = Some(last);
@@ -158,6 +157,16 @@ impl DocumentHost for TestHost {
     }
 
     fn open(&mut self, path: &VPath, options: &OpenOptions) -> Result<DocHandle, HostError> {
+        let assets = OpenOptions {
+            copy: options.copy,
+            ..OpenOptions::default()
+        };
+        if *options != assets {
+            return Err(HostError::new(
+                HostErrorKind::Unsupported,
+                "the test host opens documents with its own fonts and profiles",
+            ));
+        }
         let bytes = self.fs.read(path)?;
         let id = format!("doc-{}", self.next);
         let model =
@@ -175,10 +184,11 @@ impl DocumentHost for TestHost {
 
     fn create(&mut self, spec: &NewDocument) -> Result<DocHandle, HostError> {
         let id = format!("doc-{}", self.next);
+        let (width_pt, height_pt) = spec.page_size()?;
         let model = CanvasModel::new_blank_layout(
             id,
-            spec.width_pt,
-            spec.height_pt,
+            width_pt,
+            height_pt,
             spec.pages.max(1),
             spec.facing,
             self.options.clone(),

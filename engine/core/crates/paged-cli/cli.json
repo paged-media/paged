@@ -320,6 +320,20 @@
           ]
         },
         {
+          "defaults": [],
+          "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
           "defaults": [
             "pdf17"
           ],
@@ -435,6 +449,48 @@
         },
         {
           "defaults": [],
+          "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Resample pictures above this effective resolution, in pixels per inch",
+          "long": "downsample-ppi",
+          "name": "downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`preserveNumbers` (the default) or `convertToDestination`",
+          "long": "color-policy",
+          "name": "color_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Font file or directory to make available, repeatable",
           "long": "fonts",
           "name": "fonts",
@@ -513,12 +569,12 @@
       "args": [
         {
           "defaults": [],
-          "help": "IDML or `.paged` document to author into",
+          "help": "IDML or `.paged` document to author into: the script's active document. Optional: a script can open and create documents itself",
           "long": null,
           "name": "doc",
           "positional": true,
           "repeatable": false,
-          "required": true,
+          "required": false,
           "short": null,
           "takesValues": true,
           "valueNames": [
@@ -666,6 +722,48 @@
           ]
         },
         {
+          "defaults": [],
+          "help": "A folder the script reaches, read-write, at a sandbox path, repeatable: `--mount /jobs=./jobs`. Without any mount the working directory is the sandbox's root, read-write",
+          "long": "mount",
+          "name": "mounts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VPATH=DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A folder the script reaches read-only, repeatable: `--mount-read-only /templates=./templates`",
+          "long": "mount-read-only",
+          "name": "read_only_mounts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VPATH=DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
           "defaults": [
             "pdf17"
           ],
@@ -781,6 +879,48 @@
         },
         {
           "defaults": [],
+          "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Resample pictures above this effective resolution, in pixels per inch",
+          "long": "downsample-ppi",
+          "name": "downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`preserveNumbers` (the default) or `convertToDestination`",
+          "long": "color-policy",
+          "name": "color_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Font file or directory to make available, repeatable",
           "long": "fonts",
           "name": "fonts",
@@ -850,7 +990,7 @@
           ]
         }
       ],
-      "longAbout": "Author a document by running a `.js` file against it.\n\nEvery image link the script makes with `paged.placeImage(frame, uri)` is then embedded from disk — the uri absolute, `file://`, or relative to the script's folder, the document's folder, then the working directory — an `.svg` as native page items in the frame's box. A link no file serves stays a link, with a warning.",
+      "longAbout": "Author a document by running a `.js` file against it.\n\nEvery image link the script makes with `paged.placeImage(frame, uri)` is then embedded from disk — the uri absolute, `file://`, or relative to the script's folder, the document's folder, then the working directory — an `.svg` as native page items in the frame's box. A link no file serves stays a link, with a warning.\n\nThe script runs on the application host: it can open, create, save, export and close documents itself (`paged.open`, `paged.create`, `doc.save`, `doc.export`, `doc.close`), in the sandbox `--mount` names (the working directory at `/` when none is named). DOC, when given, is open and active when the script starts.",
       "name": "script",
       "subcommands": []
     },
@@ -1019,6 +1159,36 @@
           "takesValues": true,
           "valueNames": [
             "SIZE"
+          ]
+        },
+        {
+          "defaults": [
+            "1"
+          ],
+          "help": "How many pages",
+          "long": "pages",
+          "name": "pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PAGES"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Facing spreads, page 1 a right-hand page",
+          "long": "facing",
+          "name": "facing",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "FACING"
           ]
         },
         {
@@ -4049,6 +4219,20 @@
           ]
         },
         {
+          "defaults": [],
+          "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
           "defaults": [
             "pdf17"
           ],
@@ -4160,6 +4344,48 @@
           "takesValues": false,
           "valueNames": [
             "COMMENTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Resample pictures above this effective resolution, in pixels per inch",
+          "long": "downsample-ppi",
+          "name": "downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`preserveNumbers` (the default) or `convertToDestination`",
+          "long": "color-policy",
+          "name": "color_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -4311,6 +4537,20 @@
           ]
         },
         {
+          "defaults": [],
+          "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
           "defaults": [
             "pdf17"
           ],
@@ -4422,6 +4662,48 @@
           "takesValues": false,
           "valueNames": [
             "COMMENTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Resample pictures above this effective resolution, in pixels per inch",
+          "long": "downsample-ppi",
+          "name": "downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`preserveNumbers` (the default) or `convertToDestination`",
+          "long": "color-policy",
+          "name": "color_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -4879,6 +5161,20 @@
           ]
         },
         {
+          "defaults": [],
+          "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
           "defaults": [
             "pdf17"
           ],
@@ -4990,6 +5286,48 @@
           "takesValues": false,
           "valueNames": [
             "COMMENTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Resample pictures above this effective resolution, in pixels per inch",
+          "long": "downsample-ppi",
+          "name": "downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`preserveNumbers` (the default) or `convertToDestination`",
+          "long": "color-policy",
+          "name": "color_policy",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "POLICY"
           ]
         },
         {
@@ -5313,6 +5651,20 @@
               ]
             },
             {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
               "defaults": [
                 "pdf17"
               ],
@@ -5424,6 +5776,48 @@
               "takesValues": false,
               "valueNames": [
                 "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {
@@ -6702,6 +7096,20 @@
               ]
             },
             {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
               "defaults": [
                 "pdf17"
               ],
@@ -6813,6 +7221,48 @@
               "takesValues": false,
               "valueNames": [
                 "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
               ]
             },
             {

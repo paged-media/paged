@@ -7,6 +7,8 @@ Usage: paged new [OPTIONS] --out <OUT>
 
 Options:
       --size <SIZE>      letter | legal | tabloid | a3 | a4 | a5, or WxH in points [default: letter]
+      --pages <PAGES>    How many pages [default: 1]
+      --facing           Facing spreads, page 1 a right-hand page
       --format <FORMAT>  idml | paged [default: paged]
   -o, --out <OUT>        Output file
   -h, --help             Print help

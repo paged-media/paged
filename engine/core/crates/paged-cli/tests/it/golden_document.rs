@@ -283,6 +283,29 @@ fn script() {
         .code(0)
         .golden("paged script", "author-to-pdf");
     assert_pdf(&fx.read("built.pdf"), 1);
+
+    // Engine ADR 1323 — no DOC: the script opens, creates, saves and
+    // exports documents itself, in the working directory's sandbox.
+    fx.write(
+        "make.js",
+        "const d = paged.create({ size: 'a5', pages: 2 });\n\
+         console.log(d.name, d.pageCount, d.save('made.paged'));\n\
+         const b = paged.open('built.paged');\n\
+         b.export('out/built.idml');\n\
+         console.log(b.name, paged.documents().length);\n",
+    );
+    fx.run(&["script", "make.js"])
+        .code(0)
+        .golden("paged script", "no-doc-create-open-save");
+    assert!(fx.exists("made.paged") && fx.exists("out/built.idml"));
+    fx.write("escape.js", "paged.open('../outside.paged')");
+    fx.run(&["script", "escape.js"])
+        .code(1)
+        .golden("paged script", "input-path-leaves-sandbox");
+    fx.write("nodoc.js", "paged.pages()");
+    fx.run(&["script", "nodoc.js", "-o", "x.paged"])
+        .code(1)
+        .golden("paged script", "input-no-document");
 }
 
 #[test]

@@ -37,9 +37,9 @@
 use std::path::{Path, PathBuf};
 
 use paged_canvas::channel::{MainToWorkerKind, Mutation, WorkerToMainKind};
+pub use paged_host_api::options::PlaceOptions;
 use paged_mutate::{PropertyPath, Value};
 use paged_wire::{ElementId, PageId};
-use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, ErrorKind, IoContext, Result};
 use crate::session::DocSession;
@@ -79,24 +79,6 @@ pub fn check_placeable(image: &Path) -> Result<()> {
             format!("a .{ext}")
         }
     )))
-}
-
-/// How a file goes into a frame, defined once for every surface: the
-/// command line's `paged place` flags fill it, and a script's option
-/// object deserialises into it (`fit`, `transform`, `layers`; an unknown
-/// key is refused).
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct PlaceOptions {
-    /// A `<FrameFittingOption>` fitting mode (`FillProportionally`, …),
-    /// resolved into the picture's transform on place.
-    pub fit: Option<String>,
-    /// The placed picture's own transform, `[a, b, c, d, tx, ty]` in the
-    /// order IDML writes an `ItemTransform`; it wins over `fit`'s.
-    pub transform: Option<[f32; 6]>,
-    /// A PSD's layers as frames (engine ADR 1099) instead of its
-    /// composite in the frame.
-    pub layers: bool,
 }
 
 /// `a,b,c,d,tx,ty`, the spelling of [`PlaceOptions::transform`] on a
@@ -139,6 +121,39 @@ pub enum Placed {
     Svg(PlacedItems),
     /// A PSD's layers as frames, in the frame's place.
     PsdLayers(PlacedItems),
+}
+
+impl Placed {
+    /// What was placed, as a report: `{ kind: "raster", bytes }` or
+    /// `{ kind: "svg" | "psd", items, notes }`.
+    pub fn report(&self) -> serde_json::Value {
+        match self {
+            Placed::Raster { bytes } => serde_json::json!({ "kind": "raster", "bytes": bytes }),
+            Placed::Svg(done) => {
+                serde_json::json!({ "kind": "svg", "items": done.items, "notes": done.notes })
+            }
+            Placed::PsdLayers(done) => {
+                serde_json::json!({ "kind": "psd", "items": done.items, "notes": done.notes })
+            }
+        }
+    }
+}
+
+/// [`place`] from a file: the checks `paged place` makes (a file the
+/// engine can place, unless its layers are asked for; a frame address),
+/// the file read, then the place.
+pub fn place_file(
+    session: &mut DocSession,
+    frame: &str,
+    image: &Path,
+    opts: &PlaceOptions,
+) -> Result<Placed> {
+    if !opts.layers {
+        check_placeable(image)?;
+    }
+    let bytes = std::fs::read(image).io_context(|| format!("read {}", image.display()))?;
+    frame_address(frame)?;
+    place(session, frame, image, bytes, opts)
 }
 
 /// Put the file `image`, whose contents are `bytes`, into the graphic
@@ -599,17 +614,6 @@ mod tests {
         let err = parse_transform("1,0,0,1,0,x").unwrap_err();
         assert_eq!(err.kind(), ErrorKind::Invalid);
         assert_eq!(err.to_string(), "--transform component \"x\"");
-    }
-
-    #[test]
-    fn place_options_read_from_a_script_s_object() {
-        let opts: PlaceOptions =
-            serde_json::from_str(r#"{"fit":"FillProportionally","transform":[1,0,0,1,5,6]}"#)
-                .unwrap();
-        assert_eq!(opts.fit.as_deref(), Some("FillProportionally"));
-        assert_eq!(opts.transform, Some([1.0, 0.0, 0.0, 1.0, 5.0, 6.0]));
-        assert!(!opts.layers);
-        assert!(serde_json::from_str::<PlaceOptions>(r#"{"fitt":"x"}"#).is_err());
     }
 
     #[test]

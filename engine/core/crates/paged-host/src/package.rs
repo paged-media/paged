@@ -45,7 +45,6 @@ use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
 use paged_canvas::channel::{CollectionName, MainToWorkerKind, WorkerToMainKind};
-use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 
 use crate::error::{IoContext, Result};
@@ -54,6 +53,7 @@ use crate::export::{export_idml, export_paged};
 use crate::link::LinkResolution;
 use crate::open::{FontBinding, OpenOptions};
 use crate::session::DocSession;
+pub use paged_host_api::options::PackageOptions;
 
 /// The folder a package writes the fonts into.
 pub const FONTS_DIR: &str = "Document fonts";
@@ -61,19 +61,6 @@ pub const FONTS_DIR: &str = "Document fonts";
 pub const LINKS_DIR: &str = "Links";
 /// The container's own native model part: not module content.
 const CORE_PARTS: &str = "paged/core/";
-
-/// What a package writes besides the IDML package, defined once for
-/// every surface: the command line's `paged package` flags fill it, and a
-/// script's option object deserialises into it (`instructions`,
-/// `noPaged`; an unknown key is refused).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct PackageOptions {
-    /// Text for `Instructions.txt`, instead of the default note.
-    pub instructions: Option<String>,
-    /// Leave out `<name>.paged`.
-    pub no_paged: bool,
-}
 
 /// A written package: the document's name and the report, as JSON.
 pub struct Packaged {

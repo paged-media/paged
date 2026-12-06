@@ -78,7 +78,24 @@ fn main() -> Result<()> {
             opts,
             pdf,
             assets,
-        } => paged_cli::script::run(&doc, &assets, &script, &opts, &pdf),
+        } => {
+            // `paged script doc.paged` names a document and no script, as it
+            // always did: refused as a missing script, not run as one.
+            if doc.is_none() && paged_cli::script::names_a_document(&script) {
+                use clap::CommandFactory;
+                let mut cmd = Cli::command();
+                cmd.build();
+                let sub = cmd
+                    .find_subcommand_mut("script")
+                    .expect("the script command");
+                sub.error(
+                    clap::error::ErrorKind::MissingRequiredArgument,
+                    "the following required arguments were not provided:\n  <SCRIPT>",
+                )
+                .exit();
+            }
+            paged_cli::script::run(doc.as_deref(), &assets, &script, &opts, &pdf)
+        }
         Command::Package {
             doc,
             out,
@@ -96,7 +113,13 @@ fn main() -> Result<()> {
                 json,
             },
         ),
-        Command::New { size, format, out } => paged_cli::new::run(&size, &out, &format),
+        Command::New {
+            size,
+            pages,
+            facing,
+            format,
+            out,
+        } => paged_cli::new::run(&size, pages, facing, &out, &format),
         Command::Gen { what } => match what {
             GenCommand::Emit { sample, out } => paged_cli::gen::emit(&sample, &out),
             GenCommand::EmitAll { out } => paged_cli::gen::emit_all(&out),

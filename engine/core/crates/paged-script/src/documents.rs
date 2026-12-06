@@ -1,0 +1,342 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The document lifecycle in `paged.*` (engine ADR 1323): open, create,
+//! save, save a copy, close, export, render, package, place a file, fill a
+//! template, through the [`DocumentHost`] the run is on, with the host's
+//! option types (a script's option object deserialises into them, an
+//! unknown key refused). The object model's `Document` methods call these
+//! functions.
+//!
+//! A script that runs inside one document (the editor's) has the one
+//! document, handle `0`; what needs a host throws `noDocumentHost`.
+
+use boa_engine::{js_string, Context, JsArgs, JsError, JsResult, JsValue};
+use paged_host_api::{
+    DocHandle, DocumentHost, ExportRequest, HostError, NewDocument, OpenOptions, PackageOptions,
+    PageRange, PdfExportOptions, PdfSettings, PlaceOptions, RenderOptions, SaveChoice, VPath,
+};
+use serde::de::DeserializeOwned;
+use serde_json::Value;
+
+use crate::host::{self, handle_of, handle_value, with_host};
+use crate::host_bridge::coded_error;
+
+/// The handle of the one document a script without a host runs in.
+const THE_DOCUMENT: DocHandle = DocHandle(0);
+
+fn throw(code: &str, message: impl std::fmt::Display, ctx: &mut Context) -> JsError {
+    JsError::from_opaque(coded_error(code, &message.to_string(), ctx))
+}
+
+fn host_error(e: HostError, ctx: &mut Context) -> JsError {
+    let code = serde_json::to_value(e.kind)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_else(|| "hostError".into());
+    throw(&code, e.message, ctx)
+}
+
+fn no_host(what: &str, ctx: &mut Context) -> JsError {
+    throw(
+        "noDocumentHost",
+        format!(
+            "{what} needs a document host (the paged command line, a paged server): this \
+             script runs inside one document"
+        ),
+        ctx,
+    )
+}
+
+/// Run `f` on the run's host, or throw `noDocumentHost`.
+fn on_host<R>(
+    what: &str,
+    ctx: &mut Context,
+    f: impl FnOnce(&mut dyn DocumentHost) -> Result<R, HostError>,
+) -> JsResult<R> {
+    match with_host(f) {
+        Some(Ok(r)) => Ok(r),
+        Some(Err(e)) => Err(host_error(e, ctx)),
+        None => Err(no_host(what, ctx)),
+    }
+}
+
+/// A script's option object as the host's option type: absent or
+/// `undefined` is the defaults, an unknown key is refused.
+fn options<T: DeserializeOwned + Default>(
+    v: &JsValue,
+    what: &str,
+    ctx: &mut Context,
+) -> JsResult<T> {
+    if v.is_undefined() || v.is_null() {
+        return Ok(T::default());
+    }
+    let json = paged_action::js::value_to_json(v, ctx)?.unwrap_or(Value::Null);
+    serde_json::from_value(json).map_err(|e| throw("invalidOptions", format!("{what}: {e}"), ctx))
+}
+
+/// A path a script names, as a sandbox path: an absolute one as it is, a
+/// relative one below the sandbox's root.
+pub(crate) fn path_arg(v: &JsValue, ctx: &mut Context) -> JsResult<VPath> {
+    let Some(s) = v.as_string().map(|s| s.to_std_string_escaped()) else {
+        return Err(throw("invalidPath", "a path is a string", ctx));
+    };
+    VPath::root().join(&s).map_err(|e| host_error(e, ctx))
+}
+
+fn json_value(v: &Value, ctx: &mut Context) -> JsResult<JsValue> {
+    JsValue::from_json(v, ctx)
+}
+
+/// The document a call names, or the one the next `paged.*` call acts on.
+fn doc_arg(v: &JsValue, ctx: &mut Context) -> JsResult<DocHandle> {
+    if v.is_undefined() || v.is_null() {
+        return match host::current() {
+            Some(doc) => Ok(doc),
+            None if !host::armed() => Ok(THE_DOCUMENT),
+            None => Err(throw("noDocument", "no document is open", ctx)),
+        };
+    }
+    handle_of(v, ctx)
+}
+
+/// `paged.open(path, options?)` → handle. The opened document becomes the
+/// active one.
+pub(crate) fn open(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let path = path_arg(args.get_or_undefined(0), ctx)?;
+    let opts: OpenOptions = options(args.get_or_undefined(1), "open", ctx)?;
+    let doc = on_host("opening a document", ctx, |h| {
+        let doc = h.open(&path, &opts)?;
+        host::set_active_document(h, Some(doc));
+        Ok(doc)
+    })?;
+    Ok(handle_value(doc))
+}
+
+/// `paged.create(options?)` → handle. The new document becomes the active
+/// one.
+pub(crate) fn create(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let spec: NewDocument = options(args.get_or_undefined(0), "create", ctx)?;
+    let doc = on_host("creating a document", ctx, |h| {
+        let doc = h.create(&spec)?;
+        host::set_active_document(h, Some(doc));
+        Ok(doc)
+    })?;
+    Ok(handle_value(doc))
+}
+
+/// `paged.documents()` → handles, in the order they were opened.
+pub(crate) fn documents(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let docs = with_host(|h| h.documents()).unwrap_or_else(|| vec![THE_DOCUMENT]);
+    let v: Vec<Value> = docs.into_iter().map(|d| Value::from(d.0)).collect();
+    json_value(&Value::Array(v), ctx)
+}
+
+/// `paged.activeDocument()` → handle | null.
+pub(crate) fn active(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
+    Ok(match with_host(host::active_document) {
+        Some(Some(doc)) => handle_value(doc),
+        Some(None) => JsValue::null(),
+        None => handle_value(THE_DOCUMENT),
+    })
+}
+
+/// `paged.activateDocument(handle)`.
+pub(crate) fn activate(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = handle_of(args.get_or_undefined(0), ctx)?;
+    on_host("activating a document", ctx, |h| {
+        h.info(doc)?;
+        host::set_active_document(h, Some(doc));
+        Ok(())
+    })?;
+    Ok(JsValue::undefined())
+}
+
+/// `paged.selectDocument(handle | null)` → the previous selection.
+pub(crate) fn select(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let arg = args.get_or_undefined(0);
+    let doc = if arg.is_undefined() || arg.is_null() {
+        None
+    } else {
+        Some(handle_of(arg, ctx)?)
+    };
+    Ok(match host::select(doc) {
+        Some(prev) => handle_value(prev),
+        None => JsValue::null(),
+    })
+}
+
+/// `paged.documentInfo(handle?)` → `{ handle, name, path, modified, pages }`.
+pub(crate) fn info(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let info = match with_host(|h| h.info(doc)) {
+        Some(r) => serde_json::to_value(r.map_err(|e| host_error(e, ctx))?).unwrap_or_default(),
+        None => {
+            let pages = crate::with_model(|m| m.page_count());
+            serde_json::json!({
+                "handle": THE_DOCUMENT.0, "name": "document", "path": null,
+                "modified": false, "pages": pages,
+            })
+        }
+    };
+    json_value(&info, ctx)
+}
+
+/// `paged.saveDocument(handle, path?, copy?)` → the sandbox path written.
+pub(crate) fn save(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let to = match args.get_or_undefined(1) {
+        v if v.is_undefined() || v.is_null() => None,
+        v => Some(path_arg(v, ctx)?),
+    };
+    let copy = args.get_or_undefined(2).to_boolean();
+    let written = on_host("saving a document", ctx, |h| h.save(doc, to.as_ref(), copy))?;
+    Ok(js_string!(written.as_str()).into())
+}
+
+/// `paged.closeDocument(handle, save?)`.
+pub(crate) fn close(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let choice = if args.get_or_undefined(1).to_boolean() {
+        SaveChoice::Save
+    } else {
+        SaveChoice::Discard
+    };
+    on_host("closing a document", ctx, |h| {
+        h.close(doc, choice)?;
+        if host::active_document(h) == Some(doc) {
+            host::set_active_document(h, None);
+        }
+        Ok(())
+    })?;
+    Ok(JsValue::undefined())
+}
+
+/// `paged.exportDocument(handle, path, options?)` → the export's report.
+/// The format follows the path: `.pdf` (the options are `PdfExportOptions`),
+/// `.idml`, `.paged`, `.png` (the options are `RenderOptions`).
+pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let to = path_arg(args.get_or_undefined(1), ctx)?;
+    let ext = to.extension().map(str::to_ascii_lowercase);
+    let opts = args.get_or_undefined(2);
+    let report = match ext.as_deref() {
+        Some("png") => {
+            let render: RenderOptions = options(opts, "export", ctx)?;
+            on_host("exporting a document", ctx, |h| h.render(doc, &to, &render))?
+        }
+        Some("pdf") => {
+            let pdf: PdfExportOptions = options(opts, "export", ctx)?;
+            let request = ExportRequest::Pdf {
+                settings: PdfSettings::Options(Box::new(pdf)),
+                pages: PageRange::All,
+                to,
+            };
+            on_host("exporting a document", ctx, |h| h.export(doc, &request))?
+        }
+        Some(ext @ ("idml" | "paged")) => {
+            let given: serde_json::Map<String, Value> = options(opts, "export", ctx)?;
+            if !given.is_empty() {
+                return Err(throw(
+                    "invalidOptions",
+                    format!("an .{ext} export takes no options"),
+                    ctx,
+                ));
+            }
+            let request = if ext == "idml" {
+                ExportRequest::Idml { to }
+            } else {
+                ExportRequest::Paged { to }
+            };
+            on_host("exporting a document", ctx, |h| h.export(doc, &request))?
+        }
+        _ => {
+            return Err(throw(
+                "invalidPath",
+                format!("cannot tell the format of {to} — name it .pdf, .idml, .paged or .png"),
+                ctx,
+            ))
+        }
+    };
+    json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
+}
+
+/// `paged.renderDocument(handle, path, options?)` → the render's report.
+pub(crate) fn render(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let to = path_arg(args.get_or_undefined(1), ctx)?;
+    let opts: RenderOptions = options(args.get_or_undefined(2), "render", ctx)?;
+    let report = on_host("rendering a document", ctx, |h| h.render(doc, &to, &opts))?;
+    json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
+}
+
+/// `paged.packageDocument(handle, folder, options?)` → the package's report.
+pub(crate) fn package(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let to = path_arg(args.get_or_undefined(1), ctx)?;
+    let opts: PackageOptions = options(args.get_or_undefined(2), "package", ctx)?;
+    let report = on_host("packaging a document", ctx, |h| h.package(doc, &to, &opts))?;
+    json_value(&report, ctx)
+}
+
+/// `paged.placeFile(frame, path, options?)` → what was placed, in the
+/// document the call acts on.
+pub(crate) fn place_file(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let frame = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let file = path_arg(args.get_or_undefined(1), ctx)?;
+    let opts: PlaceOptions = options(args.get_or_undefined(2), "placeFile", ctx)?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let report = on_host("placing a file", ctx, |h| {
+        h.place(doc, &frame, &file, &opts)
+    })?;
+    json_value(&report, ctx)
+}
+
+/// `paged.fillTemplate(values)` → `true`, in the document the call acts on.
+pub(crate) fn fill_template(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let json =
+        paged_action::js::value_to_json(args.get_or_undefined(0), ctx)?.unwrap_or(Value::Null);
+    let values = paged_host_api::options::template_values(json)
+        .map_err(|e| throw("invalidValues", e, ctx))?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    on_host("filling a template", ctx, |h| h.fill_template(doc, &values))?;
+    Ok(JsValue::from(true))
+}
+
+/// `paged.exportProfiles(kind)` → `[{ name, kind, description }]`.
+pub(crate) fn profiles(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let kind = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let kind: paged_host_api::ProfileKind = serde_json::from_value(Value::String(kind.clone()))
+        .map_err(|_| {
+            throw(
+                "invalidValue",
+                format!("{kind:?}: pdf | image | newDocument"),
+                ctx,
+            )
+        })?;
+    let list = with_host(|h| h.export_profiles(kind)).unwrap_or_default();
+    json_value(&serde_json::to_value(list).unwrap_or_default(), ctx)
+}

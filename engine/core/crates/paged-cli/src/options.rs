@@ -28,7 +28,7 @@ use std::path::PathBuf;
 
 use anyhow::Result;
 use paged_canvas::DocumentHandle;
-use paged_host::OpenOptions;
+use paged_host::{OpenOptions, OpenOptionsExt};
 
 use crate::engine::Session;
 
@@ -74,6 +74,9 @@ impl DocumentOptions {
     /// The host's options these flags spell.
     pub fn host(&self) -> OpenOptions {
         OpenOptions {
+            // A command opens its document to read or to write `-o`; it
+            // never saves over it, so it has no use for an untitled copy.
+            copy: false,
             fonts: self.fonts.clone(),
             font_family: self.font_family.clone(),
             font: self.font.clone(),

@@ -42,40 +42,12 @@ use std::path::{Path, PathBuf};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::{DocumentHandle, FontEntry};
 use paged_color::profiles::CmykProfileChoice;
-use serde::{Deserialize, Serialize};
 
 use crate::error::{Error, IoContext, Result};
 use crate::expect_reply;
 use crate::session::{DocSession, Notice};
 
-/// The assets a document opens with, defined once for every surface: the
-/// command line's document flags (`--fonts`, `--font-family`, `--font`,
-/// `--no-default-font`, `--cmyk-profile`) fill these fields, and a
-/// script's or a request's option object deserialises into them
-/// (`fonts`, `fontFamily`, `font`, `noDefaultFont`, `cmykProfile`; an
-/// unknown key is refused). The error messages name the flags.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct OpenOptions {
-    /// Font files or directories; a directory is read one level deep and
-    /// each face is asked for its own family name.
-    pub fonts: Vec<PathBuf>,
-    /// `NAME[/STYLE]=PATH` bindings of a family (and optionally a style)
-    /// to a file ([`FontBinding`]). They win over `fonts` for the same
-    /// family and style.
-    pub font_family: Vec<String>,
-    /// The fallback face for text no registered family answers for.
-    /// Absent, [`BUNDLED_FONT`] stands in.
-    pub font: Option<PathBuf>,
-    /// No fallback face at all: text no registered family answers for is
-    /// not set, and a [`Notice::NothingShaped`] says so.
-    pub no_default_font: bool,
-    /// A CMYK profile: a file path, or a name resolved against the
-    /// installed profiles. Absent, `PAGED_CMYK_PROFILE`, then the
-    /// document's own declared profile name, become the working space;
-    /// absent all three, colour is naive maths.
-    pub cmyk_profile: Option<String>,
-}
+pub use paged_host_api::options::{FontBinding, OpenOptions};
 
 /// The face a document shapes with when no `font` names one: Inter (SIL
 /// Open Font License 1.1, `corpus/fonts/OFL-inter.txt`), the face the
@@ -83,31 +55,6 @@ pub struct OpenOptions {
 /// before this a document naming a font the machine lacks rendered its
 /// text blank unless the caller named a fallback.
 pub const BUNDLED_FONT: &[u8] = include_bytes!("../../../corpus/fonts/Inter.ttf");
-
-/// One `NAME[/STYLE]=PATH` binding of a family, and optionally a style,
-/// to a face file.
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct FontBinding {
-    pub family: String,
-    pub style: Option<String>,
-    pub path: PathBuf,
-}
-
-impl FontBinding {
-    /// `spec` read as `NAME[/STYLE]=PATH`; `None` without the `=`.
-    pub fn parse(spec: &str) -> Option<FontBinding> {
-        let (name, path) = spec.split_once('=')?;
-        let (family, style) = match name.split_once('/') {
-            Some((f, s)) => (f.trim().to_string(), Some(s.trim().to_string())),
-            None => (name.trim().to_string(), None),
-        };
-        Some(FontBinding {
-            family,
-            style,
-            path: PathBuf::from(path),
-        })
-    }
-}
 
 /// An ICC profile whose data colour space is CMYK, or what it is
 /// instead: the check the Node command line makes on `--cmyk-profile`.
@@ -144,13 +91,32 @@ fn read_cmyk_icc(path: &Path, what: &str) -> Result<Vec<u8>> {
 /// `(bytes to hand the load, profile to register under a name)`.
 type ProfilePlan = (Option<Vec<u8>>, Option<(String, Vec<u8>)>);
 
-impl OpenOptions {
+/// The checks and reads of [`OpenOptions`] that touch the file system:
+/// the option type is plain data in `paged-host-api`, these are the
+/// host's.
+pub trait OpenOptionsExt {
     /// Check the CMYK profile these options name before any document is
     /// opened with them, so a long-running host refuses to start with a
     /// bad one instead of failing, or worse writing a broken output
     /// intent, on every call. A file is held to [`check_cmyk_icc`]; a
     /// name must resolve to an installed CMYK profile.
-    pub fn check_cmyk_profile(&self) -> Result<()> {
+    fn check_cmyk_profile(&self) -> Result<()>;
+    /// The fallback face, read once, for the `font` field a load or a
+    /// blank document carries: `font`, else the bundled face, unless
+    /// `no_default_font`.
+    fn fallback_font(&self) -> Result<Option<paged_canvas::channel::ByteBuf>>;
+    /// The registry to install: the scan first, then `font_family`, so an
+    /// explicit binding replaces a scanned one.
+    fn font_entries(&self) -> Result<Vec<FontEntry>>;
+}
+
+impl OpenOptionsExt for OpenOptions {
+    /// Check the CMYK profile these options name before any document is
+    /// opened with them, so a long-running host refuses to start with a
+    /// bad one instead of failing, or worse writing a broken output
+    /// intent, on every call. A file is held to [`check_cmyk_icc`]; a
+    /// name must resolve to an installed CMYK profile.
+    fn check_cmyk_profile(&self) -> Result<()> {
         let Some(given) = &self.cmyk_profile else {
             return Ok(());
         };
@@ -171,7 +137,7 @@ impl OpenOptions {
     /// The fallback face, read once, for the `font` field a load or a
     /// blank document carries: `font`, else the bundled face, unless
     /// `no_default_font`.
-    pub fn fallback_font(&self) -> Result<Option<paged_canvas::channel::ByteBuf>> {
+    fn fallback_font(&self) -> Result<Option<paged_canvas::channel::ByteBuf>> {
         match &self.font {
             Some(p) => Ok(Some(
                 std::fs::read(p)
@@ -185,7 +151,7 @@ impl OpenOptions {
 
     /// The registry to install: the scan first, then `font_family`, so an
     /// explicit binding replaces a scanned one.
-    pub fn font_entries(&self) -> Result<Vec<FontEntry>> {
+    fn font_entries(&self) -> Result<Vec<FontEntry>> {
         let mut entries = paged_canvas::font_registry_from_paths(&self.fonts);
         for spec in &self.font_family {
             let FontBinding {
@@ -208,53 +174,51 @@ impl OpenOptions {
         }
         Ok(entries)
     }
+}
 
-    /// `(bytes to hand the load, profile to register under a name)`.
-    fn resolve_profile(
-        &self,
-        declared: Option<&str>,
-        session: &mut DocSession,
-    ) -> Result<ProfilePlan> {
-        // A `cmyk_profile` that names a real file is an explicit
-        // override; anything else is a profile NAME.
-        let as_path = self.cmyk_profile.as_ref().map(PathBuf::from);
-        let cli_path = as_path.filter(|p| p.is_file());
-        let env = std::env::var("PAGED_CMYK_PROFILE").ok();
-        match paged_color::profiles::choose(cli_path.as_deref(), env.as_deref(), declared) {
-            CmykProfileChoice::Explicit(path) => {
-                let bytes = read_cmyk_icc(&path, "--cmyk-profile")?;
-                Ok((Some(bytes), None))
+/// `(bytes to hand the load, profile to register under a name)`.
+fn resolve_profile(
+    opts: &OpenOptions,
+    declared: Option<&str>,
+    session: &mut DocSession,
+) -> Result<ProfilePlan> {
+    // A `cmyk_profile` that names a real file is an explicit
+    // override; anything else is a profile NAME.
+    let as_path = opts.cmyk_profile.as_ref().map(PathBuf::from);
+    let cli_path = as_path.filter(|p| p.is_file());
+    let env = std::env::var("PAGED_CMYK_PROFILE").ok();
+    match paged_color::profiles::choose(cli_path.as_deref(), env.as_deref(), declared) {
+        CmykProfileChoice::Explicit(path) => {
+            let bytes = read_cmyk_icc(&path, "--cmyk-profile")?;
+            Ok((Some(bytes), None))
+        }
+        CmykProfileChoice::Env { path, overrode } => {
+            if let Some(declared) = overrode {
+                session.notice(Notice::CmykProfileOverridden { declared });
             }
-            CmykProfileChoice::Env { path, overrode } => {
-                if let Some(declared) = overrode {
-                    session.notice(Notice::CmykProfileOverridden { declared });
-                }
-                let bytes = read_cmyk_icc(&path, "PAGED_CMYK_PROFILE")?;
-                Ok((Some(bytes), None))
-            }
-            CmykProfileChoice::Declared(name) => {
-                match paged_color::profiles::resolve_by_name(&name) {
-                    Some(bytes) => Ok((None, Some((name, bytes)))),
-                    None => {
-                        session.notice(Notice::CmykProfileNotInstalled { name });
-                        Ok((None, None))
-                    }
-                }
-            }
-            CmykProfileChoice::Naive => {
-                // A NAME was given but named no file and no install.
-                if let Some(name) = &self.cmyk_profile {
-                    match paged_color::profiles::resolve_by_name(name) {
-                        Some(bytes) => return Ok((None, Some((name.clone(), bytes)))),
-                        None => {
-                            return Err(Error::invalid(format!(
-                                "--cmyk-profile {name:?} is neither a file nor an installed profile"
-                            )))
-                        }
-                    }
-                }
+            let bytes = read_cmyk_icc(&path, "PAGED_CMYK_PROFILE")?;
+            Ok((Some(bytes), None))
+        }
+        CmykProfileChoice::Declared(name) => match paged_color::profiles::resolve_by_name(&name) {
+            Some(bytes) => Ok((None, Some((name, bytes)))),
+            None => {
+                session.notice(Notice::CmykProfileNotInstalled { name });
                 Ok((None, None))
             }
+        },
+        CmykProfileChoice::Naive => {
+            // A NAME was given but named no file and no install.
+            if let Some(name) = &opts.cmyk_profile {
+                match paged_color::profiles::resolve_by_name(name) {
+                    Some(bytes) => return Ok((None, Some((name.clone(), bytes)))),
+                    None => {
+                        return Err(Error::invalid(format!(
+                            "--cmyk-profile {name:?} is neither a file nor an installed profile"
+                        )))
+                    }
+                }
+            }
+            Ok((None, None))
         }
     }
 }
@@ -293,7 +257,7 @@ impl DocSession {
         // A profile given as a FILE is handed to the load directly —
         // that is the one input that outranks the registry.
         let declared = declared_cmyk_profile(&bytes);
-        let (explicit_bytes, register_as) = opts.resolve_profile(declared.as_deref(), self)?;
+        let (explicit_bytes, register_as) = resolve_profile(opts, declared.as_deref(), self)?;
 
         if let Some((name, bytes)) = &register_as {
             let reply = self.send(MainToWorkerKind::RegisterColorProfile {
@@ -390,23 +354,6 @@ fn declared_cmyk_profile(bytes: &[u8]) -> Option<String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-
-    #[test]
-    fn a_binding_names_a_family_a_style_and_a_file() {
-        assert_eq!(
-            FontBinding::parse("Fraunces / Italic=/f/Fraunces-Italic.ttf"),
-            Some(FontBinding {
-                family: "Fraunces".into(),
-                style: Some("Italic".into()),
-                path: PathBuf::from("/f/Fraunces-Italic.ttf"),
-            })
-        );
-        assert_eq!(
-            FontBinding::parse("Inter=a=b.ttf").map(|b| (b.style, b.path)),
-            Some((None, PathBuf::from("a=b.ttf")))
-        );
-        assert_eq!(FontBinding::parse("Inter"), None);
-    }
 
     #[test]
     fn a_profile_that_is_not_cmyk_says_what_it_is() {

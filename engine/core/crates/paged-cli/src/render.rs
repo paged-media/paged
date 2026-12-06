@@ -53,15 +53,18 @@ pub fn render_pages(
     out: &Path,
 ) -> Result<()> {
     let opts = RenderOptions { page, all, dpi };
-    paged_host::render::render_pages(session, handle, &opts, out, |page| {
-        println!(
-            "{} — page {} at {} dpi, {}×{} px",
-            page.path.display(),
-            page.index + 1,
-            dpi,
-            page.width_px,
-            page.height_px
-        );
-    })?;
+    paged_host::render::render_pages(session, handle, &opts, out, |page| say_rendered(page, dpi))?;
     Ok(())
+}
+
+/// The line a rendered page prints.
+pub fn say_rendered(page: &paged_host::render::RenderedPage, dpi: f32) {
+    println!(
+        "{} — page {} at {} dpi, {}×{} px",
+        page.path.display(),
+        page.index + 1,
+        dpi,
+        page.width_px,
+        page.height_px
+    );
 }

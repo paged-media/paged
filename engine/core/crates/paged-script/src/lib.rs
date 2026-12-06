@@ -57,11 +57,10 @@
 use std::cell::RefCell;
 
 use boa_engine::{
-    builtins::promise::PromiseState,
     js_string,
-    object::{builtins::JsPromise, JsObject, ObjectInitializer},
+    object::{JsObject, ObjectInitializer},
     property::Attribute,
-    Context, JsArgs, JsError, JsNativeError, JsResult, JsValue, Script, Source,
+    Context, JsArgs, JsNativeError, JsResult, JsValue, Script, Source,
 };
 use paged_canvas::channel::{CollectionName, Mutation};
 pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
@@ -69,8 +68,14 @@ pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectErro
 mod actions;
 pub use actions::clear_actions;
 mod budget;
-use budget::{budgeted_context, guarded, native_clock};
+mod documents;
+mod host;
+pub use host::{active_document, run_on_host, set_active_document, ScriptDocuments};
+mod outcome;
+use budget::{budgeted_context, native_clock};
 pub use budget::{classify_budget_message, format_error, Clock, ScriptBudget, ScriptBudgetKind};
+use host::guarded;
+use outcome::{element_id_address_of, format_value, outcome_of, Outcome};
 mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
@@ -139,6 +144,9 @@ thread_local! {
 }
 
 fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
+    if host::armed() {
+        return host::with_model(f);
+    }
     MODEL_PTR.with(|p| {
         let ptr = p
             .borrow()
@@ -151,6 +159,14 @@ fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
 
 fn push_output(line: String) {
     OUTPUT.with(|o| o.borrow_mut().push(line));
+}
+
+fn begin_output() {
+    OUTPUT.with(|o| o.borrow_mut().clear());
+}
+
+fn take_output() -> Vec<String> {
+    OUTPUT.with(|o| std::mem::take(&mut *o.borrow_mut()))
 }
 
 /// Run `source` against the given `CanvasModel` with the default
@@ -198,15 +214,6 @@ pub enum ScriptStep {
     /// The script waits on the host's object registry: answer every call,
     /// in order, then [`ScriptSession::resume`].
     Suspended { calls: Vec<HostObjectCall> },
-}
-
-/// How the script's top level ended: a value, a promise still settling
-/// (an async body, or a script whose last expression is a promise), or a
-/// synchronous throw.
-enum Outcome {
-    Value(JsValue),
-    Promise(JsObject),
-    Failed(String),
 }
 
 /// v71 — a script suspended on the host bridge (see `host_bridge`): its
@@ -272,7 +279,7 @@ impl Drop for SegmentGuard {
 /// script this is `false`, also after one that panicked.
 #[doc(hidden)]
 pub fn segment_armed() -> bool {
-    MODEL_PTR.with(|p| p.borrow().is_some()) || budget::armed()
+    MODEL_PTR.with(|p| p.borrow().is_some()) || budget::armed() || host::armed()
 }
 
 /// Arm the per-segment thread-locals (model, deadline) for one synchronous
@@ -407,42 +414,7 @@ impl ScriptSession {
     }
 
     fn finish(mut self, model: &mut CanvasModel) -> ScriptResult {
-        let ctx = &mut self.ctx;
-        let error = match &self.outcome {
-            Outcome::Failed(e) => Some(e.clone()),
-            Outcome::Value(v) => {
-                if !v.is_undefined() {
-                    push_output(format_value(v, ctx));
-                }
-                None
-            }
-            Outcome::Promise(p) => {
-                let state = JsPromise::from_object(p.clone()).map(|p| p.state());
-                match state {
-                    Ok(PromiseState::Fulfilled(v)) => {
-                        if !v.is_undefined() {
-                            push_output(format_value(&v, ctx));
-                        }
-                        None
-                    }
-                    Ok(PromiseState::Rejected(v)) => {
-                        Some(format_error(&JsError::from_opaque(v), ctx))
-                    }
-                    Ok(PromiseState::Pending) | Err(_) => Some(
-                        "the script awaited a promise that never settles (no host call is pending)"
-                            .to_string(),
-                    ),
-                }
-            }
-        };
-        let error = error.or_else(|| {
-            host_bridge::first_unhandled(&self.rejected, ctx).map(|v| {
-                format!(
-                    "unhandled rejection: {}",
-                    format_error(&JsError::from_opaque(v), ctx)
-                )
-            })
-        });
+        let error = outcome::conclude(&self.outcome, &mut self.ctx, &self.rejected);
         let budget_kind = error.as_deref().and_then(classify_budget_message);
         // One script run is one undo step (engine ADR 1004 amendment): its
         // own records fold, whether it wrote through the host or only
@@ -503,7 +475,11 @@ fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
             };
         })();
     "#;
-    for code in [bootstrap, host_bridge::TRACK_BOOTSTRAP] {
+    for code in [
+        bootstrap,
+        host_bridge::TRACK_BOOTSTRAP,
+        include_str!("object_model.js"),
+    ] {
         if let Err(e) = ctx.eval(Source::from_bytes(code.as_bytes())) {
             return Outcome::Failed(format!("bootstrap: {}", format_error(&e, ctx)));
         }
@@ -525,15 +501,6 @@ fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
     match budget::evaluate(ctx, &script, budget) {
         Ok(v) => outcome_of(v),
         Err(e) => Outcome::Failed(e),
-    }
-}
-
-fn outcome_of(v: JsValue) -> Outcome {
-    match v.as_object() {
-        Some(obj) if obj.is::<boa_engine::builtins::promise::Promise>() => {
-            Outcome::Promise(obj.clone())
-        }
-        _ => Outcome::Value(v),
     }
 }
 
@@ -1332,20 +1299,84 @@ fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("deleteColorGroup"),
             1,
         )
+        // the document lifecycle, on a document host (engine ADR 1323)
+        .function(budget::guarded(documents::open), js_string!("open"), 2)
+        .function(budget::guarded(documents::create), js_string!("create"), 1)
+        .function(
+            budget::guarded(documents::documents),
+            js_string!("documents"),
+            0,
+        )
+        .function(
+            budget::guarded(documents::active),
+            js_string!("activeDocument"),
+            0,
+        )
+        .function(
+            budget::guarded(documents::activate),
+            js_string!("activateDocument"),
+            1,
+        )
+        .function(
+            budget::guarded(documents::select),
+            js_string!("selectDocument"),
+            1,
+        )
+        .function(
+            budget::guarded(documents::info),
+            js_string!("documentInfo"),
+            1,
+        )
+        .function(
+            budget::guarded(documents::save),
+            js_string!("saveDocument"),
+            3,
+        )
+        .function(
+            budget::guarded(documents::close),
+            js_string!("closeDocument"),
+            2,
+        )
+        .function(
+            budget::guarded(documents::export),
+            js_string!("exportDocument"),
+            3,
+        )
+        .function(
+            budget::guarded(documents::render),
+            js_string!("renderDocument"),
+            3,
+        )
+        .function(
+            budget::guarded(documents::package),
+            js_string!("packageDocument"),
+            3,
+        )
+        .function(guarded(documents::place_file), js_string!("placeFile"), 3)
+        .function(
+            guarded(documents::fill_template),
+            js_string!("fillTemplate"),
+            1,
+        )
+        .function(
+            budget::guarded(documents::profiles),
+            js_string!("exportProfiles"),
+            1,
+        )
         .build();
     // Core ADR 1015 — `paged.actions.*`: the action registry.
-    let actions = actions::object(ctx, guarded);
+    let actions = actions::object(ctx, budget::guarded);
     paged.set(js_string!("actions"), actions, false, ctx)?;
     // PM-0015 — `paged.data.*`: the data the embedder attached to this run.
-    let data = data::object(ctx, guarded);
+    let data = data::object(ctx, budget::guarded);
     paged.set(js_string!("data"), data, false, ctx)?;
     ctx.register_global_property(js_string!("paged"), paged, Attribute::all())?;
 
     let console = ObjectInitializer::new(ctx)
-        .function(guarded(console_log), js_string!("log"), 0)
-        .function(guarded(console_warn), js_string!("warn"), 0)
-        .function(guarded(console_error), js_string!("error"), 0)
-        .function(guarded(console_info), js_string!("info"), 0)
+        .function(budget::guarded(console_log), js_string!("log"), 0)
+        .function(budget::guarded(console_warn), js_string!("warn"), 0)
+        .function(budget::guarded(console_error), js_string!("error"), 0)
+        .function(budget::guarded(console_info), js_string!("info"), 0)
         .build();
     ctx.register_global_property(js_string!("console"), console, Attribute::all())?;
 
@@ -6473,134 +6504,6 @@ fn js_value_to_wire_checked(
     ctx: &mut Context,
 ) -> Result<paged_mutate::Value, String> {
     plan::value_to_wire(js_set_value(value, ctx), path)
-}
-
-// ---------------------------------------------------------------- formatting
-
-/// If `obj` is an `ElementId`-shaped object (`{kind: string, id: string}`),
-/// return its `kind:id` address string. Used to pretty-print parsed element
-/// ids in `console.log`.
-fn element_id_address_of(obj: &boa_engine::object::JsObject, ctx: &mut Context) -> Option<String> {
-    let kind = obj.get(js_string!("kind"), ctx).ok()?;
-    let id = obj.get(js_string!("id"), ctx).ok()?;
-    let kind = kind.as_string()?.to_std_string_escaped();
-    let id = id.as_string()?.to_std_string_escaped();
-    if kind.is_empty() || id.is_empty() {
-        return None;
-    }
-    Some(format!("{kind}:{id}"))
-}
-
-/// Render a JS array as `[addr, addr, …]` iff every element is
-/// `ElementId`-shaped; otherwise `None` (so the caller falls back to JSON
-/// and non-element arrays keep their compact-JSON formatting).
-fn render_element_id_array(
-    obj: &boa_engine::object::JsObject,
-    ctx: &mut Context,
-) -> Option<String> {
-    let len = obj.get(js_string!("length"), ctx).ok()?.as_number()? as usize;
-    if len == 0 {
-        return None;
-    }
-    // No capacity from `len`: a script sets an array's length to anything
-    // (`a.length = 4294967295`), and the first non-element ends the loop.
-    let mut parts = Vec::new();
-    for i in 0..len {
-        let el = obj.get(i as u32, ctx).ok()?;
-        let el_obj = el.as_object()?;
-        parts.push(element_id_address_of(&el_obj, ctx)?);
-    }
-    Some(format!("[{}]", parts.join(", ")))
-}
-
-fn format_value(value: &JsValue, ctx: &mut Context) -> String {
-    format_value_at(value, ctx, 0)
-}
-
-/// How many error-shaped objects [`format_value`] follows through `name`,
-/// `message` and `stack`. A script can make an object its own `message`
-/// (`e.message = e`), or a getter that answers a fresh one each time;
-/// following that without a bound overflows the stack.
-const MAX_FORMAT_DEPTH: usize = 8;
-
-fn format_value_at(value: &JsValue, ctx: &mut Context, depth: usize) -> String {
-    if value.is_undefined() {
-        return "undefined".to_string();
-    }
-    if value.is_null() {
-        return "null".to_string();
-    }
-    if let Some(b) = value.as_boolean() {
-        return b.to_string();
-    }
-    if let Some(n) = value.as_number() {
-        if n.is_finite() && n == n.trunc() && n.abs() < 1e15 {
-            return (n as i64).to_string();
-        }
-        return n.to_string();
-    }
-    if let Some(s) = value.as_string() {
-        return s.to_std_string_escaped();
-    }
-    if let Some(obj) = value.as_object() {
-        // An `ElementId`-shaped object `{kind, id}` — what
-        // `JSON.parse(paged.selection())[0]` yields — reads far better as its
-        // `kind:id` address than as raw JSON, so `console.log('sel', sel[0])`
-        // prints `sel textFrame:u123`.
-        if let Some(addr) = element_id_address_of(&obj, ctx) {
-            return addr;
-        }
-        if depth >= MAX_FORMAT_DEPTH {
-            return "[nested]".to_string();
-        }
-        // An array of `ElementId`s (e.g. the parsed selection) prints as
-        // `[textFrame:u1, rectangle:u2]`. Only arrays whose every element is
-        // ElementId-shaped take this path; all other arrays fall through to
-        // JSON so numbers/strings are unaffected.
-        if obj.is_array() {
-            if let Some(rendered) = render_element_id_array(&obj, ctx) {
-                return rendered;
-            }
-        }
-        // Error-shaped objects: pull `.name`, `.message` and an own `.stack`.
-        let name_v = obj.get(js_string!("name"), ctx).ok();
-        let msg_v = obj.get(js_string!("message"), ctx).ok();
-        let has_msg = msg_v
-            .as_ref()
-            .is_some_and(|v| !v.is_undefined() && !v.is_null());
-        if has_msg {
-            let mut head = String::new();
-            if let Some(nv) = name_v {
-                if !nv.is_undefined() && !nv.is_null() {
-                    head.push_str(&format_value_at(&nv, ctx, depth + 1));
-                }
-            }
-            let msg_s = format_value_at(msg_v.as_ref().unwrap(), ctx, depth + 1);
-            if !head.is_empty() {
-                head.push_str(": ");
-            }
-            head.push_str(&msg_s);
-            // Only a `stack` the script set itself. Since 0.22 Boa gives every
-            // Error a `stack` accessor on `Error.prototype` (its own trace);
-            // reading only an OWN property prints Boa's errors as before.
-            if obj
-                .has_own_property(js_string!("stack"), ctx)
-                .unwrap_or(false)
-            {
-                if let Ok(stack) = obj.get(js_string!("stack"), ctx) {
-                    if !stack.is_undefined() && !stack.is_null() {
-                        return format!("{head}\n{}", format_value_at(&stack, ctx, depth + 1));
-                    }
-                }
-            }
-            return head;
-        }
-    }
-    // Fallback: JSON.stringify equivalent via Boa's to_json.
-    if let Ok(Some(json)) = paged_action::js::value_to_json(value, ctx) {
-        return serde_json::to_string(&json).unwrap_or_else(|_| "[opaque]".to_string());
-    }
-    "[opaque]".to_string()
 }
 
 #[cfg(test)]

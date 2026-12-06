@@ -38,6 +38,11 @@ use crate::options::DocumentOptions;
 /// are untouched.
 #[derive(Debug, Clone, clap::Args)]
 pub struct PdfOptions {
+    /// A named export profile the options start from: standard, print,
+    /// print-marks or screen. A flag set away from its default wins over
+    /// the profile's value.
+    #[arg(long, value_name = "PROFILE")]
+    pub profile: Option<String>,
     /// "pdf17" (default) or "pdfx4". X-4 needs a resolvable output
     /// intent — give one here or let the document's profile serve.
     #[arg(long, default_value = paged_host::export::DEFAULT_PDF_STANDARD)]
@@ -67,6 +72,17 @@ pub struct PdfOptions {
     /// state, as Acrobat's Comment tool writes them.
     #[arg(long)]
     pub comments: bool,
+    /// The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the
+    /// document's.
+    #[arg(long, value_name = "T,I,B,O")]
+    pub bleed: Option<String>,
+    /// Resample pictures above this effective resolution, in pixels per
+    /// inch.
+    #[arg(long, value_name = "PPI")]
+    pub downsample_ppi: Option<f32>,
+    /// `preserveNumbers` (the default) or `convertToDestination`.
+    #[arg(long, value_name = "POLICY")]
+    pub color_policy: Option<String>,
 }
 
 impl PdfOptions {
@@ -80,6 +96,7 @@ impl PdfOptions {
             None => (None, None),
         };
         Ok(PdfExportOptions {
+            profile: self.profile.clone(),
             standard: self.standard.clone(),
             output_intent: self.output_intent.clone(),
             output_condition: self.output_condition.clone(),
@@ -89,7 +106,13 @@ impl PdfOptions {
             bookmarks: self.bookmarks,
             tagged: self.tagged,
             comments: self.comments,
-            ..PdfExportOptions::default()
+            bleed: self
+                .bleed
+                .as_deref()
+                .map(paged_host::export::parse_bleed)
+                .transpose()?,
+            downsample_ppi: self.downsample_ppi,
+            color_policy: self.color_policy.clone(),
         })
     }
 }

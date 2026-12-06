@@ -29,9 +29,8 @@
 
 use std::path::Path;
 
-use anyhow::{anyhow, bail, Context as _, Result};
-use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
-use paged_canvas::template::{FieldValue, TemplateFieldSummary, TemplateFieldValue};
+use anyhow::{Context as _, Result};
+use paged_canvas::template::{TemplateFieldSummary, TemplateFieldValue};
 use serde_json::{json, Value};
 
 use crate::engine::Session;
@@ -98,10 +97,9 @@ fn describe(field: &paged_template::FieldDef) -> String {
     parts.join("; ")
 }
 
-/// The values a `--values` argument names: a JSON list of `{name, value}`,
-/// or an object of name → text | boolean | runs (a list of `{text, style?}`
-/// and `{break}`) | value, inline or in a file. A text given to an
-/// alternates field names the member to show.
+/// The values a `--values` argument names, inline or in a file: the JSON a
+/// script's `doc.fillTemplate(values)` takes too
+/// ([`paged_host::template::values_from_json`]).
 pub fn read_values(arg: &str) -> Result<Vec<TemplateFieldValue>> {
     let text = if arg.trim_start().starts_with(['[', '{']) {
         arg.to_string()
@@ -109,75 +107,13 @@ pub fn read_values(arg: &str) -> Result<Vec<TemplateFieldValue>> {
         std::fs::read_to_string(arg).with_context(|| format!("read {arg}"))?
     };
     let parsed: Value = serde_json::from_str(&text).context("--values is not JSON")?;
-    match parsed {
-        Value::Array(_) => Ok(serde_json::from_value(parsed)?),
-        Value::Object(map) => map
-            .into_iter()
-            .map(|(name, v)| {
-                let value: FieldValue = match v {
-                    Value::String(text) => FieldValue::Text { text },
-                    Value::Bool(visible) => FieldValue::Visible { visible },
-                    Value::Array(_) => FieldValue::Runs {
-                        runs: serde_json::from_value(v).with_context(|| {
-                            format!("{name}: runs are {{text, style?}} or {{break}}")
-                        })?,
-                    },
-                    other => serde_json::from_value(other)?,
-                };
-                Ok(TemplateFieldValue { name, value })
-            })
-            .collect(),
-        _ => bail!("--values is a list of {{name, value}} or an object of name → value"),
-    }
+    Ok(paged_host::template::values_from_json(parsed)?)
 }
 
-/// `values` as their fields take them: a text given to an alternates field
-/// names the member to show (engine ADR 1017).
-fn as_fields_take(
-    session: &Session,
-    values: Vec<TemplateFieldValue>,
-) -> Result<Vec<TemplateFieldValue>> {
-    let rows = fields_of(session)?;
-    Ok(values
-        .into_iter()
-        .map(|v| {
-            let alternates = rows.iter().any(|r| {
-                r.field.name == v.name
-                    && r.field.kind == paged_template::TemplateFieldKind::Alternates
-            });
-            match v.value {
-                FieldValue::Text { text } if alternates => TemplateFieldValue {
-                    name: v.name,
-                    value: FieldValue::Alternate { member: text },
-                },
-                _ => v,
-            }
-        })
-        .collect())
-}
-
-/// Fills `values` in a filler session; an error names what was refused.
+/// Fills `values` in a filler session: the host's fill, which `paged.*`
+/// scripts reach as `doc.fillTemplate(values)` (engine ADR 1323).
 fn fill_session(session: &mut Session, values: Vec<TemplateFieldValue>) -> Result<()> {
-    let values = as_fields_take(session, values)?;
-    let policy = paged_template::SessionPolicy {
-        role: paged_template::Role::Filler,
-        overrides: vec![],
-    };
-    match session.send(MainToWorkerKind::SetSessionPolicy { policy })? {
-        WorkerToMainKind::SessionPolicyApplied { .. } => {}
-        other => bail!("the engine did not take the filler role: {other:?}"),
-    }
-    match session.send(MainToWorkerKind::SetTemplateFields { values })? {
-        WorkerToMainKind::MutationApplied { .. } => Ok(()),
-        WorkerToMainKind::TemplateFieldsRefused { problems } => Err(anyhow!(
-            "values do not fit their fields: {}",
-            serde_json::to_string(&problems)?
-        )),
-        WorkerToMainKind::MutationFailed { error } => {
-            Err(anyhow!("fill refused: {}", serde_json::to_string(&error)?))
-        }
-        other => Err(anyhow!("fill: the engine answered {other:?}")),
-    }
+    Ok(paged_host::template::fill(session, values)?)
 }
 
 /// `paged template fill <template> --values … -o <out>`.

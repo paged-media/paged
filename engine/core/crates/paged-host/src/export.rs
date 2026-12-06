@@ -28,6 +28,7 @@ use std::path::Path;
 use paged_canvas::channel::{
     ExportPdfWireOptions, ExportedLinkWire, MainToWorkerKind, PreflightFinding, WorkerToMainKind,
 };
+pub use paged_host_api::options::{PdfExportOptions, DEFAULT_PDF_STANDARD};
 use paged_model::report::LossEntry;
 use serde::{Deserialize, Serialize};
 
@@ -90,66 +91,6 @@ impl std::fmt::Display for ExportFormat {
     }
 }
 
-/// The PDF standard an export writes when none is named.
-pub const DEFAULT_PDF_STANDARD: &str = "pdf17";
-
-/// How a document exports to PDF, defined once for every surface: the
-/// command line's PDF flags fill it, and a script's option object
-/// deserialises into it (camelCase keys; an unknown key is refused).
-/// Everything else on `ExportPdfWireOptions` keeps its default, which is
-/// what the Export dialog sends when its own fields are untouched.
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct PdfExportOptions {
-    /// `pdf17` ([`DEFAULT_PDF_STANDARD`]) or `pdfx4`. X-4 needs a
-    /// resolvable output intent.
-    pub standard: String,
-    /// Output-intent profile NAME, resolved against the registered
-    /// profiles. `None`: the working space.
-    pub output_intent: Option<String>,
-    /// Human-readable output condition for the OutputIntent dict.
-    pub output_condition: Option<String>,
-    /// Crop marks, registration marks, colour bars and page info.
-    pub marks: bool,
-    /// The first page to export, 0-based.
-    pub page_from: Option<u32>,
-    /// The last page to export, 0-based and inclusive.
-    pub page_to: Option<u32>,
-    /// The document's bookmarks as the PDF outline.
-    pub bookmarks: bool,
-    /// Tagged PDF: a structure tree of stories and paragraphs.
-    pub tagged: bool,
-    /// The document's comments as PDF annotations (engine ADR 1055).
-    pub comments: bool,
-    /// The bleed, `[top, inside or left, bottom, outside or right]` in
-    /// points, instead of the document's.
-    pub bleed: Option<[f32; 4]>,
-    /// Resample pictures above this effective resolution, in pixels per
-    /// inch; `None`: never.
-    pub downsample_ppi: Option<f32>,
-    /// `preserveNumbers` (the default) or `convertToDestination`.
-    pub color_policy: Option<String>,
-}
-
-impl Default for PdfExportOptions {
-    fn default() -> Self {
-        Self {
-            standard: DEFAULT_PDF_STANDARD.to_string(),
-            output_intent: None,
-            output_condition: None,
-            marks: false,
-            page_from: None,
-            page_to: None,
-            bookmarks: false,
-            tagged: false,
-            comments: false,
-            bleed: None,
-            downsample_ppi: None,
-            color_policy: None,
-        }
-    }
-}
-
 /// `FROM-TO`, 0-based and inclusive: a command line's spelling of
 /// [`PdfExportOptions::page_from`] and [`PdfExportOptions::page_to`].
 pub fn parse_page_range(spec: &str) -> Result<(u32, u32)> {
@@ -164,27 +105,19 @@ pub fn parse_page_range(spec: &str) -> Result<(u32, u32)> {
     Ok((page(a)?, page(b)?))
 }
 
-impl PdfExportOptions {
-    /// The wire options these settings send.
-    pub fn wire_options(&self) -> ExportPdfWireOptions {
-        ExportPdfWireOptions {
-            standard: Some(self.standard.clone()),
-            output_intent_profile: self.output_intent.clone(),
-            output_condition: self.output_condition.clone(),
-            page_from: self.page_from,
-            page_to: self.page_to,
-            crop_marks: self.marks,
-            registration_marks: self.marks,
-            color_bars: self.marks,
-            page_info: self.marks,
-            bookmarks: self.bookmarks,
-            comments: self.comments,
-            tagged: self.tagged,
-            bleed_override_pt: self.bleed,
-            downsample_ppi: self.downsample_ppi,
-            color_policy: self.color_policy.clone(),
-            ..Default::default()
-        }
+/// `TOP,INSIDE,BOTTOM,OUTSIDE` in points: a command line's spelling of
+/// [`PdfExportOptions::bleed`].
+pub fn parse_bleed(spec: &str) -> Result<[f32; 4]> {
+    let parts: Vec<&str> = spec.split(',').map(str::trim).collect();
+    let numbers: Option<Vec<f32>> = parts
+        .iter()
+        .map(|p| p.parse::<f32>().ok().filter(|n| n.is_finite() && *n >= 0.0))
+        .collect();
+    match numbers.as_deref() {
+        Some(&[t, i, b, o]) => Ok([t, i, b, o]),
+        _ => Err(Error::invalid(format!(
+            "--bleed wants four lengths in points, TOP,INSIDE,BOTTOM,OUTSIDE, got {spec:?}"
+        ))),
     }
 }
 
@@ -228,7 +161,7 @@ pub fn export(
         }
         ExportFormat::Paged => export_paged(session)?,
         ExportFormat::Pdf => {
-            let out = export_pdf(session, pdf.wire_options())?;
+            let out = export_pdf(session, crate::profiles::resolve_pdf(pdf)?.wire_options())?;
             for line in out.diagnostics {
                 session.notice(Notice::PdfDiagnostic { line });
             }
@@ -312,39 +245,6 @@ mod tests {
         for f in [ExportFormat::Idml, ExportFormat::Paged, ExportFormat::Pdf] {
             assert_eq!(ExportFormat::parse(f.as_str()), Some(f));
         }
-    }
-
-    #[test]
-    fn marks_turn_on_all_four_printer_marks() {
-        let wire = PdfExportOptions {
-            marks: true,
-            page_from: Some(1),
-            page_to: Some(2),
-            ..Default::default()
-        }
-        .wire_options();
-        assert!(wire.crop_marks && wire.registration_marks && wire.color_bars && wire.page_info);
-        assert_eq!((wire.page_from, wire.page_to), (Some(1), Some(2)));
-        assert_eq!(wire.standard.as_deref(), Some(DEFAULT_PDF_STANDARD));
-    }
-
-    #[test]
-    fn a_script_s_object_is_the_same_options() {
-        let opts: PdfExportOptions = serde_json::from_str(
-            r#"{"standard":"pdfx4","outputIntent":"Coated FOGRA39","pageFrom":0,"pageTo":3,
-                "bleed":[9,9,9,9],"downsamplePpi":300}"#,
-        )
-        .unwrap();
-        assert_eq!(opts.standard, "pdfx4");
-        assert_eq!(opts.output_intent.as_deref(), Some("Coated FOGRA39"));
-        assert_eq!((opts.page_from, opts.page_to), (Some(0), Some(3)));
-        let wire = opts.wire_options();
-        assert_eq!(wire.bleed_override_pt, Some([9.0; 4]));
-        assert_eq!(wire.downsample_ppi, Some(300.0));
-        // Absent keys take the defaults; an unknown one is refused.
-        let empty: PdfExportOptions = serde_json::from_str("{}").unwrap();
-        assert_eq!(empty, PdfExportOptions::default());
-        assert!(serde_json::from_str::<PdfExportOptions>(r#"{"standrd":"pdfx4"}"#).is_err());
     }
 
     #[test]

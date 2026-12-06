@@ -17,72 +17,47 @@
  */
 
 //! `paged new` — a blank document, through the same door File ▸ New
-//! uses.
+//! uses, and the one `paged.create` takes: the application host's
+//! `create_document` with the host's `NewDocument` (engine ADR 1323).
 
 use std::path::Path;
 
 use anyhow::{bail, Result};
-use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
-
-use crate::engine::Session;
-use crate::expect_reply;
-
-/// Page sizes worth not making the caller look up, in points.
-fn named_size(name: &str) -> Option<(f32, f32)> {
-    Some(match name.to_ascii_lowercase().as_str() {
-        "letter" => (612.0, 792.0),
-        "legal" => (612.0, 1008.0),
-        "tabloid" => (792.0, 1224.0),
-        "a3" => (841.89, 1190.55),
-        "a4" => (595.28, 841.89),
-        "a5" => (419.53, 595.28),
-        _ => return None,
-    })
-}
+use paged_host::{App, AppOptions, ExportFormat, PdfExportOptions};
+use paged_host_api::NewDocument;
 
 /// `letter` / `a4` / … or `WIDTHxHEIGHT` in points.
 pub fn parse_size(spec: &str) -> Result<(f32, f32)> {
-    if let Some(size) = named_size(spec) {
-        return Ok(size);
-    }
-    if let Some((w, h)) = spec.split_once(['x', 'X', '\u{d7}']) {
-        if let (Ok(w), Ok(h)) = (w.trim().parse::<f32>(), h.trim().parse::<f32>()) {
-            if w > 0.0 && h > 0.0 {
-                return Ok((w, h));
-            }
-        }
-    }
-    bail!("--size wants a name (letter, legal, tabloid, a3, a4, a5) or WxH in points, got {spec:?}")
+    let spec = NewDocument {
+        size: Some(spec.to_string()),
+        ..NewDocument::default()
+    };
+    Ok(spec.page_size()?)
 }
 
-pub fn run(size: &str, out: &Path, format: &str) -> Result<()> {
-    let (width_pt, height_pt) = parse_size(size)?;
-    let mut session = Session::new();
-    let reply = session.send(MainToWorkerKind::NewBlankDocument {
-        width_pt,
-        height_pt,
-        font: None,
-        pages: None,
-        facing_pages: false,
-    })?;
-    expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
-
-    let reply = match format {
-        "paged" => session.send(MainToWorkerKind::ExportPaged {})?,
-        "idml" => session.send(MainToWorkerKind::ExportIdml { link_base: None })?,
-        other => bail!("unsupported format {other:?} (idml|paged)"),
+pub fn run(size: &str, pages: u32, facing: bool, out: &Path, format: &str) -> Result<()> {
+    let spec = NewDocument {
+        size: Some(size.to_string()),
+        pages,
+        facing,
+        ..NewDocument::default()
     };
-    let bytes = match reply {
-        WorkerToMainKind::PagedExported { bytes } => bytes.into_vec(),
-        WorkerToMainKind::IdmlExported { idml_bytes, .. } => idml_bytes.into_vec(),
-        other => bail!("write the new document: the engine answered {other:?}"),
+    let (width_pt, height_pt) = spec.page_size()?;
+    let format = match ExportFormat::parse(format) {
+        Some(f @ (ExportFormat::Idml | ExportFormat::Paged)) => f,
+        _ => bail!("unsupported format {format:?} (idml|paged)"),
     };
-    std::fs::write(out, &bytes)?;
-    println!(
-        "{} — one {width_pt:.0} × {height_pt:.0} pt page, {format}, {} bytes",
-        out.display(),
-        bytes.len()
-    );
+    let mut app = App::new(AppOptions::default());
+    let doc = app.create_document(&spec)?;
+    let bytes = app.export_file(doc, out, format, &PdfExportOptions::default())?;
+    let what = match pages {
+        0 | 1 => format!("one {width_pt:.0} × {height_pt:.0} pt page"),
+        n => format!(
+            "{n} {width_pt:.0} × {height_pt:.0} pt pages{}",
+            if facing { ", facing" } else { "" }
+        ),
+    };
+    println!("{} — {what}, {format}, {bytes} bytes", out.display());
     Ok(())
 }
 

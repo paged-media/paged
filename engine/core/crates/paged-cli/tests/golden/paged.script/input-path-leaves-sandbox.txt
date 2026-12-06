@@ -1,0 +1,6 @@
+$ paged script escape.js
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: escape.js: Error: denied: "../outside.paged" leaves the sandbox

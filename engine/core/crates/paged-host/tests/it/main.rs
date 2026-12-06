@@ -20,4 +20,5 @@
 //! file in this directory is a module; a new test file gets a `mod` line
 //! below.
 
+mod app;
 mod font_soak;

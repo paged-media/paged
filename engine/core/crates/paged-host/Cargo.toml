@@ -14,6 +14,11 @@ workspace = true
 # The editor's own dispatcher (`WorkerCore`) and the wire it speaks.
 paged-canvas = { path = "../paged-canvas" }
 paged-canvas-wasm = { path = "../paged-canvas-wasm" }
+# The host interface: the option types every surface shares (engine ADR
+# 1323) and the `DocumentHost` trait `App` implements.
+paged-host-api = { path = "../paged-host-api", features = ["dir-fs"] }
+# Template fill (engine ADR 1001): the filler role, the field kinds.
+paged-template = { path = "../paged-template" }
 # CMYK profile resolution (`--cmyk-profile` → `PAGED_CMYK_PROFILE` → the
 # declared profile), read off the designmap BEFORE the load.
 paged-color = { path = "../paged-color" }
@@ -36,3 +41,5 @@ serde_json = "1"
 paged-gen = { path = "../paged-gen" }
 paged-renderer = { path = "../paged-renderer" }
 paged-compose = { path = "../paged-compose" }
+# The application host's tests: a sandbox of temporary folders.
+tempfile = "3"

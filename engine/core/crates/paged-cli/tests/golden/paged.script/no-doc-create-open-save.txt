@@ -1,0 +1,7 @@
+$ paged script make.js
+--- exit: 0
+--- stdout
+[log] Untitled-1 2 /made.paged
+[log] built.paged 2
+--- stderr
+(empty)

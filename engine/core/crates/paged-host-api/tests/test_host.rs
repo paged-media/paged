@@ -77,7 +77,13 @@ fn a_document_opens_saves_and_reopens() {
 fn a_copy_is_untitled_and_cannot_save_to_itself() {
     let (_dir, mut host) = host_with_template();
     let doc = host
-        .open(&p("/templates/card.idml"), &OpenOptions { copy: true })
+        .open(
+            &p("/templates/card.idml"),
+            &OpenOptions {
+                copy: true,
+                ..OpenOptions::default()
+            },
+        )
         .unwrap();
     let info = host.info(doc).unwrap();
     assert_eq!(info.path, None);

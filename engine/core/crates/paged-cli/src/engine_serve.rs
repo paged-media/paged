@@ -71,7 +71,7 @@ use anyhow::{anyhow, Context as _, Result};
 use base64::Engine as _;
 use serde_json::{json, Value};
 
-use paged_host::OpenOptions;
+use paged_host::{OpenOptions, OpenOptionsExt};
 
 use crate::options::DocumentOptions;
 use crate::session::EngineSession;

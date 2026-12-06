@@ -18,9 +18,9 @@
 
 //! The value types of the host trait.
 
-use paged_canvas::channel::ExportPdfWireOptions;
 use serde::{Deserialize, Serialize};
 
+use crate::options::{PdfExportOptions, PAGE_SIZES};
 use crate::VPath;
 
 /// An open document, as the host that opened it names it. Valid until the
@@ -34,19 +34,20 @@ impl std::fmt::Display for DocHandle {
     }
 }
 
-/// How to open a document.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct OpenOptions {
-    /// Open an untitled copy: the document has no path until it is saved,
-    /// so a template is never overwritten by accident.
-    pub copy: bool,
-}
+/// The page size a new document takes when none is named: what `paged new`
+/// has always made.
+pub const DEFAULT_PAGE_SIZE: &str = "letter";
 
-/// A new document's layout.
+/// A new document's layout: `paged new`'s flags fill it (`--size` spells
+/// the width and the height), and a script's option object deserialises
+/// into it (`widthPt`, `heightPt`, `pages`, `facing`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewDocument {
+    /// A named page size or `WIDTHxHEIGHT` in points
+    /// ([`parse_page_size`](crate::options::parse_page_size)); it wins over
+    /// `width_pt` and `height_pt`.
+    pub size: Option<String>,
     /// Page width and height, in points.
     pub width_pt: f32,
     pub height_pt: f32,
@@ -56,13 +57,44 @@ pub struct NewDocument {
 }
 
 impl Default for NewDocument {
-    /// One A4 page.
+    /// One page of [`DEFAULT_PAGE_SIZE`].
     fn default() -> Self {
+        let (_, width_pt, height_pt) = PAGE_SIZES
+            .iter()
+            .find(|(name, ..)| *name == DEFAULT_PAGE_SIZE)
+            .copied()
+            .unwrap_or(("", 612.0, 792.0));
         NewDocument {
-            width_pt: 595.276,
-            height_pt: 841.89,
+            size: None,
+            width_pt,
+            height_pt,
             pages: 1,
             facing: false,
+        }
+    }
+}
+
+impl NewDocument {
+    /// The page size, in points: `size` when it names one, else the width
+    /// and the height.
+    pub fn page_size(&self) -> Result<(f32, f32), HostError> {
+        match &self.size {
+            Some(spec) => crate::options::parse_page_size(spec).ok_or_else(|| {
+                HostError::new(
+                    HostErrorKind::Invalid,
+                    format!(
+                        "--size wants a name (letter, legal, tabloid, a3, a4, a5) or WxH in \
+                         points, got {spec:?}"
+                    ),
+                )
+            }),
+            None if self.width_pt > 0.0 && self.height_pt > 0.0 => {
+                Ok((self.width_pt, self.height_pt))
+            }
+            None => Err(HostError::new(
+                HostErrorKind::Invalid,
+                "a page has area: widthPt and heightPt are above 0",
+            )),
         }
     }
 }
@@ -91,11 +123,24 @@ pub enum PageRange {
 
 /// The settings of a PDF export: a profile the host offers by name
 /// ([`DocumentHost::export_profiles`](crate::DocumentHost::export_profiles)),
-/// or the engine's own export options.
+/// or paged's PDF options (which may name a profile to start from).
 #[derive(Debug, Clone)]
 pub enum PdfSettings {
     Profile(String),
-    Options(Box<ExportPdfWireOptions>),
+    Options(Box<PdfExportOptions>),
+}
+
+impl PdfSettings {
+    /// The settings as options: a profile is the options that name it.
+    pub fn options(&self) -> PdfExportOptions {
+        match self {
+            PdfSettings::Profile(name) => PdfExportOptions {
+                profile: Some(name.clone()),
+                ..PdfExportOptions::default()
+            },
+            PdfSettings::Options(options) => (**options).clone(),
+        }
+    }
 }
 
 /// An export.

@@ -1,0 +1,454 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The option types of paged's document operations, defined once for every
+//! surface (engine ADRs 1317, 1323).
+//!
+//! The command line's flags fill them, a script's option object
+//! deserialises into them (camelCase keys, defaults for absent keys, an
+//! unknown key refused), and a host takes them through [`DocumentHost`]
+//! (crate::DocumentHost). They are plain data, here so that every surface
+//! reaches the same types, the wasm-clean script runtime among them;
+//! `paged-host` re-exports each where it always named it and keeps the
+//! checks that read files.
+//!
+//! A path in an option is the host's: a file-system path on the command
+//! line, a sandbox path in a script (the host maps it through its mounts).
+
+use std::path::PathBuf;
+
+use paged_canvas::channel::ExportPdfWireOptions;
+use paged_canvas::template::{FieldValue, TemplateFieldValue};
+use serde::{Deserialize, Serialize};
+
+/// How a document opens: the assets it opens with and whether it opens as
+/// an untitled copy. The command line's document flags (`--fonts`,
+/// `--font-family`, `--font`, `--no-default-font`, `--cmyk-profile`) fill
+/// the assets; a script's option object deserialises into all of it
+/// (`copy`, `fonts`, `fontFamily`, `font`, `noDefaultFont`, `cmykProfile`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct OpenOptions {
+    /// Open an untitled copy: the document has no path until it is saved,
+    /// so a template is never overwritten by accident.
+    pub copy: bool,
+    /// Font files or directories; a directory is read one level deep and
+    /// each face is asked for its own family name.
+    pub fonts: Vec<PathBuf>,
+    /// `NAME[/STYLE]=PATH` bindings of a family (and optionally a style)
+    /// to a file ([`FontBinding`]). They win over `fonts` for the same
+    /// family and style.
+    pub font_family: Vec<String>,
+    /// The fallback face for text no registered family answers for.
+    /// Absent, the host's bundled face stands in.
+    pub font: Option<PathBuf>,
+    /// No fallback face at all: text no registered family answers for is
+    /// not set, and the host says so.
+    pub no_default_font: bool,
+    /// A CMYK profile: a file path, or a name resolved against the
+    /// installed profiles. Absent, `PAGED_CMYK_PROFILE`, then the
+    /// document's own declared profile name, become the working space;
+    /// absent all three, colour is naive maths.
+    pub cmyk_profile: Option<String>,
+}
+
+/// One `NAME[/STYLE]=PATH` binding of a family, and optionally a style,
+/// to a face file.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct FontBinding {
+    pub family: String,
+    pub style: Option<String>,
+    pub path: PathBuf,
+}
+
+impl FontBinding {
+    /// `spec` read as `NAME[/STYLE]=PATH`; `None` without the `=`.
+    pub fn parse(spec: &str) -> Option<FontBinding> {
+        let (name, path) = spec.split_once('=')?;
+        let (family, style) = match name.split_once('/') {
+            Some((f, s)) => (f.trim().to_string(), Some(s.trim().to_string())),
+            None => (name.trim().to_string(), None),
+        };
+        Some(FontBinding {
+            family,
+            style,
+            path: PathBuf::from(path),
+        })
+    }
+}
+
+/// The PDF standard an export writes when none is named.
+pub const DEFAULT_PDF_STANDARD: &str = "pdf17";
+
+/// How a document exports to PDF: the command line's PDF flags fill it,
+/// and a script's option object deserialises into it. Everything else on
+/// `ExportPdfWireOptions` keeps its default, which is what the Export
+/// dialog sends when its own fields are untouched.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PdfExportOptions {
+    /// A named export profile of the host
+    /// ([`DocumentHost::export_profiles`](crate::DocumentHost::export_profiles))
+    /// the options start from; a field given away from its default here
+    /// overrides the profile's.
+    pub profile: Option<String>,
+    /// `pdf17` ([`DEFAULT_PDF_STANDARD`]) or `pdfx4`. X-4 needs a
+    /// resolvable output intent.
+    pub standard: String,
+    /// Output-intent profile NAME, resolved against the registered
+    /// profiles. `None`: the working space.
+    pub output_intent: Option<String>,
+    /// Human-readable output condition for the OutputIntent dict.
+    pub output_condition: Option<String>,
+    /// Crop marks, registration marks, colour bars and page info.
+    pub marks: bool,
+    /// The first page to export, 0-based.
+    pub page_from: Option<u32>,
+    /// The last page to export, 0-based and inclusive.
+    pub page_to: Option<u32>,
+    /// The document's bookmarks as the PDF outline.
+    pub bookmarks: bool,
+    /// Tagged PDF: a structure tree of stories and paragraphs.
+    pub tagged: bool,
+    /// The document's comments as PDF annotations (engine ADR 1055).
+    pub comments: bool,
+    /// The bleed, `[top, inside or left, bottom, outside or right]` in
+    /// points, instead of the document's.
+    pub bleed: Option<[f32; 4]>,
+    /// Resample pictures above this effective resolution, in pixels per
+    /// inch; `None`: never.
+    pub downsample_ppi: Option<f32>,
+    /// `preserveNumbers` (the default) or `convertToDestination`.
+    pub color_policy: Option<String>,
+}
+
+impl Default for PdfExportOptions {
+    fn default() -> Self {
+        Self {
+            profile: None,
+            standard: DEFAULT_PDF_STANDARD.to_string(),
+            output_intent: None,
+            output_condition: None,
+            marks: false,
+            page_from: None,
+            page_to: None,
+            bookmarks: false,
+            tagged: false,
+            comments: false,
+            bleed: None,
+            downsample_ppi: None,
+            color_policy: None,
+        }
+    }
+}
+
+impl PdfExportOptions {
+    /// These options over the profile `base`: every field of `self` that is
+    /// not at its default replaces the profile's. The result names no
+    /// profile.
+    pub fn over(&self, base: &PdfExportOptions) -> PdfExportOptions {
+        let d = PdfExportOptions::default();
+        fn pick<T: Clone + PartialEq>(mine: &T, default: &T, base: &T) -> T {
+            if mine != default {
+                mine.clone()
+            } else {
+                base.clone()
+            }
+        }
+        PdfExportOptions {
+            profile: None,
+            standard: pick(&self.standard, &d.standard, &base.standard),
+            output_intent: pick(&self.output_intent, &d.output_intent, &base.output_intent),
+            output_condition: pick(
+                &self.output_condition,
+                &d.output_condition,
+                &base.output_condition,
+            ),
+            marks: pick(&self.marks, &d.marks, &base.marks),
+            page_from: pick(&self.page_from, &d.page_from, &base.page_from),
+            page_to: pick(&self.page_to, &d.page_to, &base.page_to),
+            bookmarks: pick(&self.bookmarks, &d.bookmarks, &base.bookmarks),
+            tagged: pick(&self.tagged, &d.tagged, &base.tagged),
+            comments: pick(&self.comments, &d.comments, &base.comments),
+            bleed: pick(&self.bleed, &d.bleed, &base.bleed),
+            downsample_ppi: pick(
+                &self.downsample_ppi,
+                &d.downsample_ppi,
+                &base.downsample_ppi,
+            ),
+            color_policy: pick(&self.color_policy, &d.color_policy, &base.color_policy),
+        }
+    }
+
+    /// The wire options these settings send (a profile resolved first).
+    pub fn wire_options(&self) -> ExportPdfWireOptions {
+        ExportPdfWireOptions {
+            standard: Some(self.standard.clone()),
+            output_intent_profile: self.output_intent.clone(),
+            output_condition: self.output_condition.clone(),
+            page_from: self.page_from,
+            page_to: self.page_to,
+            crop_marks: self.marks,
+            registration_marks: self.marks,
+            color_bars: self.marks,
+            page_info: self.marks,
+            bookmarks: self.bookmarks,
+            comments: self.comments,
+            tagged: self.tagged,
+            bleed_override_pt: self.bleed,
+            downsample_ppi: self.downsample_ppi,
+            color_policy: self.color_policy.clone(),
+            ..Default::default()
+        }
+    }
+}
+
+/// The resolution a page renders at when none is named: 72 would make one
+/// pixel one point.
+pub const DEFAULT_DPI: f32 = 144.0;
+
+/// The page a render takes when none is named.
+pub const DEFAULT_PAGE: &str = "1";
+
+/// How pages render to PNG: the command line's `paged render` flags fill
+/// it, and a script's option object deserialises into it (`page` — a
+/// 1-based number or a page id —, `all`, `dpi`).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct RenderOptions {
+    /// The page, 1-based or a page id; `None`: [`DEFAULT_PAGE`].
+    #[serde(deserialize_with = "page_spec")]
+    pub page: Option<String>,
+    /// Every page, one file each into a folder.
+    pub all: bool,
+    /// The resolution, [`DEFAULT_DPI`] by default.
+    pub dpi: f32,
+}
+
+impl Default for RenderOptions {
+    fn default() -> Self {
+        Self {
+            page: None,
+            all: false,
+            dpi: DEFAULT_DPI,
+        }
+    }
+}
+
+/// A page given as a number or as a string, kept as the string a host
+/// resolves.
+fn page_spec<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
+    #[derive(Deserialize)]
+    #[serde(untagged)]
+    enum Spec {
+        Number(u64),
+        Text(String),
+    }
+    Ok(Option::<Spec>::deserialize(d)?.map(|spec| match spec {
+        Spec::Number(n) => n.to_string(),
+        Spec::Text(s) => s,
+    }))
+}
+
+/// What a package writes besides the IDML package: the command line's
+/// `paged package` flags fill it, and a script's option object
+/// deserialises into it (`instructions`, `noPaged`).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PackageOptions {
+    /// Text for `Instructions.txt`, instead of the default note.
+    pub instructions: Option<String>,
+    /// Leave out `<name>.paged`.
+    pub no_paged: bool,
+}
+
+/// How a file goes into a frame: the command line's `paged place` flags
+/// fill it, and a script's option object deserialises into it (`fit`,
+/// `transform`, `layers`).
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PlaceOptions {
+    /// A `<FrameFittingOption>` fitting mode (`FillProportionally`, …),
+    /// resolved into the picture's transform on place.
+    pub fit: Option<String>,
+    /// The placed picture's own transform, `[a, b, c, d, tx, ty]` in the
+    /// order IDML writes an `ItemTransform`; it wins over `fit`'s.
+    pub transform: Option<[f32; 6]>,
+    /// A PSD's layers as frames (engine ADR 1099) instead of its
+    /// composite in the frame.
+    pub layers: bool,
+}
+
+/// The values a template fill takes (`paged template fill --values`, a
+/// script's `doc.fillTemplate(values)`): a JSON list of `{name, value}`, or
+/// an object of name → text | boolean | runs (a list of `{text, style?}`
+/// and `{break}`) | value.
+pub fn template_values(parsed: serde_json::Value) -> Result<Vec<TemplateFieldValue>, String> {
+    use serde_json::Value;
+    match parsed {
+        Value::Array(_) => serde_json::from_value(parsed).map_err(|e| e.to_string()),
+        Value::Object(map) => map
+            .into_iter()
+            .map(|(name, v)| {
+                let value: FieldValue = match v {
+                    Value::String(text) => FieldValue::Text { text },
+                    Value::Bool(visible) => FieldValue::Visible { visible },
+                    Value::Array(_) => FieldValue::Runs {
+                        runs: serde_json::from_value(v).map_err(|_| {
+                            format!("{name}: runs are {{text, style?}} or {{break}}")
+                        })?,
+                    },
+                    other => serde_json::from_value(other).map_err(|e| e.to_string())?,
+                };
+                Ok(TemplateFieldValue { name, value })
+            })
+            .collect(),
+        _ => Err("template values are a list of {name, value} or an object of name → value".into()),
+    }
+}
+
+/// Page sizes worth not making the caller look up, in points.
+pub const PAGE_SIZES: &[(&str, f32, f32)] = &[
+    ("letter", 612.0, 792.0),
+    ("legal", 612.0, 1008.0),
+    ("tabloid", 792.0, 1224.0),
+    ("a3", 841.89, 1190.55),
+    ("a4", 595.28, 841.89),
+    ("a5", 419.53, 595.28),
+];
+
+/// A page size: a name of [`PAGE_SIZES`] (any case) or `WIDTHxHEIGHT` in
+/// points; `None` for anything else, or a size without area.
+pub fn parse_page_size(spec: &str) -> Option<(f32, f32)> {
+    let lower = spec.to_ascii_lowercase();
+    if let Some((_, w, h)) = PAGE_SIZES.iter().find(|(n, ..)| *n == lower) {
+        return Some((*w, *h));
+    }
+    let (w, h) = spec.split_once(['x', 'X', '\u{d7}'])?;
+    let (w, h) = (w.trim().parse::<f32>().ok()?, h.trim().parse::<f32>().ok()?);
+    (w > 0.0 && h > 0.0).then_some((w, h))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_binding_names_a_family_a_style_and_a_file() {
+        assert_eq!(
+            FontBinding::parse("Fraunces / Italic=/f/Fraunces-Italic.ttf"),
+            Some(FontBinding {
+                family: "Fraunces".into(),
+                style: Some("Italic".into()),
+                path: PathBuf::from("/f/Fraunces-Italic.ttf"),
+            })
+        );
+        assert_eq!(
+            FontBinding::parse("Inter=a=b.ttf").map(|b| (b.style, b.path)),
+            Some((None, PathBuf::from("a=b.ttf")))
+        );
+        assert_eq!(FontBinding::parse("Inter"), None);
+    }
+
+    #[test]
+    fn a_script_s_object_is_the_same_options() {
+        let open: OpenOptions =
+            serde_json::from_str(r#"{"copy":true,"fonts":["/fonts"],"cmykProfile":"x"}"#).unwrap();
+        assert!(open.copy);
+        assert_eq!(open.fonts, vec![PathBuf::from("/fonts")]);
+        assert!(serde_json::from_str::<OpenOptions>(r#"{"fontz":[]}"#).is_err());
+
+        let opts: PdfExportOptions = serde_json::from_str(
+            r#"{"standard":"pdfx4","outputIntent":"Coated FOGRA39","pageFrom":0,"pageTo":3,
+                "bleed":[9,9,9,9],"downsamplePpi":300}"#,
+        )
+        .unwrap();
+        assert_eq!(opts.standard, "pdfx4");
+        let wire = opts.wire_options();
+        assert_eq!(wire.bleed_override_pt, Some([9.0; 4]));
+        assert_eq!(wire.downsample_ppi, Some(300.0));
+        assert_eq!(
+            serde_json::from_str::<PdfExportOptions>("{}").unwrap(),
+            PdfExportOptions::default()
+        );
+        assert!(serde_json::from_str::<PdfExportOptions>(r#"{"standrd":"pdfx4"}"#).is_err());
+
+        let render: RenderOptions = serde_json::from_str(r#"{"page":2,"dpi":72}"#).unwrap();
+        assert_eq!((render.page.as_deref(), render.dpi), (Some("2"), 72.0));
+        assert_eq!(
+            serde_json::from_str::<RenderOptions>("{}").unwrap(),
+            RenderOptions::default()
+        );
+
+        let place: PlaceOptions =
+            serde_json::from_str(r#"{"fit":"FillProportionally","transform":[1,0,0,1,5,6]}"#)
+                .unwrap();
+        assert_eq!(place.transform, Some([1.0, 0.0, 0.0, 1.0, 5.0, 6.0]));
+        assert!(serde_json::from_str::<PlaceOptions>(r#"{"fitt":"x"}"#).is_err());
+        assert!(
+            serde_json::from_str::<PackageOptions>(r#"{"noPaged":true}"#)
+                .unwrap()
+                .no_paged
+        );
+    }
+
+    #[test]
+    fn marks_turn_on_all_four_printer_marks() {
+        let wire = PdfExportOptions {
+            marks: true,
+            page_from: Some(1),
+            page_to: Some(2),
+            ..Default::default()
+        }
+        .wire_options();
+        assert!(wire.crop_marks && wire.registration_marks && wire.color_bars && wire.page_info);
+        assert_eq!((wire.page_from, wire.page_to), (Some(1), Some(2)));
+        assert_eq!(wire.standard.as_deref(), Some(DEFAULT_PDF_STANDARD));
+    }
+
+    #[test]
+    fn a_field_given_overrides_its_profile() {
+        let profile = PdfExportOptions {
+            standard: "pdfx4".into(),
+            marks: true,
+            downsample_ppi: Some(300.0),
+            ..Default::default()
+        };
+        let given = PdfExportOptions {
+            profile: Some("print".into()),
+            tagged: true,
+            downsample_ppi: Some(150.0),
+            ..Default::default()
+        };
+        let merged = given.over(&profile);
+        assert_eq!(merged.profile, None);
+        assert_eq!(merged.standard, "pdfx4");
+        assert!(merged.marks && merged.tagged);
+        assert_eq!(merged.downsample_ppi, Some(150.0));
+    }
+
+    #[test]
+    fn a_size_is_a_name_or_a_measurement() {
+        assert_eq!(parse_page_size("letter"), Some((612.0, 792.0)));
+        assert_eq!(parse_page_size("A4").unwrap().0.round(), 595.0);
+        assert_eq!(parse_page_size("300x400"), Some((300.0, 400.0)));
+        assert_eq!(parse_page_size("300 × 400"), Some((300.0, 400.0)));
+        assert_eq!(parse_page_size("huge"), None);
+        assert_eq!(parse_page_size("0x400"), None);
+    }
+}

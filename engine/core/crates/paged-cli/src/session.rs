@@ -92,7 +92,7 @@ use paged_canvas::PageId;
 use serde::Deserialize;
 use serde_json::{json, Value};
 
-use paged_host::{Notice, OpenOptions};
+use paged_host::{Notice, OpenOptions, OpenOptionsExt};
 
 use crate::engine::Session;
 use crate::expect_reply;

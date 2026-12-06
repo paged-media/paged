@@ -1611,6 +1611,111 @@
       "summary": "Delete a colour group."
     },
     {
+      "name": "paged.open",
+      "params": "(path, options?)",
+      "returns": "Document",
+      "kind": "document",
+      "summary": "Open the document at a sandbox path (a relative one is below the sandbox's root) with paged's OpenOptions (copy, fonts, fontFamily, font, noDefaultFont, cmykProfile; an unknown key throws invalidOptions); it becomes the active document. Needs a document host (the paged command line's script, a paged server): inside one document it throws noDocumentHost."
+    },
+    {
+      "name": "paged.create",
+      "params": "(options?)",
+      "returns": "Document",
+      "kind": "document",
+      "summary": "Create an untitled document from a NewDocument (size: a name or WxH in pt, else widthPt and heightPt; pages; facing); it becomes the active document. What `paged new` makes. Needs a document host."
+    },
+    {
+      "name": "paged.documents",
+      "params": "()",
+      "returns": "Document[]",
+      "kind": "document",
+      "summary": "The open documents, in the order they were opened (inside one document: that one, handle 0)."
+    },
+    {
+      "name": "paged.activeDocument",
+      "params": "()",
+      "returns": "Document | null",
+      "kind": "document",
+      "summary": "The document paged.* calls act on when no object reference names another: the last opened, created or activated."
+    },
+    {
+      "name": "paged.activateDocument",
+      "params": "(handle)",
+      "returns": "undefined",
+      "kind": "document",
+      "summary": "Make a document the active one (Document.activate)."
+    },
+    {
+      "name": "paged.selectDocument",
+      "params": "(handle | null)",
+      "returns": "handle | null",
+      "kind": "document",
+      "summary": "Select the document the following paged.* calls act on (null: the active one) and return the previous selection. Object references select their document per call; Document.within(f) wraps it."
+    },
+    {
+      "name": "paged.documentInfo",
+      "params": "(handle?)",
+      "returns": "{handle, name, path, modified, pages} JSON",
+      "kind": "document",
+      "summary": "What the host knows about a document: its name, its sandbox path (null while untitled or outside the sandbox), whether it changed since it was opened or saved, its page count."
+    },
+    {
+      "name": "paged.saveDocument",
+      "params": "(handle, path?, copy?)",
+      "returns": "string (sandbox path)",
+      "kind": "document",
+      "summary": "Save a document to path, or where it was opened from or last saved to: .idml writes IDML, anything else .paged. With copy the document keeps its path and its unsaved state (Document.saveCopy)."
+    },
+    {
+      "name": "paged.closeDocument",
+      "params": "(handle, save?)",
+      "returns": "undefined",
+      "kind": "document",
+      "summary": "Close a document, saving it in place first when save is true; its unsaved changes are dropped otherwise."
+    },
+    {
+      "name": "paged.exportDocument",
+      "params": "(handle, path, options?)",
+      "returns": "{files, pages, bytes, diagnostics} JSON",
+      "kind": "document",
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, screen — standard, outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."
+    },
+    {
+      "name": "paged.renderDocument",
+      "params": "(handle, path, options?)",
+      "returns": "{files, pages, bytes, diagnostics} JSON",
+      "kind": "document",
+      "summary": "Render pages to PNG with RenderOptions (page: 1-based or a page id; all: one file per page into the folder path; dpi). The same files `paged render` writes."
+    },
+    {
+      "name": "paged.packageDocument",
+      "params": "(handle, folder, options?)",
+      "returns": "package report JSON",
+      "kind": "document",
+      "summary": "Collect the document, its links and its fonts into a new folder with PackageOptions (instructions, noPaged). The package `paged package` writes."
+    },
+    {
+      "name": "paged.placeFile",
+      "params": "(frame, path, options?)",
+      "returns": "{kind, bytes | items, notes} JSON",
+      "kind": "document",
+      "summary": "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform, layers): a picture in the frame, an SVG or a PSD's layers as page items in its place. What `paged place` does."
+    },
+    {
+      "name": "paged.fillTemplate",
+      "params": "(values)",
+      "returns": "true",
+      "kind": "document",
+      "summary": "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."
+    },
+    {
+      "name": "paged.exportProfiles",
+      "params": "(kind)",
+      "returns": "[{name, kind, description}] JSON",
+      "kind": "document",
+      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."
+    },
+    {
       "name": "console.log",
       "params": "(...)",
       "returns": "undefined",

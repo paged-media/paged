@@ -23,59 +23,11 @@ use std::path::{Path, PathBuf};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::snapshot::SnapshotPng;
 use paged_canvas::{DocumentHandle, PageId};
-use serde::{Deserialize, Serialize};
+pub use paged_host_api::options::{RenderOptions, DEFAULT_DPI, DEFAULT_PAGE};
 
 use crate::error::{Error, IoContext, Result};
 use crate::expect_reply;
 use crate::session::DocSession;
-
-/// The resolution a page renders at when none is named: 72 would make one
-/// pixel one point.
-pub const DEFAULT_DPI: f32 = 144.0;
-
-/// The page a render takes when none is named.
-pub const DEFAULT_PAGE: &str = "1";
-
-/// How pages render, defined once for every surface: the command line's
-/// `paged render` flags fill it, and a script's option object
-/// deserialises into it (`page` — a 1-based number or a page id —,
-/// `all`, `dpi`; an unknown key is refused).
-#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct RenderOptions {
-    /// The page, 1-based or a page id; `None`: [`DEFAULT_PAGE`].
-    #[serde(deserialize_with = "page_spec")]
-    pub page: Option<String>,
-    /// Every page, one file each into a folder.
-    pub all: bool,
-    /// The resolution, [`DEFAULT_DPI`] by default.
-    pub dpi: f32,
-}
-
-impl Default for RenderOptions {
-    fn default() -> Self {
-        Self {
-            page: None,
-            all: false,
-            dpi: DEFAULT_DPI,
-        }
-    }
-}
-
-/// A page given as a number or as a string, kept as the string
-/// [`resolve_page`] reads.
-fn page_spec<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D::Error> {
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Spec {
-        Number(u64),
-        Text(String),
-    }
-    Ok(Option::<Spec>::deserialize(d)?.map(|spec| match spec {
-        Spec::Number(n) => n.to_string(),
-        Spec::Text(s) => s,
-    }))
-}
 
 /// A page named as a 1-based number or a literal page id, resolved
 /// against `ids`.
@@ -210,19 +162,5 @@ mod tests {
         assert!(resolve_page(&ids, "0").is_err());
         assert!(resolve_page(&ids, "3").is_err());
         assert!(resolve_page(&ids, "uc").is_err());
-    }
-
-    #[test]
-    fn a_script_names_the_page_as_a_number_or_an_id() {
-        let opts: RenderOptions = serde_json::from_str(r#"{"page":2,"dpi":72}"#).unwrap();
-        assert_eq!(opts.page.as_deref(), Some("2"));
-        assert_eq!(opts.dpi, 72.0);
-        let opts: RenderOptions = serde_json::from_str(r#"{"page":"ua"}"#).unwrap();
-        assert_eq!(opts.page.as_deref(), Some("ua"));
-        assert_eq!(opts.dpi, DEFAULT_DPI);
-        assert_eq!(
-            serde_json::from_str::<RenderOptions>("{}").unwrap(),
-            RenderOptions::default()
-        );
     }
 }

@@ -43,6 +43,7 @@
 //! `Send`.
 
 mod fs;
+pub mod options;
 mod path;
 mod state;
 #[cfg(feature = "test-host")]
@@ -52,6 +53,10 @@ mod types;
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
+pub use options::{
+    FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, RenderOptions,
+};
+pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
 pub use path::VPath;
 pub use state::HostState;
@@ -59,8 +64,8 @@ pub use state::HostState;
 pub use test_host::TestHost;
 pub use types::{
     ConsoleChannel, DocHandle, DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo,
-    FontSource, HostError, HostErrorKind, HostInfo, NewDocument, OpenOptions, PageRange,
-    PdfSettings, ProfileKind, SaveChoice,
+    FontSource, HostError, HostErrorKind, HostInfo, NewDocument, PageRange, PdfSettings,
+    ProfileKind, SaveChoice, DEFAULT_PAGE_SIZE,
 };
 
 /// The document host of a session (engine ADR 1319). See the crate
@@ -125,4 +130,66 @@ pub trait DocumentHost {
     /// Milliseconds on a monotonic clock: what a script's wall-clock
     /// budget is measured against.
     fn now_ms(&self) -> f64;
+
+    // paged's document operations beyond opening, saving and exporting
+    // (engine ADR 1323): what the command line's `render`, `package`,
+    // `place` and `template fill` do, by the same option types. A host
+    // that does not offer one answers `Unsupported`.
+
+    /// Render pages to PNG: one file `to`, or with `options.all` one file
+    /// per page into the folder `to`.
+    fn render(
+        &mut self,
+        doc: DocHandle,
+        to: &VPath,
+        options: &RenderOptions,
+    ) -> Result<ExportReport, HostError> {
+        let _ = (doc, to, options);
+        Err(unsupported("render"))
+    }
+
+    /// Collect the document, its links and its fonts into the folder `to`
+    /// (made, empty). Answers the package's report.
+    fn package(
+        &mut self,
+        doc: DocHandle,
+        to: &VPath,
+        options: &PackageOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, to, options);
+        Err(unsupported("package"))
+    }
+
+    /// Place the file `file` into the frame `frame` (an address): a
+    /// picture in the frame, an SVG's or a PSD's layers as page items in
+    /// its place. Answers what was placed (`{ kind, bytes | items, notes }`).
+    fn place(
+        &mut self,
+        doc: DocHandle,
+        frame: &str,
+        file: &VPath,
+        options: &PlaceOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, frame, file, options);
+        Err(unsupported("place"))
+    }
+
+    /// Fill a template's fields as a filler (engine ADR 1001): the
+    /// session takes the filler role, so a value the template does not
+    /// permit is refused.
+    fn fill_template(
+        &mut self,
+        doc: DocHandle,
+        values: &[TemplateFieldValue],
+    ) -> Result<(), HostError> {
+        let _ = (doc, values);
+        Err(unsupported("fill a template"))
+    }
+}
+
+fn unsupported(what: &str) -> HostError {
+    HostError::new(
+        HostErrorKind::Unsupported,
+        format!("this host does not {what}"),
+    )
 }

@@ -44,7 +44,7 @@ pub struct HostFn {
     /// Parameter list, e.g. `"(storyId, offset, text)"`.
     pub params: &'static str,
     pub returns: &'static str,
-    /// `"read" | "write" | "author" | "history" | "console"`.
+    /// `"read" | "write" | "author" | "history" | "document" | "console"`.
     pub kind: &'static str,
     pub summary: &'static str,
 }
@@ -668,6 +668,37 @@ fn host_functions() -> Vec<HostFn> {
            "Create a colour group from a ColorGroupSpec; returns its selfId."),
         f!("paged.editColorGroup", "(groupId, spec)", "bool", "author", "Replace a colour group's definition."),
         f!("paged.deleteColorGroup", "(groupId)", "bool", "author", "Delete a colour group."),
+        // --- documents, on a document host (engine ADR 1323) ---
+        f!("paged.open", "(path, options?)", "Document", "document",
+           "Open the document at a sandbox path (a relative one is below the sandbox's root) with paged's OpenOptions (copy, fonts, fontFamily, font, noDefaultFont, cmykProfile; an unknown key throws invalidOptions); it becomes the active document. Needs a document host (the paged command line's script, a paged server): inside one document it throws noDocumentHost."),
+        f!("paged.create", "(options?)", "Document", "document",
+           "Create an untitled document from a NewDocument (size: a name or WxH in pt, else widthPt and heightPt; pages; facing); it becomes the active document. What `paged new` makes. Needs a document host."),
+        f!("paged.documents", "()", "Document[]", "document",
+           "The open documents, in the order they were opened (inside one document: that one, handle 0)."),
+        f!("paged.activeDocument", "()", "Document | null", "document",
+           "The document paged.* calls act on when no object reference names another: the last opened, created or activated."),
+        f!("paged.activateDocument", "(handle)", "undefined", "document",
+           "Make a document the active one (Document.activate)."),
+        f!("paged.selectDocument", "(handle | null)", "handle | null", "document",
+           "Select the document the following paged.* calls act on (null: the active one) and return the previous selection. Object references select their document per call; Document.within(f) wraps it."),
+        f!("paged.documentInfo", "(handle?)", "{handle, name, path, modified, pages} JSON", "document",
+           "What the host knows about a document: its name, its sandbox path (null while untitled or outside the sandbox), whether it changed since it was opened or saved, its page count."),
+        f!("paged.saveDocument", "(handle, path?, copy?)", "string (sandbox path)", "document",
+           "Save a document to path, or where it was opened from or last saved to: .idml writes IDML, anything else .paged. With copy the document keeps its path and its unsaved state (Document.saveCopy)."),
+        f!("paged.closeDocument", "(handle, save?)", "undefined", "document",
+           "Close a document, saving it in place first when save is true; its unsaved changes are dropped otherwise."),
+        f!("paged.exportDocument", "(handle, path, options?)", "{files, pages, bytes, diagnostics} JSON", "document",
+           "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, screen — standard, outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."),
+        f!("paged.renderDocument", "(handle, path, options?)", "{files, pages, bytes, diagnostics} JSON", "document",
+           "Render pages to PNG with RenderOptions (page: 1-based or a page id; all: one file per page into the folder path; dpi). The same files `paged render` writes."),
+        f!("paged.packageDocument", "(handle, folder, options?)", "package report JSON", "document",
+           "Collect the document, its links and its fonts into a new folder with PackageOptions (instructions, noPaged). The package `paged package` writes."),
+        f!("paged.placeFile", "(frame, path, options?)", "{kind, bytes | items, notes} JSON", "document",
+           "Place a file from the sandbox into a frame of the document the call acts on, with PlaceOptions (fit, transform, layers): a picture in the frame, an SVG or a PSD's layers as page items in its place. What `paged place` does."),
+        f!("paged.fillTemplate", "(values)", "true", "document",
+           "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."),
+        f!("paged.exportProfiles", "(kind)", "[{name, kind, description}] JSON", "document",
+           "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."),
         // --- console (captured into the run output) ---
         // All four are declared, not folded into one: a generated
         // consumer that lists the catalog was advertising a `console`

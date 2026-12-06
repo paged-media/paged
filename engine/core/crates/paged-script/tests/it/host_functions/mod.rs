@@ -55,6 +55,7 @@ mod effects;
 mod frames;
 mod history;
 mod layers;
+mod lifecycle;
 mod pages;
 mod paths;
 mod reads;
@@ -77,6 +78,7 @@ const ROW_SOURCES: &[&str] = &[
     include_str!("frames.rs"),
     include_str!("history.rs"),
     include_str!("layers.rs"),
+    include_str!("lifecycle.rs"),
     include_str!("pages.rs"),
     include_str!("paths.rs"),
     include_str!("reads.rs"),

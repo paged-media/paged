@@ -107,9 +107,18 @@ pub enum Command {
     /// relative to the script's folder, the document's folder, then the
     /// working directory — an `.svg` as native page items in the frame's
     /// box. A link no file serves stays a link, with a warning.
+    ///
+    /// The script runs on the application host: it can open, create, save,
+    /// export and close documents itself (`paged.open`, `paged.create`,
+    /// `doc.save`, `doc.export`, `doc.close`), in the sandbox `--mount`
+    /// names (the working directory at `/` when none is named). DOC, when
+    /// given, is open and active when the script starts.
+    #[command(allow_missing_positional = true)]
     Script {
-        /// IDML or `.paged` document to author into.
-        doc: PathBuf,
+        /// IDML or `.paged` document to author into: the script's active
+        /// document. Optional: a script can open and create documents
+        /// itself.
+        doc: Option<PathBuf>,
         /// The script.
         script: PathBuf,
         #[command(flatten)]
@@ -151,8 +160,14 @@ pub enum Command {
     /// Mint a blank document.
     New {
         /// letter | legal | tabloid | a3 | a4 | a5, or WxH in points.
-        #[arg(long, default_value = "letter")]
+        #[arg(long, default_value = paged_host_api::DEFAULT_PAGE_SIZE)]
         size: String,
+        /// How many pages.
+        #[arg(long, default_value_t = 1)]
+        pages: u32,
+        /// Facing spreads, page 1 a right-hand page.
+        #[arg(long)]
+        facing: bool,
         /// idml | paged
         #[arg(long, default_value = "paged")]
         format: String,
@@ -407,6 +422,9 @@ pub enum Command {
     },
 }
 
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub enum DataCommand {
     /// Run a batch job headless: a JSON job (the binding recipe, the
@@ -475,6 +493,9 @@ pub enum DataCommand {
     },
 }
 
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub enum TemplateCommand {
     /// The template's fields, their kinds and values.

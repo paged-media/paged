@@ -62,18 +62,22 @@
 //!
 //! Native only: the host reads and writes files.
 
+pub mod app;
 mod error;
 pub mod export;
 pub mod link;
 mod open;
 pub mod package;
+pub mod profiles;
 pub mod render;
 mod session;
+pub mod template;
 
+pub use app::{App, AppOptions, Mount, MountFs};
 pub use error::{Error, ErrorKind, Result, ResultExt};
 pub use export::{ExportFormat, PdfExportOptions};
 pub use link::{embed_links, place, LinkResolution, PlaceOptions, Placed};
-pub use open::{check_cmyk_icc, FontBinding, OpenOptions, BUNDLED_FONT};
+pub use open::{check_cmyk_icc, FontBinding, OpenOptions, OpenOptionsExt, BUNDLED_FONT};
 pub use package::PackageOptions;
 pub use render::RenderOptions;
 pub use session::{DocSession, Notice, NoticeSink};

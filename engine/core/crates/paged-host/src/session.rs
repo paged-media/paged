@@ -185,6 +185,15 @@ impl DocSession {
             .ok_or_else(|| Error::invalid("no document loaded"))
     }
 
+    /// The loaded model, to read and write in place: what a script's
+    /// `paged.*` calls reach through the host (engine ADR 1323).
+    pub fn model_mut(&mut self) -> Result<&mut paged_canvas::CanvasModel> {
+        self.core
+            .model
+            .as_mut()
+            .ok_or_else(|| Error::invalid("no document loaded"))
+    }
+
     /// The face registry the session seeds every load with: what
     /// `RegisterFont` has given it.
     pub fn registered_fonts(&self) -> &[paged_canvas::FontEntry] {

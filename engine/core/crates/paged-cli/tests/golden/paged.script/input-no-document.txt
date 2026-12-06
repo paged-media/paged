@@ -1,0 +1,6 @@
+$ paged script nodoc.js -o x.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: nodoc.js: TypeError: no document is open: open or create one first (paged.open, paged.create)

@@ -24,6 +24,9 @@ Options:
   -o, --out <OUT>
           Write the result here. The format follows the extension
 
+      --profile <PROFILE>
+          A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value
+
       --standard <STANDARD>
           "pdf17" (default) or "pdfx4". X-4 needs a resolvable output intent — give one here or let the document's profile serve
           
@@ -49,6 +52,15 @@ Options:
 
       --comments
           Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them
+
+      --bleed <T,I,B,O>
+          The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's
+
+      --downsample-ppi <PPI>
+          Resample pictures above this effective resolution, in pixels per inch
+
+      --color-policy <POLICY>
+          `preserveNumbers` (the default) or `convertToDestination`
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

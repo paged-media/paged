@@ -16,6 +16,7 @@ path = "src/main.rs"
 # fonts and profiles, links, place, export, render and package, with their
 # options. Every subcommand drives documents through it.
 paged-host = { path = "../paged-host" }
+paged-host-api = { path = "../paged-host-api" }
 paged-pixel = { path = "../paged-pixel" }
 # The document lane. `paged-canvas` brings the CPU rasterizer (its
 # default `cpu` feature) and, through it, the renderer, the PDF

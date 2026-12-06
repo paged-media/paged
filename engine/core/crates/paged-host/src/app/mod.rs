@@ -1,0 +1,708 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The application host (engine ADR 1323): several documents open at once,
+//! each in its own [`DocSession`], all on the thread that holds the `App`
+//! (a `CanvasModel` is not `Send`).
+//!
+//! `App` is paged's [`DocumentHost`]: a script run on it opens, creates,
+//! saves, exports, renders, packages and closes documents, through the same
+//! functions the command line's commands call ([`crate::export`],
+//! [`crate::render`], [`crate::package`], [`crate::link::place`],
+//! [`crate::template::fill`]) with the same option types, so a command and
+//! the script that does the same are one implementation. Files are reached
+//! through a [`MountFs`]: native folders at sandbox paths, read-only or
+//! read-write.
+
+mod mounts;
+
+use std::path::{Path, PathBuf};
+
+pub use mounts::{Mount, MountFs};
+use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
+use paged_canvas::CanvasModel;
+use paged_host_api::{
+    ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile, ExportReport,
+    ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo, HostState,
+    NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice, TemplateFieldValue, VPath,
+};
+use paged_script::{ScriptBudget, ScriptResult};
+
+use crate::error::{Error, ErrorKind, IoContext, Result};
+use crate::export::ExportFormat;
+use crate::link::Placed;
+use crate::package::Packaged;
+use crate::render::RenderedPage;
+use crate::session::{DocSession, NoticeSink};
+use crate::{OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, RenderOptions};
+
+/// How an [`App`] is set up.
+#[derive(Debug, Clone, Default)]
+pub struct AppOptions {
+    /// The folders scripts reach, at their sandbox paths.
+    pub mounts: Vec<Mount>,
+    /// The assets every document opens with (the host's fonts and colour
+    /// profile); what a script's open options name is added to them.
+    pub assets: OpenOptions,
+    /// Where the documents' notices go.
+    pub notices: NoticeSink,
+}
+
+/// One open document.
+struct AppDoc {
+    handle: DocHandle,
+    session: DocSession,
+    name: String,
+    /// Where it was opened from or last saved to; `None` while untitled.
+    file: Option<PathBuf>,
+    /// What it opened with: a package collects its fonts from them.
+    assets: OpenOptions,
+    /// `last_applied_seq` when it was opened or last saved.
+    saved_seq: u64,
+}
+
+/// See the module documentation.
+pub struct App {
+    docs: Vec<AppDoc>,
+    next: u32,
+    untitled: u32,
+    fs: MountFs,
+    assets: OpenOptions,
+    notices: NoticeSink,
+    state: HostState,
+    console: Vec<(ConsoleChannel, String)>,
+    started: std::time::Instant,
+}
+
+impl From<Error> for HostError {
+    fn from(e: Error) -> HostError {
+        let kind = match e.kind() {
+            ErrorKind::Io => HostErrorKind::Io,
+            ErrorKind::Engine => HostErrorKind::Engine,
+            _ => HostErrorKind::Invalid,
+        };
+        HostError::new(kind, format!("{e:#}"))
+    }
+}
+
+/// A host error as the host's own (the command line reports these).
+pub fn host_error(e: HostError) -> Error {
+    let kind = match e.kind {
+        HostErrorKind::Io => ErrorKind::Io,
+        HostErrorKind::Engine => ErrorKind::Engine,
+        _ => ErrorKind::Invalid,
+    };
+    Error::new(kind, e.message)
+}
+
+impl App {
+    pub fn new(options: AppOptions) -> App {
+        App {
+            docs: Vec::new(),
+            next: 1,
+            untitled: 0,
+            fs: MountFs::new(options.mounts),
+            assets: options.assets,
+            notices: options.notices,
+            state: HostState::default(),
+            console: Vec::new(),
+            started: std::time::Instant::now(),
+        }
+    }
+
+    /// The sandbox.
+    pub fn mounts(&self) -> &MountFs {
+        &self.fs
+    }
+
+    fn doc(&self, doc: DocHandle) -> Result<&AppDoc> {
+        self.docs
+            .iter()
+            .find(|d| d.handle == doc)
+            .ok_or_else(|| Error::invalid(format!("{doc} is not open")))
+    }
+
+    fn doc_mut(&mut self, doc: DocHandle) -> Result<&mut AppDoc> {
+        self.docs
+            .iter_mut()
+            .find(|d| d.handle == doc)
+            .ok_or_else(|| Error::invalid(format!("{doc} is not open")))
+    }
+
+    /// The session of an open document.
+    pub fn session(&mut self, doc: DocHandle) -> Result<&mut DocSession> {
+        Ok(&mut self.doc_mut(doc)?.session)
+    }
+
+    /// The host's assets with what `options` names added: listed fonts after
+    /// the host's, a named face or profile instead of the host's.
+    fn assets_with(&self, options: &OpenOptions) -> OpenOptions {
+        let base = &self.assets;
+        OpenOptions {
+            copy: options.copy,
+            fonts: base.fonts.iter().chain(&options.fonts).cloned().collect(),
+            font_family: base
+                .font_family
+                .iter()
+                .chain(&options.font_family)
+                .cloned()
+                .collect(),
+            font: options.font.clone().or_else(|| base.font.clone()),
+            no_default_font: options.no_default_font || base.no_default_font,
+            cmyk_profile: options
+                .cmyk_profile
+                .clone()
+                .or_else(|| base.cmyk_profile.clone()),
+        }
+    }
+
+    fn adopt(
+        &mut self,
+        session: DocSession,
+        name: String,
+        file: Option<PathBuf>,
+        assets: OpenOptions,
+    ) -> DocHandle {
+        let handle = DocHandle(self.next);
+        self.next += 1;
+        let saved_seq = session
+            .model()
+            .map(CanvasModel::last_applied_seq)
+            .unwrap_or(0);
+        self.docs.push(AppDoc {
+            handle,
+            session,
+            name,
+            file,
+            assets,
+            saved_seq,
+        });
+        handle
+    }
+
+    fn untitled_name(&mut self) -> String {
+        self.untitled += 1;
+        format!("Untitled-{}", self.untitled)
+    }
+
+    /// Open the document at the native `path` with the host's assets and
+    /// what `options` adds: what `paged script DOC` and every command's
+    /// document argument open through.
+    pub fn open_file(&mut self, path: &Path, options: &OpenOptions) -> Result<DocHandle> {
+        let assets = self.assets_with(options);
+        let mut session = DocSession::with_sink(self.notices);
+        session.open(path, &assets)?;
+        let (name, file) = if assets.copy {
+            (self.untitled_name(), None)
+        } else {
+            (
+                path.file_name()
+                    .map(|n| n.to_string_lossy().into_owned())
+                    .unwrap_or_default(),
+                Some(path.to_path_buf()),
+            )
+        };
+        Ok(self.adopt(session, name, file, assets))
+    }
+
+    /// A new, untitled document: what `paged new` makes.
+    pub fn create_document(&mut self, spec: &NewDocument) -> Result<DocHandle> {
+        let (width_pt, height_pt) = spec.page_size().map_err(host_error)?;
+        let assets = self.assets.clone();
+        let mut session = DocSession::with_sink(self.notices);
+        session.register_fonts(&assets)?;
+        let reply = session.send(MainToWorkerKind::NewBlankDocument {
+            width_pt,
+            height_pt,
+            font: None,
+            pages: (spec.pages > 1).then_some(spec.pages),
+            facing_pages: spec.facing,
+        })?;
+        crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
+        let name = self.untitled_name();
+        Ok(self.adopt(session, name, None, assets))
+    }
+
+    /// The document's bytes in the format `path` names: IDML for `.idml`,
+    /// `.paged` for anything else.
+    fn saved_bytes(&mut self, doc: DocHandle, path: &Path) -> Result<Vec<u8>> {
+        let idml = path
+            .extension()
+            .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+        let format = if idml {
+            ExportFormat::Idml
+        } else {
+            ExportFormat::Paged
+        };
+        let session = self.session(doc)?;
+        crate::export::export(session, format, &PdfExportOptions::default())
+    }
+
+    /// Save to the native `to`, or to the file the document was opened from
+    /// or last saved to. With `copy` the document keeps its file and its
+    /// unsaved state. Answers the file written.
+    pub fn save_file(&mut self, doc: DocHandle, to: Option<&Path>, copy: bool) -> Result<PathBuf> {
+        let d = self.doc(doc)?;
+        let target = match to {
+            Some(p) => p.to_path_buf(),
+            None => d.file.clone().ok_or_else(|| {
+                Error::invalid(format!("{} is untitled: name a path to save it to", d.name))
+            })?,
+        };
+        let bytes = self.saved_bytes(doc, &target)?;
+        std::fs::write(&target, &bytes).io_context(|| format!("write {}", target.display()))?;
+        if !copy {
+            let d = self.doc_mut(doc)?;
+            d.name = target
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            d.file = Some(target.clone());
+            d.saved_seq = d
+                .session
+                .model()
+                .map(CanvasModel::last_applied_seq)
+                .unwrap_or(0);
+        }
+        Ok(target)
+    }
+
+    /// Close a document, saving it first when `choice` says so.
+    pub fn close_document(&mut self, doc: DocHandle, choice: SaveChoice) -> Result<()> {
+        if choice == SaveChoice::Save {
+            self.save_file(doc, None, false)?;
+        }
+        self.doc(doc)?;
+        self.docs.retain(|d| d.handle != doc);
+        Ok(())
+    }
+
+    /// Export to the native `path` as `format` (`pdf` options read for a
+    /// PDF only, a profile they name resolved first): what `paged export`
+    /// writes. Answers the bytes written.
+    pub fn export_file(
+        &mut self,
+        doc: DocHandle,
+        path: &Path,
+        format: ExportFormat,
+        pdf: &PdfExportOptions,
+    ) -> Result<u64> {
+        let session = self.session(doc)?;
+        let bytes = crate::export::export(session, format, pdf)?;
+        std::fs::write(path, &bytes).io_context(|| format!("write {}", path.display()))?;
+        Ok(bytes.len() as u64)
+    }
+
+    /// Render pages to PNG at the native `out`: what `paged render` writes.
+    pub fn render_file(
+        &mut self,
+        doc: DocHandle,
+        out: &Path,
+        options: &RenderOptions,
+        written: impl FnMut(&RenderedPage),
+    ) -> Result<()> {
+        let session = self.session(doc)?;
+        let handle = session.model()?.handle();
+        crate::render::render_pages(session, &handle, options, out, written)
+    }
+
+    /// Package the document into the native folder `out` (made, empty):
+    /// what `paged package` writes.
+    pub fn package_folder(
+        &mut self,
+        doc: DocHandle,
+        out: &Path,
+        options: &PackageOptions,
+    ) -> Result<Packaged> {
+        let d = self.doc_mut(doc)?;
+        let file = d.file.clone().unwrap_or_else(|| PathBuf::from(&d.name));
+        let assets = d.assets.clone();
+        crate::package::build(&mut d.session, &file, &assets, out, options)
+    }
+
+    /// Place the native file `file` into the frame `frame`: what `paged
+    /// place` does.
+    pub fn place_file(
+        &mut self,
+        doc: DocHandle,
+        frame: &str,
+        file: &Path,
+        options: &PlaceOptions,
+    ) -> Result<Placed> {
+        crate::link::place_file(self.session(doc)?, frame, file, options)
+    }
+
+    /// Fill a template's fields as a filler: what `paged template fill`
+    /// does.
+    pub fn fill(&mut self, doc: DocHandle, values: Vec<TemplateFieldValue>) -> Result<()> {
+        crate::template::fill(self.session(doc)?, values)
+    }
+
+    /// The document a script's `paged.*` calls act on when no object
+    /// reference names another.
+    pub fn activate(&mut self, doc: Option<DocHandle>) {
+        paged_script::set_active_document(self, doc);
+    }
+
+    /// The active document.
+    pub fn active(&mut self) -> Option<DocHandle> {
+        paged_script::active_document(self)
+    }
+
+    /// Run a script on this host: its documents, its sandbox, the active
+    /// document as the one `paged.*` acts on (engine ADR 1323).
+    pub fn run_script(&mut self, source: &str, budget: ScriptBudget) -> ScriptResult {
+        let started = self.started;
+        let clock = move || started.elapsed().as_secs_f64() * 1000.0;
+        paged_script::run_on_host(self, source, budget, &clock)
+    }
+
+    /// Whether a document changed since it was opened or last saved.
+    pub fn modified(&self, doc: DocHandle) -> Result<bool> {
+        let d = self.doc(doc)?;
+        Ok(d.session.model()?.last_applied_seq() != d.saved_seq)
+    }
+
+    /// The console lines scripts printed through the host, taken.
+    pub fn take_console(&mut self) -> Vec<(ConsoleChannel, String)> {
+        std::mem::take(&mut self.console)
+    }
+
+    fn readable(&self, path: &VPath) -> std::result::Result<PathBuf, HostError> {
+        self.fs.native(path)
+    }
+
+    fn writable(&self, path: &VPath) -> std::result::Result<PathBuf, HostError> {
+        let native = self.fs.native_writable(path)?;
+        if let Some(parent) = native.parent() {
+            std::fs::create_dir_all(parent)
+                .map_err(|e| HostError::new(HostErrorKind::Io, format!("{path}: {e}")))?;
+        }
+        Ok(native)
+    }
+
+    /// A script's open options with their paths mapped from the sandbox.
+    fn native_options(&self, options: &OpenOptions) -> std::result::Result<OpenOptions, HostError> {
+        let map = |p: &PathBuf| -> std::result::Result<PathBuf, HostError> {
+            let v = VPath::parse(&p.to_string_lossy())?;
+            self.readable(&v)
+        };
+        let mut out = options.clone();
+        out.fonts = options
+            .fonts
+            .iter()
+            .map(map)
+            .collect::<std::result::Result<_, _>>()?;
+        out.font = options.font.as_ref().map(map).transpose()?;
+        out.font_family = options
+            .font_family
+            .iter()
+            .map(|spec| match crate::FontBinding::parse(spec) {
+                Some(b) => {
+                    let native = map(&b.path)?;
+                    let family = match b.style {
+                        Some(style) => format!("{}/{style}", b.family),
+                        None => b.family,
+                    };
+                    Ok(format!("{family}={}", native.display()))
+                }
+                None => Ok(spec.clone()),
+            })
+            .collect::<std::result::Result<_, HostError>>()?;
+        if let Some(profile) = &options.cmyk_profile {
+            if profile.starts_with('/') {
+                let v = VPath::parse(profile)?;
+                out.cmyk_profile = Some(self.readable(&v)?.to_string_lossy().into_owned());
+            }
+        }
+        Ok(out)
+    }
+}
+
+/// The pages of a [`PageRange`] as `RenderOptions` pages, 1-based.
+fn render_pages_of(pages: PageRange, count: u32) -> Vec<u32> {
+    match pages {
+        PageRange::All => (1..=count).collect(),
+        PageRange::Span { first, last } => (first + 1..=last.min(count.saturating_sub(1)) + 1)
+            .filter(|&n| n <= count)
+            .collect(),
+    }
+}
+
+impl DocumentHost for App {
+    fn documents(&self) -> Vec<DocHandle> {
+        self.docs.iter().map(|d| d.handle).collect()
+    }
+
+    fn open(
+        &mut self,
+        path: &VPath,
+        options: &OpenOptions,
+    ) -> std::result::Result<DocHandle, HostError> {
+        let native = self.readable(path)?;
+        if !native.is_file() {
+            return Err(HostError::new(
+                HostErrorKind::NotFound,
+                format!("{path} does not exist"),
+            ));
+        }
+        let options = self.native_options(options)?;
+        Ok(self.open_file(&native, &options)?)
+    }
+
+    fn create(&mut self, spec: &NewDocument) -> std::result::Result<DocHandle, HostError> {
+        Ok(self.create_document(spec)?)
+    }
+
+    fn model(&mut self, doc: DocHandle) -> std::result::Result<&mut CanvasModel, HostError> {
+        Ok(self.doc_mut(doc)?.session.model_mut()?)
+    }
+
+    fn info(&self, doc: DocHandle) -> std::result::Result<DocumentInfo, HostError> {
+        let d = self.doc(doc)?;
+        let model = d.session.model()?;
+        Ok(DocumentInfo {
+            handle: d.handle,
+            name: d.name.clone(),
+            path: d.file.as_deref().and_then(|f| self.fs.virtual_path(f)),
+            modified: model.last_applied_seq() != d.saved_seq,
+            pages: model.page_count() as u32,
+        })
+    }
+
+    fn save(
+        &mut self,
+        doc: DocHandle,
+        to: Option<&VPath>,
+        copy: bool,
+    ) -> std::result::Result<VPath, HostError> {
+        let native = to.map(|p| self.writable(p)).transpose()?;
+        if native.is_none() {
+            // Saving in place writes where it was opened: inside the
+            // sandbox only.
+            let d = self.doc(doc)?;
+            if let Some(file) = &d.file {
+                let v = self.fs.virtual_path(file).ok_or_else(|| {
+                    HostError::new(
+                        HostErrorKind::Denied,
+                        format!("{} was opened from outside the sandbox", d.name),
+                    )
+                })?;
+                self.writable(&v)?;
+            }
+        }
+        let written = self.save_file(doc, native.as_deref(), copy)?;
+        self.fs.virtual_path(&written).ok_or_else(|| {
+            HostError::new(
+                HostErrorKind::Denied,
+                format!("{} is outside the sandbox", written.display()),
+            )
+        })
+    }
+
+    fn close(&mut self, doc: DocHandle, choice: SaveChoice) -> std::result::Result<(), HostError> {
+        if choice == SaveChoice::Save {
+            DocumentHost::save(self, doc, None, false)?;
+        }
+        Ok(self.close_document(doc, SaveChoice::Discard)?)
+    }
+
+    fn export(
+        &mut self,
+        doc: DocHandle,
+        request: &ExportRequest,
+    ) -> std::result::Result<ExportReport, HostError> {
+        let pages = self.info(doc)?.pages;
+        let (to, format, pdf) = match request {
+            ExportRequest::Pdf {
+                settings,
+                pages,
+                to,
+            } => {
+                let mut pdf = settings.options();
+                if let PageRange::Span { first, last } = pages {
+                    pdf.page_from = Some(*first);
+                    pdf.page_to = Some(*last);
+                }
+                (to, ExportFormat::Pdf, pdf)
+            }
+            ExportRequest::Idml { to } => (to, ExportFormat::Idml, PdfExportOptions::default()),
+            ExportRequest::Paged { to } => (to, ExportFormat::Paged, PdfExportOptions::default()),
+            ExportRequest::Png {
+                pages: range,
+                resolution,
+                transparent,
+                to,
+            } => {
+                if *transparent {
+                    return Err(HostError::new(
+                        HostErrorKind::Unsupported,
+                        "a transparent PNG is not exported yet",
+                    ));
+                }
+                let mut report = ExportReport::default();
+                let targets = render_pages_of(*range, pages);
+                for (i, n) in targets.iter().enumerate() {
+                    let file = if i == 0 {
+                        to.clone()
+                    } else {
+                        let stem = to.stem().unwrap_or("page");
+                        to.parent()
+                            .unwrap_or_else(VPath::root)
+                            .join(&format!("{stem}-{n}.png"))?
+                    };
+                    let options = RenderOptions {
+                        page: Some(n.to_string()),
+                        all: false,
+                        dpi: *resolution,
+                    };
+                    let one = DocumentHost::render(self, doc, &file, &options)?;
+                    report.files.extend(one.files);
+                    report.bytes += one.bytes;
+                    report.pages += one.pages;
+                }
+                return Ok(report);
+            }
+            ExportRequest::Jpeg { .. } => {
+                return Err(HostError::new(
+                    HostErrorKind::Unsupported,
+                    "JPEG export is not offered yet",
+                ))
+            }
+        };
+        let native = self.writable(to)?;
+        let bytes = self.export_file(doc, &native, format, &pdf)?;
+        let d = self.doc_mut(doc)?;
+        let diagnostics = d
+            .session
+            .take_notices()
+            .into_iter()
+            .map(|n| n.to_string())
+            .collect();
+        Ok(ExportReport {
+            files: vec![to.clone()],
+            pages,
+            bytes,
+            diagnostics,
+        })
+    }
+
+    fn render(
+        &mut self,
+        doc: DocHandle,
+        to: &VPath,
+        options: &RenderOptions,
+    ) -> std::result::Result<ExportReport, HostError> {
+        let native = self.writable(to)?;
+        if options.all {
+            std::fs::create_dir_all(&native)
+                .map_err(|e| HostError::new(HostErrorKind::Io, format!("{to}: {e}")))?;
+        }
+        let mut written = Vec::new();
+        self.render_file(doc, &native, options, |page| {
+            written.push(page.path.clone());
+        })?;
+        let mut report = ExportReport {
+            pages: written.len() as u32,
+            ..ExportReport::default()
+        };
+        for file in written {
+            report.bytes += std::fs::metadata(&file).map(|m| m.len()).unwrap_or(0);
+            if let Some(v) = self.fs.virtual_path(&file) {
+                report.files.push(v);
+            }
+        }
+        Ok(report)
+    }
+
+    fn package(
+        &mut self,
+        doc: DocHandle,
+        to: &VPath,
+        options: &PackageOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        let native = self.writable(to)?;
+        Ok(self.package_folder(doc, &native, options)?.report)
+    }
+
+    fn place(
+        &mut self,
+        doc: DocHandle,
+        frame: &str,
+        file: &VPath,
+        options: &PlaceOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        let native = self.readable(file)?;
+        Ok(self.place_file(doc, frame, &native, options)?.report())
+    }
+
+    fn fill_template(
+        &mut self,
+        doc: DocHandle,
+        values: &[TemplateFieldValue],
+    ) -> std::result::Result<(), HostError> {
+        Ok(self.fill(doc, values.to_vec())?)
+    }
+
+    fn asset(&mut self, path: &VPath) -> std::result::Result<Vec<u8>, HostError> {
+        self.fs.read(path)
+    }
+
+    fn export_profiles(&self, kind: ProfileKind) -> Vec<ExportProfile> {
+        crate::profiles::export_profiles(kind)
+    }
+
+    fn fonts(&self) -> Vec<FontInfo> {
+        let mut seen = std::collections::BTreeSet::new();
+        self.docs
+            .iter()
+            .flat_map(|d| d.session.registered_fonts())
+            .filter(|f| seen.insert((f.family.clone(), f.style.clone())))
+            .map(|f| FontInfo {
+                family: f.family.clone(),
+                style: f.style.clone().unwrap_or_default(),
+                postscript_name: None,
+                source: FontSource::Host,
+            })
+            .collect()
+    }
+
+    fn fs(&mut self) -> &mut dyn SandboxFs {
+        &mut self.fs
+    }
+
+    fn console(&mut self, channel: ConsoleChannel, line: &str) {
+        self.console.push((channel, line.to_string()));
+    }
+
+    fn state(&mut self) -> &mut HostState {
+        &mut self.state
+    }
+
+    fn host_info(&self) -> HostInfo {
+        HostInfo {
+            name: "paged".to_string(),
+            version: env!("CARGO_PKG_VERSION").to_string(),
+            platform: std::env::consts::OS.to_string(),
+        }
+    }
+
+    fn now_ms(&self) -> f64 {
+        self.started.elapsed().as_secs_f64() * 1000.0
+    }
+}

@@ -51,11 +51,10 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
-use paged_host::LinkResolution;
+use paged_host::{App, AppOptions, LinkResolution, Mount, NoticeSink, OpenOptions};
 
 use paged_canvas::channel::ScriptBudgetWire;
 
-use crate::engine::Session;
 use crate::export::PdfOptions;
 use crate::options::DocumentOptions;
 
@@ -93,6 +92,34 @@ pub struct ScriptOptions {
     /// labels do not declare is read by the file's extension.
     #[arg(long = "source", value_name = "ID=FILE")]
     pub sources: Vec<String>,
+    /// A folder the script reaches, read-write, at a sandbox path,
+    /// repeatable: `--mount /jobs=./jobs`. Without any mount the working
+    /// directory is the sandbox's root, read-write.
+    #[arg(long = "mount", value_name = "VPATH=DIR")]
+    pub mounts: Vec<String>,
+    /// A folder the script reaches read-only, repeatable:
+    /// `--mount-read-only /templates=./templates`.
+    #[arg(long = "mount-read-only", value_name = "VPATH=DIR")]
+    pub read_only_mounts: Vec<String>,
+}
+
+/// The sandbox these flags name: every `--mount` and `--mount-read-only`,
+/// or the working directory at `/`, read-write.
+pub fn mounts(opts: &ScriptOptions) -> Result<Vec<Mount>> {
+    let mut out = Vec::new();
+    for (specs, writable) in [(&opts.mounts, true), (&opts.read_only_mounts, false)] {
+        for spec in specs {
+            out.push(Mount::parse(spec, writable).map_err(|e| anyhow::anyhow!("--mount: {e}"))?);
+        }
+    }
+    if out.is_empty() {
+        out.push(Mount {
+            at: paged_host_api::VPath::root(),
+            dir: std::env::current_dir().context("the working directory")?,
+            writable: true,
+        });
+    }
+    Ok(out)
 }
 
 /// The CLI's flags as the wire's optional budget. `--timeout none`
@@ -114,8 +141,16 @@ fn budget(opts: &ScriptOptions) -> Result<ScriptBudgetWire> {
     })
 }
 
+/// A lone positional that names a document: the pre-host spelling of a
+/// command missing its script, refused as before rather than run as one.
+pub fn names_a_document(path: &Path) -> bool {
+    path.extension().and_then(|e| e.to_str()).is_some_and(|e| {
+        ["idml", "paged", "indd", "indt"].contains(&e.to_ascii_lowercase().as_str())
+    })
+}
+
 pub fn run(
-    doc: &Path,
+    doc: Option<&Path>,
     assets: &DocumentOptions,
     script: &Path,
     opts: &ScriptOptions,
@@ -124,30 +159,54 @@ pub fn run(
     let source =
         std::fs::read_to_string(script).with_context(|| format!("read {}", script.display()))?;
 
-    let mut session = Session::new();
-    let handle = assets.open(&mut session, doc)?;
+    // The application host (engine ADR 1323): DOC's assets are every
+    // document's, the sandbox the flags'.
+    let mut app = App::new(AppOptions {
+        mounts: mounts(opts)?,
+        assets: assets.host(),
+        notices: NoticeSink::Stderr,
+    });
+    let given = match doc {
+        Some(doc) => Some(app.open_file(doc, &OpenOptions::default())?),
+        None => None,
+    };
+    app.activate(given);
+    if given.is_none() && opts.role.is_some() {
+        bail!("--role is the role of DOC's session: name the document");
+    }
+    if given.is_none() && !opts.sources.is_empty() {
+        bail!("--source reads DOC's bindings: name the document");
+    }
 
-    if let Some(role) = &opts.role {
+    if let (Some(role), Some(doc)) = (&opts.role, given) {
         let role: paged_template::Role = serde_json::from_value(serde_json::json!(role))?;
         let policy = paged_template::SessionPolicy {
             role,
             overrides: vec![],
         };
-        match session.send(paged_canvas::channel::MainToWorkerKind::SetSessionPolicy { policy })? {
+        match app
+            .session(doc)?
+            .send(paged_canvas::channel::MainToWorkerKind::SetSessionPolicy { policy })?
+        {
             paged_canvas::channel::WorkerToMainKind::SessionPolicyApplied { .. } => {}
             other => bail!("the engine did not take the role: {other:?}"),
         }
     }
-    let before = session.model()?.current_state_hash();
+    let before = match given {
+        Some(doc) => Some(app.session(doc)?.model()?.current_state_hash()),
+        None => None,
+    };
     // PM-0015 — `paged.data.*`: the document's bindings and the given
     // files, attached for this run only. Neither, and the script's
     // `paged.data` calls say no data is attached.
-    let budget = budget(opts)?;
-    let result = match crate::data::script_data(&mut session, &opts.sources)? {
-        Some(mut data) => {
-            paged_script::with_data(&mut data, || session.run_script(&source, Some(budget)))?
-        }
-        None => session.run_script(&source, Some(budget))?,
+    let budget = paged_script::ScriptBudget::from_wire(Some(&budget(opts)?));
+    let data = match given {
+        Some(doc) => crate::data::script_data(app.session(doc)?, &opts.sources)?,
+        None => None,
+    };
+    let result = match data {
+        Some(mut data) => paged_script::with_data(&mut data, || app.run_script(&source, budget)),
+        None => app.run_script(&source, budget),
     };
 
     // The script's own console output first: when it fails, the lines
@@ -167,51 +226,81 @@ pub fn run(
         }
     }
 
-    // `paged.placeImage(frame, uri)` only writes a link, and this CLI's
-    // documents resolve none: embed every one the disk can serve (an SVG
-    // as native items), looked up next to the script, the document, then
-    // in the working directory (`paged_host::embed_links`).
-    let links = LinkResolution::beside(&[script, doc])?;
-    let embedded = paged_host::embed_links(&mut session, &links)?;
-    for line in &embedded.placed {
-        println!("placed {line}");
-    }
-    for line in &embedded.unresolved {
-        eprintln!("warning: link not embedded: {line}");
-    }
+    let open = paged_host_api::DocumentHost::documents(&app);
+    // `-o` and `--render` write DOC, or without it the document the
+    // script left active.
+    let target = given.filter(|d| open.contains(d)).or_else(|| app.active());
 
-    // The document was blank when it loaded, so the load-time check
-    // had no runs to look at; the script has just made some.
-    if let Some(stats) = session.model().ok().map(|m| m.handle().stats) {
-        session.warn_if_nothing_shaped(&stats);
+    if let (Some(doc), Some(doc_path)) = (given.filter(|d| open.contains(d)), doc) {
+        // `paged.placeImage(frame, uri)` only writes a link, and this CLI's
+        // documents resolve none: embed every one the disk can serve (an
+        // SVG as native items), looked up next to the script, the
+        // document, then in the working directory (`paged_host::embed_links`).
+        let links = LinkResolution::beside(&[script, doc_path])?;
+        let session = app.session(doc)?;
+        let embedded = paged_host::embed_links(session, &links)?;
+        for line in &embedded.placed {
+            println!("placed {line}");
+        }
+        for line in &embedded.unresolved {
+            eprintln!("warning: link not embedded: {line}");
+        }
+        // The document was blank when it loaded, so the load-time check
+        // had no runs to look at; the script has just made some.
+        if let Some(stats) = session.model().ok().map(|m| m.handle().stats) {
+            session.warn_if_nothing_shaped(&stats);
+        }
+        // Without `-o` the authored document goes nowhere. That used to
+        // pass in silence, so a script that "worked" left its file
+        // untouched.
+        if opts.out.is_none() && Some(session.model()?.current_state_hash()) != before {
+            eprintln!(
+                "warning: the script changed the document, but its changes were not saved — \
+                 pass -o <file> (.paged, .idml or .pdf) to write the result."
+            );
+        }
     }
-
-    // Without `-o` the authored document goes nowhere. That used to pass
-    // in silence, so a script that "worked" left its file untouched.
-    if opts.out.is_none() && session.model()?.current_state_hash() != before {
-        eprintln!(
-            "warning: the script changed the document, but its changes were not saved — \
-             pass -o <file> (.paged, .idml or .pdf) to write the result."
-        );
+    for other in open {
+        let written_by_out = Some(other) == target && opts.out.is_some();
+        if Some(other) != given && !written_by_out && app.modified(other)? {
+            let name = paged_host_api::DocumentHost::info(&app, other)
+                .map(|i| i.name)
+                .unwrap_or_default();
+            eprintln!(
+                "warning: the script changed {name} and did not save it — save it in the \
+                 script (doc.save(path))."
+            );
+        }
     }
 
     if let Some(out) = &opts.out {
-        let format = crate::export::format_for(out)?;
-        let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
-        std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
-        println!("{} — {format}, {} bytes", out.display(), bytes.len());
+        let Some(doc) = target else {
+            bail!("-o writes a document: name DOC, or leave one open and active in the script");
+        };
+        let format = paged_host::ExportFormat::for_path(out)?;
+        let options = match format {
+            paged_host::ExportFormat::Pdf => pdf.host()?,
+            _ => paged_host::PdfExportOptions::default(),
+        };
+        let bytes = app.export_file(doc, out, format, &options)?;
+        println!("{} — {format}, {bytes} bytes", out.display());
     }
     if let Some(png) = &opts.render {
+        let Some(doc) = target else {
+            bail!(
+                "--render draws a document: name DOC, or leave one open and active in the script"
+            );
+        };
         // Rasterise from the SAME session, so the render is of what the
         // script authored rather than of a reloaded copy of the input.
-        crate::render::render_pages(
-            &mut session,
-            &handle,
-            Some(opts.page.clone()),
-            false,
-            opts.dpi,
-            png,
-        )?;
+        let render = paged_host::RenderOptions {
+            page: Some(opts.page.clone()),
+            all: false,
+            dpi: opts.dpi,
+        };
+        app.render_file(doc, png, &render, |page| {
+            crate::render::say_rendered(page, opts.dpi)
+        })?;
     }
     Ok(())
 }

@@ -4184,6 +4184,7 @@ dependencies = [
  "paged-fidelity",
  "paged-gen",
  "paged-host",
+ "paged-host-api",
  "paged-introspect",
  "paged-mcp",
  "paged-model",
@@ -4544,15 +4545,18 @@ dependencies = [
  "paged-color",
  "paged-compose",
  "paged-gen",
+ "paged-host-api",
  "paged-model",
  "paged-mutate",
  "paged-raster",
  "paged-renderer",
  "paged-script",
  "paged-svg",
+ "paged-template",
  "paged-wire",
  "serde",
  "serde_json",
+ "tempfile",
 ]
 
 [[package]]
@@ -4561,6 +4565,7 @@ version = "0.0.0"
 dependencies = [
  "paged-canvas",
  "serde",
+ "serde_json",
  "tempfile",
 ]
 
@@ -4963,6 +4968,7 @@ dependencies = [
  "paged-canvas",
  "paged-data-barcode",
  "paged-gen",
+ "paged-host-api",
  "paged-introspect",
  "paged-model",
  "paged-mutate",
@@ -4971,6 +4977,7 @@ dependencies = [
  "paged-wire",
  "serde",
  "serde_json",
+ "tempfile",
  "zip",
 ]
 

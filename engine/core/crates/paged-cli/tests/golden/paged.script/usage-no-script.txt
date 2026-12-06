@@ -6,6 +6,6 @@ $ paged script doc.paged
 error: the following required arguments were not provided:
   <SCRIPT>
 
-Usage: paged script <DOC> <SCRIPT>
+Usage: paged script [OPTIONS] [DOC] <SCRIPT>
 
 For more information, try '--help'.

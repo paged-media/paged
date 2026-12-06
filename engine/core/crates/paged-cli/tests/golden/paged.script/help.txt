@@ -5,11 +5,13 @@ Author a document by running a `.js` file against it.
 
 Every image link the script makes with `paged.placeImage(frame, uri)` is then embedded from disk — the uri absolute, `file://`, or relative to the script's folder, the document's folder, then the working directory — an `.svg` as native page items in the frame's box. A link no file serves stays a link, with a warning.
 
-Usage: paged script [OPTIONS] <DOC> <SCRIPT>
+The script runs on the application host: it can open, create, save, export and close documents itself (`paged.open`, `paged.create`, `doc.save`, `doc.export`, `doc.close`), in the sandbox `--mount` names (the working directory at `/` when none is named). DOC, when given, is open and active when the script starts.
+
+Usage: paged script [OPTIONS] [DOC] <SCRIPT>
 
 Arguments:
-  <DOC>
-          IDML or `.paged` document to author into
+  [DOC]
+          IDML or `.paged` document to author into: the script's active document. Optional: a script can open and create documents itself
 
   <SCRIPT>
           The script
@@ -51,6 +53,15 @@ Options:
       --source <ID=FILE>
           A data source's file, repeatable: `--source products=products.csv`. The script reads it as `paged.data.*` (tables, records, query, evaluate), with the document's binding labels' queries run through the query guard, as `paged data apply` runs them. A source the labels do not declare is read by the file's extension
 
+      --mount <VPATH=DIR>
+          A folder the script reaches, read-write, at a sandbox path, repeatable: `--mount /jobs=./jobs`. Without any mount the working directory is the sandbox's root, read-write
+
+      --mount-read-only <VPATH=DIR>
+          A folder the script reaches read-only, repeatable: `--mount-read-only /templates=./templates`
+
+      --profile <PROFILE>
+          A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value
+
       --standard <STANDARD>
           "pdf17" (default) or "pdfx4". X-4 needs a resolvable output intent — give one here or let the document's profile serve
           
@@ -76,6 +87,15 @@ Options:
 
       --comments
           Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them
+
+      --bleed <T,I,B,O>
+          The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's
+
+      --downsample-ppi <PPI>
+          Resample pictures above this effective resolution, in pixels per inch
+
+      --color-policy <POLICY>
+          `preserveNumbers` (the default) or `convertToDestination`
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

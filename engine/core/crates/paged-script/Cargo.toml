@@ -15,6 +15,9 @@ publish = false
 boa_engine = { version = "0.22", default-features = false, features = ["annex-b"] }
 
 paged-canvas = { path = "../paged-canvas" }
+# Engine ADR 1323 — a run on a document host: the documents it opens, saves,
+# exports and closes, by the host's option types. Wasm-clean.
+paged-host-api = { path = "../paged-host-api" }
 paged-mutate = { path = "../paged-mutate" }
 # The capability catalog (the single JS-name -> PropertyPath table) lives in
 # the neutral, published introspection crate so every surface projects one
@@ -33,6 +36,9 @@ serde = { workspace = true }
 serde_json = "1"
 
 [dev-dependencies]
+# Engine ADR 1323 — the document lifecycle on the test host.
+paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
+tempfile = "3"
 # Budget tests build a minimal in-memory IDML package so they don't
 # depend on the gitignored fidelity corpus (the worktree has none).
 zip = { workspace = true }
