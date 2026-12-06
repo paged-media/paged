@@ -59,6 +59,8 @@ on:
       # The engine wasm packages the harness boots (workspace:*), and what
       # builds them (.github/actions/engine-wasm).
       - "engine/core/crates/**"
+      # host.model is generated from the engine's object-model description.
+      - "engine/core/docs/reference/object-model.json"
       - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
@@ -102,6 +104,8 @@ on:
       # The engine wasm packages the harness boots (workspace:*), and what
       # builds them (.github/actions/engine-wasm).
       - "engine/core/crates/**"
+      # host.model is generated from the engine's object-model description.
+      - "engine/core/docs/reference/object-model.json"
       - "engine/core/vendor/**"
       # The shared formatting crate (engine/core/crates/paged-fmt), compiled into the engine.
       - "engine/core/crates/paged-fmt/**"
@@ -168,6 +172,7 @@ jobs:
           bun scripts/sync-wire.mjs --check
           bun scripts/sync-catalog.mjs --check
           bun scripts/gen-core-commands.mjs --check
+          bun scripts/gen-object-model.mjs --check
       # The engine's generated wire types, so a drift reported above can be
       # resynced on a machine that has not built the wasm
       # (`sync-wire.mjs --source <file>`).

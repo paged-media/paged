@@ -277,6 +277,14 @@ export {
   type ScriptRunResult,
   type ScriptSend,
 } from "./script-bridge.js";
+// Extensions ADR 1112 — `host.model`, answered by the engine's object model.
+export {
+  createModelSurface,
+  ModelError,
+  modelScript,
+  type ModelGate,
+  type ModelRun,
+} from "./model.js";
 export {
   createCoreObjects,
   FRAME_KIND_WORDS,

@@ -106,6 +106,27 @@ export type {
   ValueEdit,
 } from "./object-model.js";
 
+// Extensions ADR 1112 — paged's object model (engine ADR 1322) as
+// `host.model`: the shared shapes, and the kinds generated from the
+// engine's object-model.json.
+export type {
+  ModelReference,
+  ModelValueOptions,
+  ModelBounds,
+  ModelObjectArgument,
+  ModelIndexedPath,
+  ModelObjectBase,
+  ModelCollection,
+  ModelEveryItem,
+  ModelOpenOptions,
+  ModelNewDocument,
+  ModelExportOptions,
+  ModelDocumentLifecycle,
+  ModelSurface,
+  ModelDoor,
+} from "./model.js";
+export type * from "./model.generated.js";
+
 export type { BlendModeInfo } from "./blend-modes.js";
 export type { BundleHandle, PagedBundle } from "./bundle.js";
 

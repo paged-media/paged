@@ -9,9 +9,12 @@
 
 # --- Generated files that a check compares byte for byte with their -------
 # --- generator. Regenerate them; never format them by hand. ---------------
-# scripts/sync-wire.mjs --check, scripts/gen-core-commands.mjs --check
+# scripts/sync-wire.mjs --check, scripts/gen-core-commands.mjs --check,
+# scripts/gen-object-model.mjs --check
 platform/extensions/packages/plugin-api/src/wire.d.ts
 platform/extensions/packages/plugin-sdk/src/core-commands.generated.ts
+platform/extensions/packages/plugin-api/src/model.generated.ts
+platform/extensions/packages/plugin-sdk/src/model-table.generated.ts
 # bun run gen:shaders (modules/slide/packages/slide-bundle; its
 # test/transitions.spec.ts compares it with the .wgsl files)
 modules/slide/packages/slide-bundle/src/show/shaders/sources.generated.ts
