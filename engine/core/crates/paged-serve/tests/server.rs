@@ -387,6 +387,8 @@ fn an_address_in_use_fails_at_listen() {
 /// A service that waits on an instance: the pool behind a service.
 struct Slow {
     pool: Pool<u32>,
+    /// Told when a call starts on the instance.
+    started: std::sync::mpsc::SyncSender<()>,
 }
 
 impl Service for Slow {
@@ -394,7 +396,9 @@ impl Service for Slow {
         "slow"
     }
     fn call(&self, _: Request, _: &mut ConnectionCtx) -> Response {
-        match self.pool.call(|n| {
+        let started = self.started.clone();
+        match self.pool.call(move |n| {
+            let _ = started.try_send(());
             std::thread::sleep(Duration::from_millis(300));
             *n += 1;
             *n
@@ -408,10 +412,11 @@ impl Service for Slow {
 #[test]
 fn shutdown_lets_the_call_in_flight_finish_then_stops() {
     let pool = Pool::start(PoolConfig::default(), || Ok(0u32)).unwrap();
+    let (started, call_started) = std::sync::mpsc::sync_channel(1);
     let server = Server::new(quiet())
         .listen(
             ("127.0.0.1", 0),
-            Routes::new().fallback(Arc::new(Slow { pool })),
+            Routes::new().fallback(Arc::new(Slow { pool, started })),
         )
         .unwrap()
         .start()
@@ -420,7 +425,9 @@ fn shutdown_lets_the_call_in_flight_finish_then_stops() {
     let mut idle = Client::connect(addr);
     let mut busy = Client::connect(addr);
     busy.send(b"GET / HTTP/1.1\r\nhost: x\r\n\r\n");
-    std::thread::sleep(Duration::from_millis(100));
+    call_started
+        .recv_timeout(Duration::from_secs(30))
+        .expect("the call starts on the instance");
     let stopping = std::thread::spawn(move || {
         server.shutdown();
         server.join();
