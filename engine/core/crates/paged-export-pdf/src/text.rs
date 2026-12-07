@@ -254,10 +254,30 @@ pub fn write_fonts(
         let old_gids: Vec<u16> = glyph_remapper.remapped_gids().collect();
         let base_name = format!("{}+PAGED{}", subset_tag(&old_gids), font_id);
 
+        // Engine ADR 1335 — PDF 1.3 has no OpenType font file: under the
+        // PDF/X levels written as PDF 1.3 a CFF face is embedded as its
+        // bare (CID-keyed, as the subsetter writes it) CFF table.
+        let bare_cff = (is_cff && input.options.standard.pdf_version() < (1, 6))
+            .then(|| {
+                ttf_parser::RawFace::parse(&subset, 0)
+                    .ok()
+                    .and_then(|raw| raw.table(ttf_parser::Tag::from_bytes(b"CFF ")))
+                    .map(<[u8]>::to_vec)
+            })
+            .map(|cff| {
+                cff.ok_or_else(|| {
+                    ExportError::Subset(format!(
+                        "font {font_id}: no CFF table to embed in {}",
+                        input.options.standard.title()
+                    ))
+                })
+            })
+            .transpose()?;
+
         // Font program stream.
         let file_ref = refs.alloc();
         {
-            let data = subset.as_ref();
+            let data: &[u8] = bare_cff.as_deref().unwrap_or(subset.as_ref());
             let compressed = {
                 use std::io::Write as _;
                 let mut enc =
@@ -267,7 +287,9 @@ pub fn write_fonts(
             };
             let mut stream = pdf.stream(file_ref, &compressed);
             stream.filter(pdf_writer::Filter::FlateDecode);
-            if is_cff {
+            if bare_cff.is_some() {
+                stream.pair(Name(b"Subtype"), Name(b"CIDFontType0C"));
+            } else if is_cff {
                 stream.pair(Name(b"Subtype"), Name(b"OpenType"));
             } else {
                 stream.pair(Name(b"Length1"), data.len() as i32);

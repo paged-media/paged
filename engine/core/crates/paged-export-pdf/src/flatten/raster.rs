@@ -143,6 +143,7 @@ pub(crate) fn plan_page(
         to_raster.push(k);
     }
 
+    let mut inks = super::cmyk::InkLists::new(pictures);
     for region in regions(&classification, &to_raster) {
         let placed = place(
             list,
@@ -152,7 +153,7 @@ pub(crate) fn plan_page(
             &reasons,
             page_index,
             device,
-            pictures,
+            &mut inks,
         )?;
         let finding = ExportDiagnostic::TransparencyRasterized {
             ppi: placed.ppi.round(),
@@ -272,7 +273,7 @@ fn place(
     reasons: &HashMap<usize, &'static str>,
     page_index: usize,
     device: Option<&crate::color::DeviceCmyk>,
-    pictures: &mut super::InkPictures,
+    inks: &mut super::cmyk::InkLists<'_>,
 ) -> Result<Placed, ExportError> {
     let atoms = &classification.atoms;
     let members: Vec<&Atom> = region.atoms.iter().map(|&k| &atoms[k]).collect();
@@ -302,19 +303,25 @@ fn place(
     let bounds = region.bounds();
 
     // Hard edges in the region — text, line art, a transparent object
-    // with a hard edge — want the line-art resolution.
-    let hard = members.iter().any(|a| a.cause.is_some_and(|c| !c.soft()))
-        || atoms.iter().any(|a| {
-            a.cause.is_none()
-                && a.start < at
-                && a.extent.is_some_and(|e| {
-                    region.footprints.iter().any(|f| overlaps(e, *f)) && !covers(e, bounds)
-                })
-                && !matches!(
-                    list.commands[a.start],
-                    C::Image { .. } | C::MeshShade { .. }
-                )
-        });
+    // with a hard edge — want the line-art resolution; a soft effect
+    // (shadow, glow, feather, a layer effect) is drawn at the smooth one,
+    // as InDesign draws effects at the document's raster-effects
+    // resolution, whatever else the region holds (a blur's cost grows
+    // with the square of the resolution).
+    let soft = members.iter().any(|a| a.cause.is_some_and(|c| c.soft()));
+    let hard = !soft && members.iter().any(|a| a.cause.is_some_and(|c| !c.soft()))
+        || !soft
+            && atoms.iter().any(|a| {
+                a.cause.is_none()
+                    && a.start < at
+                    && a.extent.is_some_and(|e| {
+                        region.footprints.iter().any(|f| overlaps(e, *f)) && !covers(e, bounds)
+                    })
+                    && !matches!(
+                        list.commands[a.start],
+                        C::Image { .. } | C::MeshShade { .. }
+                    )
+            });
     let mut ppi = if hard {
         preset.line_art_ppi()
     } else {
@@ -327,16 +334,15 @@ fn place(
     if pixels(ppi) > MAX_REGION_PIXELS {
         ppi = (f64::from(ppi) * (MAX_REGION_PIXELS / pixels(ppi)).sqrt()).floor() as f32;
     }
-    let raster =
-        super::cmyk::rasterize(list, at, bounds, ppi, device, pictures).ok_or_else(|| {
-            ExportError::FlattenIncomplete {
-                page_index,
-                what: format!(
-                    "a region at {:.0}, {:.0} pt could not be drawn",
-                    bounds.x, bounds.y
-                ),
-            }
-        })?;
+    let raster = super::cmyk::rasterize(list, at, bounds, ppi, device, inks).ok_or_else(|| {
+        ExportError::FlattenIncomplete {
+            page_index,
+            what: format!(
+                "a region at {:.0}, {:.0} pt could not be drawn",
+                bounds.x, bounds.y
+            ),
+        }
+    })?;
     let reason = region
         .atoms
         .iter()

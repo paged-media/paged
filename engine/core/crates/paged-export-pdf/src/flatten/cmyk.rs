@@ -58,6 +58,22 @@ pub(crate) struct InkPictures {
     by_source: HashMap<(usize, usize, u32, u32), [bytes::Bytes; 4]>,
 }
 
+/// A page's four ink lists, made the first time one of its regions is
+/// drawn in CMYK and used by every other.
+pub(crate) struct InkLists<'p> {
+    lists: Vec<DisplayList>,
+    pictures: &'p mut InkPictures,
+}
+
+impl<'p> InkLists<'p> {
+    pub(crate) fn new(pictures: &'p mut InkPictures) -> Self {
+        Self {
+            lists: Vec::new(),
+            pictures,
+        }
+    }
+}
+
 /// Whether `list.commands[..end]` separates: every blend mode one the
 /// rasteriser blends channel by channel, no colour adjustment.
 fn separates(list: &DisplayList, end: usize) -> bool {
@@ -90,7 +106,7 @@ pub(crate) fn rasterize(
     rect: Rect,
     ppi: f32,
     device: Option<&DeviceCmyk>,
-    pictures: &mut InkPictures,
+    inks: &mut InkLists,
 ) -> Option<FlatRaster> {
     let device = device.filter(|_| separates(list, at));
     let Some(device) = device else {
@@ -103,11 +119,12 @@ pub(crate) fn rasterize(
         });
     };
     let mut planes: Vec<paged_gpu::RegionRaster> = Vec::with_capacity(4);
-    // All four lists alive until the four renders are done.
-    let lists: Vec<DisplayList> = (0..4)
-        .map(|ink| ink_list(list, at, rect, ink, device, pictures))
-        .collect();
-    for l in &lists {
+    if inks.lists.is_empty() {
+        inks.lists = (0..4)
+            .map(|ink| ink_list(list, ink, device, inks.pictures))
+            .collect();
+    }
+    for l in &inks.lists {
         planes.push(paged_gpu::rasterize_region(l, at, rect, ppi)?);
     }
     let first = &planes[0];
@@ -156,8 +173,6 @@ fn ink_paint(p: &Paint, ink: usize, device: &DeviceCmyk) -> Paint {
 /// `list` with every colour replaced by the grey of ink `ink`.
 fn ink_list(
     list: &DisplayList,
-    at: usize,
-    rect: Rect,
     ink: usize,
     device: &DeviceCmyk,
     pictures: &mut InkPictures,
@@ -220,18 +235,11 @@ fn ink_list(
         }
         p.tile = std::sync::Arc::new(tile);
     }
-    // The pictures the region shows, as greys of the ink.
-    let extents = paged_compose::command_extents(list);
-    for (i, cmd) in list.commands[..at.min(list.commands.len())]
-        .iter()
-        .enumerate()
-    {
+    // The pictures, as greys of the ink.
+    for cmd in &list.commands {
         let C::Image { image_id, .. } = cmd else {
             continue;
         };
-        if !extents[i].is_some_and(|e| super::overlaps(e, rect)) {
-            continue;
-        }
         let Some(img) = list.image(*image_id) else {
             continue;
         };
