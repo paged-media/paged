@@ -1744,6 +1744,41 @@
       "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."
     },
     {
+      "name": "paged.documentLinks",
+      "params": "(handle?)",
+      "returns": "[{id, name, uri, path, status, size, modified, format, drawn}]",
+      "kind": "document",
+      "summary": "The document's links: each placed file by its frame's address (id), where it resolves now (path: a sandbox path, null outside the sandbox or when missing) and its status: normal, missing, outOfDate (the file changed since the document read it) or embedded. Links are read from disk when the document draws; what `paged links list` prints."
+    },
+    {
+      "name": "paged.relinkLink",
+      "params": "(handle, link, path)",
+      "returns": "{id, name, uri, path, status, …}",
+      "kind": "document",
+      "summary": "Point a link (its id or a link of documentLinks) at the file at a sandbox path: one undo step that keeps the frame and the picture's size in it. What `paged links relink` does."
+    },
+    {
+      "name": "paged.updateLink",
+      "params": "(handle, link)",
+      "returns": "{id, name, uri, path, status, …}",
+      "kind": "document",
+      "summary": "Read a link's file again and draw the document with it: what an out-of-date link needs."
+    },
+    {
+      "name": "paged.embedLink",
+      "params": "(handle, link)",
+      "returns": "{id, name, uri, path, status, …}",
+      "kind": "document",
+      "summary": "Embed a link's file in the document as it is on disk now; the link keeps its name. One undo step. What `paged links embed` does."
+    },
+    {
+      "name": "paged.documentFonts",
+      "params": "(handle?)",
+      "returns": "[{family, style, status, origin, path, postscriptName, runs}]",
+      "kind": "document",
+      "summary": "The fonts the document's text is set in and what serves each: status installed, substituted (the fallback or another style of the family sets it) or missing; origin registered, document (its Document fonts folder), folder, system or fallback. What `paged fonts` prints."
+    },
+    {
       "name": "console.log",
       "params": "(...)",
       "returns": "undefined",

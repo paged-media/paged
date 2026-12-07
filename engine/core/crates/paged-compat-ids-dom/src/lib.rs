@@ -50,6 +50,7 @@
 //!   operation not wired yet throws `notYetBound`, an unsupported one
 //!   `unsupported`, an unknown one `unknownMember` — never a silent no-op.
 
+pub mod converter;
 pub mod description;
 mod dom;
 pub mod engine;

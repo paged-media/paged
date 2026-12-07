@@ -670,7 +670,9 @@ pub fn run(args: ServeArgs) -> Result<()> {
         script_timeout_ms: timeout.map(|t| t.as_millis() as u64),
     };
     if let Some(home) = &home {
-        settings.assets.fonts.push(home.fonts());
+        // The home's faces are read when a document asks for them (engine
+        // ADR 1331).
+        settings.assets.font_folders.push(home.fonts());
         paged_host::profiles::load_profiles(&home.profiles())?;
         settings.profiles = Some(home.profiles());
         if !home.startup_scripts(&["js"])?.is_empty() {

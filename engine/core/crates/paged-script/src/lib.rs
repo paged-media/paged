@@ -459,7 +459,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             0,
         )
         .function(guarded(paged_object_styles), js_string!("objectStyles"), 0)
-        .function(guarded(paged_links), js_string!("links"), 0)
+        .function(guarded(documents::model_links), js_string!("links"), 0)
         .function(guarded(paged_conditions), js_string!("conditions"), 0)
         .function(
             guarded(paged_condition_sets),
@@ -1280,6 +1280,8 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
     // PM-0015 — `paged.data.*`: the data the embedder attached to this run.
     let data = data::object(ctx, budget::guarded);
     paged.set(js_string!("data"), data, false, ctx)?;
+    // Engine ADRs 1330, 1331 — a document's links and fonts on its host.
+    documents::install(&paged, ctx)?;
     ctx.register_global_property(js_string!("paged"), paged, Attribute::all())?;
 
     let console = ObjectInitializer::new(ctx)
@@ -6210,13 +6212,6 @@ fn paged_object_styles(
     _ctx: &mut Context,
 ) -> JsResult<JsValue> {
     let s = with_model(|m| serde_json::to_string(&m.object_styles()).unwrap_or_default());
-    Ok(JsValue::from(js_string!(s)))
-}
-
-/// SDK Phase 5 (v1 sweep) — `paged.links()` legacy-shape alias for
-/// `paged.collection("links")`.
-fn paged_links(_this: &JsValue, _args: &[JsValue], _ctx: &mut Context) -> JsResult<JsValue> {
-    let s = with_model(|m| serde_json::to_string(&m.links()).unwrap_or_default());
     Ok(JsValue::from(js_string!(s)))
 }
 

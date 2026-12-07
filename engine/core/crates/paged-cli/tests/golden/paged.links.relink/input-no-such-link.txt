@@ -1,0 +1,6 @@
+$ paged links relink linked.paged rectangle:u9 other.png -o out.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: "rectangle:u9" is no link of the document; its links are rectangle:u5

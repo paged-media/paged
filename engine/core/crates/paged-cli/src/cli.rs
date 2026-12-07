@@ -438,6 +438,33 @@ pub enum Command {
         #[command(subcommand)]
         what: TemplateCommand,
     },
+    /// A document's links: where each file resolves and its status; relink
+    /// one, embed them (engine ADR 1330).
+    ///
+    /// A link is read from disk when the document is drawn: its own path,
+    /// then `--link-map`'s, the document's folder and its `Links/`, then
+    /// `--link-folder`'s. Nothing is embedded unless asked.
+    Links {
+        #[command(subcommand)]
+        what: LinksCommand,
+    },
+    /// The fonts a document's text is set in and what serves each: the
+    /// missing-font report (engine ADR 1331).
+    ///
+    /// A face comes from the flags (`--fonts`, `--font-family`), the
+    /// document's `Document fonts/`, `--font-folder`'s folders or the
+    /// system's (`--no-system-fonts` leaves them out); text no face serves
+    /// is set in the fallback face (`substituted`) or not at all
+    /// (`missing`).
+    Fonts {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
     /// The local library of documents `paged mcp` serves.
     Library {
         #[command(subcommand)]
@@ -524,6 +551,36 @@ pub enum IdsCommand {
         /// wrote, its arguments as it left them.
         #[arg(long)]
         json: bool,
+    },
+    /// Print the script that converts InDesign documents (`.indd`,
+    /// `.indt`) to IDML, to run in your own InDesign (PM-0022 §3).
+    ///
+    /// The script converts every document of a folder (the `source`
+    /// script argument, else the one given here, else it asks) into
+    /// `<name>.idml` beside it, or in the `target` folder: the IDML paged
+    /// opens in the document's place. It writes `conversion-report.json`
+    /// there: per document the status, the missing links and the fonts
+    /// that are not installed.
+    Converter {
+        /// Write the script here instead of to standard output.
+        #[arg(short, long)]
+        out: Option<PathBuf>,
+        /// The folder to convert when the script is run without arguments.
+        #[arg(long)]
+        source: Option<String>,
+        /// The folder to write into. Default: the source folder.
+        #[arg(long)]
+        target: Option<String>,
+        /// Convert the documents of the source's subfolders too.
+        #[arg(long)]
+        recursive: bool,
+        /// Export a reference PDF beside each IDML with this PDF preset (as
+        /// InDesign names it), to compare paged's output with.
+        #[arg(long, value_name = "PRESET")]
+        pdf: Option<String>,
+        /// Convert a document whose IDML is already there again.
+        #[arg(long)]
+        overwrite: bool,
     },
 }
 
@@ -639,6 +696,57 @@ pub enum TemplateCommand {
         /// Answer JSON.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+}
+
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, clap::Subcommand)]
+pub enum LinksCommand {
+    /// Every placed file: its link, where it resolves now, and its status
+    /// (normal, missing, outOfDate, embedded).
+    List {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Point one link at another file, keeping its frame and the picture's
+    /// size in it, and write the result (.paged, .idml, .pdf).
+    Relink {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The link, by its frame's address (`rectangle:u1f`, as `list`
+        /// prints it).
+        link: String,
+        /// The file the link names from now on.
+        file: PathBuf,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Embed the files of the named links (every link, when none is named)
+    /// in the document, and write the result (.paged, .idml, .pdf).
+    Embed {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The links, by their frames' addresses.
+        links: Vec<String>,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
         #[command(flatten)]
         assets: DocumentOptions,
     },

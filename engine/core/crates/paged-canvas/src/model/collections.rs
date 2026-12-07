@@ -747,52 +747,13 @@ impl CanvasModel {
     /// rather than declared.
     pub fn fonts(&self) -> Vec<crate::channel::FontSummary> {
         use crate::channel::FontSummary;
-        use std::collections::{BTreeMap, BTreeSet};
-        let mut counts: BTreeMap<String, u32> = BTreeMap::new();
-        // W1.23 — distinct style strings per family: the `FontStyle`
-        // strings the text is set in, unioned with the styles the worker
-        // registered face bytes for via `RegisterFont`.
-        let mut styles: BTreeMap<String, BTreeSet<String>> = BTreeMap::new();
-        // Every style the text asks of each family, unstyled included:
-        // what the default face has to supply to serve the family.
-        let mut asked: BTreeMap<String, BTreeSet<Option<String>>> = BTreeMap::new();
-        fn walk(
-            scene: &Document,
-            para: &paged_model::Paragraph,
-            counts: &mut BTreeMap<String, u32>,
-            styles: &mut BTreeMap<String, BTreeSet<String>>,
-            asked: &mut BTreeMap<String, BTreeSet<Option<String>>>,
-        ) {
-            for run in &para.runs {
-                let resolved = scene.resolved_run_attrs(para, run);
-                let Some(family) = resolved.font else {
-                    continue;
-                };
-                *counts.entry(family.clone()).or_default() += 1;
-                let style = resolved.font_style.filter(|s| !s.is_empty());
-                asked
-                    .entry(family.clone())
-                    .or_default()
-                    .insert(style.clone());
-                if let Some(style) = style {
-                    styles.entry(family).or_default().insert(style);
-                }
-            }
-            let cells = para
-                .table
-                .iter()
-                .flat_map(|t| t.cells.iter())
-                .flat_map(|c| c.paragraphs.iter());
-            let notes = para.footnotes.iter().flat_map(|f| f.paragraphs.iter());
-            for inner in cells.chain(notes) {
-                walk(scene, inner, counts, styles, asked);
-            }
-        }
-        for story in &self.scene.stories {
-            for para in &story.story.paragraphs {
-                walk(&self.scene, para, &mut counts, &mut styles, &mut asked);
-            }
-        }
+        use std::collections::BTreeSet;
+        let TextFonts {
+            counts,
+            mut styles,
+            asked,
+            ..
+        } = self.text_fonts();
         // Union in the styles the worker registered face bytes for, so
         // the panel can list a registered style even if no content uses
         // it yet. Family match is exact here (the registry is keyed by
@@ -836,11 +797,19 @@ impl CanvasModel {
                         .is_none_or(|all| all.iter().all(|s| face.supplies(s.as_deref())))
                 })
         };
+        // A face the host's font sources serve (engine ADR 1331) is the
+        // family's own, as a registered one is.
+        let source_serves = |family: &str| {
+            self.asset_source
+                .as_ref()
+                .is_some_and(|s| s.font(family, None).is_some())
+        };
         counts
             .into_iter()
             .map(|(family, reference_count)| {
-                let is_missing =
-                    !registered.contains(&family.trim().to_lowercase()) && !default_serves(&family);
+                let is_missing = !registered.contains(&family.trim().to_lowercase())
+                    && !default_serves(&family)
+                    && !source_serves(&family);
                 let styles = styles
                     .get(&family)
                     .map(|s| s.iter().cloned().collect())
@@ -854,4 +823,86 @@ impl CanvasModel {
             })
             .collect()
     }
+
+    /// Every family the document's text is set in, with the number of runs
+    /// set in it and each style those runs ask of it (`None`: unstyled), in
+    /// family order: what a host's font report resolves face by face
+    /// (engine ADR 1331). Runs no font is named for come last, under the
+    /// empty family: the fallback face sets them.
+    pub fn font_asks(&self) -> Vec<(String, u32, Vec<Option<String>>)> {
+        let TextFonts {
+            counts,
+            asked,
+            unnamed,
+            ..
+        } = self.text_fonts();
+        let mut out: Vec<(String, u32, Vec<Option<String>>)> = counts
+            .into_iter()
+            .map(|(family, n)| {
+                let styles = asked
+                    .get(&family)
+                    .map(|s| s.iter().cloned().collect())
+                    .unwrap_or_default();
+                (family, n, styles)
+            })
+            .collect();
+        if unnamed > 0 {
+            out.push((String::new(), unnamed, vec![None]));
+        }
+        out
+    }
+
+    /// The fonts the text asks for, read off every run of every story (its
+    /// tables' cells and footnotes included).
+    fn text_fonts(&self) -> TextFonts {
+        fn walk(scene: &Document, para: &paged_model::Paragraph, out: &mut TextFonts) {
+            for run in &para.runs {
+                let resolved = scene.resolved_run_attrs(para, run);
+                let Some(family) = resolved.font else {
+                    out.unnamed += 1;
+                    continue;
+                };
+                *out.counts.entry(family.clone()).or_default() += 1;
+                let style = resolved.font_style.filter(|s| !s.is_empty());
+                out.asked
+                    .entry(family.clone())
+                    .or_default()
+                    .insert(style.clone());
+                if let Some(style) = style {
+                    out.styles.entry(family).or_default().insert(style);
+                }
+            }
+            let cells = para
+                .table
+                .iter()
+                .flat_map(|t| t.cells.iter())
+                .flat_map(|c| c.paragraphs.iter());
+            let notes = para.footnotes.iter().flat_map(|f| f.paragraphs.iter());
+            for inner in cells.chain(notes) {
+                walk(scene, inner, out);
+            }
+        }
+        let mut out = TextFonts::default();
+        for story in &self.scene.stories {
+            for para in &story.story.paragraphs {
+                walk(&self.scene, para, &mut out);
+            }
+        }
+        out
+    }
+}
+
+/// What [`CanvasModel::text_fonts`] reads off the text.
+#[derive(Default)]
+struct TextFonts {
+    /// Runs per family.
+    counts: std::collections::BTreeMap<String, u32>,
+    /// W1.23 — the distinct `FontStyle` strings per family the text is set
+    /// in.
+    styles: std::collections::BTreeMap<String, std::collections::BTreeSet<String>>,
+    /// Every style the text asks of each family, unstyled included: what
+    /// the default face has to supply to serve the family.
+    asked: std::collections::BTreeMap<String, std::collections::BTreeSet<Option<String>>>,
+    /// Runs no font is named for: set in the fallback face.
+    unnamed: u32,
 }

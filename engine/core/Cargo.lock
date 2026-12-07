@@ -4653,6 +4653,7 @@ name = "paged-host"
 version = "0.0.0"
 dependencies = [
  "anyhow",
+ "bytes",
  "idml-import",
  "paged-canvas",
  "paged-canvas-wasm",
@@ -4671,6 +4672,7 @@ dependencies = [
  "serde",
  "serde_json",
  "tempfile",
+ "ttf-parser",
 ]
 
 [[package]]

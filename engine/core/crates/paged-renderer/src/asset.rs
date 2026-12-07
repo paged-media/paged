@@ -80,6 +80,38 @@ pub trait AssetResolver: Send + Sync {
     fn resolve_icc(&self, name: &str) -> Option<Bytes>;
 }
 
+/// What a host serves on demand behind a resolver's own maps (engine ADR
+/// 1330): the files a document links to, read where they are, and faces
+/// from the host's font sources. A document's builds share one source
+/// (`Arc`), so a source keeps what it read and answers the next build from
+/// it; it is asked from the build's thread.
+///
+/// The engine itself reads no file (ADR 109): a native host implements
+/// this over its disk, a browser host leaves it out.
+pub trait AssetSource: Send + Sync + std::fmt::Debug {
+    /// The bytes of the file the link `uri` (a `LinkResourceURI`) names,
+    /// or `None` when the source finds no such file.
+    fn link(&self, uri: &str) -> Option<Bytes> {
+        let _ = uri;
+        None
+    }
+
+    /// A face of `family` for `style` (IDML's `FontStyle`; `None` is
+    /// Regular) from the host's font sources: the face of that style, else
+    /// the family's nearest. `None` when no source has the family.
+    fn font(&self, family: &str, style: Option<&str>) -> Option<Bytes> {
+        let _ = (family, style);
+        None
+    }
+}
+
+/// The weight a `FontStyle` asks for (100 Thin … 400 Regular … 900
+/// Black), as the renderer reads it off the style name: what a host's font
+/// source matches a style against.
+pub fn style_weight(style: Option<&str>) -> f32 {
+    crate::pipeline::wght_for_font_style(style)
+}
+
 /// In-memory `AssetResolver` backed by `HashMap`s. Useful for tests,
 /// for embedding fonts in the binary, and as a building block for
 /// hosts that want to pre-load assets before rendering.
@@ -102,6 +134,10 @@ pub struct BytesResolver {
     /// folder (the customer-template convention) resolve photos
     /// without manually pre-loading every URI.
     pub link_dirs: Vec<std::path::PathBuf>,
+    /// The host's source of links and faces (engine ADR 1330), asked after
+    /// the maps above: a link the `images` map does not hold, a family no
+    /// registered face serves.
+    pub source: Option<std::sync::Arc<dyn AssetSource>>,
 }
 
 impl BytesResolver {
@@ -135,6 +171,22 @@ impl BytesResolver {
 }
 
 impl BytesResolver {
+    /// A face of `family` from the host's source (engine ADR 1330), unless
+    /// the default face is of that family: the host's own face serves its
+    /// family before a face the machine happens to have installed, so a
+    /// document set in it draws alike on every machine.
+    fn sourced(&self, family: &str, style: Option<&str>) -> Option<Bytes> {
+        let source = self.source.as_ref()?;
+        if self
+            .default_font
+            .as_ref()
+            .is_some_and(|d| face_is_family(d, family))
+        {
+            return None;
+        }
+        source.font(family, style)
+    }
+
     /// The family's italic face for a style that asks for one by weight
     /// ("Medium Italic", "Bold Oblique"): a variable italic registered as
     /// the family's `Italic` serves every weight (the weight comes from
@@ -161,6 +213,8 @@ impl AssetResolver for BytesResolver {
             // Fall through to the bare-family entry when the styled
             // variant isn't registered.
             .or_else(|| self.fonts.get(family).cloned())
+            // …then to the host's font sources (engine ADR 1330)…
+            .or_else(|| self.sourced(family, style))
             // …then to the document-wide default font.
             .or_else(|| self.default_font.clone())
     }
@@ -180,6 +234,14 @@ impl AssetResolver for BytesResolver {
                 substituted: false,
             });
         }
+        // A face of the family from the host's sources is the family, as
+        // a registered bare-family face is.
+        if let Some(bytes) = self.sourced(family, style) {
+            return Some(ResolvedFont {
+                bytes,
+                substituted: false,
+            });
+        }
         self.default_font.clone().map(|bytes| ResolvedFont {
             substituted: !face_supplies(&bytes, family, style),
             bytes,
@@ -188,6 +250,10 @@ impl AssetResolver for BytesResolver {
 
     fn resolve_image(&self, uri: &str) -> Option<Bytes> {
         if let Some(b) = self.images.get(uri).cloned() {
+            return Some(b);
+        }
+        // The host reads the link where it is (engine ADR 1330).
+        if let Some(b) = self.source.as_ref().and_then(|s| s.link(uri)) {
             return Some(b);
         }
         // Real-world URIs are messy: `file:///abs/path`, `file:C:/...`
@@ -583,6 +649,43 @@ mod tests {
         let rf = Plain.resolve_font_traced("Known", None).unwrap();
         assert!(!rf.substituted);
         assert!(Plain.resolve_font_traced("Unknown", None).is_none());
+    }
+}
+
+#[cfg(test)]
+mod source {
+    use super::*;
+
+    #[derive(Debug)]
+    struct Host;
+    impl AssetSource for Host {
+        fn link(&self, uri: &str) -> Option<Bytes> {
+            (uri == "file:/links/a.png").then(|| Bytes::from_static(b"PNG"))
+        }
+        fn font(&self, family: &str, _style: Option<&str>) -> Option<Bytes> {
+            (family == "Host Sans").then(|| Bytes::from_static(b"HOST"))
+        }
+    }
+
+    /// The host's source answers after the maps and before the default
+    /// face, and a face it serves is the family, not a substitute.
+    #[test]
+    fn the_source_answers_after_the_maps_and_before_the_default() {
+        let mut r = BytesResolver::new().with_default_font(b"DEFAULT".to_vec());
+        r.source = Some(std::sync::Arc::new(Host));
+        r.add_font("Inter", None, b"INTER".to_vec());
+        assert_eq!(&r.resolve_font("Inter", None).unwrap()[..], b"INTER");
+        let host = r.resolve_font_traced("Host Sans", Some("Bold")).unwrap();
+        assert_eq!(&host.bytes[..], b"HOST");
+        assert!(!host.substituted);
+        let other = r.resolve_font_traced("Other", None).unwrap();
+        assert_eq!(&other.bytes[..], b"DEFAULT");
+        assert!(other.substituted);
+        assert_eq!(&r.resolve_image("file:/links/a.png").unwrap()[..], b"PNG");
+        r.add_image("file:/links/a.png", b"MAP".to_vec());
+        assert_eq!(&r.resolve_image("file:/links/a.png").unwrap()[..], b"MAP");
+        assert!(r.resolve_image("file:/links/b.png").is_none());
+        assert_eq!(style_weight(Some("Semibold Italic")), 600.0);
     }
 }
 

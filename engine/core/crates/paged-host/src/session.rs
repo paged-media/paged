@@ -113,6 +113,8 @@ pub struct DocSession {
     started: std::time::Instant,
     sink: NoticeSink,
     kept: Vec<Notice>,
+    /// What the session reads links and faces through (engine ADRs 1330, 1331).
+    assets: Option<std::sync::Arc<crate::assets::HostAssets>>,
 }
 
 impl Default for DocSession {
@@ -135,6 +137,7 @@ impl DocSession {
             started: std::time::Instant::now(),
             sink,
             kept: Vec::new(),
+            assets: None,
         }
     }
 
@@ -198,6 +201,46 @@ impl DocSession {
     /// `RegisterFont` has given it.
     pub fn registered_fonts(&self) -> &[paged_canvas::FontEntry] {
         &self.core.font_registry
+    }
+
+    /// Register a face before the session's first load: pushed into the
+    /// worker's registry as `RegisterFont` pushes it, without the wire's
+    /// copy, so the face stays the shared registry's one buffer (engine
+    /// ADRs 1318, 1331). With a document loaded it goes through the wire,
+    /// which lays the document out again. Answers whether it was added.
+    pub fn register_face(&mut self, entry: paged_canvas::FontEntry) -> Result<bool> {
+        if self.core.model.is_none() {
+            return Ok(paged_canvas::push_font_entry(
+                &mut self.core.font_registry,
+                entry,
+            ));
+        }
+        let family = entry.family.clone();
+        let reply = self.send(MainToWorkerKind::RegisterFont {
+            family: family.clone(),
+            style: entry.style,
+            bytes: Vec::from(entry.bytes).into(),
+            // A headless host lays out documents; it has no plugin scene
+            // layers for a scene-scoped face to serve.
+            scope: paged_canvas::channel::FontScope::Document,
+        })?;
+        crate::expect_reply!(reply, WorkerToMainKind::FontRegistered { .. } => true,
+            format!("register font {family:?}"))
+    }
+
+    /// The source of links and faces the session's next load builds with
+    /// (engine ADRs 1330, 1331), and the loaded document too: a document
+    /// loaded with one keeps it.
+    pub fn set_assets(&mut self, assets: Option<std::sync::Arc<crate::assets::HostAssets>>) {
+        self.core.asset_source = assets
+            .clone()
+            .map(|a| a as std::sync::Arc<dyn paged_canvas::AssetSource>);
+        self.assets = assets;
+    }
+
+    /// The source of links and faces the session builds with.
+    pub fn assets(&self) -> Option<&std::sync::Arc<crate::assets::HostAssets>> {
+        self.assets.as_ref()
     }
 
     /// Run a script against the loaded model THROUGH THE WIRE.

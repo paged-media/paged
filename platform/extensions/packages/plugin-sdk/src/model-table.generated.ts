@@ -42,4 +42,4 @@ export const MODEL_DEFAULTS = {"units":"pt","origin":"page","dpi":72} as const;
 
 /** The members the description lists for every object, collection and
  *  document, and the documents API's functions. */
-export const MODEL_MEMBERS: Readonly<Record<string, readonly string[]>> = {"object":["document","kind","address","isValid","properties","get","set"],"collection":["length","item","itemByName","itemById","where","everyItem","toArray"],"document":["handle","name","path","modified","pageCount","isValid","save","saveCopy","close","export","render","package","fillTemplate","activate","within"],"documents":["paged.open","paged.create","paged.documents","paged.activeDocument"]};
+export const MODEL_MEMBERS: Readonly<Record<string, readonly string[]>> = {"object":["document","kind","address","isValid","properties","get","set"],"collection":["length","item","itemByName","itemById","where","everyItem","toArray"],"document":["handle","name","path","modified","pageCount","isValid","links","fonts","save","saveCopy","close","export","render","package","fillTemplate","activate","within"],"documents":["paged.open","paged.create","paged.documents","paged.activeDocument"]};

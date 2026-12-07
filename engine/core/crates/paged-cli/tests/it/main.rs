@@ -12,6 +12,7 @@ mod engine_serve;
 mod golden;
 mod golden_document;
 mod golden_hosts;
+mod golden_links;
 mod golden_read;
 mod invoke_surface;
 mod isolation;

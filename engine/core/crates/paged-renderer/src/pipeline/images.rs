@@ -181,6 +181,7 @@ pub(super) fn emit_rectangle_image(
             page_image_cache,
             decoded_cache,
             rendering,
+            options,
         )
     } else {
         match rect.image_link.as_deref() {
@@ -468,6 +469,7 @@ pub(super) fn emit_polygon_image(
             page_image_cache,
             decoded_cache,
             rendering,
+            options,
         )
     } else {
         match poly.image_link.as_deref() {
@@ -683,6 +685,7 @@ pub(super) fn emit_oval_image(
             page_image_cache,
             decoded_cache,
             rendering,
+            options,
         )
     } else {
         match oval.image_link.as_deref() {
@@ -1304,6 +1307,7 @@ fn resolve_inline_image_bytes(
     page_image_cache: &mut HashMap<String, paged_compose::ImageId>,
     decoded_cache: &mut HashMap<String, paged_compose::DecodedImage>,
     rendering: paged_color::cms::Rendering,
+    options: &PipelineOptions,
 ) -> ImageResolution {
     let base = inline_image_cache_key(element_id, bytes);
     let key = rendering_key(&base, rendering).into_owned();
@@ -1322,7 +1326,7 @@ fn resolve_inline_image_bytes(
     let id = match page_image_cache.get(&key).copied() {
         Some(id) => id,
         None => {
-            if let Some(svg) = cached_svg(&base, None, decoded_cache) {
+            if let Some(svg) = cached_svg(&base, Some(options), decoded_cache) {
                 return svg;
             }
             let decoded = if let Some(d) = decoded_cache.get(&key) {
@@ -1352,6 +1356,11 @@ fn resolve_inline_image_bytes(
                 }
                 if let Some(svg) = placed_svg(bytes, &base, decoded_cache) {
                     return svg;
+                }
+                // An embedded EPS draws from its PostScript as a linked one
+                // does (engine ADR 1330: a link draws the same embedded).
+                if let Some(eps) = placed_eps(bytes, &base, options, decoded_cache) {
+                    return eps;
                 }
                 let Some(d) = decode_image_bytes(bytes, rendering) else {
                     tracing::warn!(len = bytes.len(), "inline image decode failed; skipping");

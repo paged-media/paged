@@ -707,6 +707,17 @@ fn host_functions() -> Vec<HostFn> {
            "The template's fields (engine ADR 1001): each field's name, kind, constraints and value — what `paged template fields --json` lists."),
         f!("paged.exportProfiles", "(kind)", "[{name, kind, description}] JSON", "document",
            "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."),
+        // --- a document's links and fonts (engine ADRs 1330, 1331) ---
+        f!("paged.documentLinks", "(handle?)", "[{id, name, uri, path, status, size, modified, format, drawn}]", "document",
+           "The document's links: each placed file by its frame's address (id), where it resolves now (path: a sandbox path, null outside the sandbox or when missing) and its status: normal, missing, outOfDate (the file changed since the document read it) or embedded. Links are read from disk when the document draws; what `paged links list` prints."),
+        f!("paged.relinkLink", "(handle, link, path)", "{id, name, uri, path, status, …}", "document",
+           "Point a link (its id or a link of documentLinks) at the file at a sandbox path: one undo step that keeps the frame and the picture's size in it. What `paged links relink` does."),
+        f!("paged.updateLink", "(handle, link)", "{id, name, uri, path, status, …}", "document",
+           "Read a link's file again and draw the document with it: what an out-of-date link needs."),
+        f!("paged.embedLink", "(handle, link)", "{id, name, uri, path, status, …}", "document",
+           "Embed a link's file in the document as it is on disk now; the link keeps its name. One undo step. What `paged links embed` does."),
+        f!("paged.documentFonts", "(handle?)", "[{family, style, status, origin, path, postscriptName, runs}]", "document",
+           "The fonts the document's text is set in and what serves each: status installed, substituted (the fallback or another style of the family sets it) or missing; origin registered, document (its Document fonts folder), folder, system or fallback. What `paged fonts` prints."),
         // --- console (captured into the run output) ---
         // All four are declared, not folded into one: a generated
         // consumer that lists the catalog was advertising a `console`

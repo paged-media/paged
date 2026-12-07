@@ -1,0 +1,18 @@
+$ paged links list linked.paged --json
+--- exit: 0
+--- stdout
+[
+  {
+    "drawn": false,
+    "format": "PNG",
+    "id": "rectangle:u5",
+    "modified": null,
+    "name": "picture.png",
+    "path": null,
+    "size": null,
+    "status": "missing",
+    "uri": "picture.png"
+  }
+]
+--- stderr
+(empty)

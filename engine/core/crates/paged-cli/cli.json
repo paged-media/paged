@@ -146,6 +146,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": null,
@@ -265,6 +321,62 @@
           "takesValues": true,
           "valueNames": [
             "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
           ]
         }
       ],
@@ -557,6 +669,62 @@
           "takesValues": true,
           "valueNames": [
             "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
           ]
         }
       ],
@@ -988,6 +1156,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": "Author a document by running a `.js` file against it.\n\nEvery image link the script makes with `paged.placeImage(frame, uri)` is then embedded from disk — the uri absolute, `file://`, or relative to the script's folder, the document's folder, then the working directory — an `.svg` as native page items in the frame's box. A link no file serves stays a link, with a warning.\n\nThe script runs on the application host: it can open, create, save, export and close documents itself (`paged.open`, `paged.create`, `doc.save`, `doc.export`, `doc.close`), in the sandbox `--mount` names (the working directory at `/` when none is named). DOC, when given, is open and active when the script starts.",
@@ -1135,6 +1359,62 @@
           "takesValues": true,
           "valueNames": [
             "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
           ]
         }
       ],
@@ -1482,6 +1762,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": null,
@@ -1587,6 +1923,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -1711,6 +2103,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Story `Self` id (from `paged read collection <doc> stories`)",
               "long": null,
               "name": "story_id",
@@ -1831,6 +2279,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Story `Self` id",
               "long": null,
               "name": "story_id",
@@ -1947,6 +2451,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -2082,6 +2642,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": null,
@@ -2187,6 +2803,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -2307,6 +2979,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -2473,6 +3201,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Gradient `Self` id",
               "long": null,
               "name": "gradient_id",
@@ -2589,6 +3373,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -2713,6 +3553,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`kind:id` addresses",
               "long": null,
               "name": "ids",
@@ -2829,6 +3725,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -2953,6 +3905,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Group `Self` id (bare, not an address)",
               "long": null,
               "name": "group_id",
@@ -3069,6 +4077,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -3193,6 +4257,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`textFrame:<id>` address",
               "long": null,
               "name": "id",
@@ -3309,6 +4429,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -3503,6 +4679,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "`kind:id` addresses, front to back",
               "long": null,
               "name": "ids",
@@ -3634,6 +4866,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -3802,6 +5090,62 @@
             },
             {
               "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Element `Self` id of the frame holding the image",
               "long": null,
               "name": "element_id",
@@ -3932,6 +5276,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -4080,6 +5480,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             },
             {
@@ -4457,6 +5913,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": "Put an image file into a graphic frame, or an SVG in its place.\n\nThe engine's only image lane through this door is inline bytes — a `placeImage` link resolves against a resolver the CLI never populates. This is the same `Mutation::ReplaceImageBytes`, handed a file. An `.svg` goes through the engine's SVG import instead: native, editable page items fitted proportionally and centred in the frame's box, which they replace.",
@@ -4775,6 +6287,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": "Set one property of any object (ADR 132, `Mutation::Set`).\n\nTARGET is one address (ADR 131): `doc`, `rectangle:<id>`, `frame:<id>`, `storyRange:…`, `page:#2`, `layer:<id>`, `swatch:Color/Red`, `style:object/<id>`, `cell:<table>/0,1`, `textVariable:<id>`, … — a selector is not a target (`paged query` lists what one matches). The protocol-70 target object (`{\"kind\":\"layer\",\"layerId\":\"ua\"}`) is accepted, deprecated. PATH is any `propertySchemas` row for the target's kind. VALUE is JSON when it parses (`12`, `true`, `[0,0,100,100]`), a string otherwise (`3mm`, `CenterAlign`), coerced by the path's schema. Prints the value read back.",
@@ -4894,6 +6462,62 @@
           "takesValues": true,
           "valueNames": [
             "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
           ]
         }
       ],
@@ -5399,6 +7023,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": "Apply one wire operation to a document (`Mutation`, by its tag).\n\nOP is any operation the catalog lists (`paged ops`), so every op is a verb here, not only through `paged script`. ARGS are the op's arguments as the wire takes them: inline JSON (`'{\"pageId\":\"u1\",\"bounds\":[0,0,100,100]}'`), `-` for stdin, or a JSON file; none means `{}`. Prints `{op, appliedSeq, createdId, minted}`. `bindCreated` is invoked only inside a `batch`.",
@@ -5554,6 +7234,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             }
           ],
@@ -5889,6 +7625,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": "Resolve the bindings at one record and write their values.\n\nEach `--source ID=FILE` is imported into the store under the recipe's source id; every query passes the query guard first (a document's queries are code it carries). Property bindings are written on the objects their selectors name, variable bindings on their text variables, as `paged set` writes; tables, local images, barcodes and rules in their frames. A record flow is paginated into one frame per page from the page of its bound frame, adding pages, and replaces the flow an earlier apply placed; like a rule, it places every record, so `--record` does not restrict it. A remote image is fetched only from an origin `--allow-origin` lists; a document asset id (`asset:<id>`) is placed from the bytes a `.paged` container carries. Bindings the headless lane cannot write (a remote image of an unlisted origin, an asset id the document does not carry) are listed, not skipped. A binding that fails makes the command exit non-zero, after the report is printed and `--out` written, naming each failed binding.",
@@ -6004,6 +7796,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             }
           ],
@@ -6124,6 +7972,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             }
           ],
@@ -6273,6 +8177,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": "Write one part and save the container back.\n\nThe write lands in the loaded model; `--save` is what puts it on disk. Without it the command reports what it would have written and changes nothing — a container write is not something to do by accident.",
@@ -6407,6 +8367,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": "Delete one part and save the container back.\n\nLike `write`, the delete lands in the loaded model and `--save` is what puts it on disk. Deleting a part that is not there is not an error; the command says so.",
@@ -6528,6 +8544,62 @@
           "takesValues": true,
           "valueNames": [
             "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
           ]
         }
       ],
@@ -6693,6 +8765,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": null,
@@ -6791,6 +8919,62 @@
           "takesValues": true,
           "valueNames": [
             "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
           ]
         }
       ],
@@ -7011,6 +9195,62 @@
           "valueNames": [
             "NAME|FILE"
           ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
         }
       ],
       "longAbout": "Serve paged's HTTP API: stateless `POST /run` calls that bring a document and take back the result (paged.server's headless lane).\n\n`engine-serve` is the same command under its earlier name, which the deployments of the headless lane start (engine ADR 1324).",
@@ -7122,6 +9362,62 @@
               "takesValues": true,
               "valueNames": [
                 "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
               ]
             }
           ],
@@ -7413,6 +9709,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": null,
@@ -7533,6 +9885,62 @@
               "valueNames": [
                 "NAME|FILE"
               ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
             }
           ],
           "longAbout": null,
@@ -7540,6 +9948,1044 @@
           "subcommands": []
         }
       ]
+    },
+    {
+      "about": "A document's links: where each file resolves and its status; relink one, embed them (engine ADR 1330)",
+      "args": [],
+      "longAbout": "A document's links: where each file resolves and its status; relink one, embed them (engine ADR 1330).\n\nA link is read from disk when the document is drawn: its own path, then `--link-map`'s, the document's folder and its `Links/`, then `--link-folder`'s. Nothing is embedded unless asked.",
+      "name": "links",
+      "subcommands": [
+        {
+          "about": "Every placed file: its link, where it resolves now, and its status (normal, missing, outOfDate, embedded)",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Answer JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "list",
+          "subcommands": []
+        },
+        {
+          "about": "Point one link at another file, keeping its frame and the picture's size in it, and write the result (.paged, .idml, .pdf)",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The link, by its frame's address (`rectangle:u1f`, as `list` prints it)",
+              "long": null,
+              "name": "link",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "LINK"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The file the link names from now on",
+              "long": null,
+              "name": "file",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Where to write; the extension names the format",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
+              "defaults": [
+                "pdf17"
+              ],
+              "help": "\"pdf17\" (default) or \"pdfx4\". X-4 needs a resolvable output intent — give one here or let the document's profile serve",
+              "long": "standard",
+              "name": "standard",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "STANDARD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Output-intent profile NAME, resolved against what this run registered. Defaults to the working space",
+              "long": "output-intent",
+              "name": "output_intent",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_INTENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Human-readable output condition for the OutputIntent dict",
+              "long": "output-condition",
+              "name": "output_condition",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_CONDITION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks, registration marks, colour bars, page info",
+              "long": "marks",
+              "name": "marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "0-based inclusive page range, e.g. `0-9`",
+              "long": "pages",
+              "name": "pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's bookmarks as the PDF outline",
+              "long": "bookmarks",
+              "name": "bookmarks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's \"Create Tagged PDF\" writes it",
+              "long": "tagged",
+              "name": "tagged",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
+              "long": "comments",
+              "name": "comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "relink",
+          "subcommands": []
+        },
+        {
+          "about": "Embed the files of the named links (every link, when none is named) in the document, and write the result (.paged, .idml, .pdf)",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The links, by their frames' addresses",
+              "long": null,
+              "name": "links",
+              "positional": true,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "LINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Where to write; the extension names the format",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
+              "defaults": [
+                "pdf17"
+              ],
+              "help": "\"pdf17\" (default) or \"pdfx4\". X-4 needs a resolvable output intent — give one here or let the document's profile serve",
+              "long": "standard",
+              "name": "standard",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "STANDARD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Output-intent profile NAME, resolved against what this run registered. Defaults to the working space",
+              "long": "output-intent",
+              "name": "output_intent",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_INTENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Human-readable output condition for the OutputIntent dict",
+              "long": "output-condition",
+              "name": "output_condition",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_CONDITION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks, registration marks, colour bars, page info",
+              "long": "marks",
+              "name": "marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "0-based inclusive page range, e.g. `0-9`",
+              "long": "pages",
+              "name": "pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's bookmarks as the PDF outline",
+              "long": "bookmarks",
+              "name": "bookmarks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's \"Create Tagged PDF\" writes it",
+              "long": "tagged",
+              "name": "tagged",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
+              "long": "comments",
+              "name": "comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "embed",
+          "subcommands": []
+        }
+      ]
+    },
+    {
+      "about": "The fonts a document's text is set in and what serves each: the missing-font report (engine ADR 1331)",
+      "args": [
+        {
+          "defaults": [],
+          "help": "IDML or `.paged` document",
+          "long": null,
+          "name": "doc",
+          "positional": true,
+          "repeatable": false,
+          "required": true,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DOC"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Answer JSON",
+          "long": "json",
+          "name": "json",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "JSON"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Font file or directory to make available, repeatable",
+          "long": "fonts",
+          "name": "fonts",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+          "long": "font-family",
+          "name": "font_family",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "NAME[/STYLE]=PATH"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+          "long": "font",
+          "name": "font",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+          "long": "no-default-font",
+          "name": "no_default_font",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_DEFAULT_FONT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+          "long": "cmyk-profile",
+          "name": "cmyk_profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "NAME|FILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+          "long": "font-folder",
+          "name": "font_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+          "long": "no-system-fonts",
+          "name": "no_system_fonts",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_SYSTEM_FONTS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+          "long": "link-folder",
+          "name": "link_folders",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+          "long": "link-map",
+          "name": "link_map",
+          "positional": false,
+          "repeatable": true,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FROM=TO"
+          ]
+        }
+      ],
+      "longAbout": "The fonts a document's text is set in and what serves each: the missing-font report (engine ADR 1331).\n\nA face comes from the flags (`--fonts`, `--font-family`), the document's `Document fonts/`, `--font-folder`'s folders or the system's (`--no-system-fonts` leaves them out); text no face serves is set in the fallback face (`substituted`) or not at all (`missing`).",
+      "name": "fonts",
+      "subcommands": []
     },
     {
       "about": "The local library of documents `paged mcp` serves",
@@ -7721,6 +11167,98 @@
           ],
           "longAbout": "Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server.\n\nPrints what the script wrote, then its result; a script that fails exits 1 with InDesign's error number and message.",
           "name": "run",
+          "subcommands": []
+        },
+        {
+          "about": "Print the script that converts InDesign documents (`.indd`, `.indt`) to IDML, to run in your own InDesign (PM-0022 §3)",
+          "args": [
+            {
+              "defaults": [],
+              "help": "Write the script here instead of to standard output",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The folder to convert when the script is run without arguments",
+              "long": "source",
+              "name": "source",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SOURCE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The folder to write into. Default: the source folder",
+              "long": "target",
+              "name": "target",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "TARGET"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Convert the documents of the source's subfolders too",
+              "long": "recursive",
+              "name": "recursive",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RECURSIVE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Export a reference PDF beside each IDML with this PDF preset (as InDesign names it), to compare paged's output with",
+              "long": "pdf",
+              "name": "pdf",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PRESET"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Convert a document whose IDML is already there again",
+              "long": "overwrite",
+              "name": "overwrite",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "OVERWRITE"
+              ]
+            }
+          ],
+          "longAbout": "Print the script that converts InDesign documents (`.indd`, `.indt`) to IDML, to run in your own InDesign (PM-0022 §3).\n\nThe script converts every document of a folder (the `source` script argument, else the one given here, else it asks) into `<name>.idml` beside it, or in the `target` folder: the IDML paged opens in the document's place. It writes `conversion-report.json` there: per document the status, the missing links and the fonts that are not installed.",
+          "name": "converter",
           "subcommands": []
         }
       ]

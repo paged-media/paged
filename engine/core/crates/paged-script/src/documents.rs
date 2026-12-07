@@ -376,3 +376,144 @@ pub(crate) fn template_fields(_: &JsValue, _: &[JsValue], _: &mut Context) -> Js
     let rows = crate::with_model(|m| m.template_fields());
     Ok(js_string!(serde_json::to_string(&rows).unwrap_or_default()).into())
 }
+
+// ------------------------------------ links and fonts (engine ADRs 1330, 1331)
+
+/// The functions below, installed on `paged` beside the lifecycle.
+pub(crate) fn install(paged: &boa_engine::JsObject, ctx: &mut Context) -> JsResult<()> {
+    type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
+    let functions: [(&str, Native, usize); 5] = [
+        ("documentLinks", links, 1),
+        ("relinkLink", relink, 3),
+        ("updateLink", update_link, 2),
+        ("embedLink", embed_link, 2),
+        ("documentFonts", fonts, 1),
+    ];
+    for (name, f, length) in functions {
+        let function =
+            boa_engine::object::FunctionObjectBuilder::new(ctx.realm(), crate::budget::guarded(f))
+                .name(js_string!(name))
+                .length(length)
+                .build();
+        paged.set(js_string!(name), function, false, ctx)?;
+    }
+    Ok(())
+}
+
+/// SDK Phase 5 (v1 sweep) — `paged.links()`, the legacy-shape alias for
+/// `paged.collection("links")`: the model's placed-asset list, as JSON
+/// text. `paged.documentLinks()` is the host's report.
+pub(crate) fn model_links(_: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<JsValue> {
+    let s = crate::with_model(|m| serde_json::to_string(&m.links()).unwrap_or_default());
+    Ok(JsValue::from(js_string!(s)))
+}
+
+/// A link a script names: its id (`rectangle:u1f`), or a link object of
+/// `doc.links` (its `id`).
+fn link_arg(v: &JsValue, ctx: &mut Context) -> JsResult<String> {
+    let v = match v.as_object() {
+        Some(o) => o.get(js_string!("id"), ctx)?,
+        None => v.clone(),
+    };
+    match v.as_string() {
+        Some(s) => Ok(s.to_std_string_escaped()),
+        None => Err(throw("invalidLink", "a link is its id, a string", ctx)),
+    }
+}
+
+fn to_js<T: serde::Serialize>(v: &T, ctx: &mut Context) -> JsResult<JsValue> {
+    json_value(&serde_json::to_value(v).unwrap_or_default(), ctx)
+}
+
+/// `paged.documentLinks(handle?)` → the document's links: `{ id, name, uri,
+/// path, status, size, modified, format, drawn }` each. Inside one document
+/// (no host) the model's own: a status of `normal`, `missing` or `embedded`,
+/// no path.
+pub(crate) fn links(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let rows = match with_host(|h| h.links(doc)) {
+        Some(r) => serde_json::to_value(r.map_err(|e| host_error(e, ctx))?).unwrap_or_default(),
+        None => {
+            let rows: Vec<Value> = crate::with_model(|m| m.links())
+                .into_iter()
+                .map(|l| {
+                    let status = if l.embedded {
+                        "embedded"
+                    } else if l.status == "missing" {
+                        "missing"
+                    } else {
+                        "normal"
+                    };
+                    let name = l.uri.rsplit(['/', '\\']).next().unwrap_or_default();
+                    serde_json::json!({
+                        "id": format!("{}:{}", l.host_kind.to_ascii_lowercase(), l.host_self_id),
+                        "name": name, "uri": l.uri, "path": null, "status": status,
+                        "size": null, "modified": null, "format": "", "drawn": l.status == "ok",
+                    })
+                })
+                .collect();
+            Value::Array(rows)
+        }
+    };
+    json_value(&rows, ctx)
+}
+
+/// `paged.relinkLink(handle, link, path)` → the link: pointed at the file
+/// at the sandbox path, one undo step that keeps the frame and the
+/// picture's size in it.
+pub(crate) fn relink(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let link = link_arg(args.get_or_undefined(1), ctx)?;
+    let file = path_arg(args.get_or_undefined(2), ctx)?;
+    host::touch_doc(doc);
+    let row = on_host("relinking", ctx, |h| h.relink(doc, &link, &file))?;
+    to_js(&row, ctx)
+}
+
+/// `paged.updateLink(handle, link)` → the link, its file read again.
+pub(crate) fn update_link(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let link = link_arg(args.get_or_undefined(1), ctx)?;
+    let row = on_host("updating a link", ctx, |h| h.update_link(doc, &link))?;
+    to_js(&row, ctx)
+}
+
+/// `paged.embedLink(handle, link)` → the link, its file's bytes now in the
+/// document: one undo step.
+pub(crate) fn embed_link(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let link = link_arg(args.get_or_undefined(1), ctx)?;
+    host::touch_doc(doc);
+    let row = on_host("embedding a link", ctx, |h| h.embed_link(doc, &link))?;
+    to_js(&row, ctx)
+}
+
+/// `paged.documentFonts(handle?)` → the fonts the document's text is set
+/// in: `{ family, style, status, origin, path, postscriptName, runs }`
+/// each. Inside one document (no host) the model's own: `installed` or
+/// `substituted` by family, no origin or path.
+pub(crate) fn fonts(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(args.get_or_undefined(0), ctx)?;
+    let rows = match with_host(|h| h.document_fonts(doc)) {
+        Some(r) => serde_json::to_value(r.map_err(|e| host_error(e, ctx))?).unwrap_or_default(),
+        None => {
+            let (asks, summary) = crate::with_model(|m| (m.font_asks(), m.fonts()));
+            let rows: Vec<Value> = asks
+                .into_iter()
+                .flat_map(|(family, runs, styles)| {
+                    let missing = summary.iter().any(|s| s.family == family && s.is_missing);
+                    styles.into_iter().map(move |style| {
+                        serde_json::json!({
+                            "family": family,
+                            "style": style.unwrap_or_else(|| "Regular".into()),
+                            "status": if missing { "substituted" } else { "installed" },
+                            "origin": null, "path": null, "postscriptName": null, "runs": runs,
+                        })
+                    })
+                })
+                .collect();
+            Value::Array(rows)
+        }
+    };
+    json_value(&rows, ctx)
+}

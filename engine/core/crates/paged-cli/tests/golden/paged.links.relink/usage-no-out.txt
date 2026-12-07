@@ -1,0 +1,11 @@
+$ paged links relink linked.paged rectangle:u5 other.png
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --out <OUT>
+
+Usage: paged links relink --out <OUT> <DOC> <LINK> <FILE>
+
+For more information, try '--help'.

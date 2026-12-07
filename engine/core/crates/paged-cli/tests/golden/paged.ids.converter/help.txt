@@ -1,0 +1,32 @@
+$ paged ids converter --help
+--- exit: 0
+--- stdout
+Print the script that converts InDesign documents (`.indd`, `.indt`) to IDML, to run in your own InDesign (PM-0022 §3).
+
+The script converts every document of a folder (the `source` script argument, else the one given here, else it asks) into `<name>.idml` beside it, or in the `target` folder: the IDML paged opens in the document's place. It writes `conversion-report.json` there: per document the status, the missing links and the fonts that are not installed.
+
+Usage: paged ids converter [OPTIONS]
+
+Options:
+  -o, --out <OUT>
+          Write the script here instead of to standard output
+
+      --source <SOURCE>
+          The folder to convert when the script is run without arguments
+
+      --target <TARGET>
+          The folder to write into. Default: the source folder
+
+      --recursive
+          Convert the documents of the source's subfolders too
+
+      --pdf <PRESET>
+          Export a reference PDF beside each IDML with this PDF preset (as InDesign names it), to compare paged's output with
+
+      --overwrite
+          Convert a document whose IDML is already there again
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

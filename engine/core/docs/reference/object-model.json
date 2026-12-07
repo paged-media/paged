@@ -69,7 +69,23 @@
         "path",
         "modified",
         "pageCount",
-        "isValid"
+        "isValid",
+        "links",
+        "fonts"
+      ]
+    },
+    "font": {
+      "about": "a font the document's text is set in (engine ADR 1331), an item of document.fonts",
+      "calls": "paged.documentFonts",
+      "methods": [],
+      "properties": [
+        "family",
+        "style",
+        "status",
+        "origin",
+        "path",
+        "postscriptName",
+        "runs"
       ]
     },
     "functions": [
@@ -77,7 +93,40 @@
       "paged.create",
       "paged.documents",
       "paged.activeDocument"
-    ]
+    ],
+    "link": {
+      "about": "a document's link (engine ADR 1330), an item of document.links: the host's report row when it was read",
+      "calls": "paged.documentLinks",
+      "methods": [
+        {
+          "args": "(path)",
+          "calls": "paged.relinkLink",
+          "name": "relink"
+        },
+        {
+          "args": "()",
+          "calls": "paged.updateLink",
+          "name": "update"
+        },
+        {
+          "args": "()",
+          "calls": "paged.embedLink",
+          "name": "embed"
+        }
+      ],
+      "properties": [
+        "id",
+        "name",
+        "uri",
+        "path",
+        "status",
+        "size",
+        "modified",
+        "format",
+        "drawn",
+        "document"
+      ]
+    }
   },
   "kinds": [
     {
