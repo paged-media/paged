@@ -82,6 +82,17 @@ vendored from `@paged-media/canvas-wasm` and `@paged-media/introspect-wasm` 0.73
   list and struct values included; `host.widgets.PropertyField` / `PropertyFrame` for React
   panels; `validatePanelSchema` for bundle tests; `publishObjectList` feeds a list row from
   a selector.
+- **paged's object model for plug-ins (0.74.3-canary.120, API 0.2.565,
+  [ADR 1112](adr/1112-plugins-hold-pageds-object-model.md)).** `host.model` is the
+  object model of `paged.*` scripts (engine ADR 1322): documents, references,
+  collections, `everyItem()`, `properties`, units and origin, each kind's methods. Every
+  call is one script run through the host-object loop, so the engine's `object_model.js`
+  is the one implementation; references cross runs as their JSON (`paged.object`). The
+  types and the runtime's table are generated from the engine's `object-model.json`
+  (`scripts/gen-object-model.mjs --check`); `test/model-parity.spec.ts` runs the same
+  operations through a script and through `host.model` and compares every read and the
+  document digest. `paged-node` plug-ins have it, and `paged-node run` modules as
+  `paged.model`.
 - **Every committed change is reported (0.2.55-canary.0,
   [ADR 327](adr/327-every-committed-change-is-reported.md)).** `document.onDidChange`
   reports a canvas gesture's commit (`gestureCommitted`) and a script run (`scriptResult`,

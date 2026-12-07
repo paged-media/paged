@@ -538,7 +538,7 @@
         return collection(owner, def, filters.concat([f]));
       },
       everyItem() {
-        return everyItem(items);
+        return everyItem(items, KINDS.get(def.of));
       },
       toArray() {
         return items();
@@ -570,8 +570,9 @@
   }
 
   // Every item at once: a read answers an array, a write sets every item
-  // as one paged.batch per document, a method call answers an array.
-  function everyItem(items) {
+  // as one paged.batch per document, a method call answers an array (an
+  // empty one when there are no items: the kind says what is a method).
+  function everyItem(items, kind) {
     return new Proxy(
       {},
       {
@@ -582,7 +583,12 @@
           if (prop === "toArray") return () => list;
           if (prop === "properties") return list.map((o) => o.properties);
           const first = list[0];
-          if (first && typeof first[prop] === "function") {
+          const callable = first
+            ? typeof first[prop] === "function"
+            : prop === "get" ||
+              prop === "set" ||
+              (!!kind && kind.methods.some((m) => m.name === prop));
+          if (callable) {
             return (...args) => list.map((o) => o[prop](...args));
           }
           return list.map((o) => o[prop]);
@@ -666,5 +672,28 @@
   paged.create = (options) => documentOf(native.create(options));
   paged.documents = () => native.documents().map(documentOf);
   paged.activeDocument = () => documentOf(native.activeDocument());
+  // A reference as an object again, from what its toJSON answers
+  // ({ document, address }; a document's { document }): a reference that
+  // left a run (to a host, a plug-in, a label) resolves here on every
+  // access like any other, so a deleted item or a closed document reads
+  // nothing and says so through isValid. `kind` names the kind the address
+  // alone does not.
+  paged.object = (reference) => {
+    const r = reference;
+    if (
+      r === null ||
+      typeof r !== "object" ||
+      typeof r.document !== "number" ||
+      (r.address !== undefined && typeof r.address !== "string") ||
+      (r.kind !== undefined && typeof r.kind !== "string")
+    ) {
+      throw new TypeError(
+        "paged.object({ document, address?, kind? }): an object's toJSON",
+      );
+    }
+    const doc = documentOf(r.document);
+    if (r.address === undefined || r.address === "doc") return doc;
+    return objectOf(doc, r.address, r.kind || null);
+  };
   paged.Document = Document;
 }

@@ -187,6 +187,9 @@ fn every_item_reads_an_array_and_writes_every_item_as_one_step() {
         // A refused value leaves every item as it was.
         try { d.frames.everyItem().frameOpacity = "lots" } catch (e) { console.log(e.code) }
         console.log(JSON.stringify(d.frames.everyItem().frameOpacity));
+        // No items: a read and a method answer an empty array.
+        const none = d.frames.where("[label.Label='none']").everyItem();
+        console.log(JSON.stringify([none.get("frameOpacity", { units: "mm" }), none.delete(), none.label]));
         "#,
     );
     assert_eq!(
@@ -196,7 +199,8 @@ fn every_item_reads_an_array_and_writes_every_item_as_one_step() {
             "[25,25,25]",
             "[\"frame\",\"frame\",\"frame\"]",
             "invalidValue",
-            "[25,25,25]"
+            "[25,25,25]",
+            "[[],[],[]]"
         ]
     );
     // The run is one undo step: the three frames and both writes undo
@@ -317,6 +321,99 @@ fn the_model_s_own_members_a_thread_overflow_a_label() {
         ]
     );
     drop(dir);
+}
+
+/// A reference leaves a run as its JSON (a host, a plug-in, a label keeps
+/// it) and `paged.object` makes it the object again in a later run: it
+/// names its document, and reads nothing once the document is closed.
+#[test]
+fn a_reference_crosses_runs_as_its_json() {
+    let (mut host, _dir) = host(&[]);
+    let made = lines(
+        &mut host,
+        r#"
+        const a = paged.create({ size: "200x100" });
+        const b = paged.create({ size: "300x300" });
+        const f = a.pages[0].insertTextFrame([10, 10, 50, 90]);
+        console.log(JSON.stringify(f));
+        console.log(JSON.stringify(b));
+        "#,
+    );
+    let (frame, doc_b) = (&made[0], &made[1]);
+    let out = lines(
+        &mut host,
+        &format!(
+            r#"
+            const f = paged.object({frame});
+            // b is active; the frame still reads and writes its own document.
+            console.log(f.kind, f.isValid, JSON.stringify(f.frameBounds), f.document !== paged.activeDocument());
+            paged.units = "in";
+            f.frameBounds = [1, 1, 2, 2];
+            console.log(paged.object({doc_b}).pages.length, f.document.frames.length);
+            "#
+        ),
+    );
+    assert_eq!(out, ["frame true [10,10,50,90] true", "1 1"]);
+    let out = lines(
+        &mut host,
+        &format!(
+            r#"
+            const f = paged.object({frame});
+            console.log(JSON.stringify(f.frameBounds));
+            f.document.close();
+            console.log(f.isValid, paged.object({frame}).isValid, paged.object({frame}).document.isValid);
+            "#
+        ),
+    );
+    assert_eq!(out, ["[72,72,144,144]", "false false false"]);
+}
+
+/// Inside one document a reference's JSON is the object again too: a
+/// write through it is the item's, a deleted item says so, and anything
+/// that is not an object's JSON is refused.
+#[test]
+fn inside_one_document_a_reference_s_json_is_the_object_again() {
+    let mut m = CanvasModel::new_blank("om", 612.0, 792.0, CanvasOptions::default()).unwrap();
+    let mut run = |src: &str| {
+        let r = execute_script(&mut m, src);
+        (r.error, r.output)
+    };
+    let (error, out) = run(
+        "console.log(JSON.stringify(paged.activeDocument().pages[0].insertTextFrame([72, 72, 200, 300])))",
+    );
+    assert_eq!(error, None);
+    let json = out[0].trim_start_matches("[log] ").to_string();
+    assert!(
+        json.starts_with("{\"document\":0,\"address\":\"textFrame:"),
+        "{json}"
+    );
+    let (error, out) = run(&format!(
+        r#"
+        const f = paged.object({json});
+        f.label = "kept";
+        const p = paged.activeDocument().pages[0];
+        console.log(f.kind, f.address === {json}.address, f.isValid, paged.activeDocument().frames[0].label);
+        console.log(paged.object({{ document: 0 }}) === paged.activeDocument(),
+          paged.object({{ document: 0, address: p.address, kind: "page" }}).kind);
+        f.delete();
+        console.log(f.isValid, paged.object({json}).isValid);
+        for (const bad of ["textFrame:u1", {{ address: "doc" }}, {{ document: 0, address: 3 }}]) {{
+          try {{ paged.object(bad) }} catch (e) {{ console.log(e.name, e.message.includes("toJSON")) }}
+        }}
+        "#
+    ));
+    assert_eq!(error, None, "{out:?}");
+    assert_eq!(
+        out,
+        [
+            "[log] frame true true kept",
+            "[log] true page",
+            "[log] false false",
+            "[log] TypeError true",
+            "[log] TypeError true",
+            "[log] TypeError true"
+        ]
+    );
 }
 
 /// Inside one document (the editor's scripts) the model works on that

@@ -93,6 +93,31 @@ const loaded = loadBundle(() => fake.editor, bundle, {
 loaded.dispose();
 ```
 
+## paged's object model
+
+`host.model` is the object model a `paged.*` script holds: documents, objects
+that name their document and resolve on every access, collections, every item
+at once, whole-object properties, lengths in a chosen unit. It is answered by
+the engine's own model (every call is one script run), and its types are
+generated from the engine's description, so they grow with it.
+
+```ts
+const doc = await host.model.activeDocument();
+host.model.units = "mm";
+const page = await doc!.pages.item(0);
+const frame = await page!.insertTextFrame([20, 20, 60, 100]);
+await frame!.set("label", "headline");
+const story = await frame!.get("story");
+await story!.insertText(0, "Hello");
+// Every item: an array read, one write (one undo step).
+await doc!.frames.everyItem().set("frameStrokeWeight", 0.5);
+const labels = await doc!.frames.everyItem().get("label");
+```
+
+Reads need `capabilities.document.read`, writes `capabilities.document.write`;
+a refusal rejects with `ModelError` and the engine's `code`. Probe
+`host.supports("model@1")`.
+
 ## Versions
 
 Two numbers, with different jobs:

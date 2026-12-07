@@ -6244,6 +6244,7 @@
     }
   ],
   "object": {
+    "json": "toJSON() answers { document, address } (a document: { document }); paged.object(json) is the reference again, resolved on every access",
     "methods": [
       {
         "args": "(path, { units, origin }?)",

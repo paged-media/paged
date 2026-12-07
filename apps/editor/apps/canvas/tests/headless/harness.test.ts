@@ -130,6 +130,24 @@ describe("headless editor", () => {
     expect(Object.keys((await ed.dump()).elements)).not.toContain(FRAME);
   });
 
+  test("a plugin host's object model is the one Boa scripts hold (extensions ADR 1112)", async () => {
+    ed = await createHeadlessEditor({ idml: gestureFixture("targets") });
+    const model = ed.host().model;
+    const doc = (await model.activeDocument())!;
+    const first = (await doc.pages.itemById(T.pageId))!;
+    const frames = await first.frames.toArray();
+    expect(frames.length).toBeGreaterThan(0);
+    await frames[0]!.set("label", "from the model");
+    const read = await ed.script(
+      `console.log(paged.object(${JSON.stringify(frames[0])}).label)`,
+    );
+    expect(read.output).toEqual(["[log] from the model"]);
+    // One write through the model is one undo step of the editor's.
+    await ed.invoke("paged.editor.undo");
+    await ed.idle();
+    expect(await frames[0]!.get("label")).not.toBe("from the model");
+  });
+
   test("two editors share the wasm module, never a document", async () => {
     ed = await createHeadlessEditor({ idml: gestureFixture("targets") });
     const other = await createHeadlessEditor({ blank: [300, 300] });

@@ -79,8 +79,7 @@ import type {
   ToolPreviewShape,
   ViewContribution,
 } from "./editor.js";
-import type { SceneLayer } from "./wire.js";
-import type { MediaItem, MediaKind, MediaSource } from "./wire.js";
+import type { MediaItem, MediaKind, MediaSource, SceneLayer } from "./wire.js";
 import type { ExportPdfWireOptions, PreflightFinding } from "./wire.js";
 
 import type { AssetSurface } from "./assets.js";
@@ -90,6 +89,7 @@ import type {
 } from "./binding-provider.js";
 import type { ClipboardSurface } from "./clipboard.js";
 import type { MlSurface } from "./ml.js";
+import type { ModelDoor } from "./model.js";
 import type { CommentAnchorContribution, CommentsSurface } from "./comments.js";
 import type {
   WorkbookEditorContribution,
@@ -4028,7 +4028,7 @@ export interface StringsSurface {
   t(key: string, params?: MessageParams): string;
 }
 
-export interface BundleHost {
+export interface BundleHost extends ModelDoor {
   /** The bundle's own manifest (read-only). */
   readonly manifest: PluginManifest;
   readonly log: PluginLogger;
