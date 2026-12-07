@@ -247,17 +247,15 @@ fn text(value: &IdsValue) -> String {
     }
 }
 
-/// `paged ids run <script>`: the script as `RunScript` runs it, the working
-/// directory the scripts' file system.
-pub fn run(
+/// The `RunScript` parameters of the script at `script_path`: a file of the
+/// sandbox (the working directory, `root`) by its path, any other by its
+/// text.
+fn parameters(
+    root: &Path,
     script_path: &Path,
     args: &[(String, String)],
     lang: Option<&str>,
-    json: bool,
-) -> Result<()> {
-    let root = std::env::current_dir()
-        .and_then(|d| d.canonicalize())
-        .context("the working directory")?;
+) -> Result<RunScriptParameters> {
     let file = script_path
         .canonicalize()
         .with_context(|| format!("reading {}", script_path.display()))?;
@@ -266,7 +264,7 @@ pub fn run(
         script_args: args.to_vec(),
         ..RunScriptParameters::default()
     };
-    match file.strip_prefix(&root) {
+    match file.strip_prefix(root) {
         Ok(inside) => {
             let parts: Vec<String> = inside
                 .components()
@@ -284,28 +282,60 @@ pub fn run(
             }
         }
     }
-    let mut host = instance_host(&root, false, OpenOptions::default(), Vec::new());
-    let ran = script::run(host.as_mut(), &params, RunBudget::default());
-    let failed = ran.response.error_number != 0;
+    Ok(params)
+}
+
+/// A run's outcome as `--json` prints it.
+fn outcome_json(ran: &script::ScriptRun) -> serde_json::Value {
+    json!({
+        "errorNumber": ran.response.error_number,
+        "errorString": ran.response.error_string,
+        "scriptResult": ran.response.script_result,
+        "error": ran.error,
+        "console": ran.console,
+        "scriptArgs": ran.script_args,
+        "unsupported": ran.unsupported,
+    })
+}
+
+/// `paged ids run <script> [--then <script>]...`: the scripts as successive
+/// `RunScript` calls of one session run them, on one application host, the
+/// working directory the scripts' file system.
+pub fn run(
+    script_path: &Path,
+    then: &[std::path::PathBuf],
+    args: &[(String, String)],
+    lang: Option<&str>,
+    json: bool,
+    assets: &OpenOptions,
+) -> Result<()> {
+    let root = std::env::current_dir()
+        .and_then(|d| d.canonicalize())
+        .context("the working directory")?;
+    let mut host = instance_host(&root, false, assets.clone(), Vec::new());
+    let mut runs = Vec::with_capacity(1 + then.len());
+    let scripts = std::iter::once(script_path).chain(then.iter().map(|p| p.as_path()));
+    for (i, path) in scripts.enumerate() {
+        let params = parameters(&root, path, if i == 0 { args } else { &[] }, lang)?;
+        runs.push(script::run(host.as_mut(), &params, RunBudget::default()));
+    }
     if json {
-        let out = json!({
-            "errorNumber": ran.response.error_number,
-            "errorString": ran.response.error_string,
-            "scriptResult": ran.response.script_result,
-            "console": ran.console,
-            "scriptArgs": ran.script_args,
-            "unsupported": ran.unsupported,
-        });
+        let mut out = outcome_json(&runs[0]);
+        if runs.len() > 1 {
+            out["then"] = runs[1..].iter().map(outcome_json).collect();
+        }
         println!("{}", serde_json::to_string_pretty(&out)?);
     } else {
-        for line in &ran.console {
-            println!("{}", line.text);
-        }
-        if let Some(value) = &ran.response.script_result {
-            println!("{}", text(value));
+        for ran in &runs {
+            for line in &ran.console {
+                println!("{}", line.text);
+            }
+            if let Some(value) = &ran.response.script_result {
+                println!("{}", text(value));
+            }
         }
     }
-    if failed {
+    if let Some(ran) = runs.iter().find(|r| r.response.error_number != 0) {
         return Err(anyhow!(
             "{} (error {})",
             ran.response

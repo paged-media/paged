@@ -1,9 +1,10 @@
 # "Automatic": the script measurement unit's default, which follows the
-# document's own units. The number is unconfirmed (`tbd`).
+# document's own units. InDesign 20.0.1 reads the script preferences'
+# measurementUnit as this number before a script sets it.
 name = "AutoEnum"
 
 [[value]]
 name = "AUTO_VALUE"
 fourcc = "auto"
 value = 1635087471
-source = "tbd"
+source = "observed"

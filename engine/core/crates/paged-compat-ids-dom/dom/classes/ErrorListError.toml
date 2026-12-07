@@ -1,0 +1,37 @@
+# An error of the instance's error list (`-errorlist`; engine ADRs 1327,
+# 1329; `server::ErrorList`): the errors scripts ended in, oldest first.
+name = "ErrorListError"
+collection = "ErrorListErrors"
+specifier = "error-list-error"
+
+[[member]]
+name = "listErrorCode"
+type = "number"
+bind = "native:error-list-entry"
+
+[[member]]
+name = "listErrorLevel"
+type = "number"
+bind = "native:error-list-entry"
+
+[[member]]
+name = "listErrorMessage"
+type = "string"
+bind = "native:error-list-entry"
+
+# When the error happened, as a Date.
+[[member]]
+name = "listErrorTime"
+type = "any"
+bind = "native:error-list-entry"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

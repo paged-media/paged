@@ -1,13 +1,13 @@
 name = "Page"
 collection = "Pages"
 address = "page"
-specifier = "{parent}/page[@id={id}]"
+specifier = "page"
 
+# The page's name as its section numbers it ("3", "iv").
 [[member]]
 name = "name"
 type = "string"
-bind = "unsupported:page-name"
-needs = "object:page.name (the page's number as its section numbers it)"
+bind = "object:page.name"
 
 [[member]]
 name = "bounds"
@@ -15,11 +15,13 @@ type = "bounds"
 units = "bounds"
 bind = "object:page.pageBounds"
 
+# The page's position in the document, from 0.
 [[member]]
 name = "documentOffset"
 type = "number"
-bind = "object:page.index"
+bind = "native:document-offset"
 
+# The page items on the page, in stacking order (front first).
 [[member]]
 name = "textFrames"
 type = "TextFrames"
@@ -28,5 +30,26 @@ bind = "collection:{self} > textFrame"
 [[member]]
 name = "parent"
 type = "Spread"
-bind = "unsupported:page-parent"
-needs = "object:page.spread (the spread that holds the page)"
+bind = "object:page.spread"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:object-id"
+
+# The page's position in its spread.
+[[member]]
+name = "index"
+type = "number"
+bind = "native:object-index"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

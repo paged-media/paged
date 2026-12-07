@@ -29,7 +29,7 @@ use paged_compat_ids_dom::{run, IdsError, IdsValue, Language, Origin, RunBudget,
 use paged_host_api::{TestHost, VPath};
 use serde_json::{json, Value};
 
-use crate::case::{files, Case, Kind, WORK};
+use super::case::{files, Case, Kind, WORK};
 
 /// The sandbox folder a runner gives the job (`{work}` in a case).
 pub const SANDBOX_WORK: &str = "/ids-work";
@@ -53,6 +53,8 @@ pub struct Observation {
     pub error: Option<Value>,
     pub state: Option<Value>,
     pub exports: Vec<Exported>,
+    /// The error fields the surface carries; `None`: all of them.
+    pub error_fields: Option<Vec<&'static str>>,
 }
 
 /// Something that runs a case in paged.
@@ -148,7 +150,12 @@ impl AdapterRunner {
     }
 }
 
-fn request(source: String, origin: Origin, args: Vec<(String, String)>, kind: Kind) -> RunRequest {
+pub fn request(
+    source: String,
+    origin: Origin,
+    args: Vec<(String, String)>,
+    kind: Kind,
+) -> RunRequest {
     RunRequest {
         language: match kind {
             Kind::Extendscript => Language::ExtendScript,
@@ -224,6 +231,7 @@ impl Runner for AdapterRunner {
                 .map(|e| normalize(shim_error(e), SANDBOX_WORK)),
             state: Some(normalize(state, SANDBOX_WORK)),
             exports,
+            error_fields: None,
         })
     }
 }

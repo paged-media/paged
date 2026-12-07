@@ -1,0 +1,48 @@
+# `app.serverSettings`: the settings the server's command line gave the
+# instance (engine ADRs 1327, 1329; `server::ServerSettings`). The error
+# list's two are written as InDesign Server lets a script write them; the
+# rest the command line sets.
+name = "ServerSetting"
+specifier = "/server-setting"
+
+[[member]]
+name = "port"
+type = "number"
+bind = "native:server-setting"
+
+[[member]]
+name = "adminPort"
+type = "number"
+bind = "native:server-setting"
+
+[[member]]
+name = "configuration"
+type = "string"
+bind = "native:server-setting"
+
+[[member]]
+name = "hostName"
+type = "string"
+bind = "native:server-setting"
+
+[[member]]
+name = "useConsole"
+type = "bool"
+bind = "native:server-setting"
+
+[[member]]
+name = "useErrorList"
+type = "bool"
+access = "rw"
+bind = "native:server-setting"
+
+[[member]]
+name = "maximumErrors"
+type = "number"
+access = "rw"
+bind = "native:server-setting"
+
+[[member]]
+name = "imagePreview"
+type = "bool"
+bind = "native:server-setting"

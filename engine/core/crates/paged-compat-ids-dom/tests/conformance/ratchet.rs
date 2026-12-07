@@ -28,7 +28,7 @@ use std::path::Path;
 
 use serde_json::{json, Map, Value};
 
-use crate::compare::{Verdict, DIMENSIONS};
+use super::compare::{Verdict, DIMENSIONS};
 
 /// The verdicts of a run, by case.
 pub type Verdicts = BTreeMap<String, (Vec<String>, BTreeMap<&'static str, Verdict>)>;

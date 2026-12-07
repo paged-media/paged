@@ -21,7 +21,8 @@
 //! 1328). A script naming an engine other than `main` runs in the host's
 //! engine of that name, kind [`KIND`]: its globals and functions, and the
 //! ExtendScript state beside them (the evaluated units, `$`'s kept members,
-//! the object registry), are what the engine's earlier runs left. `main`,
+//! the object registry, the door to paged's object model), are what the
+//! engine's earlier runs left. `main`,
 //! and no directive, run in a fresh engine each time, as InDesign does.
 
 use boa_engine::Context;
@@ -40,6 +41,9 @@ pub const MAIN: &str = "main";
 pub(crate) struct Kept {
     pub es: EsState,
     pub dom: crate::dom::Registry,
+    /// The door to paged's object model the engine's first run installed
+    /// (engine ADR 1327).
+    pub model: Option<boa_engine::JsObject>,
 }
 
 /// The persistent engine `unit` names, if any: its `#targetengine`, unless

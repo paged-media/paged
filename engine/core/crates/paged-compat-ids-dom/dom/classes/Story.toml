@@ -1,8 +1,10 @@
 name = "Story"
 collection = "Stories"
 address = "story"
-specifier = "{parent}/story[@id={id}]"
+specifier = "story"
 
+# The story's text, paragraphs separated by "\r" and a forced line break
+# written "\n", as InDesign spells them (engine ADR 1327).
 [[member]]
 name = "contents"
 type = "string"
@@ -12,11 +14,36 @@ bind = "object:story.content"
 [[member]]
 name = "paragraphs"
 type = "Paragraphs"
-bind = "unsupported:story-paragraphs"
-needs = "collection:story.paragraphs (a story's paragraphs as range objects)"
+bind = "object:story.paragraphs"
 
+# The frames the story flows through, head first.
 [[member]]
 name = "textContainers"
 type = "array"
-bind = "unsupported:story-frames"
-needs = "object:story.frames (the frames a story threads through, in order)"
+bind = "object:story.frames"
+
+[[member]]
+name = "parent"
+type = "Document"
+bind = "native:parent"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:object-id"
+
+[[member]]
+name = "index"
+type = "number"
+bind = "native:object-index"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

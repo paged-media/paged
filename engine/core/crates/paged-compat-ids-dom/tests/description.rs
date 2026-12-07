@@ -200,6 +200,51 @@ fn bindings_name_known_operations_resolvers_and_selectors() {
     fires(&d, "Document.f: type \"NoSuchClass\"");
 }
 
+/// Engine ADR 1327: a collection of paged's object model answers a
+/// collection and is not written; an addressed class names the element of
+/// its specifiers.
+#[test]
+fn a_model_collection_answers_a_collection_and_a_class_names_its_element() {
+    let mut d = with_members(
+        "Document",
+        vec![
+            member(
+                "a",
+                "string",
+                Bind::Object {
+                    kind: "doc",
+                    member: "pages",
+                },
+            ),
+            MemberDef {
+                access: Access::Rw,
+                ..member(
+                    "b",
+                    "Pages",
+                    Bind::Object {
+                        kind: "doc",
+                        member: "pages",
+                    },
+                )
+            },
+        ],
+    );
+    let at = d.classes.iter().position(|c| c.name == "Page").unwrap();
+    d.classes[at] = ClassDef {
+        specifier: "{parent}/page[@id={id}]",
+        ..d.classes[at]
+    };
+    fires(
+        &d,
+        "Document.a: object:doc.pages is a collection of paged's object model",
+    );
+    fires(&d, "Document.b: writable, but doc.pages is a collection");
+    fires(
+        &d,
+        "Page: an addressed class names the element of its specifiers",
+    );
+}
+
 #[test]
 fn an_idml_spelling_must_be_a_value_of_its_row() {
     let mut d = description();

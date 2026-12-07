@@ -247,7 +247,7 @@ fn script_preferences_last_for_the_session_and_are_checked() {
     assert_eq!((e.number, e.paged_code.as_str()), (30477, "invalidValue"));
     assert!(
         e.message.contains(
-            "Expected MeasurementUnits enumerator or AutoEnum enumerator, but received cm."
+            "Expected MeasurementUnits enumerator or AutoEnum enumerator, but received \"cm\"."
         ),
         "{}",
         e.message
@@ -272,16 +272,18 @@ fn nothing_unbound_is_silent() {
     );
     assert_eq!(e.line, Some(1));
 
-    let out = jsx(&mut host, "var n = app.documents.length;");
+    // A use paged does not support yet: InDesign's error 55, counted.
+    let out = jsx(&mut host, "app.documents.add();");
     let e = out.error.unwrap();
-    assert_eq!((e.number, e.paged_code.as_str()), (55, "notYetBound"));
-    assert!(e.message.contains("Application.documents"), "{}", e.message);
+    assert_eq!((e.number, e.paged_code.as_str()), (55, "unsupported"));
+    assert!(e.message.contains("Documents.add"), "{}", e.message);
     assert_eq!(out.unsupported.len(), 1);
-    assert_eq!(out.unsupported[0].member, "Application.documents");
-    assert_eq!(out.unsupported[0].code, "notYetBound");
+    assert_eq!(out.unsupported[0].member, "Documents.add");
+    assert_eq!(out.unsupported[0].code, "collection-add");
 
-    let e = err(&mut host, "app.open('/a.idml')");
-    assert_eq!(e.paged_code, "notYetBound");
+    // A file that is not there is InDesign's 29446.
+    let e = err(&mut host, "app.open(File('/a.idml'))");
+    assert_eq!((e.number, e.paged_code.as_str()), (29446, "missingFile"));
     let e = err(&mut host, "app.name = 'x'");
     assert_eq!(e.paged_code, "readOnly");
     let e = err(&mut host, "app.scriptArgs = null");
@@ -291,14 +293,14 @@ fn nothing_unbound_is_silent() {
     assert_eq!(
         ok(
             &mut host,
-            "var r; try { app.documents } catch (e) { r = e.number + ':' + e.pagedCode } r"
+            "var r; try { app.documents.add() } catch (e) { r = e.number + ':' + e.pagedCode } r"
         ),
-        IdsValue::String("55:notYetBound".into())
+        IdsValue::String("55:unsupported".into())
     );
     // Counted, once per member and code.
     let out = jsx(
         &mut host,
-        "for (var i = 0; i < 3; i++) { try { app.documents } catch (e) {} }",
+        "for (var i = 0; i < 3; i++) { try { app.documents.add() } catch (e) {} }",
     );
     assert!(out.error.is_none());
     assert_eq!(out.unsupported[0].count, 3);

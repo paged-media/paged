@@ -4,7 +4,11 @@
   [ADR 1326](1326-extendscript-runs-as-extendscript-and-conformance-is-measured.md): the
   preprocessor includes files, `$` has its members, the engine's errors take ExtendScript's
   numbers and names also in a `catch` block (the `include` number, 48, is observed), and
-  `app.scriptArgs.setValue` takes strings only, as InDesign does.
+  `app.scriptArgs.setValue` takes strings only, as InDesign does. Amended 2026-12-07 by
+  [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md): an addressed class's `specifier` names the element of its
+  specifiers (`text-frame`), an `object:` binding may name a collection of paged's object model
+  (`object:doc.pages`), an application collection's items are the adapter's own objects, and
+  every binding kind runs: the seed's `notYetBound` and `unsupported` members are bound.
 - **Scope:** the compatibility adapter `paged-compat-ids-dom`
   ([PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md)): its description
   (`dom/classes/*.toml`, `dom/enums/*.toml`, `dom/errors.toml`), its generator (`dom-gen`, feature

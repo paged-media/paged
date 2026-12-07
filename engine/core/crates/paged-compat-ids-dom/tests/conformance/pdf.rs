@@ -23,7 +23,7 @@
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
-use crate::case::PdfPolicy;
+use super::case::PdfPolicy;
 
 /// The pages of `pdf` as PNG files in `dir`, in order.
 fn rasterise(

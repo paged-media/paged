@@ -163,3 +163,71 @@ code = "stackOverrun"
 number = 27
 message = "Stack overrun"
 source = "observed"
+
+# The object model's errors as InDesign 20.0.1 raises them (engine ADR
+# 1327; tooling/oracle/indesign/scripting/recorded/semantics.json). The
+# recording host was German: InDesign's own messages are given in English,
+# ExtendScript's ("Object is invalid") as the engine spells them in every
+# language.
+
+# A reference to what is no longer there: a closed document, an item past
+# the end of a collection, a name no item has (a ReferenceError).
+[[error]]
+code = "invalidObject"
+number = 45
+message = "Object is invalid"
+source = "observed"
+
+# A reference to an item that was removed from an open document.
+[[error]]
+code = "removedObject"
+number = 30476
+message = "The requested action could not be completed because the object no longer exists."
+source = "observed"
+
+[[error]]
+code = "outOfRange"
+number = 30481
+message = "Data is out of range.{detail}"
+source = "observed"
+
+# A measurement written as text with a unit InDesign does not know.
+[[error]]
+code = "badUnit"
+number = 30480
+message = "No data of the requested type is available: {detail}"
+source = "observed"
+
+[[error]]
+code = "missingFile"
+number = 29446
+message = "Either the file does not exist, you do not have permission, or the file may be in use by another application: {detail}"
+source = "observed"
+
+# `app.activeDocument` with no document open in a window (a server opens
+# its documents without one).
+[[error]]
+code = "noDocuments"
+number = 90884
+message = "No documents are open."
+source = "observed"
+
+[[error]]
+code = "noWindows"
+number = 90886
+message = "No document windows are open."
+source = "observed"
+
+[[error]]
+code = "unsavedFullName"
+number = 90938
+message = "Unsaved documents have no full name."
+source = "observed"
+
+# A host call that failed (a save to a folder that does not exist, an
+# export the engine refused), with the host's sentence.
+[[error]]
+code = "host"
+number = 1
+message = "{detail}"
+source = "paged"

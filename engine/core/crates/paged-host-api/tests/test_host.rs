@@ -111,12 +111,12 @@ fn a_document_exports_pdf_idml_and_paged() {
     assert!(host
         .export_profiles(ProfileKind::Pdf)
         .iter()
-        .any(|profile| profile.name == "pdf17"));
+        .any(|profile| profile.name == "standard"));
     let report = host
         .export(
             doc,
             &ExportRequest::Pdf {
-                settings: PdfSettings::Profile("pdf17".into()),
+                settings: PdfSettings::Profile("standard".into()),
                 pages: PageRange::Span { first: 1, last: 1 },
                 to: p("/out/card.pdf"),
             },

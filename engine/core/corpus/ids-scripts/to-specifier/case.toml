@@ -1,5 +1,5 @@
-# Object specifiers of a frame, a page, the document and a story.
-description = "toSpecifier of objects read by index"
+# Object specifiers of a frame, a page, a spread, the document and a story.
+description = "toSpecifier of objects read by index, by reference and by id"
 covers = ["toSpecifier"]
 kind = "extendscript"
 script = "script.jsx"

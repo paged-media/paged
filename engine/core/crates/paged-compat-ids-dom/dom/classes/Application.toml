@@ -8,6 +8,14 @@ name = "documents"
 type = "Documents"
 bind = "session:documents"
 
+# The document InDesign calls active: the last one opened with a window.
+# A server opens documents with `showingWindow` false, and then none is
+# (InDesign's error 90884, as the desktop answers it).
+[[member]]
+name = "activeDocument"
+type = "Document"
+bind = "session:active-document"
+
 [[member]]
 name = "open"
 kind = "method"
@@ -33,6 +41,42 @@ bind = "native:compat-version"
 name = "scriptPreferences"
 type = "ScriptPreference"
 bind = "native:script-preferences"
+
+# InDesign's built-in PDF export presets that map onto paged's export
+# profiles (engine ADR 1327; Phase 4 maps the rest and `.joboptions`).
+[[member]]
+name = "pdfExportPresets"
+type = "PDFExportPresets"
+bind = "native:pdf-export-presets"
+
+[[member]]
+name = "pdfExportPreferences"
+type = "PDFExportPreference"
+bind = "native:pdf-export-preferences"
+
+# The instance's server settings and error list (engine ADR 1329).
+[[member]]
+name = "serverSettings"
+type = "ServerSetting"
+bind = "native:server-settings"
+
+[[member]]
+name = "errorListErrors"
+type = "ErrorListErrors"
+bind = "native:error-list"
+
+# A server has no document window, so nothing is selected: InDesign's
+# error 90886.
+[[member]]
+name = "selection"
+type = "array"
+bind = "native:selection"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
 
 # InDesign Server's console: a line on the server's console (the run's
 # console and the host's).

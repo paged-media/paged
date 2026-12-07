@@ -55,6 +55,15 @@ pub const CODES: &[&str] = &[
     "io",
     "sandbox",
     "stackOverrun",
+    "invalidObject",
+    "removedObject",
+    "outOfRange",
+    "badUnit",
+    "missingFile",
+    "noDocuments",
+    "noWindows",
+    "unsavedFullName",
+    "host",
 ];
 
 /// An error a run ended in.
@@ -105,9 +114,8 @@ impl IdsError {
 /// the object model's errors are plain `Error`s.
 pub fn class_name(code: &str) -> &'static str {
     match code {
-        "reference" | "notAFunction" | "notAConstructor" | "readOnlyProperty" | "syntaxNoValue" => {
-            "ReferenceError"
-        }
+        "reference" | "notAFunction" | "notAConstructor" | "readOnlyProperty" | "syntaxNoValue"
+        | "invalidObject" => "ReferenceError",
         "undefinedObject" | "syntaxVariable" => "TypeError",
         "syntax" | "syntaxBrace" | "syntaxString" => "SyntaxError",
         "range" => "RangeError",
@@ -197,7 +205,12 @@ pub(crate) fn from_js(e: &JsError, ctx: &mut Context, file: Option<String>) -> I
     let text = e.to_string();
     if e.as_engine().is_some() {
         let formatted = paged_script::format_error(e, ctx);
+        // paged's own calls stop on the run's wall clock too (engine ADR
+        // 1327): the deadline is the run's overTime.
         let mut out = match paged_script::classify_budget_message(&formatted) {
+            Some(paged_script::ScriptBudgetKind::WallClock) => {
+                IdsError::of("overTime", "", "", "the run's", file)
+            }
             Some(kind) => IdsError::of("overBudget", "", "", kind.as_str(), file),
             None => IdsError::of("internal", "", "", &formatted, file),
         };

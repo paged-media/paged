@@ -265,10 +265,12 @@ fn main() -> Result<()> {
             paged_cli::cli::IdsCommand::Wsdl { location } => paged_cli::ids::print_wsdl(&location),
             paged_cli::cli::IdsCommand::Run {
                 script,
+                then,
                 args,
                 lang,
                 json,
-            } => paged_cli::ids::run(&script, &args, lang.as_deref(), json),
+                assets,
+            } => paged_cli::ids::run(&script, &then, &args, lang.as_deref(), json, &assets.host()),
         },
         Command::Template { what } => match what {
             paged_cli::cli::TemplateCommand::Fields { doc, json, assets } => {

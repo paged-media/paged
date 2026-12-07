@@ -160,7 +160,7 @@ pub(crate) fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
 
 /// Disarms the host thread-locals when the run's frame ends, however it
 /// ends.
-struct HostGuard;
+pub(crate) struct HostGuard;
 
 impl Drop for HostGuard {
     fn drop(&mut self) {
@@ -169,6 +169,53 @@ impl Drop for HostGuard {
         let _ = TOUCHED.try_with(|t| t.borrow_mut().clear());
         budget::disarm();
     }
+}
+
+/// Arm `paged.*` on `host` for one run: the host, no selection, nothing
+/// touched yet, the output, the budget's deadline and the host-object
+/// queue. The returned guard disarms them.
+pub(crate) fn arm(
+    host: &mut dyn DocumentHost,
+    budget: &ScriptBudget,
+    clock: &Clock<'_>,
+) -> HostGuard {
+    // SAFETY: the pointer lives in `HOST` only while the guard does (it
+    // clears it), and the caller keeps the host alive and leaves it to the
+    // run until then.
+    let ptr: HostPtr = unsafe {
+        std::mem::transmute::<*mut (dyn DocumentHost + '_), HostPtr>(host as *mut dyn DocumentHost)
+    };
+    HOST.with(|h| h.set(Some(ptr)));
+    SELECTED.with(|s| s.set(None));
+    TOUCHED.with(|t| t.borrow_mut().clear());
+    crate::begin_output();
+    budget::arm(budget, clock);
+    crate::host_bridge::open_queue(false);
+    HostGuard
+}
+
+/// One run, one undo step per document it wrote: the writes, and the pages
+/// they changed in the active document.
+pub(crate) fn fold() -> (u64, Option<Vec<paged_canvas::PageId>>) {
+    let touched = TOUCHED.with(|t| std::mem::take(&mut *t.borrow_mut()));
+    let active = with_host(active_document).flatten();
+    let mut writes = 0u64;
+    let mut page_ids = None;
+    for t in touched {
+        let Some(Ok(model)) = with_host(|h| h.model(t.doc).map(|m| m as *mut CanvasModel)) else {
+            continue;
+        };
+        // SAFETY: the host lent the model for this block; nothing else
+        // reaches it until the next call.
+        let model = unsafe { &mut *model };
+        writes += model.last_applied_seq().saturating_sub(t.undo_mark);
+        model.group_undo_runs_since(t.undo_mark, |_| true);
+        let pages = model.end_page_change_tracking();
+        if Some(t.doc) == active {
+            page_ids = Some(model.in_document_order(&pages));
+        }
+    }
+    (writes, page_ids)
 }
 
 /// Run `source` on `host` (engine ADR 1323): its documents, the active one
@@ -198,18 +245,7 @@ pub fn run_on_host_in(
 ) -> ScriptResult {
     let kept =
         engine.and_then(|name| crate::engines::engines(host).take(crate::engines::PAGED, name));
-    // SAFETY: the pointer lives in `HOST` only while this frame runs (the
-    // guard clears it), and the host outlives the frame.
-    let ptr: HostPtr = unsafe {
-        std::mem::transmute::<*mut (dyn DocumentHost + '_), HostPtr>(host as *mut dyn DocumentHost)
-    };
-    HOST.with(|h| h.set(Some(ptr)));
-    let _guard = HostGuard;
-    SELECTED.with(|s| s.set(None));
-    TOUCHED.with(|t| t.borrow_mut().clear());
-    crate::begin_output();
-    budget::arm(&budget, clock);
-    crate::host_bridge::open_queue(false);
+    let _guard = arm(host, &budget, clock);
 
     let (mut ctx, runs, mut outcome) = match kept {
         Some(engine) => {
@@ -232,26 +268,7 @@ pub fn run_on_host_in(
     let _ = crate::host_bridge::close_queue();
     let error = outcome::conclude(&outcome, &mut ctx, &[]);
     let budget_kind = error.as_deref().and_then(crate::classify_budget_message);
-
-    // One run, one undo step per document it wrote.
-    let touched = TOUCHED.with(|t| std::mem::take(&mut *t.borrow_mut()));
-    let active = with_host(active_document).flatten();
-    let mut writes = 0u64;
-    let mut page_ids = None;
-    for t in touched {
-        let Some(Ok(model)) = with_host(|h| h.model(t.doc).map(|m| m as *mut CanvasModel)) else {
-            continue;
-        };
-        // SAFETY: the host lent the model for this block; nothing else
-        // reaches it until the next call.
-        let model = unsafe { &mut *model };
-        writes += model.last_applied_seq().saturating_sub(t.undo_mark);
-        model.group_undo_runs_since(t.undo_mark, |_| true);
-        let pages = model.end_page_change_tracking();
-        if Some(t.doc) == active {
-            page_ids = Some(model.in_document_order(&pages));
-        }
-    }
+    let (writes, page_ids) = fold();
     let output = crate::take_output();
     // A context a budget stopped is mid-script: never kept.
     if let (Some(name), None) = (engine, budget_kind) {
