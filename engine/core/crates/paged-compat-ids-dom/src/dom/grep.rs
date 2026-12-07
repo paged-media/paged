@@ -28,11 +28,15 @@
 //! - a discretionary hyphen, a discretionary line break (U+200B) and a
 //!   non-joiner are invisible: no class or `.` matches them, a match runs
 //!   across them (`softhy` finds "soft\u{AD}hy"), only naming them finds
-//!   them. Every consuming atom here is preceded by `IGNORABLE*`.
+//!   them. Every consuming atom here is preceded by [`SKIP`].
 //! - `\w` is letters, marks, decimal digits and `_`; `\d` every decimal
 //!   digit; `\s` the spaces, tab and both breaks; `\p{L}` is `\p{Ll}` and
 //!   `\p{S}` is `\s` (Boost reads one-letter names as its own classes);
-//!   inside a class `\p` is the letter. `[[=e=]]` ignores case and accents.
+//!   inside a class `\p` is the letter; case-insensitive, `\u` and `\l` are
+//!   every letter. `[[=e=]]` ignores case and accents. `"` and `'` are any
+//!   double or single quote, guillemets included.
+//! - text is indexed by code point; `^` and `$` hold at paragraph ends and
+//!   forced line breaks, `\Z` before a final break.
 //! - an invalid pattern finds nothing (the adapter answers no hits);
 //!   ECMAScript cannot run conditionals, recursion, branch resets or `\G`
 //!   (refused as unsupported). Anchored objects, breaks, variables and the
@@ -98,6 +102,26 @@ impl Item {
     fn char(c: char) -> Item {
         Item::Set(class_char(c))
     }
+    /// A character of InDesign's text in paged's: a paragraph end "\r" is
+    /// "\n", a forced line break "\n" U+2028; InDesign has no U+2028.
+    fn indesign(c: char) -> Item {
+        match c {
+            '\r' => Item::char('\n'),
+            '\n' => Item::char('\u{2028}'),
+            '\u{2028}' | '\u{2029}' => Item::Never,
+            c => Item::char(c),
+        }
+    }
+    /// Case-insensitive, upper and lower case are every letter (InDesign's
+    /// `(?i)\u` finds the ligature ﬁ and kanji).
+    fn cased(self, icase: bool) -> Item {
+        let case = |s: &str| s == "\\p{Lu}" || s == "\\p{Ll}";
+        match self {
+            Item::Set(s) if icase && case(&s) => Item::set("\\p{L}"),
+            Item::Not(s) if icase && case(&s) => Item::Not("\\p{L}".into()),
+            other => other,
+        }
+    }
     fn complement(self) -> Item {
         match self {
             Item::Set(s) => Item::Not(s),
@@ -112,10 +136,6 @@ impl Item {
             Item::Never => NEVER.to_string(),
         }
     }
-}
-
-fn is_ignorable(c: char) -> bool {
-    matches!(c, '\u{AD}' | '\u{200B}' | '\u{200C}')
 }
 
 /// `c` as class contents.
@@ -199,7 +219,8 @@ fn posix(name: &str) -> Option<Item> {
         "cntrl" => Item::set("\\p{Cc}\\u2028"),
         "graph" => Item::Not(SPACE.to_string()),
         "print" => Item::Not(String::new()),
-        "unicode" => Item::set("\\u{100}-\\u{10FFFF}"),
+        // Beyond Latin-1 in InDesign's text, where a forced break is "\n".
+        "unicode" => Item::set("\\u{100}-\\u{2027}\\u{2029}-\\u{10FFFF}"),
         _ => return None,
     })
 }
@@ -538,7 +559,7 @@ impl Translator {
             '\'' => self.consume(&format!("[{SINGLE_QUOTES}]")),
             '*' | '+' | '?' => invalid("nothing to repeat"),
             '{' if self.quantifier_ahead(self.pos - 1) => invalid("nothing to repeat"),
-            c => self.item(Item::char(c)),
+            c => self.item(Item::indesign(c)),
         }
     }
 
@@ -747,16 +768,20 @@ impl Translator {
             return invalid("\\ at the end");
         };
         self.pos += 1;
-        let w = format!("[{WORD}]");
+        // A word starts where a word character follows none and ends where
+        // none follows one; the ignorables between do not count.
+        let (w, i) = (format!("[{WORD}]"), SKIP);
+        let start = format!("(?<!{w}{i})(?={i}{w})");
+        let end = format!("(?<={w}{i})(?!{i}{w})");
         let assertion = |t: &mut Self, s: String| {
             t.out.push_str(&s);
             Ok((Width::ZERO, false))
         };
         match c {
-            'b' => assertion(self, format!("(?:(?<={w})(?!{w})|(?<!{w})(?={w}))")),
-            'B' => assertion(self, format!("(?:(?<={w})(?={w})|(?<!{w})(?!{w}))")),
-            '<' => assertion(self, format!("(?<!{w})(?={w})")),
-            '>' => assertion(self, format!("(?<={w})(?!{w})")),
+            'b' => assertion(self, format!("(?:{start}|{end})")),
+            'B' => assertion(self, format!("(?!{start}|{end})")),
+            '<' => assertion(self, start),
+            '>' => assertion(self, end),
             'A' | '`' => assertion(self, "^".into()),
             'z' => assertion(self, "$".into()),
             'Z' => assertion(self, "(?=[\\n\\u2028]?$)".into()),
@@ -769,7 +794,7 @@ impl Translator {
                 while self.pos < self.src.len() && !self.ahead("\\E") {
                     let c = self.src[self.pos];
                     self.pos += 1;
-                    let (w, _) = self.item(Item::char(c))?;
+                    let (w, _) = self.item(Item::indesign(c))?;
                     width = width.then(w);
                 }
                 self.pos = (self.pos + 2).min(self.src.len());
@@ -835,8 +860,8 @@ impl Translator {
                     }
                 };
                 match property(&name) {
-                    Some(item) if c == 'P' => self.item(item.complement()),
-                    Some(item) => self.item(item),
+                    Some(item) if c == 'P' => self.item(item.cased(self.flags.icase).complement()),
+                    Some(item) => self.item(item.cased(self.flags.icase)),
                     None => invalid(format!("an unknown property {name}")),
                 }
             }
@@ -865,28 +890,7 @@ impl Translator {
     }
 
     fn hex(&mut self) -> Result<Item, GrepError> {
-        let start = self.pos;
-        let digits: String = if self.eat('{') {
-            while self.peek().is_some_and(|c| c.is_ascii_hexdigit()) {
-                self.pos += 1;
-            }
-            if !self.eat('}') {
-                return invalid("a bad \\x{}");
-            }
-            self.src[start + 1..self.pos - 1].iter().collect()
-        } else {
-            while self.pos - start < 2 && self.peek().is_some_and(|c| c.is_ascii_hexdigit()) {
-                self.pos += 1;
-            }
-            self.src[start..self.pos].iter().collect()
-        };
-        let code = u32::from_str_radix(&digits, 16).unwrap_or(0);
-        match char::from_u32(code) {
-            Some(c) => Ok(Item::char(c)),
-            // InDesign's text is code points: a surrogate never matches.
-            None if (0xD800..0xE000).contains(&code) => Ok(Item::Never),
-            None => invalid("a code point beyond Unicode"),
-        }
+        hex(&self.src, &mut self.pos)
     }
 
     /// An escape standing for a character or a class, after `\`. In a
@@ -909,10 +913,10 @@ impl Translator {
             'D' => Item::Not("\\p{Nd}".into()),
             's' => Item::set(SPACE),
             'S' => Item::Not(SPACE.into()),
-            'l' => Item::set("\\p{Ll}"),
-            'L' => Item::Not("\\p{Ll}".into()),
-            'u' => Item::set("\\p{Lu}"),
-            'U' => Item::Not("\\p{Lu}".into()),
+            'l' => Item::set("\\p{Ll}").cased(self.flags.icase),
+            'L' => Item::Not("\\p{Ll}".into()).cased(self.flags.icase),
+            'u' => Item::set("\\p{Lu}").cased(self.flags.icase),
+            'U' => Item::Not("\\p{Lu}".into()).cased(self.flags.icase),
             'h' => Item::set(HSPACE),
             'H' => Item::Not(HSPACE.into()),
             'v' => Item::set(VSPACE),
@@ -923,7 +927,7 @@ impl Translator {
             'c' => match self.peek() {
                 Some(l) if l.is_ascii_alphabetic() => {
                     self.pos += 1;
-                    Item::char(char::from(l.to_ascii_uppercase() as u8 - 64))
+                    Item::indesign(char::from(l.to_ascii_uppercase() as u8 - 64))
                 }
                 _ => return invalid("a bad \\c"),
             },
@@ -933,7 +937,7 @@ impl Translator {
                     v = v * 8 + self.peek().and_then(|c| c.to_digit(8)).unwrap_or(0);
                     self.pos += 1;
                 }
-                Item::char(char::from_u32(v).unwrap_or('\0'))
+                Item::indesign(char::from_u32(v).unwrap_or('\0'))
             }
             'b'
             | 'B'
@@ -1049,14 +1053,16 @@ impl Translator {
                         Some(n) => (true, n),
                         None => (false, name.as_str()),
                     };
-                    match posix(name) {
+                    match posix(name).map(|i| i.cased(self.flags.icase)) {
                         Some(i) if negated => Ok((i.complement(), None)),
                         Some(i) => Ok((i, None)),
                         None => invalid(format!("an unknown class [:{name}:]")),
                     }
                 }
                 ("[=", Some(c)) => Ok((Item::Set(equivalence(c)), None)),
-                ("[.", Some(c)) => Ok((Item::char(c), Some(c))),
+                ("[.", Some(c)) => Ok((Item::indesign(c), Some(c))),
+                // InDesign names U+2010 so; other names are not known here.
+                ("[.", None) if name == "hyphen" => Ok((Item::char('\u{2010}'), Some('\u{2010}'))),
                 _ => invalid("an unknown collating element"),
             };
         }
@@ -1083,8 +1089,33 @@ impl Translator {
             },
             '"' => Ok((Item::set(DOUBLE_QUOTES), None)),
             '\'' => Ok((Item::set(SINGLE_QUOTES), None)),
-            c => Ok((Item::char(c), Some(c))),
+            c => single(Item::indesign(c)),
         }
+    }
+}
+
+/// `\x{h…}` or `\xhh` after the `x` at `pos`, as a character of InDesign's
+/// text: a surrogate never matches (InDesign's text is code points).
+fn hex(src: &[char], pos: &mut usize) -> Result<Item, GrepError> {
+    let braced = src.get(*pos) == Some(&'{');
+    let start = *pos + usize::from(braced);
+    let mut end = start;
+    while src.get(end).is_some_and(char::is_ascii_hexdigit) && (braced || end - start < 2) {
+        end += 1;
+    }
+    let digits: String = src[start..end].iter().collect();
+    *pos = end;
+    if braced {
+        if src.get(end) != Some(&'}') {
+            return invalid("a bad \\x{}");
+        }
+        *pos += 1;
+    }
+    let code = u32::from_str_radix(&digits, 16).unwrap_or(0);
+    match char::from_u32(code) {
+        Some(c) => Ok(Item::indesign(c)),
+        None if (0xD800..0xE000).contains(&code) => Ok(Item::Never),
+        None => invalid("a code point beyond Unicode"),
     }
 }
 
@@ -1144,26 +1175,9 @@ pub(crate) fn change(change_to: &str) -> Result<String, GrepError> {
                         return unsupported(format!("the case change \\{n} in a replacement"))
                     }
                     'x' => {
-                        let mut t = Translator {
-                            src: src.clone(),
-                            pos: i,
-                            out: String::new(),
-                            flags: Flags {
-                                icase: false,
-                                dotall: false,
-                                multiline: true,
-                                extended: false,
-                            },
-                            groups: 0,
-                            names: Vec::new(),
-                            extra: 0,
-                            names_ignorable: false,
-                        };
-                        match t.hex() {
-                            Ok(Item::Set(s)) => out.extend(char_of(&s)),
-                            _ => return invalid("a bad \\x in a replacement"),
+                        if let Item::Set(s) = hex(&src, &mut i)? {
+                            out.extend(char_of(&s));
                         }
-                        i = t.pos;
                     }
                     n => {
                         out.push('\\');
@@ -1190,6 +1204,8 @@ pub(crate) fn change(change_to: &str) -> Result<String, GrepError> {
                 // Anything else stays a tilde, as InDesign writes it.
                 _ => out.push('~'),
             },
+            ('\r', _) => out.push('\n'),
+            ('\n', _) => out.push('\u{2028}'),
             (c, _) => out.push(c),
         }
     }
@@ -1348,7 +1364,7 @@ mod tests {
             "(?'w'a)",
             "\\p{Greek}",
             "\\p{N}",
-            "[[.hyphen.]]",
+            "[[.dash.]]",
         ] {
             assert!(!refused(p).unsupported, "{p}");
         }
@@ -1379,186 +1395,4 @@ mod tests {
         assert!(change("\\u$1").unwrap_err().unsupported);
         assert!(change("~M").unwrap_err().unsupported);
     }
-
-    // SCRATCH-HARNESS-BEGIN
-    #[test]
-    fn scratch_compare() {
-        use serde_json::{json, Value};
-        let Ok(dir) = std::env::var("P3B_GREP_SCRATCH") else {
-            return;
-        };
-        let path = std::path::Path::new(&dir);
-        let text: String = serde_json::from_str(
-            &std::fs::read_to_string(path.join("p3b-grep-text.json")).unwrap(),
-        )
-        .unwrap();
-        let patterns: Vec<Value> = serde_json::from_str(
-            &std::fs::read_to_string(std::env::var("P3B_GREP_PATTERNS").unwrap()).unwrap(),
-        )
-        .unwrap();
-        let recorded: Value = serde_json::from_str(
-            &std::fs::read_to_string(std::env::var("P3B_GREP_RECORDED").unwrap()).unwrap(),
-        )
-        .unwrap();
-        let only = std::env::var("P3B_GREP_ONLY").ok();
-        let pt: String = text
-            .chars()
-            .map(|c| match c {
-                '\r' => '\n',
-                '\n' => '\u{2028}',
-                c => c,
-            })
-            .collect();
-        let back = |s: &str| -> String {
-            s.chars()
-                .map(|c| match c {
-                    '\n' => '\r',
-                    '\u{2028}' => '\n',
-                    c => c,
-                })
-                .collect()
-        };
-        let cp = |t: &str, b: usize| t[..b].chars().count();
-        let contents = |s: String| -> Value {
-            if s == "\n" {
-                json!({"enum": "FORCED_LINE_BREAK"})
-            } else {
-                Value::String(s)
-            }
-        };
-        let (mut same, mut total) = (0, 0);
-        for p in &patterns {
-            let id = p["id"].as_str().unwrap();
-            if only.as_ref().is_some_and(|o| !id.starts_with(o.as_str())) {
-                continue;
-            }
-            let theirs = &recorded["results"][id];
-            if theirs.is_null() {
-                continue;
-            }
-            total += 1;
-            let f = p["find"].as_str().unwrap();
-            let ours: Value = match find(f, true) {
-                Err(e) if !e.unsupported => {
-                    let mut v = json!({"hits": [], "_note": e.message});
-                    if !p["change"].is_null() {
-                        v["changed"] = json!([]);
-                        v["after"] = Value::String(text.clone());
-                    }
-                    v
-                }
-                Err(e) => json!({"error": {"number": "unsupported", "message": e.message}}),
-                Ok(g) => {
-                    let flags = if g.ignore_case { "iu" } else { "u" };
-                    match regress::Regex::with_flags(&g.source, flags) {
-                        Err(e) => json!({"error": {"number": "compile", "message": format!("{e}: {}", g.source)}}),
-                        Ok(re) => {
-                            let ms: Vec<_> = re.find_iter(&pt).collect();
-                            let hits: Vec<Value> = ms
-                                .iter()
-                                .map(|m| json!([cp(&pt, m.start()), contents(back(&pt[m.range()]))]))
-                                .collect();
-                            let mut v = json!({"hits": hits, "_src": g.source});
-                            if let Some(c) = p["change"].as_str() {
-                                match change(c) {
-                                    Err(e) => {
-                                        v = json!({"error": {"number": "unsupported-change", "message": e.message}})
-                                    }
-                                    Ok(rep) => {
-                                        let mut t = pt.clone();
-                                        let mut spans = Vec::new();
-                                        for m in ms.iter().rev() {
-                                            let hit = paged_wire::FindHit {
-                                                text: pt[m.range()].to_string(),
-                                                groups: (1..m.groups().count())
-                                                    .map(|g| m.group(g).map(|r| pt[r].to_string()))
-                                                    .collect(),
-                                                ..Default::default()
-                                            };
-                                            let r = paged_canvas::find::replacement_text(
-                                                &rep,
-                                                paged_wire::FindMode::Pattern,
-                                                &hit,
-                                            )
-                                            .unwrap();
-                                            t.replace_range(m.range(), &r);
-                                            spans.push((
-                                                cp(&pt, m.start()),
-                                                r.chars().count(),
-                                                pt[m.range()].chars().count(),
-                                            ));
-                                        }
-                                        spans.reverse();
-                                        let after = back(&t);
-                                        let chars: Vec<char> = after.chars().collect();
-                                        let last = spans.last().map_or(0, |x| x.1);
-                                        let mut shift = 0usize;
-                                        let changed: Vec<Value> = spans
-                                            .iter()
-                                            .map(|&(s0, _, hl)| {
-                                                let s = s0 - shift;
-                                                shift += hl.saturating_sub(last);
-                                                let e = (s + last).min(chars.len());
-                                                let s2 = s.min(chars.len());
-                                                json!([s, contents(chars[s2..e].iter().collect())])
-                                            })
-                                            .collect();
-                                        v["changed"] = Value::Array(changed);
-                                        v["after"] = Value::String(after);
-                                    }
-                                }
-                            }
-                            v
-                        }
-                    }
-                }
-            };
-            // Enumerations compare as the character they name.
-            let norm = |v: Option<&Value>| -> Option<Value> {
-                let mut v = v.cloned()?;
-                if let Some(a) = v.as_array_mut() {
-                    for h in a.iter_mut() {
-                        if h[1].is_object() {
-                            h[1] = json!("<enum>");
-                        }
-                    }
-                }
-                Some(v)
-            };
-            let mut diff = None;
-            for key in ["error", "hits", "changed", "after"] {
-                let (a, b) = if key == "error" {
-                    (
-                        ours.get(key).map(|e| e["number"].clone()),
-                        theirs.get(key).map(|e| e["number"].clone()),
-                    )
-                } else if std::env::var("P3B_GREP_ENUMS").is_ok() {
-                    (ours.get(key).cloned(), theirs.get(key).cloned())
-                } else {
-                    (norm(ours.get(key)), norm(theirs.get(key)))
-                };
-                if a != b {
-                    diff = Some(key);
-                    break;
-                }
-            }
-            match diff {
-                None => same += 1,
-                Some(k) => {
-                    let s = |v: Option<&Value>| {
-                        let s = v.map_or("-".to_string(), |v| v.to_string());
-                        s.chars().take(300).collect::<String>()
-                    };
-                    println!(
-                        "DIFF {id} {f:?} [{k}] src={}\n   ours  ={}\n   theirs={}",
-                        s(ours.get("_src").or(ours.get("_note"))),
-                        s(ours.get(k).or(ours.get("error"))),
-                        s(theirs.get(k).or(theirs.get("error")))
-                    );
-                }
-            }
-        }
-        println!("SAME {same} / {total}");
-    }
-    // SCRATCH-HARNESS-END
 }
