@@ -449,6 +449,20 @@
       "summary": "Set a frame's content-box bounds (re-paginating resize)."
     },
     {
+      "name": "paged.transformItem",
+      "params": "(itemId, change, about?)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Move, rotate, scale, shear or reflect a page item in its spread's coordinates: change = {matrix?, scale?: [sx, sy], shear?: deg, rotate?: deg, reflect?: horizontal|vertical|both, translate?: [dx, dy], moveTo?: [x, y]}, about = an AnchorPoint name of its box or [x, y] (its top-left by default). A group's members follow."
+    },
+    {
+      "name": "paged.fitFrame",
+      "params": "(frameId, mode)",
+      "returns": "bool",
+      "kind": "write",
+      "summary": "Fit a graphic frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent, ContentAwareFit) at its fitting reference point, or the frame to its picture (FrameToContent)."
+    },
+    {
       "name": "paged.linkFrames",
       "params": "(fromId, toId)",
       "returns": "bool",
@@ -10644,6 +10658,126 @@
       "bindable": true
     },
     {
+      "addressKind": "doc",
+      "path": "documentRulerOrigin",
+      "type": {
+        "kind": "enum",
+        "members": [
+          "SpreadOrigin",
+          "PageOrigin",
+          "SpineOrigin"
+        ]
+      },
+      "wire": "text",
+      "nullable": true,
+      "default": "SpreadOrigin",
+      "access": "readWrite",
+      "virtual": {
+        "op": "setProperty",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "ViewPreference",
+          "attribute": "RulerOrigin",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "doc",
+      "path": "documentHorizontalUnits",
+      "type": {
+        "kind": "enum",
+        "members": [
+          "Points",
+          "Picas",
+          "Inches",
+          "InchesDecimal",
+          "Millimeters",
+          "Centimeters",
+          "Ciceros",
+          "Agates",
+          "Pixels"
+        ]
+      },
+      "wire": "text",
+      "nullable": true,
+      "default": "Points",
+      "access": "readWrite",
+      "virtual": {
+        "op": "setProperty",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "ViewPreference",
+          "attribute": "HorizontalMeasurementUnits",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "doc",
+      "path": "documentVerticalUnits",
+      "type": {
+        "kind": "enum",
+        "members": [
+          "Points",
+          "Picas",
+          "Inches",
+          "InchesDecimal",
+          "Millimeters",
+          "Centimeters",
+          "Ciceros",
+          "Agates",
+          "Pixels"
+        ]
+      },
+      "wire": "text",
+      "nullable": true,
+      "default": "Points",
+      "access": "readWrite",
+      "virtual": {
+        "op": "setProperty",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "ViewPreference",
+          "attribute": "VerticalMeasurementUnits",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "doc",
+      "path": "documentZeroPoint",
+      "type": {
+        "kind": "list",
+        "unit": "pt",
+        "of": "length"
+      },
+      "wire": "lengths",
+      "nullable": true,
+      "access": "readWrite",
+      "virtual": {
+        "op": "setProperty",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "Document",
+          "attribute": "ZeroPoint",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
       "addressKind": "textVariable",
       "path": "textVariableName",
       "type": {
@@ -16434,6 +16568,42 @@
     },
     {
       "addressKind": "frame",
+      "path": "spread",
+      "type": {
+        "kind": "ref",
+        "to": "spread"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
+      "path": "group",
+      "type": {
+        "kind": "ref",
+        "to": "pageItem"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
+      "path": "visibleBounds",
+      "type": {
+        "kind": "bounds",
+        "unit": "pt"
+      },
+      "wire": "bounds",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "frame",
       "path": "frameText",
       "type": {
         "kind": "text"
@@ -17761,6 +17931,127 @@
         },
         "bindable": true,
         "wire": "text"
+      },
+      {
+        "addressKind": "doc",
+        "path": "documentRulerOrigin",
+        "type": {
+          "kind": "enum",
+          "members": [
+            "SpreadOrigin",
+            "PageOrigin",
+            "SpineOrigin"
+          ]
+        },
+        "nullable": true,
+        "default": "SpreadOrigin",
+        "access": "readWrite",
+        "virtual": {
+          "op": "setProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "ViewPreference",
+            "attribute": "RulerOrigin",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "doc",
+        "path": "documentHorizontalUnits",
+        "type": {
+          "kind": "enum",
+          "members": [
+            "Points",
+            "Picas",
+            "Inches",
+            "InchesDecimal",
+            "Millimeters",
+            "Centimeters",
+            "Ciceros",
+            "Agates",
+            "Pixels"
+          ]
+        },
+        "nullable": true,
+        "default": "Points",
+        "access": "readWrite",
+        "virtual": {
+          "op": "setProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "ViewPreference",
+            "attribute": "HorizontalMeasurementUnits",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "doc",
+        "path": "documentVerticalUnits",
+        "type": {
+          "kind": "enum",
+          "members": [
+            "Points",
+            "Picas",
+            "Inches",
+            "InchesDecimal",
+            "Millimeters",
+            "Centimeters",
+            "Ciceros",
+            "Agates",
+            "Pixels"
+          ]
+        },
+        "nullable": true,
+        "default": "Points",
+        "access": "readWrite",
+        "virtual": {
+          "op": "setProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "text",
+        "idml": [
+          {
+            "element": "ViewPreference",
+            "attribute": "VerticalMeasurementUnits",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "doc",
+        "path": "documentZeroPoint",
+        "type": {
+          "kind": "list",
+          "of": {
+            "kind": "length"
+          }
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "virtual": {
+          "op": "setProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "lengths",
+        "idml": [
+          {
+            "element": "Document",
+            "attribute": "ZeroPoint",
+            "kind": "attr"
+          }
+        ]
       },
       {
         "addressKind": "doc",
@@ -22975,6 +23266,41 @@
         "access": "derived",
         "bindable": false,
         "wire": "text"
+      },
+      {
+        "addressKind": "frame",
+        "path": "spread",
+        "type": {
+          "kind": "ref",
+          "to": "spread"
+        },
+        "nullable": true,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
+      },
+      {
+        "addressKind": "frame",
+        "path": "group",
+        "type": {
+          "kind": "ref",
+          "to": "pageItem"
+        },
+        "nullable": true,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
+      },
+      {
+        "addressKind": "frame",
+        "path": "visibleBounds",
+        "type": {
+          "kind": "bounds"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "bounds"
       },
       {
         "addressKind": "frame",

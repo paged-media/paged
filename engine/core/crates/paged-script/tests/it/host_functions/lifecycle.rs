@@ -277,7 +277,9 @@ fn place_file() {
            try { paged.placeFile("rectangle:u1", "/in/p.png", { fitting: 1 }) }
            catch (e) { console.log(e.code) }"#,
     );
-    assert_eq!(out, ["[log] unsupported", "[log] invalidOptions"]);
+    // The test host places a picture (engine ADR 1341); this one is not
+    // in its sandbox.
+    assert_eq!(out, ["[log] notFound", "[log] invalidOptions"]);
     needs_a_host(r#"paged.placeFile("rectangle:u1", "/p.png")"#);
 }
 

@@ -1,0 +1,8 @@
+# An oval (paged's `oval`).
+name = "Oval"
+extends = "PageItem"
+collection = "Ovals"
+address = "frame"
+specifier = "oval"
+
+

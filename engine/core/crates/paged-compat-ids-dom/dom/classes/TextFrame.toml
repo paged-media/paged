@@ -1,4 +1,5 @@
 name = "TextFrame"
+extends = "PageItem"
 collection = "TextFrames"
 address = "frame"
 specifier = "text-frame"
@@ -14,19 +15,6 @@ access = "rw"
 bind = "native:frame-contents"
 
 [[member]]
-name = "geometricBounds"
-type = "bounds"
-units = "bounds"
-access = "rw"
-bind = "object:frame.frameBounds"
-
-[[member]]
-name = "label"
-type = "string"
-access = "rw"
-bind = "object:frame.label"
-
-[[member]]
 name = "overflows"
 type = "bool"
 bind = "object:frame.overflows"
@@ -35,11 +23,6 @@ bind = "object:frame.overflows"
 name = "parentStory"
 type = "Story"
 bind = "object:frame.story"
-
-[[member]]
-name = "parentPage"
-type = "Page|enum:NothingEnum"
-bind = "object:frame.page"
 
 [[member]]
 name = "nextTextFrame"
@@ -58,24 +41,8 @@ name = "parent"
 type = "Spread"
 bind = "native:parent"
 
-[[member]]
-name = "id"
-type = "number"
-bind = "native:object-id"
-
 # The frame's position among its spread's text frames, front first.
 [[member]]
 name = "index"
 type = "number"
 bind = "native:object-index"
-
-[[member]]
-name = "isValid"
-type = "bool"
-bind = "native:is-valid"
-
-[[member]]
-name = "toSpecifier"
-kind = "method"
-type = "string"
-bind = "native:to-specifier"

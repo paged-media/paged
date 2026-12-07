@@ -375,6 +375,65 @@ pub(super) fn apply(
                 InvalidationHint::default(),
             )
         }
+        // ---- engine ADR 1342 — the document's rulers ---------------
+        (
+            NodeId::Document(_),
+            PropertyPath::DocumentRulerOrigin
+            | PropertyPath::DocumentHorizontalUnits
+            | PropertyPath::DocumentVerticalUnits,
+        ) => {
+            let Value::Text(given) = value else {
+                return Err(OperationError::TypeMismatch {
+                    path,
+                    expected: "Text".to_string(),
+                });
+            };
+            let allowed = if path == PropertyPath::DocumentRulerOrigin {
+                paged_model::ViewPreference::ORIGINS
+            } else {
+                paged_model::ViewPreference::UNITS
+            };
+            if !given.is_empty() && !allowed.contains(&given.as_str()) {
+                return Err(OperationError::InvalidValue {
+                    node: node.clone(),
+                    path,
+                    reason: format!("{given:?} is not one of {}", allowed.join(", ")),
+                });
+            }
+            let pref = &mut doc.designmap.view_preference;
+            let slot = match path {
+                PropertyPath::DocumentRulerOrigin => &mut pref.ruler_origin,
+                PropertyPath::DocumentHorizontalUnits => &mut pref.horizontal_units,
+                _ => &mut pref.vertical_units,
+            };
+            let next = (!given.is_empty()).then(|| given.clone());
+            let prev = std::mem::replace(slot, next).unwrap_or_default();
+            // How positions are shown: nothing on the page moves.
+            (Value::Text(prev), InvalidationHint::default())
+        }
+        (NodeId::Document(_), PropertyPath::DocumentZeroPoint) => {
+            let Value::Lengths(xy) = value else {
+                return Err(OperationError::TypeMismatch {
+                    path,
+                    expected: "Lengths".to_string(),
+                });
+            };
+            let next = match xy.as_slice() {
+                [] => None,
+                [x, y] if x.is_finite() && y.is_finite() => Some([*x, *y]),
+                _ => {
+                    return Err(OperationError::TypeMismatch {
+                        path,
+                        expected: "Lengths([x, y]) of finite pt, or []".to_string(),
+                    });
+                }
+            };
+            let prev = std::mem::replace(&mut doc.designmap.zero_point, next);
+            (
+                Value::Lengths(prev.map(|p| p.to_vec()).unwrap_or_default()),
+                InvalidationHint::default(),
+            )
+        }
         // ---- R-11 — the document's global light ---------------------
         (
             NodeId::Document(_),

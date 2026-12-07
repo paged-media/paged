@@ -1,0 +1,32 @@
+# The coordinate space of a transform or a resize.
+name = "CoordinateSpaces"
+
+[[value]]
+name = "PASTEBOARD_COORDINATES"
+fourcc = "xypb"
+value = 2021224546
+source = "observed"
+
+[[value]]
+name = "PARENT_COORDINATES"
+fourcc = "xypa"
+value = 2021224545
+source = "observed"
+
+[[value]]
+name = "INNER_COORDINATES"
+fourcc = "xyin"
+value = 2021222766
+source = "observed"
+
+[[value]]
+name = "PAGE_COORDINATES"
+fourcc = "xypg"
+value = 2021224551
+source = "observed"
+
+[[value]]
+name = "SPREAD_COORDINATES"
+fourcc = "xysp"
+value = 2021225328
+source = "observed"

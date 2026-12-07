@@ -1,0 +1,36 @@
+# A colour's space (paged's `swatch.space`).
+name = "ColorSpace"
+catalog = "swatch.space"
+
+[[value]]
+name = "RGB"
+fourcc = "cRGB"
+value = 1666336578
+idml = "RGB"
+source = "observed"
+
+[[value]]
+name = "CMYK"
+fourcc = "CMYK"
+value = 1129142603
+idml = "CMYK"
+source = "observed"
+
+[[value]]
+name = "LAB"
+fourcc = "cLAB"
+value = 1665941826
+idml = "LAB"
+source = "observed"
+
+[[value]]
+name = "MIXEDINK"
+fourcc = "cMIX"
+value = 1666009432
+source = "observed"
+
+[[value]]
+name = "HSB"
+fourcc = "cHSB"
+value = 1665684290
+source = "observed"

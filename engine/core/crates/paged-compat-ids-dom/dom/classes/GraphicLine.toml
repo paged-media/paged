@@ -1,0 +1,8 @@
+# A graphic line (paged's `graphicLine`).
+name = "GraphicLine"
+extends = "PageItem"
+collection = "GraphicLines"
+address = "frame"
+specifier = "graphic-line"
+
+

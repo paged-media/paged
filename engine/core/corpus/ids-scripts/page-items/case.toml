@@ -1,0 +1,13 @@
+# Phase 2B (engine ADRs 1340, 1341, 1343).
+description = "every page-item kind added, read, duplicated, painted, arranged and removed"
+covers = ["rectangles.add", "ovals.add", "polygons.add", "graphicLines.add", "textFrames.add", "pageItems", "allPageItems", "constructor", "duplicate", "remove", "fillColor", "strokeColor", "strokeWeight", "visible", "locked", "name", "bringToFront", "sendToBack", "rotationAngle"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"

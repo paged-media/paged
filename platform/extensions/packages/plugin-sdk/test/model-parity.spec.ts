@@ -207,6 +207,98 @@ const STEPS: Step[] = [
       await c.d.frames.length,
     ],
   },
+  // Engine ADRs 1340-1342: the kinds' collections and their add, ranges,
+  // groups, transforms, layers, swatches, labels by key and the rulers.
+  {
+    name: "add a rectangle and an oval with properties",
+    script: `v.r = d.pages[0].rectangles.add({ frameBounds: [180, 20, 220, 90], label: "r" }); v.o = d.pages[0].ovals.add({ frameBounds: [230, 20, 270, 90], frameStrokeWeight: 1 })`,
+    plugin: async (c) => {
+      const page = (await c.d.pages[0])!;
+      c.v.r = await page.rectangles.add({
+        frameBounds: [180, 20, 220, 90],
+        label: "r",
+      });
+      c.v.o = await page.ovals.add({
+        frameBounds: [230, 20, 270, 90],
+        frameStrokeWeight: 1,
+      });
+    },
+  },
+  {
+    name: "the kinds' collections and a range",
+    read: true,
+    script: `[d.pages[0].rectangles.length, d.pages[0].ovals.length, d.rectangles.toArray(), d.frames.itemByRange(1, 2).toArray()]`,
+    plugin: async (c) => {
+      const page = (await c.d.pages[0])!;
+      return [
+        await page.rectangles.length,
+        await page.ovals.length,
+        await c.d.rectangles.toArray(),
+        await c.d.frames.itemByRange(1, 2).toArray(),
+      ];
+    },
+  },
+  {
+    name: "group them and move the group",
+    script: `v.g = d.groups.add([v.r, v.o]); v.g.transform({ translate: [5, 10] })`,
+    plugin: async (c) => {
+      c.v.g = await c.d.groups.add([c.v.r, c.v.o]);
+      await c.v.g.transform({ translate: [5, 10] });
+    },
+  },
+  {
+    name: "the group and its members",
+    read: true,
+    script: `[v.g.frames.length, v.r.group, v.g.frameBounds, v.o.frameBounds]`,
+    plugin: async (c) => [
+      await c.v.g.frames.length,
+      await c.v.r.get("group"),
+      await c.v.g.get("frameBounds"),
+      await c.v.o.get("frameBounds"),
+    ],
+  },
+  {
+    name: "turn a frame about its centre",
+    script: `v.a.transform({ rotate: 90 }, "CenterAnchor")`,
+    plugin: (c) => c.v.a.transform({ rotate: 90 }, "CenterAnchor"),
+  },
+  {
+    name: "a layer, a swatch and a label by key",
+    script: `v.l = d.layers.add({ layerName: "Top" }); v.b.itemLayer = v.l; d.swatches.add({ name: "Spot", space: "CMYK", value: [0, 50, 100, 0], model: "Spot" }); v.b.frameFillColor = "Spot"; v.b.set("labels[job]", "4711")`,
+    plugin: async (c) => {
+      c.v.l = await c.d.layers.add({ layerName: "Top" });
+      await c.v.b.set("itemLayer", c.v.l);
+      await c.d.swatches.add({
+        name: "Spot",
+        space: "CMYK",
+        value: [0, 50, 100, 0],
+        model: "Spot",
+      });
+      await c.v.b.set("frameFillColor", "Spot");
+      await c.v.b.set("labels[job]", "4711");
+    },
+  },
+  {
+    name: "the rulers",
+    script: `d.documentRulerOrigin = "SpineOrigin"; d.documentZeroPoint = [10, 20]; d.documentHorizontalUnits = "Ciceros"`,
+    plugin: async (c) => {
+      await c.d.set("documentRulerOrigin", "SpineOrigin");
+      await c.d.set("documentZeroPoint", [10, 20]);
+      await c.d.set("documentHorizontalUnits", "Ciceros");
+    },
+  },
+  {
+    name: "reads through the rulers",
+    read: true,
+    script: `[v.a.frameBounds, v.b.get("frameBounds", { units: "ruler", origin: "ruler" }), v.b.get("labels[job]"), v.b.itemLayer, d.layers.length]`,
+    plugin: async (c) => [
+      await c.v.a.get("frameBounds"),
+      await c.v.b.get("frameBounds", { units: "ruler", origin: "ruler" }),
+      await c.v.b.get("labels[job]"),
+      await c.v.b.get("itemLayer"),
+      await c.d.layers.length,
+    ],
+  },
   {
     name: "a reference's JSON",
     read: true,

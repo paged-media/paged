@@ -34,7 +34,7 @@ use boa_engine::object::builtins::{JsArray, JsProxyBuilder};
 use boa_engine::object::{FunctionObjectBuilder, JsData};
 use boa_engine::{Context, JsArgs, JsObject, JsResult, JsString, JsValue, NativeFunction};
 
-use super::{dom_object, text_function, unsupported, DomRef, Target};
+use super::{dom_object, text_function, DomRef, Target, Unwrapped};
 use crate::description::{Bind, MemberDef, MemberKind};
 use crate::error::throw;
 use crate::generated::CLASSES;
@@ -74,6 +74,50 @@ pub(crate) enum Source {
     Presets,
     /// The instance's error list.
     ErrorList,
+    /// Objects of a document chosen once: a range (`itemByRange`), or the
+    /// items of a collection of every item (`everyItem().pageItems`).
+    Fixed { doc: u32, items: Vec<String> },
+}
+
+/// Whether a class is a page item's (its own or a base's name is
+/// `PageItem`).
+pub(crate) fn is_page_item(class: usize) -> bool {
+    let mut at = Some(&CLASSES[class]);
+    while let Some(c) = at {
+        if c.name == "PageItem" {
+            return true;
+        }
+        at = c
+            .extends
+            .and_then(|base| CLASSES.iter().find(|x| x.name == base));
+    }
+    false
+}
+
+/// Page items in InDesign's order: spread by spread, each spread's front
+/// first (paged lists them back to front, as IDML stores them).
+fn front_first(ctx: &mut Context, doc: u32, found: Vec<String>) -> JsResult<Vec<String>> {
+    if found.len() < 2 {
+        return Ok(found);
+    }
+    let spreads = model::items(ctx, doc, "doc", "spreads")?;
+    let mut on = Vec::with_capacity(spreads.len());
+    for s in &spreads {
+        on.push(model::query(ctx, doc, &format!("{s} frame"))?);
+    }
+    let mut keyed: Vec<(usize, std::cmp::Reverse<usize>, String)> = found
+        .into_iter()
+        .enumerate()
+        .map(|(i, a)| {
+            let spread = on
+                .iter()
+                .position(|items| items.contains(&a))
+                .unwrap_or(usize::MAX);
+            (spread, std::cmp::Reverse(i), a)
+        })
+        .collect();
+    keyed.sort();
+    Ok(keyed.into_iter().map(|(_, _, a)| a).collect())
 }
 
 /// `app.documents`.
@@ -103,28 +147,11 @@ pub(crate) fn stacked(ctx: &mut Context, doc: u32, selector: &str) -> JsResult<V
         found.reverse();
         return Ok(found);
     }
-    let spreads = model::items(ctx, doc, "doc", "spreads")?;
-    let mut on = Vec::with_capacity(spreads.len());
-    for s in &spreads {
-        on.push(model::query(ctx, doc, &format!("{s} frame"))?);
-    }
-    let mut keyed: Vec<(usize, std::cmp::Reverse<usize>, String)> = found
-        .into_iter()
-        .enumerate()
-        .map(|(i, a)| {
-            let spread = on
-                .iter()
-                .position(|items| items.contains(&a))
-                .unwrap_or(usize::MAX);
-            (spread, std::cmp::Reverse(i), a)
-        })
-        .collect();
-    keyed.sort();
-    Ok(keyed.into_iter().map(|(_, _, a)| a).collect())
+    front_first(ctx, doc, found)
 }
 
 /// The items of `c`, now.
-fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
+pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
     Ok(match &c.source {
         Source::Documents => document_order(ctx)?
             .into_iter()
@@ -133,14 +160,41 @@ fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
                 address: "doc".into(),
             })
             .collect(),
-        Source::Model { doc, address, name } => model::items(ctx, *doc, address, name)?
-            .into_iter()
-            .map(|address| Target::Doc { doc: *doc, address })
+        Source::Model { doc, address, name } => {
+            let mut found = model::items(ctx, *doc, address, name)?;
+            // A model collection of page items, in InDesign's order.
+            if is_page_item(c.class) {
+                found = if address.starts_with("page:") || address.starts_with("group:") {
+                    found.into_iter().rev().collect()
+                } else {
+                    front_first(ctx, *doc, found)?
+                };
+                if CLASSES[c.class].name == "PageItem" {
+                    found.sort_by_key(|a| kind_rank(a));
+                }
+            }
+            found
+                .into_iter()
+                .map(|address| Target::Doc { doc: *doc, address })
+                .collect()
+        }
+        Source::Fixed { doc, items } => items
+            .iter()
+            .map(|address| Target::Doc {
+                doc: *doc,
+                address: address.clone(),
+            })
             .collect(),
-        Source::Query { doc, selector } => stacked(ctx, *doc, selector)?
-            .into_iter()
-            .map(|address| Target::Doc { doc: *doc, address })
-            .collect(),
+        Source::Query { doc, selector } => {
+            let mut found = stacked(ctx, *doc, selector)?;
+            if CLASSES[c.class].name == "PageItem" {
+                found.sort_by_key(|a| kind_rank(a));
+            }
+            found
+                .into_iter()
+                .map(|address| Target::Doc { doc: *doc, address })
+                .collect()
+        }
         Source::Presets => (0..super::export::PRESETS.len())
             .map(Target::Preset)
             .collect(),
@@ -150,7 +204,9 @@ fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
     })
 }
 
-/// The item object of `c` named `how` (`[2]`, `[@id=5]`).
+/// The item object of `c` named `how` (`[2]`, `[@id=5]`), of the
+/// collection's class (a page item of `pageItems` is a `PageItem`, as
+/// InDesign answers it; `getElements` gives its own class).
 fn item_object(ctx: &mut Context, c: &Coll, how: &str, target: Target) -> JsResult<JsValue> {
     Ok(dom_object(
         ctx,
@@ -161,6 +217,56 @@ fn item_object(ctx: &mut Context, c: &Coll, how: &str, target: Target) -> JsResu
         },
     )?
     .into())
+}
+
+/// The rank of a page item's kind in InDesign's `pageItems`: groups, ovals,
+/// rectangles, graphic lines, polygons, text frames (observed, InDesign
+/// 20.0.1), each kind front first.
+fn kind_rank(address: &str) -> usize {
+    match address.split(':').next().unwrap_or("") {
+        "group" => 0,
+        "oval" => 1,
+        "rectangle" => 2,
+        "graphicLine" => 3,
+        "polygon" => 4,
+        "textFrame" => 5,
+        _ => 6,
+    }
+}
+
+/// Every page item of a page, a spread, a group, a layer or a master as
+/// InDesign's `allPageItems` lists them: front first, each group followed
+/// by its members (front first).
+pub(crate) fn front_first_tree(
+    ctx: &mut Context,
+    doc: u32,
+    items: Vec<String>,
+) -> JsResult<Vec<String>> {
+    let ordered = front_first(ctx, doc, items)?;
+    let mut parent = std::collections::BTreeMap::new();
+    for a in &ordered {
+        let g = model::get(ctx, doc, a, "group", None)
+            .ok()
+            .and_then(|v| model::address_of(&v))
+            .filter(|g| ordered.contains(g));
+        parent.insert(a.clone(), g);
+    }
+    fn walk(
+        at: Option<&String>,
+        ordered: &[String],
+        parent: &std::collections::BTreeMap<String, Option<String>>,
+        out: &mut Vec<String>,
+    ) {
+        for a in ordered {
+            if parent.get(a).and_then(Option::as_ref) == at {
+                out.push(a.clone());
+                walk(Some(a), ordered, parent, out);
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(ordered.len());
+    walk(None, &ordered, &parent, &mut out);
+    Ok(out)
 }
 
 /// The item at `i` (from the end when negative), or an invalid object.
@@ -175,15 +281,18 @@ fn by_index(ctx: &mut Context, c: &Coll, i: i64) -> JsResult<JsValue> {
 }
 
 /// The name of an item, where its class has one.
-fn name_of(ctx: &mut Context, t: &Target, class: &str) -> JsResult<Option<String>> {
+pub(crate) fn name_of(ctx: &mut Context, t: &Target, class: &str) -> JsResult<Option<String>> {
     Ok(match t {
         Target::Doc { doc, .. } if class == "Document" => {
             model::info(ctx, *doc)?["name"].as_str().map(str::to_string)
         }
         Target::Doc { doc, address } => {
             let path = match class {
-                "Page" => "name",
-                "TextFrame" => "itemName",
+                "Page" | "MasterSpread" | "Swatch" | "Color" | "ObjectStyle" | "ParagraphStyle"
+                | "CharacterStyle" => "name",
+                "TextFrame" | "Rectangle" | "Oval" | "Polygon" | "GraphicLine" | "Group"
+                | "PageItem" => "itemName",
+                "Layer" => "layerName",
                 _ => return Ok(None),
             };
             model::get(ctx, *doc, address, path, None)
@@ -236,7 +345,7 @@ fn by_location(ctx: &mut Context, c: &Coll, location: &str) -> JsResult<JsValue>
 }
 
 /// `everyItem()`.
-fn every(ctx: &mut Context, c: &Coll) -> JsResult<JsValue> {
+pub(crate) fn every(ctx: &mut Context, c: &Coll) -> JsResult<JsValue> {
     Ok(dom_object(
         ctx,
         DomRef {
@@ -273,7 +382,7 @@ fn coll_of(args: &[JsValue]) -> Option<Coll> {
 }
 
 /// The collection protocol's members.
-const MEMBERS: &[&str] = &[
+pub const MEMBERS: &[&str] = &[
     "length",
     "count",
     "item",
@@ -286,6 +395,8 @@ const MEMBERS: &[&str] = &[
     "toSpecifier",
     "isValid",
     "add",
+    "itemByRange",
+    "getElements",
 ];
 
 fn index_key(name: &str) -> Option<i64> {
@@ -394,18 +505,33 @@ fn coll_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValu
         "toSpecifier" => coll_method(ctx, c, "toSpecifier", |_, c, _| {
             Ok(JsString::from(c.specifier.as_str()).into())
         }),
-        // Adding items is Phase 2B's (page items, their kinds and units).
-        "add" => {
-            return Err(unsupported(
-                ctx,
-                class,
-                "add",
-                "collection-add",
-                "adding items to a collection comes with Phase 2B",
-            ))
-        }
+        // A new item, made by paged's model (engine ADR 1340).
+        "add" => coll_method(ctx, c, "add", |ctx, c, args| {
+            super::items::collection_add(ctx, c, args)
+        }),
+        "itemByRange" => coll_method(ctx, c, "itemByRange", |ctx, c, args| {
+            super::items::range(ctx, c, args)
+        }),
+        // The items, each by its id.
+        "getElements" => coll_method(ctx, c, "getElements", |ctx, c, _| elements(ctx, c)),
         _ => return Err(throw(ctx, "unknownMember", class, &name, "")),
     })
+}
+
+/// The items of `c`, each as the object its id names (InDesign's
+/// `getElements`).
+fn elements(ctx: &mut Context, c: &Coll) -> JsResult<JsValue> {
+    let mut out = Vec::new();
+    for t in list(ctx, c)? {
+        match t {
+            Target::Doc { doc, address } => out.push(super::doc::reference(ctx, doc, &address)?),
+            other => {
+                let i = out.len();
+                out.push(item_object(ctx, c, &i.to_string(), other)?);
+            }
+        }
+    }
+    Ok(JsArray::from_iter(out, ctx).into())
 }
 
 /// Every item of `c` as an object.
@@ -437,7 +563,44 @@ pub(crate) fn every_get(
         Bind::Native {
             resolver: "is-valid",
         } => return Ok(JsValue::from(true)),
+        Bind::Native {
+            resolver: "get-elements",
+        } => {
+            return Ok(coll_method(ctx, c.clone(), "getElements", |ctx, c, _| {
+                elements(ctx, c)
+            }))
+        }
         _ => {}
+    }
+    // A collection of every item: one collection of all their items
+    // (`everyItem().pageItems.everyItem().id` is one flat array).
+    if let Some(item) = crate::generated::CLASSES
+        .iter()
+        .position(|k| k.collection == Some(member.ty))
+    {
+        let mut doc = 0;
+        let mut all = Vec::new();
+        for obj in item_objects(ctx, c)? {
+            let v = obj.get(JsString::from(member.name), ctx)?;
+            let Some(o) = v.as_object() else { continue };
+            let Some(Unwrapped::Collection(inner)) = super::unwrap(&o, ctx) else {
+                continue;
+            };
+            for t in list(ctx, &inner)? {
+                if let Target::Doc { doc: d, address } = t {
+                    doc = d;
+                    all.push(address);
+                }
+            }
+        }
+        return collection(
+            ctx,
+            Coll {
+                class: item,
+                specifier: format!("{}/{}", c.specifier, CLASSES[item].specifier),
+                source: Source::Fixed { doc, items: all },
+            },
+        );
     }
     if member.kind == MemberKind::Method {
         let native = NativeFunction::from_copy_closure_with_captures(

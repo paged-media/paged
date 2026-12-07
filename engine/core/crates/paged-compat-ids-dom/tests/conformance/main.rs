@@ -112,10 +112,16 @@ fn the_private_cases_hold_their_ratchet() {
 #[test]
 fn every_case_is_well_formed() {
     let cases = case::load_cases(&public_cases()).expect("the cases load");
-    assert_eq!(cases.len(), 15, "the Phase 1 slice has 15 cases");
+    assert_eq!(
+        cases.len(),
+        26,
+        "the Phase 1 slice has 15 cases, Phase 2B's eleven more"
+    );
     for c in &cases {
+        // The script is the case's own file, or a file it mounts there.
         assert!(
-            c.dir.join(&c.config.script).is_file(),
+            c.dir.join(&c.config.script).is_file()
+                || c.config.mount.iter().any(|m| m.to == c.config.script),
             "{}: no script",
             c.name
         );

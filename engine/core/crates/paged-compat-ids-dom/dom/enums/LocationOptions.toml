@@ -1,0 +1,32 @@
+# Where an item goes in a list.
+name = "LocationOptions"
+
+[[value]]
+name = "BEFORE"
+fourcc = "befo"
+value = 1650812527
+source = "observed"
+
+[[value]]
+name = "AFTER"
+fourcc = "afte"
+value = 1634104421
+source = "observed"
+
+[[value]]
+name = "AT_END"
+fourcc = "end "
+value = 1701733408
+source = "observed"
+
+[[value]]
+name = "AT_BEGINNING"
+fourcc = "bgng"
+value = 1650945639
+source = "observed"
+
+[[value]]
+name = "UNKNOWN"
+fourcc = "Unkn"
+value = 1433299822
+source = "observed"

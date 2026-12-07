@@ -1155,6 +1155,12 @@ pub(crate) fn write_package(
             entry: PREFERENCES_SRC.to_string(),
             source,
         })?;
+        // Engine ADR 1342 — the document's rulers.
+        let new = preferences::patch_view_preference(&new, &doc.designmap.view_preference)
+            .map_err(|source| WriteError::Rewrite {
+                entry: PREFERENCES_SRC.to_string(),
+                source,
+            })?;
         // Core ADR 162 — the document's footnote options.
         // A package that spells it in the designmap (the generator's older
         // spelling, still read) gains no second one here.
@@ -1283,6 +1289,13 @@ pub(crate) fn write_package(
                 source,
             },
         )?;
+        // Engine ADR 1342 — the rulers' zero point.
+        new = preferences::patch_zero_point(&new, doc.designmap.zero_point).map_err(|source| {
+            WriteError::Rewrite {
+                entry: DESIGNMAP_SRC.to_string(),
+                source,
+            }
+        })?;
         // The bleed and slug, for a package that keeps its
         // DocumentPreference in the design map (the engine's older spelling).
         new = preferences::patch_document_preference(&new, &doc.designmap.document_preference)

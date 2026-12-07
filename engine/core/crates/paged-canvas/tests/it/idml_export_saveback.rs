@@ -852,10 +852,22 @@ fn plugin_metadata_write_gates_reject_cleanly() {
         },
     };
 
-    // Wrong namespace.
+    // Outside the plugins' namespace a key is a script's plain-text
+    // label (engine ADR 1343), which no plugin writes.
     assert!(project
-        .apply(set("vendor:web", Some(r#"{"v":1,"data":{}}"#.into())))
+        .apply(Operation::SetProperty {
+            node: NodeId::Rectangle(rect_id.clone()),
+            path: PropertyPath::PluginMetadata,
+            value: Value::PluginMetadata {
+                key: "vendor:web".to_string(),
+                value: Some("text".into()),
+                caller: Some("web".into()),
+                prev: None,
+            },
+        })
         .is_err());
+    // An empty key.
+    assert!(project.apply(set("", Some("text".into()))).is_err());
     // Bare prefix (no plugin name).
     assert!(project
         .apply(set("x-paged:", Some(r#"{"v":1,"data":{}}"#.into())))

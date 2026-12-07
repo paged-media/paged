@@ -9634,6 +9634,26 @@
           "description": "The frame's own placement of a pattern fill or stroke\n(`Value::Transform`, `[a b c d tx ty]` in the frame's box space,\napplied after the pattern's own placement; `None` is identity) —\nIllustrator's \"transform patterns\". On a TextFrame, Rectangle,\nOval, Polygon or GraphicLine. No IDML attribute carries it: the\nIDML export keeps it in the pattern label. Paint-only\n(`frame_style`).",
           "type": "string",
           "const": "framePatternTransform"
+        },
+        {
+          "description": "The ruler origin (`<ViewPreference RulerOrigin>`), on\n`NodeId::Document`: `Value::Text` `SpreadOrigin`, `PageOrigin` or\n`SpineOrigin`; `\"\"` unsets it (the spread origin). Where a script\nthat asks for the document's rulers measures positions from. Nothing\non the page moves.",
+          "type": "string",
+          "const": "documentRulerOrigin"
+        },
+        {
+          "description": "The horizontal ruler units (`<ViewPreference\nHorizontalMeasurementUnits>`): `Value::Text`, one of\n`ViewPreference::UNITS`; `\"\"` unsets it (points).",
+          "type": "string",
+          "const": "documentHorizontalUnits"
+        },
+        {
+          "description": "The vertical ruler units (`VerticalMeasurementUnits`), as\n[`Self::DocumentHorizontalUnits`].",
+          "type": "string",
+          "const": "documentVerticalUnits"
+        },
+        {
+          "description": "The rulers' zero point (`<Document ZeroPoint>`): `Value::Lengths`\n`[x, y]` pt from the ruler origin, `[]` unsets it (`[0, 0]`).",
+          "type": "string",
+          "const": "documentZeroPoint"
         }
       ]
     },

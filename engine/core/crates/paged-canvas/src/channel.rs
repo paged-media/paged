@@ -965,32 +965,18 @@ export type WorkerToMain = WorkerToMainKind & {
 //   composed, pageCount, done, pageStructureChanged, pageSizesPt?,
 //   pageOriginsPt? }`; the wasm `pageComposed(index)`. A new message kind an
 //   older worker cannot answer, hence the bump.
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(84);
+// v85 — the document's rulers and paged's object model of page items
+//   (engine ADRs 1340-1342): the property paths `documentRulerOrigin`,
+//   `documentHorizontalUnits`, `documentVerticalUnits` and
+//   `documentZeroPoint` set the document's `<ViewPreference>` and zero point
+//   through `Set` on the document; the derived rows `frame.spread`,
+//   `frame.group` and `frame.visibleBounds`. Paths an older worker cannot
+//   apply, hence the bump.
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(85);
 
-/// The code of an IDML export loss an older worker sent as a sentence.
-pub const IDML_LEGACY_LOSS: &str = "idml.legacy";
-
-/// `IdmlExported.lost` in either form: entries, or a pre-rider worker's
-/// sentences (each an [`IDML_LEGACY_LOSS`] entry, dropped, the sentence its
-/// message).
-fn read_idml_losses<'de, D: serde::Deserializer<'de>>(
-    d: D,
-) -> Result<Vec<paged_model::report::LossEntry>, D::Error> {
-    use paged_model::report::{LossEntry, LossSeverity};
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Either {
-        Entry(LossEntry),
-        Line(String),
-    }
-    Ok(Vec::<Either>::deserialize(d)?
-        .into_iter()
-        .map(|row| match row {
-            Either::Entry(e) => e,
-            Either::Line(line) => LossEntry::new(IDML_LEGACY_LOSS, LossSeverity::Dropped, line),
-        })
-        .collect())
-}
+mod idml_losses;
+use idml_losses::read_idml_losses;
+pub use idml_losses::IDML_LEGACY_LOSS;
 
 /// A per-run script budget on the wire (v63). Every field is optional
 /// and falls back to the engine's default, so a caller overrides only
@@ -6187,8 +6173,8 @@ mod tests {
     /// release commitment, not a detail — the protocol-governance
     /// record exists because nine bumps once shipped untagged.
     #[test]
-    fn protocol_version_is_v84() {
-        assert_eq!(PROTOCOL_VERSION.0, 84);
+    fn protocol_version_is_v85() {
+        assert_eq!(PROTOCOL_VERSION.0, 85);
     }
 
     /// v59 (Arrange) — the `reorderElement` wire shape. The tag is the

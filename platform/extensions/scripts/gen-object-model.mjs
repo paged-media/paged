@@ -203,7 +203,13 @@ export function generate(modelText, catalogText) {
               ? "number"
               : a === "object"
                 ? "ModelObjectArgument"
-                : "unknown";
+                : a === "objects"
+                  ? "ReadonlyArray<ModelObjectArgument>"
+                  : a === "change"
+                    ? "ModelChange"
+                    : a === "about"
+                      ? "ModelAbout"
+                      : "unknown";
         return `${name}${optional ? "?" : ""}: ${type}`;
       });
       const r = m.returns;
@@ -242,7 +248,9 @@ export function generate(modelText, catalogText) {
 // Do not edit: run \`node scripts/gen-object-model.mjs\` (extensions ADR 1112).
 
 import type {
+  ModelAbout,
   ModelBounds,
+  ModelChange,
   ModelCollection,
   ModelDocumentLifecycle,
   ModelObjectArgument,

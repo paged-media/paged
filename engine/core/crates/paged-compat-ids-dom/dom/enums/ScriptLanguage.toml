@@ -1,0 +1,26 @@
+# The language `doScript` runs; paged runs JavaScript.
+name = "ScriptLanguage"
+
+[[value]]
+name = "UNKNOWN"
+fourcc = "Unkn"
+value = 1433299822
+source = "observed"
+
+[[value]]
+name = "JAVASCRIPT"
+fourcc = "JSLg"
+value = 1246973031
+source = "observed"
+
+[[value]]
+name = "UXPSCRIPT"
+fourcc = "USLg"
+value = 1431522407
+source = "observed"
+
+[[value]]
+name = "APPLESCRIPT_LANGUAGE"
+fourcc = "ASLg"
+value = 1095978087
+source = "observed"

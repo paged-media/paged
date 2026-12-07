@@ -1,0 +1,24 @@
+# Where the rulers start (paged's `documentRulerOrigin`, engine ADR 1342).
+name = "RulerOrigin"
+catalog = "doc.documentRulerOrigin"
+
+[[value]]
+name = "SPREAD_ORIGIN"
+fourcc = "RCSo"
+value = 1380143983
+idml = "SpreadOrigin"
+source = "observed"
+
+[[value]]
+name = "PAGE_ORIGIN"
+fourcc = "RCPo"
+value = 1380143215
+idml = "PageOrigin"
+source = "observed"
+
+[[value]]
+name = "SPINE_ORIGIN"
+fourcc = "RCSp"
+value = 1380143984
+idml = "SpineOrigin"
+source = "observed"

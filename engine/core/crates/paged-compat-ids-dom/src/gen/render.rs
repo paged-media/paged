@@ -236,6 +236,101 @@ pub fn coverage(d: &Description) -> Coverage {
     c
 }
 
+/// The census's weighted coverage (engine ADR 1344): of the members the
+/// script census keeps (`docs/reference/ids-census.json`), weighted by the
+/// scripts that use each, the share this runtime serves — a member of the
+/// object model bound to what runs, a value or name of a described
+/// enumeration, a member of the collection protocol, or a member the
+/// scripting runtime itself answers (ECMAScript's built-ins, `$`, `File`,
+/// `Folder`). The census counts names, not their receivers, so a name is
+/// served when any of these answers it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct CensusCoverage {
+    /// `servedUsage` over `totalUsage`, in percent (one decimal): the
+    /// number the ratchet holds.
+    pub weighted_members: f64,
+    pub served_usage: u64,
+    pub total_usage: u64,
+    pub members: u32,
+    pub served: u32,
+    /// The served usage by what serves it.
+    pub by_source: BTreeMap<String, u64>,
+    /// The forty most used members not served, with their usage.
+    pub unserved: Vec<(String, u64)>,
+}
+
+/// The census's weighted coverage of `d`, given the census and the names
+/// the scripting runtime answers itself.
+pub fn census_coverage(
+    d: &Description,
+    census: &serde_json::Value,
+    runtime: &[String],
+) -> CensusCoverage {
+    use std::collections::BTreeSet;
+    let mut model: BTreeSet<&str> = BTreeSet::new();
+    for class in &d.classes {
+        for m in class.members {
+            if crate::runnable(&m.bind) {
+                model.insert(m.name);
+            }
+        }
+    }
+    let mut enumerations: BTreeSet<&str> = BTreeSet::new();
+    for e in &d.enums {
+        enumerations.insert(e.name);
+        for v in e.values {
+            enumerations.insert(v.name);
+        }
+    }
+    let collections: BTreeSet<&str> = crate::COLLECTION_MEMBERS.iter().copied().collect();
+    let language: BTreeSet<&str> = runtime.iter().map(String::as_str).collect();
+    let mut c = CensusCoverage::default();
+    let mut unserved = Vec::new();
+    if let Some(members) = census["members"].as_object() {
+        for (name, row) in members {
+            let usage = row["scripts"].as_u64().unwrap_or(0);
+            c.members += 1;
+            c.total_usage += usage;
+            let source = if model.contains(name.as_str()) {
+                "objectModel"
+            } else if enumerations.contains(name.as_str()) {
+                "enumerations"
+            } else if collections.contains(name.as_str()) {
+                "collections"
+            } else if language.contains(name.as_str()) {
+                "language"
+            } else {
+                unserved.push((name.clone(), usage));
+                continue;
+            };
+            c.served += 1;
+            c.served_usage += usage;
+            *c.by_source.entry(source.to_string()).or_default() += usage;
+        }
+    }
+    unserved.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    unserved.truncate(40);
+    c.unserved = unserved;
+    c.weighted_members = if c.total_usage == 0 {
+        0.0
+    } else {
+        (c.served_usage as f64 * 1000.0 / c.total_usage as f64).round() / 10.0
+    };
+    c
+}
+
+/// The census's coverage as `dom-gen` computes it: the committed census
+/// and this runtime's own names.
+pub fn census_coverage_now(d: &Description) -> CensusCoverage {
+    let path = super::crate_dir().join("../../docs/reference/ids-census.json");
+    let census = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(serde_json::Value::Null);
+    census_coverage(d, &census, &crate::es::runtime_member_names())
+}
+
 #[derive(Serialize)]
 #[serde(rename_all = "camelCase")]
 struct Need {
@@ -248,6 +343,8 @@ struct Need {
 struct Reference<'a> {
     about: &'static str,
     coverage: Coverage,
+    /// The census's weighted coverage (engine ADR 1344): a ratchet.
+    census: CensusCoverage,
     /// What paged's own object model needs before the unsupported members
     /// can be bound.
     needs: Vec<Need>,
@@ -275,6 +372,7 @@ pub fn render_json(d: &Description) -> String {
                 (PM-0022, engine ADR 1320), written by dom-gen from \
                 crates/paged-compat-ids-dom/dom. Do not edit.",
         coverage: coverage(d),
+        census: census_coverage_now(d),
         needs: needs
             .into_iter()
             .map(|(needs, members)| Need { needs, members })

@@ -1,0 +1,13 @@
+# Phase 2B (engine ADRs 1340, 1341, 1343).
+description = "a layer added, its flags written, items moved onto it, removed"
+covers = ["layers.add", "itemLayer", "visible", "locked", "printable", "name", "remove"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"

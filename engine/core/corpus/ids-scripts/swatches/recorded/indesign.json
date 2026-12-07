@@ -1,0 +1,75 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "swatches",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "56e19a04a9257f82c58ce65d6a77a595f70f73abbe600d6898934db6dc502032",
+  "result": [
+    "spot Probe Spot 1936748404 1129142603 0,50,100,0 Color",
+    "rgb Probe RGB 1886548851 1666336578 255,128,0",
+    "before None",
+    "bySwatch Probe Spot",
+    "byName Probe RGB",
+    "none None",
+    "found true Black false",
+    "value 0,0,255",
+    "removed false"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

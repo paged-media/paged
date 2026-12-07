@@ -246,6 +246,123 @@ impl CanvasModel {
     /// image dimensions when relinking"), or unchanged when either source's
     /// size is unknown (an old link that never drew). `None` for a frame
     /// whose picture has no transform of its own (it fills the frame).
+    /// Engine ADR 1341 — the pixel size of the picture the graphic frame
+    /// `element_id` shows: its cached original's, or its embedded bytes'
+    /// (`None` for a frame with no picture of a known size).
+    pub fn picture_pixel_size(&self, element_id: &str) -> Option<(u32, u32)> {
+        if let Some((_, w, h, _)) = self.placed_asset_bytes(element_id) {
+            return Some((w, h));
+        }
+        let raw = element_id.rsplit(':').next().unwrap_or(element_id);
+        let bytes = self.scene.spreads.iter().find_map(|p| {
+            let s = &p.spread;
+            let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
+            s.rectangles
+                .iter()
+                .find(|f| is(&f.self_id))
+                .map(|f| f.image_bytes.as_deref())
+                .or_else(|| {
+                    s.ovals
+                        .iter()
+                        .find(|f| is(&f.self_id))
+                        .map(|f| f.image_bytes.as_deref())
+                })
+                .or_else(|| {
+                    s.polygons
+                        .iter()
+                        .find(|f| is(&f.self_id))
+                        .map(|f| f.image_bytes.as_deref())
+                })
+        })??;
+        paged_raster::probe(bytes).ok().map(|i| (i.width, i.height))
+    }
+
+    /// Engine ADR 1341 — the mutation that fits the graphic frame `id`
+    /// (a rectangle, an oval, a polygon) by `mode`: its picture fitted to
+    /// the frame (`Proportionally`, `FillProportionally`, `ContentToFrame`,
+    /// `CenterContent`, `ContentAwareFit`) at the frame's fitting reference
+    /// point by [`paged_model::fitting::fit_transform`], or the frame made
+    /// its picture's box (`FrameToContent`). Refused, in words, for a frame
+    /// with no picture of a known size or a mode that is none of these.
+    pub fn fit_frame_mutation(
+        &self,
+        id: &crate::element_selection::ElementId,
+        mode: &str,
+    ) -> Result<crate::channel::Mutation, String> {
+        use crate::element_selection::ElementId;
+        use paged_model::fitting::{fit_transform, FitMode};
+        use paged_mutate::{PropertyPath, Value};
+        let raw = id.raw_id();
+        let found = self.scene.spreads.iter().find_map(|p| {
+            let s = &p.spread;
+            let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
+            match id {
+                ElementId::Rectangle(_) => s.rectangles.iter().find(|f| is(&f.self_id)).map(|f| {
+                    (
+                        f.bounds,
+                        f.image_item_transform,
+                        f.frame_fitting
+                            .as_ref()
+                            .and_then(|ff| ff.reference_point.clone()),
+                    )
+                }),
+                ElementId::Oval(_) => s
+                    .ovals
+                    .iter()
+                    .find(|f| is(&f.self_id))
+                    .map(|f| (f.bounds, f.image_item_transform, None)),
+                ElementId::Polygon(_) => s
+                    .polygons
+                    .iter()
+                    .find(|f| is(&f.self_id))
+                    .map(|f| (f.bounds, f.image_item_transform, None)),
+                _ => None,
+            }
+        });
+        let Some((bounds, picture, reference)) = found else {
+            return Err(format!(
+                "{raw}: only a graphic frame (rectangle, oval, polygon) fits"
+            ));
+        };
+        let Some((w, h)) = self.picture_pixel_size(raw) else {
+            return Err(format!("{raw}: the frame shows no picture of a known size"));
+        };
+        if mode == "FrameToContent" {
+            // The frame takes the picture's box: its pixels through the
+            // picture's transform (none: it is stretched over the frame).
+            let Some(t) = picture else {
+                return Err(format!("{raw}: the picture fills the frame already"));
+            };
+            let b = crate::hit::transform_bbox(
+                paged_model::Bounds {
+                    top: 0.0,
+                    left: 0.0,
+                    bottom: h as f32,
+                    right: w as f32,
+                },
+                Some(t),
+            );
+            return Ok(crate::channel::Mutation::SetElementProperty {
+                element_id: id.clone(),
+                path: PropertyPath::FrameBounds,
+                value: Value::Bounds([b.top, b.left, b.bottom, b.right]),
+            });
+        }
+        let Some(fit) = FitMode::from_idml(mode) else {
+            return Err(format!(
+                "fit: Proportionally, FillProportionally, ContentToFrame, CenterContent, \
+                 ContentAwareFit or FrameToContent, not {mode}"
+            ));
+        };
+        let t = fit_transform(fit, reference.as_deref(), bounds, w as f32, h as f32)
+            .ok_or_else(|| format!("{raw}: an empty frame or picture does not fit"))?;
+        Ok(crate::channel::Mutation::SetElementProperty {
+            element_id: id.clone(),
+            path: PropertyPath::ImageContentTransform,
+            value: Value::Transform(Some(t)),
+        })
+    }
+
     pub(super) fn relinked_image_transform(
         &self,
         id: &str,

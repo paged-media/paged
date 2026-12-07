@@ -162,6 +162,11 @@ pub fn parse_designmap(xml: &[u8]) -> Result<DesignMap, ParseError> {
                 if e.name().as_ref() == b"Document" {
                     out.dom_version = attr(&e, b"DOMVersion");
                     out.document_name = attr(&e, b"Name");
+                    // Engine ADR 1342 — the rulers' zero point, "x y".
+                    out.zero_point = attr(&e, b"ZeroPoint").and_then(|s| {
+                        let mut it = s.split_whitespace().map(|n| n.parse::<f32>().ok());
+                        Some([it.next()??, it.next()??])
+                    });
                     out.color_settings = ColorSettings {
                         cmyk_profile: attr(&e, b"CMYKProfile"),
                         rgb_profile: attr(&e, b"RGBProfile"),
@@ -761,6 +766,15 @@ fn read_preference(e: &quick_xml::events::BytesStart, out: &mut DesignMap) {
         out.transparency_preference = paged_model::TransparencyPreference {
             global_light_angle: f(b"GlobalLightAngle"),
             global_light_altitude: f(b"GlobalLightAltitude"),
+        };
+    }
+    // Engine ADR 1342 — `<ViewPreference>`: the document's rulers, the
+    // units and the origin its positions are shown in.
+    if e.name().as_ref() == b"ViewPreference" {
+        out.view_preference = paged_model::ViewPreference {
+            horizontal_units: attr(e, b"HorizontalMeasurementUnits"),
+            vertical_units: attr(e, b"VerticalMeasurementUnits"),
+            ruler_origin: attr(e, b"RulerOrigin"),
         };
     }
     // W2.5 — `<GridPreference>` baseline-grid + document-

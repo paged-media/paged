@@ -1,0 +1,61 @@
+# A page's margins and columns.
+name = "MarginPreference"
+address = "page"
+specifier = "margin-preference"
+
+[[member]]
+name = "top"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:page.pageMarginTop"
+
+[[member]]
+name = "bottom"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:page.pageMarginBottom"
+
+[[member]]
+name = "left"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:page.pageMarginLeft"
+
+[[member]]
+name = "right"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:page.pageMarginRight"
+
+[[member]]
+name = "columnCount"
+type = "number"
+access = "rw"
+bind = "object:page.pageColumnCount"
+
+[[member]]
+name = "columnGutter"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:page.pageColumnGutter"
+
+[[member]]
+name = "parent"
+type = "Page"
+bind = "native:parent"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

@@ -1,0 +1,29 @@
+# Phase 2B (engine ADRs 1340, 1341): a picture placed into frames and fitted
+# each way, the frames read and page 2 compared as PDF. `input/pattern.png`
+# is ours: 200 x 100 pixels (72 per inch), a blue and an orange half and a
+# dark diagonal band, so each fit lands visibly differently.
+description = "place a picture into frames and fit it every way; the page as PDF"
+covers = ["place", "fit", "FitOptions", "exportFile"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+[[export]]
+path = "output/fitted.pdf"
+compare = "pdf"
+
+# InDesign's PDF writes each picture cropped to what its frame shows, paged
+# the whole picture under the frame's clip; rasterised, the picture's edge
+# pixels land apart (p99 ΔE 8, SSIM 0.987 at 72 dpi). The placements are
+# the result's, exactly.
+[pdf]
+max_p99_de = 10.0
+min_ssim = 0.98

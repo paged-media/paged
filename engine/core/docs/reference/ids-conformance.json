@@ -1,30 +1,30 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 15,
+  "cases": 26,
   "dimensions": {
     "console": {
-      "pass": 15
+      "pass": 26
     },
     "error": {
-      "pass": 15
+      "pass": 26
     },
     "exports": {
-      "n/a": 12,
-      "pass": 3
+      "n/a": 22,
+      "pass": 4
     },
     "pdf": {
-      "n/a": 14,
-      "pass": 1
+      "n/a": 24,
+      "pass": 2
     },
     "result": {
-      "pass": 15
+      "pass": 26
     },
     "state": {
       "n/a": 6,
-      "pass": 9
+      "pass": 20
     }
   },
-  "passing": 15,
+  "passing": 26,
   "results": {
     "bounds-millimeters": {
       "console": "pass",
@@ -86,6 +86,23 @@
       "result": "pass",
       "state": "n/a"
     },
+    "every-item": {
+      "console": "pass",
+      "covers": [
+        "everyItem",
+        "itemByRange",
+        "getElements",
+        "properties",
+        "firstItem",
+        "lastItem",
+        "count"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "export-pdf": {
       "console": "pass",
       "covers": [
@@ -112,6 +129,22 @@
       "result": "pass",
       "state": "n/a"
     },
+    "groups": {
+      "console": "pass",
+      "covers": [
+        "groups.add",
+        "move",
+        "pageItems",
+        "allPageItems",
+        "parent",
+        "ungroup"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "include": {
       "console": "pass",
       "covers": [
@@ -137,6 +170,49 @@
       "result": "pass",
       "state": "pass"
     },
+    "labels-keyed": {
+      "console": "pass",
+      "covers": [
+        "insertLabel",
+        "extractLabel",
+        "label"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "layers": {
+      "console": "pass",
+      "covers": [
+        "layers.add",
+        "itemLayer",
+        "visible",
+        "locked",
+        "printable",
+        "name",
+        "remove"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "masters": {
+      "console": "pass",
+      "covers": [
+        "masterSpreads.add",
+        "appliedMaster",
+        "remove"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "open-documents": {
       "console": "pass",
       "covers": [
@@ -146,6 +222,49 @@
       "error": "pass",
       "exports": "n/a",
       "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "page-items": {
+      "console": "pass",
+      "covers": [
+        "rectangles.add",
+        "ovals.add",
+        "polygons.add",
+        "graphicLines.add",
+        "textFrames.add",
+        "pageItems",
+        "allPageItems",
+        "constructor",
+        "duplicate",
+        "remove",
+        "fillColor",
+        "strokeColor",
+        "strokeWeight",
+        "visible",
+        "locked",
+        "name",
+        "bringToFront",
+        "sendToBack",
+        "rotationAngle"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "place-fit": {
+      "console": "pass",
+      "covers": [
+        "place",
+        "fit",
+        "FitOptions",
+        "exportFile"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "pass",
       "result": "pass",
       "state": "pass"
     },
@@ -173,6 +292,23 @@
       "pdf": "n/a",
       "result": "pass",
       "state": "n/a"
+    },
+    "swatches": {
+      "console": "pass",
+      "covers": [
+        "colors.add",
+        "model",
+        "space",
+        "colorValue",
+        "fillColor",
+        "itemByName",
+        "remove"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
     },
     "text-frames": {
       "console": "pass",
@@ -208,6 +344,66 @@
       "pdf": "n/a",
       "result": "pass",
       "state": "n/a"
+    },
+    "units-page-origin": {
+      "console": "pass",
+      "covers": [
+        "geometricBounds",
+        "visibleBounds",
+        "bounds",
+        "move",
+        "resize",
+        "zeroPoint",
+        "viewPreferences.rulerOrigin",
+        "viewPreferences.horizontalMeasurementUnits",
+        "viewPreferences.verticalMeasurementUnits",
+        "scriptPreferences.measurementUnit"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "units-spine-origin": {
+      "console": "pass",
+      "covers": [
+        "geometricBounds",
+        "visibleBounds",
+        "bounds",
+        "move",
+        "resize",
+        "zeroPoint",
+        "viewPreferences.rulerOrigin",
+        "viewPreferences.horizontalMeasurementUnits",
+        "viewPreferences.verticalMeasurementUnits",
+        "scriptPreferences.measurementUnit"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "units-spread-origin": {
+      "console": "pass",
+      "covers": [
+        "geometricBounds",
+        "visibleBounds",
+        "bounds",
+        "move",
+        "resize",
+        "zeroPoint",
+        "viewPreferences.rulerOrigin",
+        "viewPreferences.horizontalMeasurementUnits",
+        "viewPreferences.verticalMeasurementUnits",
+        "scriptPreferences.measurementUnit"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
     }
   },
   "runner": "adapter",

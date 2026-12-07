@@ -1,0 +1,44 @@
+# How a frame and its content fit (paged's `fit` modes).
+name = "FitOptions"
+
+[[value]]
+name = "CONTENT_TO_FRAME"
+fourcc = "ctof"
+value = 1668575078
+source = "observed"
+
+[[value]]
+name = "CENTER_CONTENT"
+fourcc = "cenc"
+value = 1667591779
+source = "observed"
+
+[[value]]
+name = "PROPORTIONALLY"
+fourcc = "conp"
+value = 1668247152
+source = "observed"
+
+[[value]]
+name = "CONTENT_AWARE_FIT"
+fourcc = "cafi"
+value = 1667327593
+source = "observed"
+
+[[value]]
+name = "FRAME_TO_CONTENT"
+fourcc = "ftoc"
+value = 1718906723
+source = "observed"
+
+[[value]]
+name = "FILL_PROPORTIONALLY"
+fourcc = "filp"
+value = 1718185072
+source = "observed"
+
+[[value]]
+name = "APPLY_FRAME_FITTING_OPTIONS"
+fourcc = "affo"
+value = 1634100847
+source = "observed"

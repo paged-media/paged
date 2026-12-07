@@ -174,15 +174,16 @@ fn frames_read_and_write_through_paged_s_model_in_the_script_s_units() {
         &format!("{OPEN}doc.textFrames[0].geometricBounds = ['1xx', 0, 1, 1]"),
     );
     assert_eq!((e.number, e.paged_code.as_str()), (30480, "badUnit"));
-    let out = jsx(
+    // Ciceros and agates as InDesign measures them (engine ADR 1342).
+    let out = ok(
         &mut host,
         &format!(
-            "{OPEN}app.scriptPreferences.measurementUnit = MeasurementUnits.CICEROS; doc.textFrames[0].geometricBounds"
+            "{OPEN}function r(b) {{ var o = []; for (var i = 0; i < b.length; i++) o.push(Math.round(b[i] * 1000) / 1000); return o.join(','); }}
+             app.scriptPreferences.measurementUnit = MeasurementUnits.CICEROS; var c = r(doc.textFrames[0].geometricBounds);
+             app.scriptPreferences.measurementUnit = MeasurementUnits.AGATES; c + ' | ' + r(doc.textFrames[0].geometricBounds)"
         ),
     );
-    let e = out.error.expect("ciceros are not paged's");
-    assert_eq!((e.number, e.paged_code.as_str()), (55, "unsupported"));
-    assert_eq!(out.unsupported[0].code, "measurement-unit");
+    assert_eq!(out, "10.948,5.63,31.28,40.92 | 27.222,14,77.778,101.748");
 }
 
 #[test]

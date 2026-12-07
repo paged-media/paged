@@ -1,0 +1,32 @@
+# How `resize` reads its values.
+name = "ResizeMethods"
+
+[[value]]
+name = "ADDING_CURRENT_DIMENSIONS_TO"
+fourcc = "HowP"
+value = 1215264592
+source = "observed"
+
+[[value]]
+name = "MULTIPLYING_CURRENT_DIMENSIONS_BY"
+fourcc = "HowM"
+value = 1215264589
+source = "observed"
+
+[[value]]
+name = "REPLACING_CURRENT_DIMENSIONS_WITH"
+fourcc = "HowE"
+value = 1215264581
+source = "observed"
+
+[[value]]
+name = "RESHAPING_AREA_TO_RATIO"
+fourcc = "HowA"
+value = 1215264577
+source = "observed"
+
+[[value]]
+name = "RESHAPING_BORDER_TO_RATIO"
+fourcc = "HowS"
+value = 1215264595
+source = "observed"
