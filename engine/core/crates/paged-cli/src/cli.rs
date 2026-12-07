@@ -682,6 +682,9 @@ pub enum DataCommand {
     },
 }
 
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub enum SnippetCommand {
     /// Write page items as an IDML snippet: the items, their stories and

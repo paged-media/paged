@@ -10168,65 +10168,82 @@ impl StyleSheet {
 #[derive(Debug, Default, Clone, Serialize, Deserialize)]
 pub struct Spread {
     pub self_id: Option<String>,
-    /// `ItemTransform` on the `<Spread>` (or `<MasterSpread>`) element. Per the IDML spec §10.3.3,
-    /// this maps the spread's inner coords into the document's pasteboard. InDesign limits this to
-    /// translation + 0/90/180/270 rotation. W1.9: the renderer honours its rotation/scale (linear
-    /// part) per page via `BuiltPage::spread_transform` — composed into every page-item emission
-    /// and inverted by the canvas hit-tester so selection stays in lockstep. A pure translation
-    /// cancels against the spread-inner page origin, so only the linear part has effect. `None` ⇒
-    /// identity.
+    /// `ItemTransform` on the `<Spread>` (or `<MasterSpread>`)
+    /// element. Per the IDML spec §10.3.3, this maps the spread's
+    /// inner coords into the document's pasteboard. InDesign limits
+    /// this to translation + 0/90/180/270 rotation. W1.9: the
+    /// renderer honours its rotation/scale (linear part) per page via
+    /// `BuiltPage::spread_transform` — composed into every page-item
+    /// emission and inverted by the canvas hit-tester so selection
+    /// stays in lockstep. A pure translation cancels against the
+    /// spread-inner page origin, so only the linear part has effect.
+    /// `None` ⇒ identity.
     pub item_transform: Option<[f32; 6]>,
     pub pages: Vec<Page>,
     pub text_frames: Vec<TextFrame>,
-    /// Axis-aligned rectangles used as pure vector frames (no parent story). A full Rectangle path
-    /// can have corner radii etc. — we treat it as a rect; higher-fidelity paths come with §10.1.
+    /// Axis-aligned rectangles used as pure vector frames (no parent
+    /// story). A full Rectangle path can have corner radii etc. — we
+    /// treat it as a rect; higher-fidelity paths come with §10.1.
     pub rectangles: Vec<Rectangle>,
     /// Ellipses (`<Oval>`). Treated as the inscribed ellipse of the
     /// `GeometricBounds` rect.
     pub ovals: Vec<Oval>,
-    /// Straight lines (`<GraphicLine>`). The `GeometricBounds` describe the line's bounding box;
-    /// its endpoints are the rect's top-left and bottom-right corners.
+    /// Straight lines (`<GraphicLine>`). The `GeometricBounds`
+    /// describe the line's bounding box; its endpoints are the
+    /// rect's top-left and bottom-right corners.
     pub graphic_lines: Vec<GraphicLine>,
-    /// `<Polygon>` items. Real-world IDMLs use these for charts, rosettes, and any non-rectangular
-    /// flat shape. Today the renderer treats them as their axis-aligned bounding box — faithful
-    /// only for axis-aligned simple polygons; complex shapes (donut charts etc.) come with full
-    /// path rasterisation later in the roadmap.
+    /// `<Polygon>` items. Real-world IDMLs use these for charts,
+    /// rosettes, and any non-rectangular flat shape. Today the
+    /// renderer treats them as their axis-aligned bounding box —
+    /// faithful only for axis-aligned simple polygons; complex
+    /// shapes (donut charts etc.) come with full path rasterisation
+    /// later in the roadmap.
     pub polygons: Vec<Polygon>,
-    /// Number of nested page items the parser saw but did NOT lift into [`Spread::nested_children`]
-    /// (B-18 residual formats: a `<Group>` pasted into a container, or a child whose host carries
-    /// no `Self` id — those still flatten to top level, unclipped). Exposed so callers can flag
-    /// lossy parses without reading logs. Historically this counted frames nested inside a
-    /// `<Group>`; groups became first-class long ago and the counter now covers the paste-into
-    /// corners that remain approximate.
+    /// Number of nested page items the parser saw but did NOT lift
+    /// into [`Spread::nested_children`] (B-18 residual formats: a
+    /// `<Group>` pasted into a container, or a child whose host
+    /// carries no `Self` id — those still flatten to top level,
+    /// unclipped). Exposed so callers can flag lossy parses without
+    /// reading logs. Historically this counted frames nested inside a
+    /// `<Group>`; groups became first-class long ago and the counter
+    /// now covers the paste-into corners that remain approximate.
     pub skipped_nested_frames: usize,
-    /// `<Group>` records, one per group element seen. Each entry names the page items it wraps
-    /// (TextFrame / Rectangle / Oval / GraphicLine / Polygon / sub-groups) and the group-level
-    /// transparency settings (`<BlendingSetting>` / `<DropShadowSetting>`) the IDML attached.
-    /// Real-world IDMLs use a Group around several shapes when the user wants a single Opacity /
-    /// BlendMode / drop shadow to apply uniformly to the cluster — the renderer brackets the frame
-    /// range with a transparency group and reuses the per-frame paint pipeline inside.
+    /// `<Group>` records, one per group element seen. Each entry
+    /// names the page items it wraps (TextFrame / Rectangle / Oval /
+    /// GraphicLine / Polygon / sub-groups) and the group-level
+    /// transparency settings (`<BlendingSetting>` / `<DropShadowSetting>`)
+    /// the IDML attached. Real-world IDMLs use a Group around several
+    /// shapes when the user wants a single Opacity / BlendMode / drop
+    /// shadow to apply uniformly to the cluster — the renderer
+    /// brackets the frame range with a transparency group and reuses
+    /// the per-frame paint pipeline inside.
     ///
-    /// Outermost groups appear first; nested groups come later in the vec. Child shape indices are
-    /// recorded in the order the parser encountered them.
+    /// Outermost groups appear first; nested groups come later in the
+    /// vec. Child shape indices are recorded in the order the parser
+    /// encountered them.
     pub groups: Vec<Group>,
-    /// Top-level page items in XML order. Group members live on the corresponding `Group::members`
-    /// list and are NOT duplicated here — instead the outermost group surfaces here as a single
-    /// `FrameRef::Group(idx)`. The renderer uses this flat list to drive cross-shape z-ordering
-    /// (Q-10): items on a back ItemLayer paint before items on a front layer regardless of the
+    /// Top-level page items in XML order. Group members live on the
+    /// corresponding `Group::members` list and are NOT duplicated here
+    /// — instead the outermost group surfaces here as a single
+    /// `FrameRef::Group(idx)`. The renderer uses this flat list to
+    /// drive cross-shape z-ordering (Q-10): items on a back ItemLayer
+    /// paint before items on a front layer regardless of the
     /// per-shape XML order their backing `Vec<…>` records.
     pub frames_in_order: Vec<FrameRef>,
-    /// `<Guide>` elements parsed off the spread (plan-2 §8.3 "ruler guides"). Vertical guides have
-    /// `orientation = Vertical` and a page-local `location` on the x axis; horizontal guides flip
-    /// the axis. `page_index` is the zero-based index into the spread's pages (matches IDML's
-    /// `PageIndex` attribute). The snap pass treats each guide on the moving frame's host page as
-    /// an extra target; the overlay renders them as cyan lines.
+    /// `<Guide>` elements parsed off the spread (plan-2 §8.3 "ruler
+    /// guides"). Vertical guides have `orientation = Vertical` and a
+    /// page-local `location` on the x axis; horizontal guides
+    /// flip the axis. `page_index` is the zero-based index into the
+    /// spread's pages (matches IDML's `PageIndex` attribute). The
+    /// snap pass treats each guide on the moving frame's host page
+    /// as an extra target; the overlay renders them as cyan lines.
     #[serde(default)]
     pub guides: Vec<RulerGuide>,
-    /// Placed-image colour space + resolution InDesign baked onto each `<Image>`
-    /// element, keyed by the HOST frame's `Self` id (Rectangle / Oval / Polygon).
-    /// A side map rather than a field on the frame structs, so the metadata rides
-    /// along without expanding every frame literal (panels.md gaps 2-3). Empty
-    /// when no placed image carried `Space` / `ActualPpi` / `EffectivePpi`.
+    /// Placed-image colour space + resolution InDesign baked onto each `<Image>` element, keyed
+    /// by the HOST frame's `Self` id (Rectangle / Oval / Polygon). Kept as a side map rather than
+    /// a field on the frame structs so the metadata rides along without expanding every frame
+    /// literal (panels.md gaps 2-3). Empty when no placed image carried `Space` / `ActualPpi` /
+    /// `EffectivePpi`.
     #[serde(default, serialize_with = "order::sorted")]
     pub image_metadata: std::collections::HashMap<String, ImageMetadata>,
     /// `<MarginPreference>` per `<Page>`, keyed by the page's `Self` id (panels.md gap 10). Side
@@ -10234,74 +10251,90 @@ pub struct Spread {
     /// Empty when no page declared margins.
     #[serde(default, serialize_with = "order::sorted")]
     pub page_margins: std::collections::HashMap<String, MarginPreference>,
-    /// The `Self` ids of this spread's text frames that are `<EndnoteTextFrame>`s, the frame
-    /// InDesign hosts the endnote story in (ADR 170; a first endnote makes one, ADR 174). Side
-    /// list, like [`Spread::page_margins`].
+    /// The `Self` ids of this spread's text frames that are
+    /// `<EndnoteTextFrame>`s, the frame InDesign hosts the endnote story in
+    /// (ADR 170; a first endnote makes one, ADR 174). Side list, like
+    /// [`Spread::page_margins`].
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub endnote_frames: Vec<String>,
-    /// Per-object `Properties/Label` `KeyValuePair`s, keyed by the host item's `Self` id — IDML's
-    /// native extension point (the plugin-metadata carrier; InDesign preserves Labels verbatim).
-    /// Side map like [`Spread::image_metadata`] so the frame literals stay untouched. The inner Vec
-    /// preserves XML order; one entry per `Key`.
+    /// Per-object `Properties/Label` `KeyValuePair`s, keyed by the
+    /// host item's `Self` id — IDML's native extension point (the
+    /// plugin-metadata carrier; InDesign preserves Labels verbatim).
+    /// Side map like [`Spread::image_metadata`] so the frame literals
+    /// stay untouched. The inner Vec preserves XML order; one entry
+    /// per `Key`.
     #[serde(default, serialize_with = "order::sorted")]
     pub labels: std::collections::HashMap<String, Vec<(String, String)>>,
-    /// The IDML `Name` of each page item that carries one, keyed by the item's `Self` id — all six
-    /// kinds, groups included. InDesign's Layers panel shows it, scripts address by it, and it
-    /// survives an InDesign save while every `Self` is renumbered, so it is the stable handle a
-    /// stored selector (`frame[name="price"]`, ADR 131) points at. Side map like [`Spread::labels`]
-    /// so the frame literals stay untouched; absent from the native encoding when empty.
-    #[serde(
-        default,
-        skip_serializing_if = "order::empty",
-        serialize_with = "order::sorted"
-    )]
+    /// The IDML `Name` of each page item that carries one, keyed by the
+    /// item's `Self` id — all six kinds, groups included. InDesign's
+    /// Layers panel shows it, scripts address by it, and it survives an
+    /// InDesign save while every `Self` is renumbered, so it is the
+    /// stable handle a stored selector (`frame[name="price"]`, ADR 131)
+    /// points at. Side map like [`Spread::labels`] so the frame literals
+    /// stay untouched; absent from the native encoding when empty.
+    #[serde(default, skip_serializing_if = "order::empty")]
+    #[serde(serialize_with = "order::sorted")]
     pub item_names: std::collections::HashMap<String, String>,
-    /// B-18 nested content (InDesign **paste-into**). Child page items keyed by the HOST
-    /// container's `Self` id (Rectangle / Oval / Polygon). The children live in the spread's
-    /// backing vecs like every other page item but are NOT listed in [`Spread::frames_in_order`]
-    /// (or any group's `members`) — the renderer reaches them only through this map and paints them
-    /// clipped by the container's path. Child `item_transform`s are stored **composed into spread
-    /// space** (same convention as group members — see [`Group::item_transform`]); IDML itself
-    /// serialises nested `ItemTransform`s relative to the parent item, so the writer decomposes on
-    /// emit. Inner Vec preserves XML / paste order (bottom-most first). Side map like
-    /// [`Spread::image_metadata`] so the frame literals stay untouched.
+    /// B-18 nested content (InDesign **paste-into**). Child page
+    /// items keyed by the HOST container's `Self` id (Rectangle /
+    /// Oval / Polygon). The children live in the spread's backing
+    /// vecs like every other page item but are NOT listed in
+    /// [`Spread::frames_in_order`] (or any group's `members`) — the
+    /// renderer reaches them only through this map and paints them
+    /// clipped by the container's path. Child `item_transform`s are
+    /// stored **composed into spread space** (same convention as
+    /// group members — see [`Group::item_transform`]); IDML itself
+    /// serialises nested `ItemTransform`s relative to the parent
+    /// item, so the writer decomposes on emit. Inner Vec preserves
+    /// XML / paste order (bottom-most first). Side map like
+    /// [`Spread::image_metadata`] so the frame literals stay
+    /// untouched.
     #[serde(default, serialize_with = "order::sorted")]
     pub nested_children: std::collections::HashMap<String, Vec<FrameRef>>,
-    /// C-28 opacity masks — keyed by the MASKED page item's `Self` id. Side map like
-    /// [`Spread::nested_children`], and structurally its sibling: the item named by
-    /// [`OpacityMask::mask_item`] leaves [`Spread::frames_in_order`] (it is consumed BY the mask,
-    /// not painted on its own) while staying in the spread's backing vec, exactly as a pasted-in
-    /// child does. The renderer reaches it only through this map.
+    /// C-28 opacity masks — keyed by the MASKED page item's `Self` id.
+    /// Side map like [`Spread::nested_children`], and structurally its
+    /// sibling: the item named by [`OpacityMask::mask_item`] leaves
+    /// [`Spread::frames_in_order`] (it is consumed BY the mask, not
+    /// painted on its own) while staying in the spread's backing vec,
+    /// exactly as a pasted-in child does. The renderer reaches it only
+    /// through this map.
     ///
     /// # IDML round-trip — a deliberate, LOUD loss
     ///
-    /// IDML has **no opacity-mask element**. InDesign's transparency model offers per-object
-    /// opacity, blend modes and feathering, but nothing that modulates one object's alpha by
-    /// another object's artwork; there is no `<OpacityMask>` and no `TransparencySetting` attribute
-    /// that carries one. Inventing an element would produce a package InDesign rejects, so we
-    /// don't.
+    /// IDML has **no opacity-mask element**. InDesign's transparency
+    /// model offers per-object opacity, blend modes and feathering,
+    /// but nothing that modulates one object's alpha by another
+    /// object's artwork; there is no `<OpacityMask>` and no
+    /// `TransparencySetting` attribute that carries one. Inventing an
+    /// element would produce a package InDesign rejects, so we don't.
     ///
     /// The decision therefore is: **an opacity mask is a paged-native
     /// construct.**
     ///
-    ///   * `.paged` (the native container) round-trips it verbatim —     this map is
-    /// `Serialize`/`Deserialize` and rides the N2     native model part
-    /// (`paged/core/model/document.pgm`), which     `export_paged` refreshes on every save. Nothing
-    /// is lost.   * `.idml` (interchange export) **cannot** carry it. The     relation is dropped
-    /// and the mask artwork re-appears as an     ordinary top-level item. That loss is reported,
-    /// never     silent: `CanvasModel::idml_export_losses` names every     masked item and the
-    /// `IdmlExported` reply carries the list     to the host as `lost`.
+    ///   * `.paged` (the native container) round-trips it verbatim —
+    ///     this map is `Serialize`/`Deserialize` and rides the N2
+    ///     native model part (`paged/core/model/document.pgm`), which
+    ///     `export_paged` refreshes on every save. Nothing is lost.
+    ///   * `.idml` (interchange export) **cannot** carry it. The
+    ///     relation is dropped and the mask artwork re-appears as an
+    ///     ordinary top-level item. That loss is reported, never
+    ///     silent: `CanvasModel::idml_export_losses` names every
+    ///     masked item and the `IdmlExported` reply carries the list
+    ///     to the host as `lost`.
     ///
-    /// The alternative — smuggling the relation through `Properties/Label` `KeyValuePair`s
-    /// ([`Spread::labels`], which InDesign does preserve verbatim) — was rejected: it would survive
-    /// a paged→InDesign→paged trip on paper, but InDesign itself would meanwhile render the mask
-    /// artwork as an opaque object sitting on top of the design. A wrong-looking document that
-    /// silently "round-trips" is worse than an honest loss.
+    /// The alternative — smuggling the relation through
+    /// `Properties/Label` `KeyValuePair`s ([`Spread::labels`], which
+    /// InDesign does preserve verbatim) — was rejected: it would
+    /// survive a paged→InDesign→paged trip on paper, but InDesign
+    /// itself would meanwhile render the mask artwork as an opaque
+    /// object sitting on top of the design. A wrong-looking document
+    /// that silently "round-trips" is worse than an honest loss.
     #[serde(default, serialize_with = "order::sorted")]
     pub opacity_masks: std::collections::HashMap<String, OpacityMask>,
-    /// Engine ADR 1039 — the spread's symbol instances, listed in [`Spread::frames_in_order`] (or a
-    /// group's `members`) as [`FrameRef::Instance`]. Absent from the native encoding when empty, so
-    /// a document without symbols serialises as before.
+    /// Engine ADR 1039 — the spread's symbol instances, listed in
+    /// [`Spread::frames_in_order`] (or a group's `members`) as
+    /// [`FrameRef::Instance`]. Absent from the native encoding when empty,
+    /// so a document without symbols serialises as before.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub instances: Vec<SymbolInstance>,
 }

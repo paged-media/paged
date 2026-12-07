@@ -401,7 +401,7 @@ pub(crate) fn place_snippet(
     .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
     let items: Vec<String> = placed
         .as_array()
-        .map(|a| a.iter().filter_map(|o| model::address_of(o)).collect())
+        .map(|a| a.iter().filter_map(model::address_of).collect())
         .unwrap_or_default();
     let point = args.get_or_undefined(1);
     if let Some(list) = point.as_object().filter(|o| o.is_array()) {

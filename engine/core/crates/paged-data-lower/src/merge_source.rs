@@ -287,11 +287,11 @@ fn decode(bytes: &[u8], encoding: SourceEncoding) -> Result<(String, SourceEncod
                 ));
             }
             let le = encoding == E::Utf16Le;
-            let units = body.chunks_exact(2).map(|c| {
+            let units = body.as_chunks::<2>().0.iter().map(|c| {
                 if le {
-                    u16::from_le_bytes([c[0], c[1]])
+                    u16::from_le_bytes(*c)
                 } else {
-                    u16::from_be_bytes([c[0], c[1]])
+                    u16::from_be_bytes(*c)
                 }
             });
             char::decode_utf16(units)

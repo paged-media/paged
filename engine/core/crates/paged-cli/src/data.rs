@@ -116,10 +116,12 @@ pub fn bindings(doc: &Path, assets: &DocumentOptions, json: bool) -> Result<()> 
     Ok(())
 }
 
-/// The sources a run names (`ID=FILE`), read: each id, its file's name and
-/// bytes, and the folders their files are in (where an image binding's
-/// relative path is read).
-pub fn read_sources(specs: &[String]) -> Result<(Vec<(String, String, Vec<u8>)>, Vec<PathBuf>)> {
+/// A source a run names, read: its id, its file's name and its bytes.
+pub type ReadSource = (String, String, Vec<u8>);
+
+/// The sources a run names (`ID=FILE`), read, and the folders their files
+/// are in (where an image binding's relative path is read).
+pub fn read_sources(specs: &[String]) -> Result<(Vec<ReadSource>, Vec<PathBuf>)> {
     let mut sources = Vec::new();
     let mut dirs = Vec::new();
     for spec in specs {
