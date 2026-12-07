@@ -53,6 +53,75 @@ pub fn linear_to_srgb(v: f32) -> f32 {
     paged_color::math::linear_to_srgb(v.clamp(0.0, 1.0))
 }
 
+/// Engine ADR 1335 — PDF/X-1a allows only CMYK, grey and spot colour, so
+/// every RGB colour the document paints (an RGB swatch, a gradient's
+/// stops, a mesh's corners, a picture's pixels, a flattened region) is
+/// converted to the output intent's CMYK through the CMM, whatever the
+/// export's colour policy. CMYK numbers are never touched. Without a
+/// usable output-intent profile (a stand-in header) the naive conversion
+/// stands in, so the file still conforms.
+pub struct DeviceCmyk {
+    cmm: Option<paged_color::IccCmm>,
+}
+
+impl DeviceCmyk {
+    pub fn new(input: &ExportInput<'_>) -> Self {
+        let cmm = input.profiles.output_intent.and_then(|profile| {
+            let mut cmm = paged_color::IccCmm::new(None, paged_color::DisplaySetup::default());
+            cmm.configure_export(
+                Some(profile),
+                paged_color::ExportPolicy::ConvertToDestination,
+            );
+            // A profile the CMM could not open converts nothing.
+            let probe = cmm.export_rgb8_to_cmyk8(&[[0, 0, 0]], &mut [[0; 4]]);
+            probe.then_some(cmm)
+        });
+        Self { cmm }
+    }
+
+    /// sRGB-encoded 0..=1 → CMYK 0..=1.
+    pub fn rgb(&self, rgb: [f32; 3]) -> [f32; 4] {
+        use paged_color::{Cmm as _, WorkingColor};
+        if let Some(cmm) = &self.cmm {
+            if let WorkingColor::Cmyk(c) = cmm.convert_for_export(WorkingColor::Rgb(rgb)) {
+                return [c.c / 100.0, c.m / 100.0, c.y / 100.0, c.k / 100.0];
+            }
+        }
+        naive_cmyk(rgb)
+    }
+
+    /// A linear-light display-list colour → CMYK 0..=1.
+    pub fn color(&self, c: Color) -> [f32; 4] {
+        self.rgb(srgb_of(c))
+    }
+
+    /// sRGB pixels → CMYK pixels (0 = no ink), in bulk.
+    pub fn rgb8(&self, rgb: &[[u8; 3]]) -> Vec<[u8; 4]> {
+        let mut out = vec![[0u8; 4]; rgb.len()];
+        if let Some(cmm) = &self.cmm {
+            if cmm.export_rgb8_to_cmyk8(rgb, &mut out) {
+                return out;
+            }
+        }
+        for (px, o) in rgb.iter().zip(out.iter_mut()) {
+            let c = naive_cmyk(px.map(|v| v as f32 / 255.0));
+            *o = c.map(|v| (v * 255.0).round().clamp(0.0, 255.0) as u8);
+        }
+        out
+    }
+}
+
+/// The naive RGB → CMYK of the colour pickers (K the darkest channel's
+/// complement, the rest relative to what is left).
+fn naive_cmyk([r, g, b]: [f32; 3]) -> [f32; 4] {
+    let k = 1.0 - r.max(g).max(b).clamp(0.0, 1.0);
+    if k >= 1.0 - 1e-6 {
+        return [0.0, 0.0, 0.0, 1.0];
+    }
+    let f = |v: f32| ((1.0 - v.clamp(0.0, 1.0) - k) / (1.0 - k)).clamp(0.0, 1.0);
+    [f(r), f(g), f(b), k]
+}
+
 fn srgb_of(c: Color) -> [f32; 3] {
     [
         linear_to_srgb(c.r),
@@ -195,6 +264,12 @@ fn set_solid(
     // it comes back as destination CMYK, under Preserve Numbers it
     // passes through and encodes as sRGB ICCBased.
     let rgb = srgb_of(c);
+    // PDF/X-1a: always the output intent's CMYK.
+    if let Some(device) = state.device_cmyk.clone() {
+        let cmyk = device.rgb(rgb);
+        set_cmyk(content, state, resources, input, cmyk, stroke);
+        return;
+    }
     match input
         .cmm
         .convert_for_export(paged_color::WorkingColor::Rgb(rgb))
@@ -300,12 +375,16 @@ fn separation_tint(ink: &SpotInk, painted: [f32; 4]) -> f32 {
 }
 
 /// ICCBased /N 4 colour space for process CMYK (interned per page
-/// + per document). `None` ⇒ caller uses DeviceCMYK operators.
+/// + per document). `None` ⇒ caller uses DeviceCMYK operators — always
+/// under PDF/X-1a, which allows no ICC-based colour.
 fn cmyk_space(
     state: &mut DocState,
     resources: &mut PageResources,
     input: &ExportInput<'_>,
 ) -> Option<String> {
+    if input.options.standard.device_colour_only() {
+        return None;
+    }
     let bytes = input.profiles.cmyk_working?;
     let icc_ref = crate::image::cmyk_working_space(state, bytes);
     Some(intern_space(resources, "CsCmyk", icc_ref))
@@ -452,18 +531,46 @@ pub enum ShadeChannels {
     Alpha,
 }
 
-impl ShadeChannels {
-    fn values(self, c: Color) -> Vec<f32> {
-        match self {
-            ShadeChannels::Color => srgb_of(c).to_vec(),
-            ShadeChannels::Alpha => vec![c.a.clamp(0.0, 1.0)],
+/// The space a shading is written in: [`ShadeChannels`] resolved against
+/// the export's standard. Under PDF/X-1a the colour channels are the
+/// output intent's CMYK (engine ADR 1335).
+#[derive(Clone)]
+pub(crate) enum Shade {
+    Rgb,
+    Alpha,
+    Cmyk(std::sync::Arc<DeviceCmyk>),
+}
+
+impl Shade {
+    pub(crate) fn of(state: &DocState, channels: ShadeChannels) -> Self {
+        match (channels, &state.device_cmyk) {
+            (ShadeChannels::Alpha, _) => Shade::Alpha,
+            (ShadeChannels::Color, Some(device)) => Shade::Cmyk(device.clone()),
+            (ShadeChannels::Color, None) => Shade::Rgb,
         }
     }
 
-    fn range(self) -> &'static [f32] {
+    fn values(&self, c: Color) -> Vec<f32> {
         match self {
-            ShadeChannels::Color => &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
-            ShadeChannels::Alpha => &[0.0, 1.0],
+            Shade::Rgb => srgb_of(c).to_vec(),
+            Shade::Alpha => vec![c.a.clamp(0.0, 1.0)],
+            Shade::Cmyk(device) => device.color(c).to_vec(),
+        }
+    }
+
+    fn range(&self) -> &'static [f32] {
+        match self {
+            Shade::Rgb => &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+            Shade::Alpha => &[0.0, 1.0],
+            Shade::Cmyk(_) => &[0.0, 1.0, 0.0, 1.0, 0.0, 1.0, 0.0, 1.0],
+        }
+    }
+
+    fn space(&self, cs: pdf_writer::writers::ColorSpace<'_>) {
+        match self {
+            Shade::Rgb => cs.device_rgb(),
+            Shade::Alpha => cs.device_gray(),
+            Shade::Cmyk(_) => cs.device_cmyk(),
         }
     }
 }
@@ -554,9 +661,10 @@ pub fn write_sweep_shading(
     domain: paged_compose::Rect,
     channels: ShadeChannels,
 ) -> Ref {
+    let shade = Shade::of(state, channels);
     let mut sorted: Vec<&GradientStop> = stops.iter().collect();
     sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
-    let code = sweep_function_code(&sorted, center, start_angle, channels);
+    let code = sweep_function_code(&sorted, center, start_angle, &shade);
     let fn_ref = state.refs.alloc();
     let x0 = domain.x;
     let x1 = domain.x + domain.w.max(1e-3);
@@ -565,16 +673,13 @@ pub fn write_sweep_shading(
     {
         let mut f = state.pdf.post_script_function(fn_ref, code.as_bytes());
         f.domain([x0, x1, y0, y1]);
-        f.range(channels.range().iter().copied());
+        f.range(shade.range().iter().copied());
         f.finish();
     }
     let shading_ref = state.refs.alloc();
     let mut sh = state.pdf.function_shading(shading_ref);
     sh.shading_type(pdf_writer::types::FunctionShadingType::Function);
-    match channels {
-        ShadeChannels::Color => sh.color_space().device_rgb(),
-        ShadeChannels::Alpha => sh.color_space().device_gray(),
-    };
+    shade.space(sh.color_space());
     sh.domain([x0, x1, y0, y1]);
     sh.function(fn_ref);
     sh.finish();
@@ -586,7 +691,7 @@ pub(crate) fn sweep_function_code(
     sorted: &[&GradientStop],
     center: (f32, f32),
     start_angle: f32,
-    channels: ShadeChannels,
+    shade: &Shade,
 ) -> String {
     let n = |v: f32| {
         let s = format!("{v:.5}");
@@ -606,7 +711,7 @@ pub(crate) fn sweep_function_code(
         n(start_deg)
     );
     let push_const = |c: Color| -> String {
-        let v = channels.values(c);
+        let v = shade.values(c);
         let mut s = String::from("pop");
         for x in v {
             s.push(' ');
@@ -628,7 +733,7 @@ pub(crate) fn sweep_function_code(
         let seg = if span <= 1e-6 {
             push_const(b.color)
         } else {
-            let (ca, cb) = (channels.values(a.color), channels.values(b.color));
+            let (ca, cb) = (shade.values(a.color), shade.values(b.color));
             let mut s = format!("{} sub {} mul", n(a.offset), n(1.0 / span));
             let k = ca.len();
             for (j, (va, vb)) in ca.iter().zip(&cb).enumerate() {
@@ -651,13 +756,6 @@ pub(crate) fn sweep_function_code(
     code
 }
 
-fn shade_space(sh: &mut pdf_writer::writers::FunctionShading<'_>, channels: ShadeChannels) {
-    match channels {
-        ShadeChannels::Color => sh.color_space().device_rgb(),
-        ShadeChannels::Alpha => sh.color_space().device_gray(),
-    };
-}
-
 enum ShadingGeometry {
     Axial([f32; 4]),
     Radial([f32; 6]),
@@ -671,7 +769,9 @@ fn write_shading(
     channels: ShadeChannels,
 ) -> Ref {
     // Build the colour function: a single Type-2 for two stops, a
-    // Type-3 stitch otherwise. Stops are sRGB-encoded here.
+    // Type-3 stitch otherwise. Stops are sRGB-encoded here (the output
+    // intent's CMYK under PDF/X-1a).
+    let shade = Shade::of(state, channels);
     let mut sorted: Vec<&paged_compose::GradientStop> = stops.iter().collect();
     sorted.sort_by(|a, b| {
         a.offset
@@ -681,10 +781,10 @@ fn write_shading(
 
     let fn_ref = state.refs.alloc();
     if sorted.len() <= 1 {
-        let c = channels.values(sorted.first().map(|s| s.color).unwrap_or(Color::BLACK));
+        let c = shade.values(sorted.first().map(|s| s.color).unwrap_or(Color::BLACK));
         let mut f = state.pdf.exponential_function(fn_ref);
         f.domain([0.0, 1.0]);
-        f.range(channels.range().iter().copied());
+        f.range(shade.range().iter().copied());
         f.c0(c.iter().copied());
         f.c1(c.iter().copied());
         f.n(1.0);
@@ -692,9 +792,9 @@ fn write_shading(
     } else if sorted.len() == 2 {
         let mut f = state.pdf.exponential_function(fn_ref);
         f.domain([0.0, 1.0]);
-        f.range(channels.range().iter().copied());
-        f.c0(channels.values(sorted[0].color));
-        f.c1(channels.values(sorted[1].color));
+        f.range(shade.range().iter().copied());
+        f.c0(shade.values(sorted[0].color));
+        f.c1(shade.values(sorted[1].color));
         f.n(1.0);
         f.finish();
     } else {
@@ -704,16 +804,16 @@ fn write_shading(
             let seg_ref = state.refs.alloc();
             let mut f = state.pdf.exponential_function(seg_ref);
             f.domain([0.0, 1.0]);
-            f.range(channels.range().iter().copied());
-            f.c0(channels.values(pair[0].color));
-            f.c1(channels.values(pair[1].color));
+            f.range(shade.range().iter().copied());
+            f.c0(shade.values(pair[0].color));
+            f.c1(shade.values(pair[1].color));
             f.n(1.0);
             f.finish();
             seg_refs.push(seg_ref);
         }
         let mut f = state.pdf.stitching_function(fn_ref);
         f.domain([0.0, 1.0]);
-        f.range(channels.range().iter().copied());
+        f.range(shade.range().iter().copied());
         f.functions(seg_refs.iter().copied());
         let bounds: Vec<f32> = sorted[1..sorted.len() - 1]
             .iter()
@@ -730,12 +830,12 @@ fn write_shading(
     match geometry {
         ShadingGeometry::Axial(coords) => {
             sh.shading_type(pdf_writer::types::FunctionShadingType::Axial);
-            shade_space(&mut sh, channels);
+            shade.space(sh.color_space());
             sh.coords(coords);
         }
         ShadingGeometry::Radial(coords) => {
             sh.shading_type(pdf_writer::types::FunctionShadingType::Radial);
-            shade_space(&mut sh, channels);
+            shade.space(sh.color_space());
             sh.coords(coords);
         }
     }
@@ -786,7 +886,8 @@ pub fn write_mesh_shading(
     }
     // A degenerate side still needs a non-empty decode range.
     let (x1, y1) = (x1.max(x0 + 1e-3), y1.max(y0 + 1e-3));
-    let data = mesh_stream(patches, tensor, [x0, x1, y0, y1], channels);
+    let shade = Shade::of(state, channels);
+    let data = mesh_stream(patches, tensor, [x0, x1, y0, y1], &shade);
     let compressed = {
         use std::io::Write as _;
         let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
@@ -801,16 +902,13 @@ pub fn write_mesh_shading(
     } else {
         pdf_writer::writers::StreamShadingType::CoonsPatch
     });
-    match channels {
-        ShadeChannels::Color => sh.color_space().device_rgb(),
-        ShadeChannels::Alpha => sh.color_space().device_gray(),
-    };
+    shade.space(sh.color_space());
     sh.bits_per_coordinate(32);
     sh.bits_per_component(16);
     sh.bits_per_flag(8);
     sh.anti_alias(true);
     let mut decode = vec![x0, x1, y0, y1];
-    decode.extend_from_slice(channels.range());
+    decode.extend_from_slice(shade.range());
     sh.decode(decode);
     sh.finish();
     Some(r)
@@ -825,7 +923,7 @@ pub(crate) fn mesh_stream(
     patches: &[paged_compose::ShadePatch],
     tensor: bool,
     decode: [f32; 4],
-    channels: ShadeChannels,
+    shade: &Shade,
 ) -> Vec<u8> {
     const ORDER: [(usize, usize); 16] = [
         (0, 0),
@@ -866,7 +964,7 @@ pub(crate) fn mesh_stream(
             out.extend_from_slice(&q32(y, y0, y1).to_be_bytes());
         }
         for c in [p.colors[0], p.colors[1], p.colors[3], p.colors[2]] {
-            for v in channels.values(c) {
+            for v in shade.values(c) {
                 out.extend_from_slice(&q16(v).to_be_bytes());
             }
         }

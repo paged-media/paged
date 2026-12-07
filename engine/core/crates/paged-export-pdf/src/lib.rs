@@ -51,12 +51,86 @@ use paged_compose::{GlyphRunTable, Paint};
 /// adds the ISO 15930-7 requirements (OutputIntent, TrimBox,
 /// Trapped, XMP conformance keys, PDF 1.6 header, all fonts
 /// embedded).
+///
+/// Engine ADR 1335 — `PdfX1a` and `PdfX3` are the two PDF/X levels that
+/// forbid live transparency: a document that holds any is flattened
+/// ([`flatten`]) or refused. Both are written in their PDF 1.3 versions,
+/// PDF/X-1a:2001 (ISO 15930-1) and PDF/X-3:2002 (ISO 15930-3).
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
 pub enum PdfStandard {
     #[default]
     Pdf17,
     PdfX4,
+    /// PDF/X-1a:2001: CMYK, grey and spot colour only (RGB and Lab are
+    /// converted to the output intent), no ICC-based colour, no
+    /// transparency.
+    PdfX1a,
+    /// PDF/X-3:2002: CMYK, grey, spot and ICC-based colour, no
+    /// transparency.
+    PdfX3,
 }
+
+impl PdfStandard {
+    /// The standard's wire name (`pdf17`, `pdfx4`, `pdfx1a`, `pdfx3`).
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            PdfStandard::Pdf17 => "pdf17",
+            PdfStandard::PdfX4 => "pdfx4",
+            PdfStandard::PdfX1a => "pdfx1a",
+            PdfStandard::PdfX3 => "pdfx3",
+        }
+    }
+
+    /// The standard named by its wire name.
+    pub fn from_wire_name(name: &str) -> Option<Self> {
+        [
+            PdfStandard::Pdf17,
+            PdfStandard::PdfX4,
+            PdfStandard::PdfX1a,
+            PdfStandard::PdfX3,
+        ]
+        .into_iter()
+        .find(|s| s.wire_name() == name)
+    }
+
+    /// What the standard is called in messages.
+    pub fn title(self) -> &'static str {
+        match self {
+            PdfStandard::Pdf17 => "PDF 1.7",
+            PdfStandard::PdfX4 => "PDF/X-4",
+            PdfStandard::PdfX1a => "PDF/X-1a:2001",
+            PdfStandard::PdfX3 => "PDF/X-3:2002",
+        }
+    }
+
+    /// A PDF/X level: an output intent, a title, dates and `Trapped` are
+    /// required.
+    pub fn is_pdfx(self) -> bool {
+        self != PdfStandard::Pdf17
+    }
+
+    /// The level forbids live transparency: every page is flattened.
+    pub fn forbids_transparency(self) -> bool {
+        matches!(self, PdfStandard::PdfX1a | PdfStandard::PdfX3)
+    }
+
+    /// Every colour is CMYK, grey or spot (PDF/X-1a).
+    pub fn device_colour_only(self) -> bool {
+        self == PdfStandard::PdfX1a
+    }
+
+    /// The `%PDF-` header's version.
+    pub fn pdf_version(self) -> (u8, u8) {
+        match self {
+            PdfStandard::Pdf17 => (1, 7),
+            PdfStandard::PdfX4 => (1, 6),
+            PdfStandard::PdfX1a | PdfStandard::PdfX3 => (1, 3),
+        }
+    }
+}
+
+pub mod flatten;
+pub use flatten::{FlattenText, FlattenerKind, FlattenerPreset, FlattenerSettings};
 
 /// Concept 2's two colour policies (E5): `PreserveNumbers` leaves
 /// CMYK channels untouched (pure-K stays pure-K — the default);
@@ -161,6 +235,11 @@ pub struct ExportOptions {
     /// review-state annotation for a resolved thread, as Acrobat writes
     /// them. Empty writes none.
     pub comments: Vec<PdfComment>,
+    /// Engine ADR 1336 — how a PDF/X-1a or X-3 export flattens the
+    /// transparency its pages hold. `None`: a page that holds any is
+    /// refused ([`ExportError::TransparencyNotFlattened`]). The other
+    /// standards keep transparency live and ignore it.
+    pub flattener: Option<FlattenerSettings>,
 }
 
 /// The `format` of a comment's source that [`PdfComment::kept`] takes.
@@ -238,6 +317,7 @@ impl Default for ExportOptions {
             tagged: false,
             lang: None,
             comments: Vec::new(),
+            flattener: None,
         }
     }
 }
@@ -291,6 +371,26 @@ pub enum ExportDiagnostic {
     BlendModeRasterized {
         mode: &'static str,
     },
+    /// Engine ADR 1336 — a PDF/X-1a or X-3 export drew a region where
+    /// transparency acts as an image of the page there, at `ppi`.
+    /// `reason` says why the region could not stay vector.
+    TransparencyRasterized {
+        ppi: f32,
+        reason: &'static str,
+    },
+    /// Engine ADR 1337 — a PDF/X-1a or X-3 export replaced a transparent
+    /// object by opaque vector pieces of the colours it composites to.
+    TransparencyVectorized {
+        what: &'static str,
+    },
+    /// Engine ADR 1335 — something the document asked for that the
+    /// standard does not allow was left out: links or comments inside
+    /// the page, a tagged structure.
+    OmittedByStandard {
+        what: &'static str,
+        standard: &'static str,
+        count: usize,
+    },
 }
 
 /// Severity of a preflight finding (panels.md gap 20). Errors block a
@@ -320,6 +420,9 @@ impl ExportDiagnostic {
             ExportDiagnostic::EffectRasterized { .. } => "effect_rasterized",
             ExportDiagnostic::EffectNotRasterized => "effect_not_rasterized",
             ExportDiagnostic::BlendModeRasterized { .. } => "blend_mode_rasterized",
+            ExportDiagnostic::TransparencyRasterized { .. } => "transparency_rasterized",
+            ExportDiagnostic::TransparencyVectorized { .. } => "transparency_vectorized",
+            ExportDiagnostic::OmittedByStandard { .. } => "omitted_by_standard",
         }
     }
 
@@ -335,6 +438,9 @@ impl ExportDiagnostic {
             ExportDiagnostic::EffectRasterized { .. } => FindingSeverity::Warning,
             ExportDiagnostic::EffectNotRasterized => FindingSeverity::Warning,
             ExportDiagnostic::BlendModeRasterized { .. } => FindingSeverity::Warning,
+            ExportDiagnostic::TransparencyRasterized { .. }
+            | ExportDiagnostic::TransparencyVectorized { .. }
+            | ExportDiagnostic::OmittedByStandard { .. } => FindingSeverity::Warning,
         }
     }
 
@@ -362,6 +468,19 @@ impl ExportDiagnostic {
                 "blend mode {mode} has no PDF equivalent; the group is drawn as a raster of \
                  its composite with what lies under it, at the effect resolution"
             ),
+            ExportDiagnostic::TransparencyRasterized { ppi, reason } => format!(
+                "transparency flattened: where it acts, the page is drawn as an image at \
+                 {ppi:.0} ppi ({reason})"
+            ),
+            ExportDiagnostic::TransparencyVectorized { what } => format!(
+                "transparency flattened: {what} is drawn as opaque vector shapes in the colours \
+                 it composites to"
+            ),
+            ExportDiagnostic::OmittedByStandard {
+                what,
+                standard,
+                count,
+            } => format!("{standard} does not allow {what}; {count} left out"),
         }
     }
 
@@ -374,10 +493,12 @@ impl ExportDiagnostic {
         let severity = match self {
             ExportDiagnostic::FontNotEmbeddable { .. }
             | ExportDiagnostic::EffectRasterized { .. }
-            | ExportDiagnostic::BlendModeRasterized { .. } => LossSeverity::Approximated,
-            ExportDiagnostic::ImageMissingBytes { .. } | ExportDiagnostic::EffectNotRasterized => {
-                LossSeverity::Dropped
-            }
+            | ExportDiagnostic::BlendModeRasterized { .. }
+            | ExportDiagnostic::TransparencyRasterized { .. } => LossSeverity::Approximated,
+            ExportDiagnostic::TransparencyVectorized { .. } => LossSeverity::Info,
+            ExportDiagnostic::ImageMissingBytes { .. }
+            | ExportDiagnostic::EffectNotRasterized
+            | ExportDiagnostic::OmittedByStandard { .. } => LossSeverity::Dropped,
         };
         LossEntry::new(self.code(), severity, self.message())
     }
@@ -453,8 +574,27 @@ impl PreflightFinding {
 
 #[derive(Debug, thiserror::Error)]
 pub enum ExportError {
-    #[error("PDF/X-4 requires an output intent profile")]
-    MissingOutputIntent,
+    #[error("{standard} requires an output intent profile")]
+    MissingOutputIntent { standard: &'static str },
+    /// Engine ADR 1336 — a PDF/X-1a or X-3 export with no flattener of a
+    /// document whose pages hold transparency: refused, never written
+    /// with the transparency silently dropped.
+    #[error("{}", flatten::describe_unflattened(standard, objects))]
+    TransparencyNotFlattened {
+        standard: &'static str,
+        objects: Vec<flatten::TransparentObject>,
+    },
+    /// A page larger than PDF 1.3 can state (200 in a side) in a standard
+    /// written as PDF 1.3, which has no `/UserUnit`.
+    #[error("page {} is larger than {standard} allows (200 in a side)", page_index + 1)]
+    PageTooLarge {
+        page_index: usize,
+        standard: &'static str,
+    },
+    /// The flattened page still held transparency: a flattener defect,
+    /// reported instead of a file that breaks its standard.
+    #[error("page {}: the flattener left transparency: {what}", page_index + 1)]
+    FlattenIncomplete { page_index: usize, what: String },
     #[error("font {font_id} forbids embedding (fsType) and policy is Fail")]
     FontNotEmbeddable { font_id: u32 },
     #[error("page index {0} out of range")]
@@ -569,8 +709,11 @@ pub struct ExportSession {
 
 impl ExportSession {
     pub fn begin(input: &ExportInput<'_>) -> Result<Self, ExportError> {
-        if input.options.standard == PdfStandard::PdfX4 && input.profiles.output_intent.is_none() {
-            return Err(ExportError::MissingOutputIntent);
+        let standard = input.options.standard;
+        if standard.is_pdfx() && input.profiles.output_intent.is_none() {
+            return Err(ExportError::MissingOutputIntent {
+                standard: standard.title(),
+            });
         }
         let total = input.doc.pages.len();
         let page_indices: Vec<usize> = match input.options.page_range {
@@ -582,6 +725,18 @@ impl ExportSession {
             }
             None => (0..total).collect(),
         };
+        // Engine ADR 1336 — a level that forbids transparency, with no
+        // flattener chosen: every page that holds any is named before a
+        // byte is written.
+        if standard.forbids_transparency() && input.options.flattener.is_none() {
+            let objects = flatten::transparent_objects(input.doc, &page_indices);
+            if !objects.is_empty() {
+                return Err(ExportError::TransparencyNotFlattened {
+                    standard: standard.title(),
+                    objects,
+                });
+            }
+        }
         let state = writer::DocState::new(input);
         Ok(Self {
             state,
@@ -609,7 +764,27 @@ impl ExportSession {
             return Err(ExportError::SessionState("no pages remaining"));
         };
         let page = &input.doc.pages[page_index];
-        page::export_page(&mut self.state, input, page, &mut self.diagnostics)?;
+        // Engine ADR 1336 — a level that forbids transparency draws the
+        // page through its flattening plan: what stays vector, what is
+        // replaced by opaque pieces or by an image of the page.
+        let plan = if input.options.standard.forbids_transparency() {
+            Some(flatten::plan_page(
+                input,
+                &page.list,
+                page_index,
+                &mut self.diagnostics,
+            )?)
+        } else {
+            None
+        };
+        page::export_page(
+            &mut self.state,
+            input,
+            page,
+            page_index,
+            plan.as_ref(),
+            &mut self.diagnostics,
+        )?;
         // Stamp every diagnostic this page raised with the body-page
         // index, so the preflight finding can deep-link to it. Newly
         // pushed slots (if any) fill with this page index; existing
@@ -671,12 +846,12 @@ pub(crate) const PRODUCER: &str = "paged-export-pdf";
 pub(crate) const EPOCH: (u16, u8, u8) = (2000, 1, 1);
 
 /// The document's title as the Info dictionary and the XMP packet both
-/// write it. PDF/X-4 wants one, so an untitled document is "Untitled"
+/// write it. PDF/X wants one, so an untitled document is "Untitled"
 /// there; a plain PDF 1.7 without a title writes none.
 pub(crate) fn document_title<'a>(input: &'a ExportInput<'_>) -> Option<&'a str> {
     match input.options.title.as_deref().filter(|t| !t.is_empty()) {
         Some(title) => Some(title),
-        None => (input.options.standard == PdfStandard::PdfX4).then_some("Untitled"),
+        None => input.options.standard.is_pdfx().then_some("Untitled"),
     }
 }
 

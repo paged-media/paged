@@ -268,7 +268,17 @@ pub fn write_image(
     cmyk_working: Option<&[u8]>,
     diagnostics: &mut Vec<ExportDiagnostic>,
 ) -> Option<Ref> {
-    let cmyk_working = usable_cmyk_working(cmyk_working);
+    // Engine ADR 1335 — PDF/X-1a: no ICC-based colour and no RGB, so
+    // pictures are DeviceCMYK or DeviceGray, RGB pixels converted to the
+    // output intent; PDF/X-1a and X-3: no soft mask (a picture with alpha
+    // is flattened before it gets here).
+    let device = state.device_cmyk.clone();
+    let flat = state.standard.forbids_transparency();
+    let cmyk_working = if device.is_some() {
+        None
+    } else {
+        usable_cmyk_working(cmyk_working)
+    };
     // Downsampling (off by default): when the placed resolution
     // exceeds the target, resample and embed Flate — the DCT
     // passthrough is skipped for that image.
@@ -279,15 +289,21 @@ pub fn write_image(
         options.downsample_ppi,
     );
 
-    // DCT passthrough — the original bytes, verbatim.
-    if downsample_to.is_none() && !img.encoded.is_empty() && is_jpeg(&img.encoded) {
+    // DCT passthrough — the original bytes, verbatim (under PDF/X-1a only
+    // a CMYK or grey JPEG: an RGB one is converted below).
+    let jpeg_components_now = (downsample_to.is_none()
+        && !img.encoded.is_empty()
+        && is_jpeg(&img.encoded))
+    .then(|| jpeg_components(&img.encoded).unwrap_or(3));
+    if let Some(components) =
+        jpeg_components_now.filter(|c| device.is_none() || matches!(c, 1 | 4))
+    {
         // ICC stream first (separate borrow), then the XObject.
         let icc_ref = img
             .icc
             .as_ref()
-            .filter(|icc| !icc.is_empty())
+            .filter(|icc| !icc.is_empty() && device.is_none())
             .map(|icc| write_icc(state, icc));
-        let components = jpeg_components(&img.encoded).unwrap_or(3);
         // A CMYK JPEG without a profile is in the document's CMYK.
         let working_ref = match (icc_ref, components, cmyk_working) {
             (None, 4, Some(profile)) => Some(cmyk_working_space(state, profile)),
@@ -337,13 +353,13 @@ pub fn write_image(
     if downsample_to.is_none() {
         if let Some(native) = native_cmyk(img) {
             let matte = native.premultiplied.then_some(&[0.0f32; 4][..]);
-            let smask_ref = native.alpha.as_ref().map(|alpha| {
+            let smask_ref = native.alpha.as_ref().filter(|_| !flat).map(|alpha| {
                 write_alpha_mask_at(state, alpha, img.width, img.height, native.bits, matte)
             });
             let icc_ref = img
                 .icc
                 .as_ref()
-                .filter(|icc| icc_channels(icc) == Some(4))
+                .filter(|icc| icc_channels(icc) == Some(4) && device.is_none())
                 .map(|icc| write_icc(state, icc));
             let working_ref = match (icc_ref, cmyk_working) {
                 (None, Some(profile)) => Some(cmyk_working_space(state, profile)),
@@ -421,6 +437,15 @@ pub fn write_image(
     let mut alpha = Vec::with_capacity(n);
     let mut has_alpha = false;
     for px in rgba.as_chunks::<4>().0 {
+        if flat && px[3] != 255 {
+            // No soft mask in PDF/X-1a or X-3: what is left of an alpha
+            // after flattening composites over the paper.
+            let a = px[3] as u32;
+            for c in &px[..3] {
+                rgb.push(((*c as u32 * a + (255 - a) * 255 + 127) / 255).min(255) as u8);
+            }
+            continue;
+        }
         rgb.extend_from_slice(&px[..3]);
         alpha.push(px[3]);
         if px[3] != 255 {
@@ -429,6 +454,25 @@ pub fn write_image(
     }
 
     let smask_ref = has_alpha.then(|| write_alpha_mask(state, &alpha, out_w, out_h));
+
+    // PDF/X-1a: the pixels in the output intent's CMYK.
+    if let Some(device) = device {
+        let cmyk: Vec<u8> = device
+            .rgb8(rgb.as_chunks::<3>().0)
+            .into_iter()
+            .flatten()
+            .collect();
+        let img_ref = state.refs.alloc();
+        let data = flate(&cmyk);
+        let mut x = state.pdf.image_xobject(img_ref, &data);
+        x.width(out_w as i32);
+        x.height(out_h as i32);
+        x.bits_per_component(8);
+        x.color_space().device_cmyk();
+        x.filter(pdf_writer::Filter::FlateDecode);
+        x.finish();
+        return Some(img_ref);
+    }
 
     // The pixels are RGBA from the decode — a CMYK source profile
     // would mis-tag them, so only ICC-tag when the profile is RGB.
@@ -457,6 +501,39 @@ pub fn write_image(
     }
     x.finish();
     Some(img_ref)
+}
+
+/// Engine ADR 1336 — a flattened region's image: the opaque sRGB pixels
+/// the CPU rasteriser drew, in the output intent's CMYK under PDF/X-1a,
+/// as RGB (which `/DefaultRGB` defines) otherwise.
+pub(crate) fn write_region_raster(state: &mut DocState, raster: &paged_gpu::RegionRaster) -> Ref {
+    let rgb: Vec<[u8; 3]> = raster
+        .rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|px| [px[0], px[1], px[2]])
+        .collect();
+    let (data, cmyk) = match state.device_cmyk.clone() {
+        Some(device) => (
+            flate(&device.rgb8(&rgb).into_iter().flatten().collect::<Vec<u8>>()),
+            true,
+        ),
+        None => (flate(rgb.as_flattened()), false),
+    };
+    let r = state.refs.alloc();
+    let mut x = state.pdf.image_xobject(r, &data);
+    x.width(raster.w as i32);
+    x.height(raster.h as i32);
+    x.bits_per_component(8);
+    if cmyk {
+        x.color_space().device_cmyk();
+    } else {
+        x.color_space().device_rgb();
+    }
+    x.filter(pdf_writer::Filter::FlateDecode);
+    x.finish();
+    r
 }
 
 /// RGBA8 of an image that carries only its encoded bytes, decoded as the

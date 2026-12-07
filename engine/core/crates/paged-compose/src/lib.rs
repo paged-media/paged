@@ -51,8 +51,8 @@ pub use display_list::{
     StrokeMarks, StructKey, SweepGradient, SymbolForm, Transform,
 };
 pub use extent::{
-    fit_transparency_group_bounds, lift_photoshop_fill_blends, transparency_group_overflow,
-    GroupFit, GROUP_AA_PAD_PT,
+    command_extents, fit_transparency_group_bounds, lift_photoshop_fill_blends,
+    transparency_group_overflow, GroupFit, GROUP_AA_PAD_PT,
 };
 pub use glyph::{GlyphOutliner, TtfOutliner, UnitSquareOutliner};
 pub use mesh::{

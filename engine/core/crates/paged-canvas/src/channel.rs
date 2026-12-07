@@ -1176,9 +1176,23 @@ pub struct ExportedLinkWire {
 #[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
 #[serde(rename_all = "camelCase")]
 pub struct ExportPdfWireOptions {
-    /// "pdf17" (default) | "pdfx4".
+    /// "pdf17" (default) | "pdfx4" | "pdfx1a" | "pdfx3" (engine ADR
+    /// 1335). Every PDF/X level needs an output intent.
     #[serde(default)]
     pub standard: Option<String>,
+    /// Engine ADR 1336 — how a "pdfx1a" or "pdfx3" export flattens
+    /// transparency: "vector" (opaque pieces where the colours allow,
+    /// an image of the page elsewhere) | "raster" (an image wherever
+    /// transparency acts) | "none" (the default: a page that holds
+    /// transparency is refused). The other standards ignore it.
+    #[serde(default)]
+    pub flattener: Option<String>,
+    /// The flattener's resolutions: "high" (default) | "medium" | "low".
+    #[serde(default)]
+    pub flattener_preset: Option<String>,
+    /// Text on a flattened page: "live" (default) | "outlines".
+    #[serde(default)]
+    pub flatten_text: Option<String>,
     /// Output-intent profile NAME, resolved against the worker's
     /// registered profile registry. `None` ⇒ the active working
     /// space profile.
