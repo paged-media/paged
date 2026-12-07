@@ -33,6 +33,7 @@ mod coll;
 mod convert;
 mod doc;
 mod export;
+mod server;
 
 use std::collections::BTreeMap;
 
@@ -101,6 +102,8 @@ pub(crate) enum Target {
     Preset(usize),
     /// Every item of a collection (`everyItem()`).
     Every(Box<Coll>),
+    /// An error of the instance's error list, by its position.
+    ListError(usize),
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -112,6 +115,7 @@ impl Target {
             Target::Doc { doc, address } => format!("{doc}:{address}"),
             Target::Preset(i) => format!("preset:{i}"),
             Target::Every(c) => format!("every:{}", c.specifier),
+            Target::ListError(i) => format!("error:{i}"),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -453,6 +457,12 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             doc::set(ctx, &r, def, member, &value)?;
             Ok(true.into())
         }
+        Bind::Native {
+            resolver: "server-setting",
+        } => {
+            server::set_setting(ctx, def, member, &value)?;
+            Ok(true.into())
+        }
         bind => Err(not_run(ctx, def, member, bind)),
     }
 }
@@ -665,6 +675,10 @@ fn get_property(
             "compat-version" => Ok(js_string!(crate::COMPAT_VERSION).into()),
             "measurement-unit" | "pdf-page-range" => preference(ctx, class, member),
             "pdf-export-presets" => coll::collection(ctx, export::presets()),
+            "server-settings" => own_object(ctx, "ServerSetting"),
+            "server-setting" => Ok(server::setting(ctx, member.name)),
+            "error-list" => coll::collection(ctx, server::list()),
+            "error-list-entry" => server::entry(ctx, r, member),
             "selection" => Err(throw(ctx, "noWindows", class.name, member.name, "")),
             "preset-name" => export::preset_name(ctx, r),
             "is-valid" => doc::is_valid(ctx, r).map(JsValue::from),

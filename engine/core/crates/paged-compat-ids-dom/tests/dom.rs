@@ -371,6 +371,53 @@ fn a_document_saved_as_indd_is_paged_s_and_reopens() {
     assert_eq!(out.unsupported[0].code, "indd");
 }
 
+/// `app.serverSettings` and `app.errorListErrors` read what the instance
+/// keeps (engine ADR 1329): the defaults on a host no server configured.
+#[test]
+fn the_server_settings_and_the_error_list_are_the_instance_s() {
+    use paged_compat_ids_dom::server::{configure, record, ServerSettings};
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            "var s = app.serverSettings; [s.port, s.useErrorList, s.maximumErrors, app.errorListErrors.length].join(' ')"
+        ),
+        "0 false 100 0"
+    );
+    configure(
+        &mut host,
+        ServerSettings {
+            port: 18383,
+            configuration: "jobs".into(),
+            use_error_list: true,
+            maximum_errors: 2,
+            ..ServerSettings::default()
+        },
+    );
+    for n in [1, 2, 3] {
+        record(
+            &mut host,
+            &IdsError::of("error", "", "", &format!("failure {n}"), None),
+        );
+    }
+    assert_eq!(
+        ok(
+            &mut host,
+            "var s = app.serverSettings, l = app.errorListErrors;
+             var out = [s.port, s.configuration, s.useErrorList, l.length, l[0].listErrorCode,
+                        l[0].listErrorMessage, l[1].listErrorLevel, l[1].listErrorTime instanceof Date, l[2].isValid];
+             s.maximumErrors = 5; s.useErrorList = false;
+             out.push(s.maximumErrors, s.useErrorList);
+             out.join(' ')"
+        ),
+        "18383 jobs true 2 1 failure 2 1 true false 5 false"
+    );
+    let e = err(&mut host, "app.serverSettings.maximumErrors = 'many'");
+    assert_eq!((e.number, e.paged_code.as_str()), (30477, "invalidValue"));
+    let e = err(&mut host, "app.serverSettings.port = 1");
+    assert_eq!(e.paged_code, "readOnly");
+}
+
 /// A persistent engine (`#targetengine`, engine ADR 1329) keeps its door to
 /// paged's object model: a later run reaches the documents through the
 /// objects an earlier one left in its globals.

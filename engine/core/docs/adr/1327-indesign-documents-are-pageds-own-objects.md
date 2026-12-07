@@ -59,9 +59,13 @@ model; the door only turns its objects into addresses.
 | `TextFrame` `contents` | read `frame.frameText`; written as the `content` of the story range the frame shows (located from the story's text, the thread's frames' texts and `paged.paragraphs`' ranges), so an overset frame's hidden text and the thread's other frames' stay, as InDesign leaves them |
 | `TextFrame` `geometricBounds`, `label`, `overflows`, `parentStory`, `parentPage`, `next`/`previousTextFrame` | `frame.frameBounds` in the script's unit, `frame.label`, `frame.overflows`, `frame.story`, `frame.page`, `frame.nextTextFrame`/`previousTextFrame` |
 
-Every class has `id`, `index`, `parent`, `isValid` and `toSpecifier` where InDesign has them. The
-description has 11 classes and 80 members, all bound and all run (ADR 1320's seed: 41, 33 bound,
-12 run).
+Every class has `id`, `index`, `parent`, `isValid` and `toSpecifier` where InDesign has them.
+`app.serverSettings` (`ServerSetting`: `port`, `adminPort`, `configuration`, `hostName`,
+`useConsole`, `useErrorList`, `maximumErrors`, `imagePreview`; the error list's two writable) and
+`app.errorListErrors` (`ErrorListError`: `listErrorCode`, `listErrorLevel`, `listErrorMessage`,
+`listErrorTime` as a `Date`) read what the instance keeps in its host's state (engine ADR 1329):
+the defaults and an empty list on a host no server configured. The description has 13 classes and
+96 members, all bound and all run (ADR 1320's seed: 41, 33 bound, 12 run).
 
 ### 3. What the adapter keeps: InDesign's alone
 

@@ -54,6 +54,17 @@ name = "pdfExportPreferences"
 type = "PDFExportPreference"
 bind = "native:pdf-export-preferences"
 
+# The instance's server settings and error list (engine ADR 1329).
+[[member]]
+name = "serverSettings"
+type = "ServerSetting"
+bind = "native:server-settings"
+
+[[member]]
+name = "errorListErrors"
+type = "ErrorListErrors"
+bind = "native:error-list"
+
 # A server has no document window, so nothing is selected: InDesign's
 # error 90886.
 [[member]]

@@ -2,24 +2,30 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 80,
-      "bound": 80,
+      "members": 96,
+      "bound": 96,
       "unsupported": 0,
-      "runnable": 80
+      "runnable": 96
     },
     "percent": 100.0,
     "byClass": {
       "Application": {
-        "members": 12,
-        "bound": 12,
+        "members": 14,
+        "bound": 14,
         "unsupported": 0,
-        "runnable": 12
+        "runnable": 14
       },
       "Document": {
         "members": 16,
         "bound": 16,
         "unsupported": 0,
         "runnable": 16
+      },
+      "ErrorListError": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 6
       },
       "PDFExportPreference": {
         "members": 1,
@@ -57,6 +63,12 @@
         "unsupported": 0,
         "runnable": 3
       },
+      "ServerSetting": {
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
+      },
       "Spread": {
         "members": 7,
         "bound": 7,
@@ -78,7 +90,7 @@
     },
     "byBind": {
       "collection": 3,
-      "native": 47,
+      "native": 63,
       "noop": 2,
       "object": 17,
       "session": 11
@@ -164,6 +176,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:pdf-export-preferences"
+        },
+        {
+          "name": "serverSettings",
+          "kind": "property",
+          "type": "ServerSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-settings"
+        },
+        {
+          "name": "errorListErrors",
+          "kind": "property",
+          "type": "ErrorListErrors",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list"
         },
         {
           "name": "selection",
@@ -317,6 +345,63 @@
           "units": "none",
           "access": "r",
           "bind": "native:parent"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "ErrorListError",
+      "extends": null,
+      "collection": "ErrorListErrors",
+      "address": null,
+      "specifier": "error-list-error",
+      "members": [
+        {
+          "name": "listErrorCode",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "listErrorLevel",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "listErrorMessage",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "listErrorTime",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
         },
         {
           "name": "toSpecifier",
@@ -579,6 +664,79 @@
       ]
     },
     {
+      "name": "ServerSetting",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/server-setting",
+      "members": [
+        {
+          "name": "port",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "adminPort",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "configuration",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "hostName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "useConsole",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "useErrorList",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "maximumErrors",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "imagePreview",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        }
+      ]
+    },
+    {
       "name": "Spread",
       "extends": null,
       "collection": "Spreads",
@@ -834,6 +992,10 @@
     {
       "name": "Documents",
       "item": "Document"
+    },
+    {
+      "name": "ErrorListErrors",
+      "item": "ErrorListError"
     },
     {
       "name": "PDFExportPresets",

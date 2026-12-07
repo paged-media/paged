@@ -120,6 +120,10 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("document-offset", true),
     ("frame-contents", true),
     ("paragraph-contents", true),
+    ("server-settings", true),
+    ("server-setting", true),
+    ("error-list", true),
+    ("error-list-entry", true),
 ];
 
 /// The version of the scripting object model the adapter answers as

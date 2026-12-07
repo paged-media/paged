@@ -72,6 +72,8 @@ pub(crate) enum Source {
     Query { doc: u32, selector: String },
     /// InDesign's PDF presets paged maps.
     Presets,
+    /// The instance's error list.
+    ErrorList,
 }
 
 /// `app.documents`.
@@ -141,6 +143,9 @@ fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
             .collect(),
         Source::Presets => (0..super::export::PRESETS.len())
             .map(Target::Preset)
+            .collect(),
+        Source::ErrorList => (0..super::server::entries(ctx).len())
+            .map(Target::ListError)
             .collect(),
     })
 }
