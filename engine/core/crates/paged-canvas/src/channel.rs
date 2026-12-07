@@ -39,6 +39,9 @@ use wasm_bindgen::prelude::wasm_bindgen;
 
 use crate::model::{DocumentHandle, DocumentStats};
 
+mod export_wire;
+pub use export_wire::ExportPdfWireOptions;
+
 // MainToWorker / WorkerToMain are `#[serde(flatten)]`-style structs
 // over a discriminated union (`MainToWorkerKind` / `WorkerToMainKind`).
 // Tsify-next emits these as `interface MainToWorker extends
@@ -1163,80 +1166,6 @@ pub struct ExportedLinkWire {
     pub has_bytes: bool,
     #[tsify(type = "number[]")]
     pub bytes: ByteBuf,
-}
-
-#[derive(Debug, Clone, Default, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct ExportPdfWireOptions {
-    /// "pdf17" (default) | "pdfx4".
-    #[serde(default)]
-    pub standard: Option<String>,
-    /// Output-intent profile NAME, resolved against the worker's
-    /// registered profile registry. `None` ⇒ the active working
-    /// space profile.
-    #[serde(default)]
-    pub output_intent_profile: Option<String>,
-    /// Human-readable output condition for the OutputIntent dict.
-    #[serde(default)]
-    pub output_condition: Option<String>,
-    /// "preserveNumbers" (default) | "convertToDestination".
-    #[serde(default)]
-    pub color_policy: Option<String>,
-    /// 0-based inclusive page range; both `None` = all pages.
-    #[serde(default)]
-    pub page_from: Option<u32>,
-    #[serde(default)]
-    pub page_to: Option<u32>,
-    #[serde(default)]
-    pub crop_marks: bool,
-    #[serde(default)]
-    pub registration_marks: bool,
-    #[serde(default)]
-    pub color_bars: bool,
-    #[serde(default)]
-    pub page_info: bool,
-    #[serde(default)]
-    pub marks_offset_pt: Option<f32>,
-    /// Bleed override in pt (top, inside/left, bottom,
-    /// outside/right); `None` = the document's declared bleed.
-    #[serde(default)]
-    pub bleed_override_pt: Option<[f32; 4]>,
-    /// Resample images above this effective ppi; `None` = never.
-    #[serde(default)]
-    pub downsample_ppi: Option<f32>,
-    /// Raster resolution for effect soft-mask stamps (default 150).
-    #[serde(default)]
-    pub effect_dpi: Option<f32>,
-    /// "outline" (default) | "fail".
-    #[serde(default)]
-    pub restricted_font_policy: Option<String>,
-    /// Document title for Info/XMP.
-    #[serde(default)]
-    pub title: Option<String>,
-    /// ADR 171 — write the document's bookmarks as the PDF's outline
-    /// (InDesign's Include Bookmarks). Off by default, as in InDesign's
-    /// print presets.
-    #[serde(default)]
-    pub bookmarks: bool,
-    /// Engine ADR 1054 — write the PDF's outline from the document's
-    /// headings (paragraphs whose style role-maps to `H1`-`H6`, nested by
-    /// level) instead of its bookmarks: Word's "Create bookmarks using
-    /// Headings". Off by default; takes precedence over `bookmarks`.
-    #[serde(default)]
-    pub heading_outline: bool,
-    /// Engine ADR 1055 — write the document's comments as PDF annotations:
-    /// a Text annotation per thread at its place, a reply annotation per
-    /// reply, a review-state annotation for a resolved thread, as Acrobat's
-    /// Comment tool writes them. Off by default, so a file sent for print
-    /// carries no review remarks.
-    #[serde(default)]
-    pub comments: bool,
-    /// ADR 182 — Create Tagged PDF: the document's logical structure
-    /// (stories and their paragraphs) with `/MarkInfo` and `/Lang`. Off
-    /// by default, as in InDesign's print presets.
-    #[serde(default)]
-    pub tagged: bool,
 }
 
 /// panels.md gap 20 — one structured PDF-export preflight finding for

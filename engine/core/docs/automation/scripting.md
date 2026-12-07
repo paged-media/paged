@@ -43,10 +43,14 @@ The option objects are the host's option types, the ones the command line's
 flags fill: an unknown key throws `invalidOptions`. Paths are sandbox paths: on
 the command line the working directory is `/` unless `--mount VPATH=DIR` or
 `--mount-read-only VPATH=DIR` name the folders the script reaches. PDF profiles
-are paged's: `standard`, `print`, `print-marks`, `screen`
-(`paged.exportProfiles("pdf")`). `print` and `print-marks` write PDF/X-4, which
-needs a CMYK output intent: `outputIntent` names a registered profile, else the
-working space's is used, as `paged export --profile print` does.
+are paged's: `standard`, `print`, `print-marks`, `print-x1a`, `print-x3`, `screen`
+(`paged.exportProfiles("pdf")`). `print` and `print-marks` write PDF/X-4,
+`print-x1a` PDF/X-1a:2001 and `print-x3` PDF/X-3:2002, both with the vector
+flattener at the high preset (engine ADRs 1335–1337); every PDF/X level needs a
+CMYK output intent: `outputIntent` names a registered profile, else the working
+space's is used, as `paged export --profile print` does. `standard: "pdfx1a"` or
+`"pdfx3"` without a `flattener` refuses a document that holds transparency, naming
+its pages and objects.
 
 A long-lived host (an instance of a server) can keep a script's context by name (engine ADR 1328):
 `paged_script::run_on_host_in(host, Some("name"), …)`, or `App::run_script_in`, runs a script in

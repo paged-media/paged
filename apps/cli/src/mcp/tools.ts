@@ -341,7 +341,7 @@ export function catalog(): Tool[] {
       name: "export_document",
       title: "Export a file",
       description:
-        "Writes the open document, as it is now, to a file in the library's exports folder: PDF (PDF 1.7 or PDF/X-4, with printer's marks if asked), IDML or .paged. Returns the file's path.",
+        "Writes the open document, as it is now, to a file in the library's exports folder: PDF (PDF 1.7, PDF/X-4, PDF/X-1a or PDF/X-3, with printer's marks if asked), IDML or .paged. Returns the file's path.",
       inputSchema: schema(
         {
           format: { type: "string", enum: ["pdf", "idml", "paged"] },
@@ -352,9 +352,15 @@ export function catalog(): Tool[] {
           },
           standard: {
             type: "string",
-            enum: ["pdf17", "pdfx4"],
+            enum: ["pdf17", "pdfx4", "pdfx1a", "pdfx3"],
             description:
-              "PDF only. Default: pdf17. PDF/X-4 needs an output intent.",
+              "PDF only. Default: pdf17. Every PDF/X level needs an output intent.",
+          },
+          flattener: {
+            type: "string",
+            enum: ["vector", "raster"],
+            description:
+              "PDF/X-1a and X-3 only: how transparency is flattened. Without one a document that holds transparency is refused, naming its pages and objects.",
           },
           output_intent: {
             type: "string",

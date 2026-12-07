@@ -35,7 +35,8 @@ use crate::channel::ExportPdfWireOptions;
 use crate::model::CanvasModel;
 use paged_export_pdf::{
     BleedOptions, ExportColorPolicy, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles,
-    ExportSession, FontByteSource, ImageOptions, MarkOptions, PdfStandard, RestrictedFontPolicy,
+    ExportSession, FlattenText, FlattenerKind, FlattenerPreset, FlattenerSettings, FontByteSource,
+    ImageOptions, MarkOptions, PdfStandard, RestrictedFontPolicy,
 };
 
 /// Result of [`CanvasExportSession::finish`]: the serialised PDF plus
@@ -142,8 +143,11 @@ impl CanvasExportSession {
             },
             None => cmyk_working.clone(),
         };
-        if options.standard == PdfStandard::PdfX4 && output_intent.is_none() {
-            return Err("PDF/X-4 requires an output intent profile".into());
+        if options.standard.is_pdfx() && output_intent.is_none() {
+            return Err(format!(
+                "{} requires an output intent profile",
+                options.standard.title()
+            ));
         }
 
         // The CMM, configured for export (policy + destination).
@@ -586,9 +590,29 @@ pub fn bcp47_of(name: &str) -> Option<String> {
 
 fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String> {
     let standard = match wire.standard.as_deref() {
-        None | Some("pdf17") => PdfStandard::Pdf17,
-        Some("pdfx4") => PdfStandard::PdfX4,
-        Some(other) => return Err(format!("unknown standard: {other}")),
+        None => PdfStandard::Pdf17,
+        Some(name) => {
+            PdfStandard::from_wire_name(name).ok_or_else(|| format!("unknown standard: {name}"))?
+        }
+    };
+    // Engine ADR 1336 — the flattener a PDF/X-1a or X-3 export runs; none
+    // named, a page that holds transparency is refused.
+    let flattener = match wire.flattener.as_deref() {
+        None | Some("none") => None,
+        Some(name) => Some(FlattenerSettings {
+            kind: FlattenerKind::from_name(name)
+                .ok_or_else(|| format!("unknown flattener: {name}"))?,
+            preset: match wire.flattener_preset.as_deref() {
+                None => FlattenerPreset::default(),
+                Some(p) => FlattenerPreset::from_name(p)
+                    .ok_or_else(|| format!("unknown flattener preset: {p}"))?,
+            },
+            text: match wire.flatten_text.as_deref() {
+                None => FlattenText::default(),
+                Some(t) => FlattenText::from_name(t)
+                    .ok_or_else(|| format!("unknown flatten-text policy: {t}"))?,
+            },
+        }),
     };
     let color_policy = match wire.color_policy.as_deref() {
         None | Some("preserveNumbers") => ExportColorPolicy::PreserveNumbers,
@@ -633,5 +657,6 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         restricted_fonts,
         effect_dpi: wire.effect_dpi.unwrap_or(150.0),
         title: wire.title.clone(),
+        flattener,
     })
 }

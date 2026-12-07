@@ -123,6 +123,8 @@ pub use vcpu::rasterize;
 #[cfg(feature = "cpu")]
 pub use vcpu::rasterize_with_separation;
 #[cfg(feature = "cpu")]
+pub use vcpu::region::{rasterize_region, RegionRaster};
+#[cfg(feature = "cpu")]
 pub use vcpu::CpuRasterizer;
 #[cfg(feature = "cpu")]
 pub use vcpu::{rasterize_layer, LayerRaster};

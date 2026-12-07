@@ -760,8 +760,13 @@ const exportVerb: Verb = {
     { ...OUT, help: "the output file (required)" },
     {
       name: "pdf-standard",
-      value: "pdf17|pdfx4",
-      help: "PDF standard (default pdf17); pdfx4 needs a CMYK output profile: --cmyk-profile, or one the document declares",
+      value: "pdf17|pdfx4|pdfx1a|pdfx3",
+      help: "PDF standard (default pdf17); every PDF/X level needs a CMYK output profile: --cmyk-profile, or one the document declares",
+    },
+    {
+      name: "pdf-flattener",
+      value: "vector|raster",
+      help: "how a pdfx1a or pdfx3 export flattens transparency (default: none, and a document that holds any is refused)",
     },
     {
       name: "pages",
@@ -791,6 +796,7 @@ const exportVerb: Verb = {
     if (!out) throw new CliError(EXIT.usage, "export needs -o <file>");
     const format = flagStr(args, "format") ?? out.split(".").pop()!;
     const std = flagStr(args, "pdf-standard");
+    const flattener = flagStr(args, "pdf-flattener");
     const pages = flagStr(args, "pages");
     const options = flagList(args, "option");
     const s = await session(doc);
@@ -804,6 +810,7 @@ const exportVerb: Verb = {
     if (typed) {
       const given = exporterArgs(typed, {
         ...(std !== undefined ? { standard: std } : {}),
+        ...(flattener !== undefined ? { flattener } : {}),
         ...(pages !== undefined ? { pages } : {}),
         options,
       });
@@ -836,6 +843,7 @@ const exportVerb: Verb = {
       );
     const pdf: Record<string, unknown> = {};
     if (std) pdf["standard"] = std;
+    if (flattener) pdf["flattener"] = flattener;
     if (pages) {
       const m = /^(\d+)(?:-(\d+))?$/.exec(pages);
       if (!m) throw new CliError(EXIT.usage, `--pages: "${pages}" is not a-b`);
@@ -850,7 +858,7 @@ const exportVerb: Verb = {
       // the document declares (and the engine knows) can be one.
       if (
         err instanceof CliError &&
-        std === "pdfx4" &&
+        std?.startsWith("pdfx") &&
         !flagStr(args, "cmyk-profile") &&
         /output intent/i.test(err.message)
       )
