@@ -2,30 +2,90 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 96,
-      "bound": 96,
+      "members": 285,
+      "bound": 285,
       "unsupported": 0,
-      "runnable": 96
+      "runnable": 285
     },
     "percent": 100.0,
     "byClass": {
       "Application": {
-        "members": 14,
-        "bound": 14,
+        "members": 15,
+        "bound": 15,
         "unsupported": 0,
-        "runnable": 14
+        "runnable": 15
+      },
+      "CharacterStyle": {
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
+      },
+      "Color": {
+        "members": 3,
+        "bound": 3,
+        "unsupported": 0,
+        "runnable": 3
       },
       "Document": {
-        "members": 16,
-        "bound": 16,
+        "members": 38,
+        "bound": 38,
         "unsupported": 0,
-        "runnable": 16
+        "runnable": 38
+      },
+      "DocumentPreference": {
+        "members": 13,
+        "bound": 13,
+        "unsupported": 0,
+        "runnable": 13
       },
       "ErrorListError": {
         "members": 6,
         "bound": 6,
         "unsupported": 0,
         "runnable": 6
+      },
+      "GraphicLine": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "Group": {
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
+      },
+      "Layer": {
+        "members": 19,
+        "bound": 19,
+        "unsupported": 0,
+        "runnable": 19
+      },
+      "MarginPreference": {
+        "members": 9,
+        "bound": 9,
+        "unsupported": 0,
+        "runnable": 9
+      },
+      "MasterSpread": {
+        "members": 17,
+        "bound": 17,
+        "unsupported": 0,
+        "runnable": 17
+      },
+      "ObjectStyle": {
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
+      },
+      "Oval": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
       },
       "PDFExportPreference": {
         "members": 1,
@@ -40,16 +100,40 @@
         "runnable": 3
       },
       "Page": {
-        "members": 9,
-        "bound": 9,
+        "members": 26,
+        "bound": 26,
         "unsupported": 0,
-        "runnable": 9
+        "runnable": 26
+      },
+      "PageItem": {
+        "members": 38,
+        "bound": 38,
+        "unsupported": 0,
+        "runnable": 38
       },
       "Paragraph": {
         "members": 4,
         "bound": 4,
         "unsupported": 0,
         "runnable": 4
+      },
+      "ParagraphStyle": {
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
+      },
+      "Polygon": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "Rectangle": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
       },
       "ScriptArg": {
         "members": 4,
@@ -70,10 +154,10 @@
         "runnable": 8
       },
       "Spread": {
-        "members": 7,
-        "bound": 7,
+        "members": 16,
+        "bound": 16,
         "unsupported": 0,
-        "runnable": 7
+        "runnable": 16
       },
       "Story": {
         "members": 8,
@@ -81,18 +165,30 @@
         "unsupported": 0,
         "runnable": 8
       },
-      "TextFrame": {
-        "members": 13,
-        "bound": 13,
+      "Swatch": {
+        "members": 9,
+        "bound": 9,
         "unsupported": 0,
-        "runnable": 13
+        "runnable": 9
+      },
+      "TextFrame": {
+        "members": 7,
+        "bound": 7,
+        "unsupported": 0,
+        "runnable": 7
+      },
+      "ViewPreference": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 6
       }
     },
     "byBind": {
-      "collection": 3,
-      "native": 63,
+      "collection": 2,
+      "native": 154,
       "noop": 2,
-      "object": 17,
+      "object": 116,
       "session": 11
     }
   },
@@ -216,6 +312,120 @@
           "units": "none",
           "access": "r",
           "bind": "native:console-out"
+        },
+        {
+          "name": "doScript",
+          "kind": "method",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:do-script"
+        }
+      ]
+    },
+    {
+      "name": "CharacterStyle",
+      "extends": null,
+      "collection": "CharacterStyles",
+      "address": "style",
+      "specifier": "character-style",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.name"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "Color",
+      "extends": "Swatch",
+      "collection": "Colors",
+      "address": "swatch",
+      "specifier": "color",
+      "members": [
+        {
+          "name": "model",
+          "kind": "property",
+          "type": "enum:ColorModel",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:swatch.model"
+        },
+        {
+          "name": "space",
+          "kind": "property",
+          "type": "enum:ColorSpace",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:swatch.space"
+        },
+        {
+          "name": "colorValue",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:swatch.value"
         }
       ]
     },
@@ -283,12 +493,68 @@
           "bind": "object:doc.stories"
         },
         {
+          "name": "pageItems",
+          "kind": "property",
+          "type": "PageItems",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:{self} > spread > page > frame, {self} > spread > frame"
+        },
+        {
+          "name": "allPageItems",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.frames"
+        },
+        {
           "name": "textFrames",
           "kind": "property",
           "type": "TextFrames",
           "units": "none",
           "access": "r",
-          "bind": "collection:{self} > spread > page > textFrame, {self} > spread > textFrame"
+          "bind": "object:doc.textFrames"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.rectangles"
+        },
+        {
+          "name": "ovals",
+          "kind": "property",
+          "type": "Ovals",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.ovals"
+        },
+        {
+          "name": "polygons",
+          "kind": "property",
+          "type": "Polygons",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.polygons"
+        },
+        {
+          "name": "graphicLines",
+          "kind": "property",
+          "type": "GraphicLines",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.graphicLines"
+        },
+        {
+          "name": "groups",
+          "kind": "property",
+          "type": "Groups",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.groups"
         },
         {
           "name": "save",
@@ -345,6 +611,239 @@
           "units": "none",
           "access": "r",
           "bind": "native:parent"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "layers",
+          "kind": "property",
+          "type": "Layers",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.layers"
+        },
+        {
+          "name": "masterSpreads",
+          "kind": "property",
+          "type": "MasterSpreads",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.masters"
+        },
+        {
+          "name": "swatches",
+          "kind": "property",
+          "type": "Swatches",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.swatches"
+        },
+        {
+          "name": "colors",
+          "kind": "property",
+          "type": "Colors",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.swatches"
+        },
+        {
+          "name": "objectStyles",
+          "kind": "property",
+          "type": "ObjectStyles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.objectStyles"
+        },
+        {
+          "name": "paragraphStyles",
+          "kind": "property",
+          "type": "ParagraphStyles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.paragraphStyles"
+        },
+        {
+          "name": "characterStyles",
+          "kind": "property",
+          "type": "CharacterStyles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.characterStyles"
+        },
+        {
+          "name": "viewPreferences",
+          "kind": "property",
+          "type": "ViewPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:view-preferences"
+        },
+        {
+          "name": "documentPreferences",
+          "kind": "property",
+          "type": "DocumentPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:document-preferences"
+        },
+        {
+          "name": "zeroPoint",
+          "kind": "property",
+          "type": "array",
+          "units": "point",
+          "access": "rw",
+          "bind": "object:doc.documentZeroPoint"
+        },
+        {
+          "name": "label",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:doc.labels[Label]"
+        },
+        {
+          "name": "insertLabel",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:insert-label"
+        },
+        {
+          "name": "extractLabel",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:extract-label"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "DocumentPreference",
+      "extends": null,
+      "collection": null,
+      "address": "doc",
+      "specifier": "document-preference",
+      "members": [
+        {
+          "name": "facingPages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:doc.facingPages"
+        },
+        {
+          "name": "pagesPerDocument",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.pageCount"
+        },
+        {
+          "name": "documentBleedTopOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:doc.documentBleedTop"
+        },
+        {
+          "name": "documentBleedBottomOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:doc.documentBleedBottom"
+        },
+        {
+          "name": "documentBleedInsideOrLeftOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:doc.documentBleedInsideOrLeft"
+        },
+        {
+          "name": "documentBleedOutsideOrRightOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:doc.documentBleedOutsideOrRight"
+        },
+        {
+          "name": "slugTopOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:doc.documentSlugTop"
+        },
+        {
+          "name": "slugBottomOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:doc.documentSlugBottom"
+        },
+        {
+          "name": "slugInsideOrLeftOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:doc.documentSlugInsideOrLeft"
+        },
+        {
+          "name": "slugRightOrOutsideOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:doc.documentSlugRightOrOutside"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
         },
         {
           "name": "toSpecifier",
@@ -412,6 +911,555 @@
           "bind": "native:to-specifier"
         }
       ]
+    },
+    {
+      "name": "GraphicLine",
+      "extends": "PageItem",
+      "collection": "GraphicLines",
+      "address": "frame",
+      "specifier": "graphic-line",
+      "members": []
+    },
+    {
+      "name": "Group",
+      "extends": "PageItem",
+      "collection": "Groups",
+      "address": "frame",
+      "specifier": "group",
+      "members": [
+        {
+          "name": "ungroup",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:ungroup"
+        },
+        {
+          "name": "pageItems",
+          "kind": "property",
+          "type": "PageItems",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.frames"
+        },
+        {
+          "name": "textFrames",
+          "kind": "property",
+          "type": "TextFrames",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.textFrames"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.rectangles"
+        },
+        {
+          "name": "ovals",
+          "kind": "property",
+          "type": "Ovals",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.ovals"
+        },
+        {
+          "name": "polygons",
+          "kind": "property",
+          "type": "Polygons",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.polygons"
+        },
+        {
+          "name": "graphicLines",
+          "kind": "property",
+          "type": "GraphicLines",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.graphicLines"
+        },
+        {
+          "name": "groups",
+          "kind": "property",
+          "type": "Groups",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.groups"
+        }
+      ]
+    },
+    {
+      "name": "Layer",
+      "extends": null,
+      "collection": "Layers",
+      "address": "layer",
+      "specifier": "layer",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:layer.layerName"
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:layer.layerVisible"
+        },
+        {
+          "name": "locked",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:layer.layerLocked"
+        },
+        {
+          "name": "printable",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:layer.layerPrintable"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:remove"
+        },
+        {
+          "name": "pageItems",
+          "kind": "property",
+          "type": "PageItems",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.frames"
+        },
+        {
+          "name": "textFrames",
+          "kind": "property",
+          "type": "TextFrames",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.textFrames"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.rectangles"
+        },
+        {
+          "name": "ovals",
+          "kind": "property",
+          "type": "Ovals",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.ovals"
+        },
+        {
+          "name": "polygons",
+          "kind": "property",
+          "type": "Polygons",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.polygons"
+        },
+        {
+          "name": "graphicLines",
+          "kind": "property",
+          "type": "GraphicLines",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.graphicLines"
+        },
+        {
+          "name": "groups",
+          "kind": "property",
+          "type": "Groups",
+          "units": "none",
+          "access": "r",
+          "bind": "object:layer.groups"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "MarginPreference",
+      "extends": null,
+      "collection": null,
+      "address": "page",
+      "specifier": "margin-preference",
+      "members": [
+        {
+          "name": "top",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:page.pageMarginTop"
+        },
+        {
+          "name": "bottom",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:page.pageMarginBottom"
+        },
+        {
+          "name": "left",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:page.pageMarginLeft"
+        },
+        {
+          "name": "right",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:page.pageMarginRight"
+        },
+        {
+          "name": "columnCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:page.pageColumnCount"
+        },
+        {
+          "name": "columnGutter",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:page.pageColumnGutter"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Page",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "MasterSpread",
+      "extends": null,
+      "collection": "MasterSpreads",
+      "address": "master",
+      "specifier": "master-spread",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:master.name"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:remove"
+        },
+        {
+          "name": "pageItems",
+          "kind": "property",
+          "type": "PageItems",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.frames"
+        },
+        {
+          "name": "allPageItems",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.allFrames"
+        },
+        {
+          "name": "textFrames",
+          "kind": "property",
+          "type": "TextFrames",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.textFrames"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.rectangles"
+        },
+        {
+          "name": "ovals",
+          "kind": "property",
+          "type": "Ovals",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.ovals"
+        },
+        {
+          "name": "polygons",
+          "kind": "property",
+          "type": "Polygons",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.polygons"
+        },
+        {
+          "name": "graphicLines",
+          "kind": "property",
+          "type": "GraphicLines",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.graphicLines"
+        },
+        {
+          "name": "groups",
+          "kind": "property",
+          "type": "Groups",
+          "units": "none",
+          "access": "r",
+          "bind": "object:master.groups"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "ObjectStyle",
+      "extends": null,
+      "collection": "ObjectStyles",
+      "address": "style",
+      "specifier": "object-style",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.name"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "Oval",
+      "extends": "PageItem",
+      "collection": "Ovals",
+      "address": "frame",
+      "specifier": "oval",
+      "members": []
     },
     {
       "name": "PDFExportPreference",
@@ -496,12 +1544,68 @@
           "bind": "native:document-offset"
         },
         {
+          "name": "pageItems",
+          "kind": "property",
+          "type": "PageItems",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.frames"
+        },
+        {
+          "name": "allPageItems",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.allFrames"
+        },
+        {
           "name": "textFrames",
           "kind": "property",
           "type": "TextFrames",
           "units": "none",
           "access": "r",
-          "bind": "collection:{self} > textFrame"
+          "bind": "object:page.textFrames"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.rectangles"
+        },
+        {
+          "name": "ovals",
+          "kind": "property",
+          "type": "Ovals",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.ovals"
+        },
+        {
+          "name": "polygons",
+          "kind": "property",
+          "type": "Polygons",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.polygons"
+        },
+        {
+          "name": "graphicLines",
+          "kind": "property",
+          "type": "GraphicLines",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.graphicLines"
+        },
+        {
+          "name": "groups",
+          "kind": "property",
+          "type": "Groups",
+          "units": "none",
+          "access": "r",
+          "bind": "object:page.groups"
         },
         {
           "name": "parent",
@@ -542,6 +1646,399 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        },
+        {
+          "name": "appliedMaster",
+          "kind": "property",
+          "type": "MasterSpread|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:page.appliedMaster"
+        },
+        {
+          "name": "marginPreferences",
+          "kind": "property",
+          "type": "MarginPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:margin-preferences"
+        },
+        {
+          "name": "side",
+          "kind": "property",
+          "type": "enum:PageSideOptions",
+          "units": "none",
+          "access": "r",
+          "bind": "native:page-side"
+        },
+        {
+          "name": "label",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:page.labels[Label]"
+        },
+        {
+          "name": "insertLabel",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:insert-label"
+        },
+        {
+          "name": "extractLabel",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:extract-label"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:remove"
+        },
+        {
+          "name": "place",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:place"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "PageItem",
+      "extends": null,
+      "collection": "PageItems",
+      "address": "frame",
+      "specifier": "page-item",
+      "members": [
+        {
+          "name": "geometricBounds",
+          "kind": "property",
+          "type": "bounds",
+          "units": "bounds",
+          "access": "rw",
+          "bind": "object:frame.frameBounds"
+        },
+        {
+          "name": "visibleBounds",
+          "kind": "property",
+          "type": "bounds",
+          "units": "bounds",
+          "access": "r",
+          "bind": "object:frame.visibleBounds"
+        },
+        {
+          "name": "label",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.label"
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.itemName"
+        },
+        {
+          "name": "insertLabel",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:insert-label"
+        },
+        {
+          "name": "extractLabel",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:extract-label"
+        },
+        {
+          "name": "itemLayer",
+          "kind": "property",
+          "type": "Layer|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.itemLayer"
+        },
+        {
+          "name": "visible",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.elementVisible"
+        },
+        {
+          "name": "locked",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.elementLocked"
+        },
+        {
+          "name": "nonprinting",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameNonprinting"
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameFillColor"
+        },
+        {
+          "name": "strokeColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameStrokeColor"
+        },
+        {
+          "name": "fillTint",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameFillTint"
+        },
+        {
+          "name": "strokeWeight",
+          "kind": "property",
+          "type": "number",
+          "units": "stroke",
+          "access": "rw",
+          "bind": "object:frame.frameStrokeWeight"
+        },
+        {
+          "name": "strokeAlignment",
+          "kind": "property",
+          "type": "enum:StrokeAlignment",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameStrokeAlignment"
+        },
+        {
+          "name": "appliedObjectStyle",
+          "kind": "property",
+          "type": "ObjectStyle",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.appliedObjectStyle"
+        },
+        {
+          "name": "applyObjectStyle",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:apply-object-style"
+        },
+        {
+          "name": "rotationAngle",
+          "kind": "property",
+          "type": "number",
+          "units": "angle",
+          "access": "rw",
+          "bind": "native:rotation-angle"
+        },
+        {
+          "name": "absoluteRotationAngle",
+          "kind": "property",
+          "type": "number",
+          "units": "angle",
+          "access": "r",
+          "bind": "native:rotation-angle"
+        },
+        {
+          "name": "parentPage",
+          "kind": "property",
+          "type": "Page|enum:NothingEnum",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.page"
+        },
+        {
+          "name": "allPageItems",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.allFrames"
+        },
+        {
+          "name": "move",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:move"
+        },
+        {
+          "name": "resize",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:resize"
+        },
+        {
+          "name": "duplicate",
+          "kind": "method",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:duplicate"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:remove"
+        },
+        {
+          "name": "fit",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:fit"
+        },
+        {
+          "name": "place",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:place"
+        },
+        {
+          "name": "bringToFront",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:arrange"
+        },
+        {
+          "name": "sendToBack",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:arrange"
+        },
+        {
+          "name": "bringForward",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:arrange"
+        },
+        {
+          "name": "sendBackward",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:arrange"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
         }
       ]
     },
@@ -585,6 +2082,95 @@
           "bind": "native:to-specifier"
         }
       ]
+    },
+    {
+      "name": "ParagraphStyle",
+      "extends": null,
+      "collection": "ParagraphStyles",
+      "address": "style",
+      "specifier": "paragraph-style",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.name"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "Polygon",
+      "extends": "PageItem",
+      "collection": "Polygons",
+      "address": "frame",
+      "specifier": "polygon",
+      "members": []
+    },
+    {
+      "name": "Rectangle",
+      "extends": "PageItem",
+      "collection": "Rectangles",
+      "address": "frame",
+      "specifier": "rectangle",
+      "members": []
     },
     {
       "name": "ScriptArg",
@@ -752,12 +2338,68 @@
           "bind": "object:spread.pages"
         },
         {
+          "name": "pageItems",
+          "kind": "property",
+          "type": "PageItems",
+          "units": "none",
+          "access": "r",
+          "bind": "collection:{self} > page > frame, {self} > frame"
+        },
+        {
+          "name": "allPageItems",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:spread.frames"
+        },
+        {
           "name": "textFrames",
           "kind": "property",
           "type": "TextFrames",
           "units": "none",
           "access": "r",
-          "bind": "collection:{self} > page > textFrame, {self} > textFrame"
+          "bind": "object:spread.textFrames"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:spread.rectangles"
+        },
+        {
+          "name": "ovals",
+          "kind": "property",
+          "type": "Ovals",
+          "units": "none",
+          "access": "r",
+          "bind": "object:spread.ovals"
+        },
+        {
+          "name": "polygons",
+          "kind": "property",
+          "type": "Polygons",
+          "units": "none",
+          "access": "r",
+          "bind": "object:spread.polygons"
+        },
+        {
+          "name": "graphicLines",
+          "kind": "property",
+          "type": "GraphicLines",
+          "units": "none",
+          "access": "r",
+          "bind": "object:spread.graphicLines"
+        },
+        {
+          "name": "groups",
+          "kind": "property",
+          "type": "Groups",
+          "units": "none",
+          "access": "r",
+          "bind": "object:spread.groups"
         },
         {
           "name": "parent",
@@ -798,6 +2440,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
         }
       ]
     },
@@ -875,80 +2533,32 @@
       ]
     },
     {
-      "name": "TextFrame",
+      "name": "Swatch",
       "extends": null,
-      "collection": "TextFrames",
-      "address": "frame",
-      "specifier": "text-frame",
+      "collection": "Swatches",
+      "address": "swatch",
+      "specifier": "swatch",
       "members": [
         {
-          "name": "contents",
+          "name": "name",
           "kind": "property",
           "type": "string",
           "units": "none",
           "access": "rw",
-          "bind": "native:frame-contents"
+          "bind": "object:swatch.name"
         },
         {
-          "name": "geometricBounds",
-          "kind": "property",
-          "type": "bounds",
-          "units": "bounds",
-          "access": "rw",
-          "bind": "object:frame.frameBounds"
-        },
-        {
-          "name": "label",
-          "kind": "property",
-          "type": "string",
-          "units": "none",
-          "access": "rw",
-          "bind": "object:frame.label"
-        },
-        {
-          "name": "overflows",
-          "kind": "property",
-          "type": "bool",
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
           "units": "none",
           "access": "r",
-          "bind": "object:frame.overflows"
-        },
-        {
-          "name": "parentStory",
-          "kind": "property",
-          "type": "Story",
-          "units": "none",
-          "access": "r",
-          "bind": "object:frame.story"
-        },
-        {
-          "name": "parentPage",
-          "kind": "property",
-          "type": "Page|enum:NothingEnum",
-          "units": "none",
-          "access": "r",
-          "bind": "object:frame.page"
-        },
-        {
-          "name": "nextTextFrame",
-          "kind": "property",
-          "type": "TextFrame|enum:NothingEnum",
-          "units": "none",
-          "access": "rw",
-          "bind": "object:frame.nextTextFrame"
-        },
-        {
-          "name": "previousTextFrame",
-          "kind": "property",
-          "type": "TextFrame|enum:NothingEnum",
-          "units": "none",
-          "access": "rw",
-          "bind": "object:frame.previousTextFrame"
+          "bind": "native:remove"
         },
         {
           "name": "parent",
           "kind": "property",
-          "type": "Spread",
+          "type": "Document",
           "units": "none",
           "access": "r",
           "bind": "native:parent"
@@ -984,11 +2594,157 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        }
+      ]
+    },
+    {
+      "name": "TextFrame",
+      "extends": "PageItem",
+      "collection": "TextFrames",
+      "address": "frame",
+      "specifier": "text-frame",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:frame-contents"
+        },
+        {
+          "name": "overflows",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.overflows"
+        },
+        {
+          "name": "parentStory",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.story"
+        },
+        {
+          "name": "nextTextFrame",
+          "kind": "property",
+          "type": "TextFrame|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.nextTextFrame"
+        },
+        {
+          "name": "previousTextFrame",
+          "kind": "property",
+          "type": "TextFrame|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.previousTextFrame"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Spread",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        }
+      ]
+    },
+    {
+      "name": "ViewPreference",
+      "extends": null,
+      "collection": null,
+      "address": "doc",
+      "specifier": "view-preference",
+      "members": [
+        {
+          "name": "horizontalMeasurementUnits",
+          "kind": "property",
+          "type": "enum:MeasurementUnits",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:doc.documentHorizontalUnits"
+        },
+        {
+          "name": "verticalMeasurementUnits",
+          "kind": "property",
+          "type": "enum:MeasurementUnits",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:doc.documentVerticalUnits"
+        },
+        {
+          "name": "rulerOrigin",
+          "kind": "property",
+          "type": "enum:RulerOrigin",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:doc.documentRulerOrigin"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     }
   ],
   "collections": [
+    {
+      "name": "CharacterStyles",
+      "item": "CharacterStyle"
+    },
+    {
+      "name": "Colors",
+      "item": "Color"
+    },
     {
       "name": "Documents",
       "item": "Document"
@@ -996,6 +2752,30 @@
     {
       "name": "ErrorListErrors",
       "item": "ErrorListError"
+    },
+    {
+      "name": "GraphicLines",
+      "item": "GraphicLine"
+    },
+    {
+      "name": "Groups",
+      "item": "Group"
+    },
+    {
+      "name": "Layers",
+      "item": "Layer"
+    },
+    {
+      "name": "MasterSpreads",
+      "item": "MasterSpread"
+    },
+    {
+      "name": "ObjectStyles",
+      "item": "ObjectStyle"
+    },
+    {
+      "name": "Ovals",
+      "item": "Oval"
     },
     {
       "name": "PDFExportPresets",
@@ -1006,8 +2786,24 @@
       "item": "Page"
     },
     {
+      "name": "PageItems",
+      "item": "PageItem"
+    },
+    {
       "name": "Paragraphs",
       "item": "Paragraph"
+    },
+    {
+      "name": "ParagraphStyles",
+      "item": "ParagraphStyle"
+    },
+    {
+      "name": "Polygons",
+      "item": "Polygon"
+    },
+    {
+      "name": "Rectangles",
+      "item": "Rectangle"
     },
     {
       "name": "Spreads",
@@ -1018,11 +2814,74 @@
       "item": "Story"
     },
     {
+      "name": "Swatches",
+      "item": "Swatch"
+    },
+    {
       "name": "TextFrames",
       "item": "TextFrame"
     }
   ],
   "enums": [
+    {
+      "name": "AnchorPoint",
+      "values": [
+        {
+          "name": "TOP_LEFT_ANCHOR",
+          "value": 1095660652,
+          "fourcc": "ANtl",
+          "source": "observed"
+        },
+        {
+          "name": "TOP_CENTER_ANCHOR",
+          "value": 1095660643,
+          "fourcc": "ANtc",
+          "source": "observed"
+        },
+        {
+          "name": "TOP_RIGHT_ANCHOR",
+          "value": 1095660658,
+          "fourcc": "ANtr",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_CENTER_ANCHOR",
+          "value": 1095658595,
+          "fourcc": "ANlc",
+          "source": "observed"
+        },
+        {
+          "name": "CENTER_ANCHOR",
+          "value": 1095656308,
+          "fourcc": "ANct",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_CENTER_ANCHOR",
+          "value": 1095660131,
+          "fourcc": "ANrc",
+          "source": "observed"
+        },
+        {
+          "name": "BOTTOM_LEFT_ANCHOR",
+          "value": 1095656044,
+          "fourcc": "ANbl",
+          "source": "observed"
+        },
+        {
+          "name": "BOTTOM_CENTER_ANCHOR",
+          "value": 1095656035,
+          "fourcc": "ANbc",
+          "source": "observed"
+        },
+        {
+          "name": "BOTTOM_RIGHT_ANCHOR",
+          "value": 1095656050,
+          "fourcc": "ANbr",
+          "source": "observed"
+        }
+      ]
+    },
     {
       "name": "AutoEnum",
       "values": [
@@ -1030,6 +2889,129 @@
           "name": "AUTO_VALUE",
           "value": 1635087471,
           "fourcc": "auto",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "BoundingBoxLimits",
+      "values": [
+        {
+          "name": "OUTER_STROKE_BOUNDS",
+          "value": 1768844081,
+          "fourcc": "ink1",
+          "source": "observed"
+        },
+        {
+          "name": "GEOMETRIC_PATH_BOUNDS",
+          "value": 1768844080,
+          "fourcc": "ink0",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ColorModel",
+      "catalog": "swatch.model",
+      "values": [
+        {
+          "name": "SPOT",
+          "value": 1936748404,
+          "fourcc": "spot",
+          "idml": "Spot",
+          "source": "observed"
+        },
+        {
+          "name": "PROCESS",
+          "value": 1886548851,
+          "fourcc": "prss",
+          "idml": "Process",
+          "source": "observed"
+        },
+        {
+          "name": "REGISTRATION",
+          "value": 1919248243,
+          "fourcc": "regs",
+          "source": "observed"
+        },
+        {
+          "name": "MIXEDINKMODEL",
+          "value": 1768844664,
+          "fourcc": "inmx",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ColorSpace",
+      "catalog": "swatch.space",
+      "values": [
+        {
+          "name": "RGB",
+          "value": 1666336578,
+          "fourcc": "cRGB",
+          "idml": "RGB",
+          "source": "observed"
+        },
+        {
+          "name": "CMYK",
+          "value": 1129142603,
+          "fourcc": "CMYK",
+          "idml": "CMYK",
+          "source": "observed"
+        },
+        {
+          "name": "LAB",
+          "value": 1665941826,
+          "fourcc": "cLAB",
+          "idml": "LAB",
+          "source": "observed"
+        },
+        {
+          "name": "MIXEDINK",
+          "value": 1666009432,
+          "fourcc": "cMIX",
+          "source": "observed"
+        },
+        {
+          "name": "HSB",
+          "value": 1665684290,
+          "fourcc": "cHSB",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "CoordinateSpaces",
+      "values": [
+        {
+          "name": "PASTEBOARD_COORDINATES",
+          "value": 2021224546,
+          "fourcc": "xypb",
+          "source": "observed"
+        },
+        {
+          "name": "PARENT_COORDINATES",
+          "value": 2021224545,
+          "fourcc": "xypa",
+          "source": "observed"
+        },
+        {
+          "name": "INNER_COORDINATES",
+          "value": 2021222766,
+          "fourcc": "xyin",
+          "source": "observed"
+        },
+        {
+          "name": "PAGE_COORDINATES",
+          "value": 2021224551,
+          "fourcc": "xypg",
+          "source": "observed"
+        },
+        {
+          "name": "SPREAD_COORDINATES",
+          "value": 2021225328,
+          "fourcc": "xysp",
           "source": "observed"
         }
       ]
@@ -1059,6 +3041,88 @@
           "name": "INDESIGN_MARKUP",
           "value": 1768189292,
           "fourcc": "idml",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "FitOptions",
+      "values": [
+        {
+          "name": "CONTENT_TO_FRAME",
+          "value": 1668575078,
+          "fourcc": "ctof",
+          "source": "observed"
+        },
+        {
+          "name": "CENTER_CONTENT",
+          "value": 1667591779,
+          "fourcc": "cenc",
+          "source": "observed"
+        },
+        {
+          "name": "PROPORTIONALLY",
+          "value": 1668247152,
+          "fourcc": "conp",
+          "source": "observed"
+        },
+        {
+          "name": "CONTENT_AWARE_FIT",
+          "value": 1667327593,
+          "fourcc": "cafi",
+          "source": "observed"
+        },
+        {
+          "name": "FRAME_TO_CONTENT",
+          "value": 1718906723,
+          "fourcc": "ftoc",
+          "source": "observed"
+        },
+        {
+          "name": "FILL_PROPORTIONALLY",
+          "value": 1718185072,
+          "fourcc": "filp",
+          "source": "observed"
+        },
+        {
+          "name": "APPLY_FRAME_FITTING_OPTIONS",
+          "value": 1634100847,
+          "fourcc": "affo",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "LocationOptions",
+      "values": [
+        {
+          "name": "BEFORE",
+          "value": 1650812527,
+          "fourcc": "befo",
+          "source": "observed"
+        },
+        {
+          "name": "AFTER",
+          "value": 1634104421,
+          "fourcc": "afte",
+          "source": "observed"
+        },
+        {
+          "name": "AT_END",
+          "value": 1701733408,
+          "fourcc": "end ",
+          "source": "observed"
+        },
+        {
+          "name": "AT_BEGINNING",
+          "value": 1650945639,
+          "fourcc": "bgng",
+          "source": "observed"
+        },
+        {
+          "name": "UNKNOWN",
+          "value": 1433299822,
+          "fourcc": "Unkn",
           "source": "observed"
         }
       ]
@@ -1128,6 +3192,48 @@
           "fourcc": "zpix",
           "idml": "Pixels",
           "source": "public-doc"
+        },
+        {
+          "name": "Q",
+          "value": 2054255973,
+          "fourcc": "zque",
+          "source": "observed"
+        },
+        {
+          "name": "HA",
+          "value": 1516790048,
+          "fourcc": "Zha ",
+          "source": "observed"
+        },
+        {
+          "name": "AMERICAN_POINTS",
+          "value": 1514238068,
+          "fourcc": "ZApt",
+          "source": "observed"
+        },
+        {
+          "name": "U",
+          "value": 2051691808,
+          "fourcc": "zJU ",
+          "source": "observed"
+        },
+        {
+          "name": "BAI",
+          "value": 2051170665,
+          "fourcc": "zBai",
+          "source": "observed"
+        },
+        {
+          "name": "MILS",
+          "value": 2051893612,
+          "fourcc": "zMil",
+          "source": "observed"
+        },
+        {
+          "name": "CUSTOM",
+          "value": 1131639917,
+          "fourcc": "Cstm",
+          "source": "observed"
         }
       ]
     },
@@ -1154,6 +3260,91 @@
       ]
     },
     {
+      "name": "PageSideOptions",
+      "values": [
+        {
+          "name": "RIGHT_HAND",
+          "value": 1919382632,
+          "fourcc": "rgth",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_HAND",
+          "value": 1818653800,
+          "fourcc": "lfth",
+          "source": "observed"
+        },
+        {
+          "name": "SINGLE_SIDED",
+          "value": 1970496888,
+          "fourcc": "usex",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ResizeMethods",
+      "values": [
+        {
+          "name": "ADDING_CURRENT_DIMENSIONS_TO",
+          "value": 1215264592,
+          "fourcc": "HowP",
+          "source": "observed"
+        },
+        {
+          "name": "MULTIPLYING_CURRENT_DIMENSIONS_BY",
+          "value": 1215264589,
+          "fourcc": "HowM",
+          "source": "observed"
+        },
+        {
+          "name": "REPLACING_CURRENT_DIMENSIONS_WITH",
+          "value": 1215264581,
+          "fourcc": "HowE",
+          "source": "observed"
+        },
+        {
+          "name": "RESHAPING_AREA_TO_RATIO",
+          "value": 1215264577,
+          "fourcc": "HowA",
+          "source": "observed"
+        },
+        {
+          "name": "RESHAPING_BORDER_TO_RATIO",
+          "value": 1215264595,
+          "fourcc": "HowS",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "RulerOrigin",
+      "catalog": "doc.documentRulerOrigin",
+      "values": [
+        {
+          "name": "SPREAD_ORIGIN",
+          "value": 1380143983,
+          "fourcc": "RCSo",
+          "idml": "SpreadOrigin",
+          "source": "observed"
+        },
+        {
+          "name": "PAGE_ORIGIN",
+          "value": 1380143215,
+          "fourcc": "RCPo",
+          "idml": "PageOrigin",
+          "source": "observed"
+        },
+        {
+          "name": "SPINE_ORIGIN",
+          "value": 1380143984,
+          "fourcc": "RCSp",
+          "idml": "SpineOrigin",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "SaveOptions",
       "values": [
         {
@@ -1173,6 +3364,91 @@
           "value": 1634954016,
           "fourcc": "ask ",
           "source": "public-doc"
+        }
+      ]
+    },
+    {
+      "name": "ScriptLanguage",
+      "values": [
+        {
+          "name": "UNKNOWN",
+          "value": 1433299822,
+          "fourcc": "Unkn",
+          "source": "observed"
+        },
+        {
+          "name": "JAVASCRIPT",
+          "value": 1246973031,
+          "fourcc": "JSLg",
+          "source": "observed"
+        },
+        {
+          "name": "UXPSCRIPT",
+          "value": 1431522407,
+          "fourcc": "USLg",
+          "source": "observed"
+        },
+        {
+          "name": "APPLESCRIPT_LANGUAGE",
+          "value": 1095978087,
+          "fourcc": "ASLg",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "StrokeAlignment",
+      "catalog": "frame.frameStrokeAlignment",
+      "values": [
+        {
+          "name": "CENTER_ALIGNMENT",
+          "value": 1936998723,
+          "fourcc": "stAC",
+          "idml": "CenterAlignment",
+          "source": "observed"
+        },
+        {
+          "name": "INSIDE_ALIGNMENT",
+          "value": 1936998729,
+          "fourcc": "stAI",
+          "idml": "InsideAlignment",
+          "source": "observed"
+        },
+        {
+          "name": "OUTSIDE_ALIGNMENT",
+          "value": 1936998735,
+          "fourcc": "stAO",
+          "idml": "OutsideAlignment",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "UndoModes",
+      "values": [
+        {
+          "name": "SCRIPT_REQUEST",
+          "value": 1699967573,
+          "fourcc": "eSrU",
+          "source": "observed"
+        },
+        {
+          "name": "ENTIRE_SCRIPT",
+          "value": 1699963733,
+          "fourcc": "eScU",
+          "source": "observed"
+        },
+        {
+          "name": "AUTO_UNDO",
+          "value": 1699963221,
+          "fourcc": "eSaU",
+          "source": "observed"
+        },
+        {
+          "name": "FAST_ENTIRE_SCRIPT",
+          "value": 1699964501,
+          "fourcc": "eSfU",
+          "source": "observed"
         }
       ]
     },

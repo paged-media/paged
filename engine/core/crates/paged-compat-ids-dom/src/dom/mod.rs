@@ -33,6 +33,7 @@ mod coll;
 mod convert;
 mod doc;
 mod export;
+mod items;
 mod server;
 
 use std::collections::BTreeMap;
@@ -237,12 +238,12 @@ pub(crate) fn enum_arg(value: &JsValue, e: &str) -> Option<&'static str> {
 }
 
 /// The proxy behind a value: the object or the collection it is.
-enum Unwrapped {
+pub(crate) enum Unwrapped {
     Object(DomRef),
     Collection(Coll),
 }
 
-fn unwrap(obj: &JsObject, ctx: &mut Context) -> Option<Unwrapped> {
+pub(crate) fn unwrap(obj: &JsObject, ctx: &mut Context) -> Option<Unwrapped> {
     JsProxy::from_object(obj.clone()).ok()?;
     let symbol = with_state(ctx, |s| s.dom.symbol.clone())?;
     let target = obj.get(symbol, ctx).ok()?;
@@ -403,6 +404,8 @@ fn dom_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         // `valueOf` stays the object's own (ToPrimitive falls back to
         // `toString`).
         "valueOf" => return Ok(JsValue::undefined()),
+        // `item.constructor.name` is the class's name, as scripts test it.
+        "constructor" => return Ok(text_function(ctx, def.name, def.name)),
         _ => {}
     }
     let Some(member) = find_member(r.class, &name) else {
@@ -461,6 +464,12 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             resolver: "server-setting",
         } => {
             server::set_setting(ctx, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "rotation-angle" | "properties",
+        } => {
+            items::set(ctx, &r, def, member, &value)?;
             Ok(true.into())
         }
         bind => Err(not_run(ctx, def, member, bind)),
@@ -748,6 +757,7 @@ pub(crate) fn call(
             own_call(ctx, class, member, resolver, args)
         }
         Bind::Session { op } => doc::session_call(ctx, r, class, member, op, args),
+        Bind::Native { resolver } => items::call(ctx, r, class, member, resolver, args),
         bind => Err(not_run(ctx, class, member, bind)),
     }
 }

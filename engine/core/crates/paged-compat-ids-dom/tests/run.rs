@@ -272,14 +272,15 @@ fn nothing_unbound_is_silent() {
     );
     assert_eq!(e.line, Some(1));
 
-    // A use paged does not support yet: InDesign's error 55, counted.
-    let out = jsx(&mut host, "app.documents.add();");
+    // A use paged does not support: InDesign's error 55, counted.
+    const APPLESCRIPT: &str = "app.doScript('x', ScriptLanguage.APPLESCRIPT_LANGUAGE)";
+    let out = jsx(&mut host, &format!("{APPLESCRIPT};"));
     let e = out.error.unwrap();
     assert_eq!((e.number, e.paged_code.as_str()), (55, "unsupported"));
-    assert!(e.message.contains("Documents.add"), "{}", e.message);
+    assert!(e.message.contains("doScript"), "{}", e.message);
     assert_eq!(out.unsupported.len(), 1);
-    assert_eq!(out.unsupported[0].member, "Documents.add");
-    assert_eq!(out.unsupported[0].code, "collection-add");
+    assert_eq!(out.unsupported[0].member, "Application.doScript");
+    assert_eq!(out.unsupported[0].code, "script-language");
 
     // A file that is not there is InDesign's 29446.
     let e = err(&mut host, "app.open(File('/a.idml'))");
@@ -293,14 +294,16 @@ fn nothing_unbound_is_silent() {
     assert_eq!(
         ok(
             &mut host,
-            "var r; try { app.documents.add() } catch (e) { r = e.number + ':' + e.pagedCode } r"
+            &format!(
+                "var r; try {{ {APPLESCRIPT} }} catch (e) {{ r = e.number + ':' + e.pagedCode }} r"
+            )
         ),
         IdsValue::String("55:unsupported".into())
     );
     // Counted, once per member and code.
     let out = jsx(
         &mut host,
-        "for (var i = 0; i < 3; i++) { try { app.documents.add() } catch (e) {} }",
+        &format!("for (var i = 0; i < 3; i++) {{ try {{ {APPLESCRIPT} }} catch (e) {{}} }}"),
     );
     assert!(out.error.is_none());
     assert_eq!(out.unsupported[0].count, 3);

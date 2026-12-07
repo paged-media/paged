@@ -28,13 +28,13 @@ use paged_host_api::VPath;
 use serde_json::Value;
 
 use super::coll::{self, Coll, Source};
-use super::convert::{bounds_in, from_indesign, script_unit, text_value, to_indesign};
+use super::convert::{bounds_in, from_indesign, member_unit, ruler_units, text_value, to_indesign};
 use super::{
     class_index, dom_object, dom_ref_of, enum_arg, enum_named, not_run, unsupported, DomRef, Target,
 };
 use crate::description::{Bind, ClassDef, MemberDef, Units};
 use crate::error::throw;
-use crate::generated::CLASSES;
+use crate::generated::{CLASSES, ENUMS};
 use crate::model::{self, State};
 use crate::with_state;
 
@@ -48,9 +48,13 @@ pub(crate) fn doc_spec(doc: u32) -> String {
     format!("/document[@id={doc}]")
 }
 
+/// The address paged's model gives InDesign's None swatch: what a fill or
+/// a stroke of no colour reads as.
+pub(crate) const NONE_SWATCH: &str = "swatch:Swatch/None";
+
 /// The class of the objects a paged address names.
 pub(crate) fn class_of_address(address: &str) -> Option<usize> {
-    let prefix = address.split(':').next().unwrap_or(address);
+    let (prefix, rest) = address.split_once(':').unwrap_or((address, ""));
     let name = match prefix {
         "doc" => "Document",
         "page" => "Page",
@@ -58,9 +62,41 @@ pub(crate) fn class_of_address(address: &str) -> Option<usize> {
         "story" => "Story",
         "storyRange" => "Paragraph",
         "textFrame" => "TextFrame",
+        "rectangle" => "Rectangle",
+        "oval" => "Oval",
+        "polygon" => "Polygon",
+        "graphicLine" => "GraphicLine",
+        "group" => "Group",
+        "layer" => "Layer",
+        "master" => "MasterSpread",
+        "swatch" if address == NONE_SWATCH => "Swatch",
+        "swatch" => "Color",
+        "style" => match rest.split('/').next() {
+            Some("object") => "ObjectStyle",
+            Some("paragraph") => "ParagraphStyle",
+            Some("character") => "CharacterStyle",
+            _ => return None,
+        },
         _ => return None,
     };
     Some(class_index(name))
+}
+
+/// The schema of paged's object model an address's object is of (`doc`,
+/// `page`, `frame`, …): where its collections are described.
+pub(crate) fn schema_of_address(address: &str) -> &'static str {
+    let prefix = address.split(':').next().unwrap_or(address);
+    match prefix {
+        "doc" => "doc",
+        "page" => "page",
+        "spread" => "spread",
+        "story" => "story",
+        "layer" => "layer",
+        "master" => "master",
+        "swatch" => "swatch",
+        "style" => "style",
+        _ => "frame",
+    }
 }
 
 /// The number InDesign scripts read as an object's `id`: a document's
@@ -142,7 +178,7 @@ pub(crate) fn is_valid(ctx: &mut Context, r: &DomRef) -> JsResult<bool> {
 }
 
 /// A host call's failure, as the error a script catches.
-fn host_error(ctx: &mut Context, e: &JsError, class: &str, member: &str) -> JsError {
+pub(crate) fn host_error(ctx: &mut Context, e: &JsError, class: &str, member: &str) -> JsError {
     let message = model::message(e, ctx);
     throw(ctx, "host", class, member, &message)
 }
@@ -182,8 +218,47 @@ fn to_js(ctx: &mut Context, doc: u32, member: &MemberDef, v: Value) -> JsResult<
             Ok(boa_engine::object::builtins::JsArray::from_iter(out, ctx).into())
         }
         Value::String(s) if text_row(member) => Ok(JsString::from(to_indesign(&s)).into()),
+        // A colour row holds the swatch's id.
+        Value::String(s) if typed_by(member, "Swatch") => {
+            reference(ctx, doc, &format!("swatch:{s}"))
+        }
+        // An enumeration row holds IDML's spelling; an unset one reads as
+        // the enumeration's first value (the stroke's centre alignment).
+        Value::String(s) => match idml_enum(member) {
+            Some(e) => {
+                let v = ENUMS[e]
+                    .values
+                    .iter()
+                    .position(|v| v.idml == Some(s.as_str()))
+                    .or_else(|| s.is_empty().then_some(0));
+                match v {
+                    Some(v) => Ok(super::enum_object(ctx, e, v).into()),
+                    None => Ok(JsString::from(s).into()),
+                }
+            }
+            None => Ok(JsString::from(s).into()),
+        },
         other => JsValue::from_json(&other, ctx),
     }
+}
+
+/// Whether a member's type names the class `class`.
+fn typed_by(member: &MemberDef, class: &str) -> bool {
+    member.ty.split('|').any(|t| t == class)
+}
+
+/// The enumeration whose IDML spellings a member's row holds: its type's
+/// one enumeration other than NothingEnum, when its values spell IDML.
+fn idml_enum(member: &MemberDef) -> Option<usize> {
+    member.ty.split('|').find_map(|t| {
+        let name = t.strip_prefix("enum:").filter(|n| *n != "NothingEnum")?;
+        let e = ENUMS.iter().position(|x| x.name == name)?;
+        ENUMS[e]
+            .values
+            .iter()
+            .any(|v| v.idml.is_some())
+            .then_some(e)
+    })
 }
 
 /// The paged path and the unit of an `object:` or `path:` member.
@@ -263,31 +338,126 @@ pub(crate) fn get(
     let Some((path, on_doc)) = row_of(member) else {
         return Err(not_run(ctx, class, member, member.bind));
     };
-    let unit = match member.units {
-        Units::None => None,
-        _ => Some(script_unit(ctx)?),
-    };
+    // InDesign's None swatch is no swatch of paged's.
+    if address == NONE_SWATCH {
+        return Ok(match member.name {
+            "name" => JsString::from("None").into(),
+            _ => JsValue::null(),
+        });
+    }
+    let unit = member_unit(ctx, member)?;
     let at = if on_doc { "doc" } else { address.as_str() };
     let v = model::get(ctx, doc, at, path, unit)
         .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
+    if v.is_null() && typed_by(member, "Swatch") {
+        return reference(ctx, doc, NONE_SWATCH);
+    }
     to_js(ctx, doc, member, v)
+}
+
+/// The object of class `class` named `name` in document `doc`: its paged
+/// address (a swatch, a layer, a style, a master by its name).
+fn named(ctx: &mut Context, doc: u32, class: &str, name: &str) -> JsResult<Option<String>> {
+    let kind = match class {
+        "Swatch" | "Color" => "swatch",
+        "Layer" => "layer",
+        "MasterSpread" => "master",
+        "ObjectStyle" | "ParagraphStyle" | "CharacterStyle" => "style",
+        _ => return Ok(None),
+    };
+    let quoted = name.replace('\\', "\\\\").replace('"', "\\\"");
+    let found = model::query(ctx, doc, &format!("{kind}[name=\"{quoted}\"]"))?;
+    let family = match class {
+        "ObjectStyle" => "style:object/",
+        "ParagraphStyle" => "style:paragraph/",
+        "CharacterStyle" => "style:character/",
+        _ => "",
+    };
+    Ok(found.into_iter().find(|a| a.starts_with(family)))
 }
 
 /// A value a script writes, as paged's object model takes it.
 fn from_js(
     ctx: &mut Context,
+    doc: u32,
     class: &ClassDef,
     member: &MemberDef,
     value: &JsValue,
     unit: Option<&str>,
 ) -> JsResult<Value> {
-    if member.units == Units::Bounds {
-        return bounds_in(ctx, class.name, member.name, value, unit.unwrap_or("pt"));
+    if member.units == Units::Bounds || member.units == Units::Point {
+        let unit = match unit.unwrap_or("pt") {
+            "ruler" => ruler_units(ctx, doc)?,
+            u => (u, u),
+        };
+        if member.units == Units::Point {
+            // A point [x, y]: across, then down.
+            let as_bounds = match value.as_object().filter(|o| o.is_array()) {
+                Some(o) => {
+                    let a = boa_engine::object::builtins::JsArray::from_object(o)?;
+                    let (x, y) = (a.get(0, ctx)?, a.get(1, ctx)?);
+                    boa_engine::object::builtins::JsArray::from_iter(
+                        [y.clone(), x.clone(), y, x],
+                        ctx,
+                    )
+                    .into()
+                }
+                None => value.clone(),
+            };
+            let b = bounds_in(ctx, class.name, member.name, &as_bounds, unit)?;
+            return Ok(Value::Array(vec![b[1].clone(), b[0].clone()]));
+        }
+        return bounds_in(ctx, class.name, member.name, value, unit);
+    }
+    // A swatch, a layer, a style, a master: the object, or its name.
+    if let Some(class_name) = member.ty.split('|').find(|t| {
+        matches!(
+            *t,
+            "Swatch"
+                | "Color"
+                | "Layer"
+                | "MasterSpread"
+                | "ObjectStyle"
+                | "ParagraphStyle"
+                | "CharacterStyle"
+        )
+    }) {
+        if let Some(DomRef {
+            target: Target::Doc { address, .. },
+            ..
+        }) = dom_ref_of(value, ctx)
+        {
+            return Ok(if address == NONE_SWATCH {
+                Value::Null
+            } else {
+                Value::String(address)
+            });
+        }
+        if let Some(s) = value.as_string() {
+            let s = s.to_std_string_escaped();
+            if class_name == "Swatch" && s == "None" {
+                return Ok(Value::Null);
+            }
+            if let Some(address) = named(ctx, doc, class_name, &s)? {
+                return Ok(Value::String(address));
+            }
+        }
     }
     for alt in member.ty.split('|') {
         if let Some(e) = alt.strip_prefix("enum:") {
             if e == "NothingEnum" && enum_arg(value, e).is_some() {
                 return Ok(Value::Null);
+            }
+            // An enumeration row takes IDML's spelling.
+            if let Some(name) = enum_arg(value, e) {
+                let idml = ENUMS
+                    .iter()
+                    .find(|x| x.name == e)
+                    .and_then(|x| x.values.iter().find(|v| v.name == name))
+                    .and_then(|v| v.idml);
+                if let Some(idml) = idml {
+                    return Ok(Value::String(idml.to_string()));
+                }
             }
             continue;
         }
@@ -302,7 +472,10 @@ fn from_js(
             }
             continue;
         }
-        if alt == "bool" && value.is_boolean() || alt == "number" && value.is_number() {
+        if alt == "bool" && value.is_boolean()
+            || alt == "number" && value.is_number()
+            || alt == "array" && value.as_object().is_some_and(|o| o.is_array())
+        {
             return Ok(value.to_json(ctx)?.unwrap_or(Value::Null));
         }
         if CLASSES.iter().any(|c| c.name == alt) {
@@ -352,17 +525,19 @@ pub(crate) fn set(
     let Some((path, on_doc)) = row_of(member) else {
         return Err(not_run(ctx, class, member, member.bind));
     };
-    let unit = match member.units {
-        Units::None => None,
-        _ => Some(script_unit(ctx)?),
-    };
-    let v = from_js(ctx, class, member, value, unit)?;
+    let unit = member_unit(ctx, member)?;
+    let v = from_js(ctx, doc, class, member, value, unit)?;
     let at = if on_doc { "doc" } else { address.as_str() };
     model::set(ctx, doc, at, path, &v, unit).map_err(|e| invalid(ctx, &e, class, member))
 }
 
 /// A write paged's model refused, as InDesign's 30477.
-fn invalid(ctx: &mut Context, e: &JsError, class: &ClassDef, member: &MemberDef) -> JsError {
+pub(crate) fn invalid(
+    ctx: &mut Context,
+    e: &JsError,
+    class: &ClassDef,
+    member: &MemberDef,
+) -> JsError {
     let message = model::message(e, ctx);
     throw(ctx, "invalidValue", class.name, member.name, &message)
 }
@@ -466,7 +641,7 @@ fn position(list: &[String], address: &str) -> JsValue {
 
 /// The spread an item is on: its page's, or the spread whose items hold it
 /// (on the pasteboard).
-fn spread_of(ctx: &mut Context, doc: u32, item: &str) -> JsResult<Option<String>> {
+pub(crate) fn spread_of(ctx: &mut Context, doc: u32, item: &str) -> JsResult<Option<String>> {
     let page = model::get(ctx, doc, item, "page", None)
         .ok()
         .and_then(|v| model::address_of(&v));
@@ -501,6 +676,15 @@ pub(crate) fn native(
             Ok(position(&pages, &address))
         }
         "object-index" => index(ctx, doc, &address),
+        // A preferences object belongs to its page or document.
+        "parent"
+            if matches!(
+                class.name,
+                "MarginPreference" | "ViewPreference" | "DocumentPreference"
+            ) =>
+        {
+            reference(ctx, doc, &address)
+        }
         "parent" => parent(ctx, doc, &address),
         "frame-contents" => {
             let v = model::get(ctx, doc, &address, "frameText", None)
@@ -518,7 +702,7 @@ pub(crate) fn native(
             }
             Ok(JsString::from(text).into())
         }
-        _ => Err(not_run(ctx, class, member, member.bind)),
+        _ => super::items::get(ctx, r, class, member, resolver, doc, &address),
     }
 }
 
@@ -554,6 +738,41 @@ fn index(ctx: &mut Context, doc: u32, address: &str) -> JsResult<JsValue> {
             &model::items(ctx, doc, "doc", "stories")?,
             address,
         )),
+        // The document's resources: their place in its collection.
+        "layer" | "master" | "swatch" | "style" => {
+            let name = match prefix {
+                "layer" => "layers",
+                "master" => "masters",
+                "swatch" => "swatches",
+                _ if address.starts_with("style:paragraph/") => "paragraphStyles",
+                _ if address.starts_with("style:character/") => "characterStyles",
+                _ => "objectStyles",
+            };
+            Ok(position(&model::items(ctx, doc, "doc", name)?, address))
+        }
+        // A page item other than a text frame: its place among its group's
+        // members or its spread's items, front first.
+        _ if prefix != "textFrame" => {
+            let group = model::get(ctx, doc, address, "group", None)
+                .ok()
+                .and_then(|v| model::address_of(&v));
+            let siblings = match group {
+                Some(g) => {
+                    let mut members = model::query(ctx, doc, &format!("{g} > frame"))?;
+                    members.reverse();
+                    members
+                }
+                None => match spread_of(ctx, doc, address)? {
+                    Some(spread) => coll::stacked(
+                        ctx,
+                        doc,
+                        &format!("{spread} > page > frame, {spread} > frame"),
+                    )?,
+                    None => Vec::new(),
+                },
+            };
+            Ok(position(&siblings, address))
+        }
         _ => {
             let Some(spread) = spread_of(ctx, doc, address)? else {
                 return Ok(JsValue::from(-1));
@@ -574,15 +793,22 @@ fn parent(ctx: &mut Context, doc: u32, address: &str) -> JsResult<JsValue> {
     let prefix = address.split(':').next().unwrap_or("");
     match prefix {
         "doc" => super::app(ctx),
-        "spread" | "story" => document(ctx, doc),
+        "spread" | "story" | "layer" | "master" | "swatch" | "style" => document(ctx, doc),
         "storyRange" => reference(ctx, doc, &story_of_range(address)),
         "page" => {
             let spread = model::get(ctx, doc, address, "spread", None)?;
             reference(ctx, doc, &model::address_of(&spread).unwrap_or_default())
         }
-        _ => match spread_of(ctx, doc, address)? {
-            Some(spread) => reference(ctx, doc, &spread),
-            None => document(ctx, doc),
+        // A group's member's parent is the group.
+        _ => match model::get(ctx, doc, address, "group", None)
+            .ok()
+            .and_then(|v| model::address_of(&v))
+        {
+            Some(group) => reference(ctx, doc, &group),
+            None => match spread_of(ctx, doc, address)? {
+                Some(spread) => reference(ctx, doc, &spread),
+                None => document(ctx, doc),
+            },
         },
     }
 }
@@ -607,7 +833,7 @@ pub(crate) fn path_of(ctx: &mut Context, value: &JsValue) -> JsResult<Option<VPa
 }
 
 /// A `File` of the sandbox path `p`, as ExtendScript makes it.
-fn file_object(ctx: &mut Context, p: &VPath) -> JsResult<JsValue> {
+pub(crate) fn file_object(ctx: &mut Context, p: &VPath) -> JsResult<JsValue> {
     let file = ctx.global_object().get(js_string!("File"), ctx)?;
     let f = file
         .as_callable()

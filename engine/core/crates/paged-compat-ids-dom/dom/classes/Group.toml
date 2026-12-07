@@ -1,0 +1,49 @@
+# A group (paged's `group`): its members as collections, every one moved with
+# it (engine ADR 1341).
+name = "Group"
+extends = "PageItem"
+collection = "Groups"
+address = "frame"
+specifier = "group"
+
+# The group dissolved; its members stay (paged's `ungroup`).
+[[member]]
+name = "ungroup"
+kind = "method"
+type = "undefined"
+bind = "native:ungroup"
+
+[[member]]
+name = "pageItems"
+type = "PageItems"
+bind = "object:frame.frames"
+
+[[member]]
+name = "textFrames"
+type = "TextFrames"
+bind = "object:frame.textFrames"
+
+[[member]]
+name = "rectangles"
+type = "Rectangles"
+bind = "object:frame.rectangles"
+
+[[member]]
+name = "ovals"
+type = "Ovals"
+bind = "object:frame.ovals"
+
+[[member]]
+name = "polygons"
+type = "Polygons"
+bind = "object:frame.polygons"
+
+[[member]]
+name = "graphicLines"
+type = "GraphicLines"
+bind = "object:frame.graphicLines"
+
+[[member]]
+name = "groups"
+type = "Groups"
+bind = "object:frame.groups"

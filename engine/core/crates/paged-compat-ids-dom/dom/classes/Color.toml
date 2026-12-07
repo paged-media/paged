@@ -1,0 +1,25 @@
+# A colour: a swatch with its colour model, space and value.
+name = "Color"
+extends = "Swatch"
+collection = "Colors"
+address = "swatch"
+specifier = "color"
+
+[[member]]
+name = "model"
+type = "enum:ColorModel"
+access = "rw"
+bind = "object:swatch.model"
+
+[[member]]
+name = "space"
+type = "enum:ColorSpace"
+access = "rw"
+bind = "object:swatch.space"
+
+# The colour's components (0-100 for CMYK, 0-255 for RGB).
+[[member]]
+name = "colorValue"
+type = "array"
+access = "rw"
+bind = "object:swatch.value"

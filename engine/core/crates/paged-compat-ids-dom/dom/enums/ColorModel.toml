@@ -1,0 +1,29 @@
+# A colour's model: process or spot (paged's `swatch.model`).
+name = "ColorModel"
+catalog = "swatch.model"
+
+[[value]]
+name = "SPOT"
+fourcc = "spot"
+value = 1936748404
+idml = "Spot"
+source = "observed"
+
+[[value]]
+name = "PROCESS"
+fourcc = "prss"
+value = 1886548851
+idml = "Process"
+source = "observed"
+
+[[value]]
+name = "REGISTRATION"
+fourcc = "regs"
+value = 1919248243
+source = "observed"
+
+[[value]]
+name = "MIXEDINKMODEL"
+fourcc = "inmx"
+value = 1768844664
+source = "observed"

@@ -1,0 +1,251 @@
+# Any page item: what every rectangle, oval, polygon, graphic line, text
+# frame and group answers (engine ADR 1341). A collection of page items lists
+# each as its own class.
+name = "PageItem"
+collection = "PageItems"
+address = "frame"
+specifier = "page-item"
+
+# [y1, x1, y2, x2] from the document's rulers (its ruler origin and zero
+# point) in the script's unit (engine ADR 1342).
+[[member]]
+name = "geometricBounds"
+type = "bounds"
+units = "bounds"
+access = "rw"
+bind = "object:frame.frameBounds"
+
+# The bounds grown by the part of the stroke outside the path.
+[[member]]
+name = "visibleBounds"
+type = "bounds"
+units = "bounds"
+bind = "object:frame.visibleBounds"
+
+[[member]]
+name = "label"
+type = "string"
+access = "rw"
+bind = "object:frame.label"
+
+[[member]]
+name = "name"
+type = "string"
+access = "rw"
+bind = "object:frame.itemName"
+
+# A label under a key of the script's own (engine ADR 1343): paged's
+# `labels[key]`.
+[[member]]
+name = "insertLabel"
+kind = "method"
+type = "undefined"
+bind = "native:insert-label"
+
+[[member]]
+name = "extractLabel"
+kind = "method"
+type = "string"
+bind = "native:extract-label"
+
+[[member]]
+name = "itemLayer"
+type = "Layer|string"
+access = "rw"
+bind = "object:frame.itemLayer"
+
+[[member]]
+name = "visible"
+type = "bool"
+access = "rw"
+bind = "object:frame.elementVisible"
+
+[[member]]
+name = "locked"
+type = "bool"
+access = "rw"
+bind = "object:frame.elementLocked"
+
+[[member]]
+name = "nonprinting"
+type = "bool"
+access = "rw"
+bind = "object:frame.frameNonprinting"
+
+# A swatch (or its name); None when the item has no fill.
+[[member]]
+name = "fillColor"
+type = "Swatch|string"
+access = "rw"
+bind = "object:frame.frameFillColor"
+
+[[member]]
+name = "strokeColor"
+type = "Swatch|string"
+access = "rw"
+bind = "object:frame.frameStrokeColor"
+
+[[member]]
+name = "fillTint"
+type = "number"
+access = "rw"
+bind = "object:frame.frameFillTint"
+
+[[member]]
+name = "strokeWeight"
+type = "number"
+units = "stroke"
+access = "rw"
+bind = "object:frame.frameStrokeWeight"
+
+[[member]]
+name = "strokeAlignment"
+type = "enum:StrokeAlignment"
+access = "rw"
+bind = "object:frame.frameStrokeAlignment"
+
+[[member]]
+name = "appliedObjectStyle"
+type = "ObjectStyle"
+access = "rw"
+bind = "object:frame.appliedObjectStyle"
+
+[[member]]
+name = "applyObjectStyle"
+kind = "method"
+type = "undefined"
+bind = "native:apply-object-style"
+
+# Degrees counter-clockwise, as InDesign counts them; paged's
+# `frameRotationAngle` counts clockwise. Written, the item turns about its
+# centre (paged's `transform`).
+[[member]]
+name = "rotationAngle"
+type = "number"
+units = "angle"
+access = "rw"
+bind = "native:rotation-angle"
+
+[[member]]
+name = "absoluteRotationAngle"
+type = "number"
+units = "angle"
+bind = "native:rotation-angle"
+
+[[member]]
+name = "parentPage"
+type = "Page|enum:NothingEnum"
+bind = "object:frame.page"
+
+[[member]]
+name = "allPageItems"
+type = "array"
+bind = "object:frame.allFrames"
+
+# move(to, by): to a place [x, y] (the item's top-left there), or by
+# [dx, dy]; paged's `transform` with `moveTo` or `translate`. A page, spread or
+# layer as `to` is not paged's yet.
+[[member]]
+name = "move"
+kind = "method"
+type = "undefined"
+bind = "native:move"
+
+# resize(in, from, by, values): the item's bounds made to the size the
+# method says, the reference point kept; an unrotated item (paged's
+# `frameBounds`).
+[[member]]
+name = "resize"
+kind = "method"
+type = "undefined"
+bind = "native:resize"
+
+[[member]]
+name = "duplicate"
+kind = "method"
+type = "PageItem"
+bind = "native:duplicate"
+
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:remove"
+
+# fit(FitOptions): paged's `fit` (the engine's frame fitting).
+[[member]]
+name = "fit"
+kind = "method"
+type = "undefined"
+bind = "native:fit"
+
+# place(file): paged's `place` of a file of the sandbox into the frame.
+[[member]]
+name = "place"
+kind = "method"
+type = "array"
+bind = "native:place"
+
+[[member]]
+name = "bringToFront"
+kind = "method"
+type = "undefined"
+bind = "native:arrange"
+
+[[member]]
+name = "sendToBack"
+kind = "method"
+type = "undefined"
+bind = "native:arrange"
+
+[[member]]
+name = "bringForward"
+kind = "method"
+type = "undefined"
+bind = "native:arrange"
+
+[[member]]
+name = "sendBackward"
+kind = "method"
+type = "undefined"
+bind = "native:arrange"
+
+[[member]]
+name = "parent"
+type = "any"
+bind = "native:parent"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:object-id"
+
+[[member]]
+name = "index"
+type = "number"
+bind = "native:object-index"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+# Every property the description reads, as one object; written, each
+# of its properties (engine ADR 1341).
+[[member]]
+name = "properties"
+type = "any"
+access = "rw"
+bind = "native:properties"

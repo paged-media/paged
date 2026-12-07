@@ -1,0 +1,26 @@
+# How `doScript` takes its undo steps; a run is one step whatever it asks.
+name = "UndoModes"
+
+[[value]]
+name = "SCRIPT_REQUEST"
+fourcc = "eSrU"
+value = 1699967573
+source = "observed"
+
+[[value]]
+name = "ENTIRE_SCRIPT"
+fourcc = "eScU"
+value = 1699963733
+source = "observed"
+
+[[value]]
+name = "AUTO_UNDO"
+fourcc = "eSaU"
+value = 1699963221
+source = "observed"
+
+[[value]]
+name = "FAST_ENTIRE_SCRIPT"
+fourcc = "eSfU"
+value = 1699964501
+source = "observed"

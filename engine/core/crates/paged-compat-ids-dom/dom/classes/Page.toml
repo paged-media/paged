@@ -21,11 +21,47 @@ name = "documentOffset"
 type = "number"
 bind = "native:document-offset"
 
-# The page items on the page, in stacking order (front first).
+# The page items on the page, in stacking order (front first); each
+# collection's `add` is paged's (engine ADR 1340).
+[[member]]
+name = "pageItems"
+type = "PageItems"
+bind = "object:page.frames"
+
+[[member]]
+name = "allPageItems"
+type = "array"
+bind = "object:page.allFrames"
+
 [[member]]
 name = "textFrames"
 type = "TextFrames"
-bind = "collection:{self} > textFrame"
+bind = "object:page.textFrames"
+
+[[member]]
+name = "rectangles"
+type = "Rectangles"
+bind = "object:page.rectangles"
+
+[[member]]
+name = "ovals"
+type = "Ovals"
+bind = "object:page.ovals"
+
+[[member]]
+name = "polygons"
+type = "Polygons"
+bind = "object:page.polygons"
+
+[[member]]
+name = "graphicLines"
+type = "GraphicLines"
+bind = "object:page.graphicLines"
+
+[[member]]
+name = "groups"
+type = "Groups"
+bind = "object:page.groups"
 
 [[member]]
 name = "parent"
@@ -53,3 +89,62 @@ name = "toSpecifier"
 kind = "method"
 type = "string"
 bind = "native:to-specifier"
+
+# The master the page shows; NothingEnum.NOTHING when none.
+[[member]]
+name = "appliedMaster"
+type = "MasterSpread|enum:NothingEnum"
+access = "rw"
+bind = "object:page.appliedMaster"
+
+[[member]]
+name = "marginPreferences"
+type = "MarginPreference"
+bind = "native:margin-preferences"
+
+[[member]]
+name = "side"
+type = "enum:PageSideOptions"
+bind = "native:page-side"
+
+[[member]]
+name = "label"
+type = "string"
+access = "rw"
+bind = "object:page.labels[Label]"
+
+[[member]]
+name = "insertLabel"
+kind = "method"
+type = "undefined"
+bind = "native:insert-label"
+
+[[member]]
+name = "extractLabel"
+kind = "method"
+type = "string"
+bind = "native:extract-label"
+
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:remove"
+
+[[member]]
+name = "place"
+kind = "method"
+type = "array"
+bind = "native:place"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+[[member]]
+name = "properties"
+type = "any"
+access = "rw"
+bind = "native:properties"

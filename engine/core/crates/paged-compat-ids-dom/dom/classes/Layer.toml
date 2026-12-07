@@ -1,0 +1,111 @@
+# A layer of a document (paged's `layer`).
+name = "Layer"
+collection = "Layers"
+address = "layer"
+specifier = "layer"
+
+[[member]]
+name = "name"
+type = "string"
+access = "rw"
+bind = "object:layer.layerName"
+
+[[member]]
+name = "visible"
+type = "bool"
+access = "rw"
+bind = "object:layer.layerVisible"
+
+[[member]]
+name = "locked"
+type = "bool"
+access = "rw"
+bind = "object:layer.layerLocked"
+
+[[member]]
+name = "printable"
+type = "bool"
+access = "rw"
+bind = "object:layer.layerPrintable"
+
+# The layer removed with every item on it, as InDesign does.
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:remove"
+
+[[member]]
+name = "pageItems"
+type = "PageItems"
+bind = "object:layer.frames"
+
+[[member]]
+name = "textFrames"
+type = "TextFrames"
+bind = "object:layer.textFrames"
+
+[[member]]
+name = "rectangles"
+type = "Rectangles"
+bind = "object:layer.rectangles"
+
+[[member]]
+name = "ovals"
+type = "Ovals"
+bind = "object:layer.ovals"
+
+[[member]]
+name = "polygons"
+type = "Polygons"
+bind = "object:layer.polygons"
+
+[[member]]
+name = "graphicLines"
+type = "GraphicLines"
+bind = "object:layer.graphicLines"
+
+[[member]]
+name = "groups"
+type = "Groups"
+bind = "object:layer.groups"
+
+[[member]]
+name = "parent"
+type = "Document"
+bind = "native:parent"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:object-id"
+
+[[member]]
+name = "index"
+type = "number"
+bind = "native:object-index"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+# Every property the description reads, as one object; written, each
+# of its properties (engine ADR 1341).
+[[member]]
+name = "properties"
+type = "any"
+access = "rw"
+bind = "native:properties"

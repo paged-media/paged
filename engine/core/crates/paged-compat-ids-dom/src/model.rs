@@ -147,6 +147,46 @@ pub(crate) fn set(
     .map(|_| ())
 }
 
+/// A new item of the object model's collection `name` of the object at
+/// `address`, made with `properties` (paged's row names, lengths in
+/// `unit`): its address (engine ADR 1340).
+pub(crate) fn add(
+    ctx: &mut Context,
+    doc: u32,
+    address: &str,
+    name: &str,
+    properties: &Value,
+    unit: Option<&str>,
+) -> JsResult<String> {
+    let props = json(ctx, properties);
+    let unit = unit.map_or(JsValue::undefined(), text);
+    let v = call_json(
+        ctx,
+        "add",
+        &[JsValue::from(doc), text(address), text(name), props, unit],
+    )?;
+    Ok(v.as_str().unwrap_or_default().to_string())
+}
+
+/// A method `name` of paged's object model on the object at `address`,
+/// with `args` (lengths in `unit`): its answer as plain data.
+pub(crate) fn invoke(
+    ctx: &mut Context,
+    doc: u32,
+    address: &str,
+    name: &str,
+    args: &[Value],
+    unit: Option<&str>,
+) -> JsResult<Value> {
+    let args = json(ctx, &Value::Array(args.to_vec()));
+    let unit = unit.map_or(JsValue::undefined(), text);
+    call_json(
+        ctx,
+        "invoke",
+        &[JsValue::from(doc), text(address), text(name), args, unit],
+    )
+}
+
 /// The addresses of the object model's collection `name` of the object at
 /// `address`.
 pub(crate) fn items(

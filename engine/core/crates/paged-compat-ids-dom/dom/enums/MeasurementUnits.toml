@@ -65,3 +65,47 @@ fourcc = "zpix"
 value = 2054187384
 idml = "Pixels"
 source = "public-doc"
+
+# InDesign refuses these as the script preferences' unit without an error
+# (the unit reads back AUTO_VALUE, engine ADR 1321).
+[[value]]
+name = "Q"
+fourcc = "zque"
+value = 2054255973
+source = "observed"
+
+[[value]]
+name = "HA"
+fourcc = "Zha "
+value = 1516790048
+source = "observed"
+
+[[value]]
+name = "AMERICAN_POINTS"
+fourcc = "ZApt"
+value = 1514238068
+source = "observed"
+
+[[value]]
+name = "U"
+fourcc = "zJU "
+value = 2051691808
+source = "observed"
+
+[[value]]
+name = "BAI"
+fourcc = "zBai"
+value = 2051170665
+source = "observed"
+
+[[value]]
+name = "MILS"
+fourcc = "zMil"
+value = 2051893612
+source = "observed"
+
+[[value]]
+name = "CUSTOM"
+fourcc = "Cstm"
+value = 1131639917
+source = "observed"

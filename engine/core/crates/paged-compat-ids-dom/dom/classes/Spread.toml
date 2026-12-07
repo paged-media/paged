@@ -8,12 +8,47 @@ name = "pages"
 type = "Pages"
 bind = "object:spread.pages"
 
-# The text frames on the spread's pages and pasteboard, in stacking order
+# The page items on the spread's pages and pasteboard, in stacking order
 # (front first).
+[[member]]
+name = "pageItems"
+type = "PageItems"
+bind = "collection:{self} > page > frame, {self} > frame"
+
+[[member]]
+name = "allPageItems"
+type = "array"
+bind = "object:spread.frames"
+
 [[member]]
 name = "textFrames"
 type = "TextFrames"
-bind = "collection:{self} > page > textFrame, {self} > textFrame"
+bind = "object:spread.textFrames"
+
+[[member]]
+name = "rectangles"
+type = "Rectangles"
+bind = "object:spread.rectangles"
+
+[[member]]
+name = "ovals"
+type = "Ovals"
+bind = "object:spread.ovals"
+
+[[member]]
+name = "polygons"
+type = "Polygons"
+bind = "object:spread.polygons"
+
+[[member]]
+name = "graphicLines"
+type = "GraphicLines"
+bind = "object:spread.graphicLines"
+
+[[member]]
+name = "groups"
+type = "Groups"
+bind = "object:spread.groups"
 
 [[member]]
 name = "parent"
@@ -40,3 +75,15 @@ name = "toSpecifier"
 kind = "method"
 type = "string"
 bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+[[member]]
+name = "properties"
+type = "any"
+access = "rw"
+bind = "native:properties"

@@ -1,0 +1,20 @@
+# The side of the spread a page is on.
+name = "PageSideOptions"
+
+[[value]]
+name = "RIGHT_HAND"
+fourcc = "rgth"
+value = 1919382632
+source = "observed"
+
+[[value]]
+name = "LEFT_HAND"
+fourcc = "lfth"
+value = 1818653800
+source = "observed"
+
+[[value]]
+name = "SINGLE_SIDED"
+fourcc = "usex"
+value = 1970496888
+source = "observed"

@@ -85,3 +85,12 @@ name = "consoleout"
 kind = "method"
 type = "undefined"
 bind = "native:console-out"
+
+# doScript(script, language, arguments, undoMode, undoName): a function or
+# JavaScript source run in this script's engine and answered; a run is one
+# undo step, whatever the mode. Another language is refused.
+[[member]]
+name = "doScript"
+kind = "method"
+type = "any"
+bind = "native:do-script"

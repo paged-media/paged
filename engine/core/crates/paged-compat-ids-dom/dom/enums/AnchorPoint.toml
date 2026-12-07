@@ -1,0 +1,56 @@
+# A reference point of an item's box (IDML's AnchorPoint).
+name = "AnchorPoint"
+
+[[value]]
+name = "TOP_LEFT_ANCHOR"
+fourcc = "ANtl"
+value = 1095660652
+source = "observed"
+
+[[value]]
+name = "TOP_CENTER_ANCHOR"
+fourcc = "ANtc"
+value = 1095660643
+source = "observed"
+
+[[value]]
+name = "TOP_RIGHT_ANCHOR"
+fourcc = "ANtr"
+value = 1095660658
+source = "observed"
+
+[[value]]
+name = "LEFT_CENTER_ANCHOR"
+fourcc = "ANlc"
+value = 1095658595
+source = "observed"
+
+[[value]]
+name = "CENTER_ANCHOR"
+fourcc = "ANct"
+value = 1095656308
+source = "observed"
+
+[[value]]
+name = "RIGHT_CENTER_ANCHOR"
+fourcc = "ANrc"
+value = 1095660131
+source = "observed"
+
+[[value]]
+name = "BOTTOM_LEFT_ANCHOR"
+fourcc = "ANbl"
+value = 1095656044
+source = "observed"
+
+[[value]]
+name = "BOTTOM_CENTER_ANCHOR"
+fourcc = "ANbc"
+value = 1095656035
+source = "observed"
+
+[[value]]
+name = "BOTTOM_RIGHT_ANCHOR"
+fourcc = "ANbr"
+value = 1095656050
+source = "observed"

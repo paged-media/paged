@@ -17,16 +17,17 @@
  */
 
 //! What the adapter maps between InDesign's spelling and paged's (engine
-//! ADR 1327): measurement units (the script preferences' unit onto paged's
-//! unit names; a measurement written as text), and text (InDesign writes a
-//! paragraph break "\r" and a forced line break "\n", paged "\n" and
-//! U+2028).
+//! ADRs 1327 and 1342): measurement units (the script preferences' unit
+//! onto paged's unit names, `AUTO_VALUE` onto the document's rulers; a
+//! measurement written as text), and text (InDesign writes a paragraph
+//! break "\r" and a forced line break "\n", paged "\n" and U+2028).
 
 use boa_engine::object::builtins::JsArray;
 use boa_engine::{Context, JsResult, JsValue};
 use serde_json::Value;
 
-use super::{enum_of, preference_of, unsupported};
+use super::{enum_of, preference_of};
+use crate::description::{MemberDef, Units};
 use crate::error::throw;
 
 /// InDesign's measurement units onto paged's (`object_model::UNITS`).
@@ -38,34 +39,56 @@ const UNITS: &[(&str, &str)] = &[
     ("INCHES_DECIMAL", "in"),
     ("PICAS", "pc"),
     ("PIXELS", "px"),
+    ("CICEROS", "ci"),
+    ("AGATES", "ag"),
 ];
 
 /// The paged unit lengths are read and written in: the script preferences'
-/// measurement unit. `AUTO_VALUE` follows the document's ruler units, which
-/// paged's model does not carry yet: points, paged's own default. A unit
-/// paged has not (ciceros, agates) throws, counted.
+/// measurement unit, or under `AUTO_VALUE` the document's rulers (paged's
+/// `ruler` units, engine ADR 1342). InDesign refuses the units it does not
+/// measure layout in (Q, Ha, American points, bai, mils, U) without an
+/// error and reads `AUTO_VALUE` back, so they are the rulers too.
 pub(crate) fn script_unit(ctx: &mut Context) -> JsResult<&'static str> {
     let unit = preference_of(ctx, "ScriptPreference", "measurementUnit")?;
     let name = unit
         .as_object()
         .and_then(|o| enum_of(&o))
         .map_or("AUTO_VALUE", |(_, name, _)| name);
-    if name == "AUTO_VALUE" {
-        return Ok("pt");
-    }
-    match UNITS.iter().find(|(id, _)| *id == name) {
-        Some((_, paged)) => Ok(paged),
-        None => Err(unsupported(
-            ctx,
-            "ScriptPreference",
-            "measurementUnit",
-            "measurement-unit",
-            &format!(
-                "a length in {name}: paged's object model reads and writes points, \
-                 millimetres, centimetres, inches, picas and pixels"
-            ),
-        )),
-    }
+    Ok(UNITS
+        .iter()
+        .find(|(id, _)| *id == name)
+        .map_or("ruler", |(_, paged)| paged))
+}
+
+/// The paged unit a member's lengths are in: positions and their lengths
+/// the script's unit; a stroke weight and a type size points under
+/// `AUTO_VALUE` (InDesign's stroke and type units), else the script's unit;
+/// `None` for a value that is no length.
+pub(crate) fn member_unit(ctx: &mut Context, member: &MemberDef) -> JsResult<Option<&'static str>> {
+    Ok(match member.units {
+        Units::None | Units::Angle => None,
+        Units::Stroke | Units::Typo => Some(match script_unit(ctx)? {
+            "ruler" => "pt",
+            other => other,
+        }),
+        _ => Some(script_unit(ctx)?),
+    })
+}
+
+/// The document's ruler units across and down, as paged's unit names.
+pub(crate) fn ruler_units(ctx: &mut Context, doc: u32) -> JsResult<(&'static str, &'static str)> {
+    let read = |ctx: &mut Context, path: &str| -> JsResult<&'static str> {
+        let v = crate::model::get(ctx, doc, "doc", path, None)?;
+        let name = v.as_str().unwrap_or("Points").to_string();
+        Ok(paged_script::object_model::RULER_UNITS
+            .iter()
+            .find(|(r, _)| *r == name)
+            .map_or("pt", |(_, u)| u))
+    };
+    Ok((
+        read(ctx, "documentHorizontalUnits")?,
+        read(ctx, "documentVerticalUnits")?,
+    ))
 }
 
 /// Points per unit of paged's unit `unit`.
@@ -91,6 +114,12 @@ fn measurement(text: &str, unit: &str) -> Option<f64> {
             return Some(p * 12.0 + pt);
         }
     }
+    // Ciceros and Didot points (`1c6`), twelve to the cicero.
+    if let Some(points) = rest.strip_prefix('c') {
+        if let (Ok(c), Ok(d)) = (number.parse::<f64>(), points.trim().parse::<f64>()) {
+            return Some((c + d / 12.0) * points_per("ci"));
+        }
+    }
     let n: f64 = number.parse().ok()?;
     let per = match rest.to_ascii_lowercase().as_str() {
         "" => points_per(unit),
@@ -100,19 +129,22 @@ fn measurement(text: &str, unit: &str) -> Option<f64> {
         "in" | "inches" | "\"" => points_per("in"),
         "p" | "pc" | "picas" => points_per("pc"),
         "px" | "pixels" => points_per("px"),
+        "c" | "ci" | "ciceros" => points_per("ci"),
+        "ag" | "agates" => points_per("ag"),
         _ => return None,
     };
     Some(n * per)
 }
 
-/// A bounds value a script wrote, in `unit`: four numbers or measurements.
-/// A value of another shape is InDesign's 30477, text it cannot read 30480.
+/// A bounds value a script wrote, in `unit` (across, down): four numbers or
+/// measurements. A value of another shape is InDesign's 30477, text it
+/// cannot read 30480.
 pub(crate) fn bounds_in(
     ctx: &mut Context,
     class: &str,
     member: &str,
     value: &JsValue,
-    unit: &str,
+    unit: (&str, &str),
 ) -> JsResult<Value> {
     let bad = |ctx: &mut Context| -> JsResult<boa_engine::JsError> {
         let received = super::received(ctx, value)?;
@@ -134,6 +166,8 @@ pub(crate) fn bounds_in(
     let mut out = Vec::with_capacity(4);
     for i in 0..4 {
         let v = items.get(i, ctx)?;
+        // y1, x1, y2, x2: down, across, down, across.
+        let axis = if i % 2 == 0 { unit.1 } else { unit.0 };
         if let Some(n) = v.as_number() {
             out.push(Value::from(n));
             continue;
@@ -141,8 +175,8 @@ pub(crate) fn bounds_in(
         let Some(s) = v.as_string().map(|s| s.to_std_string_escaped()) else {
             return Err(bad(ctx)?);
         };
-        match measurement(&s, unit) {
-            Some(pt) => out.push(Value::from(pt / points_per(unit))),
+        match measurement(&s, axis) {
+            Some(pt) => out.push(Value::from(pt / points_per(axis))),
             None => return Err(throw(ctx, "badUnit", class, member, &s)),
         }
     }
