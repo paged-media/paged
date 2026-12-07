@@ -10,7 +10,7 @@
     "modules/sheet/packages/sheet-bundle/src/session.ts": 7754,
     "engine/core/crates/paged-canvas/src/channel.rs": 7665,
     "modules/image/image-js/src/layers.rs": 7662,
-    "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 7012,
+    "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6990,
     "engine/core/crates/paged-script/src/lib.rs": 6445,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6312,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6144,

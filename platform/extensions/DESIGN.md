@@ -3398,3 +3398,35 @@ takes `xlsx()` back when the user is done. paged.sheet offers its grid and engin
 the bytes it got, in its own undo step. While nothing changed `xlsx()` answers the request's own
 bytes, so a chart that was only looked at stays byte-identical. Both flags are dynamic (a shared
 registry is wired); `available()` says whether an editor is registered now.
+
+## 34. paged's object model for plug-ins (ADR 1112 — `host.model`, `model@1`)
+
+**The engine's model, not a copy of it.** `paged.*` scripts hold paged's object model (engine
+ADR 1322): documents, references, collections, every item, properties, units. A plug-in gets the
+same model as `host.model`, and every call of it is one `paged.*` script run through the
+host-object loop every host already drives (`runScriptWithObjects`). The script turns the
+reference into the engine's object again (`paged.object(json)`, the inverse of an object's
+`toJSON`), performs the member exactly as a script would and prints the answer as JSON with every
+object in it as a reference. The SDK writes the call and reads the answer; units, origin,
+reference rows, collection sources, the every-item batch, refusals and undo are the engine's.
+The alternative, an interpreter of the model in TypeScript over `host.objects`, would have been a
+second implementation of every member, with a mapping of every `paged.*` function a method calls
+onto a plug-in door.
+
+**Generated, so it grows with the catalog.** `scripts/gen-object-model.mjs` turns the engine's
+`object-model.json` into the contract's types (`model.generated.ts`: each kind's rows as read and
+as written, its collections and its typed methods) and the runtime's table
+(`model-table.generated.ts`: which member is a collection, which method writes, the address
+kinds). `--check` runs in CI; a spec holds the runtime to every member the description lists.
+
+**Async everywhere.** A member a script reads as a property (`isValid`, `length`, `properties`) is
+a property whose value is a Promise. Rows are read with `get` and written with `set`: an assignment
+cannot be awaited. A predicate passed to `where` runs in the plug-in's realm on what the engine
+listed; the call after it acts on the accepted items.
+
+**Gates.** Reads need `document.read`, writes and writing methods `document.write` (the catalog
+says which of a method's functions read), the lifecycle `documents.open` / `.export`. A run reaches
+`plugin:` addresses through the plug-in's own gated `host.objects`.
+
+**Costs.** A call is a script run (a few milliseconds headlessly): work over many objects goes
+through `everyItem()` and `properties`, which are one run and one undo step.

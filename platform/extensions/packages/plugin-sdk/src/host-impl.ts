@@ -67,7 +67,6 @@ import type {
   PartsSurface,
   MediaSurface,
   MediaItem,
-  MediaKind,
   NativeDocumentSurface,
   DocumentsSurface,
   OpenDocumentResult,
@@ -216,6 +215,8 @@ import {
 } from "./doors-ml.js";
 import { documentChangeOf } from "./document-change.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
+import { mediaExtension, sha256Name } from "./media-names.js";
+import { bundleHostModel } from "./model.js";
 import { FALLBACK_WIDGETS } from "./widgets-fallback.js";
 import { makeSchemaPanelComponent } from "./schema-panel.js";
 import { mapBacking } from "./testing.js";
@@ -385,6 +386,9 @@ export const HOST_FEATURES: readonly string[] = [
   "contribute.objectModel@1",
   "contribute.objectModel.templateFields@1",
   "objects@1",
+  // Extensions ADR 1112 — `host.model`, answered by the engine's own model
+  // through the host-object loop every host drives. STATIC like objects@1.
+  "model@1",
   "contribute.importer@1",
   "contribute.exporter@1",
   "document.mutate@1",
@@ -6896,6 +6900,17 @@ export function createBundleHost(
     },
   };
   if (options?.objects) featureSet.add("objects.shared@1");
+
+  // ADR 1112 — the model, gated like the doors it stands beside.
+  const model = bundleHostModel(() => getEditor().client, objects, {
+    read: requireDocRead,
+    write(door) {
+      const denied = deniedWrite(door);
+      if (denied) throw new Error(`denied: ${denied.reason}`);
+    },
+    documents: (dir, door) =>
+      requireDeclared(hasDocuments(dir), door, `capabilities.documents.${dir}`),
+  });
   if (options?.strings) featureSet.add("strings@1");
   const strings = stringsSurface(
     manifest,
@@ -6941,6 +6956,7 @@ export function createBundleHost(
     clipboard,
     tools,
     objects,
+    model,
     supports: (feature) => {
       // `storage.blob@1` means bytes persist: a wired store that says it
       // cannot persist right now does not count (HOST-2).
@@ -6971,42 +6987,4 @@ export function createBundleHost(
       store.dispose();
     },
   };
-}
-
-/** Extensions ADR 345, amendment 1 — a media part's name: the first 128 bits of the
- *  bytes' SHA-256, in hex. */
-async function sha256Name(bytes: Uint8Array): Promise<string> {
-  const digest = new Uint8Array(
-    await crypto.subtle.digest("SHA-256", bytes as Uint8Array<ArrayBuffer>),
-  );
-  return Array.from(digest.slice(0, 16), (b) =>
-    b.toString(16).padStart(2, "0"),
-  ).join("");
-}
-
-/** The extension a media part of type `mime` is named with. */
-export function mediaExtension(mime: string, kind?: MediaKind): string {
-  const known: Record<string, string> = {
-    "video/mp4": "mp4",
-    "video/quicktime": "mov",
-    "video/webm": "webm",
-    "video/ogg": "ogv",
-    "video/x-m4v": "m4v",
-    "video/x-msvideo": "avi",
-    "video/x-ms-wmv": "wmv",
-    "audio/mpeg": "mp3",
-    "audio/mp3": "mp3",
-    "audio/mp4": "m4a",
-    "audio/x-m4a": "m4a",
-    "audio/wav": "wav",
-    "audio/x-wav": "wav",
-    "audio/ogg": "ogg",
-    "audio/webm": "weba",
-    "audio/aac": "aac",
-    "audio/flac": "flac",
-  };
-  const m = mime.toLowerCase().split(";")[0]!.trim();
-  return (
-    known[m] ?? (kind === "sound" || m.startsWith("audio/") ? "m4a" : "mp4")
-  );
 }

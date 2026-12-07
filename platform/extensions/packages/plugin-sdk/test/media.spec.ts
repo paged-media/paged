@@ -27,7 +27,8 @@ import type { ElementId, MediaItem } from "@paged-media/plugin-api";
 
 import { propertySchemas } from "../../plugin-api/src/catalog.json";
 import { createHeadlessHost, type HeadlessHost } from "../src/harness";
-import { HOST_FEATURES, mediaExtension } from "../src/host-impl";
+import { HOST_FEATURES } from "../src/host-impl";
+import { mediaExtension } from "../src/media-names";
 import { minimalIdml } from "./fixtures/minimal-idml";
 
 import { silentConsole as silent } from "../src/testing";

@@ -132,6 +132,13 @@ precondition, and asserts identical model dumps.
   API's). Two representations are the same value by design and are unwrapped
   first: a wire `Value` (`{ type, value }`) and an object-model read
   (`{ kind: "value", value }`); a Boa function's JSON text is parsed.
+- **paged's object model** (engine ADR 1322) has one implementation, the
+  engine's `object_model.js`; plug-ins reach it as `host.model`, every call a
+  `paged.*` run ([extensions ADR 1112](../../platform/extensions/docs/adr/1112-plugins-hold-pageds-object-model.md)).
+  plugin-sdk's `test/model-parity.spec.ts` performs the same operations
+  through a script and through `host.model` and compares every read and the
+  document digest; the headless editor's `harness.test.ts` reaches it through
+  the editor's client.
 - **Fonts.** The suite's editor loads no default font and the CLI runs with
   `--no-default-font`: a font changes layout, never which surface reaches
   what, and the default faces cost memory on every load (findings PAR-1 and

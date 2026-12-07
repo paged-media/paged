@@ -1,6 +1,7 @@
 # ADR 1322 — paged's object model: references, collections, every item, units, generated from the catalog
 
-- **Status:** Accepted 2026-12-06. Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md):
+- **Status:** Accepted 2026-12-06; amendment 1 2026-12-06 (`paged.object`, plug-ins hold the
+  model). Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md):
   positions go through the item's transform (an IDML frame stores its bounds in its own
   coordinates; a rotated or skewed item's bounds are refused on write), and `paged.paragraphs`
   answers every paragraph of a style range (a `<Br />` inside one is `\n` in its run).
@@ -131,3 +132,25 @@ it is stale.
   kept characters of the old text (extensions ADR 332's row; fixed here, with
   `content_writes_replace_exactly_their_characters`).
 - plugin-sdk's TypeScript side of the model is a later task; it reads `object-model.json`.
+
+## Amendment 1 (2026-12-06): a reference's JSON is the object again; plug-ins hold the model
+
+- **`paged.object(json)`.** An object's `toJSON()` is `{ document, address }` (a document's
+  `{ document }`); `paged.object` takes that JSON (and an optional `kind`) and answers the object
+  again, resolved on every access like any other, so a deleted item or a closed document reads
+  nothing and `isValid` says so in a later run as in the run that made it. It is the model's own
+  member, defined by `object_model.js` beside `paged.open` and described in
+  `object-model.json` (`object.json`); like `paged.units` it is no bridge function, so the
+  catalog does not list it.
+- **Every item of nothing.** `everyItem()` on a collection with no items answered an array for a
+  read but threw for `get(…)` and a method, which it took for a property; the kind's methods (and
+  `get`, `set`) now answer an empty array.
+- **Plug-ins** hold the model as `host.model` (extensions ADR 1112): every call is one `paged.*`
+  script run that performs the call on the object `paged.object` makes, so `object_model.js` stays
+  the one implementation; plugin-sdk's types are generated from `object-model.json`, and a
+  conformance test compares the reads and the document digest of the same operations through a
+  script and through `host.model`.
+- Evidence: `crates/paged-script/tests/it/object_model.rs` —
+  `a_reference_crosses_runs_as_its_json`,
+  `inside_one_document_a_reference_s_json_is_the_object_again`, and the every-item test's empty
+  collection.

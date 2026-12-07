@@ -73,6 +73,12 @@ frame.properties = { frameOpacity: 80, frameFillColor: "Color/Black" };
   path the kind does not have reads `undefined` and refuses a write.
 - A reference row (`story`, `page`, `spread`, `frames`) reads as an object of its
   kind.
+- `JSON.stringify(frame)` is the reference's JSON, `{ document, address }` (a
+  document's `{ document }`); `paged.object(json)` is the object again, in this
+  run or a later one, resolved on every access like any other. A reference kept
+  outside a run (by a host, in a label, by a plug-in) comes back this way.
+  Plug-ins hold the same model as `host.model`, each call one script run
+  (extensions ADR 1112).
 
 ## Collections
 
@@ -93,7 +99,7 @@ access.
 
 `everyItem()` operates on every item at once: a read answers an array, a write
 sets every item as one `paged.batch` per document (all or nothing), a method
-call answers an array.
+call answers an array (an empty one when there are no items).
 
 ```js
 doc.frames.where("textFrame").everyItem().frameFillColor = "Color/Paper";

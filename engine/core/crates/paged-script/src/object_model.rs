@@ -779,7 +779,9 @@ pub fn description() -> Value {
             "methods": [
                 { "name": "get", "args": "(path, { units, origin }?)" },
                 { "name": "set", "args": "(path, value, { units, origin }?)" }
-            ]
+            ],
+            "json": "toJSON() answers { document, address } (a document: { document }); \
+                     paged.object(json) is the reference again, resolved on every access"
         },
         "collection": {
             "properties": ["length"],

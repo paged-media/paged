@@ -1,0 +1,299 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// @feat: plugin-platform.object-model
+//
+// One object model, two doors (extensions ADR 1112, PM-0022 §2): the same
+// operations through a `paged.*` script and through a plug-in's
+// `host.model`, each on a fresh blank document of the same engine, give the
+// same reads (objects compared as their JSON) and the same document digest
+// (`paged.digest()`: every page's display list and the model's state hash).
+
+import { afterEach, describe, expect, it } from "bun:test";
+
+import type {
+  BundleHost,
+  ModelDocument,
+  ModelSurface,
+} from "@paged-media/plugin-api";
+
+import { createHeadlessHost, type HeadlessHost } from "../src/harness";
+import { silentConsole as silent } from "../src/testing";
+
+let live: HeadlessHost | null = null;
+afterEach(() => {
+  live?.dispose();
+  live = null;
+});
+
+interface Ctx {
+  m: ModelSurface;
+  d: ModelDocument;
+  v: Record<string, any>;
+}
+
+/** One operation: as script source (a read is an expression, a write a
+ *  statement), and through `host.model`. */
+interface Step {
+  name: string;
+  read?: true;
+  script: string;
+  plugin(c: Ctx): Promise<unknown> | unknown;
+}
+
+const STEPS: Step[] = [
+  {
+    name: "units",
+    script: `paged.units = "mm"`,
+    plugin: (c) => {
+      c.m.units = "mm";
+    },
+  },
+  {
+    name: "pages",
+    read: true,
+    script: `d.pages.length`,
+    plugin: (c) => c.d.pages.length,
+  },
+  {
+    name: "insert a text frame",
+    script: `v.a = d.pages[0].insertTextFrame([20, 20, 60, 100])`,
+    plugin: async (c) => {
+      c.v.a = await (await c.d.pages.item(0))!.insertTextFrame([
+        20, 20, 60, 100,
+      ]);
+    },
+  },
+  {
+    name: "insert a frame and an oval",
+    script: `v.b = d.pages[0].insertFrame([70, 20, 120, 100]); v.c = d.pages[0].insertOval([130, 20, 170, 60])`,
+    plugin: async (c) => {
+      const page = (await c.d.pages[0])!;
+      c.v.b = await page.insertFrame([70, 20, 120, 100]);
+      c.v.c = await page.insertOval([130, 20, 170, 60]);
+    },
+  },
+  {
+    name: "the frames",
+    read: true,
+    script: `d.frames.toArray()`,
+    plugin: (c) => c.d.frames.toArray(),
+  },
+  {
+    name: "bounds in mm",
+    read: true,
+    script: `v.a.frameBounds`,
+    plugin: (c) => c.v.a.get("frameBounds"),
+  },
+  {
+    name: "bounds in pt from the spread",
+    read: true,
+    script: `v.a.get("frameBounds", { units: "pt", origin: "spread" })`,
+    plugin: (c) => c.v.a.get("frameBounds", { units: "pt", origin: "spread" }),
+  },
+  {
+    name: "a label",
+    script: `v.a.label = "headline"`,
+    plugin: (c) => c.v.a.set("label", "headline"),
+  },
+  {
+    name: "text into the story",
+    script: `v.a.story.insertText(0, "Hello\\nWorld")`,
+    plugin: async (c) =>
+      (await c.v.a.get("story")).insertText(0, "Hello\nWorld"),
+  },
+  {
+    name: "the story's paragraphs",
+    read: true,
+    script: `v.a.story.paragraphs.everyItem().content`,
+    plugin: async (c) =>
+      (await c.v.a.get("story")).paragraphs.everyItem().get("content"),
+  },
+  {
+    name: "a stroke on every frame",
+    script: `d.frames.everyItem().frameStrokeWeight = 0.5`,
+    plugin: (c) => c.d.frames.everyItem().set("frameStrokeWeight", 0.5),
+  },
+  {
+    name: "every frame's stroke",
+    read: true,
+    script: `d.frames.everyItem().frameStrokeWeight`,
+    plugin: (c) => c.d.frames.everyItem().get("frameStrokeWeight"),
+  },
+  {
+    name: "properties as one write",
+    script: `v.b.properties = { frameOpacity: 50, label: "art" }`,
+    plugin: (c) => c.v.b.setProperties({ frameOpacity: 50, label: "art" }),
+  },
+  {
+    name: "a selector",
+    read: true,
+    script: `d.frames.where("[label.Label='art']").toArray()`,
+    plugin: (c) => c.d.frames.where("[label.Label='art']").toArray(),
+  },
+  {
+    name: "a predicate",
+    read: true,
+    script: `d.frames.where((f) => f.label === "headline").toArray()`,
+    plugin: (c) =>
+      c.d.frames
+        .where(async (f) => (await f.get("label")) === "headline")
+        .toArray(),
+  },
+  {
+    name: "by id and by index",
+    read: true,
+    script: `[d.frames.itemById(v.b.address.split(":")[1]), d.frames[2], d.frames.item(7)]`,
+    plugin: async (c) => [
+      await c.d.frames.itemById(c.v.b.address.split(":")[1]),
+      await c.d.frames[2],
+      await c.d.frames.item(7),
+    ],
+  },
+  {
+    name: "a frame's properties",
+    read: true,
+    script: `v.b.properties`,
+    plugin: (c) => c.v.b.properties,
+  },
+  {
+    name: "a page's name and spread",
+    read: true,
+    script: `[d.pages[0].name, d.pages[0].spread, d.spreads[0].pages.length]`,
+    plugin: async (c) => {
+      const page = (await c.d.pages[0])!;
+      return [
+        await page.get("name"),
+        await page.get("spread"),
+        await (await c.d.spreads[0])!.pages.length,
+      ];
+    },
+  },
+  {
+    name: "duplicate",
+    script: `v.e = v.b.duplicate(5, 5)[0]`,
+    plugin: async (c) => {
+      c.v.e = (await c.v.b.duplicate(5, 5))[0];
+    },
+  },
+  {
+    name: "delete",
+    script: `v.c.delete()`,
+    plugin: (c) => c.v.c.delete(),
+  },
+  {
+    name: "validity",
+    read: true,
+    script: `[v.a.isValid, v.c.isValid, v.e.isValid, d.frames.length]`,
+    plugin: async (c) => [
+      await c.v.a.isValid,
+      await c.v.c.isValid,
+      await c.v.e.isValid,
+      await c.d.frames.length,
+    ],
+  },
+  {
+    name: "a reference's JSON",
+    read: true,
+    script: `paged.object(JSON.parse(JSON.stringify(v.e))).frameOpacity`,
+    plugin: (c) =>
+      c.m
+        .object(JSON.parse(JSON.stringify(c.v.e)))
+        .get("frameOpacity" as never),
+  },
+  {
+    name: "inspect",
+    read: true,
+    script: `v.e.inspect()`,
+    plugin: (c) => c.v.e.inspect(),
+  },
+];
+
+/** The steps as one `paged.*` script: what it read, in order. */
+function asScript(steps: readonly Step[]): string {
+  const body = steps
+    .map((s) =>
+      s.read ? `reads.push(JSON.stringify(${s.script}));` : `${s.script};`,
+    )
+    .join("\n");
+  return `const d = paged.activeDocument();
+const v = {};
+const reads = [];
+${body}
+console.log("READS " + JSON.stringify(reads));`;
+}
+
+async function digest(h: HeadlessHost): Promise<unknown> {
+  const r = await h.runScript("console.log('DIGEST ' + paged.digest())");
+  expect(r.error).toBeNull();
+  const line = r.output.find((l) => l.includes("DIGEST "))!;
+  return JSON.parse(line.slice(line.indexOf("DIGEST ") + 7));
+}
+
+describe("a paged.* script and host.model are one object model", () => {
+  it("the same operations read the same and leave the same document", async () => {
+    const h = (live = await createHeadlessHost({ console: silent }));
+    let host: BundleHost | null = null;
+    h.loadBundle({
+      manifest: {
+        id: "acme.parity",
+        name: "parity",
+        version: "0.0.0",
+        apiVersion: "^0.2.0",
+        capabilities: { document: { read: "broad", write: "broad" } },
+      },
+      activate(given) {
+        host = given;
+        return { dispose() {} };
+      },
+    });
+
+    // Through a script.
+    await h.newBlank(612, 792);
+    const run = await h.runScript(asScript(STEPS));
+    expect(run.error).toBeNull();
+    const line = run.output.find((l) => l.includes("READS "))!;
+    const scriptReads = JSON.parse(
+      line.slice(line.indexOf("READS ") + 6),
+    ) as string[];
+    const scriptDigest = await digest(h);
+
+    // Through the plug-in API, on a fresh document.
+    await h.newBlank(612, 792);
+    const m = host!.model;
+    const c: Ctx = { m, d: (await m.activeDocument())!, v: {} };
+    const pluginReads: string[] = [];
+    for (const s of STEPS) {
+      const out = await s.plugin(c);
+      if (s.read) pluginReads.push(JSON.stringify(out));
+    }
+    const pluginDigest = await digest(h);
+
+    const names = STEPS.filter((s) => s.read).map((s) => s.name);
+    expect(pluginReads.length).toBe(names.length);
+    for (let i = 0; i < names.length; i++)
+      expect({ read: names[i], value: pluginReads[i] }).toEqual({
+        read: names[i],
+        value: scriptReads[i],
+      });
+    expect(pluginDigest).toEqual(scriptDigest);
+    // Not vacuous: the operations wrote.
+    await h.newBlank(612, 792);
+    expect(await digest(h)).not.toEqual(scriptDigest);
+  });
+});
