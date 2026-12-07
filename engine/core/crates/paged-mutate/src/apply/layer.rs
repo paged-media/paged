@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-use super::metadata_gate::{item_metadata_gate, plugin_metadata_gate};
+use super::metadata_gate::label_gate;
 use super::*;
 use paged_scene::Document;
 
@@ -620,8 +620,7 @@ pub(super) fn apply_plugin_metadata(
     else {
         return Err(invalid("expected Value::PluginMetadata".into()));
     };
-    let item = !matches!(node, NodeId::Page(_));
-    item_metadata_gate(item, key, new_value.as_deref(), caller.as_deref()).map_err(invalid)?;
+    label_gate(key, new_value.as_deref(), caller.as_deref()).map_err(invalid)?;
     // A page's labels live on its spread, keyed by the page's own id.
     let si = match node {
         NodeId::Page(pid) => doc.spreads.iter().position(|parsed| {
@@ -699,7 +698,7 @@ pub(super) fn apply_document_metadata(
     new_value: &Option<String>,
     caller: &Option<String>,
 ) -> Result<AppliedOperation, OperationError> {
-    plugin_metadata_gate(key, new_value.as_deref(), caller.as_deref())
+    label_gate(key, new_value.as_deref(), caller.as_deref())
         .map_err(|reason| OperationError::InvalidDocumentMetadata { reason })?;
     let labels = &mut doc.designmap.labels;
     let prev = labels

@@ -169,12 +169,14 @@ fn evid_plugin_metadata_rejects_foreign_namespace_and_bad_envelope() {
             value: Value::PluginMetadata {
                 key: "other:demo".to_string(),
                 value: Some(r#"{"v":1,"data":{}}"#.to_string()),
-                caller: None,
+                caller: Some("demo".to_string()),
                 prev: None,
             },
         },
     );
-    assert!(foreign.is_err(), "foreign-namespace key must be rejected");
+    // Engine ADR 1343: outside `x-paged:` a key is a script's plain label,
+    // which a plugin may not write.
+    assert!(foreign.is_err(), "a plugin writes its own namespace only");
 
     let bad_envelope = apply(
         &mut doc,
