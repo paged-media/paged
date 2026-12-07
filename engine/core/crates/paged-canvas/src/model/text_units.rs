@@ -245,7 +245,7 @@ impl CanvasModel {
                         .filter(|s| {
                             s.start <= a
                                 && a <= s.end
-                                && s.paragraph.map_or(true, |p| p == first_para)
+                                && s.paragraph.is_none_or(|p| p == first_para)
                                 && text.model_paragraph_of(s.start) == first_para
                         })
                         .take(1)
