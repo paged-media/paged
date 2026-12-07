@@ -218,7 +218,17 @@ fn exports_go_through_the_command_line_s_functions() {
         .into_iter()
         .map(|p| p.name)
         .collect();
-    assert_eq!(names, ["standard", "print", "print-marks", "screen"]);
+    assert_eq!(
+        names,
+        [
+            "standard",
+            "print",
+            "print-marks",
+            "print-x1a",
+            "print-x3",
+            "screen"
+        ]
+    );
 }
 
 #[test]

@@ -25,10 +25,10 @@ Options:
           Write the result here. The format follows the extension
 
       --profile <PROFILE>
-          A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value
+          A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value
 
       --standard <STANDARD>
-          "pdf17" (default) or "pdfx4". X-4 needs a resolvable output intent — give one here or let the document's profile serve
+          "pdf17" (default), "pdfx4", "pdfx1a" or "pdfx3". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve
           
           [default: pdf17]
 
@@ -61,6 +61,15 @@ Options:
 
       --color-policy <POLICY>
           `preserveNumbers` (the default) or `convertToDestination`
+
+      --flattener <KIND>
+          How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused
+
+      --flattener-preset <PRESET>
+          The flattener's resolutions: `high` (the default), `medium` or `low`
+
+      --flatten-text <POLICY>
+          Text on a flattened page: `live` (the default) or `outlines`
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

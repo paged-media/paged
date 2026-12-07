@@ -110,8 +110,8 @@ export const preflight: Verb = {
   options: [
     {
       name: "pdf-standard",
-      value: "pdf17|pdfx4",
-      help: "check against this PDF standard (default pdf17); pdfx4 needs outputIntentProfile",
+      value: "pdf17|pdfx4|pdfx1a|pdfx3",
+      help: "check against this PDF standard (default pdf17); every PDF/X level needs outputIntentProfile",
     },
     {
       name: "pages",

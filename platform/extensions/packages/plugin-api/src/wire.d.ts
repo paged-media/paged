@@ -6533,9 +6533,26 @@ export interface CaretGeometry {
 
 export interface ExportPdfWireOptions {
     /**
-     * \"pdf17\" (default) | \"pdfx4\".
+     * \"pdf17\" (default) | \"pdfx4\" | \"pdfx1a\" | \"pdfx3\" (engine ADR
+     * 1335). Every PDF/X level needs an output intent.
      */
     standard?: string | null;
+    /**
+     * Engine ADR 1336 — how a \"pdfx1a\" or \"pdfx3\" export flattens
+     * transparency: \"vector\" (opaque pieces where the colours allow,
+     * an image of the page elsewhere) | \"raster\" (an image wherever
+     * transparency acts) | \"none\" (the default: a page that holds
+     * transparency is refused). The other standards ignore it.
+     */
+    flattener?: string | null;
+    /**
+     * The flattener\'s resolutions: \"high\" (default) | \"medium\" | \"low\".
+     */
+    flattenerPreset?: string | null;
+    /**
+     * Text on a flattened page: \"live\" (default) | \"outlines\".
+     */
+    flattenText?: string | null;
     /**
      * Output-intent profile NAME, resolved against the worker\'s
      * registered profile registry. `None` ⇒ the active working

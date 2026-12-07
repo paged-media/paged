@@ -22,7 +22,7 @@ emits a code this list lacks, when a listed code is emitted nowhere, and when a
 listed severity does not cover the source's; `--write` brings the list to the tree,
 keeping every meaning, and a new code fails until its meaning is written.
 
-357 codes in 25 components.
+360 codes in 25 components.
 
 ## doc/docx-lower
 
@@ -172,13 +172,16 @@ keeping every meaning, and a new code fails until its meaning is written.
 
 ## engine/paged-export-pdf
 
-| Code                    | Severity | Meaning                                                                                                                           |
-| ----------------------- | -------- | --------------------------------------------------------------------------------------------------------------------------------- |
-| `blend_mode_rasterized` | dropped  | A blend mode has no PDF equivalent; the group is drawn as a raster of its composite with what lies under it.                      |
-| `effect_not_rasterized` | dropped  | An object's blur, noise or color adjustment has no PDF form and this build cannot rasterise it; the object is written without it. |
-| `effect_rasterized`     | dropped  | An object's blur, noise or color adjustment has no PDF form; it is drawn as an image at the effect resolution.                    |
-| `font_not_embeddable`   | dropped  | A font's licence forbids embedding; its runs are written as vector outlines (visually faithful, not selectable or searchable).    |
-| `image_missing_bytes`   | dropped  | A placed image had no usable bytes; a placeholder is drawn.                                                                       |
+| Code                      | Severity     | Meaning                                                                                                                                  |
+| ------------------------- | ------------ | ---------------------------------------------------------------------------------------------------------------------------------------- |
+| `blend_mode_rasterized`   | dropped      | A blend mode has no PDF equivalent; the group is drawn as a raster of its composite with what lies under it.                             |
+| `effect_not_rasterized`   | dropped      | An object's blur, noise or color adjustment has no PDF form and this build cannot rasterise it; the object is written without it.        |
+| `effect_rasterized`       | dropped      | An object's blur, noise or color adjustment has no PDF form; it is drawn as an image at the effect resolution.                           |
+| `font_not_embeddable`     | dropped      | A font's licence forbids embedding; its runs are written as vector outlines (visually faithful, not selectable or searchable).           |
+| `image_missing_bytes`     | dropped      | A placed image had no usable bytes; a placeholder is drawn.                                                                              |
+| `omitted_by_standard`     | dropped      | A PDF/X-1a or X-3 export left out what its standard does not allow: the links and comments inside the page, a tagged structure.          |
+| `transparency_rasterized` | approximated | A PDF/X-1a or X-3 export drew a region where transparency acts as an image of the page there, at the resolution the finding names.       |
+| `transparency_vectorized` | info         | A PDF/X-1a or X-3 export replaced a transparent object by opaque vector pieces in the colours it composites to; nothing visible changed. |
 
 ## engine/paged-model
 

@@ -1692,7 +1692,7 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, screen — standard, outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy, flattener, flattenerPreset, flattenText), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."
     },
     {
       "name": "paged.renderDocument",
@@ -1755,7 +1755,7 @@
       "params": "(kind)",
       "returns": "[{name, kind, description}] JSON",
       "kind": "document",
-      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."
+      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, print-x1a, print-x3, screen), newDocument (the page sizes) or image."
     },
     {
       "name": "console.log",

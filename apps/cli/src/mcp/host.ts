@@ -549,6 +549,7 @@ export class LocalHost implements Host {
       throw new Error("a file name is lowercase letters, digits and '-'");
     const marks = args["marks"] === true;
     const intent = str(args, "output_intent");
+    const flattener = str(args, "flattener");
     // Core's PDF door, as the Rust host writes it; `marks` is the full set
     // `paged export --marks` writes.
     const pdf = {
@@ -558,6 +559,7 @@ export class LocalHost implements Host {
       colorBars: marks,
       pageInfo: marks,
       ...(intent ? { outputIntentProfile: intent } : {}),
+      ...(flattener ? { flattener } : {}),
     };
     const { bytes } = await o.session.exportBytes(
       format,

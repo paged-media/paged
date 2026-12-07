@@ -39,12 +39,13 @@ use crate::options::DocumentOptions;
 #[derive(Debug, Clone, clap::Args)]
 pub struct PdfOptions {
     /// A named export profile the options start from: standard, print,
-    /// print-marks or screen. A flag set away from its default wins over
-    /// the profile's value.
+    /// print-marks, print-x1a, print-x3 or screen. A flag set away from
+    /// its default wins over the profile's value.
     #[arg(long, value_name = "PROFILE")]
     pub profile: Option<String>,
-    /// "pdf17" (default) or "pdfx4". X-4 needs a resolvable output
-    /// intent — give one here or let the document's profile serve.
+    /// "pdf17" (default), "pdfx4", "pdfx1a" or "pdfx3". Every PDF/X
+    /// level needs a resolvable output intent — give one here or let the
+    /// document's profile serve.
     #[arg(long, default_value = paged_host::export::DEFAULT_PDF_STANDARD)]
     pub standard: String,
     /// Output-intent profile NAME, resolved against what this run
@@ -83,6 +84,19 @@ pub struct PdfOptions {
     /// `preserveNumbers` (the default) or `convertToDestination`.
     #[arg(long, value_name = "POLICY")]
     pub color_policy: Option<String>,
+    /// How a pdfx1a or pdfx3 export flattens transparency: `vector`
+    /// (opaque pieces where the colours allow, an image of the page
+    /// elsewhere) or `raster`. Without one, a page that holds
+    /// transparency is refused.
+    #[arg(long, value_name = "KIND")]
+    pub flattener: Option<String>,
+    /// The flattener's resolutions: `high` (the default), `medium` or
+    /// `low`.
+    #[arg(long, value_name = "PRESET")]
+    pub flattener_preset: Option<String>,
+    /// Text on a flattened page: `live` (the default) or `outlines`.
+    #[arg(long, value_name = "POLICY")]
+    pub flatten_text: Option<String>,
 }
 
 impl PdfOptions {
@@ -113,6 +127,9 @@ impl PdfOptions {
                 .transpose()?,
             downsample_ppi: self.downsample_ppi,
             color_policy: self.color_policy.clone(),
+            flattener: self.flattener.clone(),
+            flattener_preset: self.flattener_preset.clone(),
+            flatten_text: self.flatten_text.clone(),
         })
     }
 }

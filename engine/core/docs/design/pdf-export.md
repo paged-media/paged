@@ -130,6 +130,15 @@ So the exporter emits graphics-state dictionaries for opacity/blend, transparenc
 
 ## The transparency flattener (the X-1a boundary)
 
+_Status note (2026-12-07): built. PDF/X-1a:2001 and PDF/X-3:2002 are written
+([ADR 1335](../adr/1335-pdf-x-1a-and-x-3-are-pageds-own-export-standards.md)); the pass runs
+over each page's display list before emission (`paged-export-pdf`'s `flatten`): `classify`
+reads the page into atoms and is what `paged.flattener-preview` will show; the vector
+flattener replaces flat transparency by opaque pieces
+([ADR 1337](../adr/1337-the-vector-flattener.md)); the raster flattener replaces the rest by
+an image of the page where it acts ([ADR 1336](../adr/1336-the-raster-flattener.md)). The text
+below is the original plan._
+
 Flattening decomposes overlapping transparent regions into opaque atomic regions, keeping vectors where possible and rasterising only where blends cannot be expressed opaquely. It is non-trivial (atomic-region computation, vector/raster split decisions, flattener-resolution presets, text-on-transparency handling) and is **deliberately deferred**. The boundary: the `SceneConsumer` for X-1a wraps the live one with a flattening pass that runs over the resolved scene before emission. `paged.flattener-preview` renders the same pass's region classification (what stays vector, what rasterises) as a view-only overlay. Nothing in the X-4 path depends on it.
 
 ## Fonts
