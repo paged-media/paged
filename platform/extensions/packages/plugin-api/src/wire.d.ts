@@ -1655,9 +1655,9 @@ export interface FindSpec {
     limit?: number | null;
     /**
      * Only hits inside these story characters `[start, end]` of
-     * `story_id` (engine ADR 1346): the text searched is the range's.
+     * `story_id` (engine ADR 1346): the text searched is the range\'s.
      */
-    range?: [number, number] | null;
+    range?: [number, number];
 }
 
 /**
