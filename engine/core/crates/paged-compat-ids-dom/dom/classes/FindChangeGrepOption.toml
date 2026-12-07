@@ -1,0 +1,72 @@
+# `app.findChangeGrepOptions`: kept for the session (engine ADR 1349).
+name = "FindChangeGrepOption"
+specifier = "/@find-change-grep-options"
+
+[[member]]
+name = "searchBackwards"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'false'
+
+# Kept; paged's find searches every story of its scope, so a value other
+# than the default is recorded (counted) on each find.
+[[member]]
+name = "includeFootnotes"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'true'
+
+[[member]]
+name = "includeHiddenLayers"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'false'
+
+[[member]]
+name = "includeLockedLayersForFind"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'false'
+
+[[member]]
+name = "includeLockedStoriesForFind"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'false'
+
+[[member]]
+name = "includeMasterPages"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'false'
+
+[[member]]
+name = "kanaSensitive"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'true'
+
+[[member]]
+name = "widthSensitive"
+type = "bool"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'true'
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "const:true"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

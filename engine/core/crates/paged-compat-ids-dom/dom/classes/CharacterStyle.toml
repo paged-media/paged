@@ -49,3 +49,94 @@ name = "properties"
 type = "any"
 access = "rw"
 bind = "native:properties"
+
+# The style's formatting: paged's style rows (engine ADR 1349).
+[[member]]
+name = "pointSize"
+type = "number"
+units = "typo"
+access = "rw"
+bind = "object:style.characterFontSize"
+
+[[member]]
+name = "leading"
+type = "number|enum:Leading"
+units = "typo"
+access = "rw"
+bind = "object:style.characterLeading"
+
+[[member]]
+name = "tracking"
+type = "number"
+access = "rw"
+bind = "object:style.characterTracking"
+
+[[member]]
+name = "baselineShift"
+type = "number"
+units = "typo"
+access = "rw"
+bind = "object:style.characterBaselineShift"
+
+[[member]]
+name = "capitalization"
+type = "enum:Capitalization"
+access = "rw"
+bind = "object:style.characterCase"
+
+[[member]]
+name = "position"
+type = "enum:Position"
+access = "rw"
+bind = "object:style.characterPosition"
+
+[[member]]
+name = "underline"
+type = "bool"
+access = "rw"
+bind = "object:style.characterUnderline"
+
+[[member]]
+name = "strikeThru"
+type = "bool"
+access = "rw"
+bind = "object:style.characterStrikethru"
+
+[[member]]
+name = "noBreak"
+type = "bool"
+access = "rw"
+bind = "object:style.characterNoBreak"
+
+[[member]]
+name = "ligatures"
+type = "bool"
+access = "rw"
+bind = "object:style.characterLigatures"
+
+[[member]]
+name = "fillColor"
+type = "Swatch|string"
+access = "rw"
+bind = "object:style.characterFillColor"
+
+[[member]]
+name = "fontStyle"
+type = "string"
+access = "rw"
+bind = "object:style.characterFontStyle"
+
+# The font, family and style joined by a tab (paged's
+# characterFontFamily and characterFontStyle).
+[[member]]
+name = "appliedFont"
+type = "string"
+access = "rw"
+bind = "native:applied-font"
+
+# The style this one is based on: a style or its name (paged's basedOn).
+[[member]]
+name = "basedOn"
+type = "ParagraphStyle|CharacterStyle|string"
+access = "rw"
+bind = "object:style.basedOn"

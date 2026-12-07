@@ -1,0 +1,6 @@
+# A run of one formatting (the characters' and their paragraph's).
+name = "TextStyleRange"
+extends = "Text"
+collection = "TextStyleRanges"
+address = "storyRange"
+specifier = "text-style-range"

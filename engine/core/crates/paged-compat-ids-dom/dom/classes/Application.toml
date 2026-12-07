@@ -94,3 +94,66 @@ name = "doScript"
 kind = "method"
 type = "any"
 bind = "native:do-script"
+
+# The find and change preferences and options (engine ADR 1349): kept for
+# the session; NothingEnum.NOTHING resets one.
+[[member]]
+name = "findGrepPreferences"
+type = "FindGrepPreference|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preferences"
+
+[[member]]
+name = "changeGrepPreferences"
+type = "ChangeGrepPreference|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preferences"
+
+[[member]]
+name = "findTextPreferences"
+type = "FindTextPreference|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preferences"
+
+[[member]]
+name = "changeTextPreferences"
+type = "ChangeTextPreference|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preferences"
+
+[[member]]
+name = "findChangeGrepOptions"
+type = "FindChangeGrepOption|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preferences"
+
+[[member]]
+name = "findChangeTextOptions"
+type = "FindChangeTextOption|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preferences"
+
+# Every open document searched.
+[[member]]
+name = "findGrep"
+kind = "method"
+type = "array"
+bind = "native:find-grep"
+
+[[member]]
+name = "changeGrep"
+kind = "method"
+type = "array"
+bind = "native:change-grep"
+
+[[member]]
+name = "findText"
+kind = "method"
+type = "array"
+bind = "native:find-text"
+
+[[member]]
+name = "changeText"
+kind = "method"
+type = "array"
+bind = "native:change-text"

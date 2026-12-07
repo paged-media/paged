@@ -1,0 +1,32 @@
+# A page item's text wrap (engine ADR 1349): paged's frame rows.
+name = "TextWrapPreference"
+address = "frame"
+specifier = "text-wrap-preference"
+
+[[member]]
+name = "textWrapMode"
+type = "enum:TextWrapModes"
+access = "rw"
+bind = "object:frame.frameTextWrapMode"
+
+[[member]]
+name = "invert"
+type = "bool"
+access = "rw"
+bind = "object:frame.textWrapInvert"
+
+[[member]]
+name = "parent"
+type = "PageItem"
+bind = "native:parent"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

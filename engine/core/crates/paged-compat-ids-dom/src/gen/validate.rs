@@ -293,11 +293,14 @@ fn member(
     let writable_row = |access: &str| access == "readWrite";
     match m.bind {
         Bind::Object { kind, member } => {
+            // `text` (engine ADR 1349): a story range's rows, on a text or a
+            // story (its whole text), checked as the catalog's story rows.
+            let lookup = if kind == "text" { "story" } else { kind };
             match class.address.map(object_kind_of) {
                 None => problems.push(format!(
                     "{at}: object:{kind}.{member} on a class with no address"
                 )),
-                Some(own) if own != kind => problems.push(format!(
+                Some(own) if own != lookup => problems.push(format!(
                     "{at}: object:{kind}.{member} on a class whose objects are {own}"
                 )),
                 Some(_) => {}
@@ -320,7 +323,7 @@ fn member(
                 }
                 return;
             }
-            match catalog.object(kind, member) {
+            match catalog.object(lookup, member) {
                 None => problems.push(format!("{at}: paged's object model has no {kind}.{member}")),
                 Some(row) => {
                     if m.access == Access::Rw && !writable_row(row.access) {
@@ -438,7 +441,10 @@ fn enums(d: &Description, problems: &mut Vec<String>) {
             if !names.insert(v.name) {
                 problems.push(format!("{}.{} is described twice", e.name, v.name));
             }
-            if !values.insert(v.value) {
+            // A lower-case name (`nothing`) is InDesign's alias of the
+            // upper-case value with its number (engine ADR 1349).
+            let alias = v.name.chars().any(|c| c.is_ascii_lowercase());
+            if !values.insert(v.value) && !alias {
                 problems.push(format!(
                     "{}.{}: the value {} is taken",
                     e.name, v.name, v.value

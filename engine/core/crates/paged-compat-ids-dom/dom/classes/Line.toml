@@ -1,0 +1,6 @@
+# A composed line, its trailing mark included.
+name = "Line"
+extends = "Text"
+collection = "Lines"
+address = "storyRange"
+specifier = "line"

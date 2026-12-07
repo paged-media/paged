@@ -33,8 +33,14 @@ mod coll;
 mod convert;
 mod doc;
 mod export;
+mod find;
+mod footnotes;
+mod grep;
 mod items;
+mod layout;
 mod server;
+mod tables;
+mod text;
 
 use std::collections::BTreeMap;
 
@@ -65,6 +71,8 @@ pub(crate) enum Stored {
         e: usize,
         v: usize,
     },
+    /// An object of the model (a style a find looks for).
+    Object(DomRef),
 }
 
 /// The run's objects: the private key that unwraps a proxy, and one object
@@ -103,6 +111,15 @@ pub(crate) enum Target {
     Doc { doc: u32, address: String },
     /// A PDF export preset, by its index in [`export::PRESETS`].
     Preset(usize),
+    /// A text of a story (engine ADR 1349): InDesign's characters
+    /// `[start, end)` of story `story` (its own id), every paragraph mark
+    /// one character.
+    Text {
+        doc: u32,
+        story: String,
+        start: u32,
+        end: u32,
+    },
     /// Every item of a collection (`everyItem()`).
     Every(Box<Coll>),
     /// An error of the instance's error list, by its position.
@@ -116,6 +133,12 @@ impl Target {
         match self {
             Target::Own => String::new(),
             Target::Doc { doc, address } => format!("{doc}:{address}"),
+            Target::Text {
+                doc,
+                story,
+                start,
+                end,
+            } => format!("text:{doc}:{story}@{start}..{end}"),
             Target::Preset(i) => format!("preset:{i}"),
             Target::Every(c) => format!("every:{}", c.specifier),
             Target::ListError(i) => format!("error:{i}"),
@@ -125,7 +148,7 @@ impl Target {
 }
 
 /// The data behind an object's proxy.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, PartialEq)]
 pub(crate) struct DomRef {
     pub class: usize,
     /// The object's specifier as InDesign writes it for the way the object
@@ -324,8 +347,17 @@ pub(crate) fn ensure_symbol(ctx: &mut Context) {
 
 /// The object holding enumeration `e`'s values (`SaveOptions`).
 pub(crate) fn enumeration(ctx: &mut Context, e: usize) -> JsObject {
+    // An alias (`NothingEnum.nothing`) is the value of its number.
+    let canonical = |v: usize| {
+        let n = ENUMS[e].values[v].value;
+        ENUMS[e]
+            .values
+            .iter()
+            .position(|x| x.value == n)
+            .unwrap_or(v)
+    };
     let values: Vec<(&'static str, JsObject)> = (0..ENUMS[e].values.len())
-        .map(|v| (ENUMS[e].values[v].name, enum_object(ctx, e, v)))
+        .map(|v| (ENUMS[e].values[v].name, enum_object(ctx, e, canonical(v))))
         .collect();
     let mut init = ObjectInitializer::new(ctx);
     for (name, obj) in values {
@@ -446,20 +478,51 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
     match member.bind {
         Bind::Noop { .. }
         | Bind::Native {
-            resolver: "measurement-unit" | "pdf-page-range",
+            resolver: "measurement-unit" | "pdf-page-range" | "find-change-preference",
         } => {
             let stored = checked(ctx, def, member, &value)?;
             let key = format!("{}.{}", def.name, member.name);
             with_state(ctx, |s| s.session.prefs.insert(key, stored));
             Ok(true.into())
         }
-        Bind::Object { .. }
-        | Bind::Path { .. }
-        | Bind::PathOnDoc { .. }
-        | Bind::Native {
-            resolver: "frame-contents" | "paragraph-contents",
-        } => {
+        Bind::Object { .. } | Bind::Path { .. } | Bind::PathOnDoc { .. } => {
             doc::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: resolver @ ("text-contents" | "applied-font"),
+        } => {
+            text::set(ctx, &r, def, member, resolver, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: resolver @ ("inset-spacing" | "page-size"),
+        } => {
+            layout::set(ctx, &r, def, member, resolver, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "find-change-preferences",
+        } => {
+            find::set_preferences(ctx, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "table-counts",
+        } => {
+            tables::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "footnote-contents",
+        } => {
+            footnotes::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "line-size",
+        } => {
+            tables::line_set(ctx, &r, def, member, &value)?;
             Ok(true.into())
         }
         Bind::Native {
@@ -469,7 +532,7 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             Ok(true.into())
         }
         Bind::Native {
-            resolver: "rotation-angle" | "properties",
+            resolver: "rotation-angle" | "properties" | "content-type",
         } => {
             items::set(ctx, &r, def, member, &value)?;
             Ok(true.into())
@@ -569,6 +632,23 @@ fn checked(
                     return Ok(Stored::Json(s.to_std_string_escaped().into()));
                 }
             }
+            // An object of the model of this class (a style, a swatch).
+            _ if CLASSES.iter().any(|c| c.name == alt) => {
+                if let Some(r) = dom_ref_of(value, ctx) {
+                    let is = |mut c: Option<&ClassDef>| {
+                        while let Some(k) = c {
+                            if k.name == alt {
+                                return true;
+                            }
+                            c = k.extends.and_then(|b| CLASSES.iter().find(|x| x.name == b));
+                        }
+                        false
+                    };
+                    if is(Some(&CLASSES[r.class])) || alt == "Swatch" {
+                        return Ok(Stored::Object(r));
+                    }
+                }
+            }
             _ => {
                 let Some(name) = alt.strip_prefix("enum:") else {
                     continue;
@@ -621,10 +701,11 @@ pub(crate) fn expected(member: &MemberDef) -> String {
         .join(" or ")
 }
 
-fn stored_value(ctx: &mut Context, stored: &Stored) -> JsResult<JsValue> {
+pub(crate) fn stored_value(ctx: &mut Context, stored: &Stored) -> JsResult<JsValue> {
     match stored {
         Stored::Json(json) => JsValue::from_json(json, ctx),
         Stored::Enum { e, v } => Ok(enum_object(ctx, *e, *v).into()),
+        Stored::Object(r) => Ok(dom_object(ctx, r.clone())?.into()),
     }
 }
 
@@ -684,7 +765,18 @@ fn get_property(
             "script-preferences" => own_object(ctx, "ScriptPreference"),
             "pdf-export-preferences" => own_object(ctx, "PDFExportPreference"),
             "compat-version" => Ok(js_string!(crate::COMPAT_VERSION).into()),
-            "measurement-unit" | "pdf-page-range" => preference(ctx, class, member),
+            "measurement-unit" | "pdf-page-range" | "find-change-preference" => {
+                preference(ctx, class, member)
+            }
+            "find-change-preferences" => find::preferences(ctx, member),
+            "style-groups" | "inset-spacing" | "page-size" => {
+                layout::get(ctx, r, class, member, resolver)
+            }
+            "table-counts" | "cell-name" => tables::get(ctx, r, class, member, resolver),
+            "footnote-contents" => footnotes::get(ctx, r, class, member),
+            "table-lines" | "line-index" | "line-cells" | "line-size" | "line-parent" => {
+                tables::line_get(ctx, r, class, member, resolver)
+            }
             "pdf-export-presets" => coll::collection(ctx, export::presets()),
             "server-settings" => own_object(ctx, "ServerSetting"),
             "server-setting" => Ok(server::setting(ctx, member.name)),
@@ -693,6 +785,11 @@ fn get_property(
             "selection" => Err(throw(ctx, "noWindows", class.name, member.name, "")),
             "preset-name" => export::preset_name(ctx, r),
             "is-valid" => doc::is_valid(ctx, r).map(JsValue::from),
+            "text-units" | "text-contents" | "text-index" | "text-length" | "parent-story"
+            | "parent-text-frames" | "applied-font" => text::get(ctx, r, class, member, resolver),
+            "parent" if matches!(r.target, Target::Text { .. }) => {
+                text::get(ctx, r, class, member, resolver)
+            }
             _ => doc::native(ctx, r, class, member, resolver),
         },
         Bind::Session { op: "host-name" } => {
@@ -759,6 +856,23 @@ pub(crate) fn call(
             own_call(ctx, class, member, resolver, args)
         }
         Bind::Session { op } => doc::session_call(ctx, r, class, member, op, args),
+        Bind::Native {
+            resolver: resolver @ ("find-grep" | "change-grep" | "find-text" | "change-text"),
+        } => find::call(ctx, r, class, member, resolver, args),
+        Bind::Native {
+            resolver: "cell-merge",
+        } => tables::call(ctx, r, class, member, args),
+        Bind::Native {
+            resolver: "line-remove",
+        } => tables::line_remove(ctx, r, class, member),
+        Bind::Native {
+            resolver:
+                resolver
+                @ ("select" | "text-remove" | "apply-paragraph-style" | "apply-character-style"),
+        } => text::call(ctx, r, class, member, resolver, args),
+        Bind::Native { resolver } if matches!(r.target, Target::Text { .. }) => {
+            text::call(ctx, r, class, member, resolver, args)
+        }
         Bind::Native { resolver } => items::call(ctx, r, class, member, resolver, args),
         bind => Err(not_run(ctx, class, member, bind)),
     }

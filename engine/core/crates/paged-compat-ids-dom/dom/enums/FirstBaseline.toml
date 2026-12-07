@@ -1,0 +1,46 @@
+# Where a text frame's first baseline sits (paged's
+# `textFrameFirstBaseline`).
+name = "FirstBaseline"
+catalog = "frame.textFrameFirstBaseline"
+
+[[value]]
+name = "ASCENT_OFFSET"
+fourcc = "MAso"
+value = 1296135023
+idml = "AscentOffset"
+source = "observed"
+
+[[value]]
+name = "CAP_HEIGHT"
+fourcc = "MCHo"
+value = 1296255087
+idml = "CapHeight"
+source = "observed"
+
+[[value]]
+name = "EMBOX_HEIGHT"
+fourcc = "MEHo"
+value = 1296386159
+idml = "EmBoxHeight"
+source = "observed"
+
+[[value]]
+name = "FIXED_HEIGHT"
+fourcc = "NFHo"
+value = 1313228911
+idml = "FixedHeight"
+source = "observed"
+
+[[value]]
+name = "LEADING_OFFSET"
+fourcc = "MLdo"
+value = 1296852079
+idml = "LeadingOffset"
+source = "observed"
+
+[[value]]
+name = "X_HEIGHT"
+fourcc = "MxHo"
+value = 1299728495
+idml = "XHeight"
+source = "observed"

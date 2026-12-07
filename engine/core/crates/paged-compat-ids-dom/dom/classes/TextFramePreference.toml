@@ -1,0 +1,72 @@
+# A text frame's text preferences (engine ADR 1349): paged's frame rows.
+name = "TextFramePreference"
+address = "frame"
+specifier = "text-frame-preference"
+
+# The insets: one number when all four are equal, else [top, left, bottom,
+# right]; written as either (paged's frameInsetSpacing).
+[[member]]
+name = "insetSpacing"
+type = "number|array"
+units = "bounds"
+access = "rw"
+bind = "native:inset-spacing"
+
+[[member]]
+name = "verticalJustification"
+type = "enum:VerticalJustification"
+access = "rw"
+bind = "object:frame.textFrameVerticalJustification"
+
+[[member]]
+name = "autoSizingType"
+type = "enum:AutoSizingTypeEnum"
+access = "rw"
+bind = "object:frame.textFrameAutoSizing"
+
+[[member]]
+name = "autoSizingReferencePoint"
+type = "enum:AutoSizingReferenceEnum"
+bind = "unsupported:auto-sizing-reference"
+needs = "frame.textFrameAutoSizingReferencePoint: the point an auto-sizing frame keeps (IDML AutoSizingReferencePoint)"
+
+[[member]]
+name = "useNoLineBreaksForAutoSizing"
+type = "bool"
+bind = "unsupported:auto-sizing-line-breaks"
+needs = "frame.textFrameUseNoLineBreaksForAutoSizing (IDML UseNoLineBreaksForAutoSizing)"
+
+[[member]]
+name = "textColumnCount"
+type = "number"
+access = "rw"
+bind = "object:frame.textFrameColumnCount"
+
+[[member]]
+name = "textColumnGutter"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:frame.textFrameColumnGutter"
+
+[[member]]
+name = "firstBaselineOffset"
+type = "enum:FirstBaseline"
+access = "rw"
+bind = "object:frame.textFrameFirstBaseline"
+
+[[member]]
+name = "parent"
+type = "TextFrame"
+bind = "native:parent"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

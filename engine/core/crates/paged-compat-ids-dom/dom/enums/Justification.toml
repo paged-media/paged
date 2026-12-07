@@ -1,0 +1,67 @@
+# A paragraph's alignment (paged's `paragraphJustification`, IDML's
+# spelling; engine ADR 1349).
+name = "Justification"
+catalog = "storyRange.paragraphJustification"
+
+[[value]]
+name = "AWAY_FROM_BINDING_SIDE"
+fourcc = "aabs"
+value = 1633772147
+idml = "AwayFromBindingSide"
+source = "observed"
+
+[[value]]
+name = "CENTER_ALIGN"
+fourcc = "cent"
+value = 1667591796
+idml = "CenterAlign"
+source = "observed"
+
+[[value]]
+name = "CENTER_JUSTIFIED"
+fourcc = "cjst"
+value = 1667920756
+idml = "CenterJustified"
+source = "observed"
+
+[[value]]
+name = "FULLY_JUSTIFIED"
+fourcc = "full"
+value = 1718971500
+idml = "FullyJustified"
+source = "observed"
+
+[[value]]
+name = "LEFT_ALIGN"
+fourcc = "left"
+value = 1818584692
+idml = "LeftAlign"
+source = "observed"
+
+[[value]]
+name = "LEFT_JUSTIFIED"
+fourcc = "ljst"
+value = 1818915700
+idml = "LeftJustified"
+source = "observed"
+
+[[value]]
+name = "RIGHT_ALIGN"
+fourcc = "rght"
+value = 1919379572
+idml = "RightAlign"
+source = "observed"
+
+[[value]]
+name = "RIGHT_JUSTIFIED"
+fourcc = "rjst"
+value = 1919578996
+idml = "RightJustified"
+source = "observed"
+
+[[value]]
+name = "TO_BINDING_SIDE"
+fourcc = "a2bs"
+value = 1630691955
+idml = "ToBindingSide"
+source = "observed"

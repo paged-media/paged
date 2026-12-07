@@ -57,6 +57,9 @@ paged-fidelity = { path = "../paged-fidelity" }
 paged-test-resources.workspace = true
 toml = "1"
 sha2 = "0.11"
+# The GREP translator's tests compile what it writes with the engine paged's
+# find runs on (paged-canvas's version).
+regress = "0.12.0"
 
 [[test]]
 name = "description"

@@ -1,0 +1,6 @@
+# A word: a run between white space and dashes, its punctuation included.
+name = "Word"
+extends = "Text"
+collection = "Words"
+address = "storyRange"
+specifier = "word"

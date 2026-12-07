@@ -211,3 +211,58 @@ name = "properties"
 type = "any"
 access = "rw"
 bind = "native:properties"
+
+# Every paragraph and character style, as an array (paged's styles have no
+# groups, engine ADR 1349).
+[[member]]
+name = "allParagraphStyles"
+type = "array"
+bind = "object:doc.paragraphStyles"
+
+[[member]]
+name = "allCharacterStyles"
+type = "array"
+bind = "object:doc.characterStyles"
+
+# paged's styles have no groups: a document's style groups are empty, and
+# adding one is refused (counted).
+[[member]]
+name = "paragraphStyleGroups"
+type = "ParagraphStyleGroups"
+bind = "native:style-groups"
+
+[[member]]
+name = "characterStyleGroups"
+type = "CharacterStyleGroups"
+bind = "native:style-groups"
+
+# The folder the document was saved in; an untitled one has none (90938).
+[[member]]
+name = "filePath"
+type = "file"
+bind = "session:document-folder"
+
+# Every story searched (engine ADR 1349).
+[[member]]
+name = "findGrep"
+kind = "method"
+type = "array"
+bind = "native:find-grep"
+
+[[member]]
+name = "changeGrep"
+kind = "method"
+type = "array"
+bind = "native:change-grep"
+
+[[member]]
+name = "findText"
+kind = "method"
+type = "array"
+bind = "native:find-text"
+
+[[member]]
+name = "changeText"
+kind = "method"
+type = "array"
+bind = "native:change-text"

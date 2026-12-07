@@ -1,0 +1,13 @@
+# InDesign's text indexing: units, indices, ranges, contents written.
+description = "a story's and a range's units and indices (every paragraph mark one character), itemByRange, specifiers, contents written at insertion points and across marks"
+covers = ["characters", "words", "lines", "paragraphs", "insertionPoints", "textStyleRanges", "texts", "itemByRange", "contents", "index", "parentTextFrames", "remove"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

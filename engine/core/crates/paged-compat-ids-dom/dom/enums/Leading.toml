@@ -1,0 +1,9 @@
+# Auto leading: what the leading of text reads as when paged's
+# `characterLeading` is unset.
+name = "Leading"
+
+[[value]]
+name = "AUTO"
+fourcc = "atil"
+value = 1635019116
+source = "observed"

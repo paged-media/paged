@@ -1,0 +1,282 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "special-characters",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "4a94624e536dcf6e3428ed548c0c969631d85198bbe161447f0f051290542d6e",
+  "result": [
+    [
+      "FORCED_LINE_BREAK",
+      "FORCED_LINE_BREAK",
+      10,
+      3,
+      1
+    ],
+    [
+      "EM_SPACE",
+      "EM_SPACE",
+      8195,
+      3,
+      1
+    ],
+    [
+      "EN_SPACE",
+      "EN_SPACE",
+      8194,
+      3,
+      1
+    ],
+    [
+      "THIN_SPACE",
+      "THIN_SPACE",
+      8201,
+      3,
+      1
+    ],
+    [
+      "HAIR_SPACE",
+      "HAIR_SPACE",
+      8202,
+      3,
+      1
+    ],
+    [
+      "NONBREAKING_SPACE",
+      "NONBREAKING_SPACE",
+      160,
+      3,
+      1
+    ],
+    [
+      "FIXED_WIDTH_NONBREAKING_SPACE",
+      "FIXED_WIDTH_NONBREAKING_SPACE",
+      8239,
+      3,
+      1
+    ],
+    [
+      "FIGURE_SPACE",
+      "FIGURE_SPACE",
+      8199,
+      3,
+      1
+    ],
+    [
+      "PUNCTUATION_SPACE",
+      "PUNCTUATION_SPACE",
+      8200,
+      3,
+      1
+    ],
+    [
+      "SIXTH_SPACE",
+      "SIXTH_SPACE",
+      8198,
+      3,
+      1
+    ],
+    [
+      "QUARTER_SPACE",
+      "QUARTER_SPACE",
+      8197,
+      3,
+      1
+    ],
+    [
+      "THIRD_SPACE",
+      "THIRD_SPACE",
+      8196,
+      3,
+      1
+    ],
+    [
+      "EM_DASH",
+      "EM_DASH",
+      8212,
+      3,
+      1
+    ],
+    [
+      "EN_DASH",
+      "EN_DASH",
+      8211,
+      3,
+      1
+    ],
+    [
+      "NONBREAKING_HYPHEN",
+      "NONBREAKING_HYPHEN",
+      8209,
+      3,
+      1
+    ],
+    [
+      "ZERO_WIDTH_NONJOINER",
+      "ZERO_WIDTH_NONJOINER",
+      8204,
+      3,
+      1
+    ],
+    [
+      "ZERO_WIDTH_JOINER",
+      "ZERO_WIDTH_JOINER",
+      8205,
+      3,
+      1
+    ],
+    [
+      "BULLET_CHARACTER",
+      "BULLET_CHARACTER",
+      8226,
+      3,
+      1
+    ],
+    [
+      "COPYRIGHT_SYMBOL",
+      "COPYRIGHT_SYMBOL",
+      169,
+      3,
+      1
+    ],
+    [
+      "REGISTERED_TRADEMARK",
+      "REGISTERED_TRADEMARK",
+      174,
+      3,
+      1
+    ],
+    [
+      "TRADEMARK_SYMBOL",
+      "TRADEMARK_SYMBOL",
+      8482,
+      3,
+      1
+    ],
+    [
+      "DEGREE_SYMBOL",
+      "DEGREE_SYMBOL",
+      176,
+      3,
+      1
+    ],
+    [
+      "ELLIPSIS_CHARACTER",
+      "ELLIPSIS_CHARACTER",
+      8230,
+      3,
+      1
+    ],
+    [
+      "SECTION_SYMBOL",
+      "SECTION_SYMBOL",
+      167,
+      3,
+      1
+    ],
+    [
+      "PARAGRAPH_SYMBOL",
+      "PARAGRAPH_SYMBOL",
+      182,
+      3,
+      1
+    ],
+    [
+      "DOUBLE_LEFT_QUOTE",
+      "DOUBLE_LEFT_QUOTE",
+      8220,
+      3,
+      1
+    ],
+    [
+      "DOUBLE_RIGHT_QUOTE",
+      "DOUBLE_RIGHT_QUOTE",
+      8221,
+      3,
+      1
+    ],
+    [
+      "SINGLE_LEFT_QUOTE",
+      "SINGLE_LEFT_QUOTE",
+      8216,
+      3,
+      1
+    ],
+    [
+      "SINGLE_RIGHT_QUOTE",
+      "SINGLE_RIGHT_QUOTE",
+      8217,
+      3,
+      1
+    ],
+    [
+      13,
+      2,
+      3,
+      "FORCED_LINE_BREAK",
+      "\r",
+      3
+    ],
+    [
+      3,
+      2,
+      2
+    ]
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "Done.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "Done.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

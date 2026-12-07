@@ -1,0 +1,136 @@
+# `app.findGrepPreferences`: what findGrep looks for, kept for the session.
+name = "FindGrepPreference"
+specifier = "/@find-grep-preferences"
+
+# The GREP pattern, in InDesign's dialect (engine ADR 1349).
+[[member]]
+name = "findWhat"
+type = "string"
+access = "rw"
+bind = "native:find-change-preference"
+default = '""'
+
+# Criteria: a style is paged's find filter; any other keeps the hits whose
+# text reads as it says. NothingEnum.NOTHING is no criterion.
+[[member]]
+name = "appliedParagraphStyle"
+type = "ParagraphStyle|string|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = '""'
+
+[[member]]
+name = "appliedCharacterStyle"
+type = "CharacterStyle|string|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = '""'
+
+[[member]]
+name = "pointSize"
+type = "number|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "leading"
+type = "number|enum:Leading|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "tracking"
+type = "number|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "baselineShift"
+type = "number|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "horizontalScale"
+type = "number|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "verticalScale"
+type = "number|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "fontStyle"
+type = "string|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "appliedFont"
+type = "string|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = '""'
+
+[[member]]
+name = "fillColor"
+type = "Swatch|string|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = '""'
+
+[[member]]
+name = "justification"
+type = "enum:Justification|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "capitalization"
+type = "enum:Capitalization|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "position"
+type = "enum:Position|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "underline"
+type = "bool|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "strikeThru"
+type = "bool|enum:NothingEnum"
+access = "rw"
+bind = "native:find-change-preference"
+default = 'NothingEnum.NOTHING'
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "const:true"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

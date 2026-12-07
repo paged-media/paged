@@ -1,0 +1,13 @@
+# findText and changeText with the text preferences and options.
+description = "findText and changeText: case, whole words, metacharacters, a size criterion, text and formatting changes, every scope"
+covers = ["findText", "changeText", "findTextPreferences", "changeTextPreferences", "findChangeTextOptions", "findWhat", "changeTo", "caseSensitive", "wholeWord", "NothingEnum"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

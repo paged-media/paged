@@ -11,16 +11,58 @@ type = "string"
 access = "rw"
 bind = "object:story.content"
 
+# Its characters, every paragraph mark one (engine ADR 1349).
+[[member]]
+name = "length"
+type = "number"
+bind = "native:text-length"
+
+# The story's text in units (engine ADR 1349).
+[[member]]
+name = "characters"
+type = "Characters"
+bind = "native:text-units"
+
+[[member]]
+name = "words"
+type = "Words"
+bind = "native:text-units"
+
+[[member]]
+name = "lines"
+type = "Lines"
+bind = "native:text-units"
+
 [[member]]
 name = "paragraphs"
 type = "Paragraphs"
-bind = "object:story.paragraphs"
+bind = "native:text-units"
+
+[[member]]
+name = "insertionPoints"
+type = "InsertionPoints"
+bind = "native:text-units"
+
+[[member]]
+name = "textStyleRanges"
+type = "TextStyleRanges"
+bind = "native:text-units"
+
+[[member]]
+name = "texts"
+type = "Texts"
+bind = "native:text-units"
 
 # The frames the story flows through, head first.
 [[member]]
 name = "textContainers"
 type = "array"
 bind = "object:story.frames"
+
+[[member]]
+name = "overflows"
+type = "bool"
+bind = "object:story.overset"
 
 [[member]]
 name = "parent"
@@ -47,3 +89,239 @@ name = "toSpecifier"
 kind = "method"
 type = "string"
 bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+# Formatting of the story's whole text (engine ADR 1349).
+# The type size, in points under AUTO_VALUE (InDesign's text size unit).
+[[member]]
+name = "pointSize"
+type = "number"
+units = "typo"
+access = "rw"
+bind = "object:text.characterFontSize"
+
+# The leading; Leading.AUTO when paged's row is unset (auto leading).
+[[member]]
+name = "leading"
+type = "number|enum:Leading"
+units = "typo"
+access = "rw"
+bind = "object:text.characterLeading"
+
+[[member]]
+name = "tracking"
+type = "number"
+access = "rw"
+bind = "object:text.characterTracking"
+
+[[member]]
+name = "baselineShift"
+type = "number"
+units = "typo"
+access = "rw"
+bind = "object:text.characterBaselineShift"
+
+[[member]]
+name = "horizontalScale"
+type = "number"
+access = "rw"
+bind = "object:text.characterHorizontalScale"
+
+[[member]]
+name = "verticalScale"
+type = "number"
+access = "rw"
+bind = "object:text.characterVerticalScale"
+
+[[member]]
+name = "skew"
+type = "number"
+access = "rw"
+bind = "object:text.characterSkew"
+
+[[member]]
+name = "capitalization"
+type = "enum:Capitalization"
+access = "rw"
+bind = "object:text.characterCase"
+
+[[member]]
+name = "position"
+type = "enum:Position"
+access = "rw"
+bind = "object:text.characterPosition"
+
+[[member]]
+name = "underline"
+type = "bool"
+access = "rw"
+bind = "object:text.characterUnderline"
+
+[[member]]
+name = "strikeThru"
+type = "bool"
+access = "rw"
+bind = "object:text.characterStrikethru"
+
+[[member]]
+name = "noBreak"
+type = "bool"
+access = "rw"
+bind = "object:text.characterNoBreak"
+
+[[member]]
+name = "ligatures"
+type = "bool"
+access = "rw"
+bind = "object:text.characterLigatures"
+
+# A swatch, or its name.
+[[member]]
+name = "fillColor"
+type = "Swatch|string"
+access = "rw"
+bind = "object:text.characterFillColor"
+
+[[member]]
+name = "fontStyle"
+type = "string"
+access = "rw"
+bind = "object:text.characterFontStyle"
+
+# Read as the style; written as a style or its name (local overrides
+# kept, as InDesign keeps them).
+[[member]]
+name = "appliedParagraphStyle"
+type = "ParagraphStyle|string"
+access = "rw"
+bind = "object:text.appliedParagraphStyle"
+
+[[member]]
+name = "appliedCharacterStyle"
+type = "CharacterStyle|string"
+access = "rw"
+bind = "object:text.appliedCharacterStyle"
+
+[[member]]
+name = "justification"
+type = "enum:Justification"
+access = "rw"
+bind = "object:text.paragraphJustification"
+
+[[member]]
+name = "firstLineIndent"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:text.paragraphFirstLineIndent"
+
+[[member]]
+name = "leftIndent"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:text.paragraphLeftIndent"
+
+[[member]]
+name = "rightIndent"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:text.paragraphRightIndent"
+
+[[member]]
+name = "spaceBefore"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:text.paragraphSpaceBefore"
+
+[[member]]
+name = "spaceAfter"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:text.paragraphSpaceAfter"
+
+[[member]]
+name = "hyphenation"
+type = "bool"
+access = "rw"
+bind = "object:text.paragraphHyphenation"
+
+[[member]]
+name = "autoLeading"
+type = "number"
+access = "rw"
+bind = "object:text.paragraphAutoLeading"
+
+[[member]]
+name = "keepLinesTogether"
+type = "bool"
+access = "rw"
+bind = "object:text.paragraphKeepLinesTogether"
+
+[[member]]
+name = "dropCapCharacters"
+type = "number"
+access = "rw"
+bind = "object:text.paragraphDropCapCharacters"
+
+[[member]]
+name = "dropCapLines"
+type = "number"
+access = "rw"
+bind = "object:text.paragraphDropCapLines"
+
+# The font as InDesign names it, family and style joined by a tab
+# (paged's characterFontFamily and characterFontStyle); written as that
+# name, the family alone, or an object with a name.
+[[member]]
+name = "appliedFont"
+type = "string"
+access = "rw"
+bind = "native:applied-font"
+
+# findGrep(reverseOrder): the text app.findGrepPreferences finds, through
+# the GREP dialect's translation and paged's `find` in pattern mode.
+[[member]]
+name = "findGrep"
+kind = "method"
+type = "array"
+bind = "native:find-grep"
+
+# changeGrep(reverseOrder): paged's `findChange`; answers the changed text.
+[[member]]
+name = "changeGrep"
+kind = "method"
+type = "array"
+bind = "native:change-grep"
+
+# findText / changeText: InDesign's text-search metacharacters translated.
+[[member]]
+name = "findText"
+kind = "method"
+type = "array"
+bind = "native:find-text"
+
+[[member]]
+name = "changeText"
+kind = "method"
+type = "array"
+bind = "native:change-text"
+
+# The tables standing in the story (engine ADR 1349).
+[[member]]
+name = "tables"
+type = "Tables"
+bind = "object:story.tables"
+
+[[member]]
+name = "footnotes"
+type = "Footnotes"
+bind = "object:story.footnotes"

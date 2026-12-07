@@ -1,0 +1,53 @@
+# A text's position: normal, superscript, subscript (paged's
+# `characterPosition`).
+name = "Position"
+catalog = "storyRange.characterPosition"
+
+[[value]]
+name = "NORMAL"
+fourcc = "norm"
+value = 1852797549
+idml = "Normal"
+source = "observed"
+
+[[value]]
+name = "OT_DENOMINATOR"
+fourcc = "pOTd"
+value = 1884247140
+idml = "OTDenominator"
+source = "observed"
+
+[[value]]
+name = "OT_NUMERATOR"
+fourcc = "pOTn"
+value = 1884247150
+idml = "OTNumerator"
+source = "observed"
+
+[[value]]
+name = "OT_SUBSCRIPT"
+fourcc = "pOTb"
+value = 1884247138
+idml = "OTSubscript"
+source = "observed"
+
+[[value]]
+name = "OT_SUPERSCRIPT"
+fourcc = "pOTs"
+value = 1884247155
+idml = "OTSuperscript"
+source = "observed"
+
+[[value]]
+name = "SUBSCRIPT"
+fourcc = "sbsc"
+value = 1935831907
+idml = "Subscript"
+source = "observed"
+
+[[value]]
+name = "SUPERSCRIPT"
+fourcc = "spsc"
+value = 1936749411
+idml = "Superscript"
+source = "observed"

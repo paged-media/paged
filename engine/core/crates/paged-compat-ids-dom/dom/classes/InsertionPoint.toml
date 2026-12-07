@@ -1,0 +1,7 @@
+# A place a caret stands: before a character or at the story's end.
+# Its contents read ""; written, the text is inserted there.
+name = "InsertionPoint"
+extends = "Text"
+collection = "InsertionPoints"
+address = "storyRange"
+specifier = "insertion-point"

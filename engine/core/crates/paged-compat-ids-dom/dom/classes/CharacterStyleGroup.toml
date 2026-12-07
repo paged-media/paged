@@ -1,0 +1,11 @@
+# A style group. paged's styles have no groups (engine ADR 1349): a
+# document has none and cannot add one.
+name = "CharacterStyleGroup"
+collection = "CharacterStyleGroups"
+specifier = "character-style-group"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "unsupported:style-groups"
+needs = "style groups in paged's model (doc.paragraphStyleGroups, doc.characterStyleGroups: name, styles, add)"
