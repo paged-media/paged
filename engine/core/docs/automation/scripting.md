@@ -27,17 +27,20 @@ const fresh = paged.create({ size: "a4", pages: 2, facing: true }); // NewDocume
 fresh.save("out/blank.idml");
 ```
 
-| Member                                                        | Calls                                            | What                                                              |
-| ------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
-| `paged.open(path, options?)`                                  | `paged.open`                                     | Open a document of the sandbox; it becomes the active one.        |
-| `paged.create(options?)`                                      | `paged.create`                                   | A new untitled document; it becomes the active one.               |
-| `paged.documents()`, `paged.activeDocument()`                 | the same                                         | The open documents; the one `paged.*` acts on.                    |
-| `doc.save(path?)`, `doc.saveCopy(path)`                       | `paged.saveDocument`                             | `.idml` writes IDML, anything else `.paged`.                      |
-| `doc.close({ save }?)`                                        | `paged.closeDocument`                            | Unsaved changes are dropped unless `save`.                        |
-| `doc.export(path, options?)`                                  | `paged.exportDocument`                           | By extension: `.pdf`, `.idml`, `.paged`, `.png`.                  |
-| `doc.render(path, options?)`, `doc.package(folder, options?)` | `paged.renderDocument`, `paged.packageDocument`  | What `paged render` and `paged package` write.                    |
-| `doc.fillTemplate(values)`                                    | `paged.fillTemplate`                             | What `paged template fill` does.                                  |
-| `doc.activate()`, `doc.within(f)`                             | `paged.activateDocument`, `paged.selectDocument` | Make it the active document; run `f` with `paged.*` acting on it. |
+| Member                                                               | Calls                                            | What                                                              |
+| -------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------- |
+| `paged.open(path, options?)`                                         | `paged.open`                                     | Open a document of the sandbox; it becomes the active one.        |
+| `paged.create(options?)`                                             | `paged.create`                                   | A new untitled document; it becomes the active one.               |
+| `paged.documents()`, `paged.activeDocument()`                        | the same                                         | The open documents; the one `paged.*` acts on.                    |
+| `doc.save(path?)`, `doc.saveCopy(path)`                              | `paged.saveDocument`                             | `.idml` writes IDML, anything else `.paged`.                      |
+| `doc.close({ save }?)`                                               | `paged.closeDocument`                            | Unsaved changes are dropped unless `save`.                        |
+| `doc.export(path, options?)`                                         | `paged.exportDocument`                           | By extension: `.pdf`, `.idml`, `.paged`, `.png`.                  |
+| `doc.render(path, options?)`, `doc.package(folder, options?)`        | `paged.renderDocument`, `paged.packageDocument`  | What `paged render` and `paged package` write.                    |
+| `doc.fillTemplate(values)`                                           | `paged.fillTemplate`                             | What `paged template fill` does.                                  |
+| `doc.dataMerge(source, options?)`                                    | `paged.dataMerge`                                | What `paged data merge` does; see Production jobs.                |
+| `doc.preflight(options?)`                                            | `paged.preflight`                                | What `paged preflight` reports.                                   |
+| `doc.exportSnippet(items, path)`, `doc.placeSnippet(path, options?)` | `paged.exportSnippet`, `paged.placeSnippet`      | What `paged snippet export` and `place` do.                       |
+| `doc.activate()`, `doc.within(f)`                                    | `paged.activateDocument`, `paged.selectDocument` | Make it the active document; run `f` with `paged.*` acting on it. |
 
 The option objects are the host's option types, the ones the command line's
 flags fill: an unknown key throws `invalidOptions`. Paths are sandbox paths: on
@@ -216,6 +219,57 @@ The document's rulers are rows of the document (engine ADR 1342), read from IDML
 `documentHorizontalUnits` and `documentVerticalUnits` (`Points`, `Picas`,
 `Inches`, `InchesDecimal`, `Millimeters`, `Centimeters`, `Ciceros`, `Agates`,
 `Pixels`) and `documentZeroPoint` (`[x, y]`).
+
+## Production jobs
+
+The jobs of a production server are the host's, one implementation on every
+surface (engine ADRs 1350–1353): the command line, `paged.*` scripts and
+`paged serve` take the same option types.
+
+```js
+const card = paged.open("in/card.idml");
+// Data merge: the record template on the first page (or `page`), the source
+// read by InDesign's Data Merge rules (comma for .csv, tab for .txt).
+const merged = card.dataMerge("in/people.csv", {
+  recordsPerPage: "multiple",
+  arrange: "rows",
+  rowSpacing: 6,
+  columnSpacing: 12,
+  records: "1-20",
+});
+console.log(merged.records.length, merged.pages.length, merged.overset);
+card.export("out/cards.pdf", { profile: "print" });
+
+// Preflight against paged's profile `basic`: errors, warnings, findings, and
+// every rule with whether it was checked.
+const report = card.preflight({ profile: "basic" });
+if (!report.ok) console.warn(report.findings.map((f) => f.message));
+
+// Page items as an IDML snippet (`.idms`) and back, on another document.
+card.exportSnippet(["textFrame:u100"], "out/headline.idms");
+const other = paged.open("in/flyer.idml");
+other.placeSnippet("out/headline.idms", { page: "1", at: [36, 36] });
+
+// A package for print with InDesign's choices: no report, a PDF by profile.
+card.package("out/package", { noReport: true, pdf: "print" });
+```
+
+| Job        | Options (`DataMergeOptions`, `PreflightOptions`, `PlaceSnippetOptions`, `PackageOptions`)                                                                                                                                                                                                                                          |
+| ---------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Data merge | `recordsPerPage` (`single`, `multiple`), `arrange` (`rows`, `columns`), `rowSpacing`, `columnSpacing`, `removeBlankLines`, `records` (`"all"`, `"3"`, `"1-3, 7"`, `"5-"`), `template` (`consume`, `keep`), `page`, `fit`, `imageFields`, `delimiter`, `encoding` (`auto`, `utf8`, `utf16le`, `utf16be`, `windows1252`, `macroman`) |
+| Preflight  | `profile` (`basic`)                                                                                                                                                                                                                                                                                                                |
+| Snippet    | `page` (its id, or its number from 1, as a string), `at` (`[x, y]` of the first item's top left, in points); without `at` the items keep their positions                                                                                                                                                                           |
+| Package    | `instructions`, `noPaged`, `noIdml`, `noLinks`, `noFonts`, `noReport`, `pdf` (an export profile)                                                                                                                                                                                                                                   |
+
+A data source can also be given whole, `doc.dataMerge({ records: { fields,
+rows } })`, which works inside one document too (the editor's data module merges
+so). paged.data's bindings are the host's as well: `doc.dataBindings()`,
+`doc.dataApply({ sources, record })` and `paged.dataBatch(job)` are `paged data
+bindings`, `apply` and `batch`.
+
+InDesign Server scripts reach the same jobs through `dataMergeProperties`,
+`exportFile(ExportFormat.INDESIGN_SNIPPET, …)`, `place` of an `.idms`,
+`app.preflightProcesses` and `packageForPrint` (engine ADR 1354).
 
 ## A whole job
 
