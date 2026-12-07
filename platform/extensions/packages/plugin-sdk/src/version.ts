@@ -47,7 +47,7 @@
  * The revision started at 557, the number of commits that had changed the
  * contract's sources when the counter was introduced.
  */
-export const API_VERSION = "0.2.567";
+export const API_VERSION = "0.2.568";
 
 /**
  * The caret range that accepts every revision of this SDK's generation
