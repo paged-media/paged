@@ -91,6 +91,7 @@ mod data;
 pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
+mod item_ops;
 mod path_ops;
 /// The set planner at the value level (engine ADR 1319).
 pub mod plan;
@@ -552,6 +553,17 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         )
         .function(guarded(paged_move_frame), js_string!("moveFrame"), 2)
         .function(guarded(paged_resize_frame), js_string!("resizeFrame"), 2)
+        // Engine ADR 1341 — transform and fit page items.
+        .function(
+            guarded(item_ops::paged_transform_item),
+            js_string!("transformItem"),
+            3,
+        )
+        .function(
+            guarded(item_ops::paged_fit_frame),
+            js_string!("fitFrame"),
+            2,
+        )
         .function(guarded(paged_link_frames), js_string!("linkFrames"), 2)
         .function(guarded(paged_unlink_frames), js_string!("unlinkFrames"), 1)
         // shape inserts

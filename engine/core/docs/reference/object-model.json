@@ -1,14 +1,17 @@
 {
   "about": "paged's object model (engine ADR 1322): the objects a paged.* script holds. Generated from the scripting catalog (`cargo run -p paged-script --example emit-object-model`); a test fails while it is stale. Properties are the catalog's rows of each kind's object schema, read and written by their paths; `units` marks a length (converted to the script's unit), `origin` a position in spread coordinates (converted to the script's origin), `object` a reference read as an object of that kind.",
   "collection": {
+    "add": "add(properties) creates an item where the collection says how (its `add`) and writes the properties to it in the same step; an item kind's `frameBounds` places it",
     "everyItem": "reads answer an array; writes apply to every item as one paged.batch",
     "methods": [
       "item",
       "itemByName",
       "itemById",
+      "itemByRange",
       "where",
       "everyItem",
-      "toArray"
+      "toArray",
+      "add"
     ],
     "properties": [
       "length"
@@ -86,6 +89,10 @@
       ],
       "collections": [
         {
+          "add": {
+            "calls": "paged.insertPage",
+            "creates": "page"
+          },
           "name": "pages",
           "of": "page",
           "source": {
@@ -106,6 +113,10 @@
           "summary": "The spreads, in document order."
         },
         {
+          "add": {
+            "calls": "paged.createMaster",
+            "creates": "master"
+          },
           "name": "masters",
           "of": "master",
           "source": {
@@ -135,6 +146,10 @@
           "summary": "Every page item on the spreads, the members of groups included, in document order."
         },
         {
+          "add": {
+            "calls": "paged.layerInsert",
+            "creates": "layer"
+          },
           "name": "layers",
           "of": "layer",
           "source": {
@@ -145,6 +160,10 @@
           "summary": "The layers, front to back."
         },
         {
+          "add": {
+            "calls": "paged.createSwatch",
+            "creates": "swatch"
+          },
           "name": "swatches",
           "of": "swatch",
           "source": {
@@ -155,6 +174,10 @@
           "summary": "The swatches."
         },
         {
+          "add": {
+            "calls": "paged.createParagraphStyle",
+            "creates": "paragraphStyle"
+          },
           "name": "paragraphStyles",
           "of": "style",
           "source": {
@@ -165,6 +188,10 @@
           "summary": "The paragraph styles."
         },
         {
+          "add": {
+            "calls": "paged.createCharacterStyle",
+            "creates": "characterStyle"
+          },
           "name": "characterStyles",
           "of": "style",
           "source": {
@@ -175,6 +202,10 @@
           "summary": "The character styles."
         },
         {
+          "add": {
+            "calls": "paged.createObjectStyle",
+            "creates": "objectStyle"
+          },
           "name": "objectStyles",
           "of": "style",
           "source": {
@@ -193,6 +224,84 @@
             "prefix": "section:"
           },
           "summary": "The numbering sections."
+        },
+        {
+          "add": {
+            "calls": "paged.insertTextFrame",
+            "creates": "textFrame"
+          },
+          "name": "textFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > spread > page > textFrame, {self} > spread > textFrame"
+          },
+          "summary": "The text frames."
+        },
+        {
+          "add": {
+            "calls": "paged.insertFrame",
+            "creates": "rectangle"
+          },
+          "name": "rectangles",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > spread > page > rectangle, {self} > spread > rectangle"
+          },
+          "summary": "The rectangles (graphic frames)."
+        },
+        {
+          "add": {
+            "calls": "paged.insertOval",
+            "creates": "oval"
+          },
+          "name": "ovals",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > spread > page > oval, {self} > spread > oval"
+          },
+          "summary": "The ovals."
+        },
+        {
+          "add": {
+            "calls": "paged.insertPath",
+            "creates": "polygon"
+          },
+          "name": "polygons",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > spread > page > polygon, {self} > spread > polygon"
+          },
+          "summary": "The polygons."
+        },
+        {
+          "add": {
+            "calls": "paged.insertLine",
+            "creates": "graphicLine"
+          },
+          "name": "graphicLines",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > spread > page > graphicLine, {self} > spread > graphicLine"
+          },
+          "summary": "The graphic lines."
+        },
+        {
+          "add": {
+            "calls": "paged.createGroup",
+            "creates": "group"
+          },
+          "name": "groups",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > spread > page > group, {self} > spread > group"
+          },
+          "summary": "The groups."
         }
       ],
       "kind": "document",
@@ -519,6 +628,69 @@
         },
         {
           "access": "readWrite",
+          "name": "documentRulerOrigin",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SpreadOrigin",
+              "PageOrigin",
+              "SpineOrigin"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentHorizontalUnits",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Points",
+              "Picas",
+              "Inches",
+              "InchesDecimal",
+              "Millimeters",
+              "Centimeters",
+              "Ciceros",
+              "Agates",
+              "Pixels"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentVerticalUnits",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Points",
+              "Picas",
+              "Inches",
+              "InchesDecimal",
+              "Millimeters",
+              "Centimeters",
+              "Ciceros",
+              "Agates",
+              "Pixels"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "documentZeroPoint",
+          "nullable": true,
+          "type": {
+            "kind": "list",
+            "of": {
+              "kind": "length"
+            }
+          },
+          "units": "lengths"
+        },
+        {
+          "access": "readWrite",
           "name": "defaultFillColor",
           "nullable": true,
           "type": {
@@ -675,6 +847,93 @@
             "selector": "{self} > frame"
           },
           "summary": "The page items on the page (a group as one item)."
+        },
+        {
+          "name": "allFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} frame"
+          },
+          "summary": "Every page item on the page, the members of groups included."
+        },
+        {
+          "add": {
+            "calls": "paged.insertTextFrame",
+            "creates": "textFrame"
+          },
+          "name": "textFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > textFrame"
+          },
+          "summary": "The text frames."
+        },
+        {
+          "add": {
+            "calls": "paged.insertFrame",
+            "creates": "rectangle"
+          },
+          "name": "rectangles",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > rectangle"
+          },
+          "summary": "The rectangles (graphic frames)."
+        },
+        {
+          "add": {
+            "calls": "paged.insertOval",
+            "creates": "oval"
+          },
+          "name": "ovals",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > oval"
+          },
+          "summary": "The ovals."
+        },
+        {
+          "add": {
+            "calls": "paged.insertPath",
+            "creates": "polygon"
+          },
+          "name": "polygons",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > polygon"
+          },
+          "summary": "The polygons."
+        },
+        {
+          "add": {
+            "calls": "paged.insertLine",
+            "creates": "graphicLine"
+          },
+          "name": "graphicLines",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > graphicLine"
+          },
+          "summary": "The graphic lines."
+        },
+        {
+          "add": {
+            "calls": "paged.createGroup",
+            "creates": "group"
+          },
+          "name": "groups",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > group"
+          },
+          "summary": "The groups."
         }
       ],
       "kind": "page",
@@ -750,6 +1009,17 @@
             }
           },
           "summary": "A new oval at bounds on the page; answers it.",
+          "this": "id"
+        },
+        {
+          "args": [
+            "objects",
+            "value"
+          ],
+          "calls": "paged.overrideMasterItems",
+          "name": "overrideMasterItems",
+          "returns": "value",
+          "summary": "Copy master items onto the page (the master's stop drawing there).",
           "this": "id"
         }
       ],
@@ -901,6 +1171,84 @@
             "selector": "{self} frame"
           },
           "summary": "Every page item on the spread, the members of groups included."
+        },
+        {
+          "add": {
+            "calls": "paged.insertTextFrame",
+            "creates": "textFrame"
+          },
+          "name": "textFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page > textFrame, {self} > textFrame"
+          },
+          "summary": "The text frames."
+        },
+        {
+          "add": {
+            "calls": "paged.insertFrame",
+            "creates": "rectangle"
+          },
+          "name": "rectangles",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page > rectangle, {self} > rectangle"
+          },
+          "summary": "The rectangles (graphic frames)."
+        },
+        {
+          "add": {
+            "calls": "paged.insertOval",
+            "creates": "oval"
+          },
+          "name": "ovals",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page > oval, {self} > oval"
+          },
+          "summary": "The ovals."
+        },
+        {
+          "add": {
+            "calls": "paged.insertPath",
+            "creates": "polygon"
+          },
+          "name": "polygons",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page > polygon, {self} > polygon"
+          },
+          "summary": "The polygons."
+        },
+        {
+          "add": {
+            "calls": "paged.insertLine",
+            "creates": "graphicLine"
+          },
+          "name": "graphicLines",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page > graphicLine, {self} > graphicLine"
+          },
+          "summary": "The graphic lines."
+        },
+        {
+          "add": {
+            "calls": "paged.createGroup",
+            "creates": "group"
+          },
+          "name": "groups",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > page > group, {self} > group"
+          },
+          "summary": "The groups."
         }
       ],
       "kind": "spread",
@@ -940,10 +1288,82 @@
             "selector": "{self} > frame"
           },
           "summary": "The page items on the master."
+        },
+        {
+          "name": "allFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} frame"
+          },
+          "summary": "Every page item on the master, the members of groups included."
+        },
+        {
+          "name": "textFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > textFrame"
+          },
+          "summary": "The text frames."
+        },
+        {
+          "name": "rectangles",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > rectangle"
+          },
+          "summary": "The rectangles (graphic frames)."
+        },
+        {
+          "name": "ovals",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > oval"
+          },
+          "summary": "The ovals."
+        },
+        {
+          "name": "polygons",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > polygon"
+          },
+          "summary": "The polygons."
+        },
+        {
+          "name": "graphicLines",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > graphicLine"
+          },
+          "summary": "The graphic lines."
+        },
+        {
+          "name": "groups",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > group"
+          },
+          "summary": "The groups."
         }
       ],
       "kind": "master",
-      "methods": [],
+      "methods": [
+        {
+          "args": [],
+          "calls": "paged.deleteMaster",
+          "name": "delete",
+          "returns": "value",
+          "summary": "Delete the master (no page may apply it).",
+          "this": "id"
+        }
+      ],
       "properties": [
         {
           "access": "readWrite",
@@ -2020,6 +2440,69 @@
             "selector": "{self} > frame"
           },
           "summary": "A group's members."
+        },
+        {
+          "name": "allFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} frame"
+          },
+          "summary": "Every page item in a group, the members of nested groups included."
+        },
+        {
+          "name": "textFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > textFrame"
+          },
+          "summary": "The text frames."
+        },
+        {
+          "name": "rectangles",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > rectangle"
+          },
+          "summary": "The rectangles (graphic frames)."
+        },
+        {
+          "name": "ovals",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > oval"
+          },
+          "summary": "The ovals."
+        },
+        {
+          "name": "polygons",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > polygon"
+          },
+          "summary": "The polygons."
+        },
+        {
+          "name": "graphicLines",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > graphicLine"
+          },
+          "summary": "The graphic lines."
+        },
+        {
+          "name": "groups",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > group"
+          },
+          "summary": "The groups."
         }
       ],
       "kind": "frame",
@@ -2100,6 +2583,27 @@
           "name": "inspect",
           "returns": "json",
           "summary": "Every property of the item, as the Inspector reads it.",
+          "this": "address"
+        },
+        {
+          "args": [
+            "change",
+            "about"
+          ],
+          "calls": "paged.transformItem",
+          "name": "transform",
+          "returns": "value",
+          "summary": "Move, rotate, scale, shear or reflect the item about a reference point: { translate, moveTo, rotate, scale, shear, reflect, matrix }, an AnchorPoint name or [x, y].",
+          "this": "address"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.fitFrame",
+          "name": "fit",
+          "returns": "value",
+          "summary": "Fit the frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent) or the frame to its picture (FrameToContent).",
           "this": "address"
         }
       ],
@@ -4312,6 +4816,36 @@
         },
         {
           "access": "derived",
+          "name": "spread",
+          "nullable": true,
+          "object": "spread",
+          "type": {
+            "kind": "ref",
+            "to": "spread"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "group",
+          "nullable": true,
+          "object": "frame",
+          "type": {
+            "kind": "ref",
+            "to": "pageItem"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "visibleBounds",
+          "nullable": false,
+          "origin": true,
+          "type": {
+            "kind": "bounds"
+          },
+          "units": "bounds"
+        },
+        {
+          "access": "derived",
           "name": "frameText",
           "nullable": true,
           "type": {
@@ -4343,6 +4877,84 @@
             "selector": "{self} > frame"
           },
           "summary": "The page items on the layer."
+        },
+        {
+          "add": {
+            "calls": "paged.insertTextFrame",
+            "creates": "textFrame"
+          },
+          "name": "textFrames",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > textFrame"
+          },
+          "summary": "The text frames."
+        },
+        {
+          "add": {
+            "calls": "paged.insertFrame",
+            "creates": "rectangle"
+          },
+          "name": "rectangles",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > rectangle"
+          },
+          "summary": "The rectangles (graphic frames)."
+        },
+        {
+          "add": {
+            "calls": "paged.insertOval",
+            "creates": "oval"
+          },
+          "name": "ovals",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > oval"
+          },
+          "summary": "The ovals."
+        },
+        {
+          "add": {
+            "calls": "paged.insertPath",
+            "creates": "polygon"
+          },
+          "name": "polygons",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > polygon"
+          },
+          "summary": "The polygons."
+        },
+        {
+          "add": {
+            "calls": "paged.insertLine",
+            "creates": "graphicLine"
+          },
+          "name": "graphicLines",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > graphicLine"
+          },
+          "summary": "The graphic lines."
+        },
+        {
+          "add": {
+            "calls": "paged.createGroup",
+            "creates": "group"
+          },
+          "name": "groups",
+          "of": "frame",
+          "source": {
+            "kind": "query",
+            "selector": "{self} > group"
+          },
+          "summary": "The groups."
         }
       ],
       "kind": "layer",
@@ -6346,7 +6958,9 @@
     "defaultUnits": "pt",
     "origins": [
       "page",
-      "spread"
+      "spread",
+      "spine",
+      "ruler"
     ],
     "units": [
       "pt",
@@ -6354,7 +6968,10 @@
       "cm",
       "in",
       "pc",
-      "px"
+      "px",
+      "ci",
+      "ag",
+      "ruler"
     ]
   }
 }

@@ -67,6 +67,24 @@ pub struct Collection {
     pub of: &'static str,
     pub source: Source,
     pub summary: &'static str,
+    /// How `add(properties)` creates an item of it (engine ADR 1340);
+    /// `None` for a collection that takes none.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub add: Option<Add>,
+}
+
+/// How a collection creates an item: the kind of item it makes and the
+/// `paged.*` function that makes it. The properties `add` is given are
+/// written to the new item in the same step.
+#[derive(Debug, Clone, Copy, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct Add {
+    pub creates: &'static str,
+    pub calls: &'static str,
+}
+
+const fn adds(creates: &'static str, calls: &'static str) -> Option<Add> {
+    Some(Add { creates, calls })
 }
 
 /// Where a collection's items come from: always a `paged.*` read.
@@ -105,6 +123,14 @@ pub enum Arg {
     Length,
     /// An object or an address: passed as the address.
     Object,
+    /// A list of objects or addresses: passed as their addresses.
+    Objects,
+    /// A transform's change (`paged.transformItem`): its `translate` in the
+    /// script's units, its `moveTo` in the script's units and origin.
+    Change,
+    /// A reference point: an `AnchorPoint` name as given, or `[x, y]` in
+    /// the script's units and origin.
+    About,
 }
 
 /// What a method answers.
@@ -184,6 +210,23 @@ const fn query(
         of,
         source: Source::Query { selector },
         summary,
+        add: None,
+    }
+}
+
+const fn query_add(
+    name: &'static str,
+    of: &'static str,
+    selector: &'static str,
+    add: Option<Add>,
+    summary: &'static str,
+) -> Collection {
+    Collection {
+        name,
+        of,
+        source: Source::Query { selector },
+        summary,
+        add,
     }
 }
 
@@ -199,7 +242,124 @@ const fn catalog(
         of,
         source: Source::Catalog { collection, prefix },
         summary,
+        add: None,
     }
+}
+
+const fn catalog_add(
+    name: &'static str,
+    of: &'static str,
+    collection: &'static str,
+    prefix: &'static str,
+    add: Option<Add>,
+    summary: &'static str,
+) -> Collection {
+    Collection {
+        name,
+        of,
+        source: Source::Catalog { collection, prefix },
+        summary,
+        add,
+    }
+}
+
+const TEXT_FRAME: Option<Add> = adds("textFrame", "paged.insertTextFrame");
+const RECTANGLE: Option<Add> = adds("rectangle", "paged.insertFrame");
+const OVAL: Option<Add> = adds("oval", "paged.insertOval");
+const POLYGON: Option<Add> = adds("polygon", "paged.insertPath");
+const GRAPHIC_LINE: Option<Add> = adds("graphicLine", "paged.insertLine");
+const GROUP: Option<Add> = adds("group", "paged.createGroup");
+
+/// The collections of every page-item kind on an owner (engine ADR 1340):
+/// `textFrames`, `rectangles`, `ovals`, `polygons`, `graphicLines` and
+/// `groups`, the owner's own items (a group as one item), and `add` where
+/// the owner takes new items.
+macro_rules! item_collections {
+    ($sel:ident, $add:expr) => {
+        [
+            query_add(
+                "textFrames",
+                "frame",
+                $sel!("textFrame"),
+                $add(TEXT_FRAME),
+                "The text frames.",
+            ),
+            query_add(
+                "rectangles",
+                "frame",
+                $sel!("rectangle"),
+                $add(RECTANGLE),
+                "The rectangles (graphic frames).",
+            ),
+            query_add("ovals", "frame", $sel!("oval"), $add(OVAL), "The ovals."),
+            query_add(
+                "polygons",
+                "frame",
+                $sel!("polygon"),
+                $add(POLYGON),
+                "The polygons.",
+            ),
+            query_add(
+                "graphicLines",
+                "frame",
+                $sel!("graphicLine"),
+                $add(GRAPHIC_LINE),
+                "The graphic lines.",
+            ),
+            query_add(
+                "groups",
+                "frame",
+                $sel!("group"),
+                $add(GROUP),
+                "The groups.",
+            ),
+        ]
+    };
+}
+macro_rules! on_page {
+    ($k:literal) => {
+        concat!("{self} > ", $k)
+    };
+}
+macro_rules! on_spread {
+    ($k:literal) => {
+        concat!("{self} > page > ", $k, ", {self} > ", $k)
+    };
+}
+macro_rules! on_document {
+    ($k:literal) => {
+        concat!("{self} > spread > page > ", $k, ", {self} > spread > ", $k)
+    };
+}
+const fn yes(a: Option<Add>) -> Option<Add> {
+    a
+}
+const fn no(_: Option<Add>) -> Option<Add> {
+    None
+}
+const PAGE_ITEMS_ON_PAGE: [Collection; 6] = item_collections!(on_page, yes);
+const PAGE_ITEMS_ON_SPREAD: [Collection; 6] = item_collections!(on_spread, yes);
+const PAGE_ITEMS_ON_DOCUMENT: [Collection; 6] = item_collections!(on_document, yes);
+const PAGE_ITEMS_ON_LAYER: [Collection; 6] = item_collections!(on_page, yes);
+const PAGE_ITEMS_ON_MASTER: [Collection; 6] = item_collections!(on_page, no);
+const PAGE_ITEMS_IN_GROUP: [Collection; 6] = item_collections!(on_page, no);
+
+/// `a` followed by `b`, as one table.
+const fn join<const A: usize, const B: usize, const N: usize>(
+    a: [Collection; A],
+    b: [Collection; B],
+) -> [Collection; N] {
+    let mut out = [a[0]; N];
+    let mut i = 0;
+    while i < A {
+        out[i] = a[i];
+        i += 1;
+    }
+    while i < N {
+        out[i] = b[i - A];
+        i += 1;
+    }
+    out
 }
 
 const PAGE_ITEMS: &[&str] = &[
@@ -225,6 +385,164 @@ const fn kind(name: &'static str, summary: &'static str) -> Kind {
     }
 }
 
+const DOCUMENT_OWN: [Collection; 11] = [
+    catalog_add(
+        "pages",
+        "page",
+        "pages",
+        "page:",
+        adds("page", "paged.insertPage"),
+        "The body pages, in document order.",
+    ),
+    catalog(
+        "spreads",
+        "spread",
+        "spreads",
+        "spread:",
+        "The spreads, in document order.",
+    ),
+    catalog_add(
+        "masters",
+        "master",
+        "masterPages",
+        "master:",
+        adds("master", "paged.createMaster"),
+        "The master spreads.",
+    ),
+    catalog("stories", "story", "stories", "story:", "The stories."),
+    query(
+        "frames",
+        "frame",
+        "spread frame",
+        "Every page item on the spreads, the members of groups included, in document order.",
+    ),
+    catalog_add(
+        "layers",
+        "layer",
+        "layers",
+        "layer:",
+        adds("layer", "paged.layerInsert"),
+        "The layers, front to back.",
+    ),
+    catalog_add(
+        "swatches",
+        "swatch",
+        "swatches",
+        "swatch:",
+        adds("swatch", "paged.createSwatch"),
+        "The swatches.",
+    ),
+    catalog_add(
+        "paragraphStyles",
+        "style",
+        "paragraphStyles",
+        "style:paragraph/",
+        adds("paragraphStyle", "paged.createParagraphStyle"),
+        "The paragraph styles.",
+    ),
+    catalog_add(
+        "characterStyles",
+        "style",
+        "characterStyles",
+        "style:character/",
+        adds("characterStyle", "paged.createCharacterStyle"),
+        "The character styles.",
+    ),
+    catalog_add(
+        "objectStyles",
+        "style",
+        "objectStyles",
+        "style:object/",
+        adds("objectStyle", "paged.createObjectStyle"),
+        "The object styles.",
+    ),
+    catalog(
+        "sections",
+        "section",
+        "sections",
+        "section:",
+        "The numbering sections.",
+    ),
+];
+const DOCUMENT_COLLECTIONS: [Collection; 17] = join(DOCUMENT_OWN, PAGE_ITEMS_ON_DOCUMENT);
+
+const PAGE_COLLECTIONS: [Collection; 8] = join(
+    [
+        query(
+            "frames",
+            "frame",
+            "{self} > frame",
+            "The page items on the page (a group as one item).",
+        ),
+        query(
+            "allFrames",
+            "frame",
+            "{self} frame",
+            "Every page item on the page, the members of groups included.",
+        ),
+    ],
+    PAGE_ITEMS_ON_PAGE,
+);
+
+const SPREAD_COLLECTIONS: [Collection; 8] = join(
+    [
+        query(
+            "pages",
+            "page",
+            "{self} > page",
+            "The spread's pages, left to right.",
+        ),
+        query(
+            "frames",
+            "frame",
+            "{self} frame",
+            "Every page item on the spread, the members of groups included.",
+        ),
+    ],
+    PAGE_ITEMS_ON_SPREAD,
+);
+
+const MASTER_COLLECTIONS: [Collection; 8] = join(
+    [
+        query(
+            "frames",
+            "frame",
+            "{self} > frame",
+            "The page items on the master.",
+        ),
+        query(
+            "allFrames",
+            "frame",
+            "{self} frame",
+            "Every page item on the master, the members of groups included.",
+        ),
+    ],
+    PAGE_ITEMS_ON_MASTER,
+);
+
+const FRAME_COLLECTIONS: [Collection; 8] = join(
+    [
+        query("frames", "frame", "{self} > frame", "A group's members."),
+        query(
+            "allFrames",
+            "frame",
+            "{self} frame",
+            "Every page item in a group, the members of nested groups included.",
+        ),
+    ],
+    PAGE_ITEMS_IN_GROUP,
+);
+
+const LAYER_COLLECTIONS: [Collection; 7] = join(
+    [query(
+        "frames",
+        "frame",
+        "{self} > frame",
+        "The page items on the layer.",
+    )],
+    PAGE_ITEMS_ON_LAYER,
+);
+
 /// The kinds. A catalog object kind with no entry here is still a kind of
 /// the model (its properties, no collections or methods): [`kinds`] adds
 /// it.
@@ -237,42 +555,7 @@ pub const KINDS: &[Kind] = &[
         rows: &["doc"],
         paths: &[],
         addresses: &["doc"],
-        collections: &[
-            catalog("pages", "page", "pages", "page:", "The body pages, in document order."),
-            catalog("spreads", "spread", "spreads", "spread:", "The spreads, in document order."),
-            catalog("masters", "master", "masterPages", "master:", "The master spreads."),
-            catalog("stories", "story", "stories", "story:", "The stories."),
-            query(
-                "frames",
-                "frame",
-                "spread frame",
-                "Every page item on the spreads, the members of groups included, in document order.",
-            ),
-            catalog("layers", "layer", "layers", "layer:", "The layers, front to back."),
-            catalog("swatches", "swatch", "swatches", "swatch:", "The swatches."),
-            catalog(
-                "paragraphStyles",
-                "style",
-                "paragraphStyles",
-                "style:paragraph/",
-                "The paragraph styles.",
-            ),
-            catalog(
-                "characterStyles",
-                "style",
-                "characterStyles",
-                "style:character/",
-                "The character styles.",
-            ),
-            catalog(
-                "objectStyles",
-                "style",
-                "objectStyles",
-                "style:object/",
-                "The object styles.",
-            ),
-            catalog("sections", "section", "sections", "section:", "The numbering sections."),
-        ],
+        collections: &DOCUMENT_COLLECTIONS,
         methods: &[
             method("undo", "paged.undo", This::None, &[], Returns::Value, "Undo the last step."),
             method("redo", "paged.redo", This::None, &[], Returns::Value, "Redo the last undone step."),
@@ -312,12 +595,7 @@ pub const KINDS: &[Kind] = &[
         rows: &["page"],
         paths: &[],
         addresses: &["page"],
-        collections: &[query(
-            "frames",
-            "frame",
-            "{self} > frame",
-            "The page items on the page (a group as one item).",
-        )],
+        collections: &PAGE_COLLECTIONS,
         methods: &[
             method("delete", "paged.deletePage", This::Id, &[], Returns::Value, "Delete the page."),
             method(
@@ -363,6 +641,14 @@ pub const KINDS: &[Kind] = &[
                 Returns::Object { kind: "frame" },
                 "A new oval at bounds on the page; answers it.",
             ),
+            method(
+                "overrideMasterItems",
+                "paged.overrideMasterItems",
+                This::Id,
+                &[Arg::Objects, Arg::Value],
+                Returns::Value,
+                "Copy master items onto the page (the master's stop drawing there).",
+            ),
         ],
     },
     Kind {
@@ -372,15 +658,7 @@ pub const KINDS: &[Kind] = &[
         rows: &["spread"],
         paths: &[],
         addresses: &["spread"],
-        collections: &[
-            query("pages", "page", "{self} > page", "The spread's pages, left to right."),
-            query(
-                "frames",
-                "frame",
-                "{self} frame",
-                "Every page item on the spread, the members of groups included.",
-            ),
-        ],
+        collections: &SPREAD_COLLECTIONS,
         methods: &[],
     },
     Kind {
@@ -390,13 +668,15 @@ pub const KINDS: &[Kind] = &[
         rows: &["master"],
         paths: &[],
         addresses: &["master"],
-        collections: &[query(
-            "frames",
-            "frame",
-            "{self} > frame",
-            "The page items on the master.",
+        collections: &MASTER_COLLECTIONS,
+        methods: &[method(
+            "delete",
+            "paged.deleteMaster",
+            This::Id,
+            &[],
+            Returns::Value,
+            "Delete the master (no page may apply it).",
         )],
-        methods: &[],
     },
     Kind {
         name: "story",
@@ -413,6 +693,7 @@ pub const KINDS: &[Kind] = &[
                     name: "paged.paragraphs",
                 },
                 summary: "The story's paragraphs, as text ranges.",
+                add: None,
             },
             Collection {
                 name: "frames",
@@ -422,6 +703,7 @@ pub const KINDS: &[Kind] = &[
                     prefix: "textFrame:",
                 },
                 summary: "The text frames the story flows through, head first.",
+                add: None,
             },
         ],
         methods: &[
@@ -477,12 +759,7 @@ pub const KINDS: &[Kind] = &[
         rows: &["frame", "group"],
         paths: &[],
         addresses: PAGE_ITEMS,
-        collections: &[query(
-            "frames",
-            "frame",
-            "{self} > frame",
-            "A group's members.",
-        )],
+        collections: &FRAME_COLLECTIONS,
         methods: &[
             method(
                 "delete",
@@ -548,6 +825,24 @@ pub const KINDS: &[Kind] = &[
                 Returns::Json,
                 "Every property of the item, as the Inspector reads it.",
             ),
+            method(
+                "transform",
+                "paged.transformItem",
+                This::Address,
+                &[Arg::Change, Arg::About],
+                Returns::Value,
+                "Move, rotate, scale, shear or reflect the item about a reference point: { translate, \
+                 moveTo, rotate, scale, shear, reflect, matrix }, an AnchorPoint name or [x, y].",
+            ),
+            method(
+                "fit",
+                "paged.fitFrame",
+                This::Address,
+                &[Arg::Value],
+                Returns::Value,
+                "Fit the frame's picture to the frame (Proportionally, FillProportionally, \
+                 ContentToFrame, CenterContent) or the frame to its picture (FrameToContent).",
+            ),
         ],
     },
     Kind {
@@ -557,12 +852,7 @@ pub const KINDS: &[Kind] = &[
         rows: &["layer"],
         paths: &[],
         addresses: &["layer"],
-        collections: &[query(
-            "frames",
-            "frame",
-            "{self} > frame",
-            "The page items on the layer.",
-        )],
+        collections: &LAYER_COLLECTIONS,
         methods: &[method(
             "delete",
             "paged.layerRemove",
@@ -631,7 +921,34 @@ pub const UNITS: &[(&str, f64)] = &[
     ("in", 72.0),
     ("pc", 12.0),
     ("px", 1.0),
+    // A cicero as InDesign measures it (twelve Didot points).
+    ("ci", 12.787_875),
+    // An agate: fourteen to the inch.
+    ("ag", 72.0 / 14.0),
 ];
+
+/// The document's ruler units (`doc.documentHorizontalUnits`, IDML's
+/// spelling) as the units above: what `units: "ruler"` reads in.
+pub const RULER_UNITS: &[(&str, &str)] = &[
+    ("Points", "pt"),
+    ("Picas", "pc"),
+    ("Inches", "in"),
+    ("InchesDecimal", "in"),
+    ("Millimeters", "mm"),
+    ("Centimeters", "cm"),
+    ("Ciceros", "ci"),
+    ("Agates", "ag"),
+    ("Pixels", "px"),
+];
+
+/// The rows other than IDML's `GeometricBounds` that hold a position the
+/// script's origin moves (engine ADR 1342).
+pub const POSITIONS: &[&str] = &["visibleBounds"];
+
+/// What positions are measured from (engine ADR 1342): the item's page,
+/// its spread's top-left, the spread's spine, or the document's rulers
+/// (its ruler origin, moved by its zero point).
+pub const ORIGINS: &[&str] = &["page", "spread", "spine", "ruler"];
 
 /// Every kind: [`KINDS`] and every other object kind of the catalog (its
 /// properties only).
@@ -661,6 +978,8 @@ fn table() -> Value {
         "kinds": kinds(),
         "references": REFERENCES.iter().map(|(to, kind, prefix)| json!({ "to": to, "kind": kind, "prefix": prefix })).collect::<Vec<_>>(),
         "units": UNITS.iter().map(|(u, pt)| json!([u, pt])).collect::<Vec<_>>(),
+        "rulerUnits": RULER_UNITS.iter().map(|(r, u)| json!([r, u])).collect::<Vec<_>>(),
+        "positions": POSITIONS,
     })
 }
 
@@ -700,7 +1019,8 @@ fn property(row: &paged_introspect::object_schema::ObjectSchemaRow) -> Value {
             .find(|(r, ..)| *r == to)
             .map(|(_, k, _)| *k)
     });
-    let origin = row.idml.iter().any(|a| a.attribute == "GeometricBounds");
+    let origin = row.idml.iter().any(|a| a.attribute == "GeometricBounds")
+        || POSITIONS.contains(&row.path.as_str());
     let mut p = json!({
         "name": row.path,
         "type": row.value_type,
@@ -785,13 +1105,16 @@ pub fn description() -> Value {
         },
         "collection": {
             "properties": ["length"],
-            "methods": ["item", "itemByName", "itemById", "where", "everyItem", "toArray"],
-            "everyItem": "reads answer an array; writes apply to every item as one paged.batch"
+            "methods": ["item", "itemByName", "itemById", "itemByRange", "where", "everyItem", "toArray", "add"],
+            "everyItem": "reads answer an array; writes apply to every item as one paged.batch",
+            "add": "add(properties) creates an item where the collection says how (its `add`) and \
+                    writes the properties to it in the same step; an item kind's `frameBounds` \
+                    places it"
         },
         "settings": {
-            "units": UNITS.iter().map(|(u, _)| *u).collect::<Vec<_>>(),
+            "units": UNITS.iter().map(|(u, _)| *u).chain(["ruler"]).collect::<Vec<_>>(),
             "defaultUnits": "pt",
-            "origins": ["page", "spread"],
+            "origins": ORIGINS,
             "defaultOrigin": "page",
             "defaultDpi": 72
         },

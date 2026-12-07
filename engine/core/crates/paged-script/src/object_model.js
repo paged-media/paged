@@ -23,20 +23,30 @@
   }
   const REFS = new Map(MODEL.references.map((r) => [r.to, r]));
   const POINTS = new Map(MODEL.units);
+  // The document's ruler units (IDML's spelling) as the units above.
+  const RULER = new Map(MODEL.rulerUnits);
+  // Rows besides IDML's GeometricBounds that hold a position.
+  const POSITIONS = new Set(MODEL.positions);
+  const ORIGINS = ["page", "spread", "spine", "ruler"];
 
   // ------------------------------------------------------------ settings
   const settings = { units: "pt", origin: "page", dpi: 72 };
   function checkUnits(u) {
-    if (!POINTS.has(u)) {
+    if (u !== "ruler" && !POINTS.has(u)) {
       throw new TypeError(
-        "units: one of " + Array.from(POINTS.keys()).join(", ") + ", not " + u,
+        "units: one of " +
+          Array.from(POINTS.keys()).join(", ") +
+          " or ruler, not " +
+          u,
       );
     }
     return u;
   }
   function checkOrigin(o) {
-    if (o !== "page" && o !== "spread") {
-      throw new TypeError("origin: page or spread, not " + o);
+    if (ORIGINS.indexOf(o) < 0) {
+      throw new TypeError(
+        "origin: one of " + ORIGINS.join(", ") + ", not " + o,
+      );
     }
     return o;
   }
@@ -64,11 +74,36 @@
     },
     enumerable: true,
   });
-  // Points per unit, for a call's options or the script's settings.
-  function scale(opts) {
+  // Points per unit of `u`.
+  function factor(u, dpi) {
+    return u === "px" ? 72 / dpi : POINTS.get(u);
+  }
+  // The document's rulers (engine ADR 1342): its units across and down,
+  // its ruler origin and its zero point.
+  function rulers(doc) {
+    const read = (path) => {
+      const raw = within(doc, () => paged.get("doc", path));
+      const v = raw === null || raw === undefined ? null : JSON.parse(raw);
+      return v && typeof v === "object" && "value" in v ? v.value : v;
+    };
+    return {
+      h: RULER.get(read("documentHorizontalUnits")) || "pt",
+      v: RULER.get(read("documentVerticalUnits")) || "pt",
+      origin: read("documentRulerOrigin") || "SpreadOrigin",
+      zero: read("documentZeroPoint") || [0, 0],
+    };
+  }
+  // Points per unit across and down, for a call's options or the
+  // script's settings: the document's ruler units under `ruler`.
+  function scales(doc, opts) {
     const u = checkUnits((opts && opts.units) || settings.units);
     const dpi = (opts && opts.dpi) || settings.dpi;
-    return u === "px" ? 72 / dpi : POINTS.get(u);
+    if (u !== "ruler") {
+      const f = factor(u, dpi);
+      return [f, f];
+    }
+    const r = rulers(doc);
+    return [factor(r.h, dpi), factor(r.v, dpi)];
   }
   function originOf(opts) {
     return checkOrigin((opts && opts.origin) || settings.origin);
@@ -220,11 +255,15 @@
         else if (t.kind === "list" && t.of && t.of.kind === "ref") {
           ref = REFS.get(t.of.to) || null;
         }
+        // A swatch's components and tint are not lengths.
+        if (r.addressKind === "swatch") units = null;
         rows.set(r.path, {
           path: r.path,
           writable: r.access === "readWrite",
           units,
-          origin: (r.idml || []).some((a) => a.attribute === "GeometricBounds"),
+          origin:
+            (r.idml || []).some((a) => a.attribute === "GeometricBounds") ||
+            POSITIONS.has(r.path),
           ref,
           list: t.kind === "list",
           heavy: !!r.heavy,
@@ -322,11 +361,12 @@
   }
 
   // ------------------------------------------------------ reads and writes
+  function pagesOf(doc) {
+    return JSON.parse(within(doc, () => paged.pages()));
+  }
   function pageOrigin(doc, pageId) {
     if (!pageId) return [0, 0];
-    const page = JSON.parse(within(doc, () => paged.pages())).find(
-      (p) => p.selfId === pageId,
-    );
+    const page = pagesOf(doc).find((p) => p.selfId === pageId);
     return (page && page.pageOrigin) || [0, 0];
   }
   // The page a position row of `t` is relative to under the page origin.
@@ -335,6 +375,67 @@
     const raw = within(t.doc, () => paged.get(t.address, "page"));
     const v = raw === null || raw === undefined ? null : JSON.parse(raw);
     return v && v.value ? v.value : null;
+  }
+  // The spread `t` is on: a page's, an item's (the pasteboard included).
+  function spreadOf(t, pages) {
+    if (t.kind.name === "spread") return idOf(t.address);
+    if (t.kind.name === "page") {
+      const page = pages.find((p) => p.selfId === idOf(t.address));
+      return page ? page.spreadId : null;
+    }
+    const raw = within(t.doc, () => paged.get(t.address, "spread"));
+    const v = raw === null || raw === undefined ? null : JSON.parse(raw);
+    return v && v.value ? v.value : null;
+  }
+  // A spread's top-left and its spine (where its left-hand pages meet
+  // its right-hand ones; a lone page's binding edge), in its coordinates.
+  function spreadFrame(pages, spreadId) {
+    const on = pages.filter((p) => p.spreadId === spreadId && p.pageOrigin);
+    if (on.length === 0) return { corner: [0, 0], spine: 0 };
+    const xs = on.map((p) => p.pageOrigin[0]);
+    const ys = on.map((p) => p.pageOrigin[1]);
+    const corner = [Math.min(...xs), Math.min(...ys)];
+    const recto = on.find((p) => p.bindingEdge !== "right");
+    let spine = corner[0];
+    if (recto) spine = recto.pageOrigin[0];
+    else {
+      const verso = on[on.length - 1];
+      spine = verso.pageOrigin[0] + ((verso.sizePt && verso.sizePt[0]) || 0);
+    }
+    return { corner, spine };
+  }
+  // The point, in spread coordinates, the positions of `t` are measured
+  // from under the call's origin (engine ADR 1342): its page's top-left,
+  // its spread's top-left or spine, or the document's ruler origin moved
+  // by its zero point. A page's own bounds are measured from its
+  // spread's top-left under the rulers, as InDesign shows them.
+  function originPoint(t, opts) {
+    let o = originOf(opts);
+    let zero = [0, 0];
+    if (o === "ruler") {
+      const r = rulers(t.doc);
+      zero = r.zero;
+      o =
+        t.kind.name === "page" || r.origin === "SpreadOrigin"
+          ? "spread"
+          : r.origin === "SpineOrigin"
+            ? "spine"
+            : "page";
+    }
+    const pages = pagesOf(t.doc);
+    let at;
+    if (o === "page") {
+      const id = originPage(t);
+      const page = id ? pages.find((p) => p.selfId === id) : null;
+      at =
+        page && page.pageOrigin
+          ? page.pageOrigin
+          : spreadFrame(pages, spreadOf(t, pages)).corner;
+    } else {
+      const f = spreadFrame(pages, spreadOf(t, pages));
+      at = o === "spine" ? [f.spine, f.corner[1]] : f.corner;
+    }
+    return [at[0] + zero[0], at[1] + zero[1]];
   }
   function shift(bounds, origin, sign) {
     const [x, y] = origin;
@@ -348,12 +449,14 @@
   // A position row (IDML's GeometricBounds) holds the object's bounds in
   // its own coordinates; its ItemTransform places them on the spread. The
   // transform `[a, b, c, d, tx, ty]` of `t`: a page's moves its bounds to
-  // its origin on the spread, an item's is its `frameTransform`.
+  // its origin on the spread, an item's is its `frameTransform`; a group's
+  // bounds are its members' on the spread already.
   function placement(t, inner) {
     if (t.kind.name === "page") {
       const [x, y] = pageOrigin(t.doc, idOf(t.address));
       return [1, 0, 0, 1, x - inner[1], y - inner[0]];
     }
+    if (t.address.indexOf("group:") === 0) return [1, 0, 0, 1, 0, 0];
     const raw = within(t.doc, () => paged.get(t.address, "frameTransform"));
     const v = raw === null || raw === undefined ? null : JSON.parse(raw);
     const m = v && Array.isArray(v.value) ? v.value : null;
@@ -390,9 +493,7 @@
   }
   // Stored bounds as the script's origin sees them, in points.
   function positioned(t, v, opts) {
-    const spread = through(placement(t, v), v);
-    if (originOf(opts) !== "page") return spread;
-    return shift(spread, pageOrigin(t.doc, originPage(t)), -1);
+    return shift(through(placement(t, v), v), originPoint(t, opts), -1);
   }
   // Bounds in the script's origin, in points, as the row stores them.
   function stored(t, path, b, opts) {
@@ -402,10 +503,7 @@
       now && Array.isArray(now.value)
         ? now.value
         : [0, 0, b[2] - b[0], b[3] - b[1]];
-    const spread =
-      originOf(opts) === "page"
-        ? shift(b, pageOrigin(t.doc, originPage(t)), 1)
-        : b;
+    const spread = shift(b, originPoint(t, opts), 1);
     return through(inverse(t, path, placement(t, inner)), spread);
   }
 
@@ -455,30 +553,45 @@
     return out;
   }
 
+  // Lengths across and down: a box's left and right are across, its top
+  // and bottom down; a point [x, y] is across then down.
   function toScript(t, row, v, opts) {
     if (!row.units) return v;
-    const f = scale(opts);
+    const [h, d] = scales(t.doc, opts);
     if (row.units === "bounds" && Array.isArray(v)) {
       if (row.origin) v = positioned(t, v, opts);
-      return v.map((n) => n / f);
+      return [v[0] / d, v[1] / h, v[2] / d, v[3] / h];
     }
-    if (row.units === "lengths" && Array.isArray(v)) return v.map((n) => n / f);
-    if (row.units === "length" && typeof v === "number") return v / f;
+    if (row.units === "lengths" && Array.isArray(v)) {
+      return v.length === 2 ? [v[0] / h, v[1] / d] : v.map((n) => n / h);
+    }
+    if (row.units === "length" && typeof v === "number") return v / h;
     return v;
   }
 
   function toPoints(t, row, v, opts) {
     if (v && typeof v === "object" && !Array.isArray(v) && "address" in v) {
-      return v.address;
+      // A reference row stores the object's own id (`Layer/u1`,
+      // `ObjectStyle/u4`), as a read answers it.
+      if (row.ref && v.address.indexOf(row.ref.prefix) === 0) {
+        return v.address.slice(row.ref.prefix.length);
+      }
+      return row.ref ? idOf(v.address) : v.address;
+    }
+    // An address written as text, the same.
+    if (row.ref && typeof v === "string" && v.indexOf(row.ref.prefix) === 0) {
+      return v.slice(row.ref.prefix.length);
     }
     if (!row.units || v === null || v === undefined) return v;
-    const f = scale(opts);
+    const [h, d] = scales(t.doc, opts);
     if (row.units === "bounds" && Array.isArray(v)) {
-      const b = v.map((n) => n * f);
+      const b = [v[0] * d, v[1] * h, v[2] * d, v[3] * h];
       return row.origin ? stored(t, row.path, b, opts) : b;
     }
-    if (row.units === "lengths" && Array.isArray(v)) return v.map((n) => n * f);
-    if (row.units === "length" && typeof v === "number") return v * f;
+    if (row.units === "lengths" && Array.isArray(v)) {
+      return v.length === 2 ? [v[0] * h, v[1] * d] : v.map((n) => n * h);
+    }
+    if (row.units === "length" && typeof v === "number") return v * h;
     return v;
   }
 
@@ -526,7 +639,7 @@
       switch (s.kind) {
         case "query":
           return JSON.parse(
-            paged.query(s.selector.replace("{self}", owner.address)),
+            paged.query(s.selector.split("{self}").join(owner.address)),
           );
         case "catalog":
           return JSON.parse(paged.collection(s.collection)).map(
@@ -552,6 +665,196 @@
     });
   }
 
+  // ------------------------------------------------------------- adding
+  // The page a new item of `owner` goes on: the page itself, a spread's or
+  // the document's first page, a layer's document's first page.
+  function targetPage(owner) {
+    switch (owner.kind.name) {
+      case "page":
+        return idOf(owner.address);
+      case "spread": {
+        const pages = JSON.parse(
+          within(owner.doc, () => paged.query(owner.address + " > page")),
+        );
+        if (pages.length) return idOf(pages[0]);
+        break;
+      }
+      case "document":
+      case "layer": {
+        const pages = pagesOf(owner.doc);
+        if (pages.length) return pages[0].selfId;
+        break;
+      }
+    }
+    throw new TypeError("a " + owner.kind.name + " takes no new page items");
+  }
+  // A Self id no master has yet.
+  function freshMasterId(doc) {
+    const taken = new Set(
+      JSON.parse(within(doc, () => paged.collection("masterPages"))).map(
+        (m) => m.selfId,
+      ),
+    );
+    let n = taken.size + 1;
+    while (taken.has("um" + n)) n++;
+    return "um" + n;
+  }
+  // `add(properties)` of a collection whose `add` says what it creates:
+  // the item made by its paged.* function, then every other property
+  // written to it as one paged.batch (engine ADR 1340).
+  function create(owner, def, props) {
+    const doc = owner.doc;
+    const rest = Object.assign({}, props);
+    const take = (k) => {
+      const v = rest[k];
+      delete rest[k];
+      return v;
+    };
+    const creates = def.add.creates;
+    let made = null;
+    within(doc, () => {
+      switch (creates) {
+        case "textFrame":
+        case "rectangle":
+        case "oval":
+        case "graphicLine":
+        case "polygon": {
+          const pageId = targetPage(owner);
+          const page = {
+            doc,
+            address: "page:" + pageId,
+            kind: KINDS.get("page"),
+          };
+          const given = take("frameBounds");
+          const b = argument(page, "pageBounds", given || [0, 0, 72, 72]);
+          if (creates === "textFrame") made = paged.insertTextFrame(pageId, b);
+          else if (creates === "rectangle") made = paged.insertFrame(pageId, b);
+          else if (creates === "oval") made = paged.insertOval(pageId, b);
+          else if (creates === "graphicLine") {
+            made = paged.insertLine(pageId, [b[1], b[0]], [b[3], b[2]]);
+          } else {
+            made = paged.insertPath(
+              pageId,
+              [
+                [b[1], b[0]],
+                [b[3], b[0]],
+                [b[3], b[2]],
+                [b[1], b[2]],
+              ],
+              false,
+            );
+          }
+          if (made && owner.kind.name === "layer" && !("itemLayer" in rest)) {
+            rest.itemLayer = { address: owner.address };
+          }
+          break;
+        }
+        case "group": {
+          const items = Array.isArray(props) ? props : take("items");
+          if (!Array.isArray(items) || items.length < 2) {
+            throw new TypeError("groups.add(items): two items or more");
+          }
+          if (Array.isArray(props))
+            for (const k of Object.keys(rest)) delete rest[k];
+          const addresses = items.map(addressOf);
+          if (paged.createGroup(addresses)) {
+            const raw = paged.get(addresses[0], "group");
+            const v = raw ? JSON.parse(raw) : null;
+            made = v && v.value ? paged.address("frame:" + v.value) : null;
+          }
+          break;
+        }
+        case "layer": {
+          const name =
+            take("layerName") ||
+            "Layer " + (JSON.parse(paged.layers()).length + 1);
+          const before = new Set(
+            JSON.parse(paged.layers()).map((l) => l.selfId),
+          );
+          if (paged.layerInsert(JSON.parse(paged.layers()).length, name)) {
+            const l = JSON.parse(paged.layers()).find(
+              (x) => !before.has(x.selfId),
+            );
+            made = l ? "layer:" + l.selfId : null;
+          }
+          break;
+        }
+        case "swatch": {
+          const spec = {
+            space: take("space") || "CMYK",
+            value: take("value") || [0, 0, 0, 100],
+          };
+          for (const k of ["name", "model", "tint"]) {
+            if (k in rest) spec[k] = take(k);
+          }
+          const id = paged.createSwatch(spec);
+          made = id ? "swatch:" + id : null;
+          break;
+        }
+        case "objectStyle":
+        case "paragraphStyle":
+        case "characterStyle": {
+          const spec = {};
+          if ("name" in rest) spec.name = take("name");
+          if ("basedOn" in rest) spec.basedOn = addressOf(take("basedOn"));
+          const fn =
+            creates === "objectStyle"
+              ? paged.createObjectStyle
+              : creates === "paragraphStyle"
+                ? paged.createParagraphStyle
+                : paged.createCharacterStyle;
+          const family = creates.slice(0, -"Style".length);
+          const id = fn(spec);
+          made = id ? "style:" + family + "/" + id : null;
+          break;
+        }
+        case "page": {
+          const after = take("after");
+          const id = paged.insertPage(after ? idOf(addressOf(after)) : null);
+          made = id ? "page:" + id : null;
+          break;
+        }
+        case "master": {
+          const id = freshMasterId(doc);
+          // The document's page size, unless asked for another.
+          const first = pagesOf(doc)[0];
+          const size = (first && first.sizePt) || [612, 792];
+          const spec = { widthPt: size[0], heightPt: size[1] };
+          if ("name" in rest) spec.name = take("name");
+          for (const k of ["widthPt", "heightPt", "duplicateOf"]) {
+            if (k in rest) spec[k] = take(k);
+          }
+          made = paged.createMaster(id, spec) ? "master:" + id : null;
+          break;
+        }
+        default:
+          throw new TypeError("no add for " + creates);
+      }
+    });
+    if (!made) {
+      throw new TypeError(
+        owner.kind.name +
+          "." +
+          def.name +
+          ".add: the engine made no " +
+          creates,
+      );
+    }
+    const obj = objectOf(doc, made, def.of);
+    const keys = Object.keys(rest);
+    if (keys.length)
+      write(
+        keys.map((k) => [unwrap(obj), k, rest[k]]),
+        null,
+      );
+    return obj;
+  }
+
+  // A selector's quoted value.
+  function quote(text) {
+    return '"' + text.replace(/["\\]/g, "\\$&") + '"';
+  }
+
   // A collection: its items read afresh on every access, through its
   // filters (a selector keeps what it matches, a predicate what it
   // accepts).
@@ -570,6 +873,29 @@
       let objects = addresses.map((a) => objectOf(owner.doc, a, def.of));
       for (const f of filters) {
         if (typeof f === "function") objects = objects.filter(f);
+        else if (f && typeof f === "object" && f.range) {
+          // A range: from one item to another, both included, each an
+          // index (from the end when negative), a name or an object.
+          const at = (k) => {
+            if (typeof k === "number") return k < 0 ? objects.length + k : k;
+            if (k && typeof k === "object" && "address" in k) {
+              return objects.findIndex((o) => o.address === k.address);
+            }
+            const named = new Set(
+              within(owner.doc, () =>
+                JSON.parse(paged.query("[name=" + quote(String(k)) + "]")),
+              ),
+            );
+            return objects.findIndex((o) => named.has(o.address));
+          };
+          const a = at(f.range[0]);
+          const b = at(f.range[1]);
+          if (a < 0 || b < 0 || a >= objects.length || b >= objects.length) {
+            objects = [];
+          } else {
+            objects = objects.slice(Math.min(a, b), Math.max(a, b) + 1);
+          }
+        }
       }
       return objects;
     };
@@ -582,15 +908,25 @@
         return api.itemByName(String(key));
       },
       itemByName(name) {
-        const quoted = '"' + String(name).replace(/["\\]/g, "\\$&") + '"';
         return collection(
           owner,
           def,
-          filters.concat(["[name=" + quoted + "]"]),
+          filters.concat(["[name=" + quote(String(name)) + "]"]),
         ).item(0);
       },
       itemById(id) {
         return items().find((o) => idOf(o.address) === String(id)) || null;
+      },
+      itemByRange(from, to) {
+        return collection(owner, def, filters.concat([{ range: [from, to] }]));
+      },
+      add(properties) {
+        if (!def.add) {
+          throw new TypeError(
+            "the " + def.name + " of a " + owner.kind.name + " take no add",
+          );
+        }
+        return create(owner, def, properties || {});
       },
       where(f) {
         if (typeof f !== "string" && typeof f !== "function") {
@@ -680,19 +1016,48 @@
   }
 
   // -------------------------------------------------------------- methods
+  function addressOf(v) {
+    return v && typeof v === "object" && "address" in v ? v.address : v;
+  }
   function argument(t, kind, v) {
     switch (kind) {
       case "object":
-        return v && typeof v === "object" && "address" in v ? v.address : v;
+        return addressOf(v);
+      case "objects":
+        return Array.isArray(v) ? v.map(addressOf) : [addressOf(v)];
       case "length":
-        return typeof v === "number" ? v * scale() : v;
+        return typeof v === "number" ? v * scales(t.doc)[0] : v;
       case "pageBounds": {
         if (!Array.isArray(v)) return v;
-        let b = v.map((n) => n * scale());
-        if (originOf() === "spread" && t.kind.name === "page") {
-          b = shift(b, pageOrigin(t.doc, idOf(t.address)), -1);
+        const [h, d] = scales(t.doc);
+        const b = [v[0] * d, v[1] * h, v[2] * d, v[3] * h];
+        // From the script's origin to the page's own top-left.
+        const o = originPoint(t);
+        const p = pageOrigin(
+          t.doc,
+          t.kind.name === "page" ? idOf(t.address) : originPage(t),
+        );
+        return shift(b, [o[0] - p[0], o[1] - p[1]], 1);
+      }
+      case "change": {
+        if (!v || typeof v !== "object") return v;
+        const [h, d] = scales(t.doc);
+        const out = Object.assign({}, v);
+        if (Array.isArray(v.translate)) {
+          out.translate = [v.translate[0] * h, v.translate[1] * d];
         }
-        return b;
+        if (Array.isArray(v.moveTo)) {
+          const o = originPoint(t);
+          out.moveTo = [v.moveTo[0] * h + o[0], v.moveTo[1] * d + o[1]];
+        }
+        return out;
+      }
+      case "about": {
+        if (v === undefined) return null;
+        if (!Array.isArray(v)) return v;
+        const [h, d] = scales(t.doc);
+        const o = originPoint(t);
+        return [v[0] * h + o[0], v[1] * d + o[1]];
       }
     }
     return v;
