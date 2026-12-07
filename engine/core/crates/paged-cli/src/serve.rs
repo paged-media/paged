@@ -24,11 +24,12 @@
 //! what the engine made of it, so any instance can answer any call.
 //!
 //! `POST /run` with JSON `{file, template?, script?, render?: {page, dpi?},
-//! export?, cmykProfile?}`: `file` is the `.paged` (or `.idml`) as base64;
+//! export?, cmykProfile?, reports?}`: `file` is the `.paged` (or `.idml`) as base64;
 //! the engine loads it, fills the template's fields, runs the script,
 //! renders a page (1-based) and/or exports, and
-//! answers `{output, error, png?, file?, format?, files?}` with bytes as
-//! base64. `GET /healthz` answers `ok`. Nothing else is served, and nothing
+//! answers `{output, error, png?, file?, format?, files?, links?, fonts?}` with bytes as
+//! base64; `reports: true` adds the document's link and font reports (engine
+//! ADRs 1330, 1331). `GET /healthz` answers `ok`. Nothing else is served, and nothing
 //! is kept between calls. Every answer closes its connection, as the
 //! service always did, so a caller that reads to the end of the stream
 //! keeps working.
@@ -335,6 +336,13 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
         } else if let Some(one) = files.pop() {
             out["file"] = one["file"].clone();
             out["format"] = one["format"].clone();
+        }
+        // Engine ADRs 1330, 1331: what the document's links and fonts are,
+        // as `paged links list` and `paged fonts` report them.
+        if call["reports"].as_bool() == Some(true) {
+            let session = app.session(doc)?;
+            out["links"] = serde_json::to_value(paged_host::links::list(session)?)?;
+            out["fonts"] = serde_json::to_value(paged_host::links::fonts(session)?)?;
         }
         Ok(out)
     })();
