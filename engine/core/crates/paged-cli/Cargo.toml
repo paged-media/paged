@@ -99,6 +99,8 @@ image = { workspace = true }
 paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
 toml = "1"
 tempfile = "3"
+# `ids_surfaces` escapes the RunScript envelope's text with the one XML escaper.
+paged-fmt = { path = "../paged-fmt" }
 
 [lints]
 workspace = true
