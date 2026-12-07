@@ -90,7 +90,7 @@ import type {
   TypedCommandContribution,
   ValueType,
 } from "@paged-media/plugin-api";
-import { labelKey, sha256HexPrefix } from "@paged-media/helpers";
+import { labelKey } from "@paged-media/helpers";
 
 import manifest from "../manifest.json";
 import { a1OfCell, columnLetters } from "../../sheet-host-model/src";
@@ -110,7 +110,12 @@ import {
   type ChartElements,
 } from "./lower-chart";
 import type { CellRegion, ObjectBridge, WorkbookSession } from "./session";
-import { commitVersion } from "./version-commit";
+import {
+  commitVersion,
+  readVersion,
+  snapshotVersion,
+  type ChartOp,
+} from "./version-commit";
 import {
   chartStyleFromIds,
   emptyStyleRefs,
@@ -139,7 +144,6 @@ export const VERSION_LABEL_KEY = labelKey(PLUGIN_ID);
 /** The sub-key a `state` write sets: the registry merges it into
  *  `data.wb` of the document envelope. */
 export const VERSION_SUB_KEY = labelKey(PLUGIN_ID, "wb");
-const VERSIONS = "versions/";
 const WORKBOOK_ID = "main";
 
 /** The chart kinds the engine accepts (its `chartKinds()`; pinned by the
@@ -508,32 +512,6 @@ const refusedValue = (
   reason,
 });
 
-// --------------------------------------------------------- the version
-
-interface ChartOp {
-  op: "add" | "update" | "delete";
-  index?: number;
-  sheet?: number;
-  values?: string;
-  categories?: string;
-  kind?: string;
-  title?: string;
-  patch?: ChartPatch;
-}
-
-interface VersionMeta {
-  v: 1;
-  name: string;
-  chartOps: ChartOp[];
-  /** The version's xlsx holds its charts (sheet ADR 519): nothing to
-   *  replay. Absent in versions saved before the engine wrote charts. */
-  chartsInXlsx?: true;
-  /** Plan G4 — the chart slots the version's bytes no longer carry (charts
-   *  read from the file, deleted and dropped by the save): re-opened on
-   *  load before the journal replays, so every chart keeps its index. */
-  chartSlots?: number[];
-}
-
 // ------------------------------------------------------------ the model
 
 export interface SheetObjectModel {
@@ -554,8 +532,6 @@ export function contributeObjectModel(
   session: WorkbookSession,
 ): SheetObjectModel {
   const bridge: ObjectBridge = session.objectBridge();
-  const enc = new TextEncoder();
-  const dec = new TextDecoder();
 
   // The version bookkeeping of THE workbook (reset when it is replaced).
   let epoch = bridge.epoch();
@@ -1403,32 +1379,8 @@ export function contributeObjectModel(
     );
   }
 
-  /** Save the workbook as a content-addressed version. */
-  async function snapshot(
-    engine: SheetEngine,
-  ): Promise<{ hash: string; parts: PartChange[] }> {
-    const bytes = engine.saveXlsx();
-    const chartSlots = engine.chartTombstones?.() ?? [];
-    const meta: VersionMeta = {
-      v: 1,
-      name: session.state().fileName ?? "workbook.xlsx",
-      chartOps: [],
-      chartsInXlsx: true,
-      ...(chartSlots.length > 0 ? { chartSlots } : {}),
-    };
-    const metaBytes = enc.encode(JSON.stringify(meta));
-    const all = new Uint8Array(bytes.length + 1 + metaBytes.length);
-    all.set(bytes, 0);
-    all.set(metaBytes, bytes.length + 1);
-    const hash = await sha256HexPrefix(all, 32);
-    return {
-      hash,
-      parts: [
-        { path: `${VERSIONS}${hash}.xlsx`, bytes },
-        { path: `${VERSIONS}${hash}.json`, bytes: metaBytes },
-      ],
-    };
-  }
+  const snapshot = (engine: SheetEngine) =>
+    snapshotVersion(engine, session.state().fileName ?? "workbook.xlsx");
 
   /**
    * The one write path: plan every step (validation against the workbook
@@ -1555,6 +1507,7 @@ export function contributeObjectModel(
    *  seven kinds, in batch order — one engine pass, one saved version, one
    *  doc-hosted `state` write. */
   async function batchWrite(ops: readonly ObjectOp[]): Promise<ObjectWrite> {
+    const since = moves;
     const deletedCharts: number[] = [];
     // Sheet ADR 525 — the document references a chart-style write names
     // are read first: planning is synchronous.
@@ -1599,7 +1552,7 @@ export function contributeObjectModel(
         mutations.push(...chartRemovalOps(c));
     // The registry commits the label, then the page refresh joins its step.
     const followUp: ObjectFollowUp = (step) =>
-      bridge.refreshInStep(step.appliedSeq);
+      refreshCommitted(step.appliedSeq, since);
     if (mutations.length > 0)
       return {
         kind: "both",
@@ -1628,25 +1581,30 @@ export function contributeObjectModel(
     apply: (engine: SheetEngine, p: Pending) => void,
     pageOps?: () => Promise<readonly Mutation[]>,
   ): Promise<void> {
+    const since = moves;
     const r = await write(() => [apply]);
     if (!r.ok) throw new Error(r.reason);
-    await commitVersion(host, bridge, r, () => labelMutation(r.hash), pageOps);
+    const refresh = {
+      refreshInStep: (s?: number) => refreshCommitted(s, since),
+    };
+    await commitVersion(host, refresh, r, () => labelMutation(r.hash), pageOps);
+  }
+
+  /** The page refresh of a write planned after `since` undos and redos,
+   *  into the step its commit made (sheet ADR 534, amendment 2). An undo or
+   *  a redo since then may have reached the document before the commit, and
+   *  the version follow it started may have read the label the commit then
+   *  replaced: the workbook follows the label again first. */
+  async function refreshCommitted(seq: number | undefined, since: number) {
+    if (moves !== since) await reconcile(true);
+    return bridge.refreshInStep(seq);
   }
 
   // ── versions: undo / redo / open ─────────────────────────────────────
 
-  async function readVersion(
-    hash: string,
-  ): Promise<{ bytes: Uint8Array; meta: VersionMeta } | null> {
-    const bytes = await host.parts.read(`${VERSIONS}${hash}.xlsx`);
-    const metaBytes = await host.parts.read(`${VERSIONS}${hash}.json`);
-    if (!bytes || !metaBytes) return null;
-    return { bytes, meta: JSON.parse(dec.decode(metaBytes)) as VersionMeta };
-  }
-
   async function loadVersion(hash: string | null): Promise<boolean> {
     if (!hash) return false;
-    const v = await readVersion(hash).catch(() => null);
+    const v = await readVersion(host, hash).catch(() => null);
     if (!v) {
       host.log.warn(`object model: workbook version ${hash} is not stored`);
       return false;
@@ -1694,7 +1652,9 @@ export function contributeObjectModel(
   }
 
   let reconciling: Promise<void> = Promise.resolve();
-  function reconcile(): Promise<void> {
+  /** `force`: load the version the label names even when it is the one
+   *  last loaded (a write may have overtaken that load, amendment 2). */
+  function reconcile(force = false): Promise<void> {
     reconciling = reconciling
       .then(async () => {
         syncEpoch();
@@ -1702,10 +1662,8 @@ export function contributeObjectModel(
         const h = await labelHash();
         if (h === undefined) return;
         const target = h ?? baselineHash;
-        if (!target || target === loadedHash) return;
-        if (await loadVersion(target)) {
-          if (h === null) loadedHash = baselineHash;
-        }
+        if (target && (force || target !== loadedHash))
+          await loadVersion(target);
       })
       // Plan G4 — art the undo or redo brought back (a deleted chart's
       // copies) is tracked again, and art it took away no longer is.
@@ -1718,8 +1676,12 @@ export function contributeObjectModel(
     return reconciling;
   }
 
+  /** The undos and redos seen (`refreshCommitted`). */
+  let moves = 0;
   const historySub = host.document.onDidChange((e) => {
-    if (e.kind === "undoApplied" || e.kind === "redoApplied") void reconcile();
+    if (e.kind !== "undoApplied" && e.kind !== "redoApplied") return;
+    moves += 1;
+    void reconcile();
   });
 
   // ── datasets: publish a range ────────────────────────────────────────
@@ -2246,7 +2208,7 @@ export function contributeObjectModel(
   });
 
   return {
-    reconcile,
+    reconcile: () => reconcile(),
     commandWrite: (apply) =>
       commandWrite((engine, p) =>
         apply(engine, (r) => p.regions.push(regionOf(r))),

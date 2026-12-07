@@ -34,6 +34,13 @@
 // from that name a debounce later: an undo or a redo in between counts from
 // the naming, not from the refresh's begin.
 //
+// A step handed over by its number (a write's commit) counts the same way,
+// from the moment its commit was seen (its change event, which arrives with
+// the commit's reply), not from the refresh's begin: an undo that lands
+// between the commit and the refresh (the registry names the step in a
+// round trip of its own) took the step back, and a refusal after it is the
+// history's, never "another step came first" (amendment 2).
+//
 // On a host without `document.mutate.amend@1` the view is the host itself.
 
 import { isNotAmendable } from "@paged-media/helpers";
@@ -52,6 +59,9 @@ export const JOIN_STEP_FEATURE = "document.mutate.amend@1";
  *  names one (refused, or a batch another planner refused) still reaches
  *  the page. */
 export const STEP_WAIT_MS = 5_000;
+
+/** How many recent commits remember the history moves seen with them. */
+const COMMITS_KEPT = 64;
 
 /** A step a document change committed, named when the change was seen. */
 export interface NamedStep {
@@ -124,9 +134,16 @@ export function createRefreshSteps(host: BundleHost): RefreshSteps {
     typeof host.supports === "function" && host.supports(JOIN_STEP_FEATURE);
   /** Undos and redos seen: a join refused after one is not written. */
   let moves = 0;
+  /** The undos and redos seen when each recent step was committed. */
+  const committed = new Map<number, number>();
   const sub = joins
     ? host.document.onDidChange((e) => {
         if (e.kind === "undoApplied" || e.kind === "redoApplied") moves += 1;
+        else if (typeof e.appliedSeq === "number") {
+          committed.set(e.appliedSeq, moves);
+          if (committed.size > COMMITS_KEPT)
+            committed.delete(committed.keys().next().value!);
+        }
       })
     : null;
 
@@ -134,7 +151,11 @@ export function createRefreshSteps(host: BundleHost): RefreshSteps {
     const appliedSeq = typeof step === "object" ? step.seq : step;
     if (!joins) return { host, step: () => appliedSeq };
     let seq = appliedSeq;
-    const since = typeof step === "object" ? step.moves : moves;
+    const since =
+      typeof step === "object"
+        ? step.moves
+        : ((appliedSeq !== undefined ? committed.get(appliedSeq) : undefined) ??
+          moves);
     let dropped: MutationOutcome | null = null;
     const landed = (out: MutationOutcome): MutationOutcome => {
       if (out.applied && typeof out.appliedSeq === "number")
