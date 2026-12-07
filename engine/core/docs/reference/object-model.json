@@ -1502,6 +1502,33 @@
             "unit": "texts"
           },
           "summary": "The text as one range."
+        },
+        {
+          "name": "tables",
+          "of": "table",
+          "source": {
+            "kind": "objects",
+            "name": "tables"
+          },
+          "summary": "The tables standing in the text."
+        },
+        {
+          "name": "anchoredFrames",
+          "of": "frame",
+          "source": {
+            "kind": "objects",
+            "name": "anchoredFrames"
+          },
+          "summary": "The frames anchored in the text (inline, above the line or custom)."
+        },
+        {
+          "name": "footnotes",
+          "of": "text",
+          "source": {
+            "kind": "objects",
+            "name": "footnotes"
+          },
+          "summary": "The footnotes' reference characters in the text (paged.collection(\"footnotes\") reads their notes)."
         }
       ],
       "kind": "story",
@@ -1731,6 +1758,33 @@
             "unit": "texts"
           },
           "summary": "The text as one range."
+        },
+        {
+          "name": "tables",
+          "of": "table",
+          "source": {
+            "kind": "objects",
+            "name": "tables"
+          },
+          "summary": "The tables standing in the text."
+        },
+        {
+          "name": "anchoredFrames",
+          "of": "frame",
+          "source": {
+            "kind": "objects",
+            "name": "anchoredFrames"
+          },
+          "summary": "The frames anchored in the text (inline, above the line or custom)."
+        },
+        {
+          "name": "footnotes",
+          "of": "text",
+          "source": {
+            "kind": "objects",
+            "name": "footnotes"
+          },
+          "summary": "The footnotes' reference characters in the text (paged.collection(\"footnotes\") reads their notes)."
         }
       ],
       "kind": "text",
@@ -1775,6 +1829,32 @@
           },
           "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
           "this": "scope"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.insertFootnote",
+          "name": "insertFootnote",
+          "returns": "value",
+          "summary": "A footnote whose reference stands at the text's start, holding text; answers its id.",
+          "this": "at"
+        },
+        {
+          "args": [
+            "length",
+            "length",
+            "value"
+          ],
+          "calls": "paged.insertAnchoredFrame",
+          "name": "insertAnchoredFrame",
+          "returns": {
+            "object": {
+              "kind": "frame"
+            }
+          },
+          "summary": "A frame (width, height, an image's path?) anchored at the text's start, inline; answers it. Its anchored rows place it.",
+          "this": "at"
         }
       ],
       "properties": [
@@ -2714,6 +2794,33 @@
             "unit": "texts"
           },
           "summary": "The text as one range."
+        },
+        {
+          "name": "tables",
+          "of": "table",
+          "source": {
+            "kind": "objects",
+            "name": "tables"
+          },
+          "summary": "The tables standing in the text."
+        },
+        {
+          "name": "anchoredFrames",
+          "of": "frame",
+          "source": {
+            "kind": "objects",
+            "name": "anchoredFrames"
+          },
+          "summary": "The frames anchored in the text (inline, above the line or custom)."
+        },
+        {
+          "name": "footnotes",
+          "of": "text",
+          "source": {
+            "kind": "objects",
+            "name": "footnotes"
+          },
+          "summary": "The footnotes' reference characters in the text (paged.collection(\"footnotes\") reads their notes)."
         }
       ],
       "kind": "paragraph",
@@ -2758,6 +2865,32 @@
           },
           "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
           "this": "scope"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.insertFootnote",
+          "name": "insertFootnote",
+          "returns": "value",
+          "summary": "A footnote whose reference stands at the text's start, holding text; answers its id.",
+          "this": "at"
+        },
+        {
+          "args": [
+            "length",
+            "length",
+            "value"
+          ],
+          "calls": "paged.insertAnchoredFrame",
+          "name": "insertAnchoredFrame",
+          "returns": {
+            "object": {
+              "kind": "frame"
+            }
+          },
+          "summary": "A frame (width, height, an image's path?) anchored at the text's start, inline; answers it. Its anchored rows place it.",
+          "this": "at"
         }
       ],
       "properties": [
@@ -3775,6 +3908,33 @@
             "unit": "texts"
           },
           "summary": "The text as one range."
+        },
+        {
+          "name": "tables",
+          "of": "table",
+          "source": {
+            "kind": "objects",
+            "name": "tables"
+          },
+          "summary": "The tables standing in the text."
+        },
+        {
+          "name": "anchoredFrames",
+          "of": "frame",
+          "source": {
+            "kind": "objects",
+            "name": "anchoredFrames"
+          },
+          "summary": "The frames anchored in the text (inline, above the line or custom)."
+        },
+        {
+          "name": "footnotes",
+          "of": "text",
+          "source": {
+            "kind": "objects",
+            "name": "footnotes"
+          },
+          "summary": "The footnotes' reference characters in the text (paged.collection(\"footnotes\") reads their notes)."
         }
       ],
       "kind": "frame",
@@ -7598,11 +7758,168 @@
     },
     {
       "addressKinds": [
+        "table"
+      ],
+      "collections": [
+        {
+          "name": "cells",
+          "of": "cell",
+          "source": {
+            "kind": "objects",
+            "name": "cells"
+          },
+          "summary": "Every cell, row by row."
+        }
+      ],
+      "kind": "table",
+      "methods": [
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.insertTableRow",
+          "name": "insertRow",
+          "returns": "value",
+          "summary": "Insert an empty body row at an index.",
+          "this": "table"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.deleteTableRow",
+          "name": "deleteRow",
+          "returns": "value",
+          "summary": "Delete the body row at an index.",
+          "this": "table"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.insertTableColumn",
+          "name": "insertColumn",
+          "returns": "value",
+          "summary": "Insert an empty column at an index.",
+          "this": "table"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.deleteTableColumn",
+          "name": "deleteColumn",
+          "returns": "value",
+          "summary": "Delete the column at an index.",
+          "this": "table"
+        },
+        {
+          "args": [],
+          "calls": "paged.deleteTable",
+          "name": "delete",
+          "returns": "value",
+          "summary": "Delete the table and its paragraph.",
+          "this": "table"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "appliedTableStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "tableStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "rows[].height",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "columns[].width",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "derived",
+          "name": "tableRowCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "tableColumnCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "tableHeaderRowCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "tableFooterRowCount",
+          "nullable": false,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "story",
+          "nullable": false,
+          "object": "story",
+          "type": {
+            "kind": "ref",
+            "to": "story"
+          }
+        }
+      ],
+      "schema": "table",
+      "summary": "A table standing in a story's text (engine ADR 1348): its cells, rows and columns, its style."
+    },
+    {
+      "addressKinds": [
         "cell"
       ],
       "collections": [],
       "kind": "cell",
-      "methods": [],
+      "methods": [
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.setCellSpan",
+          "name": "setSpan",
+          "returns": "value",
+          "summary": "Merge: the cell spans rows and columns (1, 1 unmerges).",
+          "this": "cell"
+        }
+      ],
       "properties": [
         {
           "access": "readWrite",
@@ -7826,10 +8143,28 @@
             "integer": true,
             "kind": "number"
           }
+        },
+        {
+          "access": "readWrite",
+          "name": "cellText",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "derived",
+          "name": "story",
+          "nullable": false,
+          "object": "story",
+          "type": {
+            "kind": "ref",
+            "to": "story"
+          }
         }
       ],
       "schema": "cell",
-      "summary": ""
+      "summary": "A table cell (engine ADR 1348): its text (`cellText`), its style and its look."
     },
     {
       "addressKinds": [
@@ -8005,82 +8340,6 @@
         }
       ],
       "schema": "numberingList",
-      "summary": ""
-    },
-    {
-      "addressKinds": [
-        "table"
-      ],
-      "collections": [],
-      "kind": "table",
-      "methods": [],
-      "properties": [
-        {
-          "access": "readWrite",
-          "name": "appliedTableStyle",
-          "nullable": true,
-          "object": "style",
-          "type": {
-            "kind": "ref",
-            "to": "tableStyle"
-          }
-        },
-        {
-          "access": "readWrite",
-          "name": "rows[].height",
-          "nullable": true,
-          "type": {
-            "kind": "length"
-          },
-          "units": "length"
-        },
-        {
-          "access": "readWrite",
-          "name": "columns[].width",
-          "nullable": true,
-          "type": {
-            "kind": "length"
-          },
-          "units": "length"
-        },
-        {
-          "access": "derived",
-          "name": "tableRowCount",
-          "nullable": false,
-          "type": {
-            "integer": true,
-            "kind": "number"
-          }
-        },
-        {
-          "access": "derived",
-          "name": "tableColumnCount",
-          "nullable": false,
-          "type": {
-            "integer": true,
-            "kind": "number"
-          }
-        },
-        {
-          "access": "derived",
-          "name": "tableHeaderRowCount",
-          "nullable": false,
-          "type": {
-            "integer": true,
-            "kind": "number"
-          }
-        },
-        {
-          "access": "derived",
-          "name": "tableFooterRowCount",
-          "nullable": false,
-          "type": {
-            "integer": true,
-            "kind": "number"
-          }
-        }
-      ],
-      "schema": "table",
       "summary": ""
     },
     {
@@ -8276,5 +8535,58 @@
       "ag",
       "ruler"
     ]
+  },
+  "text": {
+    "about": "paged.specialCharacters: paged's special characters by name, as the text paged stores (content reads and writes it); paged.breaks: a break is a paragraph break whose new paragraph takes that paragraphStartParagraph. Offsets count characters, not paragraph marks; an insertion point at a paragraph boundary names its paragraph (@4..4#2) (engine ADRs 1345, 1347).",
+    "breaks": {
+      "columnBreak": "NextColumn",
+      "evenPageBreak": "NextEvenPage",
+      "frameBreak": "NextFrame",
+      "oddPageBreak": "NextOddPage",
+      "pageBreak": "NextPage"
+    },
+    "specialCharacters": {
+      "autoPageNumber": "",
+      "bullet": "•",
+      "copyright": "©",
+      "degree": "°",
+      "discretionaryHyphen": "­",
+      "discretionaryLineBreak": "​",
+      "doubleLeftQuote": "“",
+      "doubleRightQuote": "”",
+      "doubleStraightQuote": "\"",
+      "ellipsis": "…",
+      "emDash": "—",
+      "emSpace": " ",
+      "enDash": "–",
+      "enSpace": " ",
+      "figureSpace": " ",
+      "fixedWidthNonbreakingSpace": " ",
+      "flushSpace": " ",
+      "footnoteReference": "",
+      "forcedLineBreak": " ",
+      "hairSpace": " ",
+      "nextPageNumber": "",
+      "nonbreakingHyphen": "‑",
+      "nonbreakingSpace": " ",
+      "paragraphBreak": "\n",
+      "paragraphSymbol": "¶",
+      "previousPageNumber": "",
+      "punctuationSpace": " ",
+      "quarterSpace": " ",
+      "registeredTrademark": "®",
+      "sectionMarker": "",
+      "sectionSymbol": "§",
+      "singleLeftQuote": "‘",
+      "singleRightQuote": "’",
+      "singleStraightQuote": "'",
+      "sixthSpace": " ",
+      "tab": "\t",
+      "thinSpace": " ",
+      "thirdSpace": " ",
+      "trademark": "™",
+      "zeroWidthJoiner": "‍",
+      "zeroWidthNonJoiner": "‌"
+    }
   }
 }

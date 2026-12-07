@@ -232,3 +232,66 @@ fn find_and_change_answer_ranges_in_their_scope() {
     assert_eq!(out[5], "[]");
     assert_eq!(out[6], r#""Café <21> naïve <453>\nSecond café <6>""#);
 }
+
+#[test]
+fn tables_footnotes_and_anchored_frames_stand_in_the_text() {
+    let (mut host, _dir) = host();
+    let out = lines(
+        &mut host,
+        &format!(
+            "{SETUP}{}",
+            r#"
+        f.frameText = "Before the table.\nAfter it.";
+        s.insertTable({ rows: 2, cols: 3 });
+        const t = s.tables[0];
+        console.log(s.tables.length, t.kind, t.cells.length, t.tableRowCount, t.tableColumnCount, t.story.address === s.address);
+        t.cells[1].cellText = "B1";
+        t.cells[5].cellText = "Last\ncell";
+        console.log(JSON.stringify(t.cells.map((c) => c.cellText)));
+        t.insertRow(1);
+        console.log(t.tableRowCount, t.cells.length);
+        t.cells[0].setSpan(1, 2);
+        console.log(t.cells[0].columnSpan);
+        const id = s.range(6, 6).insertFootnote("A note.");
+        const notes = JSON.parse(paged.collection("footnotes"));
+        console.log(typeof id, s.footnotes.length, s.paragraphs[0].footnotes.length, notes[0].text.indexOf("A note.") >= 0);
+        d.documentFootnoteStartAt = 3;
+        console.log(d.documentFootnoteStartAt);
+        const a = s.range(2, 2).insertAnchoredFrame(40, 20);
+        console.log(a.kind, s.anchoredFrames.length, s.anchoredFrames[0].address === a.address, a.anchoredPosition);
+        t.delete();
+        console.log(s.tables.length);
+        "#
+        ),
+    );
+    assert_eq!(out[0], "1 table 6 2 3 true");
+    assert_eq!(out[1], r#"["","B1","","","","Last\ncell"]"#);
+    assert_eq!(out[2], "3 9");
+    assert_eq!(out[3], "2");
+    assert_eq!(out[4], "string 1 1 true");
+    assert_eq!(out[5], "3");
+    assert!(out[6].starts_with("frame 1 true "), "{out:?}");
+    assert_eq!(out[7], "0");
+}
+
+#[test]
+fn special_characters_and_breaks_have_paged_s_names() {
+    let (mut host, _dir) = host();
+    let out = lines(
+        &mut host,
+        &format!(
+            "{SETUP}{}",
+            r#"
+        const sc = paged.specialCharacters;
+        f.frameText = "a" + sc.emDash + "b" + sc.forcedLineBreak + "c" + sc.tab + sc.autoPageNumber;
+        console.log(s.paragraphs.length, s.words.length, s.characters.length, s.content.codePointAt(6).toString(16));
+        // A page break: a paragraph break whose new paragraph starts on the next page.
+        s.range(3, 3).content = sc.paragraphBreak;
+        s.paragraphs[1].paragraphStartParagraph = paged.breaks.pageBreak;
+        console.log(s.paragraphs.length, s.paragraphs[1].paragraphStartParagraph, Object.isFrozen(sc));
+        "#
+        ),
+    );
+    assert_eq!(out[0], "1 4 7 e018");
+    assert_eq!(out[1], "2 NextPage true");
+}

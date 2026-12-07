@@ -93,7 +93,7 @@ mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
 mod item_ops;
 mod text_ops;
-use text_ops::{paged_find, paged_find_replace};
+use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
 mod path_ops;
 /// The set planner at the value level (engine ADR 1319).
 pub mod plan;
@@ -1090,6 +1090,11 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(guarded(text_ops::find_change), js_string!("findChange"), 3)
         .function(guarded(text_ops::text_units), js_string!("textUnits"), 2)
         .function(guarded(text_ops::text_range), js_string!("textRange"), 3)
+        .function(
+            guarded(text_ops::text_objects),
+            js_string!("textObjects"),
+            2,
+        )
         .function(guarded(paged_set_list_level), js_string!("setListLevel"), 4)
         .function(
             guarded(paged_restart_numbering),
@@ -1420,53 +1425,6 @@ fn required_text(args: &[JsValue], index: usize, ctx: &mut Context) -> JsResult<
         return Ok(None);
     }
     Ok(Some(value.to_string(ctx)?.to_std_string_escaped()))
-}
-
-/// `paged.insertText(storyId, offset, text)` — insert plain text at a
-/// story-local body offset (Stage 1 text authoring). `\n` splits into
-/// paragraphs. Lands as `Mutation::InsertText` through the same apply
-/// layer as the UI Type tool, so undo/redo work identically. Returns
-/// `true` iff the insert applied. (Cell-local insertion is `None` for
-/// now — the body-offset form covers ordinary story authoring.)
-fn paged_insert_text(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let story_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let offset = args.get_or_undefined(1).to_number(ctx)? as u32;
-    let Some(text) = required_text(args, 2, ctx)? else {
-        return Ok(JsValue::from(false));
-    };
-    let mutation = Mutation::InsertText {
-        story_id,
-        offset,
-        text,
-        cell: None,
-    };
-    Ok(JsValue::from(with_model(|m| {
-        m.apply_mutation(&mutation).is_ok()
-    })))
-}
-
-/// `paged.deleteRange(storyId, start, end)` — delete the `[start, end)`
-/// story-local body range (`Mutation::DeleteRange`). The complement of
-/// `insertText`, for re-merge / replace flows. Returns `true` iff applied.
-fn paged_delete_range(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let story_id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let start = args.get_or_undefined(1).to_number(ctx)? as u32;
-    let end = args.get_or_undefined(2).to_number(ctx)? as u32;
-    let mutation = Mutation::DeleteRange {
-        story_id,
-        start,
-        end,
-        cell: None,
-    };
-    Ok(JsValue::from(with_model(|m| {
-        m.apply_mutation(&mutation).is_ok()
-    })))
 }
 
 /// Apply a structural insert, auto-select the freshly-created element
@@ -3112,7 +3070,7 @@ fn paged_insert_anchored_frame(
     let width = args.get_or_undefined(2).to_number(ctx)? as f32;
     let height = args.get_or_undefined(3).to_number(ctx)? as f32;
     let image_uri = opt_string(args.get_or_undefined(4), ctx);
-    Ok(apply_bool(&Mutation::InsertAnchoredFrame {
+    Ok(apply_insert(&Mutation::InsertAnchoredFrame {
         paragraph: None,
         story_id,
         offset,

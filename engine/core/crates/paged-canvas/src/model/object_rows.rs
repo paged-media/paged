@@ -158,6 +158,18 @@ impl CanvasModel {
                 .style_properties(family_collection(*family), style_id)
                 .map(|p| Value::Text(p.based_on.unwrap_or_default()))
                 .ok_or_else(missing),
+            VirtualTarget::Table { story_id, .. } if path == "story" => {
+                Ok(Value::Text(story_id.clone()))
+            }
+            VirtualTarget::Cell { story_id, .. } if path == "story" => {
+                Ok(Value::Text(story_id.clone()))
+            }
+            VirtualTarget::Cell {
+                table_id, row, col, ..
+            } => self
+                .cell_text(table_id, *row, *col)
+                .map(|(_, text)| Value::Text(text))
+                .ok_or_else(missing),
             VirtualTarget::Element { element_id } => match path {
                 "story" => Ok(id_or_null(self.frame_story_id(element_id))),
                 // A group is where its first member is.
@@ -469,6 +481,9 @@ impl CanvasModel {
         value: &Value,
         what: &str,
     ) -> Option<Result<crate::channel::Mutation, String>> {
+        if path == "cellText" {
+            return self.resolve_cell_text(address, value, what);
+        }
         if path != "frameText" {
             return None;
         }

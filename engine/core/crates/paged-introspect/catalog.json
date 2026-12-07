@@ -1172,9 +1172,9 @@
     {
       "name": "paged.insertAnchoredFrame",
       "params": "(storyId, offset, width, height, imageUri?)",
-      "returns": "bool",
+      "returns": "string|null",
       "kind": "author",
-      "summary": "Anchor a frame in the text at a story offset; with imageUri the frame is created holding that image."
+      "summary": "Anchor a frame in the text at a story offset; with imageUri the frame is created holding that image. Returns the frame's address (rectangle:<id>), null when refused (engine ADR 1348)."
     },
     {
       "name": "paged.insertHyperlink",
@@ -1406,6 +1406,13 @@
       "returns": "string (a storyRange address) | null",
       "kind": "read",
       "summary": "A story's characters [start, end) as a storyRange address, kept inside the story (an insertion point when end is absent or equal). null for a story the document does not have. The object model's story.range (engine ADR 1345)."
+    },
+    {
+      "name": "paged.textObjects",
+      "params": "(address, kind)",
+      "returns": "string[] (addresses) JSON | null",
+      "kind": "read",
+      "summary": "The tables, anchoredFrames or footnotes (each one's reference character, a storyRange) standing in a story's or a story range's text, or a table's cells, as addresses in text order. null for a target or kind the document does not have. The object model's tables, anchoredFrames, footnotes and cells (engine ADR 1348)."
     },
     {
       "name": "paged.textUnits",
@@ -16635,6 +16642,41 @@
       "bindable": true
     },
     {
+      "addressKind": "cell",
+      "path": "cellText",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "readWrite",
+      "bindable": true
+    },
+    {
+      "addressKind": "table",
+      "path": "story",
+      "type": {
+        "kind": "ref",
+        "to": "story"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "cell",
+      "path": "story",
+      "type": {
+        "kind": "ref",
+        "to": "story"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
       "addressKind": "frame",
       "path": "overflows",
       "type": {
@@ -17214,6 +17256,29 @@
             "kind": "attr"
           }
         ]
+      },
+      {
+        "addressKind": "cell",
+        "path": "cellText",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "text"
+      },
+      {
+        "addressKind": "cell",
+        "path": "story",
+        "type": {
+          "kind": "ref",
+          "to": "story"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
       }
     ],
     "colorGroup": [
@@ -29661,6 +29726,18 @@
         "access": "derived",
         "bindable": false,
         "wire": "length"
+      },
+      {
+        "addressKind": "table",
+        "path": "story",
+        "type": {
+          "kind": "ref",
+          "to": "story"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
       }
     ],
     "textVariable": [

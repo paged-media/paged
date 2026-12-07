@@ -73,6 +73,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
+        include_str!("../../src/text_ops.rs"),
         include_str!("../../src/plan.rs"),
     ]
     .concat();

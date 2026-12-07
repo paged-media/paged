@@ -663,6 +663,12 @@
           return JSON.parse(
             paged[s.name.slice("paged.".length)](idOf(owner.address)),
           );
+        case "objects": {
+          // What stands in the owner's text, or a table's cells (engine
+          // ADR 1348).
+          const raw = paged.textObjects(owner.address, s.name);
+          return raw ? JSON.parse(raw) : [];
+        }
         case "units": {
           // The owner's text in a unit (engine ADR 1345).
           const raw = paged.textUnits(owner.address, s.unit);
@@ -1109,6 +1115,23 @@
         else if (m.this === "range") {
           const r = rangeOf(t.address);
           lead = r ? [r.story, r.start, r.end] : [t.address];
+        } else if (m.this === "at") {
+          const r = rangeOf(t.address);
+          lead = r ? [r.story, r.start] : [idOf(t.address), 0];
+        } else if (m.this === "table" || m.this === "cell") {
+          const raw = paged.get(t.address, "story");
+          const v = raw ? JSON.parse(raw) : null;
+          const story = v && typeof v === "object" ? v.value : v;
+          const c = /^cell:(.*)\/(\d+),(\d+)$/.exec(t.address);
+          lead =
+            m.this === "table"
+              ? [story, idOf(t.address)]
+              : [
+                  story,
+                  c ? c[1] : "",
+                  c ? Number(c[2]) : 0,
+                  c ? Number(c[3]) : 0,
+                ];
         }
         const rest = m.args.map((kind, i) => argument(t, kind, args[i]));
         if (m.this === "scope") {
@@ -1178,4 +1201,9 @@
     return objectOf(doc, r.address, r.kind || null);
   };
   paged.Document = Document;
+  // paged's special characters and breaks by name (engine ADR 1347).
+  paged.specialCharacters = Object.freeze(
+    Object.fromEntries(MODEL.specialCharacters),
+  );
+  paged.breaks = Object.freeze(Object.fromEntries(MODEL.breaks));
 }

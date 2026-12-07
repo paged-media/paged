@@ -705,6 +705,20 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     // joined by `\n`; null for an item that is not a text frame. Engine
     // ADR 1345: a write replaces that share, the rest of the thread kept.
     d("frame", "frameText", text().derived().written()),
+    // Engine ADR 1348 — a table cell's text, its paragraphs joined by
+    // `\n`; a write replaces it.
+    d("cell", "cellText", text().derived().written()),
+    // The story a table (a cell) stands in.
+    d(
+        "table",
+        "story",
+        reference(RefKind::Story).derived().required(),
+    ),
+    d(
+        "cell",
+        "story",
+        reference(RefKind::Story).derived().required(),
+    ),
     // The thread's text does not fit: this is the last frame of an
     // overset story.
     d("frame", "overflows", bool_().derived().required()),

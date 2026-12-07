@@ -406,3 +406,191 @@ fn paragraph_key(p: &paged_model::Paragraph) -> String {
     }
     v.to_string()
 }
+
+impl CanvasModel {
+    /// The objects standing in a story's text, or in a range of it (engine
+    /// ADR 1345), as addresses in text order: its `tables`
+    /// (`table:<id>`), its `anchoredFrames` (each frame's own address) and
+    /// its `footnotes` (the story range of each one's reference character);
+    /// or a table's `cells` (`cell:<table>/<row>,<col>`, row by row).
+    /// `None` for a target or kind the document does not have.
+    pub fn text_objects(&self, target: &Address, kind: &str) -> Option<Vec<String>> {
+        if let Address::Table { id } = target {
+            if kind != "cells" {
+                return None;
+            }
+            let (_, table) = self.table_and_story(id)?;
+            let mut cells: Vec<(u32, u32)> =
+                table.cells.iter().filter_map(|c| c.coords()).collect();
+            cells.sort_by_key(|&(col, row)| (row, col));
+            return Some(
+                cells
+                    .into_iter()
+                    .map(|(col, row)| {
+                        Address::Cell {
+                            table_id: id.clone(),
+                            row,
+                            col,
+                        }
+                        .to_string()
+                    })
+                    .collect(),
+            );
+        }
+        let (story_id, within) = match target {
+            Address::Story { id } => (id.clone(), None),
+            Address::StoryRange {
+                story_id,
+                start,
+                end,
+                cell: None,
+                ..
+            } => (story_id.clone(), Some((*start, *end))),
+            _ => return None,
+        };
+        let story = &self
+            .scene
+            .stories
+            .iter()
+            .find(|s| s.self_id == story_id)?
+            .story;
+        let inside = |at: u32| within.is_none_or(|(a, b)| a <= at && (at < b || a == b && at == a));
+        let mut out = Vec::new();
+        let mut base = 0u32;
+        for para in &story.paragraphs {
+            let len: u32 = para
+                .runs
+                .iter()
+                .map(|r| r.text.chars().count() as u32)
+                .sum();
+            match kind {
+                "tables" => {
+                    if let Some(id) = para.table.as_ref().and_then(|t| t.self_id.clone()) {
+                        if inside(base + para.table_anchor.unwrap_or(len).min(len)) {
+                            out.push(Address::Table { id }.to_string());
+                        }
+                    }
+                }
+                "anchoredFrames" => {
+                    for (i, f) in para.anchored_frames.iter().enumerate() {
+                        let at = para
+                            .anchored_frame_offsets
+                            .get(i)
+                            .copied()
+                            .unwrap_or(0)
+                            .min(len);
+                        let Some(id) = f.self_id.clone() else {
+                            continue;
+                        };
+                        if !inside(base + at) {
+                            continue;
+                        }
+                        let element = match f.frame_kind {
+                            paged_model::AnchoredFrameKind::TextFrame => Address::TextFrame { id },
+                            paged_model::AnchoredFrameKind::Rectangle => Address::Rectangle { id },
+                            paged_model::AnchoredFrameKind::Group => Address::Group { id },
+                        };
+                        out.push(element.to_string());
+                    }
+                }
+                "footnotes" => {
+                    for (i, c) in para.runs.iter().flat_map(|r| r.text.chars()).enumerate() {
+                        let at = base + i as u32;
+                        if c == paged_model::FOOTNOTE_REFERENCE_MARKER && inside(at) {
+                            out.push(
+                                TextSpan {
+                                    start: at,
+                                    end: at + 1,
+                                    paragraph: None,
+                                }
+                                .address(&story_id),
+                            );
+                        }
+                    }
+                }
+                _ => return None,
+            }
+            base += len;
+        }
+        Some(out)
+    }
+
+    /// The story holding table `table_id`, and the table.
+    fn table_and_story(&self, table_id: &str) -> Option<(String, &paged_model::Table)> {
+        self.scene.stories.iter().find_map(|s| {
+            s.story.paragraphs.iter().find_map(|p| {
+                p.table
+                    .as_ref()
+                    .filter(|t| t.self_id.as_deref() == Some(table_id))
+                    .map(|t| (s.self_id.clone(), t))
+            })
+        })
+    }
+
+    /// The story holding a table, and the text of its cell at `row`,
+    /// `col` (paragraphs joined by `\n`): the `cellText` row (engine ADR
+    /// 1348).
+    pub fn cell_text(&self, table_id: &str, row: u32, col: u32) -> Option<(String, String)> {
+        let (story, table) = self.table_and_story(table_id)?;
+        let cell = table
+            .cells
+            .iter()
+            .find(|c| c.coords() == Some((col, row)))?;
+        let text = cell
+            .paragraphs
+            .iter()
+            .map(|p| p.runs.iter().map(|r| r.text.as_str()).collect::<String>())
+            .collect::<Vec<_>>()
+            .join("\n");
+        Some((story, text))
+    }
+
+    /// Engine ADR 1348 — `cellText` written: the cell's text replaced (its
+    /// paragraphs' text deleted, the new text inserted, `\n` splitting
+    /// paragraphs), as one batch.
+    pub(crate) fn resolve_cell_text(
+        &self,
+        address: &paged_wire::VirtualTarget,
+        value: &paged_mutate::Value,
+        what: &str,
+    ) -> Option<Result<crate::channel::Mutation, String>> {
+        use crate::channel::Mutation;
+        let paged_wire::VirtualTarget::Cell {
+            table_id, row, col, ..
+        } = address
+        else {
+            return None;
+        };
+        let Some((story_id, old)) = self.cell_text(table_id, *row, *col) else {
+            return Some(Err(format!("{what}: the cell does not exist")));
+        };
+        let text = match value {
+            paged_mutate::Value::Text(t) => t.clone(),
+            paged_mutate::Value::Length(None) => String::new(),
+            _ => return Some(Err(format!("{what}: expects text"))),
+        };
+        let cell = Some(paged_wire::TextCellAddr {
+            table_id: table_id.clone(),
+            row: *row,
+            col: *col,
+        });
+        let mut ops = Vec::new();
+        if !old.is_empty() {
+            ops.push(Mutation::DeleteRange {
+                story_id: story_id.clone(),
+                start: 0,
+                end: old.len() as u32,
+                cell: cell.clone(),
+            });
+        }
+        if !text.is_empty() {
+            ops.push(Mutation::InsertText {
+                story_id,
+                offset: 0,
+                text,
+                cell,
+            });
+        }
+        Some(Ok(Mutation::Batch { ops }))
+    }
+}

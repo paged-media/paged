@@ -304,3 +304,85 @@ pub(crate) fn text_range(
     .to_string())
     .into())
 }
+
+/// `paged.textObjects(address, kind)` — the `tables`, `anchoredFrames` or
+/// `footnotes` (each one's reference character) standing in a story's or a
+/// range's text, or a table's `cells`, as JSON addresses in text order;
+/// `null` for a target or kind the document does not have (engine ADR
+/// 1348).
+pub(crate) fn text_objects(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let target = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let kind = args
+        .get_or_undefined(1)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let Ok(address) = paged_wire::Address::parse(&target) else {
+        return Ok(JsValue::null());
+    };
+    Ok(match with_model(|m| m.text_objects(&address, &kind)) {
+        Some(list) => js_string!(serde_json::to_string(&list).unwrap_or_default()).into(),
+        None => JsValue::null(),
+    })
+}
+
+/// `paged.insertText(storyId, offset, text)` — insert plain text at a
+/// story-local body offset (Stage 1 text authoring). `\n` splits into
+/// paragraphs. Lands as `Mutation::InsertText` through the same apply
+/// layer as the UI Type tool, so undo/redo work identically. Returns
+/// `true` iff the insert applied. (Cell-local insertion is `None` for
+/// now — the body-offset form covers ordinary story authoring.)
+pub(crate) fn paged_insert_text(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let story_id = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let offset = args.get_or_undefined(1).to_number(ctx)? as u32;
+    let Some(text) = required_text(args, 2, ctx)? else {
+        return Ok(JsValue::from(false));
+    };
+    let mutation = Mutation::InsertText {
+        story_id,
+        offset,
+        text,
+        cell: None,
+    };
+    Ok(JsValue::from(with_model(|m| {
+        m.apply_mutation(&mutation).is_ok()
+    })))
+}
+
+/// `paged.deleteRange(storyId, start, end)` — delete the `[start, end)`
+/// story-local body range (`Mutation::DeleteRange`). The complement of
+/// `insertText`, for re-merge / replace flows. Returns `true` iff applied.
+pub(crate) fn paged_delete_range(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let story_id = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let start = args.get_or_undefined(1).to_number(ctx)? as u32;
+    let end = args.get_or_undefined(2).to_number(ctx)? as u32;
+    let mutation = Mutation::DeleteRange {
+        story_id,
+        start,
+        end,
+        cell: None,
+    };
+    Ok(JsValue::from(with_model(|m| {
+        m.apply_mutation(&mutation).is_ok()
+    })))
+}
