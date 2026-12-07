@@ -428,6 +428,43 @@ export function createModelSurface(deps: {
         gate.write("model.document.fillTemplate");
         return evaluate(`${self}.fillTemplate(${encode(values)})`);
       },
+      async dataMerge(input: unknown, options?: unknown) {
+        gate.write("model.document.dataMerge");
+        return evaluate(
+          `${self}.dataMerge(${encode(input)}, ${encode(options)})`,
+        );
+      },
+      async dataBindings() {
+        gate.read("model.document.dataBindings");
+        return evaluate(`${self}.dataBindings()`);
+      },
+      async dataApply(options?: unknown) {
+        gate.write("model.document.dataApply");
+        return evaluate(`${self}.dataApply(${encode(options)})`);
+      },
+      async preflight(options?: unknown) {
+        gate.read("model.document.preflight");
+        return evaluate(`${self}.preflight(${encode(options)})`);
+      },
+      async exportSnippet(items: readonly unknown[], path?: string) {
+        gate.read("model.document.exportSnippet");
+        const list = items.map((i) =>
+          i && typeof i === "object" && "address" in i
+            ? (i as { address: unknown }).address
+            : i,
+        );
+        if (path !== undefined)
+          gate.documents("export", "model.document.exportSnippet");
+        return evaluate(
+          `${self}.exportSnippet(${encode(list)}, ${encode(path)})`,
+        );
+      },
+      async placeSnippet(source: unknown, options?: unknown) {
+        gate.write("model.document.placeSnippet");
+        return evaluate(
+          `${self}.placeSnippet(${encode(source)}, ${encode(options)})`,
+        );
+      },
       async activate() {
         gate.documents("open", "model.document.activate");
         return evaluate(`${self}.activate()`);

@@ -260,6 +260,31 @@ export interface ModelDocumentLifecycle {
   package(folder: string, options?: ModelExportOptions): Promise<unknown>;
   /** Fill the template's fields as a filler (`paged template fill`). */
   fillTemplate(values: unknown): Promise<unknown>;
+  /** Data merge (engine ADR 1350, `paged data merge`): the record template
+   *  filled once per record, one undo step. `input` is a data source's
+   *  sandbox path (needs a document host) or `{ records }` (a paged.data
+   *  record set or `{ fields, rows }`); answers the merge's report. */
+  dataMerge(
+    input: string | { records: unknown },
+    options?: unknown,
+  ): Promise<unknown>;
+  /** The data bindings the document's labels carry (`paged data bindings`;
+   *  needs a document host). */
+  dataBindings(): Promise<unknown>;
+  /** Apply the data bindings at one record (`paged data apply`; needs a
+   *  document host). */
+  dataApply(options?: unknown): Promise<unknown>;
+  /** Preflight against a profile (engine ADR 1352, `paged preflight`). */
+  preflight(options?: { profile?: string }): Promise<unknown>;
+  /** Page items as an IDML snippet (engine ADR 1351): its text, or with
+   *  `path` the `.idms` written through the host. */
+  exportSnippet(items: readonly unknown[], path?: string): Promise<unknown>;
+  /** Place an IDML snippet (a sandbox path, or `{ snippet }`): the placed
+   *  items. */
+  placeSnippet(
+    source: string | { snippet: string },
+    options?: { page?: string; at?: readonly [number, number] },
+  ): Promise<unknown>;
   /** Make it the active document. */
   activate(): Promise<ModelDocument>;
   /** The object at an address of this document (canonical), or null. */
