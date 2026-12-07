@@ -122,6 +122,8 @@ export type {
   ModelNewDocument,
   ModelExportOptions,
   ModelDocumentLifecycle,
+  ModelLink,
+  ModelFont,
   ModelSurface,
   ModelDoor,
 } from "./model.js";

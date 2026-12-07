@@ -396,6 +396,13 @@ export function createModelSurface(deps: {
       get pageCount() {
         return info("pageCount")();
       },
+      // Engine ADRs 1330, 1331: the host's reports, as plain records.
+      get links() {
+        return info("links")();
+      },
+      get fonts() {
+        return info("fonts")();
+      },
       async save(path?: string) {
         gate.documents("export", "model.document.save");
         return evaluate(`${self}.save(${encode(path)})`);
