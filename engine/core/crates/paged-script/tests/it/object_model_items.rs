@@ -343,6 +343,8 @@ fn units_and_origins_follow_the_document_s_rulers() {
         console.log(at(right, "page"), at(right, "spread"), at(right, "spine"));
         // The document's rulers: its origin, units and zero point.
         console.log(d.documentRulerOrigin, d.documentHorizontalUnits, JSON.stringify(d.documentZeroPoint));
+        // At the spine the zero point moves no item, only the pages' own
+        // bounds (as InDesign 20.0.1 shows them).
         d.documentRulerOrigin = "SpineOrigin";
         d.documentZeroPoint = [10, 20];
         console.log(at(left, "ruler"), at(right, "ruler"));
@@ -371,7 +373,7 @@ fn units_and_origins_follow_the_document_s_rulers() {
             "[100,50,200,250] [100,50,200,250] [100,-350,200,-150]",
             "[100,50,200,250] [100,450,200,650] [100,50,200,250]",
             "SpreadOrigin Points [0,0]",
-            "[80,-360,180,-160] [80,40,180,240]",
+            "[100,-350,200,-150] [100,50,200,250]",
             "[-20,390,580,790]",
             "[1.389,17.639,2.778,88.194]",
             "[72,28.346,144,56.693]",

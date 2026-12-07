@@ -1790,7 +1790,7 @@ pub static CLASSES: &[ClassDef] = &[
             MemberDef {
                 name: "appliedMaster",
                 kind: MemberKind::Property,
-                ty: "MasterSpread|enum:NothingEnum",
+                ty: "MasterSpread|null|enum:NothingEnum",
                 units: Units::None,
                 access: Access::Rw,
                 bind: Bind::Object { kind: "page", member: "appliedMaster" },

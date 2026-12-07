@@ -414,9 +414,12 @@
     let zero = [0, 0];
     if (o === "ruler") {
       const r = rulers(t.doc);
-      zero = r.zero;
+      const page = t.kind.name === "page";
+      // The zero point moves the page and spread origins; at the spine
+      // it moves only the pages' own bounds (as InDesign 20.0.1 shows them).
+      zero = r.origin === "SpineOrigin" && !page ? [0, 0] : r.zero;
       o =
-        t.kind.name === "page" || r.origin === "SpreadOrigin"
+        page || r.origin === "SpreadOrigin"
           ? "spread"
           : r.origin === "SpineOrigin"
             ? "spine"

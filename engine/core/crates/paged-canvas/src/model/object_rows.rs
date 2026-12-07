@@ -287,6 +287,58 @@ impl CanvasModel {
     /// an outside one, none inside or without a stroke colour — in the
     /// item's own coordinates (where `frameBounds` holds its path's).
     pub fn item_visible_bounds(&self, element: &ElementId) -> Option<[f32; 4]> {
+        // A group's: its members' on the spread (where its bounds are).
+        if let ElementId::Group(_) = element {
+            let members: Vec<String> = self
+                .query(&format!("{} > frame", element.to_address()?))
+                .ok()?
+                .into_iter()
+                .map(|a| a.to_string())
+                .collect();
+            let mut out: Option<[f32; 4]> = None;
+            for a in members {
+                let Some(id) = ElementId::parse(&a) else {
+                    continue;
+                };
+                let Some(b) = self.item_visible_bounds(&id) else {
+                    continue;
+                };
+                let b = match &id {
+                    ElementId::Group(_) => b,
+                    _ => {
+                        let t = self
+                            .element_read_properties(&id)?
+                            .entries
+                            .into_iter()
+                            .find(|e| e.path == PropertyPath::FrameTransform)
+                            .and_then(|e| match e.value {
+                                Some(Value::Transform(t)) => t,
+                                _ => None,
+                            });
+                        let bb = crate::hit::transform_bbox(
+                            paged_model::Bounds {
+                                top: b[0],
+                                left: b[1],
+                                bottom: b[2],
+                                right: b[3],
+                            },
+                            t,
+                        );
+                        [bb.top, bb.left, bb.bottom, bb.right]
+                    }
+                };
+                out = Some(match out {
+                    None => b,
+                    Some(o) => [
+                        o[0].min(b[0]),
+                        o[1].min(b[1]),
+                        o[2].max(b[2]),
+                        o[3].max(b[3]),
+                    ],
+                });
+            }
+            return out;
+        }
         let props = self.element_read_properties(element)?;
         let value = |p: PropertyPath| {
             props

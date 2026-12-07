@@ -90,10 +90,11 @@ kind = "method"
 type = "string"
 bind = "native:to-specifier"
 
-# The master the page shows; NothingEnum.NOTHING when none.
+# The master the page shows; null when none (NothingEnum.NOTHING takes it
+# off).
 [[member]]
 name = "appliedMaster"
-type = "MasterSpread|enum:NothingEnum"
+type = "MasterSpread|null|enum:NothingEnum"
 access = "rw"
 bind = "object:page.appliedMaster"
 

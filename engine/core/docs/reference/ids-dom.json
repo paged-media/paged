@@ -1650,7 +1650,7 @@
         {
           "name": "appliedMaster",
           "kind": "property",
-          "type": "MasterSpread|enum:NothingEnum",
+          "type": "MasterSpread|null|enum:NothingEnum",
           "units": "none",
           "access": "rw",
           "bind": "object:page.appliedMaster"

@@ -186,18 +186,21 @@ pub(crate) fn set(
             &format!("Number, but received {received}."),
         ));
     };
-    // `rotationAngle = a`: turned by the difference, about the centre.
+    // `rotationAngle = a`: turned by the difference about the top-left of
+    // its outer bounds, as InDesign 20.0.1 turns it.
     let now = model::get(ctx, doc, &address, "frameRotationAngle", None)?
         .as_f64()
         .unwrap_or(0.0);
     let by = target + now;
     if by != 0.0 {
+        // The top-left of the item's own outer box, turned with it.
+        let about = json!({ "anchor": "TopLeftAnchor", "own": true, "stroke": true });
         model::invoke(
             ctx,
             doc,
             &address,
             "transform",
-            &[json!({ "rotate": by }), json!("CenterAnchor")],
+            &[json!({ "rotate": by }), about],
             None,
         )
         .map_err(|e| invalid(ctx, &e, class, member))?;
@@ -316,7 +319,18 @@ pub(crate) fn call(
             let to = pair(ctx, args.get_or_undefined(0))?;
             let by = pair(ctx, args.get_or_undefined(1))?;
             let change = match (to, by) {
-                (Some((x, y)), _) => json!({ "moveTo": [x, y] }),
+                // To a place: the top-left of its outer bounds (its stroke
+                // included) goes there, as InDesign moves it.
+                (Some((x, y)), _) => {
+                    let vb = model::get(ctx, doc, &address, "visibleBounds", Some(unit))?;
+                    match vb.as_array().map(Vec::as_slice) {
+                        Some([t, l, ..]) => {
+                            let (t, l) = (t.as_f64().unwrap_or(0.0), l.as_f64().unwrap_or(0.0));
+                            json!({ "translate": [x - l, y - t] })
+                        }
+                        _ => json!({ "moveTo": [x, y] }),
+                    }
+                }
                 (None, Some((dx, dy))) => json!({ "translate": [dx, dy] }),
                 (None, None) if args.get_or_undefined(0).is_object() => {
                     return Err(unsupported(
@@ -416,12 +430,14 @@ pub(crate) fn call(
                 ));
             }
             let path = doc::path_or_error(ctx, class, member, args.get_or_undefined(0))?;
+            // InDesign places a picture into a frame at its own size,
+            // centred: paged's `CenterContent`.
             model::invoke(
                 ctx,
                 doc,
                 &address,
                 "place",
-                &[json!(path.as_str()), json!({})],
+                &[json!(path.as_str()), json!({ "fit": "CenterContent" })],
                 None,
             )
             .map_err(|e| fail(ctx, &e))?;
@@ -849,7 +865,43 @@ pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> J
     }
     let made = model::add(ctx, doc, &owner, name, &Value::Object(paged), Some(unit))
         .map_err(|e| host_error(ctx, &e, coll_name, "add"))?;
+    take_defaults(ctx, doc, &made).map_err(|e| host_error(ctx, &e, coll_name, "add"))?;
     finish(ctx, doc, &made, props)
+}
+
+/// The document's page-item defaults a new item takes, as InDesign gives
+/// them: its default object style for graphics or text and that style's
+/// stroke and fill.
+fn take_defaults(ctx: &mut Context, doc: u32, made: &str) -> JsResult<()> {
+    let style = if made.starts_with("textFrame:") {
+        "style:object/ObjectStyle/$ID/[Normal Text Frame]"
+    } else if made.starts_with("rectangle:")
+        || made.starts_with("oval:")
+        || made.starts_with("polygon:")
+        || made.starts_with("graphicLine:")
+    {
+        "style:object/ObjectStyle/$ID/[Normal Graphics Frame]"
+    } else {
+        return Ok(());
+    };
+    if model::state(ctx, doc, style)? != model::State::Valid {
+        return Ok(());
+    }
+    model::set(
+        ctx,
+        doc,
+        made,
+        "appliedObjectStyle",
+        &json!({ "address": style }),
+        None,
+    )?;
+    for path in ["frameStrokeWeight", "frameStrokeColor", "frameFillColor"] {
+        let v = model::get(ctx, doc, style, path, Some("pt"))?;
+        if !v.is_null() {
+            model::set(ctx, doc, made, path, &v, Some("pt"))?;
+        }
+    }
+    Ok(())
 }
 
 /// The new item as an object, its remaining properties written through

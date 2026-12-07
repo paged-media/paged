@@ -293,6 +293,47 @@ impl DocumentHost for TestHost {
         })
     }
 
+    /// A picture into a frame (a raster file; the test host lays out no SVG
+    /// or PSD layers), fitted or placed by its transform as `PlaceOptions`
+    /// say: the picture's bytes, then the engine's own fit (engine ADR 1341).
+    fn place(
+        &mut self,
+        doc: DocHandle,
+        frame: &str,
+        file: &VPath,
+        options: &crate::PlaceOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        use paged_canvas::channel::Mutation;
+        let bytes = self.fs.read(file)?;
+        let size = bytes.len();
+        let model = &mut self.doc_mut(doc)?.model;
+        let id = paged_canvas::element_selection::ElementId::parse(frame).ok_or_else(|| {
+            HostError::new(
+                crate::HostErrorKind::Invalid,
+                format!("{frame}: not a frame"),
+            )
+        })?;
+        if options.transform.is_some() || options.layers {
+            return Err(HostError::new(
+                crate::HostErrorKind::Unsupported,
+                "the test host places a picture by its fit only",
+            ));
+        }
+        model
+            .apply_mutation(&Mutation::ReplaceImageBytes {
+                element_id: id.raw_id().to_string(),
+                bytes: Some(bytes.into()),
+            })
+            .map_err(Self::engine)?;
+        if let Some(fit) = options.fit.as_deref() {
+            let m = model
+                .fit_frame_mutation(&id, fit)
+                .map_err(|e| HostError::new(crate::HostErrorKind::Invalid, e))?;
+            model.apply_mutation(&m).map_err(Self::engine)?;
+        }
+        Ok(serde_json::json!({ "kind": "picture", "bytes": size, "notes": [] }))
+    }
+
     fn asset(&mut self, path: &VPath) -> Result<Vec<u8>, HostError> {
         self.fs.read(path)
     }

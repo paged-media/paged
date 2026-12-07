@@ -198,6 +198,9 @@ fn text_row(member: &MemberDef) -> bool {
 fn to_js(ctx: &mut Context, doc: u32, member: &MemberDef, v: Value) -> JsResult<JsValue> {
     match v {
         Value::Null => {
+            if member.ty.split('|').any(|t| t == "null") {
+                return Ok(JsValue::null());
+            }
             if member.ty.split('|').any(|t| t == "enum:NothingEnum") {
                 if let Some(nothing) = enum_named(ctx, "NothingEnum", "NOTHING") {
                     return Ok(nothing.into());
@@ -312,8 +315,11 @@ pub(crate) fn get(
             );
         }
         // An array (`textContainers`): the items as references.
-        let items = model::items(ctx, doc, &address, name)
+        let mut items = model::items(ctx, doc, &address, name)
             .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
+        if member.name == "allPageItems" {
+            items = coll::front_first_tree(ctx, doc, items)?;
+        }
         let mut out = Vec::with_capacity(items.len());
         for a in &items {
             out.push(reference(ctx, doc, a)?);

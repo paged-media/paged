@@ -65,6 +65,7 @@ fn through(m: Affine, b: [f32; 4]) -> [f32; 4] {
 enum Item {
     Leaf {
         stored: Affine,
+        inner: [f32; 4],
         outer: [f32; 4],
     },
     Group {
@@ -127,11 +128,68 @@ fn locate(m: &CanvasModel, id: &ElementId) -> Option<Item> {
         };
         if let Some((b, t)) = leaf {
             let stored = t.unwrap_or(AFFINE_IDENTITY);
-            let outer = through(stored, [b.top, b.left, b.bottom, b.right]);
-            return Some(Item::Leaf { stored, outer });
+            let inner = [b.top, b.left, b.bottom, b.right];
+            let outer = through(stored, inner);
+            return Some(Item::Leaf {
+                stored,
+                inner,
+                outer,
+            });
         }
     }
     None
+}
+
+/// The fraction of a box's width and height an anchor's name sits at.
+fn anchor_fraction(name: &str) -> Result<(f32, f32), String> {
+    ANCHORS
+        .iter()
+        .find(|(n, ..)| *n == name)
+        .map(|(_, fx, fy)| (*fx, *fy))
+        .ok_or_else(|| {
+            format!(
+                "about: one of {} or [x, y], not {name}",
+                ANCHORS
+                    .iter()
+                    .map(|(n, ..)| *n)
+                    .collect::<Vec<_>>()
+                    .join(", ")
+            )
+        })
+}
+
+/// `{ anchor, own: true, stroke? }`: the anchor of the item's own box — its
+/// path's bounds (grown by the stroke outside it with `stroke`), turned and
+/// slanted with the item — in spread coordinates; `None` for another
+/// `about`.
+fn own_anchor(
+    m: &CanvasModel,
+    id: &ElementId,
+    about: &serde_json::Value,
+    stored: Affine,
+    inner: [f32; 4],
+) -> Result<Option<(f32, f32)>, String> {
+    let Some(o) = about.as_object() else {
+        return Ok(None);
+    };
+    if o.get("own").and_then(serde_json::Value::as_bool) != Some(true) {
+        return Err(format!(
+            "about: an anchor, [x, y] or {{ anchor, own: true }}, not {about}"
+        ));
+    }
+    let name = o
+        .get("anchor")
+        .and_then(serde_json::Value::as_str)
+        .unwrap_or("TopLeftAnchor");
+    let (fx, fy) = anchor_fraction(name)?;
+    let b = if o.get("stroke").and_then(serde_json::Value::as_bool) == Some(true) {
+        m.item_visible_bounds(id).unwrap_or(inner)
+    } else {
+        inner
+    };
+    let (x, y) = (b[1] + fx * (b[3] - b[1]), b[0] + fy * (b[2] - b[0]));
+    let [a, bb, c, d, e, f] = stored;
+    Ok(Some((a * x + c * y + e, bb * x + d * y + f)))
 }
 
 /// The point `about` names on `outer`: an anchor's name, or `[x, y]` in
@@ -145,20 +203,10 @@ fn about_point(about: &serde_json::Value, outer: [f32; 4]) -> Result<(f32, f32),
     };
     match about {
         serde_json::Value::Null => Ok(at(0.0, 0.0)),
-        serde_json::Value::String(name) => ANCHORS
-            .iter()
-            .find(|(n, ..)| n == name)
-            .map(|(_, fx, fy)| at(*fx, *fy))
-            .ok_or_else(|| {
-                format!(
-                    "about: one of {} or [x, y], not {name}",
-                    ANCHORS
-                        .iter()
-                        .map(|(n, ..)| *n)
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                )
-            }),
+        serde_json::Value::String(name) => {
+            let (fx, fy) = anchor_fraction(name)?;
+            Ok(at(fx, fy))
+        }
         serde_json::Value::Array(xy) if xy.len() == 2 => match (xy[0].as_f64(), xy[1].as_f64()) {
             (Some(x), Some(y)) => Ok((x as f32, y as f32)),
             _ => Err("about: [x, y] of numbers".into()),
@@ -267,8 +315,16 @@ fn transform_mutation(
 ) -> Result<Mutation, String> {
     let item = locate(m, id).ok_or_else(|| format!("{}: no such page item", id.raw_id()))?;
     match item {
-        Item::Leaf { stored, outer } => {
-            let d = delta(change, about_point(about, outer)?)?;
+        Item::Leaf {
+            stored,
+            inner,
+            outer,
+        } => {
+            let at = match own_anchor(m, id, about, stored, inner)? {
+                Some(p) => p,
+                None => about_point(about, outer)?,
+            };
+            let d = delta(change, at)?;
             Ok(Mutation::SetElementProperty {
                 element_id: id.clone(),
                 path: PropertyPath::FrameTransform,
@@ -280,7 +336,21 @@ fn transform_mutation(
             group,
             outer,
         } => {
-            let d = delta(change, about_point(about, outer)?)?;
+            let at = if about.is_object() {
+                // A group's own box is its members' bounds.
+                let name = about
+                    .get("anchor")
+                    .and_then(serde_json::Value::as_str)
+                    .unwrap_or("TopLeftAnchor");
+                let (fx, fy) = anchor_fraction(name)?;
+                (
+                    outer[1] + fx * (outer[3] - outer[1]),
+                    outer[0] + fy * (outer[2] - outer[0]),
+                )
+            } else {
+                about_point(about, outer)?
+            };
+            let d = delta(change, at)?;
             let s = &m.scene().spreads[spread].spread;
             let composed = composed_transform(s, group).unwrap_or(AFFINE_IDENTITY);
             let stored = stored_in_frame(parent_frame(s, group), affine_multiply(d, composed))
@@ -308,8 +378,9 @@ fn refuse(message: String) -> boa_engine::JsError {
 /// its spread's coordinates (engine ADR 1341). `change` is `{ matrix?,
 /// scale?: [sx, sy], shear?: deg, rotate?: deg, reflect?: "horizontal" |
 /// "vertical" | "both", translate?: [dx, dy], moveTo?: [x, y] }`; `about`
-/// an `AnchorPoint` name of the item's box or `[x, y]`, its top-left when
-/// absent. One mutation: a leaf's stored transform, or a group's (its
+/// an `AnchorPoint` name of the item's bounding box, `{ anchor, own: true,
+/// stroke? }` for one of its own (turned) box, or `[x, y]`; its top-left
+/// when absent. One mutation: a leaf's stored transform, or a group's (its
 /// members follow). Throws on a malformed change; answers whether the
 /// engine applied it.
 pub(crate) fn paged_transform_item(
@@ -328,80 +399,6 @@ pub(crate) fn paged_transform_item(
     let about = js_json(args.get_or_undefined(2), ctx)?;
     let mutation = with_model(|m| transform_mutation(m, &id, &change, &about)).map_err(refuse)?;
     Ok(apply_bool(&mutation))
-}
-
-/// A graphic frame's bounds, its picture's transform and its fitting
-/// reference point.
-type Graphic = (paged_model::Bounds, Option<[f32; 6]>, Option<String>);
-
-fn graphic(m: &CanvasModel, id: &ElementId) -> Option<Graphic> {
-    let raw = id.raw_id();
-    m.scene().spreads.iter().find_map(|p| {
-        let s = &p.spread;
-        let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
-        match id {
-            ElementId::Rectangle(_) => s.rectangles.iter().find(|f| is(&f.self_id)).map(|f| {
-                (
-                    f.bounds,
-                    f.image_item_transform,
-                    f.frame_fitting
-                        .as_ref()
-                        .and_then(|ff| ff.reference_point.clone()),
-                )
-            }),
-            ElementId::Oval(_) => s
-                .ovals
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.image_item_transform, None)),
-            ElementId::Polygon(_) => s
-                .polygons
-                .iter()
-                .find(|f| is(&f.self_id))
-                .map(|f| (f.bounds, f.image_item_transform, None)),
-            _ => None,
-        }
-    })
-}
-
-/// The mutation that fits `id` by `mode`.
-fn fit_mutation(m: &CanvasModel, id: &ElementId, mode: &str) -> Result<Mutation, String> {
-    use paged_model::fitting::{fit_transform, FitMode};
-    let raw = id.raw_id();
-    let Some((bounds, picture, reference)) = graphic(m, id) else {
-        return Err(format!(
-            "{raw}: only a graphic frame (rectangle, oval, polygon) fits"
-        ));
-    };
-    let Some((w, h)) = m.picture_pixel_size(raw) else {
-        return Err(format!("{raw}: the frame shows no picture of a known size"));
-    };
-    if mode == "FrameToContent" {
-        // The frame takes the picture's box: its pixels through the
-        // picture's transform (none: it is stretched over the frame).
-        let Some(t) = picture else {
-            return Err(format!("{raw}: the picture fills the frame already"));
-        };
-        let b = through(t, [0.0, 0.0, h as f32, w as f32]);
-        return Ok(Mutation::SetElementProperty {
-            element_id: id.clone(),
-            path: PropertyPath::FrameBounds,
-            value: Value::Bounds(b),
-        });
-    }
-    let Some(fit) = FitMode::from_idml(mode) else {
-        return Err(format!(
-            "fit: Proportionally, FillProportionally, ContentToFrame, CenterContent, \
-             ContentAwareFit or FrameToContent, not {mode}"
-        ));
-    };
-    let t = fit_transform(fit, reference.as_deref(), bounds, w as f32, h as f32)
-        .ok_or_else(|| format!("{raw}: an empty frame or picture does not fit"))?;
-    Ok(Mutation::SetElementProperty {
-        element_id: id.clone(),
-        path: PropertyPath::ImageContentTransform,
-        value: Value::Transform(Some(t)),
-    })
 }
 
 /// `paged.fitFrame(frame, mode)` — fit a graphic frame's picture to the
@@ -426,6 +423,6 @@ pub(crate) fn paged_fit_frame(
     let Some(id) = parse_element_id(&address) else {
         return Err(refuse(format!("{address}: not a page item")));
     };
-    let mutation = with_model(|m| fit_mutation(m, &id, &mode)).map_err(refuse)?;
+    let mutation = with_model(|m| m.fit_frame_mutation(&id, &mode)).map_err(refuse)?;
     Ok(apply_bool(&mutation))
 }

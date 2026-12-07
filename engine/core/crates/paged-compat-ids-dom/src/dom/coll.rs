@@ -169,6 +169,9 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
                 } else {
                     front_first(ctx, *doc, found)?
                 };
+                if CLASSES[c.class].name == "PageItem" {
+                    found.sort_by_key(|a| kind_rank(a));
+                }
             }
             found
                 .into_iter()
@@ -182,10 +185,16 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
                 address: address.clone(),
             })
             .collect(),
-        Source::Query { doc, selector } => stacked(ctx, *doc, selector)?
-            .into_iter()
-            .map(|address| Target::Doc { doc: *doc, address })
-            .collect(),
+        Source::Query { doc, selector } => {
+            let mut found = stacked(ctx, *doc, selector)?;
+            if CLASSES[c.class].name == "PageItem" {
+                found.sort_by_key(|a| kind_rank(a));
+            }
+            found
+                .into_iter()
+                .map(|address| Target::Doc { doc: *doc, address })
+                .collect()
+        }
         Source::Presets => (0..super::export::PRESETS.len())
             .map(Target::Preset)
             .collect(),
@@ -195,35 +204,69 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
     })
 }
 
-/// The item object of `c` named `how` (`[2]`, `[@id=5]`): of the class its
-/// address names where the collection's is a base (a page item, a swatch).
+/// The item object of `c` named `how` (`[2]`, `[@id=5]`), of the
+/// collection's class (a page item of `pageItems` is a `PageItem`, as
+/// InDesign answers it; `getElements` gives its own class).
 fn item_object(ctx: &mut Context, c: &Coll, how: &str, target: Target) -> JsResult<JsValue> {
-    let class = match &target {
-        Target::Doc { address, .. } => super::doc::class_of_address(address)
-            .filter(|k| {
-                let mut at = Some(&CLASSES[*k]);
-                while let Some(x) = at {
-                    if x.name == CLASSES[c.class].name {
-                        return true;
-                    }
-                    at = x
-                        .extends
-                        .and_then(|base| CLASSES.iter().find(|y| y.name == base));
-                }
-                false
-            })
-            .unwrap_or(c.class),
-        _ => c.class,
-    };
     Ok(dom_object(
         ctx,
         DomRef {
-            class,
+            class: c.class,
             specifier: format!("{}[{how}]", c.specifier),
             target,
         },
     )?
     .into())
+}
+
+/// The rank of a page item's kind in InDesign's `pageItems`: groups, ovals,
+/// rectangles, graphic lines, polygons, text frames (observed, InDesign
+/// 20.0.1), each kind front first.
+fn kind_rank(address: &str) -> usize {
+    match address.split(':').next().unwrap_or("") {
+        "group" => 0,
+        "oval" => 1,
+        "rectangle" => 2,
+        "graphicLine" => 3,
+        "polygon" => 4,
+        "textFrame" => 5,
+        _ => 6,
+    }
+}
+
+/// Every page item of a page, a spread, a group, a layer or a master as
+/// InDesign's `allPageItems` lists them: front first, each group followed
+/// by its members (front first).
+pub(crate) fn front_first_tree(
+    ctx: &mut Context,
+    doc: u32,
+    items: Vec<String>,
+) -> JsResult<Vec<String>> {
+    let ordered = front_first(ctx, doc, items)?;
+    let mut parent = std::collections::BTreeMap::new();
+    for a in &ordered {
+        let g = model::get(ctx, doc, a, "group", None)
+            .ok()
+            .and_then(|v| model::address_of(&v))
+            .filter(|g| ordered.contains(g));
+        parent.insert(a.clone(), g);
+    }
+    fn walk(
+        at: Option<&String>,
+        ordered: &[String],
+        parent: &std::collections::BTreeMap<String, Option<String>>,
+        out: &mut Vec<String>,
+    ) {
+        for a in ordered {
+            if parent.get(a).and_then(Option::as_ref) == at {
+                out.push(a.clone());
+                walk(Some(a), ordered, parent, out);
+            }
+        }
+    }
+    let mut out = Vec::with_capacity(ordered.len());
+    walk(None, &ordered, &parent, &mut out);
+    Ok(out)
 }
 
 /// The item at `i` (from the end when negative), or an invalid object.

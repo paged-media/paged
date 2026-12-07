@@ -1,0 +1,33 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "masters",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "e3930d6cd8580800397bc56d4fcfd5512e1ce44af11d3305b7d059658f7898b5",
+  "result": [
+    "start 1 A-Musterseite A-Musterseite A-Musterseite",
+    "added B-Probe 2 true MasterSpread",
+    "applied B-Probe A-Musterseite",
+    "none null",
+    "removed 1 A-Musterseite"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 3,
+        "textFrames": [],
+        "stories": []
+      }
+    ]
+  },
+  "exports": []
+}
