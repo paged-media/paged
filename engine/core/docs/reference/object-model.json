@@ -71,6 +71,11 @@
           "name": "dataApply"
         },
         {
+          "args": "(options?)",
+          "calls": "paged.preflight",
+          "name": "preflight"
+        },
+        {
           "args": "()",
           "calls": "paged.activateDocument",
           "name": "activate"

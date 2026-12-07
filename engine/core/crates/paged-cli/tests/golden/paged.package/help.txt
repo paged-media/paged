@@ -21,6 +21,21 @@ Options:
       --no-paged
           Leave out `<name>.paged` (the whole document, with the module content IDML cannot carry)
 
+      --no-idml
+          Leave out `<name>.idml`
+
+      --no-links
+          Do not copy the linked files into `Links/`
+
+      --no-fonts
+          Do not copy the fonts into `Document fonts/`
+
+      --no-report
+          Do not write `<name> Report.txt`
+
+      --pdf <PROFILE>
+          Also write `<name>.pdf`, exported with this profile (standard, print, print-marks, screen)
+
       --json
           Print the report as JSON instead of text
 

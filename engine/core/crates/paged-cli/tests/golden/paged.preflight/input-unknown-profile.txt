@@ -1,0 +1,6 @@
+$ paged preflight blank.paged --profile press
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: no preflight profile "press": basic

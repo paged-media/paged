@@ -154,6 +154,42 @@ fn package_folder() {
     for ((name, x), (_, y)) in a.iter().zip(&b) {
         assert!(x == y, "{name} differs");
     }
+    // InDesign's Package for Print options (engine ADR 1353): a PDF by a
+    // profile (screen: print is PDF/X-4, which needs an output intent),
+    // no fonts, no report.
+    std::fs::remove_dir_all(fx.path("package")).unwrap();
+    fx.run(&[
+        "package",
+        "doc.paged",
+        "--pdf",
+        "screen",
+        "--no-fonts",
+        "--no-report",
+        "--no-paged",
+        "-o",
+        "package",
+    ])
+    .code(0);
+    let a = files(&fx.path("package"));
+    std::fs::remove_dir_all(fx.path("package")).unwrap();
+    script(
+        &fx,
+        r#"paged.open("doc.paged").package("package", { pdf: "screen", noFonts: true, noReport: true, noPaged: true });"#,
+    );
+    let b = files(&fx.path("package"));
+    assert_eq!(names(&a), names(&b));
+    assert!(
+        names(&a).iter().any(|n| n.ends_with(".pdf")),
+        "{:?}",
+        names(&a)
+    );
+    assert!(!names(&a).iter().any(|n| n.ends_with("Report.txt")));
+    for ((name, x), (_, y)) in a.iter().zip(&b) {
+        // A PDF carries its creation date; the rest is byte for byte.
+        if !name.ends_with(".pdf") {
+            assert!(x == y, "{name} differs");
+        }
+    }
 }
 
 #[test]
@@ -449,6 +485,39 @@ fn numbers_as_f64(value: serde_json::Value) -> serde_json::Value {
         }
         other => other,
     }
+}
+
+#[test]
+fn preflight() {
+    covers!("cli:paged preflight", "script:paged.preflight");
+    let fx = Fx::new("conformance-preflight");
+    merge_lane(&fx, "overset");
+    // The merged document holds an overset record: preflight finds it.
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "-o",
+        "merged.paged",
+    ])
+    .code(0);
+    let cli = fx
+        .run(&["preflight", "merged.paged", "--json"])
+        .code(0)
+        .json();
+    let out = script(
+        &fx,
+        r#"console.log(JSON.stringify(paged.open("merged.paged").preflight({ profile: "basic" })));"#,
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    assert_eq!(numbers_as_f64(ours), numbers_as_f64(cli.clone()));
+    assert!(cli["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["rule"] == "text.overset" && f["page"] == 2));
 }
 
 #[test]

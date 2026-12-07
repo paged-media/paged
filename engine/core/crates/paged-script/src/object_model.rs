@@ -1092,6 +1092,7 @@ pub fn description() -> Value {
                     { "name": "dataMerge", "calls": "paged.dataMerge", "args": "(source | { records }, options?)" },
                     { "name": "dataBindings", "calls": "paged.dataBindings", "args": "()" },
                     { "name": "dataApply", "calls": "paged.dataApply", "args": "(options?)" },
+                    { "name": "preflight", "calls": "paged.preflight", "args": "(options?)" },
                     { "name": "activate", "calls": "paged.activateDocument", "args": "()" },
                     { "name": "within", "calls": "paged.selectDocument", "args": "(f)" }
                 ]

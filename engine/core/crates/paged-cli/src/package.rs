@@ -53,29 +53,23 @@ use crate::options::DocumentOptions;
 
 pub use paged_host::package::{FONTS_DIR, LINKS_DIR};
 
-/// What `paged package` writes besides the IDML package.
-#[derive(Debug, Clone, Copy, Default)]
-pub struct PackageOptions<'a> {
-    /// Text for `Instructions.txt`, instead of the default note.
-    pub instructions: Option<&'a str>,
-    /// Leave out `<name>.paged`.
-    pub no_paged: bool,
+/// What `paged package` writes: the host's options, and how it prints.
+#[derive(Debug, Clone, Default)]
+pub struct PackageOptions {
+    pub host: paged_host::PackageOptions,
     /// Print the report as JSON.
     pub json: bool,
 }
 
-pub fn run(doc: &Path, opts: &DocumentOptions, out: &Path, pkg: PackageOptions<'_>) -> Result<()> {
+pub fn run(doc: &Path, opts: &DocumentOptions, out: &Path, pkg: PackageOptions) -> Result<()> {
     // CLI-8: a folder that cannot take the package is refused before the
     // document opens; the host's package makes it, and takes back what it
     // made when the package fails.
     paged_host::package::check_folder(out)?;
     let mut session = Session::new();
     opts.open(&mut session, doc)?;
-    let host = paged_host::PackageOptions {
-        instructions: pkg.instructions.map(str::to_string),
-        no_paged: pkg.no_paged,
-    };
-    let done = paged_host::package::into_folder(&mut session, doc, &opts.host(), out, &host)?;
+    let done =
+        paged_host::package::into_folder(&mut session, doc, &opts.host(), out, &pkg.host, &[])?;
     if pkg.json {
         println!("{}", serde_json::to_string_pretty(&done.report)?);
     } else {

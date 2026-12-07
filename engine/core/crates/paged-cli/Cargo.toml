@@ -27,6 +27,7 @@ paged-compat-ids-dom = { path = "../paged-compat-ids-dom", default-features = fa
 paged-host = { path = "../paged-host" }
 paged-host-api = { path = "../paged-host-api" }
 paged-merge = { path = "../paged-merge" }
+paged-preflight = { path = "../paged-preflight" }
 # The document lane. `paged-canvas` brings the CPU rasterizer (its
 # default `cpu` feature) and, through it, the renderer, the PDF
 # exporter, mutate, store and colour — so this leaf crate can hold every

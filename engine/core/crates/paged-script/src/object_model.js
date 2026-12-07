@@ -195,6 +195,9 @@
     dataApply(options) {
       return within(this, () => paged.dataApply(options));
     }
+    preflight(options) {
+      return within(this, () => paged.preflight(options));
+    }
     within(f) {
       return within(this, f);
     }

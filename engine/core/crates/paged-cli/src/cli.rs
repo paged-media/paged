@@ -151,6 +151,40 @@ pub enum Command {
         /// content IDML cannot carry).
         #[arg(long)]
         no_paged: bool,
+        /// Leave out `<name>.idml`.
+        #[arg(long)]
+        no_idml: bool,
+        /// Do not copy the linked files into `Links/`.
+        #[arg(long)]
+        no_links: bool,
+        /// Do not copy the fonts into `Document fonts/`.
+        #[arg(long)]
+        no_fonts: bool,
+        /// Do not write `<name> Report.txt`.
+        #[arg(long)]
+        no_report: bool,
+        /// Also write `<name>.pdf`, exported with this profile (standard,
+        /// print, print-marks, screen).
+        #[arg(long, value_name = "PROFILE")]
+        pdf: Option<String>,
+        /// Print the report as JSON instead of text.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Preflight the document (engine ADR 1352): check it against a
+    /// profile — `basic`, InDesign's [Basic] checks (missing and modified
+    /// links, missing fonts, overset text, unresolved variables) and the
+    /// engine's own render findings and a template's findings — and print
+    /// the findings. A rule this document cannot be checked by is listed
+    /// as unavailable, with why.
+    Preflight {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The profile (default `basic`).
+        #[arg(long)]
+        profile: Option<String>,
         /// Print the report as JSON instead of text.
         #[arg(long)]
         json: bool,

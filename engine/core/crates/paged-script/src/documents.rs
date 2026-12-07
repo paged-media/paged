@@ -363,10 +363,11 @@ pub(crate) fn data_merge(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> Js
 
 type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
 
-/// Install the data functions on `paged` (engine ADR 1350): `dataMerge`,
-/// `dataBindings` and `dataApply` on the document the call acts on
-/// (`on_document`'s guard), `dataBatch` on none (`anywhere`'s).
-pub(crate) fn install_data(
+/// Install the production-job functions on `paged`: the data functions
+/// (engine ADR 1350) — `dataMerge`, `dataBindings` and `dataApply` on the
+/// document the call acts on (`on_document`'s guard), `dataBatch` on none
+/// (`anywhere`'s) — and `preflight` (engine ADR 1352).
+pub(crate) fn install_jobs(
     paged: &boa_engine::JsObject,
     on_document: fn(Native) -> boa_engine::NativeFunction,
     anywhere: fn(Native) -> boa_engine::NativeFunction,
@@ -374,11 +375,12 @@ pub(crate) fn install_data(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 4] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 5] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
         ("dataBatch", anywhere(data_batch), 1),
+        ("preflight", on_document(preflight), 1),
     ];
     for (name, native, length) in functions {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
@@ -397,6 +399,17 @@ pub(crate) fn install_data(
         )?;
     }
     Ok(())
+}
+
+/// `paged.preflight(options?)` → the document checked against a preflight
+/// profile (engine ADR 1352): `{profile, ok, errors, warnings, findings,
+/// rules}`. On the model, so inside one document too.
+pub(crate) fn preflight(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let opts: paged_host_api::PreflightOptions =
+        options(args.get_or_undefined(0), "preflight", ctx)?;
+    let report = crate::with_model(|m| paged_preflight::preflight(m, &opts))
+        .map_err(|e| throw("invalidValue", e, ctx))?;
+    json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
 }
 
 /// `paged.dataBindings()` → the data bindings the document's labels carry

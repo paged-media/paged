@@ -1,0 +1,8 @@
+$ paged preflight blank.paged
+--- exit: 0
+--- stdout
+preflight basic: 0 error(s), 0 warning(s)
+unchecked	links.modified	a link's file is compared with what the document recorded by the host that reads links from disk; this document's links are checked for presence only
+unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
+--- stderr
+(empty)

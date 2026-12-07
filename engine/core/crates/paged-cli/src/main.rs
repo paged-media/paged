@@ -96,11 +96,22 @@ fn main() -> Result<()> {
             }
             paged_cli::script::run(doc.as_deref(), &assets, &script, &opts, &pdf)
         }
+        Command::Preflight {
+            doc,
+            profile,
+            json,
+            assets,
+        } => paged_cli::preflight::run(&doc, &assets, profile, json),
         Command::Package {
             doc,
             out,
             instructions,
             no_paged,
+            no_idml,
+            no_links,
+            no_fonts,
+            no_report,
+            pdf,
             json,
             assets,
         } => paged_cli::package::run(
@@ -108,8 +119,15 @@ fn main() -> Result<()> {
             &assets,
             &out,
             paged_cli::package::PackageOptions {
-                instructions: instructions.as_deref(),
-                no_paged,
+                host: paged_host::PackageOptions {
+                    instructions,
+                    no_paged,
+                    no_idml,
+                    no_links,
+                    no_fonts,
+                    no_report,
+                    pdf,
+                },
                 json,
             },
         ),

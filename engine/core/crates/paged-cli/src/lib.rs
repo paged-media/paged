@@ -48,6 +48,7 @@ pub mod package;
 pub mod parity;
 pub mod parts;
 pub mod place;
+pub mod preflight;
 pub mod query;
 pub mod read;
 pub mod render;

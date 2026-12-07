@@ -936,6 +936,26 @@ fn data_apply() {
 }
 
 #[test]
+fn preflight() {
+    covers!("cli:paged preflight");
+    let fx = Fx::new("preflight");
+    fx.blank("blank.paged");
+    fx.help("paged preflight");
+    fx.run(&["preflight"])
+        .code(2)
+        .golden("paged preflight", "usage-no-document");
+    fx.run(&["preflight", "missing.paged"])
+        .code(1)
+        .golden("paged preflight", "input-missing-file");
+    fx.run(&["preflight", "blank.paged", "--profile", "press"])
+        .code(1)
+        .golden("paged preflight", "input-unknown-profile");
+    fx.run(&["preflight", "blank.paged"])
+        .code(0)
+        .golden("paged preflight", "blank");
+}
+
+#[test]
 fn data_merge() {
     covers!("cli:paged data merge");
     let fx = Fx::new("data-merge");

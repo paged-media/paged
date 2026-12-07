@@ -194,6 +194,13 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         script(&["paged.dataBatch"], Some("data_batch")),
     ),
     (
+        "preflight",
+        script(
+            &["document.preflight", "paged.preflight"],
+            Some("preflight"),
+        ),
+    ),
+    (
         "data bindings",
         script(
             &["document.dataBindings", "paged.dataBindings"],
@@ -355,6 +362,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.placeFile", Ok("place")),
     ("paged.fillTemplate", Ok("template fill")),
     ("paged.dataMerge", Ok("data merge")),
+    ("paged.preflight", Ok("preflight")),
     ("paged.dataBindings", Ok("data bindings")),
     ("paged.dataApply", Ok("data apply")),
     ("paged.dataBatch", Ok("data batch")),
@@ -435,6 +443,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
         fields: &[
             ("instructions", &["instructions"]),
             ("no-paged", &["noPaged"]),
+            ("no-idml", &["noIdml"]),
+            ("no-links", &["noLinks"]),
+            ("no-fonts", &["noFonts"]),
+            ("no-report", &["noReport"]),
+            ("pdf", &["pdf"]),
         ],
         unflagged: &[],
         not_options: &[
@@ -460,6 +473,19 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("frame", "the frame placed into: the call's frame"),
             ("image", "the file placed: the call's path"),
             ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "preflight",
+        host_type: "PreflightOptions",
+        fields: &[("profile", &["profile"])],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
         ],
     },
     OptionMap {

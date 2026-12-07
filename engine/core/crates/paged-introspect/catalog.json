@@ -1730,6 +1730,13 @@
       "summary": "Data merge (engine ADR 1350) in the document the call acts on: its record template (a page whose text frames hold <<field>> placeholders, its image placeholders an @field) filled once per record — one record per page or as many as the margin box holds — as one undo step. input is a data source's path (CSV or tab-delimited text, read by InDesign's Data Merge rules; image fields read beside it; needs a document host) or { records } (a paged.data record set or { fields, rows }). Options are DataMergeOptions (recordsPerPage, arrange, rowSpacing, columnSpacing, removeBlankLines, records, template, page, fit, imageFields, delimiter, encoding). Answers {ok, pages, records, overset, plan, template, diagnostics}. What `paged data merge` does."
     },
     {
+      "name": "paged.preflight",
+      "params": "(options?)",
+      "returns": "{profile, ok, errors, warnings, findings, rules} JSON",
+      "kind": "document",
+      "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic — InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
+    },
+    {
       "name": "paged.dataBindings",
       "params": "()",
       "returns": "{bindings, sources, queries, fromElements} JSON",

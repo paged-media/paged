@@ -1,0 +1,43 @@
+$ paged preflight --help
+--- exit: 0
+--- stdout
+Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why
+
+Usage: paged preflight [OPTIONS] <DOC>
+
+Arguments:
+  <DOC>
+          IDML or `.paged` document
+
+Options:
+      --profile <PROFILE>
+          The profile (default `basic`)
+
+      --json
+          Print the report as JSON instead of text
+
+      --fonts <DIR|FILE>
+          Font file or directory to make available, repeatable.
+          
+          A directory is read one level deep and each face is asked for its own family name, so a corpus directory needs no mapping.
+
+      --font-family <NAME[/STYLE]=PATH>
+          Bind one family (and optionally a style) to a file, repeatable: `--font-family "Fraunces/Italic=/path/Fraunces-Italic.ttf"`.
+          
+          Wins over `--fonts` for the same family and style — a scan is a convenience, this is the instrument.
+
+      --font <FILE>
+          Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in
+
+      --no-default-font
+          No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)
+
+      --cmyk-profile <NAME|FILE>
+          CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
+          
+          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

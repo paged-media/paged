@@ -372,10 +372,11 @@ impl App {
         out: &Path,
         options: &PackageOptions,
     ) -> Result<Packaged> {
+        let profiles = self.profiles.clone();
         let d = self.doc_mut(doc)?;
         let file = d.file.clone().unwrap_or_else(|| PathBuf::from(&d.name));
         let assets = d.assets.clone();
-        crate::package::into_folder(&mut d.session, &file, &assets, out, options)
+        crate::package::into_folder(&mut d.session, &file, &assets, out, options, &profiles)
     }
 
     /// Place the native file `file` into the frame `frame`: what `paged

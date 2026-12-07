@@ -345,6 +345,20 @@ fn data_call(call: &str) -> Vec<String> {
 }
 
 #[test]
+fn preflight() {
+    covers!("script:paged.preflight");
+    // On the model: inside one document too.
+    let (mut m, ..) = with_story("Hello");
+    let r = json_of(&ok(&mut m, "JSON.stringify(paged.preflight())"));
+    assert_eq!(r["profile"], "basic");
+    assert!(r["rules"].as_array().unwrap().len() >= 5);
+    let e = err(&mut m, r#"paged.preflight({ profile: "press" })"#);
+    assert!(e.contains("invalidValue"), "{e}");
+    let e = err(&mut m, r#"paged.preflight({ profil: "basic" })"#);
+    assert!(e.contains("invalidOptions"), "{e}");
+}
+
+#[test]
 fn data_bindings() {
     covers!("script:paged.dataBindings");
     assert_eq!(data_call("a.dataBindings()"), ["[log] unsupported"]);

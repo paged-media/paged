@@ -265,9 +265,12 @@ fn page_spec<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D
     }))
 }
 
-/// What a package writes besides the IDML package: the command line's
-/// `paged package` flags fill it, and a script's option object
-/// deserialises into it (`instructions`, `noPaged`).
+/// What a package collects (InDesign's Package for Print, engine ADR
+/// 1353): the command line's `paged package` flags fill it, and a script's
+/// option object deserialises into it (`instructions`, `noPaged`,
+/// `noIdml`, `noLinks`, `noFonts`, `noReport`, `pdf`). By default
+/// everything: the IDML, the `.paged`, the links, the fonts, the
+/// instructions and the report.
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PackageOptions {
@@ -275,6 +278,17 @@ pub struct PackageOptions {
     pub instructions: Option<String>,
     /// Leave out `<name>.paged`.
     pub no_paged: bool,
+    /// Leave out `<name>.idml`.
+    pub no_idml: bool,
+    /// Do not copy the linked files into `Links/`.
+    pub no_links: bool,
+    /// Do not copy the fonts into `Document fonts/`.
+    pub no_fonts: bool,
+    /// Do not write `<name> Report.txt`.
+    pub no_report: bool,
+    /// Also write `<name>.pdf`, exported with this profile (paged's
+    /// `standard`, `print`, `print-marks`, `screen`, or an operator's).
+    pub pdf: Option<String>,
 }
 
 /// What applying a document's data bindings at one record takes (core ADR
@@ -291,6 +305,11 @@ pub struct DataApplyOptions {
     /// The origins remote images may be fetched from (`scheme://host[:port]`).
     pub allow_origins: Vec<String>,
 }
+
+/// How to preflight a document (engine ADR 1352): `paged preflight`'s flags
+/// fill them, a script's `doc.preflight(options)` object deserialises into
+/// them. Defined with the preflight itself, in `paged-preflight`.
+pub use paged_preflight::PreflightOptions;
 
 /// A data merge's options (engine ADR 1350): the command line's `paged data
 /// merge` flags fill them, and a script's option object deserialises into

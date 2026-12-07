@@ -4273,6 +4273,7 @@ dependencies = [
  "paged-model",
  "paged-mutate",
  "paged-pdf-annots",
+ "paged-preflight",
  "paged-raster",
  "paged-repo",
  "paged-script",
@@ -4689,6 +4690,7 @@ version = "0.0.0"
 dependencies = [
  "paged-canvas",
  "paged-merge",
+ "paged-preflight",
  "serde",
  "serde_json",
  "tempfile",
@@ -4911,6 +4913,18 @@ name = "paged-pixel"
 version = "0.0.0"
 
 [[package]]
+name = "paged-preflight"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "paged-gen",
+ "paged-renderer",
+ "paged-template",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "paged-preset-geom"
 version = "0.0.0"
 dependencies = [
@@ -5113,6 +5127,7 @@ dependencies = [
  "paged-merge",
  "paged-model",
  "paged-mutate",
+ "paged-preflight",
  "paged-scene",
  "paged-template",
  "paged-wire",

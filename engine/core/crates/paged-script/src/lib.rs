@@ -1293,7 +1293,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             0,
         )
         .build();
-    documents::install_data(&paged, guarded, budget::guarded, ctx)?;
+    documents::install_jobs(&paged, guarded, budget::guarded, ctx)?;
     // Core ADR 1015 — `paged.actions.*`: the action registry.
     let actions = actions::object(ctx, budget::guarded);
     paged.set(js_string!("actions"), actions, false, ctx)?;
