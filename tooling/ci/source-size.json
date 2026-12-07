@@ -2,7 +2,7 @@
   "about": "The size ratchet of oversized source files (tooling/ci/source-size.mjs): every first-party Rust and TypeScript source file over `limit` lines, tests and generated files apart, with its line count. A listed file may only shrink and no new file may cross the limit; `node tooling/ci/source-size.mjs --write` lowers the record after a file shrank.",
   "limit": 2000,
   "files": {
-    "engine/core/crates/paged-model/src/lib.rs": 11451,
+    "engine/core/crates/paged-model/src/lib.rs": 11418,
     "engine/core/crates/idml-export/src/rewrite.rs": 10405,
     "engine/core/crates/paged-renderer/src/pipeline/build_engine.rs": 10263,
     "modules/image/image-js/src/lib.rs": 8794,
