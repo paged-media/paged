@@ -382,7 +382,7 @@ fn coll_of(args: &[JsValue]) -> Option<Coll> {
 }
 
 /// The collection protocol's members.
-const MEMBERS: &[&str] = &[
+pub const MEMBERS: &[&str] = &[
     "length",
     "count",
     "item",

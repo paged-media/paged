@@ -53,6 +53,8 @@ use crate::generated::{CLASSES, ENUMS};
 use crate::with_state;
 
 pub(crate) use coll::Coll;
+/// The collection protocol's members (`length`, `item`, `everyItem`, …).
+pub use coll::MEMBERS as COLLECTION_MEMBERS;
 
 /// A value the adapter keeps for the session (a preference).
 #[derive(Debug, Clone, PartialEq)]

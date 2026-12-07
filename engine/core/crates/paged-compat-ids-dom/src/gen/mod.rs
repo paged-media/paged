@@ -39,7 +39,10 @@ use crate::description::{
     MemberKind, Source, Units,
 };
 
-pub use render::{coverage, render_classes, render_enums, render_errors, render_json, Coverage};
+pub use render::{
+    census_coverage, census_coverage_now, coverage, render_classes, render_enums, render_errors,
+    render_json, CensusCoverage, Coverage,
+};
 pub use validate::validate;
 
 /// A loaded description.

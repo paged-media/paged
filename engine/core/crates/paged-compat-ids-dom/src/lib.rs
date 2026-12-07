@@ -76,6 +76,7 @@ use paged_host_api::{ConsoleChannel, DocumentHost, VPath};
 use serde::{Deserialize, Serialize};
 
 pub use description::Bind;
+pub use dom::COLLECTION_MEMBERS;
 pub use error::IdsError;
 pub use value::IdsValue;
 

@@ -59,6 +59,49 @@ fn the_generated_files_are_current() {
     assert_eq!(ERRORS, d.errors.as_slice());
 }
 
+/// Engine ADR 1344 — the census's weighted coverage: computed from the
+/// census and the bindings, each served name counted once by what serves
+/// it, held at 60 % at least.
+#[test]
+fn the_census_s_weighted_coverage_is_computed_and_held() {
+    use paged_compat_ids_dom::gen::{census_coverage, census_coverage_now};
+    let d = description();
+    let census = serde_json::json!({ "members": {
+        "geometricBounds": { "scripts": 10 },
+        "POINTS": { "scripts": 4 },
+        "itemByRange": { "scripts": 3 },
+        "push": { "scripts": 2 },
+        "onClick": { "scripts": 1 }
+    }});
+    let c = census_coverage(&d, &census, &["push".to_string()]);
+    assert_eq!(
+        (c.served_usage, c.total_usage, c.served, c.members),
+        (19, 20, 4, 5)
+    );
+    assert_eq!(c.weighted_members, 95.0);
+    assert_eq!(c.by_source["objectModel"], 10);
+    assert_eq!(c.by_source["enumerations"], 4);
+    assert_eq!(c.by_source["collections"], 3);
+    assert_eq!(c.by_source["language"], 2);
+    assert_eq!(c.unserved, vec![("onClick".to_string(), 1)]);
+    // The runtime answers the language's members itself.
+    let names = paged_compat_ids_dom::es::runtime_member_names();
+    for n in [
+        "push",
+        "join",
+        "writeln",
+        "fsName",
+        "parseInt",
+        "toUpperCase",
+    ] {
+        assert!(names.iter().any(|x| x == n), "the runtime answers {n}");
+    }
+    // The committed number: Phase 2B's acceptance holds it at 60 % or more,
+    // and dom-gen refuses to let it fall.
+    let now = census_coverage_now(&d);
+    assert!(now.weighted_members >= 60.0, "{}", now.weighted_members);
+}
+
 #[test]
 fn coverage_is_computed_from_the_bindings() {
     let d = description();
