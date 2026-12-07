@@ -167,16 +167,25 @@ pub struct DocState {
     /// a CMYK or grey intent, RGB content (images, gradients, rasterised
     /// effects, untagged RGB fills) is defined through this space instead.
     pub default_rgb: Option<Ref>,
+    /// Engine ADR 1335 — PDF/X-1a: the conversion every RGB and Lab colour
+    /// takes to the output intent's CMYK. `None` for the other standards,
+    /// which keep colours in their own spaces.
+    pub device_cmyk: Option<std::sync::Arc<crate::color::DeviceCmyk>>,
+    /// The standard the file is written to.
+    pub standard: PdfStandard,
 }
 
-/// Whether an export to `input` must define `/DefaultRGB`: PDF/X-4 with
-/// an output intent that is not an RGB profile.
+/// Whether an export to `input` must define `/DefaultRGB`: PDF/X-4 or
+/// X-3 with an output intent that is not an RGB profile. (PDF/X-1a has no
+/// RGB at all: it converts it.)
 fn needs_default_rgb(input: &ExportInput<'_>) -> bool {
-    input.options.standard == PdfStandard::PdfX4
-        && input
-            .profiles
-            .output_intent
-            .is_some_and(|icc| crate::image::icc_channels(icc) != Some(3))
+    matches!(
+        input.options.standard,
+        PdfStandard::PdfX4 | PdfStandard::PdfX3
+    ) && input
+        .profiles
+        .output_intent
+        .is_some_and(|icc| crate::image::icc_channels(icc) != Some(3))
 }
 
 impl DocState {
@@ -224,6 +233,12 @@ impl DocState {
             symbol_forms: BTreeMap::new(),
             symbol_resources: Vec::new(),
             default_rgb,
+            device_cmyk: input
+                .options
+                .standard
+                .device_colour_only()
+                .then(|| std::sync::Arc::new(crate::color::DeviceCmyk::new(input))),
+            standard: input.options.standard,
         }
     }
 
@@ -256,6 +271,31 @@ impl DocState {
             let mut tree = self.pdf.pages(self.page_tree_ref);
             tree.kids(kids.iter().copied());
             tree.count(self.pages.len() as i32);
+        }
+
+        // Engine ADR 1335 — PDF/X-1a and X-3 allow no annotation inside
+        // the page and no action: links and comments are left out, and
+        // said so. Their PDF 1.3 has no marked structure either.
+        let standard = input.options.standard;
+        let flat = standard.forbids_transparency();
+        if flat {
+            let links: usize = self.pages.iter().map(|p| p.link_annots.len()).sum();
+            for page in &mut self.pages {
+                page.link_annots.clear();
+            }
+            for (what, count) in [
+                ("links", links),
+                ("comments", input.options.comments.len()),
+                ("a tagged structure", usize::from(input.options.tagged)),
+            ] {
+                if count > 0 {
+                    diagnostics.push(ExportDiagnostic::OmittedByStandard {
+                        what,
+                        standard: standard.title(),
+                        count,
+                    });
+                }
+            }
         }
 
         // W1.4 — Link annotations. Allocate one annotation object per
@@ -304,18 +344,20 @@ impl DocState {
         // the pages they stand on (a comment on a page that is not
         // exported is left out).
         let first_page = input.options.page_range.map_or(0, |(from, _)| from);
-        crate::comments::write_comments(
-            &mut self.pdf,
-            &mut self.refs,
-            &input.options.comments,
-            &self.pages,
-            first_page,
-            &mut annots_per_page,
-        );
+        if !flat {
+            crate::comments::write_comments(
+                &mut self.pdf,
+                &mut self.refs,
+                &input.options.comments,
+                &self.pages,
+                first_page,
+                &mut annots_per_page,
+            );
+        }
 
         // ADR 182 — the logical structure, before the page dicts that
         // point into it (`/StructParents`).
-        let structure = if input.options.tagged {
+        let structure = if input.options.tagged && !flat {
             Some(write_structure(
                 &mut self.pdf,
                 &mut self.refs,
@@ -384,6 +426,12 @@ impl DocState {
                 oi.output_condition_identifier(pdf_writer::TextStr(condition));
                 oi.output_condition(pdf_writer::TextStr(condition));
                 oi.dest_output_profile(profile_ref);
+                // ISO 15930-1 and -3 ask for `/Info` when the identifier
+                // names no registered characterization, which a name
+                // paged was given cannot be known to do.
+                if flat {
+                    oi.info(pdf_writer::TextStr(condition));
+                }
                 oi.finish();
                 Some(oi_ref)
             }
@@ -448,7 +496,28 @@ impl DocState {
             }
             info.creator(pdf_writer::TextStr(crate::CREATOR_TOOL));
             info.producer(pdf_writer::TextStr(crate::PRODUCER));
-            if input.options.standard == PdfStandard::PdfX4 {
+            // Engine ADR 1335 — the PDF 1.3 levels declare themselves in
+            // the Info dictionary only (PDF 1.3 has no metadata stream).
+            match standard {
+                PdfStandard::PdfX1a => {
+                    info.pair(
+                        Name(b"GTS_PDFXVersion"),
+                        pdf_writer::TextStr("PDF/X-1:2001"),
+                    );
+                    info.pair(
+                        Name(b"GTS_PDFXConformance"),
+                        pdf_writer::TextStr("PDF/X-1a:2001"),
+                    );
+                }
+                PdfStandard::PdfX3 => {
+                    info.pair(
+                        Name(b"GTS_PDFXVersion"),
+                        pdf_writer::TextStr("PDF/X-3:2002"),
+                    );
+                }
+                PdfStandard::Pdf17 | PdfStandard::PdfX4 => {}
+            }
+            if standard.is_pdfx() {
                 let (y, mo, d) = crate::EPOCH;
                 let date = pdf_writer::Date::new(y)
                     .month(mo)
@@ -465,11 +534,8 @@ impl DocState {
             info.finish();
         }
 
-        if input.options.standard == PdfStandard::PdfX4 {
-            self.pdf.set_version(1, 6);
-        } else {
-            self.pdf.set_version(1, 7);
-        }
+        let (major, minor) = standard.pdf_version();
+        self.pdf.set_version(major, minor);
         // The file identifier (the trailer's `/ID`, which PDF/X-4
         // requires): a digest of every object of the file, so the same
         // export has the same identifier and a different one does not.

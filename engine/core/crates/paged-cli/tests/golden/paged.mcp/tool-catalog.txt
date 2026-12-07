@@ -468,12 +468,20 @@
       "openWorldHint": false,
       "readOnlyHint": false
     },
-    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF (PDF 1.7 or PDF/X-4, with printer's marks if asked), IDML or .paged. Returns the file's path.",
+    "description": "Writes the open document, as it is now, to a file in the library's exports folder: PDF (PDF 1.7, PDF/X-4, PDF/X-1a or PDF/X-3, with printer's marks if asked), IDML or .paged. Returns the file's path.",
     "inputSchema": {
       "additionalProperties": false,
       "properties": {
         "file": {
           "description": "The file's name without extension: lowercase letters, digits, '-'. Default: the document's name.",
+          "type": "string"
+        },
+        "flattener": {
+          "description": "PDF/X-1a and X-3 only: how transparency is flattened. Without one a document that holds transparency is refused, naming its pages and objects.",
+          "enum": [
+            "vector",
+            "raster"
+          ],
           "type": "string"
         },
         "format": {
@@ -493,10 +501,12 @@
           "type": "string"
         },
         "standard": {
-          "description": "PDF only. Default: pdf17. PDF/X-4 needs an output intent.",
+          "description": "PDF only. Default: pdf17. Every PDF/X level needs an output intent.",
           "enum": [
             "pdf17",
-            "pdfx4"
+            "pdfx4",
+            "pdfx1a",
+            "pdfx3"
           ],
           "type": "string"
         }

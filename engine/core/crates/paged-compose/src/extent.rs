@@ -838,6 +838,24 @@ pub fn painted_bounds(list: &DisplayList) -> Option<Rect> {
     acc.map(Extent::to_rect)
 }
 
+/// What each command of `list` paints, in page-space pt, by command
+/// index: `None` for a command that paints nothing of its own (clip
+/// pushes, bracket markers, a command whose path or image is missing).
+///
+/// The same conservative extents the group fit uses, one per command; the
+/// PDF/X flattener (engine ADR 1336) sizes its regions from them.
+pub fn command_extents(list: &DisplayList) -> Vec<Option<Rect>> {
+    let mut cache = PathBboxes::default();
+    list.commands
+        .iter()
+        .map(|cmd| {
+            painted_extent(cmd, &list.paths, &list.images, &mut cache)
+                .filter(|e| e.is_finite())
+                .map(Extent::to_rect)
+        })
+        .collect()
+}
+
 /// The first transparency group in `list` that paints outside its own
 /// `bounds`, or `None` when the invariant holds.
 ///

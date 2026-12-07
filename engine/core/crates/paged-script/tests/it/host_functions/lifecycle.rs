@@ -305,7 +305,7 @@ fn export_profiles() {
     assert_eq!(
         out,
         [
-            "[log] standard,print,print-marks,screen",
+            "[log] standard,print,print-marks,print-x1a,print-x3,screen",
             "[log] invalidValue"
         ]
     );

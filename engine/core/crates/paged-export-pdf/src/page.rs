@@ -39,10 +39,18 @@ use crate::gstate::{FrameKind, StateStack};
 use crate::writer::{DocState, FinishedPage, PageResources, PendingForm, PendingFormGroup};
 use crate::{ExportDiagnostic, ExportError, ExportInput};
 
-pub fn export_page(
+mod brackets;
+mod flat;
+use brackets::find_symbol_end;
+pub(crate) use brackets::{find_group_end, find_soft_mask_parts};
+pub(crate) use flat::feathered_run;
+
+pub(crate) fn export_page(
     state: &mut DocState,
     input: &ExportInput<'_>,
     page: &paged_renderer::BuiltPage,
+    page_index: usize,
+    plan: Option<&crate::flatten::FlattenPlan>,
     diagnostics: &mut Vec<ExportDiagnostic>,
 ) -> Result<(), ExportError> {
     let list = &page.list;
@@ -90,6 +98,15 @@ pub fn export_page(
     // the page's default space through the base CTM) and every form stays
     // right; marks and annotations are scaled the same way.
     let user_unit = crate::user_unit_for(media_w, media_h);
+    // PDF 1.3 has no `/UserUnit`: a page larger than its limit cannot be
+    // written to the PDF 1.3 levels at all.
+    let flat = input.options.standard.forbids_transparency();
+    if flat && user_unit != 1.0 {
+        return Err(ExportError::PageTooLarge {
+            page_index,
+            standard: input.options.standard.title(),
+        });
+    }
     let inv_unit = 1.0 / user_unit;
     let scale_rect = |r: pdf_writer::Rect| {
         pdf_writer::Rect::new(
@@ -158,6 +175,10 @@ pub fn export_page(
         form_depth: 0,
         blend_bakes: None,
         page_pt: (trim_w, trim_h),
+        plan,
+        replaying: false,
+        flat,
+        tagged: input.options.tagged && !flat,
     };
 
     let mut content = Content::new();
@@ -169,6 +190,11 @@ pub fn export_page(
     content.transform(walker.base_ctm);
 
     walker.walk(&mut content, &mut stack, 0..list.commands.len());
+    // Engine ADR 1336 — what the flattening plan draws after the last
+    // command.
+    if let Some(ops) = plan.and_then(|p| p.before.get(&list.commands.len())) {
+        walker.emit_flat_ops(&mut content, ops);
+    }
 
     stack.flush(&mut content);
     content.restore_state(); // the page CTM save
@@ -320,75 +346,6 @@ fn flate(data: &[u8]) -> Vec<u8> {
     enc.finish().unwrap_or_default()
 }
 
-/// Find the index of the EndBlendGroup/PopLayer matching the
-/// Begin/Push at `start`. The bracket pairs form a well-nested tree,
-/// so counting only the same pair kind is sufficient.
-fn find_group_end(commands: &[DisplayCommand], start: usize) -> usize {
-    let is_layer = matches!(commands[start], DisplayCommand::PushLayer { .. });
-    let mut depth = 0usize;
-    for (idx, cmd) in commands.iter().enumerate().skip(start) {
-        match (is_layer, cmd) {
-            (false, DisplayCommand::BeginBlendGroup { .. })
-            | (true, DisplayCommand::PushLayer { .. }) => depth += 1,
-            (false, DisplayCommand::EndBlendGroup(_)) | (true, DisplayCommand::PopLayer(_)) => {
-                depth -= 1;
-                if depth == 0 {
-                    return idx;
-                }
-            }
-            _ => {}
-        }
-    }
-    // Unbalanced list — treat everything to the end as the group.
-    commands.len()
-}
-
-/// Engine ADR 1039 — the `EndSymbol` closing the `BeginSymbol` at `start`
-/// (symbols do not nest; an unclosed one runs to the end).
-fn find_symbol_end(commands: &[DisplayCommand], start: usize) -> usize {
-    commands
-        .iter()
-        .enumerate()
-        .skip(start + 1)
-        .find(|(_, c)| matches!(c, DisplayCommand::EndSymbol(_)))
-        .map(|(i, _)| i)
-        .unwrap_or(commands.len())
-}
-
-/// C-28 — locate the `BeginMaskedContent` and `EndSoftMask` matching
-/// the `BeginSoftMask` at `start`. Returns `(mid, end)` such that
-/// `start+1..mid` is the mask ARTWORK and `mid+1..end` is the masked
-/// content. Soft-mask brackets nest well-formed, so counting only the
-/// soft-mask markers is sufficient — the artwork itself may contain a
-/// whole nested bracket.
-///
-/// An unbalanced list degrades safely: a missing `BeginMaskedContent`
-/// makes the whole tail artwork (nothing paints, which is the honest
-/// reading of "the mask never closed"); a missing `EndSoftMask` runs
-/// the masked content to the end of the list.
-fn find_soft_mask_parts(commands: &[DisplayCommand], start: usize) -> (usize, usize) {
-    let mut depth = 0usize;
-    let mut mid = commands.len();
-    for (idx, cmd) in commands.iter().enumerate().skip(start) {
-        match cmd {
-            DisplayCommand::BeginSoftMask { .. } => depth += 1,
-            DisplayCommand::BeginMaskedContent(_) => {
-                if depth == 1 && mid == commands.len() {
-                    mid = idx;
-                }
-            }
-            DisplayCommand::EndSoftMask(_) => {
-                depth -= 1;
-                if depth == 0 {
-                    return (mid.min(idx), idx);
-                }
-            }
-            _ => {}
-        }
-    }
-    (mid, commands.len())
-}
-
 /// Per-page walk state. `walk` recurses for captured transparency
 /// groups, each into its own content stream; everything else
 /// (resource interning, font usage, counters) is shared.
@@ -427,6 +384,18 @@ struct Walker<'a, 'b> {
     /// soft mask's artwork) stays unmarked (`form_depth`).
     mcids: Vec<paged_compose::StructKey>,
     form_depth: usize,
+    /// Engine ADR 1336 — the page's flattening plan (PDF/X-1a and X-3):
+    /// the transparent atoms it skips and what it draws in their place.
+    plan: Option<&'b crate::flatten::FlattenPlan>,
+    /// Drawing a plan's `Replay`: the plan's insertions are not drawn
+    /// again inside it.
+    replaying: bool,
+    /// The standard forbids transparency: nothing the walker writes may
+    /// carry any (the plan took it out), and a symbol copy is drawn in
+    /// place instead of through its form.
+    flat: bool,
+    /// The export is tagged (never under the PDF 1.3 levels).
+    tagged: bool,
 }
 
 impl<'a, 'b> Walker<'a, 'b> {
@@ -477,6 +446,10 @@ impl<'a, 'b> Walker<'a, 'b> {
                 page_pt: (x + w, y + h),
                 mcids: Vec::new(),
                 form_depth: 1,
+                plan: None,
+                replaying: false,
+                flat: self.flat,
+                tagged: self.tagged,
             };
             let mut content = Content::new();
             let mut stack = StateStack::new();
@@ -621,61 +594,10 @@ impl<'a, 'b> Walker<'a, 'b> {
     /// run reaches from the marker over all of them to the feather that
     /// carries the marker's path.
     fn feathered_run(&self, at: usize, range_end: usize) -> Option<(usize, usize)> {
-        let commands = &self.list.commands;
         if self.feather_consumed.contains(&at) {
             return None;
         }
-        let (fill_path, mut j) = match commands.get(at)? {
-            DisplayCommand::FillPath { path_id, .. }
-            | DisplayCommand::FillPathBlend { path_id, .. }
-            | DisplayCommand::FillPathOverprint { path_id, .. } => (*path_id, at + 1),
-            DisplayCommand::BeginFeatheredObject { path_id, .. } => {
-                // The object's first feather: after its fill, picture,
-                // interior effects, stroke and (on a text frame) text, all
-                // of which the run masks. The feathers carry the marker's
-                // path, the outline grown to the stroke's outer edge;
-                // the interior effects keep the frame's own.
-                let first = (at + 1..range_end).find(|&k| match &commands[k] {
-                    DisplayCommand::Feather { path_id: p, .. }
-                    | DisplayCommand::DirectionalFeather { path_id: p, .. }
-                    | DisplayCommand::GradientFeather { path_id: p, .. } => p == path_id,
-                    _ => false,
-                })?;
-                if (at + 1..first)
-                    .any(|k| matches!(commands[k], DisplayCommand::BeginFeatheredObject { .. }))
-                {
-                    return None;
-                }
-                (*path_id, first)
-            }
-            _ => return None,
-        };
-        let mut feather = None;
-        let mut end = at;
-        while j < range_end {
-            let same = |p: &paged_compose::PathId| *p == fill_path;
-            match &commands[j] {
-                DisplayCommand::Feather { path_id, .. }
-                | DisplayCommand::DirectionalFeather { path_id, .. }
-                    if same(path_id) =>
-                {
-                    feather.get_or_insert(j);
-                    end = j;
-                }
-                DisplayCommand::InnerShadow { path_id, .. }
-                | DisplayCommand::InnerGlow { path_id, .. }
-                | DisplayCommand::BevelEmboss { path_id, .. }
-                | DisplayCommand::Satin { path_id, .. }
-                | DisplayCommand::GradientFeather { path_id, .. }
-                    if same(path_id) =>
-                {
-                    end = j;
-                }
-                _ => break,
-            }
-            j += 1;
-        }
-        feather.map(|f| (f, end))
+        feathered_run(&self.list.commands, at, range_end)
     }
 
     /// Paint `at..=end` under a luminosity soft mask built from the
@@ -838,7 +760,22 @@ impl<'a, 'b> Walker<'a, 'b> {
         let commands = &list.commands;
         let mut i = range.start;
         while i < range.end {
-            if let Some((feather_idx, end)) = self.feathered_run(i, range.end) {
+            // Engine ADR 1336 — the flattening plan: what it draws before
+            // this command, and the transparent atom it skips here.
+            if let Some(plan) = self.plan {
+                if !self.replaying {
+                    if let Some(ops) = plan.before.get(&i) {
+                        self.emit_flat_ops(content, ops);
+                    }
+                }
+                if let Some(&end) = plan.skip.get(&i) {
+                    i = end + 1;
+                    continue;
+                }
+            }
+            if let Some((feather_idx, end)) =
+                self.feathered_run(i, range.end).filter(|_| !self.flat)
+            {
                 if self.emit_feathered_run(content, stack, i, feather_idx, end) {
                     i = end + 1;
                     continue;
@@ -878,7 +815,8 @@ impl<'a, 'b> Walker<'a, 'b> {
                         ok
                     }
                 };
-                if embeddable && input.fonts.is_some() {
+                if embeddable && input.fonts.is_some() && !self.plan.is_some_and(|p| p.outline_text)
+                {
                     // Gather the consecutive run (within this range).
                     let mut slice: Vec<&GlyphRunEntry> = Vec::new();
                     let mut j = i;
@@ -890,7 +828,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                                         && (e.font_size - entry.font_size).abs() < 1e-3
                                         && paint_key(&e.paint) == paint_key(&entry.paint)
                                         && !e.is_stroke
-                                        && (!input.options.tagged || e.structure == entry.structure)
+                                        && (!self.tagged || e.structure == entry.structure)
                                 }) =>
                             {
                                 slice.extend(es.iter().copied());
@@ -941,7 +879,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                         // content, one MCID per text object.
                         let mcid = entry
                             .structure
-                            .filter(|_| input.options.tagged && self.form_depth == 0)
+                            .filter(|_| self.tagged && self.form_depth == 0)
                             .map(|key| {
                                 self.mcids.push(key);
                                 (self.mcids.len() - 1) as i32
@@ -1095,10 +1033,13 @@ impl<'a, 'b> Walker<'a, 'b> {
                         i += 1;
                         continue;
                     }
+                    // Under PDF/X-1a and X-3 an isolated or knockout group
+                    // reaching here holds nothing transparent (the
+                    // flattener took it whole otherwise): a plain frame
+                    // draws it the same.
                     let needs_group = *blend_mode != paged_compose::BlendMode::Normal
                         || *opacity < 0.999
-                        || isolated
-                        || knockout;
+                        || (!self.flat && (isolated || knockout));
                     if needs_group {
                         // Capture the bracketed commands into their
                         // own stream → transparency-group Form
@@ -1144,7 +1085,7 @@ impl<'a, 'b> Walker<'a, 'b> {
                 }
                 // Engine ADR 1039 — one instance of a symbol: a reference to
                 // the definition's form XObject, written once per document.
-                DisplayCommand::BeginSymbol { form, transform } => {
+                DisplayCommand::BeginSymbol { form, transform } if !self.flat => {
                     if let Some(sf) = list.symbol_forms.get(*form as usize) {
                         let form_ref = self.symbol_form(sf);
                         let name = match self
@@ -1168,7 +1109,10 @@ impl<'a, 'b> Walker<'a, 'b> {
                         i = find_symbol_end(commands, i).min(range.end.saturating_sub(1));
                     }
                 }
-                DisplayCommand::EndSymbol(_) => {}
+                // Under PDF/X-1a and X-3 the copy between the markers is
+                // drawn in place: its atoms are the page's, flattened with
+                // it.
+                DisplayCommand::BeginSymbol { .. } | DisplayCommand::EndSymbol(_) => {}
                 DisplayCommand::EndBlendGroup(_) => {
                     stack.pop(content, FrameKind::BlendGroup);
                 }

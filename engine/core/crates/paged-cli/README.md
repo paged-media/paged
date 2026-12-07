@@ -322,9 +322,11 @@ earlier name, which the lane's container starts; both spellings take the same fl
 `export.pdf` is the PDF options as the session protocol spells them (`standard: "pdfx4"`,
 `pageFrom`/`pageTo` 0-based, `outputIntentProfile`, `cropMarks`, `bookmarks`, `tagged`, …).
 The answer is `{output, error, png?, file?, format?}`; a list of exports answers
-`files: [{format, file}]` in the order asked. A PDF/X-4 export needs a CMYK profile: the
-server's `--cmyk-profile`, the call's `cmykProfile` (which wins for that call), or the one
-the document declares. A call the engine cannot answer is `422 {error}`, a body that is not
+`files: [{format, file}]` in the order asked. A PDF/X export (`pdfx4`, `pdfx1a`, `pdfx3`)
+needs a CMYK profile: the server's `--cmyk-profile`, the call's `cmykProfile` (which wins for
+that call), or the one the document declares; `pdfx1a` and `pdfx3` flatten transparency with
+`flattener: "vector"` or `"raster"` (engine ADRs 1335–1337), and refuse a document that holds
+any without one. A call the engine cannot answer is `422 {error}`, a body that is not
 JSON `400`. `GET /healthz` answers `ok`.
 
 Concurrency: `--instances` (earlier `--workers`) instances of the server's pool (default:

@@ -41,6 +41,16 @@ pub const PDF_PROFILES: &[(&str, &str)] = &[
         "PDF/X-4 for print with crop and registration marks, colour bars and page info",
     ),
     (
+        "print-x1a",
+        "PDF/X-1a:2001 for print: CMYK and spot colour only, transparency flattened (vector \
+         where it can stay vector, an image at the high preset elsewhere)",
+    ),
+    (
+        "print-x3",
+        "PDF/X-3:2002 for print: colour-managed RGB allowed, transparency flattened as for \
+         print-x1a",
+    ),
+    (
         "screen",
         "PDF 1.7 to read on screen: bookmarks, a tagged structure, pictures resampled above \
          150 ppi",
@@ -60,6 +70,19 @@ pub fn pdf_profile(name: &str) -> Option<PdfExportOptions> {
         "print-marks" => PdfExportOptions {
             standard: "pdfx4".into(),
             marks: true,
+            ..base
+        },
+        // Engine ADR 1335 — the PDF 1.3 levels, flattened by the vector
+        // flattener at the high preset.
+        "print-x1a" | "print-x3" => PdfExportOptions {
+            standard: if name == "print-x1a" {
+                "pdfx1a"
+            } else {
+                "pdfx3"
+            }
+            .into(),
+            flattener: Some("vector".into()),
+            flattener_preset: Some("high".into()),
             ..base
         },
         "screen" => PdfExportOptions {

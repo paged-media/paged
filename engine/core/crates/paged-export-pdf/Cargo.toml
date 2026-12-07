@@ -27,6 +27,9 @@ paged-color = { path = "../paged-color" }
 # tree through paged-renderer).
 paged-raster = { path = "../paged-raster" }
 paged-model = { path = "../paged-model" }
+# Engine ADR 1337 — the vector flattener's intersections and stroke
+# outlines (already in the canvas wasm through paged-canvas).
+paged-geom = { path = "../paged-geom" }
 # Engine ADR 1055 — a comment's kept annotation, read back to be written back
 # (and, in the tests, the exported annotations read back).
 paged-pdf-annots = { path = "../paged-pdf-annots" }
@@ -57,6 +60,10 @@ required-features = ["cli"]
 
 [dev-dependencies]
 paged-test-resources.workspace = true
+# Engine ADR 1336 — a flattened page against the engine's own raster, and
+# against InDesign's PDF/X-1a, measured as the fidelity gate measures.
+paged-fidelity = { path = "../paged-fidelity" }
+sha2 = "0.11"
 # Engine ADR 1041 — the pattern tests hold poppler and Illustrator to the
 # engine's own CPU raster of the same page.
 paged-renderer = { path = "../paged-renderer", features = ["cpu"] }

@@ -65,7 +65,7 @@
 //! is drawn straight into its parent under a clip of its bounds.
 
 use std::sync::Arc;
-
+pub(crate) mod region;
 use image::{Rgba, RgbaImage};
 use paged_compose::{
     BlendMode, Color as ComposeColor, DirectionalFeather, DisplayCommand, DisplayList, Feather,

@@ -136,8 +136,8 @@ pub struct PdfExportOptions {
     /// the options start from; a field given away from its default here
     /// overrides the profile's.
     pub profile: Option<String>,
-    /// `pdf17` ([`DEFAULT_PDF_STANDARD`]) or `pdfx4`. X-4 needs a
-    /// resolvable output intent.
+    /// `pdf17` ([`DEFAULT_PDF_STANDARD`]), `pdfx4`, `pdfx1a` or `pdfx3`.
+    /// Every PDF/X level needs a resolvable output intent.
     pub standard: String,
     /// Output-intent profile NAME, resolved against the registered
     /// profiles. `None`: the working space.
@@ -164,6 +164,15 @@ pub struct PdfExportOptions {
     pub downsample_ppi: Option<f32>,
     /// `preserveNumbers` (the default) or `convertToDestination`.
     pub color_policy: Option<String>,
+    /// How a `pdfx1a` or `pdfx3` export flattens transparency (engine ADR
+    /// 1336): `vector` or `raster`; `None` or `none`: a page that holds
+    /// transparency is refused.
+    pub flattener: Option<String>,
+    /// The flattener's resolutions: `high` (the default), `medium` or
+    /// `low`.
+    pub flattener_preset: Option<String>,
+    /// Text on a flattened page: `live` (the default) or `outlines`.
+    pub flatten_text: Option<String>,
 }
 
 impl Default for PdfExportOptions {
@@ -182,6 +191,9 @@ impl Default for PdfExportOptions {
             bleed: None,
             downsample_ppi: None,
             color_policy: None,
+            flattener: None,
+            flattener_preset: None,
+            flatten_text: None,
         }
     }
 }
@@ -221,6 +233,13 @@ impl PdfExportOptions {
                 &base.downsample_ppi,
             ),
             color_policy: pick(&self.color_policy, &d.color_policy, &base.color_policy),
+            flattener: pick(&self.flattener, &d.flattener, &base.flattener),
+            flattener_preset: pick(
+                &self.flattener_preset,
+                &d.flattener_preset,
+                &base.flattener_preset,
+            ),
+            flatten_text: pick(&self.flatten_text, &d.flatten_text, &base.flatten_text),
         }
     }
 
@@ -242,6 +261,9 @@ impl PdfExportOptions {
             bleed_override_pt: self.bleed,
             downsample_ppi: self.downsample_ppi,
             color_policy: self.color_policy.clone(),
+            flattener: self.flattener.clone(),
+            flattener_preset: self.flattener_preset.clone(),
+            flatten_text: self.flatten_text.clone(),
             ..Default::default()
         }
     }

@@ -77,7 +77,7 @@ const M = defineMessages("publish.commands", {
   downsampleRange: "downsamplePpi is 1–2400 (absent = never resample)",
   effectDpiRange: "effectDpi is 36–1200",
   pdfx4Profile:
-    "pdfx4 needs an outputIntentProfile (a registered profile name)",
+    "{standard} needs an outputIntentProfile (a registered profile name)",
   hostDeclined: "the host declined to open {name}",
   hostCannotOpen: "this host cannot open a document",
   hostCannotExportPdf: "this host cannot export a PDF",
@@ -96,6 +96,9 @@ export const EXPORT_PDF_ARGS_TYPE = exportPdfArgs as ValueType;
  *  of the wire's `ExportPdfWireOptions` it sets, none optional. */
 export interface PdfWireOptions {
   standard: string | null;
+  flattener: string | null;
+  flattenerPreset: string | null;
+  flattenText: string | null;
   outputIntentProfile: string | null;
   outputCondition: string | null;
   colorPolicy: string | null;
@@ -140,8 +143,16 @@ export interface ExportResult {
  *  defaulted field; an OPTIONAL field is absent when not given, which means
  *  "not set" (the engine's or the document's own value) — never a stand-in. */
 export interface PdfExportArgs {
-  /** `pdf17` (PDF 1.7) or `pdfx4` (PDF/X-4; needs `outputIntentProfile`). */
-  standard: "pdf17" | "pdfx4";
+  /** `pdf17` (PDF 1.7), `pdfx4` (PDF/X-4), `pdfx1a` (PDF/X-1a:2001) or
+   *  `pdfx3` (PDF/X-3:2002); every PDF/X level needs `outputIntentProfile`. */
+  standard: "pdf17" | "pdfx4" | "pdfx1a" | "pdfx3";
+  /** How a `pdfx1a` or `pdfx3` export flattens transparency (engine ADR
+   *  1336); absent = none, and a document that holds any is refused. */
+  flattener?: "vector" | "raster";
+  /** The flattener's resolutions; absent = `high`. */
+  flattenerPreset?: "high" | "medium" | "low";
+  /** Text on a flattened page; absent = `live`. */
+  flattenText?: "live" | "outlines";
   /** 1-based page range: `"all"`, `"3"`, `"2-5"`; absent = every page. */
   pages?: string;
   /** Output-intent profile name; absent = the working CMYK space. */
@@ -252,11 +263,14 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
   const text = (s: string | undefined): string | null =>
     s === undefined || s === "" ? null : s;
   const outputIntentProfile = text(args.outputIntentProfile);
-  if (args.standard === "pdfx4" && outputIntentProfile === null) {
-    throw invalid(t(M.pdfx4Profile));
+  if (args.standard !== "pdf17" && outputIntentProfile === null) {
+    throw invalid(t(M.pdfx4Profile, { standard: args.standard }));
   }
   return {
     standard: args.standard,
+    flattener: args.flattener ?? null,
+    flattenerPreset: args.flattenerPreset ?? null,
+    flattenText: args.flattenText ?? null,
     outputIntentProfile,
     outputCondition: text(args.outputCondition),
     colorPolicy: args.colorPolicy,
