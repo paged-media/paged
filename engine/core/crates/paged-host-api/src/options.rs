@@ -293,7 +293,7 @@ fn page_spec<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D
 /// `noIdml`, `noLinks`, `noFonts`, `noReport`, `pdf`). By default
 /// everything: the IDML, the `.paged`, the links, the fonts, the
 /// instructions and the report.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PackageOptions {
     /// Text for `Instructions.txt`, instead of the default note.
@@ -308,9 +308,10 @@ pub struct PackageOptions {
     pub no_fonts: bool,
     /// Do not write `<name> Report.txt`.
     pub no_report: bool,
-    /// Also write `<name>.pdf`, exported with this profile (paged's
-    /// `standard`, `print`, `print-marks`, `screen`, or an operator's).
-    pub pdf: Option<String>,
+    /// Also write `<name>.pdf`, exported with these options: the PDF
+    /// options an export takes (a profile, a standard, the flattener, …),
+    /// one type on every surface.
+    pub pdf: Option<PdfExportOptions>,
 }
 
 /// What applying a document's data bindings at one record takes (core ADR

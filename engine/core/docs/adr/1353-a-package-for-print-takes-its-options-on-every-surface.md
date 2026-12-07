@@ -4,7 +4,7 @@
   [ADR 1323](1323-scripts-open-save-and-export-documents-on-the-application-host.md) §4.
 - **Scope:** `paged-host-api` (`PackageOptions`: `noIdml`, `noLinks`, `noFonts`, `noReport`,
   `pdf`); `paged-host` (`package::build` and `into_folder` with the operator's profiles);
-  `paged-cli` (`paged package --no-idml --no-links --no-fonts --no-report --pdf PROFILE`;
+  `paged-cli` (`paged package --no-idml --no-links --no-fonts --no-report --pdf` with the PDF flags;
   `paged serve`'s `package`). Phase 5 of
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md).
 
@@ -18,11 +18,13 @@ report, an IDML, a PDF by a preset — and a server packages from scripts and ov
 ## Decision
 
 `PackageOptions` gains InDesign's choices in paged's terms: `noIdml`, `noLinks` (the links are
-listed, `notCollected`), `noFonts` (likewise), `noReport`, and `pdf`, an export profile's name
-(paged's `standard`, `print`, `print-marks`, `screen`, or an operator's, which the application
-host resolves) that writes `<name>.pdf` into the package. The command line's flags fill the
-type and a script's object deserialises into it; `paged serve`'s `package` packages a call's
-document and answers every file of the folder.
+listed, `notCollected`), `noFonts` (likewise), `noReport`, and `pdf`, the PDF options an export
+takes (`PdfExportOptions`: a profile — paged's `standard`, `print`, `print-marks`, `print-x1a`,
+`print-x3`, `screen`, or an operator's, which the application host resolves — a standard, the
+flattener, …), one type on every surface, that writes `<name>.pdf` into the package. The
+command line's flags fill the type (`--pdf` with `paged export`'s PDF flags; a PDF flag without
+`--pdf` is refused) and a script's object deserialises into it; `paged serve`'s `package`
+packages a call's document and answers every file of the folder.
 
 ## Evidence
 

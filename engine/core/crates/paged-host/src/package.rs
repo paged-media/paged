@@ -164,16 +164,10 @@ pub fn build(
         std::fs::write(path, idml.bytes.as_slice())
             .io_context(|| format!("write {}", path.display()))?;
     }
-    // The PDF, by the profile the package names.
+    // The PDF, with the export options the package names.
     let pdf_path = match &pkg.pdf {
-        Some(profile) => {
-            let options = crate::profiles::resolve_pdf_with(
-                &crate::PdfExportOptions {
-                    profile: Some(profile.clone()),
-                    ..Default::default()
-                },
-                profiles,
-            )?;
+        Some(pdf) => {
+            let options = crate::profiles::resolve_pdf_with(pdf, profiles)?;
             let bytes = crate::export::export(session, crate::ExportFormat::Pdf, &options)?;
             let path = out.join(format!("{name}.pdf"));
             std::fs::write(&path, &bytes).io_context(|| format!("write {}", path.display()))?;

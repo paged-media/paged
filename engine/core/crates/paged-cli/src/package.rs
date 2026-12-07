@@ -61,6 +61,22 @@ pub struct PackageOptions {
     pub json: bool,
 }
 
+/// The package's PDF: with `--pdf`, the PDF flags' options; without it,
+/// none, and a PDF flag set without it is refused rather than ignored.
+pub fn pdf_options(
+    pdf: bool,
+    flags: &crate::export::PdfOptions,
+) -> Result<Option<paged_host::PdfExportOptions>> {
+    let options = flags.host()?;
+    if pdf {
+        return Ok(Some(options));
+    }
+    if options != paged_host::PdfExportOptions::default() {
+        anyhow::bail!("the PDF flags shape the package's PDF: add --pdf");
+    }
+    Ok(None)
+}
+
 pub fn run(doc: &Path, opts: &DocumentOptions, out: &Path, pkg: PackageOptions) -> Result<()> {
     // CLI-8: a folder that cannot take the package is refused before the
     // document opens; the host's package makes it, and takes back what it

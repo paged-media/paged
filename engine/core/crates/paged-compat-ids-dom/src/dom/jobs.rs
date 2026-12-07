@@ -354,7 +354,7 @@ fn package(
     o.insert("noPaged".into(), json!(true));
     if flag(9, false) {
         let profile = super::export::profile_of(ctx, class, member, args.get_or_undefined(10))?;
-        o.insert("pdf".into(), json!(profile));
+        o.insert("pdf".into(), json!({ "profile": profile }));
     }
     // A package goes into a new or empty folder; InDesign's scripts make
     // it first.

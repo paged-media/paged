@@ -113,6 +113,7 @@ fn main() -> Result<()> {
             no_report,
             pdf,
             json,
+            export,
             assets,
         } => paged_cli::package::run(
             &doc,
@@ -126,7 +127,7 @@ fn main() -> Result<()> {
                     no_links,
                     no_fonts,
                     no_report,
-                    pdf,
+                    pdf: paged_cli::package::pdf_options(pdf, &export)?,
                 },
                 json,
             },

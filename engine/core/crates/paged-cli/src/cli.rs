@@ -163,13 +163,15 @@ pub enum Command {
         /// Do not write `<name> Report.txt`.
         #[arg(long)]
         no_report: bool,
-        /// Also write `<name>.pdf`, exported with this profile (standard,
-        /// print, print-marks, screen).
-        #[arg(long, value_name = "PROFILE")]
-        pdf: Option<String>,
+        /// Also write `<name>.pdf`, exported with the PDF flags (`--profile`,
+        /// `--standard`, `--flattener`, …) as `paged export` takes them.
+        #[arg(long)]
+        pdf: bool,
         /// Print the report as JSON instead of text.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        export: crate::export::PdfOptions,
         #[command(flatten)]
         assets: DocumentOptions,
     },

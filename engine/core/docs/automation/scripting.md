@@ -255,7 +255,7 @@ const other = paged.open("in/flyer.idml");
 other.placeSnippet("out/headline.idms", { page: "1", at: [36, 36] });
 
 // A package for print with InDesign's choices: no report, a PDF by profile.
-card.package("out/package", { noReport: true, pdf: "print" });
+card.package("out/package", { noReport: true, pdf: { profile: "screen" } });
 ```
 
 | Job        | Options (`DataMergeOptions`, `PreflightOptions`, `PlaceSnippetOptions`, `PackageOptions`)                                                                                                                                                                                                                                          |
@@ -263,7 +263,7 @@ card.package("out/package", { noReport: true, pdf: "print" });
 | Data merge | `recordsPerPage` (`single`, `multiple`), `arrange` (`rows`, `columns`), `rowSpacing`, `columnSpacing`, `removeBlankLines`, `records` (`"all"`, `"3"`, `"1-3, 7"`, `"5-"`), `template` (`consume`, `keep`), `page`, `fit`, `imageFields`, `delimiter`, `encoding` (`auto`, `utf8`, `utf16le`, `utf16be`, `windows1252`, `macroman`) |
 | Preflight  | `profile` (`basic`)                                                                                                                                                                                                                                                                                                                |
 | Snippet    | `page` (its id, or its number from 1, as a string), `at` (`[x, y]` of the first item's top left, in points); without `at` the items keep their positions                                                                                                                                                                           |
-| Package    | `instructions`, `noPaged`, `noIdml`, `noLinks`, `noFonts`, `noReport`, `pdf` (an export profile)                                                                                                                                                                                                                                   |
+| Package    | `instructions`, `noPaged`, `noIdml`, `noLinks`, `noFonts`, `noReport`, `pdf` (the PDF options `doc.export` takes)                                                                                                                                                                                                                  |
 
 A data source can also be given whole, `doc.dataMerge({ records: { fields,
 rows } })`, which works inside one document too (the editor's data module merges

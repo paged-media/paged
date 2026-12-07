@@ -154,14 +154,15 @@ fn package_folder() {
     for ((name, x), (_, y)) in a.iter().zip(&b) {
         assert!(x == y, "{name} differs");
     }
-    // InDesign's Package for Print options (engine ADR 1353): a PDF by a
-    // profile (screen: print is PDF/X-4, which needs an output intent),
-    // no fonts, no report.
+    // InDesign's Package for Print options (engine ADR 1353): a PDF with
+    // the PDF options an export takes (screen: print is PDF/X-4, which
+    // needs an output intent), no fonts, no report.
     std::fs::remove_dir_all(fx.path("package")).unwrap();
     fx.run(&[
         "package",
         "doc.paged",
         "--pdf",
+        "--profile",
         "screen",
         "--no-fonts",
         "--no-report",
@@ -174,7 +175,7 @@ fn package_folder() {
     std::fs::remove_dir_all(fx.path("package")).unwrap();
     script(
         &fx,
-        r#"paged.open("doc.paged").package("package", { pdf: "screen", noFonts: true, noReport: true, noPaged: true });"#,
+        r#"paged.open("doc.paged").package("package", { pdf: { profile: "screen" }, noFonts: true, noReport: true, noPaged: true });"#,
     );
     let b = files(&fx.path("package"));
     assert_eq!(names(&a), names(&b));
