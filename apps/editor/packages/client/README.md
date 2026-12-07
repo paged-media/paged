@@ -92,6 +92,17 @@ whole, with a `mutationFailed` whose error is `gestureInProgress`.
 - `gestureInProgressOf(reply)` reads the refusal off a reply;
   `executeScript` throws `GestureInProgressError` when the engine refuses.
 
+## Writes that hold the history
+
+A write can be readable before it is an undo step: an object-model write
+changes the plugin's own model at once and commits its step only after the
+plugin's parts are written (sheet ADR 534, amendment 2). An undo sent in
+between would take back the step before it. `client.holdHistory(work)` runs
+such a write while it holds the history: an `undo`, `redo`, `undoTo` or
+`redoTo` this client sends meanwhile waits for it to settle (at most 10 s),
+so it takes that write back. Without a hold an undo goes at once, in the
+order it was sent. `work` must not itself wait for an undo of this client.
+
 `beginGesture(nodes, gesture, anchor, modifiers?)` takes the modifiers held
 at the press, and an Alt-drag previews the copy its commit makes (engine
 ADR 193, amendment 1). `marqueeHits(pageId, rect, { mode, scope })` takes a
