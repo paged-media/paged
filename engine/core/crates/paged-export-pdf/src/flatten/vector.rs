@@ -259,8 +259,13 @@ fn object(list: &DisplayList, atom: &Atom) -> Result<Object, &'static str> {
             );
             let mut members = Vec::new();
             let mut clips: Vec<PathData> = Vec::new();
-            for i in atom.start + 1..atom.end {
-                match &commands[i] {
+            for (i, command) in commands
+                .iter()
+                .enumerate()
+                .take(atom.end)
+                .skip(atom.start + 1)
+            {
+                match command {
                     C::PushClip { path_id, transform } => {
                         let path = list.paths.get(*path_id).ok_or("a clip with no path")?;
                         clips.push(page_path(path, transform));

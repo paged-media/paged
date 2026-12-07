@@ -149,7 +149,7 @@ fn ink_paint(p: &Paint, ink: usize, device: &DeviceCmyk) -> Paint {
         Paint::Cmyk {
             c, m, y, k, rgb, ..
         } => Paint::Solid(grey(1.0 - [*c, *m, *y, *k][ink], rgb.a)),
-        other => other.clone(),
+        other => *other,
     }
 }
 

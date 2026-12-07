@@ -368,8 +368,8 @@ fn separation_tint(ink: &SpotInk, painted: [f32; 4]) -> f32 {
     }
 }
 
-/// ICCBased /N 4 colour space for process CMYK (interned per page
-/// + per document). `None` ⇒ caller uses DeviceCMYK operators — always
+/// ICCBased /N 4 colour space for process CMYK (interned per page and
+/// per document). `None` ⇒ caller uses DeviceCMYK operators — always
 /// under PDF/X-1a, which allows no ICC-based colour.
 fn cmyk_space(
     state: &mut DocState,
