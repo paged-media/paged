@@ -295,3 +295,30 @@ fn special_characters_and_breaks_have_paged_s_names() {
     assert_eq!(out[0], "1 4 7 e018");
     assert_eq!(out[1], "2 NextPage true");
 }
+
+#[test]
+fn styles_are_based_on_one_another_and_a_frame_keeps_leading_space() {
+    let (mut host, _dir) = host();
+    let out = lines(
+        &mut host,
+        &format!(
+            "{SETUP}{}",
+            r#"
+        const body = d.paragraphStyles.add({ name: "Body", characterFontSize: 11 });
+        const lead = d.paragraphStyles.add({ name: "Lead", basedOn: body });
+        console.log(lead.basedOn && lead.basedOn.address === body.address);
+        const other = d.paragraphStyles.add({ name: "Other" });
+        lead.basedOn = other;
+        console.log(lead.basedOn.address === other.address);
+        lead.basedOn = "";
+        console.log(JSON.stringify(lead.get("basedOn")));
+        f.frameText = " leading space.\nNext";
+        console.log(JSON.stringify(f.frameText));
+        "#
+        ),
+    );
+    assert_eq!(out[0], "true");
+    assert_eq!(out[1], "true");
+    assert_eq!(out[2], "null");
+    assert_eq!(out[3], r#"" leading space.\nNext""#);
+}

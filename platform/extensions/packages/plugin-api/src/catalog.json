@@ -16567,8 +16567,8 @@
       },
       "wire": "text",
       "nullable": true,
-      "access": "readOnly",
-      "bindable": false
+      "access": "readWrite",
+      "bindable": true
     },
     {
       "addressKind": "frame",
@@ -29269,8 +29269,8 @@
           "to": "style"
         },
         "nullable": true,
-        "access": "readOnly",
-        "bindable": false,
+        "access": "readWrite",
+        "bindable": true,
         "wire": "text"
       }
     ],

@@ -7735,7 +7735,7 @@
           }
         },
         {
-          "access": "readOnly",
+          "access": "readWrite",
           "name": "basedOn",
           "nullable": true,
           "type": {

@@ -686,7 +686,9 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     d("table", "tableHeaderRowCount", count().derived().required()),
     d("table", "tableFooterRowCount", count().derived().required()),
     // Every family's: a style of the same family, or "" at the root.
-    d("style", "basedOn", reference(RefKind::Style).read_only()),
+    // Engine ADR 1345 — written through `setStyleBasedOn` (a style the
+    // family has, or "" for the root).
+    d("style", "basedOn", reference(RefKind::Style).written()),
     // Engine ADR 1322 — paged's object model: what an item, a page and a
     // story are part of, and what of a thread a frame holds.
     // A text frame's story; null for any other item.

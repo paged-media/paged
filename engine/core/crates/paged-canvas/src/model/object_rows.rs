@@ -442,6 +442,10 @@ impl CanvasModel {
         };
         let chain = self.story_frame_ids(&story);
         let at = chain.iter().position(|f| f == frame_id).unwrap_or(0);
+        // The head frame holds the story from its first character: white
+        // space a line does not start with is the frame's too (engine ADR
+        // 1345).
+        let start = if at == 0 { 0 } else { start };
         let next = chain.iter().skip(at + 1).find_map(|f| starts_in(f));
         let end = match next {
             Some(next) => next,
@@ -483,6 +487,25 @@ impl CanvasModel {
     ) -> Option<Result<crate::channel::Mutation, String>> {
         if path == "cellText" {
             return self.resolve_cell_text(address, value, what);
+        }
+        if path == "basedOn" {
+            let VirtualTarget::Style { family, style_id } = address else {
+                return None;
+            };
+            let based_on = match value {
+                Value::Text(s) | Value::Ref(s) if !s.is_empty() => Some(s.clone()),
+                Value::Text(_) | Value::Ref(_) | Value::Length(None) => None,
+                _ => {
+                    return Some(Err(format!(
+                        "{what}: expects a style of the family or \"\""
+                    )))
+                }
+            };
+            return Some(Ok(crate::channel::Mutation::SetStyleBasedOn {
+                collection: family_collection(*family),
+                style_id: style_id.clone(),
+                based_on,
+            }));
         }
         if path != "frameText" {
             return None;

@@ -1551,6 +1551,7 @@ export interface ModelStyleWrites {
   tableStyleEndRowFillCount: number | null;
   tableStyleEndRowFillTint: number | null;
   name: string;
+  basedOn: ModelObjectArgument | null;
 }
 
 /** A paragraph, character, object, cell or table style: the rows of its family. */

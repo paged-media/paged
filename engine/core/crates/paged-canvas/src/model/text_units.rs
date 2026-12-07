@@ -36,7 +36,8 @@ pub enum TextUnit {
     /// layout did not set is none.
     Lines,
     Paragraphs,
-    /// Runs of one formatting: the characters' and their paragraph's.
+    /// Runs of one formatting: the characters' and their paragraph's
+    /// style.
     StyleRanges,
     /// Every place a caret stands: between two paragraphs, at the end of
     /// the first and at the start of the second.
@@ -331,7 +332,7 @@ impl CanvasModel {
             TextUnit::StyleRanges => {
                 let mut out: Vec<(TextSpan, String)> = Vec::new();
                 for (p, para) in story.paragraphs.iter().enumerate() {
-                    let para_key = paragraph_key(para);
+                    let para_key = para.paragraph_style.clone().unwrap_or_default();
                     let mut at = text.model[p].0;
                     for run in &para.runs {
                         let n = run.text.chars().count() as u32;
@@ -379,30 +380,6 @@ fn run_key(run: &paged_model::CharacterRun) -> String {
     let mut v = serde_json::to_value(run).unwrap_or_default();
     if let Some(o) = v.as_object_mut() {
         o.remove("text");
-    }
-    v.to_string()
-}
-
-/// A paragraph's own formatting, its content left out.
-fn paragraph_key(p: &paged_model::Paragraph) -> String {
-    let mut v = serde_json::to_value(p).unwrap_or_default();
-    if let Some(o) = v.as_object_mut() {
-        for k in [
-            "runs",
-            "anchored_frames",
-            "anchored_frame_offsets",
-            "table",
-            "table_anchor",
-            "footnotes",
-            "endnote_references",
-            "endnote_ranges",
-            "notes",
-            "tracked_deletions",
-            "index_markers",
-            "equations",
-        ] {
-            o.remove(k);
-        }
     }
     v.to_string()
 }

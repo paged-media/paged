@@ -539,6 +539,13 @@
     }
     if (v === null || v === undefined) return null;
     if (row.ref) return refValue(t.doc, row.ref, v, row.list);
+    // A style's basedOn is a style of its family, "" the root (engine ADR
+    // 1345).
+    if (row.path === "basedOn" && t.kind.name === "style") {
+      if (!v) return null;
+      const family = /^style:[a-z]+\//.exec(t.address);
+      return objectOf(t.doc, (family ? family[0] : "style:") + v, "style");
+    }
     return toScript(t, row, v, opts);
   }
 
@@ -573,6 +580,11 @@
   }
 
   function toPoints(t, row, v, opts) {
+    // A style's basedOn takes a style of its family by id (engine ADR 1345).
+    if (row.path === "basedOn" && t.kind.name === "style") {
+      const a = v && typeof v === "object" && "address" in v ? v.address : v;
+      return typeof a === "string" ? a.replace(/^style:[a-z]+\//, "") : a;
+    }
     if (v && typeof v === "object" && !Array.isArray(v) && "address" in v) {
       // A reference row stores the object's own id (`Layer/u1`,
       // `ObjectStyle/u4`), as a read answers it.
@@ -810,7 +822,14 @@
         case "characterStyle": {
           const spec = {};
           if ("name" in rest) spec.name = take("name");
-          if ("basedOn" in rest) spec.basedOn = addressOf(take("basedOn"));
+          // The style's id (`ParagraphStyle/Body`), as a reference row
+          // stores it, not its address (`style:paragraph/…`).
+          if ("basedOn" in rest) {
+            spec.basedOn = String(addressOf(take("basedOn"))).replace(
+              /^style:[a-z]+\//,
+              "",
+            );
+          }
           const fn =
             creates === "objectStyle"
               ? paged.createObjectStyle
