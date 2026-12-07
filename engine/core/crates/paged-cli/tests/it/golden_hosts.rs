@@ -935,6 +935,53 @@ fn data_apply() {
     .golden("paged data apply", "record-1");
 }
 
+#[test]
+fn data_merge() {
+    covers!("cli:paged data merge");
+    let fx = Fx::new("data-merge");
+    let lane = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/indesign-merge");
+    let copy = |from: &str, to: &str| {
+        fx.write(to, std::fs::read(lane.join(from)).expect("the merge lane"));
+    };
+    copy("templates/multi-record-grid.idml", "template.idml");
+    copy("csv/multi-record-grid.csv", "data.csv");
+    fx.help("paged data merge");
+    fx.run(&["data", "merge", "template.idml"])
+        .code(2)
+        .golden("paged data merge", "usage-no-source");
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "--records",
+        "99",
+        "-o",
+        "merged.paged",
+    ])
+    .code(1)
+    .golden("paged data merge", "input-no-such-record");
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "--per-page",
+        "multiple",
+        "--row-spacing",
+        "12",
+        "--column-spacing",
+        "18",
+        "-o",
+        "merged.paged",
+    ])
+    .code(0)
+    .golden("paged data merge", "multiple");
+}
+
 /// A small batch job: two regions, one record-flow binding, a two-frame chain.
 const BATCH_JOB: &str = r#"{
   "today": 0,

@@ -323,6 +323,44 @@ pub(crate) fn fill_template(_: &JsValue, args: &[JsValue], ctx: &mut Context) ->
     Ok(JsValue::from(true))
 }
 
+/// `paged.dataMerge(input, options?)` → the merge's report (engine ADR
+/// 1350), in the document the call acts on. `input` is a data source's path
+/// (the host reads it by InDesign's rules and embeds the image fields'
+/// pictures, read beside it), or `{ records }`: records given whole (a
+/// paged.data record set or `{ fields, rows }`), merged on the document's
+/// model with no host — how a plug-in merges what it queried. Options are
+/// `DataMergeOptions`.
+pub(crate) fn data_merge(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let input = args.get_or_undefined(0).clone();
+    let opts: paged_host_api::DataMergeOptions =
+        options(args.get_or_undefined(1), "dataMerge", ctx)?;
+    if input.is_string() {
+        let source = path_arg(&input, ctx)?;
+        let doc = doc_arg(&JsValue::undefined(), ctx)?;
+        host::touch_doc(doc);
+        let report = on_host("merging a data source", ctx, |h| {
+            h.data_merge(doc, &source, &opts)
+        })?;
+        return json_value(&report, ctx);
+    }
+    let json = paged_action::js::value_to_json(&input, ctx)?.unwrap_or(Value::Null);
+    let Some(records) = json.get("records").cloned() else {
+        return Err(throw(
+            "invalidValue",
+            "dataMerge(input): a data source's path, or { records }",
+            ctx,
+        ));
+    };
+    let records =
+        paged_merge::records_from_json(records).map_err(|e| throw("invalidValue", e, ctx))?;
+    let report =
+        crate::with_model(|m| paged_merge::merge(m, paged_merge::Records::Set(&records), &opts));
+    if !report.ok {
+        return Err(throw("mergeFailed", report.diagnostics.join("; "), ctx));
+    }
+    json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
+}
+
 /// `paged.exportProfiles(kind)` → `[{ name, kind, description }]`.
 pub(crate) fn profiles(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let kind = args

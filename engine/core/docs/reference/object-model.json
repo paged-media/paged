@@ -56,6 +56,11 @@
           "name": "fillTemplate"
         },
         {
+          "args": "(source | { records }, options?)",
+          "calls": "paged.dataMerge",
+          "name": "dataMerge"
+        },
+        {
           "args": "()",
           "calls": "paged.activateDocument",
           "name": "activate"

@@ -58,6 +58,10 @@
       "function": "paged.fillTemplate"
     },
     {
+      "command": "data merge",
+      "function": "paged.dataMerge"
+    },
+    {
       "command": "export",
       "function": "paged.exportProfiles"
     }
@@ -479,6 +483,18 @@
       }
     },
     {
+      "command": "data merge",
+      "counterpart": {
+        "conformance": "data_merge",
+        "kind": "script",
+        "members": [
+          "document.dataMerge",
+          "paged.dataMerge"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "parts list",
       "counterpart": {
         "conformance": null,
@@ -885,6 +901,124 @@
       "fields": [
         {
           "fields": [
+            "recordsPerPage"
+          ],
+          "flag": "per-page"
+        },
+        {
+          "fields": [
+            "arrange"
+          ],
+          "flag": "arrange"
+        },
+        {
+          "fields": [
+            "rowSpacing"
+          ],
+          "flag": "row-spacing"
+        },
+        {
+          "fields": [
+            "columnSpacing"
+          ],
+          "flag": "column-spacing"
+        },
+        {
+          "fields": [
+            "removeBlankLines"
+          ],
+          "flag": "remove-blank-lines"
+        },
+        {
+          "fields": [
+            "records"
+          ],
+          "flag": "records"
+        },
+        {
+          "fields": [
+            "template"
+          ],
+          "flag": "keep-template"
+        },
+        {
+          "fields": [
+            "page"
+          ],
+          "flag": "page"
+        },
+        {
+          "fields": [
+            "fit"
+          ],
+          "flag": "fit"
+        },
+        {
+          "fields": [
+            "imageFields"
+          ],
+          "flag": "image-field"
+        },
+        {
+          "fields": [
+            "delimiter"
+          ],
+          "flag": "delimiter"
+        },
+        {
+          "fields": [
+            "encoding"
+          ],
+          "flag": "encoding"
+        }
+      ],
+      "flags": "data merge",
+      "hostType": "DataMergeOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "source",
+          "reason": "the data source: the call's input path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": [
+        {
+          "field": "frames",
+          "reason": "a caller that re-merges into a live document (paged.data in the editor) names the template frames it read; a command merges every merge frame of the page"
+        },
+        {
+          "field": "label",
+          "reason": "the label paged.data finds its earlier merge by; a command writes a new document and replaces nothing"
+        },
+        {
+          "field": "storedTemplate",
+          "reason": "the template an earlier merge in the same live document consumed; a command opens its template afresh"
+        },
+        {
+          "field": "clear",
+          "reason": "the mutations that take an earlier merge in the same live document out; a command has no earlier merge"
+        },
+        {
+          "field": "imageBase",
+          "reason": "where a records merge's image references resolve; a command's data source is a file, and its images are read beside it"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "size"
           ],
           "flag": "size"
@@ -927,10 +1061,10 @@
     }
   ],
   "summary": {
-    "capabilities": 15,
-    "capabilitiesWithACommand": 10,
-    "commands": 57,
-    "pairs": 37,
+    "capabilities": 16,
+    "capabilitiesWithACommand": 11,
+    "commands": 58,
+    "pairs": 38,
     "pending": 5,
     "process": 15
   }

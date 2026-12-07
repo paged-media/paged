@@ -29,6 +29,7 @@
 pub mod cli;
 pub mod comments;
 pub mod data;
+pub mod data_merge;
 pub mod diff;
 pub mod engine;
 pub mod export;

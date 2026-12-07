@@ -1089,6 +1089,7 @@ pub fn description() -> Value {
                     { "name": "render", "calls": "paged.renderDocument", "args": "(path, options?)" },
                     { "name": "package", "calls": "paged.packageDocument", "args": "(folder, options?)" },
                     { "name": "fillTemplate", "calls": "paged.fillTemplate", "args": "(values)" },
+                    { "name": "dataMerge", "calls": "paged.dataMerge", "args": "(source | { records }, options?)" },
                     { "name": "activate", "calls": "paged.activateDocument", "args": "()" },
                     { "name": "within", "calls": "paged.selectDocument", "args": "(f)" }
                 ]

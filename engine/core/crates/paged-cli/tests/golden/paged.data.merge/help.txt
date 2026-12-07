@@ -1,0 +1,122 @@
+$ paged data merge --help
+--- exit: 0
+--- stdout
+Data merge (engine ADR 1350): fill the document's record template — a page whose text frames hold `<<field>>` placeholders and whose image placeholders an `@field` — once per record of a data source, and write the merged document.
+
+The data source is read by InDesign's Data Merge rules: a CSV (comma) or a TXT (tab), the first record naming the fields, `@name` fields holding image references (read beside the data source), every value merged verbatim. One record per page by default, or with `--per-page multiple` as many as the template page's margin box holds. The template page holds the first output page unless `--keep-template`. The report names the output pages, every record's frames and the overset ones.
+
+Usage: paged data merge [OPTIONS] --source <SOURCE> --out <OUT> <DOC>
+
+Arguments:
+  <DOC>
+          The template: IDML or `.paged`
+
+Options:
+      --source <SOURCE>
+          The data source (`.csv` comma-, `.txt` tab-delimited)
+
+  -o, --out <OUT>
+          Write the merged document here; the extension names the format (.paged, .idml, .pdf)
+
+      --per-page <single|multiple>
+          `single` (default): one record per page; `multiple`: as many as the margin box holds
+
+      --arrange <rows|columns>
+          Multiple records: `rows` (default) or `columns` first
+
+      --row-spacing <PT>
+          Multiple records: the space between rows, in points
+
+      --column-spacing <PT>
+          Multiple records: the space between columns, in points
+
+      --remove-blank-lines
+          Remove Blank Lines for Empty Fields
+
+      --records <SELECTION>
+          The records to merge: one number or a range list (`1-3, 7`), 1-based. Default all
+
+      --keep-template
+          Keep the template page and merge onto new pages after it
+
+      --page <PAGE>
+          The template page: its id or 1-based number. Default the first
+
+      --fit <FITTING>
+          How image fields fit their frames (an IDML fitting; default `Proportionally`)
+
+      --image-field <FRAME=FIELD>
+          A frame that is an image placeholder beyond the document's own, repeatable: `--image-field u12=photo`
+
+      --delimiter <comma|tab>
+          The data source's delimiter (default by its extension)
+
+      --encoding <auto|utf8|utf16le|utf16be|windows1252|macRoman>
+          The data source's encoding (default: a byte-order mark, else UTF-8, else Windows-1252)
+
+      --json
+          Answer the merge's report as JSON
+
+      --profile <PROFILE>
+          A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value
+
+      --standard <STANDARD>
+          "pdf17" (default) or "pdfx4". X-4 needs a resolvable output intent — give one here or let the document's profile serve
+          
+          [default: pdf17]
+
+      --output-intent <OUTPUT_INTENT>
+          Output-intent profile NAME, resolved against what this run registered. Defaults to the working space
+
+      --output-condition <OUTPUT_CONDITION>
+          Human-readable output condition for the OutputIntent dict
+
+      --marks
+          Crop marks, registration marks, colour bars, page info
+
+      --pages <FROM-TO>
+          0-based inclusive page range, e.g. `0-9`
+
+      --bookmarks
+          Write the document's bookmarks as the PDF outline
+
+      --tagged
+          Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's "Create Tagged PDF" writes it
+
+      --comments
+          Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them
+
+      --bleed <T,I,B,O>
+          The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's
+
+      --downsample-ppi <PPI>
+          Resample pictures above this effective resolution, in pixels per inch
+
+      --color-policy <POLICY>
+          `preserveNumbers` (the default) or `convertToDestination`
+
+      --fonts <DIR|FILE>
+          Font file or directory to make available, repeatable.
+          
+          A directory is read one level deep and each face is asked for its own family name, so a corpus directory needs no mapping.
+
+      --font-family <NAME[/STYLE]=PATH>
+          Bind one family (and optionally a style) to a file, repeatable: `--font-family "Fraunces/Italic=/path/Fraunces-Italic.ttf"`.
+          
+          Wins over `--fonts` for the same family and style — a scan is a convenience, this is the instrument.
+
+      --font <FILE>
+          Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in
+
+      --no-default-font
+          No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)
+
+      --cmyk-profile <NAME|FILE>
+          CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
+          
+          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

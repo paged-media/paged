@@ -5894,6 +5894,478 @@
           "longAbout": "Resolve the bindings at one record and write their values.\n\nEach `--source ID=FILE` is imported into the store under the recipe's source id; every query passes the query guard first (a document's queries are code it carries). Property bindings are written on the objects their selectors name, variable bindings on their text variables, as `paged set` writes; tables, local images, barcodes and rules in their frames. A record flow is paginated into one frame per page from the page of its bound frame, adding pages, and replaces the flow an earlier apply placed; like a rule, it places every record, so `--record` does not restrict it. A remote image is fetched only from an origin `--allow-origin` lists; a document asset id (`asset:<id>`) is placed from the bytes a `.paged` container carries. Bindings the headless lane cannot write (a remote image of an unlisted origin, an asset id the document does not carry) are listed, not skipped. A binding that fails makes the command exit non-zero, after the report is printed and `--out` written, naming each failed binding.",
           "name": "apply",
           "subcommands": []
+        },
+        {
+          "about": "Data merge (engine ADR 1350): fill the document's record template — a page whose text frames hold `<<field>>` placeholders and whose image placeholders an `@field` — once per record of a data source, and write the merged document",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The template: IDML or `.paged`",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The data source (`.csv` comma-, `.txt` tab-delimited)",
+              "long": "source",
+              "name": "source",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SOURCE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the merged document here; the extension names the format (.paged, .idml, .pdf)",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`single` (default): one record per page; `multiple`: as many as the margin box holds",
+              "long": "per-page",
+              "name": "per_page",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "single|multiple"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Multiple records: `rows` (default) or `columns` first",
+              "long": "arrange",
+              "name": "arrange",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "rows|columns"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Multiple records: the space between rows, in points",
+              "long": "row-spacing",
+              "name": "row_spacing",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Multiple records: the space between columns, in points",
+              "long": "column-spacing",
+              "name": "column_spacing",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Remove Blank Lines for Empty Fields",
+              "long": "remove-blank-lines",
+              "name": "remove_blank_lines",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REMOVE_BLANK_LINES"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The records to merge: one number or a range list (`1-3, 7`), 1-based. Default all",
+              "long": "records",
+              "name": "records",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SELECTION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Keep the template page and merge onto new pages after it",
+              "long": "keep-template",
+              "name": "keep_template",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "KEEP_TEMPLATE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The template page: its id or 1-based number. Default the first",
+              "long": "page",
+              "name": "page",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PAGE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How image fields fit their frames (an IDML fitting; default `Proportionally`)",
+              "long": "fit",
+              "name": "fit",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FITTING"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A frame that is an image placeholder beyond the document's own, repeatable: `--image-field u12=photo`",
+              "long": "image-field",
+              "name": "image_fields",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FRAME=FIELD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The data source's delimiter (default by its extension)",
+              "long": "delimiter",
+              "name": "delimiter",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "comma|tab"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The data source's encoding (default: a byte-order mark, else UTF-8, else Windows-1252)",
+              "long": "encoding",
+              "name": "encoding",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "auto|utf8|utf16le|utf16be|windows1252|macRoman"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Answer the merge's report as JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
+              "defaults": [
+                "pdf17"
+              ],
+              "help": "\"pdf17\" (default) or \"pdfx4\". X-4 needs a resolvable output intent — give one here or let the document's profile serve",
+              "long": "standard",
+              "name": "standard",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "STANDARD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Output-intent profile NAME, resolved against what this run registered. Defaults to the working space",
+              "long": "output-intent",
+              "name": "output_intent",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_INTENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Human-readable output condition for the OutputIntent dict",
+              "long": "output-condition",
+              "name": "output_condition",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_CONDITION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks, registration marks, colour bars, page info",
+              "long": "marks",
+              "name": "marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "0-based inclusive page range, e.g. `0-9`",
+              "long": "pages",
+              "name": "pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's bookmarks as the PDF outline",
+              "long": "bookmarks",
+              "name": "bookmarks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's \"Create Tagged PDF\" writes it",
+              "long": "tagged",
+              "name": "tagged",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
+              "long": "comments",
+              "name": "comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            }
+          ],
+          "longAbout": "Data merge (engine ADR 1350): fill the document's record template — a page whose text frames hold `<<field>>` placeholders and whose image placeholders an `@field` — once per record of a data source, and write the merged document.\n\nThe data source is read by InDesign's Data Merge rules: a CSV (comma) or a TXT (tab), the first record naming the fields, `@name` fields holding image references (read beside the data source), every value merged verbatim. One record per page by default, or with `--per-page multiple` as many as the template page's margin box holds. The template page holds the first output page unless `--keep-template`. The report names the output pages, every record's frames and the overset ones.",
+          "name": "merge",
+          "subcommands": []
         }
       ]
     },

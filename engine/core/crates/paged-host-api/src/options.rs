@@ -277,6 +277,11 @@ pub struct PackageOptions {
     pub no_paged: bool,
 }
 
+/// A data merge's options (engine ADR 1350): the command line's `paged data
+/// merge` flags fill them, and a script's option object deserialises into
+/// them. Defined with the merge itself, in `paged-merge`.
+pub use paged_merge::DataMergeOptions;
+
 /// How a file goes into a frame: the command line's `paged place` flags
 /// fill it, and a script's option object deserialises into it (`fit`,
 /// `transform`, `layers`).

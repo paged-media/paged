@@ -296,6 +296,44 @@ fn fill_template() {
 }
 
 #[test]
+fn data_merge() {
+    covers!("script:paged.dataMerge");
+    // Inside one document: records given whole merge on its model, one
+    // record per page, the template page holding the first.
+    let (mut m, ..) = with_story("Name: <<name>>");
+    let out = json_of(&ok(
+        &mut m,
+        r#"JSON.stringify(paged.dataMerge(
+             { records: { fields: ["name"], rows: [["Ada"], ["Grace"], [null]] } },
+             { records: "1-2" }))"#,
+    ));
+    assert_eq!(out["ok"], true);
+    assert_eq!(out["pages"].as_array().map(Vec::len), Some(2));
+    assert_eq!(out["records"][1]["number"], 2);
+    let stories = ok(&mut m, "JSON.parse(paged.stories()).length");
+    assert_eq!(last_line(&stories), "2", "one story per record");
+    // A data source's path needs a host; a page with no <<field>> merges
+    // nothing; an unknown option is refused.
+    let e = err(
+        &mut blank(),
+        r#"paged.dataMerge({ records: { fields: ["a"], rows: [] } })"#,
+    );
+    assert!(e.contains("mergeFailed"), "{e}");
+    let e = err(
+        &mut m,
+        r#"paged.dataMerge({ records: { fields: [] } }, { colour: 1 })"#,
+    );
+    assert!(e.contains("invalidOptions"), "{e}");
+    let e = err(&mut m, r#"paged.dataMerge(7)"#);
+    assert!(e.contains("invalidValue"), "{e}");
+    let out = output(
+        r#"const a = paged.open("/in/a.idml");
+           try { a.dataMerge("/in/data.csv") } catch (e) { console.log(e.code) }"#,
+    );
+    assert_eq!(out, ["[log] unsupported"]);
+}
+
+#[test]
 fn export_profiles() {
     covers!("script:paged.exportProfiles");
     let out = output(

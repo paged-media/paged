@@ -216,6 +216,15 @@ fn main() -> Result<()> {
                 &pdf,
                 json,
             ),
+            paged_cli::cli::DataCommand::Merge {
+                doc,
+                source,
+                out,
+                merge,
+                json,
+                pdf,
+                assets,
+            } => paged_cli::data_merge::run(&doc, &source, &out, &merge, json, &pdf, &assets),
         },
         Command::Query {
             doc,

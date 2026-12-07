@@ -121,11 +121,10 @@ pub struct ScriptResult {
     /// the JSON for ordinary results.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub budget_kind: Option<ScriptBudgetKind>,
-    /// v0.71.13 — how many writes the run committed to the document itself
-    /// (each a step the engine logged). `0` for a read-only script. The
-    /// writes a host made answering a suspended script are its own
-    /// replies' to report, not counted here. `None` only where no run
-    /// happened. Additive: absent in the JSON when `None`.
+    /// v0.71.13 — how many writes the run committed to the document itself (each a step the engine
+    /// logged). `0` for a read-only script. The writes a host made answering a suspended script are
+    /// its own replies' to report, not counted here. `None` only where no run happened. Additive:
+    /// absent in the JSON when `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub writes: Option<u32>,
     /// v0.71.13 — the pages the run's writes changed, in document order, as
@@ -1276,6 +1275,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("fillTemplate"),
             1,
         )
+        .function(guarded(documents::data_merge), js_string!("dataMerge"), 2)
         .function(
             budget::guarded(documents::profiles),
             js_string!("exportProfiles"),

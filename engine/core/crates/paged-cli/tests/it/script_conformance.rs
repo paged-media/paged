@@ -290,6 +290,79 @@ fn template() {
     assert_eq!(read, fields["fields"]);
 }
 
+/// One of InDesign's Data Merge recordings (modules/data's conformance
+/// lane), copied into the fixture: its template, data source and images.
+fn merge_lane(fx: &Fx, id: &str) {
+    let lane = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/indesign-merge");
+    let copy = |from: std::path::PathBuf, to: &str| {
+        fx.write(
+            to,
+            std::fs::read(&from).unwrap_or_else(|e| panic!("{from:?}: {e}")),
+        );
+    };
+    copy(lane.join(format!("templates/{id}.idml")), "template.idml");
+    copy(lane.join(format!("csv/{id}.csv")), "data.csv");
+    for image in ["red.png", "green.png", "blue.png"] {
+        copy(lane.join("images").join(image), image);
+    }
+}
+
+#[test]
+fn data_merge() {
+    covers!("cli:paged data merge", "script:paged.dataMerge");
+    let fx = Fx::new("conformance-data-merge");
+    merge_lane(&fx, "image-field");
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "--records",
+        "1-2",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    let report = fx
+        .run(&[
+            "data",
+            "merge",
+            "template.idml",
+            "--source",
+            "data.csv",
+            "--per-page",
+            "multiple",
+            "--row-spacing",
+            "6",
+            "--json",
+            "-o",
+            "cli-multiple.paged",
+        ])
+        .code(0)
+        .json();
+    script(
+        &fx,
+        r#"const d = paged.open("template.idml");
+           d.dataMerge("data.csv", { records: "1-2" });
+           d.saveCopy("script.paged");"#,
+    );
+    let out = script(
+        &fx,
+        r#"const d = paged.open("template.idml");
+           const r = d.dataMerge("data.csv", { recordsPerPage: "multiple", rowSpacing: 6 });
+           console.log(JSON.stringify(r.pages.length));
+           d.saveCopy("script-multiple.paged");"#,
+    );
+    same_file(&fx, "cli.paged", "script.paged");
+    same_file(&fx, "cli-multiple.paged", "script-multiple.paged");
+    assert_eq!(
+        out[0],
+        report["pages"].as_array().unwrap().len().to_string()
+    );
+}
+
 #[test]
 fn reads() {
     covers!("cli:paged read", "script:paged.read", "script:paged.digest");

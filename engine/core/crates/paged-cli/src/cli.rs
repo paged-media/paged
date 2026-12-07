@@ -606,6 +606,39 @@ pub enum DataCommand {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// Data merge (engine ADR 1350): fill the document's record template —
+    /// a page whose text frames hold `<<field>>` placeholders and whose
+    /// image placeholders an `@field` — once per record of a data source,
+    /// and write the merged document.
+    ///
+    /// The data source is read by InDesign's Data Merge rules: a CSV
+    /// (comma) or a TXT (tab), the first record naming the fields, `@name`
+    /// fields holding image references (read beside the data source),
+    /// every value merged verbatim. One record per page by default, or with
+    /// `--per-page multiple` as many as the template page's margin box
+    /// holds. The template page holds the first output page unless
+    /// `--keep-template`. The report names the output pages, every
+    /// record's frames and the overset ones.
+    Merge {
+        /// The template: IDML or `.paged`.
+        doc: PathBuf,
+        /// The data source (`.csv` comma-, `.txt` tab-delimited).
+        #[arg(long)]
+        source: PathBuf,
+        /// Write the merged document here; the extension names the format
+        /// (.paged, .idml, .pdf).
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        merge: crate::data_merge::MergeFlags,
+        /// Answer the merge's report as JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
 }
 
 // A command line parses one of these once: boxing the PDF flags would

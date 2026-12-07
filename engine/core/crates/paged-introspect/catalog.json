@@ -1723,6 +1723,13 @@
       "summary": "Fill the template's fields as a filler (the session takes the filler role) in the document the call acts on: a list of {name, value} or an object of name → text | boolean | runs | value. What `paged template fill` does."
     },
     {
+      "name": "paged.dataMerge",
+      "params": "(input, options?)",
+      "returns": "merge report JSON",
+      "kind": "document",
+      "summary": "Data merge (engine ADR 1350) in the document the call acts on: its record template (a page whose text frames hold <<field>> placeholders, its image placeholders an @field) filled once per record — one record per page or as many as the margin box holds — as one undo step. input is a data source's path (CSV or tab-delimited text, read by InDesign's Data Merge rules; image fields read beside it; needs a document host) or { records } (a paged.data record set or { fields, rows }). Options are DataMergeOptions (recordsPerPage, arrange, rowSpacing, columnSpacing, removeBlankLines, records, template, page, fit, imageFields, delimiter, encoding). Answers {ok, pages, records, overset, plan, template, diagnostics}. What `paged data merge` does."
+    },
+    {
       "name": "paged.paragraphs",
       "params": "(storyId)",
       "returns": "string[] (storyRange addresses) JSON | null",

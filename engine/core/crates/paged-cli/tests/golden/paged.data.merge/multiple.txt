@@ -1,0 +1,6 @@
+$ paged data merge template.idml --source data.csv --per-page multiple --row-spacing 12 --column-spacing 18 -o merged.paged
+--- exit: 0
+--- stdout
+merged.paged — paged, <N> bytes: 7 record(s) on 1 page(s)
+--- stderr
+(empty)

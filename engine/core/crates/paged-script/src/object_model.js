@@ -186,6 +186,9 @@
     fillTemplate(values) {
       return within(this, () => paged.fillTemplate(values));
     }
+    dataMerge(input, options) {
+      return within(this, () => paged.dataMerge(input, options));
+    }
     within(f) {
       return within(this, f);
     }

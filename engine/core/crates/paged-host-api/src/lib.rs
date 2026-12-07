@@ -55,7 +55,8 @@ mod types;
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, RenderOptions,
+    DataMergeOptions, FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions,
+    RenderOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
@@ -197,6 +198,20 @@ pub trait DocumentHost {
     ) -> Result<(), HostError> {
         let _ = (doc, values);
         Err(unsupported("fill a template"))
+    }
+
+    /// Merge the records of the data source `source` (a CSV or tab-delimited
+    /// text file, read by InDesign's Data Merge rules) into the document
+    /// through its record template (engine ADR 1350), the image fields'
+    /// pictures read beside the data source. Answers the merge's report.
+    fn data_merge(
+        &mut self,
+        doc: DocHandle,
+        source: &VPath,
+        options: &DataMergeOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, source, options);
+        Err(unsupported("merge data"))
     }
 }
 

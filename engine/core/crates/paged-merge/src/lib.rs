@@ -189,6 +189,48 @@ pub enum Records<'a> {
     Set(&'a RecordSet),
 }
 
+pub use data_core::RecordSet as MergeRecords;
+
+/// Records given whole, as JSON: paged.data's record set (`{schema,
+/// columns, row_count}`), or a table of text (`{fields: [name…], rows:
+/// [[value…]…]}`, an empty value null). Every value merges as its text.
+pub fn records_from_json(value: serde_json::Value) -> Result<RecordSet, String> {
+    if value.get("schema").is_some() {
+        return serde_json::from_value(value).map_err(|e| format!("records: {e}"));
+    }
+    #[derive(Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct Table {
+        fields: Vec<String>,
+        #[serde(default)]
+        rows: Vec<Vec<serde_json::Value>>,
+    }
+    let table: Table = serde_json::from_value(value).map_err(|e| {
+        format!("records are {{schema, columns, row_count}} or {{fields, rows}}: {e}")
+    })?;
+    let text = |v: &serde_json::Value| match v {
+        serde_json::Value::Null => String::new(),
+        serde_json::Value::String(s) => s.clone(),
+        other => other.to_string(),
+    };
+    let source = MergeSource {
+        rows: table
+            .rows
+            .iter()
+            .map(|r| {
+                let mut row: Vec<String> = r.iter().map(text).collect();
+                row.resize(table.fields.len(), String::new());
+                row
+            })
+            .collect(),
+        fields: table.fields,
+        delimiter: Delimiter::Comma,
+        encoding: SourceEncoding::Utf8,
+        diagnostics: Vec::new(),
+    };
+    Ok(source.record_set())
+}
+
 /// The page id `page` names (an id, or a 1-based number), or the first
 /// page.
 pub fn template_page(model: &CanvasModel, page: Option<&str>) -> Result<String, String> {

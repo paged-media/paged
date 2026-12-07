@@ -18,6 +18,9 @@ paged-canvas = { path = "../paged-canvas" }
 # Engine ADR 1323 — a run on a document host: the documents it opens, saves,
 # exports and closes, by the host's option types. Wasm-clean.
 paged-host-api = { path = "../paged-host-api" }
+# Data merge (engine ADR 1350): `paged.dataMerge` merges records given whole
+# on the model of the document the call acts on.
+paged-merge = { path = "../paged-merge" }
 paged-mutate = { path = "../paged-mutate" }
 # The capability catalog (the single JS-name -> PropertyPath table) lives in
 # the neutral, published introspection crate so every surface projects one
