@@ -1,30 +1,30 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 27,
+  "cases": 28,
   "dimensions": {
     "console": {
-      "pass": 27
+      "pass": 28
     },
     "error": {
-      "pass": 27
+      "pass": 28
     },
     "exports": {
-      "n/a": 23,
+      "n/a": 24,
       "pass": 4
     },
     "pdf": {
-      "n/a": 25,
+      "n/a": 26,
       "pass": 2
     },
     "result": {
-      "pass": 27
+      "pass": 28
     },
     "state": {
       "n/a": 6,
-      "pass": 21
+      "pass": 22
     }
   },
-  "passing": 27,
+  "passing": 28,
   "results": {
     "bounds-millimeters": {
       "console": "pass",
@@ -210,6 +210,21 @@
         "Font.fontFamily",
         "Font.fontStyleName",
         "Font.status"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "links-relink": {
+      "console": "pass",
+      "covers": [
+        "Link.relink",
+        "Link.unlink",
+        "Link.update",
+        "Link.status",
+        "Link.name"
       ],
       "error": "pass",
       "exports": "n/a",

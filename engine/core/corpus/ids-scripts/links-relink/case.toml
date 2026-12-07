@@ -1,0 +1,21 @@
+# Relinking, embedding and updating a template's links (engine ADR 1333).
+description = "Link.relink of a missing link to a file beside it, Link.unlink embeds, Link.update of a present one"
+covers = ["Link.relink", "Link.unlink", "Link.update", "Link.status", "Link.name"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/links-fonts/links-fonts.idml"
+to = "input/links-fonts.idml"
+
+[[mount]]
+from = "../templates/links-fonts/Links"
+to = "input/Links"
+
+[[mount]]
+from = "../../fonts/Lora.ttf"
+to = "input/Document fonts/Lora.ttf"

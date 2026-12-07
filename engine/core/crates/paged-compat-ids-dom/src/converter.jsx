@@ -152,14 +152,17 @@
           row.missingLinks.push({ name: link.name, filePath: link.filePath, status: String(link.status) });
         }
       }
+      // A font that is not available throws on its style name: its name is
+      // the family and the style, tab-separated.
       var fonts = doc.fonts.everyItem().getElements();
       for (var k = 0; k < fonts.length; k++) {
         var font = fonts[k];
         if (font.status !== FontStatus.INSTALLED) {
+          var parts = String(font.name).split("\t");
           row.missingFonts.push({
             name: font.name,
-            fontFamily: font.fontFamily,
-            fontStyleName: font.fontStyleName,
+            fontFamily: parts[0],
+            fontStyleName: parts.length > 1 ? parts[1] : "",
             status: String(font.status)
           });
         }
@@ -212,6 +215,9 @@
   } finally {
     app.scriptPreferences.userInteractionLevel = interaction;
   }
+  report.documents.sort(function (a, b) {
+    return a.document < b.document ? -1 : a.document > b.document ? 1 : 0;
+  });
   var counts = { converted: 0, "converted with warnings": 0, failed: 0, skipped: 0 };
   for (var d = 0; d < report.documents.length; d++) counts[report.documents[d].status] += 1;
   report.summary = counts;

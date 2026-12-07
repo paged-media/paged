@@ -68,11 +68,18 @@ ES3 as InDesign's engine wants it.
   converter. `tests/dom.rs` keeps ADR 1327's cases (a document saved as `.indd` reopens; a real
   one is refused).
 - The goldens of `paged ids converter` (written, an unwritable target, a usage error).
-- The converter run in InDesign desktop through `tooling/oracle/indesign/scripting/run-script.sh`
-  on documents authored for it (InDesign documents saved from IDML paged wrote, with a linked
-  picture, a missing one and a missing font): each converted to `<name>.indd.idml`, the report
-  naming the missing link and font, the IDML opening in paged through `app.open` of the `.indd`.
-  Recorded locally (InDesign documents are not committed).
+- The converter run in InDesign desktop (20.0.1) through
+  `tooling/oracle/indesign/scripting/run-script.sh` with `source`, `recursive` and `pdf` (the
+  built-in high-quality print preset) on two InDesign documents authored for it — the
+  `links-fonts` template and the conformance template saved by InDesign as `brochure.indd` and
+  `nested/card.indt`: both converted (`brochure.indd.idml`, `nested/card.indt.idml`, a reference
+  PDF each), the report naming the brochure's missing link (`gone.png`, `LINK_MISSING`) and
+  font (`Paged Missing Sans` Bold, `NOT_AVAILABLE`) and status `converted with warnings`. A
+  first run found that reading the style name of a font that is not available throws in InDesign;
+  the converter reads it from the font's name. Through `paged ids run`, `app.open("brochure.indd")`
+  then opens the IDML InDesign wrote under the `.indd`'s name with its eight links (seven `NORMAL`,
+  `gone.png` `LINK_MISSING`), and `nested/card.indt` its two pages. Run locally (InDesign documents
+  are not committed).
 
 ## Consequences
 
