@@ -688,7 +688,7 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.closeDocument", "(handle, save?)", "undefined", "document",
            "Close a document, saving it in place first when save is true; its unsaved changes are dropped otherwise."),
         f!("paged.exportDocument", "(handle, path, options?)", "{files, pages, bytes, diagnostics} JSON", "document",
-           "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, screen — standard, outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."),
+           "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy, flattener, flattenerPreset, flattenText), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."),
         f!("paged.renderDocument", "(handle, path, options?)", "{files, pages, bytes, diagnostics} JSON", "document",
            "Render pages to PNG with RenderOptions (page: 1-based or a page id; all: one file per page into the folder path; dpi). The same files `paged render` writes."),
         f!("paged.packageDocument", "(handle, folder, options?)", "package report JSON", "document",
@@ -706,7 +706,7 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.templateFields", "()", "TemplateFieldSummary[] JSON", "read",
            "The template's fields (engine ADR 1001): each field's name, kind, constraints and value — what `paged template fields --json` lists."),
         f!("paged.exportProfiles", "(kind)", "[{name, kind, description}] JSON", "document",
-           "The host's named profiles of a kind: pdf (standard, print, print-marks, screen), newDocument (the page sizes) or image."),
+           "The host's named profiles of a kind: pdf (standard, print, print-marks, print-x1a, print-x3, screen), newDocument (the page sizes) or image."),
         // --- console (captured into the run output) ---
         // All four are declared, not folded into one: a generated
         // consumer that lists the catalog was advertising a `console`

@@ -3,8 +3,23 @@
   "fields": {
     "standard": {
       "kind": "enum",
-      "members": ["pdf17", "pdfx4"],
+      "members": ["pdf17", "pdfx4", "pdfx1a", "pdfx3"],
       "default": "pdf17"
+    },
+    "flattener": {
+      "kind": "enum",
+      "members": ["vector", "raster"],
+      "optional": true
+    },
+    "flattenerPreset": {
+      "kind": "enum",
+      "members": ["high", "medium", "low"],
+      "optional": true
+    },
+    "flattenText": {
+      "kind": "enum",
+      "members": ["live", "outlines"],
+      "optional": true
     },
     "pages": { "kind": "text", "maxLength": 32, "optional": true },
     "outputIntentProfile": { "kind": "text", "optional": true },

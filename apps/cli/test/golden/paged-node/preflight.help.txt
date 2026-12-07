@@ -6,7 +6,7 @@ paged-node preflight <doc>
 the PDF exporter's findings for the document (paged.publish's typed preflight, the editor's Preflight panel); exit 1 when one is an error
 
 options:
-  --pdf-standard <pdf17|pdfx4>       check against this PDF standard (default pdf17); pdfx4 needs outputIntentProfile
+  --pdf-standard <pdf17|pdfx4|pdfx1a|pdfx3> check against this PDF standard (default pdf17); every PDF/X level needs outputIntentProfile
   --pages <a-b>                      the pages to check (1-based, inclusive; default all)
   --option <key=value>               a PDF option of the exporter, typed by its args; the rest take their defaults (repeatable)
   --format <json|text>               output style (default json)

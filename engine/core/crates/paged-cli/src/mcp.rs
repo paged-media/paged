@@ -474,6 +474,9 @@ fn pdf_options(args: &Value) -> Value {
     if let Some(p) = args["output_intent"].as_str() {
         o["outputIntentProfile"] = json!(p);
     }
+    if let Some(f) = args["flattener"].as_str() {
+        o["flattener"] = json!(f);
+    }
     o
 }
 
