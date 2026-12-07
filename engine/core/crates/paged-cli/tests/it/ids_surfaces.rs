@@ -40,6 +40,7 @@ use paged_compat_ids_dom::server::ServerSettings;
 use paged_compat_ids_dom::{IdsError, IdsValue};
 use paged_compat_ids_soap::flags::{parse, Parsed};
 use paged_compat_ids_soap::{worker, Logs, Started};
+use paged_fmt::xml::escape_text;
 use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
 use paged_host_api::{
     CanvasModel, ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile,
@@ -221,13 +222,6 @@ fn soap_server(factory: impl Fn() -> Console + Send + Sync + 'static) -> Started
     .expect("the SOAP server starts")
 }
 
-fn escape(s: &str) -> String {
-    s.replace('&', "&amp;")
-        .replace('<', "&lt;")
-        .replace('>', "&gt;")
-        .replace('"', "&quot;")
-}
-
 fn unescape(s: &str) -> String {
     let mut out = String::with_capacity(s.len());
     let mut rest = s;
@@ -264,14 +258,14 @@ fn run_script(file: &str, language: &str, args: &[(String, String)]) -> String {
         .map(|(n, v)| {
             format!(
                 "<scriptArgs><name>{}</name><value>{}</value></scriptArgs>",
-                escape(n),
-                escape(v)
+                escape_text(n),
+                escape_text(v)
             )
         })
         .collect();
     format!(
         r#"<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:IDSP="http://ns.adobe.com/InDesign/soap/"><SOAP-ENV:Body><IDSP:RunScript><runScriptParameters><scriptLanguage>{language}</scriptLanguage><scriptFile>{}</scriptFile>{args}</runScriptParameters></IDSP:RunScript></SOAP-ENV:Body></SOAP-ENV:Envelope>"#,
-        escape(file)
+        escape_text(file)
     )
 }
 
