@@ -270,7 +270,7 @@ fn tables_footnotes_and_anchored_frames_stand_in_the_text() {
     assert_eq!(out[3], "2 8");
     assert_eq!(out[4], "string 1 1 true");
     assert_eq!(out[5], "3");
-    assert!(out[6].starts_with("frame 1 true "), "{out:?}");
+    assert_eq!(out[6], "frame 1 true InlinePosition");
     assert_eq!(out[7], "0");
 }
 

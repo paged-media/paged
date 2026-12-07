@@ -145,8 +145,8 @@ fn every_case_is_well_formed() {
     let cases = case::load_cases(&public_cases()).expect("the cases load");
     assert_eq!(
         cases.len(),
-        32,
-        "the Phase 1 slice has 15 cases, Phase 2B's eleven more, Phase 3B's text six"
+        35,
+        "the Phase 1 slice has 15 cases, Phase 2B's eleven more, Phase 3B's text nine"
     );
     for c in &cases {
         // The script is the case's own file, or a file it mounts there.

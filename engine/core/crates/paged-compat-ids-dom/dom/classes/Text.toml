@@ -359,6 +359,14 @@ name = "tables"
 type = "Tables"
 bind = "object:story.tables"
 
+# The rectangles anchored in the text; `insertionPoints[i].rectangles.add`
+# anchors one there, inline, sized by its geometricBounds (paged's
+# insertAnchoredFrame).
+[[member]]
+name = "rectangles"
+type = "Rectangles"
+bind = "object:story.anchoredFrames"
+
 # The footnotes whose references stand in the text; `footnotes.add()` at an
 # insertion point puts one in (paged's insertFootnote).
 [[member]]

@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 629,
-      "bound": 624,
+      "members": 630,
+      "bound": 625,
       "unsupported": 5,
-      "runnable": 624
+      "runnable": 625
     },
     "percent": 99.2,
     "byClass": {
@@ -274,10 +274,10 @@
         "runnable": 13
       },
       "Text": {
-        "members": 56,
-        "bound": 55,
+        "members": 57,
+        "bound": 56,
         "unsupported": 1,
-        "runnable": 55
+        "runnable": 56
       },
       "TextFrame": {
         "members": 21,
@@ -321,7 +321,7 @@
       "const": 6,
       "native": 358,
       "noop": 2,
-      "object": 244,
+      "object": 245,
       "session": 12,
       "unsupported": 5
     }
@@ -5696,6 +5696,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:story.tables"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.anchoredFrames"
         },
         {
           "name": "footnotes",

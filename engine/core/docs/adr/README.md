@@ -243,6 +243,7 @@ is not written yet.
 | [1346](1346-find-and-change-in-pageds-object-model-pattern-mode-and-ranges.md) | Find and change in paged's object model: the `pattern` mode (an ECMAScript RegExp taken as written, empty matches hits), a range as the scope, `paged.findChange` answering the replaced text; `find` and `change` on the document, a story, a frame and any text (amends 1021) | Accepted 2026-12-07 |
 | [1347](1347-special-characters-and-breaks-have-pageds-names.md) | Special characters and breaks have paged's names: `paged.specialCharacters` as the text paged stores, `paged.breaks` as the paragraph start a break gives | Accepted 2026-12-07 |
 | [1348](1348-tables-footnotes-and-anchored-frames-in-pageds-object-model.md) | Tables, footnotes and anchored frames stand in a text of paged's object model (`paged.textObjects`); a table's cells, rows and columns, a cell's text written, a footnote and an anchored frame put in at a text | Accepted 2026-12-07 |
+| [1349](1349-indesigns-text-find-change-and-grep-map-onto-pageds-model.md) | InDesign's text, styles, find/change, special characters, tables, footnotes and anchored objects map onto paged's model: InDesign's text indexing (code points, a mark one character), the GREP dialect translated onto the pattern mode (333 patterns recorded with InDesign 20.0.1, 318 identical), nine conformance cases (35 of 35), `weightedMembers` 74.1 % (amends 1327, 1344) | Accepted 2026-12-07 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

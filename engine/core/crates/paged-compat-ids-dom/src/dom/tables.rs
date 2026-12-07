@@ -166,6 +166,35 @@ pub(crate) fn call(
     let (top, left) = (row.min(r2), col.min(c2));
     let span = (row.max(r2) - top + 1, col.max(c2) - left + 1);
     let first = format!("cell:{table}/{top},{left}");
+    // The merged cell holds the text of the cells it covers, each a
+    // paragraph of its own, as InDesign merges (observed, `tables`).
+    let mut texts = Vec::new();
+    for r in top..top + span.0 {
+        for c in left..left + span.1 {
+            let at = format!("cell:{table}/{r},{c}");
+            let text = model::get(ctx, doc, &at, "cellText", None)
+                .ok()
+                .and_then(|v| v.as_str().map(str::to_string))
+                .unwrap_or_default();
+            if text.is_empty() {
+                continue;
+            }
+            texts.push(text);
+            if at != first {
+                model::set(ctx, doc, &at, "cellText", &json!(""), None)
+                    .map_err(|e| invalid(ctx, &e, class, member))?;
+            }
+        }
+    }
+    let joined = texts.join("\n");
+    let own = model::get(ctx, doc, &first, "cellText", None)
+        .ok()
+        .and_then(|v| v.as_str().map(str::to_string))
+        .unwrap_or_default();
+    if joined != own {
+        model::set(ctx, doc, &first, "cellText", &json!(joined), None)
+            .map_err(|e| invalid(ctx, &e, class, member))?;
+    }
     model::invoke(
         ctx,
         doc,

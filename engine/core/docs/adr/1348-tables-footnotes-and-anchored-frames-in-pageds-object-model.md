@@ -37,7 +37,8 @@ was not a property, and `insertAnchoredFrame` answered only whether it applied.
    reads the notes; the numbering is the document's `documentFootnote*` rows.
 5. **Anchored frames.** A text's `insertAnchoredFrame(width, height, imageUri?)` anchors a frame at
    the text's start, inline, and answers it (`paged.insertAnchoredFrame` answers the frame's address
-   now, `null` when refused); its `anchored*` rows place it.
+   now, `null` when refused); its `anchored*` rows place it, and one with no anchored-object
+   setting reads IDML's default position, `InlinePosition`.
 
 ## Evidence
 
@@ -56,4 +57,5 @@ was not a property, and `insertAnchoredFrame` answered only whether it applied.
   written text row is the next step.
 - A table is put at a story's end; inserting one at an insertion point, and converting text to a
   table, are not paged capabilities yet (the adapter refuses them with 55, counted).
-- Tables and anchored frames have no character in paged's text (ADR 1345).
+- Tables and anchored frames have no character in paged's text (ADR 1345), and an anchored
+  frame cannot be deleted yet (`deleteFrame` reaches only the spreads' items).

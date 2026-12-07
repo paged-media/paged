@@ -742,6 +742,42 @@ pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> J
     if class == "Footnote" {
         return super::footnotes::add(ctx, doc, &owner);
     }
+    // A rectangle anchored in the text: paged's insertAnchoredFrame at the
+    // insertion point, inline, sized by its geometricBounds in the script's
+    // unit (engine ADR 1349).
+    if class == "Rectangle" && name == "anchoredFrames" {
+        let props = properties_arg(ctx, args);
+        let per = super::convert::points_per(super::convert::script_unit(ctx)?);
+        let mut size = (72.0, 72.0);
+        if let Some(b) = take(ctx, &props, "geometricBounds")? {
+            if let Some(o) = b.as_object().filter(|o| o.is_array()) {
+                let a = boa_engine::object::builtins::JsArray::from_object(o.clone())?;
+                let n = |v: JsValue, ctx: &mut Context| v.to_number(ctx);
+                let (y1, x1) = (n(a.get(0, ctx)?, ctx)?, n(a.get(1, ctx)?, ctx)?);
+                let (y2, x2) = (n(a.get(2, ctx)?, ctx)?, n(a.get(3, ctx)?, ctx)?);
+                size = ((x2 - x1).abs() * per, (y2 - y1).abs() * per);
+            }
+        }
+        let made = model::invoke(
+            ctx,
+            doc,
+            &owner,
+            "insertAnchoredFrame",
+            &[serde_json::json!(size.0), serde_json::json!(size.1)],
+            None,
+        )
+        .map_err(|e| super::doc::host_error(ctx, &e, "Rectangles", "add"))?;
+        let Some(address) = model::address_of(&made) else {
+            return Err(throw(
+                ctx,
+                "host",
+                "Rectangles",
+                "add",
+                "the engine anchored no frame",
+            ));
+        };
+        return super::doc::reference(ctx, doc, &address);
+    }
     // A table: paged's insertTable at the story's end (engine ADR 1349).
     if class == "Table" {
         let props = properties_arg(ctx, args);

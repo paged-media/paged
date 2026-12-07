@@ -1,31 +1,47 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 32,
+  "cases": 35,
   "dimensions": {
     "console": {
-      "pass": 32
+      "pass": 35
     },
     "error": {
-      "pass": 32
+      "pass": 35
     },
     "exports": {
-      "n/a": 28,
+      "n/a": 31,
       "pass": 4
     },
     "pdf": {
-      "n/a": 30,
+      "n/a": 33,
       "pass": 2
     },
     "result": {
-      "pass": 32
+      "pass": 35
     },
     "state": {
       "n/a": 6,
-      "pass": 26
+      "pass": 29
     }
   },
-  "passing": 32,
+  "passing": 35,
   "results": {
+    "anchored-objects": {
+      "console": "pass",
+      "covers": [
+        "anchoredObjectSettings",
+        "AnchoredObjectSetting",
+        "anchoredPosition",
+        "anchorXoffset",
+        "anchorYoffset",
+        "AnchorPosition"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "bounds-millimeters": {
       "console": "pass",
       "covers": [
@@ -176,6 +192,20 @@
         "caseSensitive",
         "wholeWord",
         "NothingEnum"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "footnotes": {
+      "console": "pass",
+      "covers": [
+        "footnotes",
+        "Footnote",
+        "contents",
+        "footnoteOptions"
       ],
       "error": "pass",
       "exports": "n/a",
@@ -369,6 +399,27 @@
         "colorValue",
         "fillColor",
         "itemByName",
+        "remove"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "tables": {
+      "console": "pass",
+      "covers": [
+        "tables",
+        "Table",
+        "Row",
+        "Column",
+        "Cell",
+        "contents",
+        "merge",
+        "unmerge",
+        "bodyRowCount",
+        "columnCount",
         "remove"
       ],
       "error": "pass",

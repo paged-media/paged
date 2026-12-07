@@ -1,0 +1,13 @@
+# Footnotes: added at an insertion point, counted, their text read.
+description = "insertionPoints[i].footnotes.add with its text; story.footnotes counted; a footnote's contents read; a second footnote; the document's footnote numbering read"
+covers = ["footnotes", "Footnote", "contents", "footnoteOptions"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

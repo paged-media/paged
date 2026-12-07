@@ -6259,6 +6259,16 @@ pub static CLASSES: &[ClassDef] = &[
                 default: None,
             },
             MemberDef {
+                name: "rectangles",
+                kind: MemberKind::Property,
+                ty: "Rectangles",
+                units: Units::None,
+                access: Access::R,
+                bind: Bind::Object { kind: "story", member: "anchoredFrames" },
+                needs: None,
+                default: None,
+            },
+            MemberDef {
                 name: "footnotes",
                 kind: MemberKind::Property,
                 ty: "Footnotes",
