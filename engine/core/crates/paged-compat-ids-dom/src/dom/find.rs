@@ -768,10 +768,15 @@ fn apply_change(
             addresses = model::strings(&v);
         }
         let now = StoryText::load(ctx, scope.doc, &st.id)?;
+        // A replacement that ends with a paragraph break ends after the
+        // mark it put in, which paged's range (characters, no marks) does
+        // not count.
+        let mark = u32::from(replacement.ends_with('\n'));
         let mut made: Vec<(u32, u32)> = addresses
             .iter()
             .filter_map(|a| text::parse_range(a))
             .map(|(_, s, e, p)| now.span(s, e, p, false))
+            .map(|(a, b)| (a, b + mark))
             .collect();
         let lengths: Vec<u32> = made.iter().map(|(a, b)| b - a).collect();
         if each && made.len() == ranges.len() {
