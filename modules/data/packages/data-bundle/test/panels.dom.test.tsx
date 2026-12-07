@@ -256,9 +256,11 @@ describe.skipIf(!gate.ready && !gate.required)(
         fireEvent.click(q(root, "[data-data-merge-run]"));
       });
       await settle(env);
-      // The fake page holds no <<field>> frame: the panel says why.
+      // The fake editor runs no script, so the engine's merge
+      // (`doc.dataMerge`) cannot answer: the panel says the merge failed and
+      // why.
       expect(q(root, "[data-data-merge-msg]").textContent).toContain(
-        "the template page has no frames",
+        "Merge failed: merge:",
       );
     });
 
