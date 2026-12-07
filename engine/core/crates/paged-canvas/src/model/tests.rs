@@ -664,9 +664,9 @@ fn anchored_pictures_are_listed_and_a_data_uri_resolves() {
 }
 
 /// Engine ADR 207 — a placed image whose bytes are present but that no
-/// decoder reads (an EPS: no PostScript interpreter, by declaration)
-/// is `"undecoded"`, not `"missing"`; a link to nothing beside it is
-/// still `"missing"`.
+/// decoder reads (an EPS whose program the interpreter stops on, with no
+/// preview) is `"undecoded"`, not `"missing"`; a link to nothing beside it
+/// is still `"missing"`.
 #[test]
 fn undecodable_placed_bytes_are_undecoded_not_missing() {
     use std::io::Write;
