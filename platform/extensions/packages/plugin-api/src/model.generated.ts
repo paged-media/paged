@@ -3,7 +3,9 @@
 // Do not edit: run `node scripts/gen-object-model.mjs` (extensions ADR 1112).
 
 import type {
+  ModelAbout,
   ModelBounds,
+  ModelChange,
   ModelCollection,
   ModelDocumentLifecycle,
   ModelObjectArgument,
@@ -11,9 +13,9 @@ import type {
 } from "./model.js";
 
 /** A unit lengths are read and written in. */
-export type ModelUnits = "pt" | "mm" | "cm" | "in" | "pc" | "px";
+export type ModelUnits = "pt" | "mm" | "cm" | "in" | "pc" | "px" | "ci" | "ag" | "ruler";
 /** What positions are relative to. */
-export type ModelOrigin = "page" | "spread";
+export type ModelOrigin = "page" | "spread" | "spine" | "ruler";
 
 /** What `document.get` answers, by row (`doc` in the catalog's objectSchemas). */
 export interface ModelDocumentProperties {
@@ -44,6 +46,10 @@ export interface ModelDocumentProperties {
   documentTrackChanges: boolean;
   documentTrackChangesAuthor: string | null;
   documentMarkupView: "simple" | "all" | "none" | "original" | null;
+  documentRulerOrigin: "SpreadOrigin" | "PageOrigin" | "SpineOrigin" | null;
+  documentHorizontalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
+  documentVerticalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
+  documentZeroPoint: Array<number> | null;
   defaultFillColor: string | null;
   defaultStrokeColor: string | null;
   defaultStrokeWeight: number | null;
@@ -89,6 +95,10 @@ export interface ModelDocumentWrites {
   documentTrackChanges: boolean;
   documentTrackChangesAuthor: string | null;
   documentMarkupView: "simple" | "all" | "none" | "original" | null;
+  documentRulerOrigin: "SpreadOrigin" | "PageOrigin" | "SpineOrigin" | null;
+  documentHorizontalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
+  documentVerticalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
+  documentZeroPoint: ReadonlyArray<number | string> | null;
   defaultFillColor: string | null;
   defaultStrokeColor: string | null;
   defaultStrokeWeight: number | string | null;
@@ -128,6 +138,18 @@ export interface ModelDocument extends ModelObjectBase<"document">, ModelDocumen
   readonly objectStyles: ModelCollection<"style">;
   /** The numbering sections. */
   readonly sections: ModelCollection<"section">;
+  /** The text frames. */
+  readonly textFrames: ModelCollection<"frame">;
+  /** The rectangles (graphic frames). */
+  readonly rectangles: ModelCollection<"frame">;
+  /** The ovals. */
+  readonly ovals: ModelCollection<"frame">;
+  /** The polygons. */
+  readonly polygons: ModelCollection<"frame">;
+  /** The graphic lines. */
+  readonly graphicLines: ModelCollection<"frame">;
+  /** The groups. */
+  readonly groups: ModelCollection<"frame">;
   /** Undo the last step. (`paged.undo`) */
   undo(): Promise<unknown>;
   /** Redo the last undone step. (`paged.redo`) */
@@ -173,6 +195,20 @@ export interface ModelPageWrites {
 export interface ModelPage extends ModelObjectBase<"page"> {
   /** The page items on the page (a group as one item). */
   readonly frames: ModelCollection<"frame">;
+  /** Every page item on the page, the members of groups included. */
+  readonly allFrames: ModelCollection<"frame">;
+  /** The text frames. */
+  readonly textFrames: ModelCollection<"frame">;
+  /** The rectangles (graphic frames). */
+  readonly rectangles: ModelCollection<"frame">;
+  /** The ovals. */
+  readonly ovals: ModelCollection<"frame">;
+  /** The polygons. */
+  readonly polygons: ModelCollection<"frame">;
+  /** The graphic lines. */
+  readonly graphicLines: ModelCollection<"frame">;
+  /** The groups. */
+  readonly groups: ModelCollection<"frame">;
   /** Delete the page. (`paged.deletePage`) */
   delete(): Promise<unknown>;
   /** Duplicate the page after it; answers the copy. (`paged.duplicatePage`) */
@@ -185,6 +221,8 @@ export interface ModelPage extends ModelObjectBase<"page"> {
   insertFrame(bounds: ModelBounds): Promise<ModelFrame | null>;
   /** A new oval at bounds on the page; answers it. (`paged.insertOval`) */
   insertOval(bounds: ModelBounds): Promise<ModelFrame | null>;
+  /** Copy master items onto the page (the master's stop drawing there). (`paged.overrideMasterItems`) */
+  overrideMasterItems(itemIds: ReadonlyArray<ModelObjectArgument>, emptyText?: unknown): Promise<unknown>;
 }
 
 /** What `spread.get` answers, by row (`spread` in the catalog's objectSchemas). */
@@ -202,6 +240,18 @@ export interface ModelSpread extends ModelObjectBase<"spread"> {
   readonly pages: ModelCollection<"page">;
   /** Every page item on the spread, the members of groups included. */
   readonly frames: ModelCollection<"frame">;
+  /** The text frames. */
+  readonly textFrames: ModelCollection<"frame">;
+  /** The rectangles (graphic frames). */
+  readonly rectangles: ModelCollection<"frame">;
+  /** The ovals. */
+  readonly ovals: ModelCollection<"frame">;
+  /** The polygons. */
+  readonly polygons: ModelCollection<"frame">;
+  /** The graphic lines. */
+  readonly graphicLines: ModelCollection<"frame">;
+  /** The groups. */
+  readonly groups: ModelCollection<"frame">;
 }
 
 /** What `master.get` answers, by row (`master` in the catalog's objectSchemas). */
@@ -220,6 +270,22 @@ export interface ModelMasterWrites {
 export interface ModelMaster extends ModelObjectBase<"master"> {
   /** The page items on the master. */
   readonly frames: ModelCollection<"frame">;
+  /** Every page item on the master, the members of groups included. */
+  readonly allFrames: ModelCollection<"frame">;
+  /** The text frames. */
+  readonly textFrames: ModelCollection<"frame">;
+  /** The rectangles (graphic frames). */
+  readonly rectangles: ModelCollection<"frame">;
+  /** The ovals. */
+  readonly ovals: ModelCollection<"frame">;
+  /** The polygons. */
+  readonly polygons: ModelCollection<"frame">;
+  /** The graphic lines. */
+  readonly graphicLines: ModelCollection<"frame">;
+  /** The groups. */
+  readonly groups: ModelCollection<"frame">;
+  /** Delete the master (no page may apply it). (`paged.deleteMaster`) */
+  delete(): Promise<unknown>;
 }
 
 /** What `story.get` answers, by row (`story` in the catalog's objectSchemas). */
@@ -639,6 +705,9 @@ export interface ModelFrameProperties {
   pdfPageCount: number | null;
   story: ModelStory | null;
   page: ModelPage | null;
+  spread: ModelSpread | null;
+  group: ModelFrame | null;
+  visibleBounds: [number, number, number, number];
   frameText: string | null;
   overflows: boolean;
 }
@@ -839,6 +908,20 @@ export interface ModelFrameWrites {
 export interface ModelFrame extends ModelObjectBase<"frame"> {
   /** A group's members. */
   readonly frames: ModelCollection<"frame">;
+  /** Every page item in a group, the members of nested groups included. */
+  readonly allFrames: ModelCollection<"frame">;
+  /** The text frames. */
+  readonly textFrames: ModelCollection<"frame">;
+  /** The rectangles (graphic frames). */
+  readonly rectangles: ModelCollection<"frame">;
+  /** The ovals. */
+  readonly ovals: ModelCollection<"frame">;
+  /** The polygons. */
+  readonly polygons: ModelCollection<"frame">;
+  /** The graphic lines. */
+  readonly graphicLines: ModelCollection<"frame">;
+  /** The groups. */
+  readonly groups: ModelCollection<"frame">;
   /** Delete the item. (`paged.deleteElement`) */
   delete(): Promise<unknown>;
   /** Copies of the item offset by (dx, dy); answers them. (`paged.duplicateElements`) */
@@ -855,6 +938,10 @@ export interface ModelFrame extends ModelObjectBase<"frame"> {
   ungroup(): Promise<unknown>;
   /** Every property of the item, as the Inspector reads it. (`paged.inspect`) */
   inspect(): Promise<unknown>;
+  /** Move, rotate, scale, shear or reflect the item about a reference point: { translate, moveTo, rotate, scale, shear, reflect, matrix }, an AnchorPoint name or [x, y]. (`paged.transformItem`) */
+  transform(change: ModelChange, about?: ModelAbout): Promise<unknown>;
+  /** Fit the frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent) or the frame to its picture (FrameToContent). (`paged.fitFrame`) */
+  fit(mode: unknown): Promise<unknown>;
 }
 
 /** What `layer.get` answers, by row (`layer` in the catalog's objectSchemas). */
@@ -877,6 +964,18 @@ export interface ModelLayerWrites {
 export interface ModelLayer extends ModelObjectBase<"layer"> {
   /** The page items on the layer. */
   readonly frames: ModelCollection<"frame">;
+  /** The text frames. */
+  readonly textFrames: ModelCollection<"frame">;
+  /** The rectangles (graphic frames). */
+  readonly rectangles: ModelCollection<"frame">;
+  /** The ovals. */
+  readonly ovals: ModelCollection<"frame">;
+  /** The polygons. */
+  readonly polygons: ModelCollection<"frame">;
+  /** The graphic lines. */
+  readonly graphicLines: ModelCollection<"frame">;
+  /** The groups. */
+  readonly groups: ModelCollection<"frame">;
   /** Remove the layer and every item on it. (`paged.layerRemove`) */
   delete(): Promise<unknown>;
 }
@@ -1367,7 +1466,7 @@ export interface ModelKindMap {
     object: ModelPage;
     properties: ModelPageProperties;
     writes: ModelPageWrites;
-    methods: "delete" | "duplicate" | "move" | "insertTextFrame" | "insertFrame" | "insertOval";
+    methods: "delete" | "duplicate" | "move" | "insertTextFrame" | "insertFrame" | "insertOval" | "overrideMasterItems";
   };
   spread: {
     object: ModelSpread;
@@ -1379,7 +1478,7 @@ export interface ModelKindMap {
     object: ModelMaster;
     properties: ModelMasterProperties;
     writes: ModelMasterWrites;
-    methods: never;
+    methods: "delete";
   };
   story: {
     object: ModelStory;
@@ -1397,7 +1496,7 @@ export interface ModelKindMap {
     object: ModelFrame;
     properties: ModelFrameProperties;
     writes: ModelFrameWrites;
-    methods: "delete" | "duplicate" | "place" | "reorder" | "link" | "unlink" | "ungroup" | "inspect";
+    methods: "delete" | "duplicate" | "place" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit";
   };
   layer: {
     object: ModelLayer;
