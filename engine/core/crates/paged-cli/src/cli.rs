@@ -347,6 +347,13 @@ pub enum Command {
         #[arg(long)]
         json: bool,
     },
+    /// IDML snippets (engine ADR 1351): page items written as an `.idms`,
+    /// the single-file form InDesign writes and places, and an `.idms`
+    /// placed into a document.
+    Snippet {
+        #[command(subcommand)]
+        what: SnippetCommand,
+    },
     /// The bindings a document carries (paged.data), read and applied by
     /// the engine (core ADR 1014).
     Data {
@@ -668,6 +675,47 @@ pub enum DataCommand {
         /// Answer the merge's report as JSON.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+}
+
+#[derive(Debug, clap::Subcommand)]
+pub enum SnippetCommand {
+    /// Write page items as an IDML snippet: the items, their stories and
+    /// the styles and swatches they name.
+    Export {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The page items, by address (`textFrame:u12,rectangle:u20`), all
+        /// of one spread.
+        #[arg(long, value_delimiter = ',', required = true)]
+        items: Vec<String>,
+        /// The `.idms` written.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Place an IDML snippet into a document (InDesign's or paged's) and
+    /// write the result.
+    Place {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The `.idms`.
+        snippet: PathBuf,
+        /// The page: its id or 1-based number (default the first).
+        #[arg(long)]
+        page: Option<String>,
+        /// The snippet's top-left on the page, `X,Y` in points (default:
+        /// the items keep their place relative to the page).
+        #[arg(long, value_name = "X,Y")]
+        at: Option<String>,
+        /// Write the result here; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
         #[command(flatten)]
         pdf: crate::export::PdfOptions,
         #[command(flatten)]

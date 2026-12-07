@@ -66,6 +66,14 @@
       "function": "paged.preflight"
     },
     {
+      "command": "snippet export",
+      "function": "paged.exportSnippet"
+    },
+    {
+      "command": "snippet place",
+      "function": "paged.placeSnippet"
+    },
+    {
       "command": "data bindings",
       "function": "paged.dataBindings"
     },
@@ -496,6 +504,30 @@
         "members": [
           "document.preflight",
           "paged.preflight"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "snippet export",
+      "counterpart": {
+        "conformance": "snippets",
+        "kind": "script",
+        "members": [
+          "document.exportSnippet",
+          "paged.exportSnippet"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "snippet place",
+      "counterpart": {
+        "conformance": "snippets",
+        "kind": "script",
+        "members": [
+          "document.placeSnippet",
+          "paged.placeSnippet"
         ],
         "note": ""
       }
@@ -973,6 +1005,39 @@
       "fields": [
         {
           "fields": [
+            "page"
+          ],
+          "flag": "page"
+        },
+        {
+          "fields": [
+            "at"
+          ],
+          "flag": "at"
+        }
+      ],
+      "flags": "snippet place",
+      "hostType": "PlaceSnippetOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "snippet",
+          "reason": "the .idms placed: the call's source"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "profile"
           ],
           "flag": "profile"
@@ -1195,10 +1260,10 @@
     }
   ],
   "summary": {
-    "capabilities": 20,
-    "capabilitiesWithACommand": 15,
-    "commands": 59,
-    "pairs": 42,
+    "capabilities": 22,
+    "capabilitiesWithACommand": 17,
+    "commands": 61,
+    "pairs": 44,
     "pending": 2,
     "process": 15
   }

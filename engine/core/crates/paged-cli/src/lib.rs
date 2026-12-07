@@ -55,6 +55,7 @@ pub mod render;
 pub mod script;
 pub mod serve;
 pub mod session;
+pub mod snippet;
 pub mod template;
 
 /// The host's reply narrowing, used across the subcommands as

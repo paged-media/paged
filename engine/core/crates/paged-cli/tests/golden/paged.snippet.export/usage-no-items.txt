@@ -1,0 +1,11 @@
+$ paged snippet export doc.paged -o x.idms
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --items <ITEMS>
+
+Usage: paged snippet export --items <ITEMS> --out <OUT> <DOC>
+
+For more information, try '--help'.

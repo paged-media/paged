@@ -23,6 +23,8 @@ paged-host-api = { path = "../paged-host-api" }
 paged-merge = { path = "../paged-merge" }
 # Preflight (engine ADR 1352): `paged.preflight` checks the model.
 paged-preflight = { path = "../paged-preflight" }
+# Snippets (engine ADR 1351): `paged.exportSnippet` and `paged.placeSnippet`.
+paged-snippet = { path = "../paged-snippet" }
 paged-mutate = { path = "../paged-mutate" }
 # The capability catalog (the single JS-name -> PropertyPath table) lives in
 # the neutral, published introspection crate so every surface projects one

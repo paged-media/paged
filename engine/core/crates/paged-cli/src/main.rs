@@ -210,6 +210,25 @@ fn main() -> Result<()> {
         } => paged_cli::invoke::run(&doc, &assets, &op, args.as_deref(), out.as_ref(), &pdf),
         Command::Ops { json } => paged_cli::invoke::list(json),
         Command::Parts { what } => paged_cli::parts::run(&what),
+        Command::Snippet { what } => match what {
+            paged_cli::cli::SnippetCommand::Export {
+                doc,
+                items,
+                out,
+                assets,
+            } => paged_cli::snippet::export(&doc, &assets, &items, &out),
+            paged_cli::cli::SnippetCommand::Place {
+                doc,
+                snippet,
+                page,
+                at,
+                out,
+                pdf,
+                assets,
+            } => {
+                paged_cli::snippet::place(&doc, &assets, &snippet, page, at.as_deref(), &out, &pdf)
+            }
+        },
         Command::Data { what } => match what {
             paged_cli::cli::DataCommand::Batch { job } => paged_cli::data::batch_job(&job),
             paged_cli::cli::DataCommand::Bindings { doc, json, assets } => {

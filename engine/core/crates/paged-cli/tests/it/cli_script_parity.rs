@@ -209,6 +209,9 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         "PackageOptions" => serde_json::to_value(paged_host::PackageOptions::default()),
         "PlaceOptions" => serde_json::to_value(paged_host::PlaceOptions::default()),
         "NewDocument" => serde_json::to_value(paged_host_api::NewDocument::default()),
+        "PlaceSnippetOptions" => {
+            serde_json::to_value(paged_snippet::PlaceSnippetOptions::default())
+        }
         "PreflightOptions" => serde_json::to_value(paged_host_api::PreflightOptions::default()),
         "DataApplyOptions" => serde_json::to_value(paged_host_api::DataApplyOptions::default()),
         "DataMergeOptions" => serde_json::to_value(paged_host_api::DataMergeOptions::default()),

@@ -521,6 +521,61 @@ fn preflight() {
 }
 
 #[test]
+fn snippets() {
+    covers!(
+        "cli:paged snippet export",
+        "cli:paged snippet place",
+        "script:paged.exportSnippet",
+        "script:paged.placeSnippet"
+    );
+    let fx = Fx::new("conformance-snippets");
+    fx.seeded("doc.paged");
+    fx.run(&["new", "-o", "blank.paged"]).code(0);
+    let frames = fx
+        .run(&["query", "doc.paged", "textFrame", "--json"])
+        .code(0)
+        .json();
+    let first = frames["payload"]["addresses"][0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    fx.run(&[
+        "snippet",
+        "export",
+        "doc.paged",
+        "--items",
+        &first,
+        "-o",
+        "cli.idms",
+    ])
+    .code(0);
+    fx.run(&[
+        "snippet",
+        "place",
+        "blank.paged",
+        "cli.idms",
+        "--at",
+        "36,48",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    script(
+        &fx,
+        &format!(
+            r#"const d = paged.open("doc.paged");
+               d.exportSnippet([{first:?}], "script.idms");
+               const b = paged.open("blank.paged");
+               const placed = b.placeSnippet("script.idms", {{ at: [36, 48] }});
+               console.log(placed.length);
+               b.saveCopy("script.paged");"#
+        ),
+    );
+    same_file(&fx, "cli.idms", "script.idms");
+    same_file(&fx, "cli.paged", "script.paged");
+}
+
+#[test]
 fn reads() {
     covers!("cli:paged read", "script:paged.read", "script:paged.digest");
     let fx = Fx::new("conformance-reads");

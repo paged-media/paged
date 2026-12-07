@@ -4278,6 +4278,7 @@ dependencies = [
  "paged-repo",
  "paged-script",
  "paged-serve",
+ "paged-snippet",
  "paged-template",
  "paged-test-resources",
  "paged-wire",
@@ -5129,6 +5130,7 @@ dependencies = [
  "paged-mutate",
  "paged-preflight",
  "paged-scene",
+ "paged-snippet",
  "paged-template",
  "paged-wire",
  "serde",
@@ -5173,6 +5175,21 @@ dependencies = [
 [[package]]
 name = "paged-sniff"
 version = "0.0.0"
+
+[[package]]
+name = "paged-snippet"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "paged-gen",
+ "paged-mutate",
+ "paged-ocf",
+ "paged-wire",
+ "quick-xml 0.41.0",
+ "serde",
+ "serde_json",
+ "zip",
+]
 
 [[package]]
 name = "paged-store"

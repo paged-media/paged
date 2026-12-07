@@ -1,0 +1,16 @@
+$ paged snippet
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+IDML snippets (engine ADR 1351): page items written as an `.idms`, the single-file form InDesign writes and places, and an `.idms` placed into a document
+
+Usage: paged snippet <COMMAND>
+
+Commands:
+  export  Write page items as an IDML snippet: the items, their stories and the styles and swatches they name
+  place   Place an IDML snippet into a document (InDesign's or paged's) and write the result
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help

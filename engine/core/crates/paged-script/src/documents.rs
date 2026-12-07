@@ -366,7 +366,8 @@ type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
 /// Install the production-job functions on `paged`: the data functions
 /// (engine ADR 1350) — `dataMerge`, `dataBindings` and `dataApply` on the
 /// document the call acts on (`on_document`'s guard), `dataBatch` on none
-/// (`anywhere`'s) — and `preflight` (engine ADR 1352).
+/// (`anywhere`'s) — `preflight` (engine ADR 1352), and the snippets
+/// `exportSnippet` and `placeSnippet` (engine ADR 1351).
 pub(crate) fn install_jobs(
     paged: &boa_engine::JsObject,
     on_document: fn(Native) -> boa_engine::NativeFunction,
@@ -375,12 +376,14 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 5] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 7] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
         ("dataBatch", anywhere(data_batch), 1),
         ("preflight", on_document(preflight), 1),
+        ("exportSnippet", on_document(export_snippet), 2),
+        ("placeSnippet", on_document(place_snippet), 2),
     ];
     for (name, native, length) in functions {
         let f = FunctionObjectBuilder::new(ctx.realm(), native)
@@ -410,6 +413,106 @@ pub(crate) fn preflight(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsR
     let report = crate::with_model(|m| paged_preflight::preflight(m, &opts))
         .map_err(|e| throw("invalidValue", e, ctx))?;
     json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
+}
+
+/// `paged.exportSnippet(items, path?)` → page items of the document the
+/// call acts on as an IDML snippet (engine ADR 1351): `items` is an array of
+/// addresses (`textFrame:u12`) or objects; with `path` the `.idms` is
+/// written through the host and the call answers `{ path, bytes }`, without
+/// it the call answers the snippet's text.
+pub(crate) fn export_snippet(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let json =
+        paged_action::js::value_to_json(args.get_or_undefined(0), ctx)?.unwrap_or(Value::Null);
+    let addresses: Vec<String> = match &json {
+        Value::Array(list) => list
+            .iter()
+            .map(|v| match v {
+                Value::String(s) => Some(s.clone()),
+                Value::Object(o) => o.get("address").and_then(Value::as_str).map(str::to_string),
+                _ => None,
+            })
+            .collect::<Option<Vec<_>>>()
+            .ok_or_else(|| {
+                throw(
+                    "invalidValue",
+                    "exportSnippet(items): an array of addresses or objects",
+                    ctx,
+                )
+            })?,
+        Value::String(s) => vec![s.clone()],
+        _ => {
+            return Err(throw(
+                "invalidValue",
+                "exportSnippet(items): an array of addresses or objects",
+                ctx,
+            ))
+        }
+    };
+    let mut items = Vec::with_capacity(addresses.len());
+    for a in &addresses {
+        let id = paged_wire::Address::parse(a)
+            .ok()
+            .and_then(|addr| addr.to_element_id())
+            .ok_or_else(|| {
+                throw(
+                    "invalidValue",
+                    format!("{a:?} is not a page item's address"),
+                    ctx,
+                )
+            })?;
+        items.push(id);
+    }
+    let text = crate::with_model(|m| paged_snippet::export_snippet(m, &items))
+        .map_err(|e| throw("refused", e, ctx))?;
+    let path = args.get_or_undefined(1);
+    if path.is_undefined() || path.is_null() {
+        return Ok(js_string!(text).into());
+    }
+    let to = path_arg(path, ctx)?;
+    let bytes = text.len();
+    on_host("writing a snippet", ctx, |h| {
+        h.fs().write(&to, text.as_bytes())
+    })?;
+    json_value(
+        &serde_json::json!({ "path": to.as_str(), "bytes": bytes }),
+        ctx,
+    )
+}
+
+/// `paged.placeSnippet(source, options?)` → the items an IDML snippet placed
+/// in the document the call acts on (engine ADR 1351), one undo step:
+/// `source` is an `.idms` path (read through the host) or `{ snippet }`
+/// (its text); options are `{ page, at }` (`at`: the snippet's top-left on
+/// the page, pt; absent, the items keep their place relative to the page).
+pub(crate) fn place_snippet(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let source = args.get_or_undefined(0).clone();
+    let opts: paged_snippet::PlaceSnippetOptions =
+        options(args.get_or_undefined(1), "placeSnippet", ctx)?;
+    let text = if source.is_string() {
+        let path = path_arg(&source, ctx)?;
+        let bytes = on_host("reading a snippet", ctx, |h| h.fs().read(&path))?;
+        String::from_utf8(bytes)
+            .map_err(|_| throw("invalidValue", "the snippet is not UTF-8 text", ctx))?
+    } else {
+        let json = paged_action::js::value_to_json(&source, ctx)?.unwrap_or(Value::Null);
+        json.get("snippet")
+            .and_then(Value::as_str)
+            .map(str::to_string)
+            .ok_or_else(|| {
+                throw(
+                    "invalidValue",
+                    "placeSnippet(source): a path, or { snippet }",
+                    ctx,
+                )
+            })?
+    };
+    let placed = crate::with_model(|m| paged_snippet::place_snippet(m, &text, &opts))
+        .map_err(|e| throw("refused", e, ctx))?;
+    json_value(&serde_json::to_value(placed).unwrap_or_default(), ctx)
 }
 
 /// `paged.dataBindings()` → the data bindings the document's labels carry

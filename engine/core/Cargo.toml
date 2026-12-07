@@ -56,6 +56,8 @@ members = [
     "crates/paged-merge",
     # Engine ADR 1352 — preflight: a document checked against paged's profile.
     "crates/paged-preflight",
+    # Engine ADR 1351 — page items as IDML snippets (.idms) and back.
+    "crates/paged-snippet",
     # Engine ADR 1324 — the one HTTP server and runtime; protocols plug into
     # it as services. The only crate with HTTP code.
     "crates/paged-serve",

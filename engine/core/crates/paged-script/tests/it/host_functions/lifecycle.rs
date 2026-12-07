@@ -359,6 +359,49 @@ fn preflight() {
 }
 
 #[test]
+fn export_snippet() {
+    covers!("script:paged.exportSnippet");
+    // On the model: inside one document the snippet's text comes back.
+    let (mut m, _, frame, _) = with_story("Snippet text");
+    let out = ok(&mut m, &format!("paged.exportSnippet([{frame:?}])"));
+    assert!(out.contains("<?aid SnippetType=\"PageItem\"?>"), "{out}");
+    assert!(out.contains("Snippet text"), "{out}");
+    let e = err(&mut m, "paged.exportSnippet([\"page:1\"])");
+    assert!(e.contains("invalidValue"), "{e}");
+    let e = err(
+        &mut m,
+        &format!("paged.exportSnippet([{frame:?}], \"/x.idms\")"),
+    );
+    assert!(e.contains("noDocumentHost"), "{e}");
+}
+
+#[test]
+fn place_snippet() {
+    covers!("script:paged.placeSnippet");
+    let (mut m, _, frame, _) = with_story("Snippet text");
+    let out = ok(
+        &mut m,
+        &format!(
+            "const s = paged.exportSnippet([{frame:?}]);
+             JSON.stringify(paged.placeSnippet({{ snippet: s }}, {{ at: [10, 20] }}))"
+        ),
+    );
+    let placed = json_of(&out);
+    assert_eq!(
+        placed["items"].as_array().map(Vec::len),
+        Some(1),
+        "{placed}"
+    );
+    let e = err(&mut m, "paged.placeSnippet({ snippet: \"<Document/>\" })");
+    assert!(e.contains("refused"), "{e}");
+    let e = err(
+        &mut m,
+        "paged.placeSnippet({ snippet: \"x\" }, { where: 1 })",
+    );
+    assert!(e.contains("invalidOptions"), "{e}");
+}
+
+#[test]
 fn data_bindings() {
     covers!("script:paged.dataBindings");
     assert_eq!(data_call("a.dataBindings()"), ["[log] unsupported"]);

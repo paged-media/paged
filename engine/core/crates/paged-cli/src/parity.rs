@@ -201,6 +201,20 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "snippet export",
+        script(
+            &["document.exportSnippet", "paged.exportSnippet"],
+            Some("snippets"),
+        ),
+    ),
+    (
+        "snippet place",
+        script(
+            &["document.placeSnippet", "paged.placeSnippet"],
+            Some("snippets"),
+        ),
+    ),
+    (
         "data bindings",
         script(
             &["document.dataBindings", "paged.dataBindings"],
@@ -363,6 +377,8 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.fillTemplate", Ok("template fill")),
     ("paged.dataMerge", Ok("data merge")),
     ("paged.preflight", Ok("preflight")),
+    ("paged.exportSnippet", Ok("snippet export")),
+    ("paged.placeSnippet", Ok("snippet place")),
     ("paged.dataBindings", Ok("data bindings")),
     ("paged.dataApply", Ok("data apply")),
     ("paged.dataBatch", Ok("data batch")),
@@ -472,6 +488,17 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("doc", "the document: paged.open's path"),
             ("frame", "the frame placed into: the call's frame"),
             ("image", "the file placed: the call's path"),
+            ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "snippet place",
+        host_type: "PlaceSnippetOptions",
+        fields: &[("page", &["page"]), ("at", &["at"])],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("snippet", "the .idms placed: the call's source"),
             ("out", "the file written: doc.save's path"),
         ],
     },

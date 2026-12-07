@@ -1,0 +1,6 @@
+$ paged snippet export doc.paged --items page:1 -o x.idms
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: "page:1" is not a page item's address (`textFrame:u12`)

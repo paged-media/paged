@@ -936,6 +936,73 @@ fn data_apply() {
 }
 
 #[test]
+fn snippet() {
+    covers!("cli:paged snippet");
+    covers!("cli:paged snippet export");
+    covers!("cli:paged snippet place");
+    let fx = Fx::new("snippet");
+    fx.seeded("doc.paged");
+    fx.blank("blank.paged");
+    fx.help("paged snippet");
+    fx.help("paged snippet export");
+    fx.help("paged snippet place");
+    fx.run(&["snippet"])
+        .code(2)
+        .golden("paged snippet", "usage-no-subcommand");
+    fx.run(&["snippet", "export", "doc.paged", "-o", "x.idms"])
+        .code(2)
+        .golden("paged snippet export", "usage-no-items");
+    fx.run(&[
+        "snippet",
+        "export",
+        "doc.paged",
+        "--items",
+        "page:1",
+        "-o",
+        "x.idms",
+    ])
+    .code(1)
+    .golden("paged snippet export", "input-not-an-item");
+    fx.run(&[
+        "snippet",
+        "export",
+        "doc.paged",
+        "--items",
+        "textFrame:u1",
+        "-o",
+        "one.idms",
+    ])
+    .code(0)
+    .golden("paged snippet export", "one-frame");
+    fx.run(&["snippet", "place", "blank.paged"])
+        .code(2)
+        .golden("paged snippet place", "usage-no-snippet");
+    fx.write("bad.idms", "<Document/>");
+    fx.run(&[
+        "snippet",
+        "place",
+        "blank.paged",
+        "bad.idms",
+        "-o",
+        "x.paged",
+    ])
+    .code(1)
+    .golden("paged snippet place", "input-no-items");
+    fx.run(&[
+        "snippet",
+        "place",
+        "blank.paged",
+        "one.idms",
+        "--at",
+        "36,36",
+        "-o",
+        "placed.paged",
+    ])
+    .code(0)
+    .golden("paged snippet place", "at-a-point");
+}
+
+#[test]
 fn preflight() {
     covers!("cli:paged preflight");
     let fx = Fx::new("preflight");

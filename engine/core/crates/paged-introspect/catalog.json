@@ -1737,6 +1737,20 @@
       "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic — InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
     },
     {
+      "name": "paged.exportSnippet",
+      "params": "(items, path?)",
+      "returns": "snippet text | {path, bytes} JSON",
+      "kind": "document",
+      "summary": "Page items of the document the call acts on (an array of addresses or objects, of one spread) as an IDML snippet (engine ADR 1351): the .idms InDesign writes and places, holding the items, their stories and the styles and swatches they name. With path the snippet is written through the host; without, the call answers its text. What `paged snippet export` writes."
+    },
+    {
+      "name": "paged.placeSnippet",
+      "params": "(source, options?)",
+      "returns": "{items, page} JSON",
+      "kind": "document",
+      "summary": "Place an IDML snippet (engine ADR 1351) in the document the call acts on, one undo step: source is an .idms path (read through the host) or { snippet } (its text); options { page (id or 1-based number), at ([x, y], the snippet's top-left on the page in pt; absent, the items keep their place relative to the page, InDesign's original location) }. Answers the placed items' addresses. What `paged snippet place` does."
+    },
+    {
       "name": "paged.dataBindings",
       "params": "()",
       "returns": "{bindings, sources, queries, fromElements} JSON",

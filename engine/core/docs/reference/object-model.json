@@ -76,6 +76,16 @@
           "name": "preflight"
         },
         {
+          "args": "(items, path?)",
+          "calls": "paged.exportSnippet",
+          "name": "exportSnippet"
+        },
+        {
+          "args": "(path | { snippet }, { page, at }?)",
+          "calls": "paged.placeSnippet",
+          "name": "placeSnippet"
+        },
+        {
           "args": "()",
           "calls": "paged.activateDocument",
           "name": "activate"

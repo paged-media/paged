@@ -198,6 +198,16 @@
     preflight(options) {
       return within(this, () => paged.preflight(options));
     }
+    exportSnippet(items, path) {
+      const list = (Array.isArray(items) ? items : [items]).map((i) =>
+        i && typeof i === "object" ? i.address : i,
+      );
+      return within(this, () => paged.exportSnippet(list, path));
+    }
+    placeSnippet(source, options) {
+      const placed = within(this, () => paged.placeSnippet(source, options));
+      return placed.items.map((a) => this.object(a));
+    }
     within(f) {
       return within(this, f);
     }
