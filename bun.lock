@@ -147,7 +147,7 @@
     },
     "apps/editor/packages/editor": {
       "name": "@paged-media/editor",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
       "dependencies": {
         "@paged-media/paged": "workspace:*",
       },
@@ -286,11 +286,11 @@
     },
     "engine/core/packages/canvas-wasm": {
       "name": "@paged-media/canvas-wasm",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
     },
     "engine/core/web/idml-viewer": {
       "name": "@paged-media/viewer",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
       "devDependencies": {
         "@types/bun": "catalog:",
         "typescript": "catalog:",
@@ -706,7 +706,7 @@
     },
     "packages/paged": {
       "name": "@paged-media/paged",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
       "bin": {
         "paged": "./bin/paged.js",
         "paged-node": "./dist/paged-node.js",
@@ -721,23 +721,23 @@
     },
     "packages/paged-darwin-arm64": {
       "name": "@paged-media/paged-darwin-arm64",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
     },
     "packages/paged-darwin-x64": {
       "name": "@paged-media/paged-darwin-x64",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
     },
     "packages/paged-linux-arm64": {
       "name": "@paged-media/paged-linux-arm64",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
     },
     "packages/paged-linux-x64": {
       "name": "@paged-media/paged-linux-x64",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
     },
     "packages/paged-win32-x64": {
       "name": "@paged-media/paged-win32-x64",
-      "version": "0.84.0-dev",
+      "version": "0.85.0-dev",
     },
     "platform/extensions": {
       "name": "paged-media-sdk",
@@ -748,7 +748,7 @@
     },
     "platform/extensions/packages/plugin-api": {
       "name": "@paged-media/plugin-api",
-      "version": "0.74.3-canary.121",
+      "version": "0.74.3-canary.122",
       "dependencies": {
         "@types/react": "catalog:",
       },
@@ -758,7 +758,7 @@
     },
     "platform/extensions/packages/plugin-sdk": {
       "name": "@paged-media/plugin-sdk",
-      "version": "0.74.3-canary.121",
+      "version": "0.74.3-canary.122",
       "bin": {
         "paged-plugin": "./bin/paged-plugin.mjs",
       },

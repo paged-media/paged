@@ -393,6 +393,11 @@ fn host_functions() -> Vec<HostFn> {
         f!("paged.dissolveGroup", "(groupId)", "bool", "author", "Ungroup; members return to the group's paint slot."),
         f!("paged.moveFrame", "(frameId, [a,b,c,d,tx,ty])", "bool", "write", "Set a frame's affine placement transform."),
         f!("paged.resizeFrame", "(frameId, [t,l,b,r])", "bool", "write", "Set a frame's content-box bounds (re-paginating resize)."),
+        // Engine ADR 1341 — transform and fit page items.
+        f!("paged.transformItem", "(itemId, change, about?)", "bool", "write",
+           "Move, rotate, scale, shear or reflect a page item in its spread's coordinates: change = {matrix?, scale?: [sx, sy], shear?: deg, rotate?: deg, reflect?: horizontal|vertical|both, translate?: [dx, dy], moveTo?: [x, y]}, about = an AnchorPoint name of its box or [x, y] (its top-left by default). A group's members follow."),
+        f!("paged.fitFrame", "(frameId, mode)", "bool", "write",
+           "Fit a graphic frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent, ContentAwareFit) at its fitting reference point, or the frame to its picture (FrameToContent)."),
         f!("paged.linkFrames", "(fromId, toId)", "bool", "author", "Thread fromId's overflow into the empty frame toId."),
         f!("paged.unlinkFrames", "(frameId)", "bool", "author", "Break the text thread leaving a frame."),
         // --- shape inserts (return the created kind:id address) ---
@@ -1284,6 +1289,12 @@ property_paths! {
         DocumentTrackChanges => "documentTrackChanges" : bool_().default_bool(false), "doc",
         DocumentTrackChangesAuthor => "documentTrackChangesAuthor" : text(), "doc",
         DocumentMarkupView => "documentMarkupView" : enum_(MARKUP_VIEWS).default_text("all"), "doc",
+        // Engine ADR 1342 — the document's rulers: the origin and units its
+        // positions are shown in, and the zero point.
+        DocumentRulerOrigin => "documentRulerOrigin" : enum_(RULER_ORIGINS).default_text("SpreadOrigin").idml(idml![attr(ViewPreference, RulerOrigin)]), "doc",
+        DocumentHorizontalUnits => "documentHorizontalUnits" : enum_(MEASUREMENT_UNITS).default_text("Points").idml(idml![attr(ViewPreference, HorizontalMeasurementUnits)]), "doc",
+        DocumentVerticalUnits => "documentVerticalUnits" : enum_(MEASUREMENT_UNITS).default_text("Points").idml(idml![attr(ViewPreference, VerticalMeasurementUnits)]), "doc",
+        DocumentZeroPoint => "documentZeroPoint" : lengths().idml(idml![attr(Document, ZeroPoint)]), "doc",
         TextVariableName => "textVariableName" : text().idml(idml![attr(TextVariable, Name)]), "textVariable",
         TextVariableType => "textVariableType" : enum_open(TEXT_VARIABLE_TYPES).idml(idml![attr(TextVariable, VariableType)]), "textVariable",
         TextVariableContents => "textVariableContents" : text().idml(idml![child(CustomTextVariablePreference, Contents)]), "textVariable",

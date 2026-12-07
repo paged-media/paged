@@ -678,3 +678,102 @@ fn insert_anchored_frame() {
         .unwrap()
         .contains("anchored"));
 }
+
+#[test]
+fn transform_item() {
+    covers!("script:paged.transformItem");
+    let (mut m, _, a, b) = two_ovals();
+    throws(
+        &mut m,
+        &format!("paged.transformItem({a:?}, {{ spin: 3 }})"),
+        "change: no spin",
+    );
+    throws(
+        &mut m,
+        &format!("paged.transformItem({a:?}, {{ rotate: 90 }}, 'Middle')"),
+        "about: one of",
+    );
+    throws(
+        &mut m,
+        "paged.transformItem('oval:no-such-oval', { rotate: 90 })",
+        "no such page item",
+    );
+    throws(
+        &mut m,
+        "paged.transformItem(Symbol('e'), { rotate: 90 })",
+        SYMBOL_TO_STRING,
+    );
+    writes(
+        &mut m,
+        &format!("paged.transformItem({a:?}, {{ rotate: 90 }}, 'CenterAnchor')"),
+        "true",
+    );
+    // A move puts the reference point where it is asked to be.
+    writes(
+        &mut m,
+        &format!("paged.transformItem({b:?}, {{ moveTo: [0, 0] }})"),
+        "true",
+    );
+    // A group's members follow it.
+    assert_eq!(
+        ok(&mut m, &format!("paged.createGroup([{a:?}, {b:?}])")),
+        "true"
+    );
+    let g = json_of(&ok(&mut m, "paged.query('group')"))[0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    writes(
+        &mut m,
+        &format!("paged.transformItem({g:?}, {{ translate: [10, 20] }})"),
+        "true",
+    );
+}
+
+#[test]
+fn fit_frame() {
+    covers!("script:paged.fitFrame");
+    let mut m = blank();
+    let pid = page_id(&mut m);
+    let f = ok(
+        &mut m,
+        &format!("paged.insertFrame({pid:?}, [72, 72, 200, 300])"),
+    );
+    throws(
+        &mut m,
+        &format!("paged.fitFrame({f:?}, 'Proportionally')"),
+        "no picture",
+    );
+    assert_eq!(
+        ok(&mut m, &format!("paged.replaceImageBytes({f:?}, {PNG})")),
+        "true"
+    );
+    throws(
+        &mut m,
+        &format!("paged.fitFrame({f:?}, 'Sideways')"),
+        "fit:",
+    );
+    throws(
+        &mut m,
+        &format!("paged.fitFrame({pid:?}, 'Proportionally')"),
+        "not a page item",
+    );
+    writes(
+        &mut m,
+        &format!("paged.fitFrame({f:?}, 'Proportionally')"),
+        "true",
+    );
+    let t = json_of(&ok(
+        &mut m,
+        &format!("paged.get({f:?}, 'imageContentTransform')"),
+    ));
+    // A 1×1 picture in a 228 × 128 frame: scaled to its height, centred.
+    let v = &t["value"];
+    assert!((v[0].as_f64().unwrap() - 128.0).abs() < 1e-3, "{t}");
+    assert!((v[3].as_f64().unwrap() - 128.0).abs() < 1e-3, "{t}");
+    writes(
+        &mut m,
+        &format!("paged.fitFrame({f:?}, 'FrameToContent')"),
+        "true",
+    );
+}

@@ -187,6 +187,54 @@ pub(crate) fn directive_error(ctx: &mut Context, e: &IdsError) -> JsError {
     errors::make(ctx, code, name, e.message.clone(), at)
 }
 
+/// The member names the scripting runtime answers itself (engine ADR
+/// 1344): ECMAScript's built-ins (their constructors, prototypes and the
+/// global object's) and ExtendScript's `$`, `File` and `Folder`, as a fresh
+/// context of the run's kind lists them. The census's coverage counts a
+/// script's use of one of these as served.
+pub fn runtime_member_names() -> Vec<String> {
+    let sandbox = paged_action::js::Sandbox {
+        budget: paged_action::js::JsBudget::default(),
+        stack_size: None,
+        fixed_clock: true,
+    };
+    let Ok(mut ctx) = paged_action::js::sandbox_context(sandbox) else {
+        return Vec::new();
+    };
+    if install(&mut ctx).is_err() {
+        return Vec::new();
+    }
+    let listing = r#"(function () {
+        var seen = {};
+        function add(o) {
+            while (o) {
+                var names = Object.getOwnPropertyNames(o);
+                for (var i = 0; i < names.length; i++) seen[names[i]] = true;
+                o = Object.getPrototypeOf(o);
+            }
+        }
+        var roots = [Object, Function, Array, String, Number, Boolean, Math, JSON, Date,
+            RegExp, Error, globalThis, $, File, Folder, Object.prototype, Function.prototype,
+            Array.prototype, String.prototype, Number.prototype, Boolean.prototype,
+            Date.prototype, RegExp.prototype, Error.prototype, File.prototype,
+            Folder.prototype];
+        for (var r = 0; r < roots.length; r++) add(roots[r]);
+        return Object.keys(seen).join("\n");
+    })()"#;
+    match ctx.eval(Source::from_bytes(listing.as_bytes())) {
+        Ok(v) => v
+            .as_string()
+            .map(|s| {
+                s.to_std_string_escaped()
+                    .lines()
+                    .map(str::to_string)
+                    .collect()
+            })
+            .unwrap_or_default(),
+        Err(_) => Vec::new(),
+    }
+}
+
 /// The ExtendScript globals: `$`, `File`, `Folder`, the error quirks and
 /// the function the `catch` rewrite calls.
 pub(crate) fn install(ctx: &mut Context) -> JsResult<()> {

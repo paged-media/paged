@@ -38,8 +38,10 @@
     }
     return v;
   }
+  // A call's units and origin: InDesign measures from the document's
+  // rulers (engine ADR 1342).
   function units(u) {
-    return u ? { units: u } : undefined;
+    return u ? { units: u, origin: "ruler" } : { origin: "ruler" };
   }
   return {
     // Open a document; an IDML opens as an untitled copy, as InDesign
@@ -49,6 +51,10 @@
     },
     documents() {
       return paged.documents().map((d) => d.handle);
+    },
+    // A new document of paged's (`paged.create`): its handle.
+    create(options) {
+      return paged.create(options || {}).handle;
     },
     info(h) {
       return paged.documentInfo(h);
@@ -67,6 +73,40 @@
     },
     set(h, address, path, value, unit) {
       object(h, address).set(path, value, units(unit));
+    },
+    // A new item of the model's collection `name` of the object at
+    // `address`, made with `properties` (engine ADR 1340): its address.
+    add(h, address, name, properties, unit) {
+      const d = doc(h);
+      return d.within(() => {
+        const saved = [paged.units, paged.origin];
+        if (unit) paged.units = unit;
+        paged.origin = "ruler";
+        try {
+          const c = object(h, address)[name];
+          return c.add(properties || {}).address;
+        } finally {
+          paged.units = saved[0];
+          paged.origin = saved[1];
+        }
+      });
+    },
+    // A method of the model on the object at `address`, in `unit` and the
+    // document's rulers; its answer as plain data.
+    invoke(h, address, name, args, unit) {
+      const d = doc(h);
+      const o = object(h, address);
+      return d.within(() => {
+        const saved = [paged.units, paged.origin];
+        if (unit) paged.units = unit;
+        paged.origin = "ruler";
+        try {
+          return plain(o[name].apply(o, args || []));
+        } finally {
+          paged.units = saved[0];
+          paged.origin = saved[1];
+        }
+      });
     },
     // The addresses of a collection of the model (`pages`, `paragraphs`).
     items(h, address, name) {

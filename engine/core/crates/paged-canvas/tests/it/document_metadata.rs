@@ -81,8 +81,29 @@ fn a_document_label_is_written_read_back_and_undone() {
 #[test]
 fn the_gates_match_the_page_item_carrier() {
     let mut m = model();
-    // Outside the reserved namespace.
-    assert!(m.apply_mutation(&set("mine", Some(V1))).is_err());
+    // Outside the reserved namespace a key is a plain-text label (engine
+    // ADR 1343): any text, and no plugin writes it.
+    m.apply_mutation(&set("mine", Some("plain text")))
+        .expect("a script's own label");
+    let plain = |m: &CanvasModel| {
+        m.scene()
+            .designmap
+            .labels
+            .iter()
+            .find(|(k, _)| k == "mine")
+            .map(|(_, v)| v.clone())
+    };
+    assert_eq!(plain(&m).as_deref(), Some("plain text"));
+    assert_eq!(label(&m, "mine").as_deref(), Some("plain text"));
+    assert!(m.apply_mutation(&set("", Some("x"))).is_err());
+    let plugin_plain = Mutation::SetDocumentMetadata {
+        key: "mine".into(),
+        value: Some("y".into()),
+        caller: Some("media.paged.data".into()),
+    };
+    assert!(m.apply_mutation(&plugin_plain).is_err());
+    m.apply_mutation(&set("mine", None)).expect("removed");
+    assert_eq!(plain(&m), None);
     // Not the JSON envelope.
     assert!(m.apply_mutation(&set(KEY, Some("plain text"))).is_err());
     // Over the 64 KiB cap.

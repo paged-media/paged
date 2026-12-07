@@ -65,6 +65,33 @@ export type ModelObjectArgument =
  *  row of the catalog read for one key or item. */
 export type ModelIndexedPath = `${string}[${string}`;
 
+/**
+ * A transform's change (`frame.transform`, engine ADR 1341): its linear
+ * parts (applied matrix, scale, shear, rotate, reflect, in that order)
+ * about the reference point, then its moves; lengths in the call's units,
+ * `moveTo` in its units and origin. Angles in degrees, counter-clockwise.
+ */
+export interface ModelChange {
+  matrix?: readonly [number, number, number, number, number, number];
+  scale?: readonly [number, number];
+  shear?: number;
+  rotate?: number;
+  reflect?: "horizontal" | "vertical" | "both";
+  translate?: readonly [number, number];
+  moveTo?: readonly [number, number];
+}
+
+/**
+ * The point a transform turns about: an `AnchorPoint` name of the item's
+ * bounding box (`"CenterAnchor"`), a point `[x, y]` in the call's units and
+ * origin, or an anchor of the item's own (turned) box, grown by its stroke
+ * with `stroke`.
+ */
+export type ModelAbout =
+  | string
+  | readonly [number, number]
+  | { anchor?: string; own: true; stroke?: boolean };
+
 type PropsOf<K extends ModelKindName> = ModelKindMap[K]["properties"];
 type WritesOf<K extends ModelKindName> = ModelKindMap[K]["writes"];
 type MethodsOf<K extends ModelKindName> = ModelKindMap[K]["methods"];
@@ -134,6 +161,24 @@ export interface ModelCollection<
       | string
       | ((item: ObjectOf<K>, index: number) => boolean | Promise<boolean>),
   ): ModelCollection<K>;
+  /**
+   * The items from one to another, both included: each an index (from the
+   * end when negative), a name or an object (engine ADR 1340).
+   */
+  itemByRange(
+    from: number | string | ModelObjectArgument,
+    to: number | string | ModelObjectArgument,
+  ): ModelCollection<K>;
+  /**
+   * A new item, made with properties, where the collection makes items
+   * (page items, groups of items, layers, swatches, styles, pages,
+   * masters; engine ADR 1340); a group's collection takes the items to
+   * group. Refused by a collection that makes none.
+   */
+  add(
+    properties?:
+      Readonly<Record<string, unknown>> | ReadonlyArray<ModelObjectArgument>,
+  ): Promise<ObjectOf<K>>;
   /** Every item at once. */
   everyItem(): ModelEveryItem<K>;
   toArray(): Promise<Array<ObjectOf<K>>>;

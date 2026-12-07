@@ -8,14 +8,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 134226,
+      "covered": 135310,
       "total": 633952,
-      "value": 0.211729
+      "value": 0.213439
     },
     "impactImport": {
-      "covered": 26648,
+      "covered": 26913,
       "total": 54667,
-      "value": 0.48746
+      "value": 0.492308
     },
     "weightedExport": {
       "covered": 99230,
@@ -302,6 +302,9 @@
     "Resources/Preferences|IndexOptions@Title|attr",
     "Resources/Preferences|TransparencyPreference@GlobalLightAltitude|attr",
     "Resources/Preferences|TransparencyPreference@GlobalLightAngle|attr",
+    "Resources/Preferences|ViewPreference@HorizontalMeasurementUnits|attr",
+    "Resources/Preferences|ViewPreference@RulerOrigin|attr",
+    "Resources/Preferences|ViewPreference@VerticalMeasurementUnits|attr",
     "Resources/Styles|AnchoredObjectSetting@AnchorPoint|attr",
     "Resources/Styles|AnchoredObjectSetting@AnchorXoffset|attr",
     "Resources/Styles|AnchoredObjectSetting@AnchorYoffset|attr",
@@ -1180,6 +1183,7 @@
     "designmap|Document@Name|attr",
     "designmap|Document@RGBProfile|attr",
     "designmap|Document@SolidColorIntent|attr",
+    "designmap|Document@ZeroPoint|attr",
     "designmap|EndnoteOption@EndnoteMarkerStyle|attr",
     "designmap|EndnoteOption@EndnotePrefix|attr",
     "designmap|EndnoteOption@EndnoteSeparatorText|attr",

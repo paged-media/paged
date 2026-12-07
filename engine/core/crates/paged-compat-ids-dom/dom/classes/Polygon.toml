@@ -1,0 +1,8 @@
+# A polygon (paged's `polygon`).
+name = "Polygon"
+extends = "PageItem"
+collection = "Polygons"
+address = "frame"
+specifier = "polygon"
+
+

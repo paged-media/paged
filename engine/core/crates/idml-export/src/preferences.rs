@@ -615,9 +615,232 @@ pub fn patch_transparency_preference(
     Ok(writer.into_inner().into_inner())
 }
 
+/// The attributes `wanted` written onto the first `element` of `original`,
+/// each `None` leaving the attribute as the part has it; a part without the
+/// element gains one as the last child of `root` when any value is set.
+/// Byte-identical when every set value already agrees.
+fn patch_element_attributes(
+    original: &[u8],
+    element: &[u8],
+    root: &[u8],
+    wanted: &[(&[u8], Option<String>)],
+) -> Result<Vec<u8>, quick_xml::Error> {
+    let read = |e: &BytesStart, name: &[u8]| -> Option<String> {
+        e.attributes()
+            .flatten()
+            .find(|a| a.key.as_ref() == name)
+            .map(|a| String::from_utf8_lossy(&a.value).into_owned())
+    };
+    let differs = |e: &BytesStart| {
+        wanted
+            .iter()
+            .any(|(name, v)| v.is_some() && read(e, name).as_ref() != v.as_ref())
+    };
+    let (present, needs) = {
+        let mut reader = Reader::from_reader(original);
+        reader.config_mut().trim_text(false);
+        let mut buf = Vec::new();
+        let mut found = (false, false);
+        loop {
+            match reader.read_event_into(&mut buf)? {
+                Event::Eof => break,
+                Event::Empty(e) | Event::Start(e) if e.name().as_ref() == element => {
+                    found = (true, differs(&e));
+                    break;
+                }
+                _ => {}
+            }
+            buf.clear();
+        }
+        found
+    };
+    let any_set = wanted.iter().any(|(_, v)| v.is_some());
+    if (present && !needs) || (!present && !any_set) {
+        return Ok(original.to_vec());
+    }
+    let name = String::from_utf8_lossy(element).into_owned();
+    let rewrite = |e: &BytesStart| -> BytesStart<'static> {
+        let mut out = BytesStart::new(name.clone());
+        let mut written: Vec<&[u8]> = Vec::new();
+        for a in e.attributes().flatten() {
+            match wanted.iter().find(|(n, _)| a.key.as_ref() == *n) {
+                Some((n, Some(v))) => {
+                    out.push_attribute((*n, v.as_bytes()));
+                    written.push(n);
+                }
+                _ => out.push_attribute((a.key.as_ref(), a.value.as_ref())),
+            }
+        }
+        for (n, v) in wanted {
+            if let (false, Some(v)) = (written.contains(n), v) {
+                out.push_attribute((*n, v.as_bytes()));
+            }
+        }
+        out
+    };
+    let fresh = || {
+        let mut e = BytesStart::new(name.clone());
+        for (n, v) in wanted {
+            if let Some(v) = v {
+                e.push_attribute((*n, v.as_bytes()));
+            }
+        }
+        e
+    };
+    let mut reader = Reader::from_reader(original);
+    let config = reader.config_mut();
+    config.expand_empty_elements = false;
+    config.trim_text(false);
+    let mut writer = Writer::new(Cursor::new(Vec::new()));
+    let mut buf = Vec::new();
+    let mut done = false;
+    loop {
+        match reader.read_event_into(&mut buf)? {
+            Event::Eof => break,
+            Event::Empty(ref e) if !done && present && e.name().as_ref() == element => {
+                done = true;
+                writer.write_event(Event::Empty(rewrite(e)))?
+            }
+            Event::Start(ref e) if !done && present && e.name().as_ref() == element => {
+                done = true;
+                writer.write_event(Event::Start(rewrite(e)))?
+            }
+            Event::Empty(ref e) if !present && e.name().as_ref() == root => {
+                writer.write_event(Event::Start(e.to_owned()))?;
+                writer.write_event(Event::Empty(fresh()))?;
+                writer.write_event(Event::End(BytesEnd::new(
+                    String::from_utf8_lossy(root).into_owned(),
+                )))?;
+            }
+            Event::End(ref e) if !present && e.name().as_ref() == root => {
+                writer.write_event(Event::Empty(fresh()))?;
+                writer.write_event(Event::End(e.to_owned()))?;
+            }
+            other => writer.write_event(other)?,
+        }
+        buf.clear();
+    }
+    Ok(writer.into_inner().into_inner())
+}
+
+/// Engine ADR 1342 — the document's rulers on `<ViewPreference
+/// HorizontalMeasurementUnits VerticalMeasurementUnits RulerOrigin>`, where
+/// InDesign keeps them. Byte-identical when the part already says what the
+/// model says (an unset value leaves the part's own); a part without the
+/// element gains it only when the model sets a value.
+pub fn patch_view_preference(
+    original: &[u8],
+    pref: &paged_model::ViewPreference,
+) -> Result<Vec<u8>, quick_xml::Error> {
+    patch_element_attributes(
+        original,
+        b"ViewPreference",
+        ROOT,
+        &[
+            (b"HorizontalMeasurementUnits", pref.horizontal_units.clone()),
+            (b"VerticalMeasurementUnits", pref.vertical_units.clone()),
+            (b"RulerOrigin", pref.ruler_origin.clone()),
+        ],
+    )
+}
+
+/// Engine ADR 1342 — the rulers' zero point on the design map's
+/// `<Document ZeroPoint="x y">`. Byte-identical when the model sets none
+/// or the part already says it.
+pub fn patch_zero_point(
+    original: &[u8],
+    zero_point: Option<[f32; 2]>,
+) -> Result<Vec<u8>, quick_xml::Error> {
+    let Some([x, y]) = zero_point else {
+        return Ok(original.to_vec());
+    };
+    // The part's own spelling stands when it says the same point.
+    let same = {
+        let mut reader = Reader::from_reader(original);
+        reader.config_mut().trim_text(false);
+        let mut buf = Vec::new();
+        let mut same = false;
+        loop {
+            match reader.read_event_into(&mut buf)? {
+                Event::Eof => break,
+                Event::Empty(e) | Event::Start(e) if e.name().as_ref() == b"Document" => {
+                    same = e
+                        .attributes()
+                        .flatten()
+                        .find(|a| a.key.as_ref() == b"ZeroPoint")
+                        .and_then(|a| {
+                            let text = String::from_utf8_lossy(&a.value).into_owned();
+                            let mut it = text.split_whitespace().map(|n| n.parse::<f32>().ok());
+                            Some([it.next()??, it.next()??])
+                        })
+                        .is_some_and(|[a, b]| (a - x).abs() <= 1e-4 && (b - y).abs() <= 1e-4);
+                    break;
+                }
+                _ => {}
+            }
+            buf.clear();
+        }
+        same
+    };
+    if same {
+        return Ok(original.to_vec());
+    }
+    let value = format!(
+        "{} {}",
+        crate::rewrite::format_f32(x),
+        crate::rewrite::format_f32(y)
+    );
+    patch_element_attributes(
+        original,
+        b"Document",
+        b"Document",
+        &[(b"ZeroPoint", Some(value))],
+    )
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn the_rulers_are_written_where_indesign_keeps_them() {
+        let src = r#"<idPkg:Preferences xmlns:idPkg="x"><ViewPreference ShowRulers="true" RulerOrigin="PageOrigin"/></idPkg:Preferences>"#;
+        let pref = paged_model::ViewPreference {
+            horizontal_units: Some("Millimeters".into()),
+            vertical_units: None,
+            ruler_origin: Some("SpineOrigin".into()),
+        };
+        let out = String::from_utf8(patch_view_preference(src.as_bytes(), &pref).unwrap()).unwrap();
+        assert_eq!(
+            out,
+            r#"<idPkg:Preferences xmlns:idPkg="x"><ViewPreference ShowRulers="true" RulerOrigin="SpineOrigin" HorizontalMeasurementUnits="Millimeters"/></idPkg:Preferences>"#
+        );
+        // Unset: byte-identical; a part without the element gains one.
+        assert_eq!(
+            patch_view_preference(src.as_bytes(), &Default::default()).unwrap(),
+            src.as_bytes()
+        );
+        let bare = r#"<idPkg:Preferences xmlns:idPkg="x"></idPkg:Preferences>"#;
+        let out =
+            String::from_utf8(patch_view_preference(bare.as_bytes(), &pref).unwrap()).unwrap();
+        assert!(out.contains(r#"<ViewPreference HorizontalMeasurementUnits="Millimeters" RulerOrigin="SpineOrigin"/></idPkg:Preferences>"#), "{out}");
+        let dm =
+            r#"<Document DOMVersion="20.0" Self="d" ZeroPoint="0 0"><Layer Self="l"/></Document>"#;
+        let out = String::from_utf8(patch_zero_point(dm.as_bytes(), Some([10.0, 20.5])).unwrap())
+            .unwrap();
+        assert_eq!(
+            out,
+            r#"<Document DOMVersion="20.0" Self="d" ZeroPoint="10 20.5"><Layer Self="l"/></Document>"#
+        );
+        assert_eq!(
+            patch_zero_point(dm.as_bytes(), Some([0.0, 0.0])).unwrap(),
+            dm.as_bytes()
+        );
+        assert_eq!(
+            patch_zero_point(dm.as_bytes(), None).unwrap(),
+            dm.as_bytes()
+        );
+    }
 
     fn bleed(top: f32) -> paged_model::DocumentPreference {
         paged_model::DocumentPreference {

@@ -44,6 +44,8 @@ pub mod live_shape;
 pub mod media;
 pub mod mesh;
 pub mod pattern;
+pub mod preferences;
+pub use preferences::{TransparencyPreference, ViewPreference};
 pub mod report;
 pub mod review;
 pub mod script;
@@ -774,24 +776,6 @@ impl DropShadowSetting {
         let (sin, cos) = angle.to_radians().sin_cos();
         (-distance * cos, distance * sin)
     }
-}
-
-/// `<TransparencyPreference>` in `Resources/Preferences.xml` — the
-/// document's global light, which every effect with `UseGlobalLight`
-/// takes its angle (and a bevel its altitude) from.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Serialize, Deserialize)]
-pub struct TransparencyPreference {
-    /// `GlobalLightAngle` in degrees; `None` is InDesign's 120.
-    #[serde(default)]
-    pub global_light_angle: Option<f32>,
-    /// `GlobalLightAltitude` in degrees; `None` is InDesign's 30.
-    #[serde(default)]
-    pub global_light_altitude: Option<f32>,
-}
-
-impl TransparencyPreference {
-    pub const DEFAULT_GLOBAL_LIGHT_ANGLE: f32 = 120.0;
-    pub const DEFAULT_GLOBAL_LIGHT_ALTITUDE: f32 = 30.0;
 }
 
 /// One transparency TARGET of a page item other than the object as a
@@ -10947,6 +10931,12 @@ pub struct DesignMap {
     /// Default (both `None`, InDesign's 120° / 30°) when absent.
     #[serde(default)]
     pub transparency_preference: TransparencyPreference,
+    /// Engine ADR 1342 — the rulers ([`ViewPreference`]); unset, none.
+    #[serde(default, skip_serializing_if = "ViewPreference::is_unset")]
+    pub view_preference: ViewPreference,
+    /// Engine ADR 1342 — `<Document ZeroPoint>`, pt; `None` is `[0, 0]`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub zero_point: Option<[f32; 2]>,
     /// W1.8 — document-level `<FootnoteOption>` settings (separator
     /// rule + footnote spacing). Default (all-`None`, `present=false`)
     /// when the element is absent; the renderer then applies InDesign's

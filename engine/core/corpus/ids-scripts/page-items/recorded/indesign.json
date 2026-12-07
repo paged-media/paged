@@ -1,0 +1,59 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "page-items",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "7f04359890be9c52b2e6467450b18a81fb25f65e97d569a8acbc4934fb6795b8",
+  "result": [
+    "Rectangle r 400,50,450,150 1 Spread true",
+    "Oval o 460,50,510,150 1 Spread true",
+    "Polygon pg 520,50,570,150 1 Spread true",
+    "GraphicLine l 580,50,580,150 1 Spread true",
+    "TextFrame t 400,200,450,350 1 Spread true",
+    "counts 3,1,1,1,1,7,7,11,11,7,4",
+    "order o,r,q1,p1,l,pg,t",
+    "kinds PageItem,PageItem,PageItem,PageItem,PageItem,PageItem,PageItem",
+    "copy Rectangle r 420,60,470,160 4",
+    "removed false 3",
+    "paint Black Black 2 None 399,49,451,151",
+    "flags false true named oval o",
+    "front o,r,q1,p1,l,pg,t",
+    "back o,q1,p1,r,l,pg,t",
+    "rotated 349.366,50.366,442.667,161.969 30",
+    "unrotated 400,50,450,150 0",
+    "gone 0 6"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 3,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              400,
+              200,
+              450,
+              350
+            ],
+            "contents": "",
+            "label": "t"
+          }
+        ],
+        "stories": [
+          ""
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

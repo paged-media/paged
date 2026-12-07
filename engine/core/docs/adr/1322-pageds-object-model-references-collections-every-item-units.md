@@ -4,7 +4,12 @@
   model). Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md):
   positions go through the item's transform (an IDML frame stores its bounds in its own
   coordinates; a rotated or skewed item's bounds are refused on write), and `paged.paragraphs`
-  answers every paragraph of a style range (a `<Br />` inside one is `\n` in its run).
+  answers every paragraph of a style range (a `<Br />` inside one is `\n` in its run). Amended 2026-12-07 by
+  [ADR 1340](1340-page-items-are-collections-of-pageds-object-model-that-add.md) (the kinds'
+  collections, `add`, `itemByRange`), [ADR 1342](1342-the-document-has-rulers-units-origin-zero-point.md)
+  (`spread` is the spread's top-left; the `spine` and `ruler` origins, the `ci`, `ag` and
+  `ruler` units) and [ADR 1343](1343-a-label-under-any-key-is-plain-text.md) (labels under any
+  key).
 - **Scope:** `paged-script` (`object_model.rs`, `object_model.js`, `paged.paragraphs`;
   `docs/reference/object-model.json` and the `emit-object-model` example), `paged-introspect`
   (derived rows `frame.story`, `frame.page`, `frame.frameText`, `frame.overflows`,

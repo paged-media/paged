@@ -1,0 +1,20 @@
+# The unit and ruler-origin matrix (engine ADR 1342) at the spread origin:
+# every measurement unit, the zero point at its origin and moved, items on
+# a single-page spread and on a left-hand and a right-hand page; bounds
+# read, written, moved and resized.
+description = "geometricBounds, visibleBounds, page bounds, move and resize in every unit at the spread origin"
+covers = ["geometricBounds", "visibleBounds", "bounds", "move", "resize", "zeroPoint", "viewPreferences.rulerOrigin", "viewPreferences.horizontalMeasurementUnits", "viewPreferences.verticalMeasurementUnits", "scriptPreferences.measurementUnit"]
+kind = "extendscript"
+script = "matrix.jsx"
+
+[args]
+work = "{work}"
+origin = "SPREAD_ORIGIN"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"
+
+[[mount]]
+from = "../lib/units-matrix.jsx"
+to = "matrix.jsx"

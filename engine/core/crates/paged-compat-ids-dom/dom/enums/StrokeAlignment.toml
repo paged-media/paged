@@ -1,0 +1,24 @@
+# Where a stroke sits on its path (paged's `frameStrokeAlignment`).
+name = "StrokeAlignment"
+catalog = "frame.frameStrokeAlignment"
+
+[[value]]
+name = "CENTER_ALIGNMENT"
+fourcc = "stAC"
+value = 1936998723
+idml = "CenterAlignment"
+source = "observed"
+
+[[value]]
+name = "INSIDE_ALIGNMENT"
+fourcc = "stAI"
+value = 1936998729
+idml = "InsideAlignment"
+source = "observed"
+
+[[value]]
+name = "OUTSIDE_ALIGNMENT"
+fourcc = "stAO"
+value = 1936998735
+idml = "OutsideAlignment"
+source = "observed"

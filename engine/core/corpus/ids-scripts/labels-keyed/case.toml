@@ -1,0 +1,13 @@
+# Phase 2B (engine ADRs 1340, 1341, 1343).
+description = "labels by key on a frame, a page and the document"
+covers = ["insertLabel", "extractLabel", "label"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

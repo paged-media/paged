@@ -1,0 +1,13 @@
+# Phase 2B (engine ADRs 1340, 1341, 1343).
+description = "everyItem reads and writes, ranges, getElements, properties"
+covers = ["everyItem", "itemByRange", "getElements", "properties", "firstItem", "lastItem", "count"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"

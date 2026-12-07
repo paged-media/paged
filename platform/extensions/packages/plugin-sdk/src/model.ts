@@ -156,6 +156,8 @@ interface CollectionSpec {
   name: string;
   of: string;
   selectors: readonly string[];
+  /** `itemByRange(from, to)`s, each the script source of its two ends. */
+  ranges?: readonly (readonly [string, string])[];
   predicates: readonly Predicate[];
 }
 
@@ -457,6 +459,7 @@ export function createModelSurface(deps: {
   const collectionExpr = (c: CollectionSpec, keep: boolean): string =>
     `${refExpr(c.owner)}[${JSON.stringify(c.name)}]` +
     c.selectors.map((s) => `.where(${JSON.stringify(s)})`).join("") +
+    (c.ranges ?? []).map(([a, b]) => `.itemByRange(${a}, ${b})`).join("") +
     (keep ? `.where((o) => __keep.has(o.address))` : "");
 
   /** The items the engine lists, through the predicates (which run here). */
@@ -590,6 +593,22 @@ export function createModelSurface(deps: {
         if (typeof filter === "function")
           return collectionOf({ ...c, predicates: [...c.predicates, filter] });
         throw new TypeError("where(selector | predicate)");
+      },
+      itemByRange(from: unknown, to: unknown) {
+        return collectionOf({
+          ...c,
+          ranges: [...(c.ranges ?? []), [encode(from), encode(to)] as const],
+        });
+      },
+      async add(properties?: unknown) {
+        // Made where the engine's collection makes items: one run, one
+        // undo step.
+        return onCollection(
+          c,
+          `.add(${encode(properties)})`,
+          "write",
+          door("add"),
+        );
       },
       everyItem() {
         return everyItemOf(c);

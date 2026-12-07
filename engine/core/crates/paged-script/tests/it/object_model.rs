@@ -220,7 +220,9 @@ fn values_come_in_the_script_s_units_and_origin() {
         const d = paged.create({ size: "200x100", pages: 3, facing: true });
         const left = d.pages[1];
         const f = left.insertTextFrame([10, 20, 50, 80]);
-        console.log(JSON.stringify(f.frameBounds), JSON.stringify(f.get("frameBounds", { origin: "spread" })));
+        // A left-hand page: the spread starts at its left edge, the spine
+        // is its right edge.
+        console.log(JSON.stringify(f.frameBounds), JSON.stringify(f.get("frameBounds", { origin: "spread" })), JSON.stringify(f.get("frameBounds", { origin: "spine" })));
         paged.units = "in";
         console.log(JSON.stringify(f.get("frameBounds").map(n => Math.round(n * 1000) / 1000)));
         paged.units = "mm";
@@ -229,7 +231,7 @@ fn values_come_in_the_script_s_units_and_origin() {
         console.log(JSON.stringify(f.frameBounds.map(n => Math.round(n * 100) / 100)));
         f.frameStrokeWeight = 12;
         console.log(f.get("frameStrokeWeight", { units: "pc" }), Math.round(f.get("frameBounds", { units: "px", dpi: 144 })[0] * 100) / 100);
-        paged.origin = "spread";
+        paged.origin = "spine";
         const g = left.insertFrame([0, -200, 10, -190]);
         console.log(JSON.stringify(g.frameBounds), JSON.stringify(g.get("frameBounds", { origin: "page" })));
         paged.origin = "page";
@@ -240,12 +242,12 @@ fn values_come_in_the_script_s_units_and_origin() {
     assert_eq!(
         out,
         [
-            "[10,20,50,80] [10,-180,50,-120]",
+            "[10,20,50,80] [10,20,50,80] [10,-180,50,-120]",
             "[0.139,0.278,0.694,1.111]",
             "[28.35,28.35,56.69,85.04]",
             "1 56.69",
             "[0,-200,10,-190] [0,0,10,10]",
-            "origin: page or spread, not pasteboard",
+            "origin: one of page, spread, spine, ruler, not pasteboard",
             "pt page 72"
         ]
     );
@@ -526,17 +528,20 @@ fn positions_go_through_the_item_s_transform() {
         console.log(r(d.pages[0].pageBounds), r(d.pages[1].get("pageBounds", { origin: "spread" })));
         head.frameBounds = [100, 100, 200, 300];
         console.log(r(head.frameBounds), r(head.get("frameBounds", { units: "mm" })));
-        head.set("frameBounds", [-320, -197, -300, -97], { origin: "spread" });
-        console.log(r(head.frameBounds));
+        // The document's rulers: its ruler origin (the page's here),
+        // moved by its zero point.
+        d.documentZeroPoint = [10, 20];
+        head.set("frameBounds", [80, 90, 100, 190], { origin: "ruler" });
+        console.log(r(head.frameBounds), r(head.get("frameBounds", { origin: "ruler" })));
         "#,
     );
     assert_eq!(
         out,
         [
-            "[72,72,120,523.276] [-348.945,-225.638,-300.945,225.638]",
-            "[0,0,841.89,595.276] [-420.945,-297.638,420.945,297.638]",
+            "[72,72,120,523.276] [72,72,120,523.276]",
+            "[0,0,841.89,595.276] [0,0,841.89,595.276]",
             "[100,100,200,300] [35.278,35.278,70.556,105.833]",
-            "[100.945,100.638,120.945,200.638]"
+            "[100,100,120,200] [80,90,100,190]"
         ]
     );
 }

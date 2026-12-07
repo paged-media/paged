@@ -1,0 +1,87 @@
+# A document's setup: facing pages, bleed and slug.
+name = "DocumentPreference"
+address = "doc"
+specifier = "document-preference"
+
+[[member]]
+name = "facingPages"
+type = "bool"
+access = "rw"
+bind = "object:doc.facingPages"
+
+[[member]]
+name = "pagesPerDocument"
+type = "number"
+bind = "object:doc.pageCount"
+
+[[member]]
+name = "documentBleedTopOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:doc.documentBleedTop"
+
+[[member]]
+name = "documentBleedBottomOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:doc.documentBleedBottom"
+
+[[member]]
+name = "documentBleedInsideOrLeftOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:doc.documentBleedInsideOrLeft"
+
+[[member]]
+name = "documentBleedOutsideOrRightOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:doc.documentBleedOutsideOrRight"
+
+[[member]]
+name = "slugTopOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:doc.documentSlugTop"
+
+[[member]]
+name = "slugBottomOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:doc.documentSlugBottom"
+
+[[member]]
+name = "slugInsideOrLeftOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:doc.documentSlugInsideOrLeft"
+
+[[member]]
+name = "slugRightOrOutsideOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:doc.documentSlugRightOrOutside"
+
+[[member]]
+name = "parent"
+type = "Document"
+bind = "native:parent"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

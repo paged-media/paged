@@ -1,0 +1,8 @@
+# A rectangle: a graphic frame (paged's `rectangle`).
+name = "Rectangle"
+extends = "PageItem"
+collection = "Rectangles"
+address = "frame"
+specifier = "rectangle"
+
+

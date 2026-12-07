@@ -1,0 +1,14 @@
+# Which bounds `resize` measures.
+name = "BoundingBoxLimits"
+
+[[value]]
+name = "OUTER_STROKE_BOUNDS"
+fourcc = "ink1"
+value = 1768844081
+source = "observed"
+
+[[value]]
+name = "GEOMETRIC_PATH_BOUNDS"
+fourcc = "ink0"
+value = 1768844080
+source = "observed"

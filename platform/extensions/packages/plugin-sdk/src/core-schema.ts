@@ -1080,6 +1080,11 @@ export const CORE_PATHS: Record<
   documentSlugRightOrOutside: V71,
   documentGlobalLightAngle: V71,
   documentGlobalLightAltitude: V71,
+  // Engine ADR 1342 — the document's rulers (protocol 85).
+  documentRulerOrigin: V71,
+  documentHorizontalUnits: V71,
+  documentVerticalUnits: V71,
+  documentZeroPoint: V71,
   textVariableName: V71,
   textVariableType: V71,
   textVariableContents: V71,

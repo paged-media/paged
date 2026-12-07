@@ -1704,6 +1704,24 @@ pub enum PropertyPath {
     /// IDML export keeps it in the pattern label. Paint-only
     /// (`frame_style`).
     FramePatternTransform,
+
+    // ---- engine ADR 1342 — the document's rulers -----------------------
+    /// The ruler origin (`<ViewPreference RulerOrigin>`), on
+    /// `NodeId::Document`: `Value::Text` `SpreadOrigin`, `PageOrigin` or
+    /// `SpineOrigin`; `""` unsets it (the spread origin). Where a script
+    /// that asks for the document's rulers measures positions from. Nothing
+    /// on the page moves.
+    DocumentRulerOrigin,
+    /// The horizontal ruler units (`<ViewPreference
+    /// HorizontalMeasurementUnits>`): `Value::Text`, one of
+    /// `ViewPreference::UNITS`; `""` unsets it (points).
+    DocumentHorizontalUnits,
+    /// The vertical ruler units (`VerticalMeasurementUnits`), as
+    /// [`Self::DocumentHorizontalUnits`].
+    DocumentVerticalUnits,
+    /// The rulers' zero point (`<Document ZeroPoint>`): `Value::Lengths`
+    /// `[x, y]` pt from the ruler origin, `[]` unsets it (`[0, 0]`).
+    DocumentZeroPoint,
 }
 
 /// Phase H — which corner of a `PathAnchor` the path-point edit

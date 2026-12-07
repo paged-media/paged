@@ -23,10 +23,13 @@
 
 use std::process::ExitCode;
 
-use paged_compat_ids_dom::gen::{coverage, crate_dir, load, outputs, validate};
+use paged_compat_ids_dom::gen::{
+    census_coverage_now, coverage, crate_dir, load, outputs, validate,
+};
 
 fn main() -> ExitCode {
     let check = std::env::args().any(|a| a == "--check");
+    let allow_fall = std::env::args().any(|a| a == "--allow-fall");
     let dir = crate_dir();
     let description = match load(&dir.join("dom")) {
         Ok(d) => d,
@@ -43,6 +46,22 @@ fn main() -> ExitCode {
             eprintln!("dom-gen: {p}");
         }
         return ExitCode::FAILURE;
+    }
+    // The census's weighted coverage is a ratchet (engine ADR 1344): it
+    // does not fall without `--allow-fall`.
+    let now = census_coverage_now(&description).weighted_members;
+    let committed = std::fs::read_to_string(dir.join("../../docs/reference/ids-dom.json"))
+        .ok()
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
+        .and_then(|v| v["census"]["weightedMembers"].as_f64());
+    if let Some(was) = committed {
+        if now < was && !allow_fall {
+            eprintln!(
+                "dom-gen: the census's weighted coverage would fall from {was}% to {now}% \
+                 (a ratchet: pass --allow-fall to record a deliberate fall)"
+            );
+            return ExitCode::FAILURE;
+        }
     }
     let mut stale = false;
     for (rel, content) in outputs(&description) {
@@ -71,6 +90,7 @@ fn main() -> ExitCode {
         c.total.unsupported,
         c.total.runnable
     );
+    println!("dom-gen: the census's weighted coverage is {now}%");
     if stale {
         ExitCode::FAILURE
     } else {

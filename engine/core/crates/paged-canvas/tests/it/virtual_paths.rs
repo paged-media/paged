@@ -641,6 +641,8 @@ fn sample(row: &SchemaRow, current: &Value, t: &Targets) -> Value {
         }
         // Engine ADR 1011 — a page's place on the canvas, `[x, y]` pt.
         ValueType::List if row.path == "pageCanvasOrigin" => Value::Lengths(vec![900.0, 40.0]),
+        // Engine ADR 1342 — the rulers' zero point, `[x, y]` pt.
+        ValueType::List if row.path == "documentZeroPoint" => Value::Lengths(vec![10.0, 20.0]),
         ValueType::Transform => Value::Transform(Some([1.0, 0.0, 0.0, 1.0, 3.0, 4.0])),
         ValueType::Struct if row.wire == Wire::SwatchColor => {
             Value::SwatchColor(paged_mutate::SwatchColorSpec {
@@ -1348,6 +1350,44 @@ fn every_derived_row_reads_what_its_collection_reports() {
                         element_id: t.frame.clone(),
                     },
                     Some(page),
+                )
+            }
+            // Engine ADR 1340 — an item's spread and the group holding it
+            // (the probe's frame is on a page, in no group).
+            ("frame", "spread") => {
+                let spread = m
+                    .element_geometry(std::slice::from_ref(&t.frame))
+                    .into_iter()
+                    .next()
+                    .and_then(|g| g.spread_id)
+                    .map_or(Value::Length(None), Value::Text);
+                (
+                    VirtualTarget::Element {
+                        element_id: t.frame.clone(),
+                    },
+                    Some(spread),
+                )
+            }
+            ("frame", "group") => (
+                VirtualTarget::Element {
+                    element_id: t.frame.clone(),
+                },
+                Some(Value::Length(None)),
+            ),
+            // Engine ADR 1342 — the path's bounds grown by the stroke
+            // outside it: the probe's frame has none.
+            ("frame", "visibleBounds") => {
+                let props = m.element_read_properties(&t.frame).expect("the frame");
+                let bounds = props
+                    .entries
+                    .into_iter()
+                    .find(|e| e.path == paged_mutate::PropertyPath::FrameBounds)
+                    .and_then(|e| e.value);
+                (
+                    VirtualTarget::Element {
+                        element_id: t.frame.clone(),
+                    },
+                    bounds,
                 )
             }
             ("page", "spread" | "name") => (

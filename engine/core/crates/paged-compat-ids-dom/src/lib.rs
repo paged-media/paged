@@ -77,6 +77,7 @@ use paged_host_api::{ConsoleChannel, DocumentHost, VPath};
 use serde::{Deserialize, Serialize};
 
 pub use description::Bind;
+pub use dom::COLLECTION_MEMBERS;
 pub use error::IdsError;
 pub use value::IdsValue;
 
@@ -125,6 +126,26 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("server-setting", true),
     ("error-list", true),
     ("error-list-entry", true),
+    // Engine ADR 1341 — page items, layers, masters, swatches, styles.
+    ("insert-label", true),
+    ("extract-label", true),
+    ("apply-object-style", true),
+    ("rotation-angle", true),
+    ("move", true),
+    ("resize", true),
+    ("duplicate", true),
+    ("remove", true),
+    ("fit", true),
+    ("place", true),
+    ("arrange", true),
+    ("ungroup", true),
+    ("get-elements", true),
+    ("properties", true),
+    ("margin-preferences", true),
+    ("view-preferences", true),
+    ("document-preferences", true),
+    ("page-side", true),
+    ("do-script", true),
 ];
 
 /// The version of the scripting object model the adapter answers as

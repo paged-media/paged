@@ -17,8 +17,9 @@
  */
 
 //! The gates of a Label key-value write, before any mutation: the plugins'
-//! reserved `x-paged:` namespace with its JSON envelope, and an item's own
-//! plain-text label (engine ADR 1322).
+//! reserved `x-paged:` namespace with its JSON envelope, and every other
+//! key a plain-text label of the item, page or document (engine ADRs 1322
+//! and 1343).
 
 /// Plugin-metadata write cap: keeps documents loadable and the Label
 /// mechanism friendly to other IDML consumers (facility design §2).
@@ -28,33 +29,41 @@ pub(super) const PLUGIN_METADATA_MAX_BYTES: usize = 64 * 1024;
 /// (`<KeyValuePair Key="Label">`), so it round-trips.
 pub const ITEM_LABEL_KEY: &str = "Label";
 
-/// The gate of a page item's (`item`) or a page's Label write: an item's
-/// plain label takes any text up to the cap, written by no plugin in
-/// particular (a `caller` is refused: a plugin keeps its state under its
-/// own `x-paged:` key); every other key passes [`plugin_metadata_gate`].
-pub(super) fn item_metadata_gate(
-    item: bool,
+/// The prefix of the plugins' reserved keys.
+const PLUGIN_PREFIX: &str = "x-paged:";
+
+/// The gate of a Label write on a page item, a page or the document. A key
+/// in the plugins' `x-paged:` namespace passes [`plugin_metadata_gate`];
+/// any other key is a plain-text label — the item's own `Label`, or one a
+/// script keeps under a key of its choosing, as InDesign's
+/// `insertLabel(key, value)` writes them — taking any text up to the cap,
+/// written by no plugin in particular (a `caller` is refused: a plugin keeps
+/// its state under its own `x-paged:` key).
+pub(super) fn label_gate(
     key: &str,
     new_value: Option<&str>,
     caller: Option<&str>,
 ) -> Result<(), String> {
-    if item && key == ITEM_LABEL_KEY {
-        if let Some(caller) = caller {
+    if key.starts_with(PLUGIN_PREFIX) {
+        return plugin_metadata_gate(key, new_value, caller);
+    }
+    if key.is_empty() {
+        return Err("a label needs a key".into());
+    }
+    if let Some(caller) = caller {
+        return Err(format!(
+            "caller \"{caller}\" may only write its own namespace \"{PLUGIN_PREFIX}{caller}\", not \"{key}\""
+        ));
+    }
+    if let Some(v) = new_value {
+        if v.len() > PLUGIN_METADATA_MAX_BYTES {
             return Err(format!(
-                "caller \"{caller}\" may only write its own namespace \"x-paged:{caller}\", not \"{key}\""
+                "a label is {} bytes; the cap is {PLUGIN_METADATA_MAX_BYTES}",
+                v.len()
             ));
         }
-        if let Some(v) = new_value {
-            if v.len() > PLUGIN_METADATA_MAX_BYTES {
-                return Err(format!(
-                    "a label is {} bytes; the cap is {PLUGIN_METADATA_MAX_BYTES}",
-                    v.len()
-                ));
-            }
-        }
-        return Ok(());
     }
-    plugin_metadata_gate(key, new_value, caller)
+    Ok(())
 }
 
 /// The plugin-metadata write gate, shared by the page-item carrier and the
@@ -66,7 +75,7 @@ pub(super) fn plugin_metadata_gate(
     new_value: Option<&str>,
     caller: Option<&str>,
 ) -> Result<(), String> {
-    if !key.starts_with("x-paged:") || key.len() <= "x-paged:".len() {
+    if !key.starts_with(PLUGIN_PREFIX) || key.len() <= PLUGIN_PREFIX.len() {
         return Err(format!(
             "metadata keys live in the reserved namespace: expected \"x-paged:<plugin>\", got \"{key}\""
         ));

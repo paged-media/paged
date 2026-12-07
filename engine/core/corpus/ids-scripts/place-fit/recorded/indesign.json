@@ -1,0 +1,78 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "place-fit",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "fdf85868a14d4f4dc52289cb076b2f157dd34bf1bd7c54d313c4fb7488ca4f7a",
+  "result": [
+    "PROPORTIONALLY 230,72,320,300 Rectangle",
+    "FILL_PROPORTIONALLY 340,72,430,300 Rectangle",
+    "CONTENT_TO_FRAME 450,72,540,300 Rectangle",
+    "CENTER_CONTENT 560,72,650,300 Rectangle",
+    "FRAME_TO_CONTENT 665,86,765,286 Rectangle",
+    true
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/fitted.pdf",
+      "bytes": 25187,
+      "sha256": "b3a1eb4027a9e89518750ece950faeaa722348084a829acb9f1b2f856d80323c"
+    }
+  ]
+}

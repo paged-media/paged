@@ -41,6 +41,7 @@ const PRIMITIVES: &[&str] = &[
     "undefined",
     "file",
     "object",
+    "null",
 ];
 
 /// `labels[Label]` → `labels[key]`, `rows[3].height` → `rows[i].height`:

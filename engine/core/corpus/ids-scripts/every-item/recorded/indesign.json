@@ -1,0 +1,39 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "every-item",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "eadf9b3aeba79a98f270f6886eaa61cedde6a9c1222efd7daebfbd8481e92aeb",
+  "result": [
+    "labels q1,p1,q3,p3,q2,p2",
+    "bounds 6 4",
+    "weights 1,1,1,1,1,1",
+    "nested q1,p1,q2,p2,q3,p3",
+    "range 1,2",
+    "rangeByName 2,3",
+    "rangeItems p1,q3,p3",
+    "elements 6 Rectangle q1",
+    "props q1 300,100,360,300 1 true None",
+    "set renamed 3 10,20,30,40",
+    "first renamed last p2 count 6"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 3,
+        "textFrames": [],
+        "stories": []
+      }
+    ]
+  },
+  "exports": []
+}

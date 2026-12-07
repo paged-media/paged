@@ -115,6 +115,8 @@ export type {
   ModelBounds,
   ModelObjectArgument,
   ModelIndexedPath,
+  ModelChange,
+  ModelAbout,
   ModelObjectBase,
   ModelCollection,
   ModelEveryItem,
