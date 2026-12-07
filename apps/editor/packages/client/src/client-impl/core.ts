@@ -105,6 +105,9 @@ export class ClientCore {
   loading: Promise<unknown> | null = null;
   /** WP4.11 — the open undo group, if any (see {@link beginUndoGroup}). */
   undoGroup: UndoGroupState | null = null;
+  /** The writes in flight that hold the history ({@link holdHistory}),
+   *  each settled when its write has. */
+  readonly historyHolds = new Set<Promise<void>>();
   /** Protocol 79 — the gestures this client began whose commit or cancel
    *  has not answered yet, and the begins still in flight
    *  ({@link whenGestureIdle}). */

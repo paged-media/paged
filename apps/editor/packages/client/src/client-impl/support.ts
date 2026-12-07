@@ -91,6 +91,16 @@ export const WAITS_FOR_GESTURE: ReadonlySet<MainToWorkerKind["kind"]> = new Set<
   "mutateCoalesced",
 ]);
 
+/** The messages that move the undo history: each waits for the writes that
+ *  hold it ({@link CanvasClient.holdHistory}). */
+export const MOVES_THE_HISTORY: ReadonlySet<MainToWorkerKind["kind"]> = new Set<
+  MainToWorkerKind["kind"]
+>(["undo", "redo", "undoTo", "redoTo"]);
+
+/** The longest an undo or a redo waits for the writes that hold the
+ *  history before it is sent anyway (ordered as it comes, as before). */
+export const HISTORY_WAIT_MS = 10_000;
+
 /** v66 — the buffers that may move to the worker: a view spanning its
  *  whole, non-shared buffer. Anything else (a window onto wasm memory, a
  *  SharedArrayBuffer) is copied by the structured clone instead —
