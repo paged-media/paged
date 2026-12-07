@@ -18,24 +18,13 @@
 
 //! `paged place` — put an image file into a graphic frame.
 //!
-//! **Why a verb for one mutation.** Through the `WorkerCore::dispatch`
-//! door this CLI drives, a document has exactly one image lane:
-//! INLINE BYTES. `build_font_resolver` (`paged-canvas/src/model.rs`)
-//! installs a font resolver and nothing else, so the
-//! `BytesResolver::link_dirs` lane that would serve a
-//! `placeImage(uri)` link is never populated — only the standalone
-//! `paged-inspect` binary sets it, from its own `--links-dir`. A
-//! `placeImage` link therefore resolves to nothing and the frame
-//! renders exactly as before, which is documented behaviour
-//! (`apply/place_image.rs`: "a uri the resolver can't serve leaves the
-//! frame rendering exactly as before") and a `KNOWN` entry in the
-//! render sweep, not a defect.
-//!
-//! That left `paged.replaceImageBytes(frame, number[])` as the only
-//! door, and from a script a photo is a JS array literal of a quarter
-//! of a million integers. Recreating a 47-photo brochure that way is
-//! ~35 MB of generated JavaScript to say "this JPEG goes in that
-//! frame".
+//! **Why a verb for one mutation.** A `placeImage(uri)` link draws from
+//! disk where the document is drawn (engine ADR 1330), but a placed
+//! picture the document carries goes where the document goes, and
+//! `paged.replaceImageBytes(frame, number[])` from a script makes a photo
+//! a JS array literal of a quarter of a million integers. Recreating a
+//! 47-photo brochure that way is ~35 MB of generated JavaScript to say
+//! "this JPEG goes in that frame".
 //!
 //! So: a command that reads the file and sends the SAME mutation. No
 //! new wire kind, no new resolver, no protocol change — the engine's

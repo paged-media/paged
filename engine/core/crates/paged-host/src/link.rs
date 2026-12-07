@@ -18,9 +18,10 @@
 
 //! Links found on disk, and files into frames.
 //!
-//! **Raster images** go in as inline bytes (`ReplaceImageBytes`), the one
-//! image lane a host's documents have: the canvas installs no link
-//! resolver, so a `placeImage(uri)` link alone renders nothing.
+//! **Raster images** placed from a file go in as inline bytes
+//! (`ReplaceImageBytes`): the document carries them. A `placeImage(uri)`
+//! link draws from disk where the document is drawn ([`crate::assets`],
+//! engine ADR 1330), found by [`LinkResolution`].
 //!
 //! **SVG** goes in as native page items: the engine's own SVG import
 //! (`RequestSvgImport`, engine ADR 1031) plans the batch, fitted
@@ -28,11 +29,11 @@
 //! stood in for is removed — an SVG has no place *inside* a graphic
 //! frame, it becomes the paths, groups and swatches it draws.
 //!
-//! **A link a document cannot resolve** is looked up on disk by
-//! [`LinkResolution`] (absolute, `file:`, or relative to its bases in
-//! order) and embedded the same way ([`embed_links`]), so a script can
-//! say `placeImage(frame, "photo.jpg")` and the saved document carries
-//! the picture.
+//! **A link** is looked up on disk by [`LinkResolution`] (its own path,
+//! the path maps, its bases and their `Links/` folders) and, when asked,
+//! embedded the same way ([`embed_links`]), so `paged script` can say
+//! `placeImage(frame, "photo.jpg")` and the saved document carries the
+//! picture.
 
 use std::path::{Path, PathBuf};
 
