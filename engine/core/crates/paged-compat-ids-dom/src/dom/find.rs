@@ -667,7 +667,29 @@ fn apply_change(
     // formatting it only formats.
     let replaces = !change_to.is_empty() || formats.is_empty();
     let replacement = if grep {
-        super::grep::change(&change_to)
+        // A case change (`\u`, `\U`, `\l`, `\L`) or a break paged has no
+        // character for cannot be put in by paged's replacement.
+        match super::grep::change(&change_to) {
+            Ok(r) => r,
+            Err(e) if e.unsupported => {
+                return Err(unsupported(
+                    ctx,
+                    change_class,
+                    "changeTo",
+                    "grep-change",
+                    &e.message,
+                ))
+            }
+            Err(e) => {
+                return Err(throw(
+                    ctx,
+                    "invalidValue",
+                    change_class,
+                    "changeTo",
+                    &e.message,
+                ))
+            }
+        }
     } else {
         text_replacement(&change_to)
     };
