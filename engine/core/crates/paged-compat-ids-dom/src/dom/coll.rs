@@ -69,14 +69,23 @@ pub(crate) enum Source {
         name: &'static str,
     },
     /// What a selector matches in a document; page items in stacking order.
-    Query { doc: u32, selector: String },
+    Query {
+        doc: u32,
+        selector: String,
+    },
     /// InDesign's PDF presets paged maps.
     Presets,
     /// The instance's error list.
     ErrorList,
+    /// A document's links and fonts (engine ADR 1333).
+    Links(u32),
+    Fonts(u32),
     /// Objects of a document chosen once: a range (`itemByRange`), or the
     /// items of a collection of every item (`everyItem().pageItems`).
-    Fixed { doc: u32, items: Vec<String> },
+    Fixed {
+        doc: u32,
+        items: Vec<String>,
+    },
 }
 
 /// Whether a class is a page item's (its own or a base's name is
@@ -201,6 +210,8 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
         Source::ErrorList => (0..super::server::entries(ctx).len())
             .map(Target::ListError)
             .collect(),
+        Source::Links(doc) => super::links::link_targets(ctx, *doc)?,
+        Source::Fonts(doc) => super::links::font_targets(ctx, *doc)?,
     })
 }
 

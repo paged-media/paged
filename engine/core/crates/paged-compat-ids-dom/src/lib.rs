@@ -126,6 +126,13 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("server-setting", true),
     ("error-list", true),
     ("error-list-entry", true),
+    ("document-links", true),
+    ("document-fonts", true),
+    ("link-member", true),
+    ("link-relink", true),
+    ("link-update", true),
+    ("link-unlink", true),
+    ("font-member", true),
     // Engine ADR 1341 — page items, layers, masters, swatches, styles.
     ("insert-label", true),
     ("extract-label", true),

@@ -1,0 +1,34 @@
+# Whether a document's font is served (engine ADR 1333): paged's font
+# statuses (engine ADR 1331) under InDesign's names, the numbers observed in
+# the desktop application.
+name = "FontStatus"
+
+[[value]]
+name = "INSTALLED"
+fourcc = "fsIn"
+value = 1718831470
+source = "observed"
+
+[[value]]
+name = "NOT_AVAILABLE"
+fourcc = "fsNA"
+value = 1718832705
+source = "observed"
+
+[[value]]
+name = "FAUXED"
+fourcc = "fsFa"
+value = 1718830689
+source = "observed"
+
+[[value]]
+name = "SUBSTITUTED"
+fourcc = "fsSu"
+value = 1718834037
+source = "observed"
+
+[[value]]
+name = "UNKNOWN"
+fourcc = "Unkn"
+value = 1433299822
+source = "observed"

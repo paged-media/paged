@@ -1,0 +1,49 @@
+# A font a document's text is set in (engine ADR 1333): paged's font report
+# (engine ADR 1331: `doc.fonts`) under InDesign's names and numbers. Written
+# by us from public documentation and observed behaviour (PM-0022 §5).
+name = "Font"
+collection = "Fonts"
+specifier = "font"
+
+# The family and the style, tab-separated, as InDesign names a font.
+[[member]]
+name = "name"
+type = "string"
+bind = "native:font-member"
+
+[[member]]
+name = "fontFamily"
+type = "string"
+bind = "native:font-member"
+
+[[member]]
+name = "fontStyleName"
+type = "string"
+bind = "native:font-member"
+
+[[member]]
+name = "postscriptName"
+type = "string"
+bind = "native:font-member"
+
+[[member]]
+name = "status"
+type = "enum:FontStatus"
+bind = "native:font-member"
+
+# The face's file, a sandbox path; empty when none serves the font.
+[[member]]
+name = "location"
+type = "string"
+bind = "native:font-member"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

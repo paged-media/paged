@@ -35,8 +35,6 @@
 use paged_host_api::{SandboxFs, VPath};
 use serde::Serialize;
 
-use crate::IdsError;
-
 /// The converter's source text, its configuration left out.
 pub const SOURCE: &str = include_str!("converter.jsx");
 
@@ -101,8 +99,8 @@ fn is_package(bytes: &[u8]) -> bool {
 
 /// Where `app.open(path)` of an InDesign document reads from: the path
 /// itself when paged wrote it, else `<name>.indd.idml`, else
-/// `<stem>.idml` beside it; or the error that names the converter.
-pub fn redirect(fs: &mut dyn SandboxFs, path: &VPath) -> Result<Redirect, IdsError> {
+/// `<stem>.idml` beside it; or the message that names the converter.
+pub fn redirect(fs: &mut dyn SandboxFs, path: &VPath) -> Result<Redirect, String> {
     if fs.stat(path).is_ok() {
         if let Ok(bytes) = fs.read(path) {
             if is_package(&bytes) {
@@ -121,16 +119,10 @@ pub fn redirect(fs: &mut dyn SandboxFs, path: &VPath) -> Result<Redirect, IdsErr
             return Ok(Redirect::Sibling(sibling));
         }
     }
-    Err(IdsError::of(
-        "io",
-        "Application",
-        "open",
-        &format!(
-            "Cannot open {path}: paged reads IDML, not InDesign documents. Convert it once with \
-             the script `paged ids converter` prints, run in InDesign: it writes {name}.idml \
-             beside it, which opens in its place."
-        ),
-        None,
+    Err(format!(
+        "{path} is an InDesign document, which paged does not read: convert it to IDML once \
+         with the script `paged ids converter` prints, run in InDesign; the {name}.idml it \
+         writes beside it opens in its place (PM-0022 §3)"
     ))
 }
 
@@ -179,6 +171,6 @@ mod tests {
             Redirect::Own
         );
         let err = redirect(&mut fs, &p("/jobs/d.indt")).unwrap_err();
-        assert!(err.message.contains("paged ids converter"), "{err:?}");
+        assert!(err.contains("paged ids converter"), "{err:?}");
     }
 }
