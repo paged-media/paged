@@ -16,10 +16,22 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! UXP scripts (`.idjs`): the object model through `require("indesign")`,
-//! the result through `require("uxp").script.setResult`, and `console`.
-//! Promise jobs are not run in Phase 0: a script's synchronous part is the
-//! run.
+//! UXP scripts (`.idjs`; engine ADR 1329): the entry points only.
+//!
+//! - `require("indesign")` answers the same object model the ExtendScript
+//!   layer's globals are (`app` and the enumerations; no second model);
+//! - `require("uxp").script` ([`script`]): `args`, the script arguments as
+//!   `name=value` strings, and `setResult(v)`, the run's result (what
+//!   `RunScript` answers; the completion value is not);
+//! - `console`.
+//!
+//! A UXP script is chosen by `scriptLanguage` (`uxpscript`) or a script
+//! file's `.idjs` extension (`paged-compat-ids-soap`'s `script::plan`).
+//! Promise jobs are not run yet: a script's synchronous part is the run.
+//! The rest of UXP's `require` surface is Phase 4 (PM-0022): any other
+//! module is refused (`unsupported`, counted).
+
+mod script;
 
 use boa_engine::object::ObjectInitializer;
 use boa_engine::property::Attribute;
@@ -29,12 +41,6 @@ use paged_host_api::ConsoleChannel;
 use crate::error::throw;
 use crate::generated::ENUMS;
 use crate::with_state;
-
-fn set_result(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let value = args.get_or_undefined(0).clone();
-    with_state(ctx, |s| s.uxp_result = Some(value));
-    Ok(JsValue::undefined())
-}
 
 fn require(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let name = args
@@ -55,13 +61,7 @@ fn require(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             Ok(module.build().into())
         }
         "uxp" => {
-            let script = ObjectInitializer::new(ctx)
-                .function(
-                    NativeFunction::from_fn_ptr(set_result),
-                    js_string!("setResult"),
-                    1,
-                )
-                .build();
+            let script = script::object(ctx)?;
             let module = ObjectInitializer::new(ctx)
                 .property(js_string!("script"), script, Attribute::ENUMERABLE)
                 .build();

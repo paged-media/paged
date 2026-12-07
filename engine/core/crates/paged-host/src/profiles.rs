@@ -19,7 +19,8 @@
 //! paged's own export profiles (engine ADR 1323), defined once in
 //! `paged-host-api` (`paged_host_api::profiles`, engine ADR 1327), where
 //! every host and the wasm-clean scripting reach them; the command line's
-//! resolution of `--profile` is here.
+//! resolution of `--profile`, and the operator's profiles beside paged's
+//! (engine ADR 1328), are here.
 
 use paged_host_api::options::PdfExportOptions;
 pub use paged_host_api::profiles::{export_profiles, pdf_profile, PDF_PROFILES};
@@ -43,9 +44,99 @@ pub fn resolve_pdf(options: &PdfExportOptions) -> Result<PdfExportOptions> {
     Ok(options.over(&profile))
 }
 
+/// An export profile of the operator's: paged's PDF options under a name of
+/// their own, read from a configuration home's `profiles/<name>.json`
+/// (engine ADR 1328). Its options may name one of paged's profiles as their
+/// base (`"profile": "print"`).
+#[derive(Debug, Clone, PartialEq)]
+pub struct NamedProfile {
+    pub name: String,
+    pub pdf: PdfExportOptions,
+}
+
+/// The profiles in `dir`: each `<name>.json` holds paged's PDF options (as
+/// a script's option object spells them). A file that does not parse, or
+/// that takes one of paged's own names, is an error.
+pub fn load_profiles(dir: &std::path::Path) -> Result<Vec<NamedProfile>> {
+    let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
+        .map_err(|e| Error::invalid(format!("{}: {e}", dir.display())))?
+        .filter_map(std::result::Result::ok)
+        .map(|e| e.path())
+        .filter(|p| {
+            p.is_file()
+                && p.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("json"))
+        })
+        .collect();
+    files.sort();
+    let mut out = Vec::new();
+    for file in files {
+        let name = file
+            .file_stem()
+            .map(|s| s.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        if pdf_profile(&name).is_some() {
+            return Err(Error::invalid(format!(
+                "{}: `{name}` is one of paged's own profiles; name the file otherwise",
+                file.display()
+            )));
+        }
+        let text = std::fs::read_to_string(&file)
+            .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
+        let pdf: PdfExportOptions = serde_json::from_str(&text)
+            .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
+        resolve_pdf(&pdf)?;
+        out.push(NamedProfile { name, pdf });
+    }
+    Ok(out)
+}
+
+/// [`resolve_pdf`] with the operator's profiles `extra` beside paged's.
+pub fn resolve_pdf_with(
+    options: &PdfExportOptions,
+    extra: &[NamedProfile],
+) -> Result<PdfExportOptions> {
+    if let Some(found) = options
+        .profile
+        .as_ref()
+        .and_then(|name| extra.iter().find(|p| &p.name == name))
+    {
+        let base = resolve_pdf(&found.pdf)?;
+        return Ok(options.over(&base));
+    }
+    resolve_pdf(options)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_operators_profiles_are_read_and_resolve_over_paged_s() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(
+            dir.path().join("house.json"),
+            r#"{"profile":"print","bookmarks":true}"#,
+        )
+        .unwrap();
+        let extra = load_profiles(dir.path()).unwrap();
+        assert_eq!(extra.len(), 1);
+        let given = PdfExportOptions {
+            profile: Some("house".into()),
+            tagged: true,
+            ..PdfExportOptions::default()
+        };
+        let resolved = resolve_pdf_with(&given, &extra).unwrap();
+        assert_eq!(resolved.standard, "pdfx4", "the base profile's");
+        assert!(resolved.bookmarks, "the operator's");
+        assert!(resolved.tagged, "what was given");
+        std::fs::write(dir.path().join("print.json"), "{}").unwrap();
+        assert!(
+            load_profiles(dir.path()).is_err(),
+            "paged's own names stay paged's"
+        );
+    }
+
     #[test]
     fn a_profile_resolves_under_what_was_given() {
         let given = PdfExportOptions {

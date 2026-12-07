@@ -73,6 +73,30 @@ impl Default for Config {
 pub struct Routes {
     mounts: Vec<(String, Arc<dyn Service>)>,
     fallback: Option<Arc<dyn Service>>,
+    commands: Option<Arc<dyn Commands>>,
+}
+
+/// Line commands on a listener, beside its HTTP routes: a connection whose
+/// first byte is a lower-case letter (no HTTP method starts with one) sends
+/// a word, such as `ping`, and is answered with a line of text (no line
+/// end); the connection closes after it. The admin endpoint answers
+/// InDesign Server's `ping` and `kill` this way (engine ADR 1328).
+pub trait Commands: Send + Sync + 'static {
+    /// The words answered; none is a prefix of another.
+    fn words(&self) -> &[&'static str];
+    /// Answer `word`; `None` closes without an answer.
+    fn command(&self, word: &str) -> Option<String>;
+}
+
+/// Stops a running server, as [`ServerHandle::shutdown`] does, from
+/// anywhere (a service's `kill`).
+#[derive(Clone)]
+pub struct Stopper(Arc<watch::Sender<bool>>);
+
+impl Stopper {
+    pub fn stop(&self) {
+        let _ = self.0.send(true);
+    }
 }
 
 impl Routes {
@@ -97,6 +121,12 @@ impl Routes {
     /// `service` answers every path no mount does.
     pub fn fallback(mut self, service: Arc<dyn Service>) -> Routes {
         self.fallback = Some(service);
+        self
+    }
+
+    /// `commands` answers the line commands sent to this listener.
+    pub fn commands(mut self, commands: Arc<dyn Commands>) -> Routes {
+        self.commands = Some(commands);
         self
     }
 
@@ -127,7 +157,7 @@ pub struct Server {
 /// A running server.
 pub struct ServerHandle {
     addrs: Vec<SocketAddr>,
-    stop: watch::Sender<bool>,
+    stop: Arc<watch::Sender<bool>>,
     thread: Option<std::thread::JoinHandle<()>>,
 }
 
@@ -169,7 +199,7 @@ impl Server {
             })?;
         Ok(ServerHandle {
             addrs,
-            stop,
+            stop: Arc::new(stop),
             thread: Some(thread),
         })
     }
@@ -185,6 +215,11 @@ impl ServerHandle {
     /// configured grace) and close every connection.
     pub fn shutdown(&self) {
         let _ = self.stop.send(true);
+    }
+
+    /// What stops this server from elsewhere (a `kill` command).
+    pub fn stopper(&self) -> Stopper {
+        Stopper(self.stop.clone())
     }
 
     /// Wait until the server has stopped: after [`ServerHandle::shutdown`],
@@ -325,6 +360,20 @@ async fn connection(
     stop: watch::Receiver<bool>,
     live: Arc<Live>,
 ) {
+    if let Some(commands) = routes.commands.clone() {
+        let mut first = [0u8; 1];
+        let peeked = tokio::time::timeout(config.header_timeout, stream.peek(&mut first)).await;
+        let http = matches!(peeked, Ok(Ok(1))) && !first[0].is_ascii_lowercase();
+        if !http {
+            if matches!(peeked, Ok(Ok(1))) {
+                line_command(stream, commands).await;
+            }
+            // Otherwise closed, failed or silent: nothing to serve.
+            live.count.fetch_sub(1, Ordering::SeqCst);
+            live.closed.notify_waiters();
+            return;
+        }
+    }
     {
         // The connection's state lives as long as the connection: the slots
         // drop with the last request answered on it.
@@ -347,6 +396,33 @@ async fn connection(
     }
     live.count.fetch_sub(1, Ordering::SeqCst);
     live.closed.notify_waiters();
+}
+
+/// A line command: read the word (it ends at a known word, a line end,
+/// the end of the stream, or two seconds of silence), answer, close.
+async fn line_command(mut stream: tokio::net::TcpStream, commands: Arc<dyn Commands>) {
+    use tokio::io::{AsyncReadExt, AsyncWriteExt};
+    let mut buf = Vec::with_capacity(64);
+    let mut chunk = [0u8; 64];
+    loop {
+        let text = String::from_utf8_lossy(&buf).trim().to_string();
+        if commands.words().contains(&text.as_str()) || buf.contains(&b'\n') || buf.len() >= 256 {
+            break;
+        }
+        match tokio::time::timeout(Duration::from_secs(2), stream.read(&mut chunk)).await {
+            Ok(Ok(0)) | Ok(Err(_)) | Err(_) => break,
+            Ok(Ok(n)) => buf.extend_from_slice(&chunk[..n]),
+        }
+    }
+    let word = String::from_utf8_lossy(&buf).trim().to_string();
+    let answer = tokio::task::spawn_blocking(move || commands.command(&word))
+        .await
+        .ok()
+        .flatten();
+    if let Some(answer) = answer {
+        let _ = stream.write_all(answer.as_bytes()).await;
+    }
+    let _ = stream.shutdown().await;
 }
 
 fn now_ms() -> u64 {

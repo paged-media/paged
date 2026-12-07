@@ -6838,8 +6838,8 @@
         },
         {
           "defaults": [],
-          "help": "Calls answered at once, each with its own engine session. Default: the machine's parallelism",
-          "long": "workers",
+          "help": "Instances: calls answered at once, each with its own engine session. Default: the machine's parallelism. `--workers` is its earlier name",
+          "long": "instances",
           "name": "workers",
           "positional": false,
           "repeatable": false,
@@ -6847,14 +6847,14 @@
           "short": null,
           "takesValues": true,
           "valueNames": [
-            "WORKERS"
+            "N"
           ]
         },
         {
           "defaults": [
             "64"
           ],
-          "help": "Calls that wait for a worker; one more is answered 503 at once",
+          "help": "Calls that wait for an instance; one more is answered 503 at once",
           "long": "queue",
           "name": "queue",
           "positional": false,
@@ -6864,6 +6864,82 @@
           "takesValues": true,
           "valueNames": [
             "QUEUE"
+          ]
+        },
+        {
+          "defaults": [
+            "process"
+          ],
+          "help": "Where an instance runs: `process` (each a child process its supervisor restarts after a crash or a call past the time limit) or `thread` (in the server's process; development and tests)",
+          "long": "isolation",
+          "name": "isolation",
+          "positional": false,
+          "possibleValues": [
+            "process",
+            "thread"
+          ],
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ISOLATION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A call's time limit in seconds: the script's wall-clock budget, and an instance that does not answer is restarted. Default: the script's own budget, no limit on the call",
+          "long": "script-timeout",
+          "name": "script_timeout",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "SECONDS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Instance k listens alone on PORT+k instead of all sharing PORT",
+          "long": "port-per-instance",
+          "name": "port_per_instance",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PORT_PER_INSTANCE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Serve the admin endpoint (status, instances, restart, shutdown; the line commands `ping` and `kill`) on this port",
+          "long": "admin-port",
+          "name": "admin_port",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PORT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A configuration home: `fonts/` every document opens with, `profiles/` (export profiles), `logs/` (made when missing)",
+          "long": "home",
+          "name": "home",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "DIR"
           ]
         },
         {
@@ -7542,7 +7618,7 @@
           "args": [
             {
               "defaults": [],
-              "help": "InDesign Server's flags, as its command line takes them: `-port N` (required), `-configuration NAME`, `-console`, `-help`",
+              "help": "InDesign Server's flags, as its command line takes them (`-port N` required, `-configuration NAME`, `-console`, `-errorlist`, `-adminport N`, …), and paged's (`--instances N`, `--script-timeout SECONDS`, `--home DIR`, …): `-help` lists them",
               "long": null,
               "name": "flags",
               "positional": true,
@@ -7555,7 +7631,7 @@
               ]
             }
           ],
-          "longAbout": "Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession), started with its single-dash flags: `-port N`.\n\nOne instance answers the calls in order, and the documents it opens persist between them. Scripts see the working directory as their file system. `-help` lists the flags.",
+          "longAbout": "Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession), started with its single-dash flags: `-port N`.\n\nOne instance (`--instances N` for more) answers the calls in order, and the documents it opens persist between them; each instance is a supervised child process. Scripts see the working directory as their file system. `-help` lists the flags.",
           "name": "serve",
           "subcommands": []
         },

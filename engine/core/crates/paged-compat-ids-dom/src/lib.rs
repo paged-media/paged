@@ -56,6 +56,7 @@
 
 pub mod description;
 mod dom;
+pub mod engine;
 pub mod error;
 pub mod es;
 #[cfg(feature = "gen")]
@@ -63,6 +64,7 @@ pub mod gen;
 pub mod generated;
 mod host;
 mod model;
+pub mod server;
 mod uxp;
 mod value;
 
@@ -359,20 +361,49 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         loop_iterations: req.budget.loop_iterations,
         recursion_depth: req.budget.recursion_depth,
     };
-    let mut ctx = match sandbox_context(Sandbox {
-        budget,
-        stack_size: None,
-        // Boa's own clock panics on wasm32-unknown-unknown (engine ADR 1059).
-        fixed_clock: cfg!(target_arch = "wasm32"),
-    }) {
-        Ok(ctx) => ctx,
-        Err(e) => {
-            *host.state().get_or_default::<DomSessionState>() = session;
-            return outcome_error(IdsError::of("internal", "", "", &e, file), &req.args);
+    // `#targetengine "name"`: the host's persistent engine of that name
+    // (engine ADR 1329), else a fresh context.
+    let engine_name = match req.language {
+        Language::ExtendScript => engine::named(&unit),
+        Language::Uxp => None,
+    };
+    let kept = engine_name
+        .as_deref()
+        .and_then(|name| engine::take(host, name));
+    let fresh = kept.is_none();
+    let (mut ctx, kept) = match kept {
+        Some((mut ctx, kept)) => {
+            let limits = ctx.runtime_limits_mut();
+            limits.set_loop_iteration_limit(budget.loop_iterations);
+            limits.set_recursion_limit(budget.recursion_depth);
+            (ctx, Some(kept))
         }
+        None => match sandbox_context(Sandbox {
+            budget,
+            stack_size: None,
+            // Boa's own clock panics on wasm32-unknown-unknown (engine ADR 1059).
+            fixed_clock: cfg!(target_arch = "wasm32"),
+        }) {
+            Ok(ctx) => (ctx, None),
+            Err(e) => {
+                *host.state().get_or_default::<DomSessionState>() = session;
+                return outcome_error(IdsError::of("internal", "", "", &e, file), &req.args);
+            }
+        },
     };
     let host_name = host.host_info().name;
     let started = host.now_ms();
+    let (es, dom, model) = match kept {
+        Some(engine::Kept { mut es, dom, model }) => {
+            es.renew(current, started);
+            (es, dom, model)
+        }
+        None => (
+            es::EsState::new(folders, current, started),
+            dom::Registry::default(),
+            None,
+        ),
+    };
     ctx.insert_data(RefCell::new(RunState {
         console: Vec::new(),
         pending: String::new(),
@@ -380,10 +411,10 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         session,
         host_name,
         unsupported: Vec::new(),
-        dom: dom::Registry::default(),
+        dom,
         uxp_result: None,
-        es: es::EsState::new(folders, current, started),
-        model: None,
+        es,
+        model,
     }));
 
     // From here until the link is dropped and paged's object model is
@@ -409,17 +440,21 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
     let source = with_state(&ctx, |s| s.es.units[main].source.clone());
     let unit_path = es::unit_path(main);
 
-    // paged's object model first: it leaves no global behind, and the
-    // language's globals follow.
-    let installed = embedded
-        .install(&mut ctx)
-        .and_then(|paged| model::install(&mut ctx, paged))
-        .and_then(|()| match req.language {
-            Language::ExtendScript => {
-                dom::install_globals(&mut ctx).and_then(|()| es::install(&mut ctx))
-            }
-            Language::Uxp => uxp::install(&mut ctx),
-        });
+    // paged's object model first (a fresh engine): it leaves no global
+    // behind, and the language's globals follow. A kept engine has both
+    // from its first run, its door to the model kept beside it.
+    let installed = match (req.language, fresh) {
+        (_, false) => Ok(()),
+        (language, true) => embedded
+            .install(&mut ctx)
+            .and_then(|paged| model::install(&mut ctx, paged))
+            .and_then(|()| match language {
+                Language::ExtendScript => {
+                    dom::install_globals(&mut ctx).and_then(|()| es::install(&mut ctx))
+                }
+                Language::Uxp => uxp::install(&mut ctx),
+            }),
+    };
     let evaluated = match installed {
         Err(e) => Err(Stopped::Js(e)),
         Ok(()) => {
@@ -477,7 +512,6 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         .expect("a run's context holds its state")
         .into_inner();
     ctx.remove_data::<host::HostData>();
-    drop(ctx);
     drop(link);
     let RunState {
         mut console,
@@ -485,8 +519,20 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         args,
         session,
         unsupported,
+        es,
+        dom,
+        model,
         ..
     } = state;
+    // A context a budget stopped (the whole run's, or one of Boa's
+    // per-frame limits) is mid-script: never kept.
+    let stopped = error
+        .as_ref()
+        .is_some_and(|e| matches!(e.paged_code.as_str(), "overBudget" | "overTime"));
+    match engine_name {
+        Some(name) if !stopped => engine::keep(host, &name, ctx, engine::Kept { es, dom, model }),
+        _ => drop(ctx),
+    }
     if !pending.is_empty() {
         console.push(ConsoleLine {
             channel: ConsoleChannel::Log,

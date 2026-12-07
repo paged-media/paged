@@ -63,6 +63,9 @@ pub struct AppOptions {
     pub notices: NoticeSink,
     /// Where the lines scripts print through the host go.
     pub console: ConsoleSink,
+    /// The operator's export profiles beside paged's (a configuration
+    /// home's `profiles/`).
+    pub profiles: Vec<crate::profiles::NamedProfile>,
 }
 
 /// Where the lines scripts print through the host
@@ -105,6 +108,7 @@ pub struct App {
     console_sink: ConsoleSink,
     console: Vec<(ConsoleChannel, String)>,
     started: std::time::Instant,
+    profiles: Vec<crate::profiles::NamedProfile>,
 }
 
 impl From<Error> for HostError {
@@ -141,6 +145,7 @@ impl App {
             console_sink: options.console,
             console: Vec::new(),
             started: std::time::Instant::now(),
+            profiles: options.profiles,
         }
     }
 
@@ -324,8 +329,9 @@ impl App {
         format: ExportFormat,
         pdf: &PdfExportOptions,
     ) -> Result<u64> {
+        let pdf = crate::profiles::resolve_pdf_with(pdf, &self.profiles)?;
         let session = self.session(doc)?;
-        let bytes = crate::export::export(session, format, pdf)?;
+        let bytes = crate::export::export(session, format, &pdf)?;
         std::fs::write(path, &bytes).io_context(|| format!("write {}", path.display()))?;
         Ok(bytes.len() as u64)
     }
@@ -389,9 +395,20 @@ impl App {
     /// Run a script on this host: its documents, its sandbox, the active
     /// document as the one `paged.*` acts on (engine ADR 1323).
     pub fn run_script(&mut self, source: &str, budget: ScriptBudget) -> ScriptResult {
+        self.run_script_in(None, source, budget)
+    }
+
+    /// [`App::run_script`] in the host's persistent engine `engine` (engine
+    /// ADR 1328): what its earlier runs left in their globals is there.
+    pub fn run_script_in(
+        &mut self,
+        engine: Option<&str>,
+        source: &str,
+        budget: ScriptBudget,
+    ) -> ScriptResult {
         let started = self.started;
         let clock = move || started.elapsed().as_secs_f64() * 1000.0;
-        paged_script::run_on_host(self, source, budget, &clock)
+        paged_script::run_on_host_in(self, engine, source, budget, &clock)
     }
 
     /// Whether a document changed since it was opened or last saved.
@@ -708,7 +725,15 @@ impl DocumentHost for App {
     }
 
     fn export_profiles(&self, kind: ProfileKind) -> Vec<ExportProfile> {
-        crate::profiles::export_profiles(kind)
+        let mut out = crate::profiles::export_profiles(kind);
+        if kind == ProfileKind::Pdf {
+            out.extend(self.profiles.iter().map(|p| ExportProfile {
+                name: p.name.clone(),
+                kind,
+                description: "the operator's profile (a configuration home's profiles/)".into(),
+            }));
+        }
+        out
     }
 
     fn fonts(&self) -> Vec<FontInfo> {

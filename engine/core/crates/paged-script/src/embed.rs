@@ -31,26 +31,11 @@
 
 use std::marker::PhantomData;
 
-use boa_engine::{js_string, Context, JsNativeError, JsObject, JsResult, JsString, Source};
+use boa_engine::{js_string, Context, JsNativeError, JsObject, JsResult, JsString};
 use paged_host_api::DocumentHost;
 
-use crate::budget::{format_error, Clock, ScriptBudget};
+use crate::budget::{Clock, ScriptBudget};
 use crate::host::{self, HostGuard};
-
-/// `paged.*`, `console` and the bootstraps (`paged.frame`, the promise
-/// tracking, the object model) in `ctx`.
-pub(crate) fn install_runtime(ctx: &mut Context) -> Result<(), String> {
-    crate::install_bridge(ctx).map_err(|e| format!("bridge install: {}", format_error(&e, ctx)))?;
-    for code in [
-        include_str!("frame.js"),
-        crate::host_bridge::TRACK_BOOTSTRAP,
-        crate::object_model::bootstrap(),
-    ] {
-        ctx.eval(Source::from_bytes(code.as_bytes()))
-            .map_err(|e| format!("bootstrap: {}", format_error(&e, ctx)))?;
-    }
-    Ok(())
-}
 
 /// A run of another runtime with `paged.*` armed on its host. The clock
 /// the budget's deadline reads must outlive it.
@@ -96,7 +81,7 @@ impl Embedded<'_> {
     /// (call it before the context's own globals are installed). The
     /// object model holds the bridge itself, so it keeps working.
     pub fn install(&self, ctx: &mut Context) -> JsResult<JsObject> {
-        install_runtime(ctx).map_err(|e| JsNativeError::error().with_message(e))?;
+        crate::evaluate::install(ctx).map_err(|e| JsNativeError::error().with_message(e))?;
         let global = ctx.global_object();
         let paged = global.get(js_string!("paged"), ctx)?;
         for name in ["paged", "console"] {

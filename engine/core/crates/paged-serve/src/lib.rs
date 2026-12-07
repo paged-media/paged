@@ -37,26 +37,53 @@
 //!   long as the client keeps the connection open, and typed state slots a
 //!   service keeps there (a protocol's session bound to its connection).
 //!   The slots are dropped when the connection closes.
-//! - **Instances** ([`Pool`]) are threads that each own the state a factory
-//!   builds on that thread (a document host: `CanvasModel` is not `Send`),
-//!   fed by one bounded queue. A full queue answers [`CallError::Busy`] at
-//!   once; a panic inside a call is caught, the instance's state is rebuilt,
-//!   and the call answers [`CallError::Panicked`]. Child-process isolation
-//!   (PM-0022 Phase 2A) takes the place of the thread behind the same
-//!   [`Pool::call`].
+//! - **Instances** ([`Pool`], engine ADR 1328) each own a [`Worker`] that
+//!   answers a call's request with bytes, so a call can cross into a child
+//!   process: an instance is a thread ([`Isolation::Thread`], development
+//!   and tests) or a supervised child process ([`Isolation::Process`], the
+//!   production default: the running binary started again with a hidden
+//!   subcommand that calls [`serve_child`]). One dispatcher with a bounded
+//!   queue feeds them: a call goes to any free instance, to one instance
+//!   (a port of its own), or to the instance a session is bound to
+//!   ([`Sticky`]). A full queue answers [`CallError::Busy`] at once; a
+//!   panic, a crash (an abort, a stack overflow, an out-of-memory abort)
+//!   and a call past the deadline end the instance, which starts again,
+//!   and the call answers why.
+//! - **The admin endpoint** ([`Admin`]): status, instances, restart and
+//!   shutdown over HTTP on a port of its own, and the line commands `ping`,
+//!   `status` and `kill` ([`Commands`]).
+//! - **Logs**: one JSON line per request ([`RequestLog`]) and per instance
+//!   event ([`EventLog`]: started, call, panicked, crashed, timed out,
+//!   restarted, and what a child printed), on standard error or in files.
+//! - **A configuration home** ([`Home`]): `startup/`, `fonts/`,
+//!   `profiles/`, `logs/`.
 //!
 //! The server runs on one thread of its own (a current-thread runtime);
 //! service calls run on blocking threads beside it, so a service may wait
 //! on an instance.
 
+mod admin;
+mod child;
+mod events;
+pub mod faults;
+mod frame;
+mod home;
 mod log;
 mod pool;
+mod process;
 mod server;
 mod types;
 
+pub use admin::{timestamp, Admin};
+pub use child::{child_info, serve_child, EXIT_PANICKED};
+pub use events::{line_file, now_ms, Event, EventLog, LineSink};
+pub use home::Home;
 pub use log::{Log, RequestLog};
-pub use pool::{CallError, Pool, PoolConfig};
-pub use server::{Config, Routes, Server, ServerHandle};
+pub use pool::{
+    kill_after, Affinity, BuildWorker, CallError, ChildCommand, InstanceInfo, InstanceState,
+    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory,
+};
+pub use server::{Commands, Config, Routes, Server, ServerHandle, Stopper};
 pub use types::{ConnId, ConnectionCtx, HttpVersion, Rejection, Request, Response};
 
 /// A protocol on the server: what answers the requests routed to it.

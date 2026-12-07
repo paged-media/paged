@@ -21,6 +21,7 @@ mod golden_read;
 mod ids_harness;
 mod ids_surfaces;
 mod invoke_surface;
+mod isolation;
 mod mcp_stdio;
 mod object_surface;
 mod package_folder;

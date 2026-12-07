@@ -370,3 +370,25 @@ fn a_document_saved_as_indd_is_paged_s_and_reopens() {
     assert!(e.message.contains("paged ids converter"), "{}", e.message);
     assert_eq!(out.unsupported[0].code, "indd");
 }
+
+/// A persistent engine (`#targetengine`, engine ADR 1329) keeps its door to
+/// paged's object model: a later run reaches the documents through the
+/// objects an earlier one left in its globals.
+#[test]
+fn a_persistent_engine_keeps_its_objects() {
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            &format!("#targetengine \"session\"\n{OPEN}var kept = doc.textFrames[0]; kept.label"),
+        ),
+        "body"
+    );
+    assert_eq!(
+        ok(
+            &mut host,
+            "#targetengine \"session\"\nkept.label = 'again'; [kept.label, kept.parentStory.paragraphs.length].join(' ')"
+        ),
+        "again 2"
+    );
+}

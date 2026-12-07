@@ -4,8 +4,11 @@ paged serves the SOAP interface of InDesign Server (`RunScript`, `BeginSession`,
 its clients reach paged on the port they name ([PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md)).
 The protocol is a service of paged's one HTTP server; how it reads and writes messages, types
 results and binds sessions, and which parts await confirmation against a real InDesign Server, is
-[ADR 1325](../adr/1325-indesign-servers-soap-interface-is-a-service.md). Progress:
-[status.md](status.md).
+[ADR 1325](../adr/1325-indesign-servers-soap-interface-is-a-service.md). The process model (several
+instances, child processes, time limits, the admin endpoint, logs, the configuration home) is paged's
+server's ([ADR 1328](../adr/1328-instances-run-in-supervised-processes.md)); InDesign Server's
+command line maps onto it ([ADR 1329](../adr/1329-indesign-servers-command-line-engines-and-uxp-map-onto-the-server.md),
+every flag in [ids-flags.md](ids-flags.md)). Progress: [status.md](status.md).
 
 ## Run it
 
@@ -13,18 +16,43 @@ results and binds sessions, and which parts await confirmation against a real In
 paged ids serve -port 18383               # InDesign Server's flags; -help lists them
 paged ids serve -port 18383 -console      # also print what scripts write
 paged ids serve -port 18383 --bind 0.0.0.0   # every address (a container); default loopback
+paged ids serve -port 18383 -configuration ids1 -adminport 3002 --instances 4 --script-timeout 300
 ```
 
 The server answers SOAP on every path of the port and serves its description at
-`http://<host>:18383/service?wsdl` (`paged ids wsdl` prints it without a server). One instance
-answers the calls in order; the documents a script opens persist between calls, as they do in
+`http://<host>:18383/service?wsdl` (`paged ids wsdl` prints it without a server). An instance
+answers its calls in order; the documents a script opens persist between calls, as they do in
 InDesign Server. Scripts see the working directory as their file system: `/templates/a.idml` in a
 script is `./templates/a.idml` beside the server, and nothing above it is reachable.
 
-Each request is one JSON line on standard error:
+- **Instances.** One by default; `--instances N` runs N behind the one port (a call outside a session
+  goes to the first free instance) or, with `--port-per-instance`, each on a port of its own (18383,
+  18384, …), as N InDesign Servers would.
+- **Isolation.** Each instance is a child process of the server (`--isolation thread` for
+  development). A script that crashes its instance (an abort, a stack overflow, running out of
+  memory) gets a `SOAP-ENV:Server` fault saying so; the instance starts again, its documents
+  closed, and the next call runs.
+- **Time limits.** None by default, as InDesign Server sets none. `--script-timeout SECONDS` stops a
+  script past it with an error (the instance keeps its documents) and restarts an instance that has
+  not answered a grace later.
+- **Sessions** stay on the instance they began on (and on their connection).
+- **Persistent engines.** A script that starts with `#targetengine "session"` runs in the instance's
+  engine of that name: what earlier scripts of the engine defined (functions, variables) is there.
+  `main`, and no directive, start afresh each time.
+- **The configuration home** (`-configuration NAME`, or `--home DIR`): `startup/` scripts each
+  instance runs when it starts (a library in `#targetengine "session"`, say), `fonts/`, `profiles/`
+  (paged's export profiles), `logs/` (the request log and one log per instance).
+- **The admin endpoint** (`-adminport N`): `GET /status`, `GET /instances`, `POST
+/instances/<n>/restart`, `POST /shutdown`, and InDesign Server's `ping` (the last activity) and
+  `kill` sent as a word on a plain socket. It has no authentication, as InDesign
+  Server's has none: it listens on `--bind`'s address, so keep it on loopback or a trusted network.
+
+Each request is one JSON line on standard error, and so is each event of an instance (a crash, a
+restart, a call past the limit); with a home both also go to its `logs/`:
 
 ```
 {"event":"request","at":…,"listener":"127.0.0.1:18383","conn":1,"peer":"127.0.0.1:57446","method":"POST","path":"/service","service":"ids-soap","status":200,"in":318,"out":654,"ms":1.2}
+{"event":"instance","at":…,"pool":"ids-instance","instance":0,"what":"crashed","generation":1,"pid":4242,"ms":3.1,"detail":"signal: 6 (SIGABRT)"}
 ```
 
 A script runs as `RunScript` runs it without a server, through the same function:
@@ -58,7 +86,8 @@ curl -s -H 'content-type: text/xml' http://127.0.0.1:18383/service --data '<?xml
 answers `errorNumber` 0 and `<scriptResult><data xsi:type="xsd:string">paged: 2</data></scriptResult>`.
 
 `scriptLanguage` is `javascript` (the default; ExtendScript) or `uxpscript`; a `scriptFile` ending
-`.idjs` runs as UXP. AppleScript, Visual Basic and compiled `.jsxbin` are refused with a non-zero
+`.idjs` runs as UXP, whose `require("indesign")` is the same object model and whose
+`require("uxp").script` gives `args` (`name=value` strings) and `setResult`. AppleScript, Visual Basic and compiled `.jsxbin` are refused with a non-zero
 `errorNumber` and an `errorString` that says so.
 
 A session belongs to the connection that began it: send `BeginSession`, then the calls with the

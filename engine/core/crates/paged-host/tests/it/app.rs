@@ -62,6 +62,7 @@ fn host(dir: &Path) -> App {
         assets: OpenOptions::default(),
         notices: NoticeSink::Keep,
         console: ConsoleSink::Keep,
+        profiles: Vec::new(),
     })
 }
 

@@ -24,10 +24,9 @@
 //! every write goes through `paged_mutate::apply`; the host functions
 //! installed here are the only path JS can take to reach it.
 //!
-//! Boa is pure Rust, so the wasm build needs nothing more than
-//! `cargo build --target wasm32-unknown-unknown` — no libc sysroot,
-//! no wasm-capable clang, no WASI polyfill (which were all required
-//! by the previous rquickjs/QuickJS-in-C path).
+//! Boa is pure Rust, so the wasm build needs nothing more than `cargo build
+//! --target wasm32-unknown-unknown` — no libc sysroot, no wasm-capable clang,
+//! no WASI polyfill (which the previous rquickjs/QuickJS-in-C path required).
 //!
 //! v1 surface (function-style + Proxy sugar via the bootstrap JS):
 //!   paged.set(idStr, pathStr, value)
@@ -60,7 +59,7 @@ use boa_engine::{
     js_string,
     object::{JsObject, ObjectInitializer},
     property::Attribute,
-    Context, JsArgs, JsNativeError, JsResult, JsValue, Script, Source,
+    Context, JsArgs, JsNativeError, JsResult, JsValue,
 };
 use paged_canvas::channel::{CollectionName, Mutation};
 pub use paged_canvas::channel::{HostObjectAnswer, HostObjectCall, HostObjectError};
@@ -70,9 +69,14 @@ pub use actions::clear_actions;
 mod budget;
 mod documents;
 mod embed;
-mod host;
 pub use embed::{embed_on_host, Embedded, EmbeddedOutcome};
-pub use host::{active_document, run_on_host, set_active_document, ScriptDocuments};
+pub mod engines;
+mod evaluate;
+use evaluate::{evaluate, evaluate_installed};
+mod host;
+pub use host::{
+    active_document, run_on_host, run_on_host_in, set_active_document, ScriptDocuments,
+};
 /// paged's object model (engine ADR 1322).
 pub mod object_model;
 mod outcome;
@@ -90,8 +94,7 @@ pub use host_bridge::MAX_HOST_ROUNDS;
 mod path_ops;
 /// The set planner at the value level (engine ADR 1319).
 pub mod plan;
-use paged_canvas::CanvasModel;
-use paged_canvas::PageId;
+use paged_canvas::{CanvasModel, PageId};
 use path_ops::*;
 use plan::SetRefusal;
 use serde::{Deserialize, Serialize};
@@ -396,34 +399,6 @@ impl ScriptSession {
             page_ids: Some(model.in_document_order(&self.changed_pages)),
             applied_seq,
         }
-    }
-}
-
-/// Install the bridge and evaluate `source`. A source that parses only
-/// with top-level `await` runs as the body of an async function (its
-/// `return` value is what prints), so `await paged.get(plugin, …)` works
-/// at the top level; every other source runs exactly as before.
-fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -> Outcome {
-    if let Err(e) = embed::install_runtime(ctx) {
-        return Outcome::Failed(e);
-    }
-    // The run itself evaluates sliced, under the whole-run work budget and
-    // the wall clock (engine ADR 1323): the one mechanism.
-    let script = match Script::parse(Source::from_bytes(source.as_bytes()), None, ctx) {
-        Ok(script) => script,
-        Err(e) if source.contains("await") => {
-            let wrapped = format!("(async () => {{\n{source}\n}})()");
-            match Script::parse(Source::from_bytes(wrapped.as_bytes()), None, ctx) {
-                Ok(script) => script,
-                // Report the ORIGINAL parse error: the wrapper is ours.
-                Err(_) => return Outcome::Failed(format_error(&e, ctx)),
-            }
-        }
-        Err(e) => return Outcome::Failed(format_error(&e, ctx)),
-    };
-    match budget::evaluate(ctx, &script, budget) {
-        Ok(v) => outcome_of(v),
-        Err(e) => Outcome::Failed(e),
     }
 }
 

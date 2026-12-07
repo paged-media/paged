@@ -36,8 +36,10 @@ use std::sync::{Arc, Mutex};
 use std::time::Duration;
 
 use base64::Engine as _;
+use paged_compat_ids_dom::server::ServerSettings;
 use paged_compat_ids_dom::{IdsError, IdsValue};
-use paged_compat_ids_soap::flags::Flags;
+use paged_compat_ids_soap::flags::{parse, Parsed};
+use paged_compat_ids_soap::{worker, Logs, Started};
 use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
 use paged_host_api::{
     CanvasModel, ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile,
@@ -45,7 +47,7 @@ use paged_host_api::{
     PackageOptions, PlaceOptions, ProfileKind, RenderOptions, SandboxFs, SaveChoice,
     TemplateFieldValue, VPath,
 };
-use paged_serve::{Log, ServerHandle};
+use paged_serve::{InstanceInfo, Isolation};
 use serde_json::{json, Value};
 
 use crate::ids_harness::case::{files, Case, Kind, WORK};
@@ -84,6 +86,7 @@ fn app(root: &Path, fonts: Vec<PathBuf>) -> App {
         },
         notices: NoticeSink::Keep,
         console: ConsoleSink::Discard,
+        profiles: Vec::new(),
     })
 }
 
@@ -190,19 +193,30 @@ impl DocumentHost for Console {
 
 // ---------------------------------------------------------------- SOAP
 
-/// `paged ids serve`'s server in process, on a free port, its instance's
-/// host made by `factory`.
-fn soap_server(factory: impl Fn() -> Console + Send + Sync + 'static) -> ServerHandle {
-    let flags = Flags {
-        port: 0,
-        configuration: None,
-        console: false,
-        bind: "127.0.0.1".into(),
+/// `paged ids serve`'s server in process, on a free port, its one instance
+/// on a thread (`--isolation thread`), its host made by `factory`.
+fn soap_server(factory: impl Fn() -> Console + Send + Sync + 'static) -> Started {
+    let args: Vec<String> = ["-port", "0", "--isolation", "thread"]
+        .iter()
+        .map(|s| s.to_string())
+        .collect();
+    let Ok(Parsed::Serve(flags)) = parse(&args) else {
+        panic!("the flags parse")
     };
+    let budget = paged_compat_ids_soap::budget(&flags);
     paged_compat_ids_soap::start(
         &flags,
-        move || Ok(Box::new(factory()) as paged_compat_ids_soap::Host),
-        Log::Off,
+        Isolation::Thread(Arc::new(move |_: &InstanceInfo| {
+            let host = Box::new(factory()) as paged_compat_ids_soap::Host;
+            Ok(worker::worker(
+                host,
+                ServerSettings::default(),
+                &[],
+                budget,
+                &mut |_| {},
+            ))
+        })),
+        Logs::default(),
     )
     .expect("the SOAP server starts")
 }
@@ -427,7 +441,7 @@ impl Runner for SoapRunner {
             app: app(&dir, fonts.clone()),
             lines: kept.clone(),
         });
-        let addr = server.local_addrs()[0];
+        let addr = server.soap[0];
         let script = format!("{SANDBOX_WORK}/{}", case.config.script);
         let body = post(
             addr,
@@ -444,7 +458,7 @@ impl Runner for SoapRunner {
             addr,
             &run_script("/dump-state.jsx", "javascript", &[]),
         ));
-        server.shutdown();
+        server.server.shutdown();
         let error = (number != 0).then(|| json!({ "number": number, "message": string }));
         Ok(Observation {
             result: normalize(shim_value(&result), SANDBOX_WORK),
@@ -672,10 +686,10 @@ fn one_job_gives_one_pdf_on_every_surface() {
         lines: kept.clone(),
     });
     let (number, string, soap) = response(&post(
-        server.local_addrs()[0],
+        server.soap[0],
         &run_script("/job.jsx", "javascript", &args("/out/soap.pdf")),
     ));
-    server.shutdown();
+    server.server.shutdown();
     assert_eq!((number, string), (0, None));
     assert_eq!(soap, IdsValue::String(HEADLINE.into()));
 

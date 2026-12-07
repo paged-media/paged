@@ -2437,6 +2437,7 @@ name = "paged-compat-ids-dom"
 version = "0.0.0"
 dependencies = [
  "boa_engine",
+ "encoding_rs",
  "getrandom",
  "paged-action",
  "paged-host-api",
@@ -2456,6 +2457,8 @@ dependencies = [
  "paged-host-api",
  "paged-serve",
  "quick-xml",
+ "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2594,6 +2597,7 @@ version = "0.0.0"
 dependencies = [
  "paged-canvas",
  "serde",
+ "serde_json",
 ]
 
 [[package]]
@@ -2884,6 +2888,7 @@ dependencies = [
  "paged-action",
  "paged-canvas",
  "paged-data-barcode",
+ "paged-host-api",
  "paged-introspect",
  "paged-mutate",
  "paged-wire",
@@ -2899,6 +2904,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "serde_json",
  "tokio",
 ]
 
@@ -4074,6 +4080,7 @@ version = "1.53.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ce3335fa71841cda333a58d7615b03901380ecf09d59b3296d21f8bbac0dde4e"
 dependencies = [
+ "bytes",
  "libc",
  "mio",
  "pin-project-lite",

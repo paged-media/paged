@@ -18,13 +18,36 @@ Options:
           
           [default: 127.0.0.1]
 
-      --workers <WORKERS>
-          Calls answered at once, each with its own engine session. Default: the machine's parallelism
+      --instances <N>
+          Instances: calls answered at once, each with its own engine session. Default: the machine's parallelism. `--workers` is its earlier name
+          
+          [alias: --workers]
 
       --queue <QUEUE>
-          Calls that wait for a worker; one more is answered 503 at once
+          Calls that wait for an instance; one more is answered 503 at once
           
           [default: 64]
+
+      --isolation <ISOLATION>
+          Where an instance runs: `process` (each a child process its supervisor restarts after a crash or a call past the time limit) or `thread` (in the server's process; development and tests)
+
+          Possible values:
+          - process: Each instance a supervised child process
+          - thread:  Each instance a thread of the server
+          
+          [default: process]
+
+      --script-timeout <SECONDS>
+          A call's time limit in seconds: the script's wall-clock budget, and an instance that does not answer is restarted. Default: the script's own budget, no limit on the call
+
+      --port-per-instance
+          Instance k listens alone on PORT+k instead of all sharing PORT
+
+      --admin-port <PORT>
+          Serve the admin endpoint (status, instances, restart, shutdown; the line commands `ping` and `kill`) on this port
+
+      --home <DIR>
+          A configuration home: `fonts/` every document opens with, `profiles/` (export profiles), `logs/` (made when missing)
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

@@ -52,7 +52,7 @@ paged parts   list|read|write <doc> …     # a .paged container's content parts
 paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
 paged session                       # the paged-run NDJSON protocol
-paged serve   [--port N] [--workers N] [--queue N]   # paged's HTTP API (also: engine-serve)
+paged serve   [--port N] [--instances N] [--queue N]   # paged's HTTP API (also: engine-serve)
 paged ids     serve -port N | wsdl | run <script>    # InDesign Server compatibility
 ```
 
@@ -312,12 +312,19 @@ server's `--cmyk-profile`, the call's `cmykProfile` (which wins for that call), 
 the document declares. A call the engine cannot answer is `422 {error}`, a body that is not
 JSON `400`. `GET /healthz` answers `ok`.
 
-Concurrency: `--workers` instances of the server's pool (default: the machine's
-parallelism) each answer one call at a time, every call on an engine session and scratch
-directory of its own, so concurrent calls share no document state. Calls beyond the workers
-wait in a queue of `--queue` calls (default 64); one more is answered `503` at once, for
-the caller to retry. A call that panics inside the engine is answered `500` and the
-instance answers the next one. Every answer closes its connection. A caller that takes
+Concurrency: `--instances` (earlier `--workers`) instances of the server's pool (default:
+the machine's parallelism) each answer one call at a time, every call on an engine session
+and scratch directory of its own, so concurrent calls share no document state. Calls beyond
+the instances wait in a queue of `--queue` calls (default 64); one more is answered `503` at
+once, for the caller to retry. Each instance is a child process its supervisor starts again
+when it ends (`--isolation process`, the default; `thread` for development): a call that
+panics or crashes its instance (an abort, a stack overflow, running out of memory) is
+answered `500`, and the next call runs. `--script-timeout SECONDS` is the script's
+wall-clock budget, and an instance that has not answered a grace later is killed (`504`).
+`--port-per-instance` gives instance k the port N+k, `--admin-port` serves the admin
+endpoint (status, instances, restart, shutdown; `ping`, `kill`), and `--home DIR` a
+configuration home (`fonts/`, `profiles/`, `logs/`; engine ADR 1328). Every answer closes
+its connection. A caller that takes
 more than 60 s to send a request's head or body is dropped. One JSON line per request goes
 to standard error (`{"event":"request",…}`).
 
@@ -325,10 +332,12 @@ to standard error (`{"event":"request",…}`).
 
 InDesign Server compatibility (PM-0022), an adapter on the generic core:
 
-- `paged ids serve -port N [-configuration NAME] [-console] [--bind ADDR]` serves InDesign
-  Server's SOAP interface (`RunScript`, `BeginSession`, `EndSession`) on `paged-serve`,
-  with one instance whose documents persist between calls; the WSDL is at
-  `GET /service?wsdl` (engine ADR 1325, `docs/automation/soap.md`).
+- `paged ids serve -port N [InDesign Server's flags] [--instances N] [--script-timeout S] …`
+  serves InDesign Server's SOAP interface (`RunScript`, `BeginSession`, `EndSession`) on
+  `paged-serve`, with instances (one by default, each a supervised child process) whose
+  documents persist between calls and sessions that stay on their instance; the WSDL is at
+  `GET /service?wsdl` (engine ADRs 1325, 1329, `docs/automation/soap.md`; every flag in
+  `docs/automation/ids-flags.md`).
 - `paged ids wsdl [--location URL]` prints that description.
 - `paged ids run <script> [--arg name=value]… [--lang javascript|uxpscript] [--json]` runs
   a script as `RunScript` runs it, through the same function, without HTTP.

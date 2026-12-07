@@ -224,3 +224,16 @@ and a server, when one is available, confirm it.
 - The rows of the right-hand column move to the left as a real server confirms them, or change.
 - Phase 2A brings the full flag table, configurations and named instances, the admin port (a second
   listener), several instances with a session pinned to one, child-process isolation and timeouts.
+
+## Amendment 2026-12-06 — the full command line, instances and sessions on them
+
+[ADR 1329](1329-indesign-servers-command-line-engines-and-uxp-map-onto-the-server.md) maps InDesign
+Server's whole flag table onto the server of [ADR 1328](1328-instances-run-in-supervised-processes.md)
+(§8's "the full flag table is Phase 2A"; `docs/automation/ids-flags.md`): `start` runs
+`--instances` instances, in child processes by default, behind one port or one each, with the admin
+endpoint on `-adminport` (§1); a session is bound to its connection and to an instance, and a call
+whose instance failed answers a `SOAP-ENV:Server` fault that says so (§§5, 7); a `RunScript` crosses
+into the instance as JSON, where the worker runs it through `script::run` as before (§6). New rows of
+the table above, awaiting a real server: `-timeout` and `-sleep`'s meaning, the unconfirmed flags,
+the error list's levels and length, the `ping` time stamp's zone, whether a session holds its
+instance against others, and a crash answered as a fault rather than a dropped connection.

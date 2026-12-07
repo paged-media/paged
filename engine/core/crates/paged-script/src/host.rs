@@ -229,9 +229,37 @@ pub fn run_on_host(
     budget: ScriptBudget,
     clock: &Clock<'_>,
 ) -> ScriptResult {
+    run_on_host_in(host, None, source, budget, clock)
+}
+
+/// [`run_on_host`] in the persistent engine `engine` of the host (engine
+/// ADR 1328; [`crate::engines`]): its globals are what the engine's earlier
+/// runs left. `None` runs in a fresh context, as [`run_on_host`] does. An
+/// engine whose run a budget stopped is not kept.
+pub fn run_on_host_in(
+    host: &mut dyn DocumentHost,
+    engine: Option<&str>,
+    source: &str,
+    budget: ScriptBudget,
+    clock: &Clock<'_>,
+) -> ScriptResult {
+    let kept =
+        engine.and_then(|name| crate::engines::engines(host).take(crate::engines::PAGED, name));
     let _guard = arm(host, &budget, clock);
-    let mut ctx = budget::budgeted_context(&budget);
-    let mut outcome = crate::evaluate(&mut ctx, source, &budget);
+
+    let (mut ctx, runs, mut outcome) = match kept {
+        Some(engine) => {
+            let mut ctx = engine.context;
+            budget::apply_limits(&mut ctx, &budget);
+            let outcome = crate::evaluate_installed(&mut ctx, source, &budget);
+            (ctx, engine.runs, outcome)
+        }
+        None => {
+            let mut ctx = budget::budgeted_context(&budget);
+            let outcome = crate::evaluate(&mut ctx, source, &budget);
+            (ctx, 0, outcome)
+        }
+    };
     if !matches!(outcome, Outcome::Failed(_)) {
         if let Err(e) = ctx.run_jobs() {
             outcome = Outcome::Failed(crate::format_error(&e, &mut ctx));
@@ -242,6 +270,12 @@ pub fn run_on_host(
     let budget_kind = error.as_deref().and_then(crate::classify_budget_message);
     let (writes, page_ids) = fold();
     let output = crate::take_output();
+    // A context a budget stopped is mid-script: never kept.
+    if let (Some(name), None) = (engine, budget_kind) {
+        let mut kept = crate::engines::Engine::new(ctx);
+        kept.runs = runs + 1;
+        with_host(|h| crate::engines::engines(h).keep(crate::engines::PAGED, name, kept));
+    }
     ScriptResult {
         output,
         error,

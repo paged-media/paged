@@ -240,13 +240,26 @@ fn main() -> Result<()> {
             bind,
             workers,
             queue,
+            isolation,
+            script_timeout,
+            port_per_instance,
+            admin_port,
+            home,
             assets,
-        } => paged_cli::serve::run(
+        } => paged_cli::serve::run(paged_cli::serve::ServeArgs {
             port,
-            &bind,
+            bind,
             assets,
-            paged_cli::serve::Concurrency::new(workers, queue),
-        ),
+            conc: paged_cli::serve::Concurrency::new(workers, queue),
+            isolation,
+            script_timeout,
+            port_per_instance,
+            admin_port,
+            home,
+        }),
+        Command::InternalInstance { kind, config } => {
+            std::process::exit(paged_cli::instance::run(&kind, &config))
+        }
         Command::Ids { what } => match what {
             paged_cli::cli::IdsCommand::Serve { flags } => paged_cli::ids::serve(&flags),
             paged_cli::cli::IdsCommand::Wsdl { location } => paged_cli::ids::print_wsdl(&location),

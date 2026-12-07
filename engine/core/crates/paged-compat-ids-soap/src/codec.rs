@@ -44,7 +44,8 @@ const MAX_DEPTH: usize = 64;
 const MAX_ELEMENTS: usize = 100_000;
 
 /// `RunScript`'s parameters.
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+#[derive(Debug, Clone, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RunScriptParameters {
     pub script_text: Option<String>,
     pub script_language: Option<String>,
@@ -130,7 +131,8 @@ impl std::fmt::Display for Fault {
 }
 
 /// `RunScript`'s answer.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, serde::Serialize, serde::Deserialize)]
+#[serde(rename_all = "camelCase")]
 pub struct RunScriptResult {
     /// 0 when the script ran to its end.
     pub error_number: i32,

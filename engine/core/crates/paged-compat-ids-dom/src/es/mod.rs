@@ -60,7 +60,7 @@ pub use pre::{preprocess, SourceFile, Unit};
 pub enum Directive {
     /// `#target indesign` (the application a script is for; paged runs it).
     Target(String),
-    /// `#targetengine session` (a persistent engine; Phase 2A).
+    /// `#targetengine session` (a persistent engine: [`crate::engine`]).
     TargetEngine(String),
     /// `#include "lib.jsxinc"`.
     Include(String),
@@ -93,6 +93,16 @@ pub(crate) struct EsState {
 }
 
 impl EsState {
+    /// A kept engine's state for its next run (engine ADR 1329): the
+    /// script's folder and clock are the new run's, nothing is mid-way.
+    pub fn renew(&mut self, current: VPath, started_ms: f64) {
+        self.current = current;
+        self.started_ms = started_ms;
+        self.hires_last = None;
+        self.eval_depth = 0;
+        self.last_error = None;
+    }
+
     pub fn new(folders: path::Folders, current: VPath, started_ms: f64) -> EsState {
         EsState {
             units: Vec::new(),
