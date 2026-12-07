@@ -312,8 +312,9 @@ fn data_merge() {
     assert_eq!(out["records"][1]["number"], 2);
     let stories = ok(&mut m, "JSON.parse(paged.stories()).length");
     assert_eq!(last_line(&stories), "2", "one story per record");
-    // A data source's path needs a host; a page with no <<field>> merges
-    // nothing; an unknown option is refused.
+    // A data source's path is read from the host's sandbox (every host
+    // merges through `DocumentHost::data_merge`); a page with no <<field>>
+    // merges nothing; an unknown option is refused.
     let e = err(
         &mut blank(),
         r#"paged.dataMerge({ records: { fields: ["a"], rows: [] } })"#,
@@ -330,7 +331,7 @@ fn data_merge() {
         r#"const a = paged.open("/in/a.idml");
            try { a.dataMerge("/in/data.csv") } catch (e) { console.log(e.code) }"#,
     );
-    assert_eq!(out, ["[log] unsupported"]);
+    assert_eq!(out, ["[log] notFound"]);
 }
 
 /// paged.data's bindings are the host's (engine ADR 1350; `paged-host`'s

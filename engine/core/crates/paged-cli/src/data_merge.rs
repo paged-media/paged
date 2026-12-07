@@ -18,7 +18,8 @@
 
 //! `paged data merge` (engine ADR 1350): the document's record template
 //! filled once per record of a data source, through the host's merge
-//! (`paged_host::merge`), which a script reaches as `doc.dataMerge(path)`.
+//! (`DocumentHost::data_merge`), which a script reaches as
+//! `doc.dataMerge(path)`.
 //! The flags fill `DataMergeOptions`, the type a script's option object
 //! deserialises into.
 
@@ -29,7 +30,6 @@ use paged_host_api::DataMergeOptions;
 use serde::de::DeserializeOwned;
 use serde_json::Value;
 
-use crate::engine::Session;
 use crate::export::{export_bytes, format_for, PdfOptions};
 use crate::options::DocumentOptions;
 
@@ -120,7 +120,9 @@ impl MergeFlags {
     }
 }
 
-/// `paged data merge <doc> --source <file> -o <out>`.
+/// `paged data merge <doc> --source <file> -o <out>`: on the application
+/// host, the file system its sandbox (`/` the root), through the host's
+/// merge — the one a script's `doc.dataMerge(path)` runs.
 pub fn run(
     doc: &Path,
     source: &Path,
@@ -130,24 +132,43 @@ pub fn run(
     pdf: &PdfOptions,
     assets: &DocumentOptions,
 ) -> Result<()> {
+    use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink};
+    use paged_host_api::{DocumentHost, VPath};
     let format = format_for(out)?;
     let options = flags.options()?;
-    let mut session = Session::new();
-    assets.open(&mut session, doc)?;
-    let bytes = std::fs::read(source).with_context(|| format!("read {}", source.display()))?;
-    let name = source
-        .file_name()
-        .map(|n| n.to_string_lossy().into_owned())
+    let source =
+        std::path::absolute(source).with_context(|| format!("resolve {}", source.display()))?;
+    let root = source
+        .ancestors()
+        .last()
+        .map(Path::to_path_buf)
         .unwrap_or_default();
-    let dir = source.parent().unwrap_or_else(|| Path::new(""));
-    let mut read_image = |reference: &str| -> std::result::Result<Vec<u8>, String> {
-        let reference = reference.strip_prefix("file://").unwrap_or(reference);
-        let path = dir.join(reference);
-        std::fs::read(&path).map_err(|e| e.to_string())
-    };
-    let report =
-        paged_host::merge::merge_source(&mut session, &bytes, &name, &options, &mut read_image)?;
-    let written = export_bytes(&mut session, format, pdf)?;
+    let within = source
+        .strip_prefix(&root)
+        .unwrap_or(&source)
+        .components()
+        .map(|c| c.as_os_str().to_string_lossy().into_owned())
+        .collect::<Vec<_>>()
+        .join("/");
+    let source_path = VPath::parse(&format!("/{within}"))
+        .map_err(|e| anyhow!("{}: {}", source.display(), e.message))?;
+    let mut app = App::new(AppOptions {
+        mounts: vec![Mount {
+            at: VPath::root(),
+            dir: root,
+            writable: false,
+        }],
+        assets: assets.host(),
+        notices: NoticeSink::Stderr,
+        console: ConsoleSink::Keep,
+        profiles: Vec::new(),
+    });
+    let handle = app.open_file(doc, &paged_host::OpenOptions::default())?;
+    let report = app
+        .data_merge(handle, &source_path, &options)
+        .map_err(paged_host::app::host_error)?;
+    let report: paged_merge::MergeReport = serde_json::from_value(report)?;
+    let written = export_bytes(app.session(handle)?, format, pdf)?;
     std::fs::write(out, &written).with_context(|| format!("write {}", out.display()))?;
     if json_out {
         println!("{}", serde_json::to_string_pretty(&report)?);

@@ -37,10 +37,10 @@ pub use mounts::{Mount, MountFs};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::CanvasModel;
 use paged_host_api::{
-    ConsoleChannel, DataApplyOptions, DataMergeOptions, DocHandle, DocumentHost, DocumentInfo,
-    ExportProfile, ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind,
-    HostInfo, HostState, NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice,
-    TemplateFieldValue, VPath,
+    ConsoleChannel, DataApplyOptions, DocHandle, DocumentHost, DocumentInfo, ExportProfile,
+    ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo,
+    HostState, NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice, TemplateFieldValue,
+    VPath,
 };
 use paged_script::{ScriptBudget, ScriptResult};
 
@@ -780,33 +780,6 @@ impl DocumentHost for App {
         job: &serde_json::Value,
     ) -> std::result::Result<serde_json::Value, HostError> {
         crate::data::run_batch(job.clone()).map_err(data_error)
-    }
-
-    fn data_merge(
-        &mut self,
-        doc: DocHandle,
-        source: &VPath,
-        options: &DataMergeOptions,
-    ) -> std::result::Result<serde_json::Value, HostError> {
-        let bytes = self.fs.read(source)?;
-        let dir = source.parent().unwrap_or_else(VPath::root);
-        let fs = self.fs.clone();
-        let mut read_image = |reference: &str| -> std::result::Result<Vec<u8>, String> {
-            let at = VPath::root()
-                .join(&crate::merge::beside(dir.as_str(), reference))
-                .map_err(|e| e.message)?;
-            fs.read(&at).map_err(|e| e.message)
-        };
-        let name = source.file_name().unwrap_or("source.csv").to_string();
-        let report = crate::merge::merge_source(
-            self.session(doc)?,
-            &bytes,
-            &name,
-            options,
-            &mut read_image,
-        )?;
-        serde_json::to_value(report)
-            .map_err(|e| HostError::new(HostErrorKind::Engine, e.to_string()))
     }
 
     fn read(

@@ -67,7 +67,6 @@ pub mod data;
 mod error;
 pub mod export;
 pub mod link;
-pub mod merge;
 mod open;
 pub mod package;
 pub mod profiles;

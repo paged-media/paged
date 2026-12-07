@@ -43,6 +43,7 @@
 //! `Send`.
 
 mod fs;
+pub mod merge;
 pub mod options;
 mod path;
 pub mod profiles;
@@ -202,16 +203,17 @@ pub trait DocumentHost {
 
     /// Merge the records of the data source `source` (a CSV or tab-delimited
     /// text file, read by InDesign's Data Merge rules) into the document
-    /// through its record template (engine ADR 1350), the image fields'
-    /// pictures read beside the data source. Answers the merge's report.
+    /// through its record template (engine ADR 1350), each image field's
+    /// picture placed from beside the data source (the host's `place`).
+    /// Answers the merge's report. Every host merges through this one
+    /// function: the source and the pictures come from its sandbox.
     fn data_merge(
         &mut self,
         doc: DocHandle,
         source: &VPath,
         options: &DataMergeOptions,
     ) -> Result<serde_json::Value, HostError> {
-        let _ = (doc, source, options);
-        Err(unsupported("merge data"))
+        merge::merge_source(self, doc, source, options)
     }
 
     // paged.data's bindings a document carries (core ADR 1014), on the host
