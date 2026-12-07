@@ -174,4 +174,6 @@ snapshot and its read moved from `object-model.ts` into `version-commit.ts` besi
 `test/undo-race.spec.ts` (real engines) orders one undo before the commit, between the commit
 and the refresh, and inside the refresh, and checks the workbook against the label, the binding
 against the history and the redo; `test/refresh-step.spec.ts` covers the count from the commit;
-the editor's `test/unit/client/history-hold.test.ts` covers the hold and the registry's writes.
+the editor's `test/unit/client/history-hold.test.ts` covers the hold and the registry's writes;
+and the editor's PP-SHEET-4 is PP-SHEET-1 with the label read the commit waits on held 1.5 s
+(`?debug=chaos`), so the undo lands where PP-SHEET-1's once did, every time.
