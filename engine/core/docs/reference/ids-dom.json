@@ -2,18 +2,18 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 285,
-      "bound": 285,
+      "members": 327,
+      "bound": 327,
       "unsupported": 0,
-      "runnable": 285
+      "runnable": 327
     },
     "percent": 100.0,
     "byClass": {
       "Application": {
-        "members": 15,
-        "bound": 15,
+        "members": 17,
+        "bound": 17,
         "unsupported": 0,
-        "runnable": 15
+        "runnable": 17
       },
       "CharacterStyle": {
         "members": 8,
@@ -27,11 +27,29 @@
         "unsupported": 0,
         "runnable": 3
       },
-      "Document": {
-        "members": 38,
-        "bound": 38,
+      "DataMerge": {
+        "members": 8,
+        "bound": 8,
         "unsupported": 0,
-        "runnable": 38
+        "runnable": 8
+      },
+      "DataMergeOption": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 6
+      },
+      "DataMergePreference": {
+        "members": 11,
+        "bound": 11,
+        "unsupported": 0,
+        "runnable": 11
+      },
+      "Document": {
+        "members": 41,
+        "bound": 41,
+        "unsupported": 0,
+        "runnable": 41
       },
       "DocumentPreference": {
         "members": 13,
@@ -106,10 +124,10 @@
         "runnable": 26
       },
       "PageItem": {
-        "members": 38,
-        "bound": 38,
+        "members": 39,
+        "bound": 39,
         "unsupported": 0,
-        "runnable": 38
+        "runnable": 39
       },
       "Paragraph": {
         "members": 4,
@@ -128,6 +146,18 @@
         "bound": 0,
         "unsupported": 0,
         "runnable": 0
+      },
+      "PreflightProcess": {
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
+      },
+      "PreflightProfile": {
+        "members": 3,
+        "bound": 3,
+        "unsupported": 0,
+        "runnable": 3
       },
       "Rectangle": {
         "members": 0,
@@ -186,8 +216,8 @@
     },
     "byBind": {
       "collection": 2,
-      "native": 154,
-      "noop": 2,
+      "native": 179,
+      "noop": 19,
       "object": 116,
       "session": 11
     }
@@ -495,6 +525,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:do-script"
+        },
+        {
+          "name": "preflightProfiles",
+          "kind": "property",
+          "type": "PreflightProfiles",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-profiles"
+        },
+        {
+          "name": "preflightProcesses",
+          "kind": "property",
+          "type": "PreflightProcesses",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-processes"
         }
       ]
     },
@@ -601,6 +647,250 @@
           "units": "none",
           "access": "rw",
           "bind": "object:swatch.value"
+        }
+      ]
+    },
+    {
+      "name": "DataMerge",
+      "extends": null,
+      "collection": null,
+      "address": "doc",
+      "specifier": "data-merge",
+      "members": [
+        {
+          "name": "selectDataSource",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:dm-select-source"
+        },
+        {
+          "name": "mergeRecords",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:dm-merge-records"
+        },
+        {
+          "name": "exportFile",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:dm-export-file"
+        },
+        {
+          "name": "removeDataSource",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:dm-remove-source"
+        },
+        {
+          "name": "updateDataSource",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:dm-update-source"
+        },
+        {
+          "name": "dataMergePreferences",
+          "kind": "property",
+          "type": "DataMergePreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:dm-preferences"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "DataMergeOption",
+      "extends": null,
+      "collection": null,
+      "address": "doc",
+      "specifier": "data-merge-option",
+      "members": [
+        {
+          "name": "fittingOption",
+          "kind": "property",
+          "type": "enum:Fitting",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "Fitting.PROPORTIONAL"
+        },
+        {
+          "name": "centerImage",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "false"
+        },
+        {
+          "name": "linkImages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "true"
+        },
+        {
+          "name": "removeBlankLines",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "false"
+        },
+        {
+          "name": "createNewDocument",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:mergeRecords makes a new document",
+          "default": "true"
+        },
+        {
+          "name": "documentSize",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a merged document is one document",
+          "default": "50"
+        }
+      ]
+    },
+    {
+      "name": "DataMergePreference",
+      "extends": null,
+      "collection": null,
+      "address": "doc",
+      "specifier": "data-merge-preference",
+      "members": [
+        {
+          "name": "recordSelection",
+          "kind": "property",
+          "type": "enum:RecordSelection",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "RecordSelection.ALL_RECORDS"
+        },
+        {
+          "name": "recordNumber",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "1"
+        },
+        {
+          "name": "recordRange",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "\"1-0\""
+        },
+        {
+          "name": "recordsPerPage",
+          "kind": "property",
+          "type": "enum:RecordsPerPage",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "RecordsPerPage.SINGLE_RECORD"
+        },
+        {
+          "name": "arrangeBy",
+          "kind": "property",
+          "type": "enum:ArrangeBy",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "ArrangeBy.ROWS_FIRST"
+        },
+        {
+          "name": "rowSpacing",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "0"
+        },
+        {
+          "name": "columnSpacing",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:kept for the merge",
+          "default": "0"
+        },
+        {
+          "name": "topMargin",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged merges into the template page's margins",
+          "default": "0"
+        },
+        {
+          "name": "leftMargin",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged merges into the template page's margins",
+          "default": "0"
+        },
+        {
+          "name": "bottomMargin",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged merges into the template page's margins",
+          "default": "0"
+        },
+        {
+          "name": "rightMargin",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged merges into the template page's margins",
+          "default": "0"
         }
       ]
     },
@@ -914,6 +1204,30 @@
           "units": "none",
           "access": "rw",
           "bind": "native:properties"
+        },
+        {
+          "name": "dataMergeProperties",
+          "kind": "property",
+          "type": "DataMerge",
+          "units": "none",
+          "access": "r",
+          "bind": "native:data-merge"
+        },
+        {
+          "name": "dataMergeOptions",
+          "kind": "property",
+          "type": "DataMergeOption",
+          "units": "none",
+          "access": "r",
+          "bind": "native:data-merge-options"
+        },
+        {
+          "name": "packageForPrint",
+          "kind": "method",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:package-for-print"
         }
       ]
     },
@@ -2214,6 +2528,14 @@
           "units": "none",
           "access": "rw",
           "bind": "native:properties"
+        },
+        {
+          "name": "exportFile",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:export-snippet"
         }
       ]
     },
@@ -2338,6 +2660,112 @@
       "address": "frame",
       "specifier": "polygon",
       "members": []
+    },
+    {
+      "name": "PreflightProcess",
+      "extends": null,
+      "collection": "PreflightProcesses",
+      "address": null,
+      "specifier": "preflight-process",
+      "members": [
+        {
+          "name": "waitForProcess",
+          "kind": "method",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-wait"
+        },
+        {
+          "name": "processResults",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-results"
+        },
+        {
+          "name": "aggregatedResults",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-aggregated"
+        },
+        {
+          "name": "appliedProfile",
+          "kind": "property",
+          "type": "PreflightProfile",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-profile"
+        },
+        {
+          "name": "targetObject",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-target"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "PreflightProfile",
+      "extends": null,
+      "collection": "PreflightProfiles",
+      "address": null,
+      "specifier": "preflight-profile",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preflight-profile-name"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
     },
     {
       "name": "Rectangle",
@@ -2977,6 +3405,14 @@
       "item": "Polygon"
     },
     {
+      "name": "PreflightProcesses",
+      "item": "PreflightProcess"
+    },
+    {
+      "name": "PreflightProfiles",
+      "item": "PreflightProfile"
+    },
+    {
       "name": "Rectangles",
       "item": "Rectangle"
     },
@@ -3053,6 +3489,23 @@
           "name": "BOTTOM_RIGHT_ANCHOR",
           "value": 1095656050,
           "fourcc": "ANbr",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ArrangeBy",
+      "values": [
+        {
+          "name": "ROWS_FIRST",
+          "value": 1684886118,
+          "fourcc": "dmRf",
+          "source": "observed"
+        },
+        {
+          "name": "COLUMNS_FIRST",
+          "value": 1684882278,
+          "fourcc": "dmCf",
           "source": "observed"
         }
       ]
@@ -3217,6 +3670,12 @@
           "value": 1768189292,
           "fourcc": "idml",
           "source": "observed"
+        },
+        {
+          "name": "INDESIGN_SNIPPET",
+          "value": 1936617588,
+          "fourcc": "snpt",
+          "source": "observed"
         }
       ]
     },
@@ -3263,6 +3722,53 @@
           "name": "APPLY_FRAME_FITTING_OPTIONS",
           "value": 1634100847,
           "fourcc": "affo",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "Fitting",
+      "values": [
+        {
+          "name": "PROPORTIONAL",
+          "value": 1684885618,
+          "fourcc": "dmPr",
+          "source": "observed"
+        },
+        {
+          "name": "FILL_PROPORTIONAL",
+          "value": 1684883056,
+          "fourcc": "dmFp",
+          "source": "observed"
+        },
+        {
+          "name": "FIT_CONTENT_TO_FRAME",
+          "value": 1684883043,
+          "fourcc": "dmFc",
+          "source": "observed"
+        },
+        {
+          "name": "FIT_FRAME_TO_CONTENT",
+          "value": 1684883046,
+          "fourcc": "dmFf",
+          "source": "observed"
+        },
+        {
+          "name": "CONTENT_AWARE_FITTING",
+          "value": 1684882241,
+          "fourcc": "dmCA",
+          "source": "observed"
+        },
+        {
+          "name": "PRESERVE_SIZES",
+          "value": 1684885619,
+          "fourcc": "dmPs",
+          "source": "observed"
+        },
+        {
+          "name": "HONOUR_EXISTING_STYLE",
+          "value": 1684883539,
+          "fourcc": "dmHS",
           "source": "observed"
         }
       ]
@@ -3453,6 +3959,46 @@
           "name": "SINGLE_SIDED",
           "value": 1970496888,
           "fourcc": "usex",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "RecordSelection",
+      "values": [
+        {
+          "name": "ALL_RECORDS",
+          "value": 1684881778,
+          "fourcc": "dmAr",
+          "source": "observed"
+        },
+        {
+          "name": "ONE_RECORD",
+          "value": 1684885362,
+          "fourcc": "dmOr",
+          "source": "observed"
+        },
+        {
+          "name": "RANGE",
+          "value": 1684886130,
+          "fourcc": "dmRr",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "RecordsPerPage",
+      "values": [
+        {
+          "name": "SINGLE_RECORD",
+          "value": 1684886386,
+          "fourcc": "dmSr",
+          "source": "observed"
+        },
+        {
+          "name": "MULTIPLE_RECORD",
+          "value": 1684884850,
+          "fourcc": "dmMr",
           "source": "observed"
         }
       ]

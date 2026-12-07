@@ -147,7 +147,7 @@ fn page_span(
 
 /// The profile a preset argument names: a preset object or a name;
 /// `undefined` is paged's standard profile.
-fn profile_of(
+pub(crate) fn profile_of(
     ctx: &mut Context,
     class: &ClassDef,
     member: &MemberDef,

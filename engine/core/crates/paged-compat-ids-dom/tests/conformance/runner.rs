@@ -19,14 +19,16 @@
 //! Runners: what runs a case in paged and observes it. Every runner
 //! answers the same [`Observation`], in the shape InDesign's recording has,
 //! so the comparison does not know which surface ran the script. The first
-//! is [`AdapterRunner`] (`paged_compat_ids_dom::run` on the test host);
+//! is [`AdapterRunner`] (`paged_compat_ids_dom::run` on the application
+//! host, `paged-host`'s `App`, as `paged ids serve` gives an instance);
 //! the CLI's `paged ids run`, the SOAP service and `paged serve` join as
 //! further runners of the same trait.
 
 use std::path::{Path, PathBuf};
 
 use paged_compat_ids_dom::{run, IdsError, IdsValue, Language, Origin, RunBudget, RunRequest};
-use paged_host_api::{TestHost, VPath};
+use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
+use paged_host_api::VPath;
 use serde_json::{json, Value};
 
 use super::case::{files, Case, Kind, WORK};
@@ -121,15 +123,18 @@ pub fn shim_error(e: &IdsError) -> Value {
     })
 }
 
-/// The adapter on the test host: a fresh host per case, the job's folder at
-/// `/ids-work` of its sandbox, fonts from `corpus/fonts`.
+/// The adapter on the application host: a fresh host per case, the job's
+/// folder at `/ids-work` of its sandbox, the documents opened with the
+/// case's fonts from `corpus/fonts`. The host every server instance is,
+/// so a case replays the package, the data merge and every other host
+/// function a production run reaches.
 pub struct AdapterRunner {
     /// `engine/core/corpus/fonts`.
     pub fonts: PathBuf,
 }
 
 impl AdapterRunner {
-    fn host(&self, case: &Case, root: &Path) -> TestHost {
+    fn host(&self, case: &Case, root: &Path) -> App {
         let paths: Vec<PathBuf> = case
             .config
             .fonts
@@ -142,11 +147,20 @@ impl AdapterRunner {
                 }
             })
             .collect();
-        let options = paged_canvas::CanvasOptions {
-            font_registry: paged_canvas::font_registry_from_paths(&paths),
-            ..Default::default()
-        };
-        TestHost::with_options(root, options)
+        App::new(AppOptions {
+            mounts: vec![Mount {
+                at: VPath::root(),
+                dir: root.to_path_buf(),
+                writable: true,
+            }],
+            assets: OpenOptions {
+                fonts: paths,
+                ..OpenOptions::default()
+            },
+            notices: NoticeSink::Keep,
+            console: ConsoleSink::Discard,
+            profiles: Vec::new(),
+        })
     }
 }
 

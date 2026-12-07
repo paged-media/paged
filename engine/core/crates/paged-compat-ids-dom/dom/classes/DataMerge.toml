@@ -1,0 +1,59 @@
+# A document's Data Merge (`doc.dataMergeProperties`; engine ADR 1354):
+# InDesign's names onto paged's data merge (engine ADR 1350). The data
+# source a script selects is kept for the session, by document.
+name = "DataMerge"
+address = "doc"
+specifier = "data-merge"
+
+# selectDataSource(file): the CSV or tab-delimited text the merge reads.
+[[member]]
+name = "selectDataSource"
+kind = "method"
+type = "undefined"
+bind = "native:dm-select-source"
+
+# mergeRecords(): a new document of the merged records (the template
+# consumed in a copy of the document), as InDesign's.
+[[member]]
+name = "mergeRecords"
+kind = "method"
+type = "undefined"
+bind = "native:dm-merge-records"
+
+# exportFile(to, dataMergePreset): the merged records straight to PDF,
+# through the preset's export profile; no merged document is left open.
+[[member]]
+name = "exportFile"
+kind = "method"
+type = "undefined"
+bind = "native:dm-export-file"
+
+[[member]]
+name = "removeDataSource"
+kind = "method"
+type = "undefined"
+bind = "native:dm-remove-source"
+
+# The data source is read when the records merge; there is nothing to
+# update before.
+[[member]]
+name = "updateDataSource"
+kind = "method"
+type = "undefined"
+bind = "native:dm-update-source"
+
+[[member]]
+name = "dataMergePreferences"
+type = "DataMergePreference"
+bind = "native:dm-preferences"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

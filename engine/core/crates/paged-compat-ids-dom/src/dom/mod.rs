@@ -34,7 +34,10 @@ mod convert;
 mod doc;
 mod export;
 mod items;
+mod jobs;
 mod server;
+
+pub(crate) use jobs::Preflight;
 
 use std::collections::BTreeMap;
 
@@ -107,6 +110,10 @@ pub(crate) enum Target {
     Every(Box<Coll>),
     /// An error of the instance's error list, by its position.
     ListError(usize),
+    /// A preflight profile, by its index in [`jobs::PROFILES`].
+    Profile(usize),
+    /// A preflight process of the run, by its index.
+    Process(usize),
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -119,6 +126,8 @@ impl Target {
             Target::Preset(i) => format!("preset:{i}"),
             Target::Every(c) => format!("every:{}", c.specifier),
             Target::ListError(i) => format!("error:{i}"),
+            Target::Profile(i) => format!("profile:{i}"),
+            Target::Process(i) => format!("process:{i}"),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -686,6 +695,13 @@ fn get_property(
             "compat-version" => Ok(js_string!(crate::COMPAT_VERSION).into()),
             "measurement-unit" | "pdf-page-range" => preference(ctx, class, member),
             "pdf-export-presets" => coll::collection(ctx, export::presets()),
+            "preflight-profiles" => coll::collection(ctx, jobs::profiles()),
+            "preflight-processes" => coll::collection(ctx, jobs::processes()),
+            "preflight-profile-name"
+            | "preflight-results"
+            | "preflight-aggregated"
+            | "preflight-profile"
+            | "preflight-target" => jobs::preflight_get(ctx, r, class, member, resolver),
             "server-settings" => own_object(ctx, "ServerSetting"),
             "server-setting" => Ok(server::setting(ctx, member.name)),
             "error-list" => coll::collection(ctx, server::list()),
@@ -759,7 +775,15 @@ pub(crate) fn call(
             own_call(ctx, class, member, resolver, args)
         }
         Bind::Session { op } => doc::session_call(ctx, r, class, member, op, args),
-        Bind::Native { resolver } => items::call(ctx, r, class, member, resolver, args),
+        Bind::Native { resolver }
+            if resolver == "preflight-wait" || resolver == "preflight-remove" =>
+        {
+            jobs::preflight_call(ctx, r, class, member, resolver)
+        }
+        Bind::Native { resolver } => match jobs::call(ctx, r, class, member, resolver, args) {
+            Some(answer) => answer,
+            None => items::call(ctx, r, class, member, resolver, args),
+        },
         bind => Err(not_run(ctx, class, member, bind)),
     }
 }

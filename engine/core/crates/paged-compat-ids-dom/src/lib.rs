@@ -145,6 +145,26 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("document-preferences", true),
     ("page-side", true),
     ("do-script", true),
+    // Engine ADR 1354 — data merge, snippets, preflight, package.
+    ("data-merge", true),
+    ("data-merge-options", true),
+    ("dm-preferences", true),
+    ("dm-select-source", true),
+    ("dm-merge-records", true),
+    ("dm-export-file", true),
+    ("dm-remove-source", true),
+    ("dm-update-source", true),
+    ("package-for-print", true),
+    ("export-snippet", true),
+    ("preflight-profiles", true),
+    ("preflight-processes", true),
+    ("preflight-profile-name", true),
+    ("preflight-wait", true),
+    ("preflight-results", true),
+    ("preflight-aggregated", true),
+    ("preflight-profile", true),
+    ("preflight-target", true),
+    ("preflight-remove", true),
 ];
 
 /// The version of the scripting object model the adapter answers as
@@ -269,9 +289,17 @@ pub struct DomSessionState {
     pub(crate) env: std::collections::BTreeMap<String, String>,
     /// The document InDesign calls active: the last opened with a window.
     pub(crate) active: Option<u32>,
+    /// `app.documents`' order as the last document opened with a window
+    /// left it (newest first); those opened since without one follow.
+    pub(crate) order: Vec<u32>,
     /// The ids given to objects whose `Self` is not InDesign's number, by
     /// document and `Self`.
     pub(crate) ids: std::collections::BTreeMap<(u32, String), i64>,
+    /// The data source a script selected for a document's Data Merge (engine
+    /// ADR 1354), by document.
+    pub(crate) data_sources: std::collections::BTreeMap<u32, String>,
+    /// The file a document was opened from (a merge copies it).
+    pub(crate) opened_from: std::collections::BTreeMap<u32, String>,
 }
 
 /// The state of one run, held in its context while it runs.
@@ -290,6 +318,8 @@ pub(crate) struct RunState {
     pub es: es::EsState,
     /// The door to paged's object model (`model.js`), once installed.
     pub model: Option<boa_engine::JsObject>,
+    /// The preflights the run started (`app.preflightProcesses.add`).
+    pub preflights: Vec<dom::Preflight>,
 }
 
 impl RunState {
@@ -440,6 +470,7 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         uxp_result: None,
         es,
         model,
+        preflights: Vec::new(),
     }));
 
     // From here until the link is dropped and paged's object model is

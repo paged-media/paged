@@ -1,0 +1,51 @@
+# A preflight of a document by a profile (`app.preflightProcesses.add(doc,
+# profile)`; engine ADR 1354): paged's preflight (engine ADR 1352) runs when
+# the process is added, so it has finished when a script waits for it.
+name = "PreflightProcess"
+collection = "PreflightProcesses"
+specifier = "preflight-process"
+
+[[member]]
+name = "waitForProcess"
+kind = "method"
+type = "bool"
+bind = "native:preflight-wait"
+
+# "None", or "Errors Found".
+[[member]]
+name = "processResults"
+type = "string"
+bind = "native:preflight-results"
+
+# [document name, profile name, [[rule, item, page] …]].
+[[member]]
+name = "aggregatedResults"
+type = "array"
+bind = "native:preflight-aggregated"
+
+[[member]]
+name = "appliedProfile"
+type = "PreflightProfile"
+bind = "native:preflight-profile"
+
+[[member]]
+name = "targetObject"
+type = "Document"
+bind = "native:preflight-target"
+
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:preflight-remove"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

@@ -1,0 +1,57 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "data-merge-export",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "cc2c04c1a97b0531aed91fab78de203f5e7d10fbff61dfb96b56671ad73c8bfe",
+  "result": [
+    true,
+    false,
+    true,
+    false,
+    true,
+    true,
+    3,
+    1,
+    true
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 1,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              36,
+              36,
+              96,
+              276
+            ],
+            "contents": "<<name>>\rCode: <<sku>>",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "<<name>>\rCode: <<sku>>"
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/merged.pdf",
+      "bytes": 7469,
+      "sha256": "cfe2463ce4132cf7a0bc4ba3745042a1f723533ae8c71ec6a6073fc8e90f0c8e"
+    }
+  ]
+}

@@ -25,3 +25,9 @@ name = "INDESIGN_MARKUP"
 fourcc = "idml"
 value = 1768189292
 source = "observed"
+
+[[value]]
+name = "INDESIGN_SNIPPET"
+fourcc = "snpt"
+value = 1936617588
+source = "observed"

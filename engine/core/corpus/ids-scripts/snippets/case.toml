@@ -1,0 +1,25 @@
+# Phase 5 (engine ADRs 1351, 1354): page items as IDML snippets. A text
+# frame exported as a snippet and placed back at a point; a snippet paged
+# wrote (input/paged.idms, `paged snippet export` of the template's page 2
+# frame) placed at its original location; a snippet InDesign wrote
+# (input/indesign.idms, InDesign 20.0.1's export of the template's body
+# frame) placed at a point. InDesign places paged's snippet, and paged
+# places InDesign's, where the other does.
+description = "IDML snippets: export a frame, place snippets paged and InDesign wrote, at a point and in place"
+covers = ["exportFile", "ExportFormat.INDESIGN_SNIPPET", "place"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+# InDesign's snippet and paged's differ in bytes (each writes its own
+# resources); both are snippets, placed back above.
+[[export]]
+path = "output/headline.idms"
+compare = "exists"

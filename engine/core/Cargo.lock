@@ -4333,6 +4333,7 @@ dependencies = [
  "paged-action",
  "paged-canvas",
  "paged-fidelity",
+ "paged-host",
  "paged-host-api",
  "paged-introspect",
  "paged-script",

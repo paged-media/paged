@@ -170,7 +170,8 @@ pub(crate) fn live(ctx: &mut Context, r: &DomRef, member: &str) -> JsResult<(u32
 pub(crate) fn is_valid(ctx: &mut Context, r: &DomRef) -> JsResult<bool> {
     Ok(match &r.target {
         Target::Own | Target::Every(_) => true,
-        Target::Preset(_) => true,
+        Target::Preset(_) | Target::Profile(_) => true,
+        Target::Process(i) => super::jobs::live_processes(ctx).contains(i),
         Target::ListError(i) => *i < super::server::entries(ctx).len(),
         Target::Nothing => false,
         Target::Doc { doc, address } => model::state(ctx, *doc, address)? == State::Valid,
@@ -1032,8 +1033,11 @@ fn open(
     )
     .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
     let doc = doc.as_number().unwrap_or(0.0) as u32;
+    with_state(ctx, |s| {
+        s.session.opened_from.insert(doc, path.as_str().to_string())
+    });
     if args.get_or_undefined(1).as_boolean() != Some(false) {
-        with_state(ctx, |s| s.session.active = Some(doc));
+        coll::windowed(ctx, doc)?;
     }
     document(ctx, doc)
 }

@@ -48,6 +48,9 @@ getrandom = { version = "0.4", features = ["wasm_js"] }
 
 [dev-dependencies]
 paged-host-api = { path = "../paged-host-api", features = ["test-host"] }
+# The conformance cases replay on the application host (`App`), as a server
+# instance runs them: the adapter depends on the core, never the reverse.
+paged-host = { path = "../paged-host" }
 tempfile = "3"
 # The conformance harness (tests/conformance, engine ADR 1326): the test
 # host's fonts, the PDF comparison, the cases' TOML, digests, the skip
