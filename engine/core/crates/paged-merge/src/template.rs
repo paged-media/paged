@@ -630,6 +630,35 @@ mod tests {
         );
     }
 
+    /// A merged frame copies only what its template frame sets beyond a
+    /// fresh one: a property every frame reads at its default would cost an
+    /// operation per record for nothing. A fresh text frame and a fresh
+    /// graphic frame of the engine copy nothing; a property the engine adds
+    /// with a default the filter does not know fails here, named.
+    #[test]
+    fn a_fresh_frame_has_nothing_a_copy_takes_over() {
+        use paged_canvas::channel::Mutation;
+        let mut m =
+            CanvasModel::new_blank("t", 612.0, 792.0, paged_canvas::CanvasOptions::default())
+                .unwrap();
+        let page = paged_wire::PageId(m.pages()[0].self_id.clone());
+        let bounds = (72.0, 72.0, 144.0, 216.0);
+        for op in [
+            Mutation::InsertTextFrame {
+                page_id: page.clone(),
+                bounds,
+            },
+            Mutation::InsertFrame {
+                page_id: page.clone(),
+                bounds,
+            },
+        ] {
+            let made = m.apply_mutation(&op).unwrap().created_id.expect("a frame");
+            let copied = copied_frame_properties(&m, &made);
+            assert!(copied.is_empty(), "{made:?} copies {copied:?}");
+        }
+    }
+
     #[test]
     fn placeholders_are_found() {
         assert!(has_placeholder("SKU: <<sku>>"));

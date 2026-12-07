@@ -139,6 +139,10 @@ export interface DataEngineLike {
    *  order) through a record template (`MergeSpec` → `MergePlan`). Optional:
    *  absent on a wasm artifact built before the merge lane. */
   plan_merge?(query: string, spec: unknown): unknown;
+  /** Engine ADR 1350: the records a data merge of a query takes (its result
+   *  as delivered), which the engine's merge (`doc.dataMerge`) writes.
+   *  Optional: absent on a wasm artifact built before it. */
+  merge_records?(query: string): unknown;
   /** ADR 560: plan a catalogue (`CatalogueSpec` → `CataloguePlan`): per
    *  record or group, the value each bound template field takes. Optional:
    *  a wasm built before it lacks it. */

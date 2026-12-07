@@ -452,6 +452,18 @@ mod wasm {
             to_js(&plan)
         }
 
+        /// The records a data merge of `query` takes (engine ADR 1350): its
+        /// result as delivered, a record set the engine's merge reads
+        /// (`doc.dataMerge({ records })`). The engine lays the merge out and
+        /// writes it; nothing of it is computed here.
+        pub fn merge_records(&self, query: &str) -> Result<JsValue, JsValue> {
+            let records = self
+                .session
+                .merge_records(&QueryId::from(query))
+                .map_err(map_err)?;
+            to_js(records)
+        }
+
         /// ADR 560 — plan a catalogue of `query`'s records through a
         /// template's fields (`CatalogueSpec` → `CataloguePlan`): per record
         /// (or group), the value each field takes, or why it takes none.

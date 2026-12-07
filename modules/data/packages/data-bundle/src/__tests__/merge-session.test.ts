@@ -1,10 +1,10 @@
 // The session's Data Merge over a template it has consumed before.
 //
 // A `consume` merge removes the template frames, so the session keeps the
-// template it read to merge again over its own output. When the merge was
-// UNDONE, though, the template frames are back on the page: a re-merge must
-// read and consume them again, not reuse the stored template as if they were
-// gone (which left the <<field>> frame on every output page).
+// template the engine merged through and hands it back with every later
+// merge of the same id; the engine uses it only when the page holds no
+// template (after an undo of the merge the frames are back, and the engine
+// consumes them again: paged-merge's `a_consumed_template_merges_again`).
 
 import { describe, expect, it, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
@@ -38,9 +38,11 @@ function fakeEngine(): DataEngineLike {
     payload: () => ({ bindings: [], queries: [{ id: "q", sql: "SELECT 1" }] }),
     load_payload() {},
     free() {},
-    plan_merge: () => ({}),
-    merge_words: () => [],
-    merge_overset: () => [],
+    merge_records: () => ({
+      schema: { fields: [] },
+      columns: [],
+      row_count: 3,
+    }),
     query_record_count: () => 3,
   } as unknown as DataEngineLike;
 }
@@ -66,32 +68,22 @@ const template = {
   spec: { marginBox: [0, 0, 1, 1], frames: [] },
 };
 
-/** A session whose template reader answers `onPage()` in turn and whose
- *  writer records what it was asked to do. */
-async function session(onPage: (() => typeof template | null)[]) {
-  const writes: { template: unknown; templatePresent?: boolean }[] = [];
+/** A session whose engine merge answers the template it merged through,
+ *  and records the stored template it was handed. */
+async function session() {
+  const writes: { storedTemplate: unknown }[] = [];
   mock.module("../engine", () => ({
     ...actualEngine,
     bootEngine: async () => fakeEngine(),
   }));
   mock.module("../merge", () => ({
     ...actualMerge,
-    readMergeTemplate: async () => {
-      const t = onPage.shift()?.() ?? null;
-      return {
-        template: t,
-        diagnostics: t
-          ? []
-          : ["merge: no text frame with a <<field>> on the template page"],
-      };
-    },
     mergeRecords: async (
       _h: unknown,
-      _e: unknown,
-      t: unknown,
-      o: { templatePresent?: boolean },
+      _records: unknown,
+      o: { storedTemplate?: unknown },
     ) => {
-      writes.push({ template: t, templatePresent: o.templatePresent });
+      writes.push({ storedTemplate: o.storedTemplate ?? null });
       return {
         ok: true,
         plan: null,
@@ -100,6 +92,7 @@ async function session(onPage: (() => typeof template | null)[]) {
         overset: [],
         mutateCalls: 1,
         diagnostics: [],
+        template,
       };
     },
   }));
@@ -110,23 +103,21 @@ async function session(onPage: (() => typeof template | null)[]) {
 }
 
 describe("a consumed template merged again [data.lower.merge-writer]", () => {
-  it("over its own output: the stored template, nothing of it left to remove", async () => {
-    const { s, writes } = await session([() => template, () => null]);
+  it("the template the engine merged through is handed back with the next consuming merge", async () => {
+    const { s, writes } = await session();
     expect((await s.mergeRecords({ query: "q", template: "consume" })).ok).toBe(
       true,
     );
     expect((await s.mergeRecords({ query: "q", template: "consume" })).ok).toBe(
       true,
     );
-    expect(writes.map((w) => w.templatePresent)).toEqual([true, false]);
-    expect(writes[1]!.template).toBe(template);
+    expect(writes.map((w) => w.storedTemplate)).toEqual([null, template]);
   });
 
-  it("after the merge was undone: the template is on the page again and is consumed again", async () => {
-    const { s, writes } = await session([() => template, () => template]);
-    await s.mergeRecords({ query: "q", template: "consume" });
-    // Edit ▸ Undo took the merge back: the template frames are there again.
-    await s.mergeRecords({ query: "q", template: "consume" });
-    expect(writes.map((w) => w.templatePresent)).toEqual([true, true]);
+  it("a merge that keeps its template hands none back", async () => {
+    const { s, writes } = await session();
+    await s.mergeRecords({ query: "q", template: "keep" });
+    await s.mergeRecords({ query: "q", template: "keep" });
+    expect(writes.map((w) => w.storedTemplate)).toEqual([null, null]);
   });
 });

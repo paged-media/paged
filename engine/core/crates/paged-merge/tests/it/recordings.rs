@@ -72,6 +72,62 @@ fn normalise(s: &str) -> String {
     s.replace('\r', "\n").replace('\u{FEFF}', "")
 }
 
+/// A consumed template merged again (the editor's re-merge): over the
+/// merge's own output the page holds no template, and the one handed back
+/// is merged through, nothing of it left to remove; after an undo of the
+/// merge the template is on the page again and is read and consumed again,
+/// so no `<<field>>` frame is left on an output page.
+#[test]
+fn a_consumed_template_merges_again() {
+    let id = "single-record";
+    let bytes = std::fs::read(lane().join(format!("templates/{id}.idml"))).unwrap();
+    let csv = std::fs::read(lane().join(format!("csv/{id}.csv"))).unwrap();
+    let source = read_source(&csv, "d.csv", &SourceOptions::default()).unwrap();
+    let mut model = CanvasModel::load(id, &bytes, CanvasOptions::default()).unwrap();
+    let first = merge(
+        &mut model,
+        Records::Source(&source),
+        &DataMergeOptions::default(),
+    );
+    assert!(first.ok, "{:?}", first.diagnostics);
+    let pages = model.pages().len();
+    let template = first.template.clone().expect("the template");
+    // The page lost its template frames: the stored one is merged through.
+    let again = merge(
+        &mut model,
+        Records::Source(&source),
+        &DataMergeOptions {
+            stored_template: Some(template.clone()),
+            ..Default::default()
+        },
+    );
+    assert!(again.ok, "{:?}", again.diagnostics);
+    assert_eq!(model.pages().len(), pages * 2 - 1);
+    // After undoing both, the template is back and consumed again.
+    model.undo().unwrap();
+    model.undo().unwrap();
+    let third = merge(
+        &mut model,
+        Records::Source(&source),
+        &DataMergeOptions {
+            stored_template: Some(template),
+            ..Default::default()
+        },
+    );
+    assert!(third.ok);
+    assert_eq!(model.pages().len(), pages);
+    let placeholders = model
+        .scene()
+        .stories
+        .iter()
+        .filter(|s| story_text(&model, &s.self_id).contains("<<"))
+        .count();
+    assert_eq!(
+        placeholders, 0,
+        "no template frame is left on an output page"
+    );
+}
+
 #[test]
 fn the_eight_indesign_recordings_merge_alike_and_undo_restores_the_template() {
     let spec = json(lane().join("fixtures.json"));

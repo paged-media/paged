@@ -2367,6 +2367,16 @@ impl DataSession {
         })?;
         Ok(data_lower::merge::plan_merge(spec, records))
     }
+
+    /// The records a data merge of a query takes (engine ADR 1350): its
+    /// result as delivered, which the engine's merge (`paged.dataMerge({
+    /// records })`) lays out and writes. Errors when the query has no
+    /// ingested result.
+    pub fn merge_records(&self, query_id: &QueryId) -> Result<&data_core::RecordSet, SessionError> {
+        self.engine.result(query_id).ok_or_else(|| {
+            SessionError::Decode(format!("no result ingested for query '{query_id}'"))
+        })
+    }
 }
 
 impl DataSession {
