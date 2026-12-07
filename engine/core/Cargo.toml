@@ -51,6 +51,9 @@ members = [
     # Engine ADR 1319 — the generic document host every script runtime, the
     # command line and the servers reach documents through.
     "crates/paged-host-api",
+    # Engine ADR 1350 — data merge, the one implementation every surface and
+    # the editor's data module merge through.
+    "crates/paged-merge",
     # Engine ADR 1324 — the one HTTP server and runtime; protocols plug into
     # it as services. The only crate with HTTP code.
     "crates/paged-serve",

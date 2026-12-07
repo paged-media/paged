@@ -4780,6 +4780,21 @@ dependencies = [
 ]
 
 [[package]]
+name = "paged-merge"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "paged-data-core",
+ "paged-data-lower",
+ "paged-introspect",
+ "paged-model",
+ "paged-mutate",
+ "paged-wire",
+ "serde",
+ "serde_json",
+]
+
+[[package]]
 name = "paged-model"
 version = "0.0.0"
 dependencies = [
