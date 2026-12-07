@@ -191,27 +191,21 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     ),
     (
         "data batch",
-        Counterpart::Pending {
-            reason: "paged.data's batch runner lives in paged-cli's data session; it moves into \
-                     the host with the Rust data merge (PM-0022 Phase 5)",
-        },
+        script(&["paged.dataBatch"], Some("data_batch")),
     ),
     (
         "data bindings",
-        Counterpart::Pending {
-            reason: "the bindings a document's labels carry are read by paged-cli's data \
-                     session; a script reads its data as paged.data.* (paged script --source), \
-                     the bindings themselves move into the host with the Rust data merge \
-                     (PM-0022 Phase 5)",
-        },
+        script(
+            &["document.dataBindings", "paged.dataBindings"],
+            Some("data_bindings"),
+        ),
     ),
     (
         "data apply",
-        Counterpart::Pending {
-            reason: "applying the bindings at a record runs in paged-cli's data session \
-                     (fetching, lowering, swatches); it moves into the host, and so to \
-                     scripts, with the Rust data merge (PM-0022 Phase 5)",
-        },
+        script(
+            &["document.dataApply", "paged.dataApply"],
+            Some("data_apply"),
+        ),
     ),
     (
         "data merge",
@@ -361,6 +355,9 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.placeFile", Ok("place")),
     ("paged.fillTemplate", Ok("template fill")),
     ("paged.dataMerge", Ok("data merge")),
+    ("paged.dataBindings", Ok("data bindings")),
+    ("paged.dataApply", Ok("data apply")),
+    ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
 ];
 
@@ -463,6 +460,24 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("frame", "the frame placed into: the call's frame"),
             ("image", "the file placed: the call's path"),
             ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "data apply",
+        host_type: "DataApplyOptions",
+        fields: &[
+            ("source", &["sources"]),
+            ("record", &["record"]),
+            ("allow-origin", &["allowOrigins"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: doc.save's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
         ],
     },
     OptionMap {

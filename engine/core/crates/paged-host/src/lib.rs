@@ -63,6 +63,7 @@
 //! Native only: the host reads and writes files.
 
 pub mod app;
+pub mod data;
 mod error;
 pub mod export;
 pub mod link;

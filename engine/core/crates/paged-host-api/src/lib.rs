@@ -55,8 +55,8 @@ mod types;
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    DataMergeOptions, FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions,
-    RenderOptions,
+    DataApplyOptions, DataMergeOptions, FontBinding, OpenOptions, PackageOptions, PdfExportOptions,
+    PlaceOptions, RenderOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
@@ -212,6 +212,35 @@ pub trait DocumentHost {
     ) -> Result<serde_json::Value, HostError> {
         let _ = (doc, source, options);
         Err(unsupported("merge data"))
+    }
+
+    // paged.data's bindings a document carries (core ADR 1014), on the host
+    // since engine ADR 1350: what `paged data bindings | apply | batch` do.
+
+    /// The data bindings the document's labels carry, the source files
+    /// their recipe asks for and its queries.
+    fn data_bindings(&mut self, doc: DocHandle) -> Result<serde_json::Value, HostError> {
+        let _ = doc;
+        Err(unsupported("read data bindings"))
+    }
+
+    /// Resolve the document's data bindings at one record and write their
+    /// values. Answers the report (`{record, applied, queries,
+    /// missingSources, failed}`).
+    fn data_apply(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, options);
+        Err(unsupported("apply data bindings"))
+    }
+
+    /// Run a headless data batch job (paged.data's batch runner): the
+    /// per-document lowered IR.
+    fn data_batch(&mut self, job: &serde_json::Value) -> Result<serde_json::Value, HostError> {
+        let _ = job;
+        Err(unsupported("run a data batch"))
     }
 }
 

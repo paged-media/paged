@@ -19,6 +19,13 @@ paged-canvas-wasm = { path = "../paged-canvas-wasm" }
 paged-host-api = { path = "../paged-host-api", features = ["dir-fs"] }
 # Data merge (engine ADR 1350).
 paged-merge = { path = "../paged-merge" }
+# paged.data's bindings a document carries, read and applied (core ADR
+# 1014), and its batch runner: the data session, its store and its types.
+paged-data-core = { path = "../paged-data-core" }
+paged-data-store = { path = "../paged-data-store" }
+paged-data-session = { path = "../paged-data-session" }
+paged-introspect = { path = "../paged-introspect", default-features = false }
+sha2 = "0.11"
 # Template fill (engine ADR 1001): the filler role, the field kinds.
 paged-template = { path = "../paged-template" }
 # CMYK profile resolution (`--cmyk-profile` → `PAGED_CMYK_PROFILE` → the

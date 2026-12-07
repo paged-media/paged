@@ -363,6 +363,94 @@ fn data_merge() {
     );
 }
 
+/// A document bound to a CSV source by paged.data's labels (the data
+/// lane's fixture of `data_cli.rs`), with the source beside it.
+fn bound(fx: &Fx) {
+    fx.blank("blank.paged");
+    fx.write("author.js", crate::data_cli::AUTHOR);
+    fx.run(&["script", "blank.paged", "author.js", "-o", "bound.paged"])
+        .code(0);
+    fx.write("products.csv", "name,opacity\nAda,40\nGrace,75\n");
+}
+
+#[test]
+fn data_bindings() {
+    covers!("cli:paged data bindings", "script:paged.dataBindings");
+    let fx = Fx::new("conformance-data-bindings");
+    bound(&fx);
+    let cli = fx
+        .run(&["data", "bindings", "bound.paged", "--json"])
+        .code(0)
+        .json();
+    let out = script(
+        &fx,
+        r#"console.log(JSON.stringify(paged.open("bound.paged").dataBindings()));"#,
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    assert_eq!(ours, cli);
+    assert!(!cli["bindings"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn data_apply() {
+    covers!("cli:paged data apply", "script:paged.dataApply");
+    let fx = Fx::new("conformance-data-apply");
+    bound(&fx);
+    fx.run(&[
+        "data",
+        "apply",
+        "bound.paged",
+        "--source",
+        "products=products.csv",
+        "--record",
+        "1",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    let out = script(
+        &fx,
+        r#"const d = paged.open("bound.paged");
+           const r = d.dataApply({ sources: { products: "products.csv" }, record: 1 });
+           console.log(r.failed.length, r.applied.filter(a => a.outcome === "written").length > 0);
+           d.saveCopy("script.paged");"#,
+    );
+    assert_eq!(out[0], "0 true");
+    same_file(&fx, "cli.paged", "script.paged");
+}
+
+#[test]
+fn data_batch() {
+    covers!("cli:paged data batch", "script:paged.dataBatch");
+    let fx = Fx::new("conformance-data-batch");
+    fx.write("job.json", crate::golden_hosts::BATCH_JOB);
+    let cli = fx.run(&["data", "batch", "job.json"]).code(0).json();
+    let out = script(
+        &fx,
+        &format!(
+            "console.log(JSON.stringify(paged.dataBatch({})));",
+            crate::golden_hosts::BATCH_JOB
+        ),
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    // A script's numbers went through JavaScript: 20.0 comes back as 20.
+    assert_eq!(numbers_as_f64(ours), numbers_as_f64(cli));
+}
+
+/// `value` with every number a float, so an integer and the same float
+/// compare equal.
+fn numbers_as_f64(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Number(n) => n.as_f64().map_or(Value::Number(n), |f| f.into()),
+        Value::Array(a) => Value::Array(a.into_iter().map(numbers_as_f64).collect()),
+        Value::Object(o) => {
+            Value::Object(o.into_iter().map(|(k, v)| (k, numbers_as_f64(v))).collect())
+        }
+        other => other,
+    }
+}
+
 #[test]
 fn reads() {
     covers!("cli:paged read", "script:paged.read", "script:paged.digest");

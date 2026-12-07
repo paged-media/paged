@@ -72,7 +72,6 @@
     "engine/core/crates/paged-canvas/src/snap.rs": 2125,
     "modules/draw/packages/draw-bundle/src/commands/pattern.ts": 2116,
     "modules/image/image-js/src/layers/fold.rs": 2107,
-    "engine/core/crates/paged-cli/src/data.rs": 2088,
     "modules/sheet/sheet-calc/src/lib.rs": 2087,
     "engine/core/crates/paged-canvas/src/explain.rs": 2071,
     "engine/core/crates/idml-export/src/emit.rs": 2067,

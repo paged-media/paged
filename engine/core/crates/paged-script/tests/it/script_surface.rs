@@ -238,6 +238,20 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         out.insert(format!("{prefix}.{name}"));
         let _ = chunk;
     }
+    // The data functions install themselves on `paged`
+    // (`documents::install_data`, engine ADR 1350): one `("name", …)` row
+    // each in its table.
+    let documents = include_str!("../../src/documents.rs");
+    let table = documents
+        .find("let functions: [")
+        .map(|at| &documents[at..])
+        .and_then(|rest| rest.find("];").map(|end| &rest[..end]))
+        .expect("install_data's table moved");
+    for row in table.split("(\"").skip(1) {
+        if let Some(name) = row.split('"').next() {
+            out.insert(format!("paged.{name}"));
+        }
+    }
     out
 }
 

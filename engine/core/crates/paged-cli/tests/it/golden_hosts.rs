@@ -983,7 +983,7 @@ fn data_merge() {
 }
 
 /// A small batch job: two regions, one record-flow binding, a two-frame chain.
-const BATCH_JOB: &str = r#"{
+pub const BATCH_JOB: &str = r#"{
   "today": 0,
   "locale": "de",
   "payload": {

@@ -1275,7 +1275,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("fillTemplate"),
             1,
         )
-        .function(guarded(documents::data_merge), js_string!("dataMerge"), 2)
         .function(
             budget::guarded(documents::profiles),
             js_string!("exportProfiles"),
@@ -1294,6 +1293,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             0,
         )
         .build();
+    documents::install_data(&paged, guarded, budget::guarded, ctx)?;
     // Core ADR 1015 — `paged.actions.*`: the action registry.
     let actions = actions::object(ctx, budget::guarded);
     paged.set(js_string!("actions"), actions, false, ctx)?;

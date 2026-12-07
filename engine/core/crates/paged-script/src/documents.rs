@@ -361,6 +361,72 @@ pub(crate) fn data_merge(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> Js
     json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
 }
 
+type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
+
+/// Install the data functions on `paged` (engine ADR 1350): `dataMerge`,
+/// `dataBindings` and `dataApply` on the document the call acts on
+/// (`on_document`'s guard), `dataBatch` on none (`anywhere`'s).
+pub(crate) fn install_data(
+    paged: &boa_engine::JsObject,
+    on_document: fn(Native) -> boa_engine::NativeFunction,
+    anywhere: fn(Native) -> boa_engine::NativeFunction,
+    ctx: &mut Context,
+) -> JsResult<()> {
+    use boa_engine::object::FunctionObjectBuilder;
+    use boa_engine::property::PropertyDescriptor;
+    let functions: [(&str, boa_engine::NativeFunction, usize); 4] = [
+        ("dataMerge", on_document(data_merge), 2),
+        ("dataBindings", on_document(data_bindings), 0),
+        ("dataApply", on_document(data_apply), 1),
+        ("dataBatch", anywhere(data_batch), 1),
+    ];
+    for (name, native, length) in functions {
+        let f = FunctionObjectBuilder::new(ctx.realm(), native)
+            .name(js_string!(name))
+            .length(length)
+            .constructor(false)
+            .build();
+        paged.define_property_or_throw(
+            js_string!(name),
+            PropertyDescriptor::builder()
+                .value(f)
+                .writable(true)
+                .enumerable(false)
+                .configurable(true),
+            ctx,
+        )?;
+    }
+    Ok(())
+}
+
+/// `paged.dataBindings()` → the data bindings the document's labels carry
+/// (core ADR 1014): `{bindings, sources, queries, fromElements}`.
+pub(crate) fn data_bindings(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    let out = on_host("reading data bindings", ctx, |h| h.data_bindings(doc))?;
+    json_value(&out, ctx)
+}
+
+/// `paged.dataApply(options?)` → the report of resolving the document's
+/// data bindings at one record and writing their values
+/// (`DataApplyOptions`: sources, record, allowOrigins).
+pub(crate) fn data_apply(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let opts: paged_host_api::DataApplyOptions =
+        options(args.get_or_undefined(0), "dataApply", ctx)?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let out = on_host("applying data bindings", ctx, |h| h.data_apply(doc, &opts))?;
+    json_value(&out, ctx)
+}
+
+/// `paged.dataBatch(job)` → a headless data batch job's lowered IR.
+pub(crate) fn data_batch(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let job =
+        paged_action::js::value_to_json(args.get_or_undefined(0), ctx)?.unwrap_or(Value::Null);
+    let out = on_host("running a data batch", ctx, |h| h.data_batch(&job))?;
+    json_value(&out, ctx)
+}
+
 /// `paged.exportProfiles(kind)` → `[{ name, kind, description }]`.
 pub(crate) fn profiles(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let kind = args

@@ -189,6 +189,12 @@
     dataMerge(input, options) {
       return within(this, () => paged.dataMerge(input, options));
     }
+    dataBindings() {
+      return within(this, () => paged.dataBindings());
+    }
+    dataApply(options) {
+      return within(this, () => paged.dataApply(options));
+    }
     within(f) {
       return within(this, f);
     }

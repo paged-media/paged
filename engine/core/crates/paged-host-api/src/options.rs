@@ -277,6 +277,21 @@ pub struct PackageOptions {
     pub no_paged: bool,
 }
 
+/// What applying a document's data bindings at one record takes (core ADR
+/// 1014, engine ADR 1350): the command line's `paged data apply` flags fill
+/// it, and a script's `doc.dataApply(options)` object deserialises into it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataApplyOptions {
+    /// Each source's file, by the recipe's source id (CSV, TSV, JSON,
+    /// Parquet, XLSX).
+    pub sources: std::collections::BTreeMap<String, String>,
+    /// The record (0-based) the bindings resolve at.
+    pub record: usize,
+    /// The origins remote images may be fetched from (`scheme://host[:port]`).
+    pub allow_origins: Vec<String>,
+}
+
 /// A data merge's options (engine ADR 1350): the command line's `paged data
 /// merge` flags fill them, and a script's option object deserialises into
 /// them. Defined with the merge itself, in `paged-merge`.

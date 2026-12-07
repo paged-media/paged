@@ -333,6 +333,45 @@ fn data_merge() {
     assert_eq!(out, ["[log] unsupported"]);
 }
 
+/// paged.data's bindings are the host's (engine ADR 1350; `paged-host`'s
+/// `App` answers them, `paged-cli`'s conformance tests compare them with
+/// the commands); the test host has no data session, and inside one
+/// document there is no host.
+fn data_call(call: &str) -> Vec<String> {
+    output(&format!(
+        r#"const a = paged.open("/in/a.idml");
+           try {{ {call} }} catch (e) {{ console.log(e.code) }}"#
+    ))
+}
+
+#[test]
+fn data_bindings() {
+    covers!("script:paged.dataBindings");
+    assert_eq!(data_call("a.dataBindings()"), ["[log] unsupported"]);
+    needs_a_host("paged.dataBindings()");
+}
+
+#[test]
+fn data_apply() {
+    covers!("script:paged.dataApply");
+    assert_eq!(
+        data_call("a.dataApply({ record: 1 })"),
+        ["[log] unsupported"]
+    );
+    assert_eq!(
+        data_call("a.dataApply({ recrod: 1 })"),
+        ["[log] invalidOptions"]
+    );
+    needs_a_host("paged.dataApply()");
+}
+
+#[test]
+fn data_batch() {
+    covers!("script:paged.dataBatch");
+    assert_eq!(data_call("paged.dataBatch({})"), ["[log] unsupported"]);
+    needs_a_host("paged.dataBatch({})");
+}
+
 #[test]
 fn export_profiles() {
     covers!("script:paged.exportProfiles");

@@ -62,6 +62,16 @@
         },
         {
           "args": "()",
+          "calls": "paged.dataBindings",
+          "name": "dataBindings"
+        },
+        {
+          "args": "(options?)",
+          "calls": "paged.dataApply",
+          "name": "dataApply"
+        },
+        {
+          "args": "()",
           "calls": "paged.activateDocument",
           "name": "activate"
         },

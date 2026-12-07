@@ -4662,8 +4662,12 @@ dependencies = [
  "paged-canvas-wasm",
  "paged-color",
  "paged-compose",
+ "paged-data-core",
+ "paged-data-session",
+ "paged-data-store",
  "paged-gen",
  "paged-host-api",
+ "paged-introspect",
  "paged-merge",
  "paged-model",
  "paged-mutate",
@@ -4675,6 +4679,7 @@ dependencies = [
  "paged-wire",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
 ]
 

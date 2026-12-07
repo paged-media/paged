@@ -62,6 +62,18 @@
       "function": "paged.dataMerge"
     },
     {
+      "command": "data bindings",
+      "function": "paged.dataBindings"
+    },
+    {
+      "command": "data apply",
+      "function": "paged.dataApply"
+    },
+    {
+      "command": "data batch",
+      "function": "paged.dataBatch"
+    },
+    {
       "command": "export",
       "function": "paged.exportProfiles"
     }
@@ -464,22 +476,36 @@
     {
       "command": "data batch",
       "counterpart": {
-        "kind": "pending",
-        "reason": "paged.data's batch runner lives in paged-cli's data session; it moves into the host with the Rust data merge (PM-0022 Phase 5)"
+        "conformance": "data_batch",
+        "kind": "script",
+        "members": [
+          "paged.dataBatch"
+        ],
+        "note": ""
       }
     },
     {
       "command": "data bindings",
       "counterpart": {
-        "kind": "pending",
-        "reason": "the bindings a document's labels carry are read by paged-cli's data session; a script reads its data as paged.data.* (paged script --source), the bindings themselves move into the host with the Rust data merge (PM-0022 Phase 5)"
+        "conformance": "data_bindings",
+        "kind": "script",
+        "members": [
+          "document.dataBindings",
+          "paged.dataBindings"
+        ],
+        "note": ""
       }
     },
     {
       "command": "data apply",
       "counterpart": {
-        "kind": "pending",
-        "reason": "applying the bindings at a record runs in paged-cli's data session (fetching, lowering, swatches); it moves into the host, and so to scripts, with the Rust data merge (PM-0022 Phase 5)"
+        "conformance": "data_apply",
+        "kind": "script",
+        "members": [
+          "document.dataApply",
+          "paged.dataApply"
+        ],
+        "note": ""
       }
     },
     {
@@ -901,6 +927,45 @@
       "fields": [
         {
           "fields": [
+            "sources"
+          ],
+          "flag": "source"
+        },
+        {
+          "fields": [
+            "record"
+          ],
+          "flag": "record"
+        },
+        {
+          "fields": [
+            "allowOrigins"
+          ],
+          "flag": "allow-origin"
+        }
+      ],
+      "flags": "data apply",
+      "hostType": "DataApplyOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "recordsPerPage"
           ],
           "flag": "per-page"
@@ -1061,11 +1126,11 @@
     }
   ],
   "summary": {
-    "capabilities": 16,
-    "capabilitiesWithACommand": 11,
+    "capabilities": 19,
+    "capabilitiesWithACommand": 14,
     "commands": 58,
-    "pairs": 38,
-    "pending": 5,
+    "pairs": 41,
+    "pending": 2,
     "process": 15
   }
 }
