@@ -551,8 +551,16 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("dissolveGroup"),
             1,
         )
-        .function(guarded(paged_move_frame), js_string!("moveFrame"), 2)
-        .function(guarded(paged_resize_frame), js_string!("resizeFrame"), 2)
+        .function(
+            guarded(item_ops::paged_move_frame),
+            js_string!("moveFrame"),
+            2,
+        )
+        .function(
+            guarded(item_ops::paged_resize_frame),
+            js_string!("resizeFrame"),
+            2,
+        )
         // Engine ADR 1341 — transform and fit page items.
         .function(
             guarded(item_ops::paged_transform_item),
@@ -2592,39 +2600,6 @@ fn paged_dissolve_group(_this: &JsValue, args: &[JsValue], ctx: &mut Context) ->
         .to_std_string_escaped();
     Ok(apply_bool(&Mutation::DissolveGroup {
         group_id: bare_id(&id),
-    }))
-}
-
-/// `paged.moveFrame(frameId, [a,b,c,d,tx,ty])` — set a frame's affine
-/// placement transform (`Mutation::MoveFrame`), in the space of the page
-/// it sits on (the space element geometry reads).
-fn paged_move_frame(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let Some(transform) = read_floats::<6>(args.get_or_undefined(1), ctx) else {
-        return Ok(JsValue::from(false));
-    };
-    Ok(apply_bool(&Mutation::MoveFrame {
-        frame_id: bare_id(&id),
-        transform,
-    }))
-}
-
-/// `paged.resizeFrame(frameId, [t,l,b,r])` — set a frame's content-box
-/// bounds (`Mutation::ResizeFrame`; this is the re-paginating resize).
-fn paged_resize_frame(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let Some(bounds) = read_quad(args.get_or_undefined(1), ctx) else {
-        return Ok(JsValue::from(false));
-    };
-    Ok(apply_bool(&Mutation::ResizeFrame {
-        frame_id: bare_id(&id),
-        bounds,
     }))
 }
 

@@ -41,12 +41,36 @@ impl CanvasModel {
         address: &VirtualTarget,
         path: &str,
     ) -> Option<Result<Value, ReadError>> {
+        if let VirtualTarget::Doc = address {
+            if let Some(v) = self.ruler_row(path) {
+                return Some(Ok(v));
+            }
+        }
         if let (VirtualTarget::Element { element_id }, "label") = (address, path) {
             return Some(Ok(Value::Text(
                 self.item_label(element_id.raw_id()).unwrap_or_default(),
             )));
         }
         self.derived_row(address, path)
+    }
+
+    /// Engine ADR 1342 — the document's rulers, read as they apply: unset is
+    /// the spread origin, points and the zero point at `[0, 0]`.
+    fn ruler_row(&self, path: &str) -> Option<Value> {
+        let view = &self.scene.designmap.view_preference;
+        let (value, default) = match path {
+            "documentRulerOrigin" => (&view.ruler_origin, "SpreadOrigin"),
+            "documentHorizontalUnits" => (&view.horizontal_units, "Points"),
+            "documentVerticalUnits" => (&view.vertical_units, "Points"),
+            "documentZeroPoint" => {
+                let zero = self.scene.designmap.zero_point.unwrap_or([0.0, 0.0]);
+                return Some(Value::Lengths(zero.to_vec()));
+            }
+            _ => return None,
+        };
+        Some(Value::Text(
+            value.clone().unwrap_or_else(|| default.to_string()),
+        ))
     }
 
     /// The Label key-value pairs of a page item, a page or a spread.

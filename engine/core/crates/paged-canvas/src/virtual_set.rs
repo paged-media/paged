@@ -1346,31 +1346,6 @@ impl CanvasModel {
                                     .to_string(),
                             ));
                         }
-                        // Engine ADR 1342 — the rulers, read as they
-                        // apply: unset is the spread origin, points and
-                        // the zero point at [0, 0].
-                        PropertyPath::DocumentRulerOrigin
-                        | PropertyPath::DocumentHorizontalUnits
-                        | PropertyPath::DocumentVerticalUnits => {
-                            let view = &scene.designmap.view_preference;
-                            let (value, default) = match p {
-                                PropertyPath::DocumentRulerOrigin => {
-                                    (&view.ruler_origin, "SpreadOrigin")
-                                }
-                                PropertyPath::DocumentHorizontalUnits => {
-                                    (&view.horizontal_units, "Points")
-                                }
-                                _ => (&view.vertical_units, "Points"),
-                            };
-                            return Ok(Value::Text(
-                                value.clone().unwrap_or_else(|| default.to_string()),
-                            ));
-                        }
-                        PropertyPath::DocumentZeroPoint => {
-                            return Ok(Value::Lengths(
-                                scene.designmap.zero_point.unwrap_or([0.0, 0.0]).to_vec(),
-                            ));
-                        }
                         _ => {}
                     }
                     // ADR 162 — the document's footnote options.

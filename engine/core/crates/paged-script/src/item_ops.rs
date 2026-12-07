@@ -426,3 +426,44 @@ pub(crate) fn paged_fit_frame(
     let mutation = with_model(|m| m.fit_frame_mutation(&id, &mode)).map_err(refuse)?;
     Ok(apply_bool(&mutation))
 }
+
+/// `paged.moveFrame(frameId, [a,b,c,d,tx,ty])` — set a frame's affine
+/// placement transform (`Mutation::MoveFrame`), in the space of the page
+/// it sits on (the space element geometry reads).
+pub(crate) fn paged_move_frame(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let id = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let Some(transform) = read_floats::<6>(args.get_or_undefined(1), ctx) else {
+        return Ok(JsValue::from(false));
+    };
+    Ok(apply_bool(&Mutation::MoveFrame {
+        frame_id: bare_id(&id),
+        transform,
+    }))
+}
+
+/// `paged.resizeFrame(frameId, [t,l,b,r])` — set a frame's content-box
+/// bounds (`Mutation::ResizeFrame`; this is the re-paginating resize).
+pub(crate) fn paged_resize_frame(
+    _this: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let id = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    let Some(bounds) = read_quad(args.get_or_undefined(1), ctx) else {
+        return Ok(JsValue::from(false));
+    };
+    Ok(apply_bool(&Mutation::ResizeFrame {
+        frame_id: bare_id(&id),
+        bounds,
+    }))
+}

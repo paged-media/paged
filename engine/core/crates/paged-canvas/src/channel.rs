@@ -971,30 +971,9 @@ export type WorkerToMain = WorkerToMainKind & {
 //   apply, hence the bump.
 pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(85);
 
-/// The code of an IDML export loss an older worker sent as a sentence.
-pub const IDML_LEGACY_LOSS: &str = "idml.legacy";
-
-/// `IdmlExported.lost` in either form: entries, or a pre-rider worker's
-/// sentences (each an [`IDML_LEGACY_LOSS`] entry, dropped, the sentence its
-/// message).
-fn read_idml_losses<'de, D: serde::Deserializer<'de>>(
-    d: D,
-) -> Result<Vec<paged_model::report::LossEntry>, D::Error> {
-    use paged_model::report::{LossEntry, LossSeverity};
-    #[derive(Deserialize)]
-    #[serde(untagged)]
-    enum Either {
-        Entry(LossEntry),
-        Line(String),
-    }
-    Ok(Vec::<Either>::deserialize(d)?
-        .into_iter()
-        .map(|row| match row {
-            Either::Entry(e) => e,
-            Either::Line(line) => LossEntry::new(IDML_LEGACY_LOSS, LossSeverity::Dropped, line),
-        })
-        .collect())
-}
+mod idml_losses;
+use idml_losses::read_idml_losses;
+pub use idml_losses::IDML_LEGACY_LOSS;
 
 /// A per-run script budget on the wire (v63). Every field is optional
 /// and falls back to the engine's default, so a caller overrides only
