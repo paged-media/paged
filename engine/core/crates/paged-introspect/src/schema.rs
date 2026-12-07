@@ -825,6 +825,21 @@ pub const FOOTNOTE_RESTARTS: &[&str] = &[
 ];
 /// Engine ADR 1040 — `documentMarkupView`: Word's Display for Review.
 pub const MARKUP_VIEWS: &[&str] = &["simple", "all", "none", "original"];
+/// Engine ADR 1342 — the rulers' measurement units, in IDML's spelling
+/// (`<ViewPreference HorizontalMeasurementUnits>`).
+pub const MEASUREMENT_UNITS: &[&str] = &[
+    "Points",
+    "Picas",
+    "Inches",
+    "InchesDecimal",
+    "Millimeters",
+    "Centimeters",
+    "Ciceros",
+    "Agates",
+    "Pixels",
+];
+/// Engine ADR 1342 — the ruler origins (`<ViewPreference RulerOrigin>`).
+pub const RULER_ORIGINS: &[&str] = &["SpreadOrigin", "PageOrigin", "SpineOrigin"];
 
 pub const FOOTNOTE_SHOW_PREFIX_SUFFIX: &[&str] = &[
     "NoPrefixSuffix",

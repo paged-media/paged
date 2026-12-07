@@ -22,7 +22,7 @@
 //! thread a text frame holds, read as properties.
 
 use paged_introspect::virtual_paths::lookup_derived;
-use paged_mutate::Value;
+use paged_mutate::{PropertyPath, Value};
 use paged_wire::{ElementId, VirtualTarget};
 
 use super::virtual_set::{family_collection, story_text, ReadError};
@@ -71,7 +71,13 @@ impl CanvasModel {
     /// Extensions ADR 332 — the derived rows (`DERIVED_PATHS`). `None` for
     /// any other path (and for the table counts, which the table arm reads).
     fn derived_row(&self, address: &VirtualTarget, path: &str) -> Option<Result<Value, ReadError>> {
-        lookup_derived(address.address_kind(), path)?;
+        // A group (and a symbol instance) is a page item: the frame rows
+        // are its too.
+        lookup_derived(address.address_kind(), path).or_else(|| {
+            matches!(address, VirtualTarget::Element { .. })
+                .then(|| lookup_derived("frame", path))
+                .flatten()
+        })?;
         let what = format!("{}.{path}", address.address_kind());
         let missing = || ReadError::NotFound(format!("{what}: the target does not exist"));
         let count = |n: u32| Value::Length(Some(n as f32));
@@ -130,7 +136,19 @@ impl CanvasModel {
                 .ok_or_else(missing),
             VirtualTarget::Element { element_id } => match path {
                 "story" => Ok(id_or_null(self.frame_story_id(element_id))),
-                "page" => Ok(id_or_null(self.item_page_id(element_id))),
+                // A group is where its first member is.
+                "page" => Ok(id_or_null(self.item_page_id(&self.placed_item(element_id)))),
+                "spread" => Ok(id_or_null(
+                    self.element_geometry(std::slice::from_ref(&self.placed_item(element_id)))
+                        .into_iter()
+                        .next()
+                        .and_then(|g| g.spread_id),
+                )),
+                "group" => Ok(id_or_null(self.item_group_id(element_id.raw_id()))),
+                "visibleBounds" => match self.item_visible_bounds(element_id) {
+                    Some(b) => Ok(Value::Bounds(b)),
+                    None => return Some(Err(missing())),
+                },
                 "frameText" => Ok(match element_id {
                     ElementId::TextFrame(id) => match self.frame_text(id) {
                         Some(text) => Value::Text(text),
@@ -168,6 +186,134 @@ impl CanvasModel {
             .next()
             .and_then(|g| g.page_id)
             .map(|p| p.0)
+    }
+
+    /// The item whose place a page item's is: itself, or a group's first
+    /// member that is no group.
+    fn placed_item(&self, element: &ElementId) -> ElementId {
+        use paged_model::FrameRef;
+        let ElementId::Group(id) = element else {
+            return element.clone();
+        };
+        let spreads = self
+            .scene
+            .spreads
+            .iter()
+            .map(|p| &p.spread)
+            .chain(self.scene.master_spreads.values().map(|m| &m.spread));
+        for s in spreads {
+            let Some(mut gi) = s
+                .groups
+                .iter()
+                .position(|g| g.self_id.as_deref() == Some(id.as_str()))
+            else {
+                continue;
+            };
+            for _ in 0..=s.groups.len() {
+                let leaf = |id: Option<&String>, make: fn(String) -> ElementId| {
+                    id.map(|i| make(i.clone()))
+                };
+                let found = match s.groups[gi].members.first() {
+                    Some(FrameRef::Group(i)) => {
+                        gi = *i;
+                        continue;
+                    }
+                    Some(FrameRef::TextFrame(i)) => leaf(
+                        s.text_frames.get(*i).and_then(|f| f.self_id.as_ref()),
+                        ElementId::TextFrame,
+                    ),
+                    Some(FrameRef::Rectangle(i)) => leaf(
+                        s.rectangles.get(*i).and_then(|f| f.self_id.as_ref()),
+                        ElementId::Rectangle,
+                    ),
+                    Some(FrameRef::Oval(i)) => leaf(
+                        s.ovals.get(*i).and_then(|f| f.self_id.as_ref()),
+                        ElementId::Oval,
+                    ),
+                    Some(FrameRef::GraphicLine(i)) => leaf(
+                        s.graphic_lines.get(*i).and_then(|f| f.self_id.as_ref()),
+                        ElementId::GraphicLine,
+                    ),
+                    Some(FrameRef::Polygon(i)) => leaf(
+                        s.polygons.get(*i).and_then(|f| f.self_id.as_ref()),
+                        ElementId::Polygon,
+                    ),
+                    _ => None,
+                };
+                return found.unwrap_or_else(|| element.clone());
+            }
+        }
+        element.clone()
+    }
+
+    /// The group holding the page item `self_id` (its `Self`); `None` at
+    /// the top level of a spread or a master.
+    pub fn item_group_id(&self, self_id: &str) -> Option<String> {
+        use paged_model::FrameRef;
+        let spreads = self
+            .scene
+            .spreads
+            .iter()
+            .map(|p| &p.spread)
+            .chain(self.scene.master_spreads.values().map(|m| &m.spread));
+        for s in spreads {
+            let is = |r: &FrameRef| {
+                let id = match *r {
+                    FrameRef::TextFrame(i) => {
+                        s.text_frames.get(i).and_then(|f| f.self_id.as_deref())
+                    }
+                    FrameRef::Rectangle(i) => {
+                        s.rectangles.get(i).and_then(|f| f.self_id.as_deref())
+                    }
+                    FrameRef::Oval(i) => s.ovals.get(i).and_then(|f| f.self_id.as_deref()),
+                    FrameRef::GraphicLine(i) => {
+                        s.graphic_lines.get(i).and_then(|f| f.self_id.as_deref())
+                    }
+                    FrameRef::Polygon(i) => s.polygons.get(i).and_then(|f| f.self_id.as_deref()),
+                    FrameRef::Group(i) => s.groups.get(i).and_then(|g| g.self_id.as_deref()),
+                    FrameRef::Instance(i) => s.instances.get(i).and_then(|f| f.self_id.as_deref()),
+                };
+                id == Some(self_id)
+            };
+            if let Some(g) = s.groups.iter().find(|g| g.members.iter().any(is)) {
+                return g.self_id.clone();
+            }
+        }
+        None
+    }
+
+    /// The bounds of an item's path grown by the part of its stroke
+    /// outside it — half the weight for a centred stroke, all of it for
+    /// an outside one, none inside or without a stroke colour — in the
+    /// item's own coordinates (where `frameBounds` holds its path's).
+    pub fn item_visible_bounds(&self, element: &ElementId) -> Option<[f32; 4]> {
+        let props = self.element_read_properties(element)?;
+        let value = |p: PropertyPath| {
+            props
+                .entries
+                .iter()
+                .find(|e| e.path == p)
+                .and_then(|e| e.value.clone())
+        };
+        let Some(Value::Bounds(b)) = value(PropertyPath::FrameBounds) else {
+            return None;
+        };
+        let weight = match value(PropertyPath::FrameStrokeWeight) {
+            Some(Value::Length(Some(w))) => w,
+            _ => 0.0,
+        };
+        let stroked = match value(PropertyPath::FrameStrokeColor) {
+            Some(Value::Text(c)) => !c.is_empty() && !c.ends_with("None"),
+            Some(_) => true,
+            None => weight > 0.0,
+        };
+        let outside = match value(PropertyPath::FrameStrokeAlignment) {
+            Some(Value::Text(a)) if a == "InsideAlignment" => 0.0,
+            Some(Value::Text(a)) if a == "OutsideAlignment" => weight,
+            _ => weight / 2.0,
+        };
+        let g = if stroked { outside } else { 0.0 };
+        Some([b[0] - g, b[1] - g, b[2] + g, b[3] + g])
     }
 
     /// The text frames `story_id` flows through, head first.

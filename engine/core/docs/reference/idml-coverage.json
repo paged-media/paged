@@ -16,16 +16,16 @@
     "documents": 305
   },
   "counts": {
-    "rows": 1709,
-    "elements": 143,
-    "attributes": 765,
-    "imported": 1478,
+    "rows": 1713,
+    "elements": 144,
+    "attributes": 769,
+    "imported": 1482,
     "exported": 1226,
     "importedAndExported": 995,
-    "importOnly": 483,
+    "importOnly": 487,
     "exportOnly": 231,
     "propertiesChild": 61,
-    "importerReadSites": 1101,
+    "importerReadSites": 1105,
     "exporterWriteSites": 1200,
     "unresolved": 0,
     "partRows": 4150,
@@ -34,14 +34,14 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 134226,
+      "covered": 135310,
       "total": 633952,
-      "value": 0.211729
+      "value": 0.213439
     },
     "impactImport": {
-      "covered": 26648,
+      "covered": 26913,
       "total": 54667,
-      "value": 0.48746
+      "value": 0.492308
     },
     "weightedExport": {
       "covered": 99230,
@@ -282,7 +282,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 418
+        "line": 423
       },
       "exportSource": null
     },
@@ -300,7 +300,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 427
+        "line": 432
       },
       "exportSource": null
     },
@@ -318,7 +318,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 413
+        "line": 418
       },
       "exportSource": null
     },
@@ -981,7 +981,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 468
+        "line": 473
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1004,7 +1004,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 467
+        "line": 472
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1027,7 +1027,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 456
+        "line": 461
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1050,7 +1050,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 521
+        "line": 526
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1073,7 +1073,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 522
+        "line": 527
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1096,7 +1096,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 519
+        "line": 524
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1119,7 +1119,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 520
+        "line": 525
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1142,7 +1142,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 523
+        "line": 528
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -1314,7 +1314,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 282
+        "line": 287
       },
       "exportSource": null
     },
@@ -1332,7 +1332,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": null
     },
@@ -1350,7 +1350,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": null
     },
@@ -2984,7 +2984,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 906
+        "line": 920
       },
       "exportSource": null
     },
@@ -3004,7 +3004,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 267
+        "line": 272
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -3027,7 +3027,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -3050,7 +3050,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7274,7 +7274,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 536
+        "line": 541
       },
       "exportSource": null
     },
@@ -7292,7 +7292,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 537
+        "line": 542
       },
       "exportSource": null
     },
@@ -7310,7 +7310,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 535
+        "line": 540
       },
       "exportSource": null
     },
@@ -7328,7 +7328,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 531
+        "line": 536
       },
       "exportSource": null
     },
@@ -7348,7 +7348,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 506
+        "line": 511
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -7371,7 +7371,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 505
+        "line": 510
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -7394,7 +7394,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 502
+        "line": 507
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -7418,7 +7418,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 477
+        "line": 482
       },
       "exportSource": {
         "file": "crates/idml-export/src/rewrite.rs",
@@ -7439,7 +7439,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 478
+        "line": 483
       },
       "exportSource": null
     },
@@ -7457,7 +7457,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 476
+        "line": 481
       },
       "exportSource": null
     },
@@ -7476,7 +7476,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 473
+        "line": 478
       },
       "exportSource": null
     },
@@ -7496,7 +7496,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7519,7 +7519,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7694,7 +7694,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 277
+        "line": 282
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7717,7 +7717,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7740,7 +7740,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -8054,7 +8054,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 169
+        "line": 174
       },
       "exportSource": null
     },
@@ -8072,7 +8072,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 166
+        "line": 171
       },
       "exportSource": null
     },
@@ -8108,7 +8108,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 170
+        "line": 175
       },
       "exportSource": null
     },
@@ -8144,7 +8144,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 167
+        "line": 172
       },
       "exportSource": null
     },
@@ -8162,7 +8162,25 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 168
+        "line": 173
+      },
+      "exportSource": null
+    },
+    {
+      "element": "Document",
+      "attribute": "ZeroPoint",
+      "kind": "attr",
+      "importerField": "zero_point",
+      "coarseType": "list",
+      "imported": true,
+      "exported": false,
+      "importParts": [
+        "designmap"
+      ],
+      "exportParts": [],
+      "source": {
+        "file": "crates/idml-import/src/designmap.rs",
+        "line": 166
       },
       "exportSource": null
     },
@@ -8183,7 +8201,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 693
+        "line": 698
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8207,7 +8225,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 694
+        "line": 699
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8231,7 +8249,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 695
+        "line": 700
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8255,7 +8273,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 692
+        "line": 697
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8324,7 +8342,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 702
+        "line": 707
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8349,7 +8367,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 703
+        "line": 708
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8374,7 +8392,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 701
+        "line": 706
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8399,7 +8417,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 700
+        "line": 705
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8423,7 +8441,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 697
+        "line": 702
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8447,7 +8465,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 698
+        "line": 703
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8471,7 +8489,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 699
+        "line": 704
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -8495,7 +8513,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 696
+        "line": 701
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -9135,7 +9153,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 386
+        "line": 391
       },
       "exportSource": null
     },
@@ -9153,7 +9171,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 389
+        "line": 394
       },
       "exportSource": null
     },
@@ -9171,7 +9189,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 388
+        "line": 393
       },
       "exportSource": null
     },
@@ -9189,7 +9207,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 390
+        "line": 395
       },
       "exportSource": null
     },
@@ -9207,7 +9225,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 387
+        "line": 392
       },
       "exportSource": null
     },
@@ -9225,7 +9243,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 383
+        "line": 388
       },
       "exportSource": null
     },
@@ -9243,7 +9261,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 384
+        "line": 389
       },
       "exportSource": null
     },
@@ -9261,7 +9279,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 385
+        "line": 390
       },
       "exportSource": null
     },
@@ -10287,7 +10305,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 273
+        "line": 278
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -10310,7 +10328,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 271
+        "line": 276
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -10333,7 +10351,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -10356,7 +10374,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -10800,7 +10818,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 750
+        "line": 755
       },
       "exportSource": null
     },
@@ -10819,7 +10837,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 749
+        "line": 754
       },
       "exportSource": null
     },
@@ -10838,7 +10856,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 746
+        "line": 751
       },
       "exportSource": null
     },
@@ -10857,7 +10875,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 748
+        "line": 753
       },
       "exportSource": null
     },
@@ -10878,7 +10896,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 745
+        "line": 750
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -10900,7 +10918,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 751
+        "line": 756
       },
       "exportSource": null
     },
@@ -10919,7 +10937,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 747
+        "line": 752
       },
       "exportSource": null
     },
@@ -10940,7 +10958,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 739
+        "line": 744
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -10962,7 +10980,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 730
+        "line": 735
       },
       "exportSource": null
     },
@@ -11004,7 +11022,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 743
+        "line": 748
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -11028,7 +11046,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 733
+        "line": 738
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -11050,7 +11068,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 736
+        "line": 741
       },
       "exportSource": null
     },
@@ -11090,7 +11108,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 717
+        "line": 722
       },
       "exportSource": null
     },
@@ -11109,7 +11127,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 721
+        "line": 726
       },
       "exportSource": null
     },
@@ -11128,7 +11146,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 719
+        "line": 724
       },
       "exportSource": null
     },
@@ -11147,7 +11165,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 722
+        "line": 727
       },
       "exportSource": null
     },
@@ -11168,7 +11186,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 716
+        "line": 721
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -11190,7 +11208,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 718
+        "line": 723
       },
       "exportSource": null
     },
@@ -11209,7 +11227,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 720
+        "line": 725
       },
       "exportSource": null
     },
@@ -11228,7 +11246,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 723
+        "line": 728
       },
       "exportSource": null
     },
@@ -11247,7 +11265,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 735
+        "line": 740
       },
       "exportSource": null
     },
@@ -11289,7 +11307,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 725
+        "line": 730
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -11313,7 +11331,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 724
+        "line": 729
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -11337,7 +11355,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 726
+        "line": 731
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -11361,7 +11379,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 734
+        "line": 739
       },
       "exportSource": {
         "file": "crates/idml-export/src/footnote_option.rs",
@@ -13159,7 +13177,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 778
+        "line": 792
       },
       "exportSource": null
     },
@@ -13178,7 +13196,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 775
+        "line": 789
       },
       "exportSource": null
     },
@@ -13197,7 +13215,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 777
+        "line": 791
       },
       "exportSource": null
     },
@@ -13216,7 +13234,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 776
+        "line": 790
       },
       "exportSource": null
     },
@@ -13235,7 +13253,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 774
+        "line": 788
       },
       "exportSource": null
     },
@@ -13254,7 +13272,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 779
+        "line": 793
       },
       "exportSource": null
     },
@@ -13273,7 +13291,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 780
+        "line": 794
       },
       "exportSource": null
     },
@@ -14099,7 +14117,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 447
+        "line": 452
       },
       "exportSource": null
     },
@@ -14142,7 +14160,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 449
+        "line": 454
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14207,7 +14225,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 445
+        "line": 450
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14230,7 +14248,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 433
+        "line": 438
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14253,7 +14271,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 446
+        "line": 451
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14318,7 +14336,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 327
+        "line": 332
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14341,7 +14359,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 297
+        "line": 302
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14427,7 +14445,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 297
+        "line": 302
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14513,7 +14531,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 311
+        "line": 316
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14536,7 +14554,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 305
+        "line": 310
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14559,7 +14577,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 305
+        "line": 310
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14580,7 +14598,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 337
+        "line": 342
       },
       "exportSource": null
     },
@@ -14598,7 +14616,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 297
+        "line": 302
       },
       "exportSource": null
     },
@@ -14663,7 +14681,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 297
+        "line": 302
       },
       "exportSource": {
         "file": "crates/idml-export/src/emit.rs",
@@ -14751,7 +14769,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 318
+        "line": 323
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14774,7 +14792,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 297
+        "line": 302
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -14839,7 +14857,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 297
+        "line": 302
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -15246,7 +15264,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 676
+        "line": 681
       },
       "exportSource": null
     },
@@ -15265,7 +15283,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 673
+        "line": 678
       },
       "exportSource": null
     },
@@ -15284,7 +15302,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 675
+        "line": 680
       },
       "exportSource": null
     },
@@ -15303,7 +15321,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 670
+        "line": 675
       },
       "exportSource": null
     },
@@ -15322,7 +15340,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 671
+        "line": 676
       },
       "exportSource": null
     },
@@ -15341,7 +15359,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 677
+        "line": 682
       },
       "exportSource": null
     },
@@ -15360,7 +15378,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 672
+        "line": 677
       },
       "exportSource": null
     },
@@ -15379,7 +15397,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 657
+        "line": 662
       },
       "exportSource": null
     },
@@ -15398,7 +15416,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 661
+        "line": 666
       },
       "exportSource": null
     },
@@ -15417,7 +15435,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 658
+        "line": 663
       },
       "exportSource": null
     },
@@ -15436,7 +15454,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 660
+        "line": 665
       },
       "exportSource": null
     },
@@ -15455,7 +15473,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 659
+        "line": 664
       },
       "exportSource": null
     },
@@ -15474,7 +15492,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 663
+        "line": 668
       },
       "exportSource": null
     },
@@ -15493,7 +15511,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 664
+        "line": 669
       },
       "exportSource": null
     },
@@ -15512,7 +15530,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 665
+        "line": 670
       },
       "exportSource": null
     },
@@ -15531,7 +15549,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 666
+        "line": 671
       },
       "exportSource": null
     },
@@ -15550,7 +15568,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 669
+        "line": 674
       },
       "exportSource": null
     },
@@ -15569,7 +15587,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 674
+        "line": 679
       },
       "exportSource": null
     },
@@ -15588,7 +15606,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 656
+        "line": 661
       },
       "exportSource": null
     },
@@ -15607,7 +15625,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 668
+        "line": 673
       },
       "exportSource": null
     },
@@ -15626,7 +15644,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 654
+        "line": 659
       },
       "exportSource": null
     },
@@ -15645,7 +15663,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 655
+        "line": 660
       },
       "exportSource": null
     },
@@ -16577,7 +16595,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 182
+        "line": 187
       },
       "exportSource": null
     },
@@ -16595,7 +16613,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 178
+        "line": 183
       },
       "exportSource": null
     },
@@ -16613,7 +16631,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 185
+        "line": 190
       },
       "exportSource": null
     },
@@ -16631,7 +16649,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 175
+        "line": 180
       },
       "exportSource": null
     },
@@ -16649,7 +16667,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 179
+        "line": 184
       },
       "exportSource": null
     },
@@ -17317,7 +17335,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 253
+        "line": 258
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17340,7 +17358,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 256
+        "line": 261
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17363,7 +17381,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 258
+        "line": 263
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17386,7 +17404,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 255
+        "line": 260
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17409,7 +17427,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17432,7 +17450,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17453,7 +17471,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 253
+        "line": 258
       },
       "exportSource": null
     },
@@ -17473,7 +17491,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 250
+        "line": 255
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17496,7 +17514,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 256
+        "line": 261
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17519,7 +17537,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 258
+        "line": 263
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17542,7 +17560,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 255
+        "line": 260
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17565,7 +17583,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17588,7 +17606,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -20183,7 +20201,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 262
+        "line": 267
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -20206,7 +20224,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 263
+        "line": 268
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -20229,7 +20247,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -20252,7 +20270,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -30696,7 +30714,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 350
+        "line": 355
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30719,7 +30737,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 359
+        "line": 364
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30763,7 +30781,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 358
+        "line": 363
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30807,7 +30825,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 353
+        "line": 358
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30830,7 +30848,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 354
+        "line": 359
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30876,7 +30894,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 349
+        "line": 354
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30899,7 +30917,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 357
+        "line": 362
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -30922,7 +30940,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 346
+        "line": 351
       },
       "exportSource": {
         "file": "crates/idml-export/src/navigation.rs",
@@ -37073,7 +37091,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 201
+        "line": 206
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -37096,7 +37114,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 198
+        "line": 203
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -37119,7 +37137,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 202
+        "line": 207
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -37228,7 +37246,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 242
+        "line": 247
       },
       "exportSource": null
     },
@@ -37246,7 +37264,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 240
+        "line": 245
       },
       "exportSource": null
     },
@@ -37264,7 +37282,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 238
+        "line": 243
       },
       "exportSource": null
     },
@@ -37282,7 +37300,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 239
+        "line": 244
       },
       "exportSource": null
     },
@@ -37300,7 +37318,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 935
+        "line": 949
       },
       "exportSource": null
     },
@@ -37318,7 +37336,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 934
+        "line": 948
       },
       "exportSource": null
     },
@@ -37336,7 +37354,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 245
+        "line": 250
       },
       "exportSource": null
     },
@@ -37815,7 +37833,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 493
+        "line": 498
       },
       "exportSource": null
     },
@@ -37833,7 +37851,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 483
+        "line": 488
       },
       "exportSource": null
     },
@@ -37851,7 +37869,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 494
+        "line": 499
       },
       "exportSource": null
     },
@@ -37872,7 +37890,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 763
+        "line": 768
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -37896,7 +37914,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 762
+        "line": 767
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
@@ -37986,6 +38004,63 @@
         "file": "crates/idml-export/src/navigation.rs",
         "line": 420
       }
+    },
+    {
+      "element": "ViewPreference",
+      "attribute": "HorizontalMeasurementUnits",
+      "kind": "attr",
+      "importerField": "ViewPreference.horizontal_units",
+      "coarseType": "string",
+      "imported": true,
+      "exported": false,
+      "importParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "exportParts": [],
+      "source": {
+        "file": "crates/idml-import/src/designmap.rs",
+        "line": 775
+      },
+      "exportSource": null
+    },
+    {
+      "element": "ViewPreference",
+      "attribute": "RulerOrigin",
+      "kind": "attr",
+      "importerField": "ViewPreference.ruler_origin",
+      "coarseType": "string",
+      "imported": true,
+      "exported": false,
+      "importParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "exportParts": [],
+      "source": {
+        "file": "crates/idml-import/src/designmap.rs",
+        "line": 777
+      },
+      "exportSource": null
+    },
+    {
+      "element": "ViewPreference",
+      "attribute": "VerticalMeasurementUnits",
+      "kind": "attr",
+      "importerField": "ViewPreference.vertical_units",
+      "coarseType": "string",
+      "imported": true,
+      "exported": false,
+      "importParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "exportParts": [],
+      "source": {
+        "file": "crates/idml-import/src/designmap.rs",
+        "line": 776
+      },
+      "exportSource": null
     },
     {
       "element": "VisibilityPair",
@@ -38503,7 +38578,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 542
+        "line": 547
       },
       "exportSource": null
     },
@@ -38544,7 +38619,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 542
+        "line": 547
       },
       "exportSource": null
     },
@@ -38585,7 +38660,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 542
+        "line": 547
       },
       "exportSource": null
     },
@@ -42134,7 +42209,7 @@
     {"part":"designmap","element":"Document","attribute":"StoryList","kind":"attr","docCount":305,"nonModalDocs":155,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"designmap","element":"Document","attribute":"TintValue","kind":"attr","docCount":33,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"designmap","element":"Document","attribute":"UntitledDocumentCount","kind":"attr","docCount":1,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"designmap","element":"Document","attribute":"ZeroPoint","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"designmap","element":"Document","attribute":"ZeroPoint","kind":"attr","docCount":271,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"DocumentPreference","attribute":"AllowPageShuffle","kind":"attr","docCount":271,"nonModalDocs":80,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"DocumentPreference","attribute":"ColumnDirection","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"DocumentPreference","attribute":"ColumnGuideColor","kind":"properties-child","docCount":271,"nonModalDocs":1,"imported":false,"exported":false,"readElsewhere":false},
@@ -45642,11 +45717,11 @@
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"CursorKeyIncrement","kind":"attr","docCount":271,"nonModalDocs":97,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"GuideSnaptoZone","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"HorizontalCustomPoints","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Resources/Preferences","element":"ViewPreference","attribute":"HorizontalMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":133,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"Resources/Preferences","element":"ViewPreference","attribute":"HorizontalMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":133,"imported":true,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"LineMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":3,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"PointsPerInch","kind":"attr","docCount":271,"nonModalDocs":2,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"PrintDialogMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":97,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Resources/Preferences","element":"ViewPreference","attribute":"RulerOrigin","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"Resources/Preferences","element":"ViewPreference","attribute":"RulerOrigin","kind":"attr","docCount":271,"nonModalDocs":0,"imported":true,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"ShowFrameEdges","kind":"attr","docCount":271,"nonModalDocs":28,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"ShowNotes","kind":"attr","docCount":271,"nonModalDocs":1,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"ShowRulers","kind":"attr","docCount":271,"nonModalDocs":17,"imported":false,"exported":false,"readElsewhere":false},
@@ -45655,7 +45730,7 @@
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"TextSizeMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"TypographicMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"ViewPreference","attribute":"VerticalCustomPoints","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Resources/Preferences","element":"ViewPreference","attribute":"VerticalMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":132,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"Resources/Preferences","element":"ViewPreference","attribute":"VerticalMeasurementUnits","kind":"attr","docCount":271,"nonModalDocs":132,"imported":true,"exported":false,"readElsewhere":false},
     {"part":"designmap","element":"WatermarkPreference","attribute":"WatermarkDoPrint","kind":"attr","docCount":270,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"designmap","element":"WatermarkPreference","attribute":"WatermarkDrawInBack","kind":"attr","docCount":270,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"designmap","element":"WatermarkPreference","attribute":"WatermarkFontColor","kind":"properties-child","docCount":270,"nonModalDocs":4,"imported":false,"exported":false,"readElsewhere":false},

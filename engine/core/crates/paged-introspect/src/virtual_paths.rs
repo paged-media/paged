@@ -693,6 +693,14 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     d("frame", "story", reference(RefKind::Story).derived()),
     // The page an item is on; null on the pasteboard.
     d("frame", "page", reference(RefKind::Page).derived()),
+    // Engine ADR 1340 — the spread an item is on, the pasteboard
+    // included, and the group that holds it (null at the top level).
+    d("frame", "spread", reference(RefKind::Spread).derived()),
+    d("frame", "group", reference(RefKind::PageItem).derived()),
+    // Engine ADR 1342 — the item's bounds grown by the part of its stroke
+    // outside its path (half the weight centred, all of it outside),
+    // in the item's own coordinates, as `frameBounds` holds them.
+    d("frame", "visibleBounds", bounds().derived()),
     // The text set in this frame: its share of the thread, paragraphs
     // joined by `\n`; null for an item that is not a text frame.
     d("frame", "frameText", text().derived()),

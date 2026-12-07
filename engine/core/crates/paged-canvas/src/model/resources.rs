@@ -246,6 +246,37 @@ impl CanvasModel {
     /// image dimensions when relinking"), or unchanged when either source's
     /// size is unknown (an old link that never drew). `None` for a frame
     /// whose picture has no transform of its own (it fills the frame).
+    /// Engine ADR 1341 — the pixel size of the picture the graphic frame
+    /// `element_id` shows: its cached original's, or its embedded bytes'
+    /// (`None` for a frame with no picture of a known size).
+    pub fn picture_pixel_size(&self, element_id: &str) -> Option<(u32, u32)> {
+        if let Some((_, w, h, _)) = self.placed_asset_bytes(element_id) {
+            return Some((w, h));
+        }
+        let raw = element_id.rsplit(':').next().unwrap_or(element_id);
+        let bytes = self.scene.spreads.iter().find_map(|p| {
+            let s = &p.spread;
+            let is = |sid: &Option<String>| sid.as_deref() == Some(raw);
+            s.rectangles
+                .iter()
+                .find(|f| is(&f.self_id))
+                .map(|f| f.image_bytes.as_deref())
+                .or_else(|| {
+                    s.ovals
+                        .iter()
+                        .find(|f| is(&f.self_id))
+                        .map(|f| f.image_bytes.as_deref())
+                })
+                .or_else(|| {
+                    s.polygons
+                        .iter()
+                        .find(|f| is(&f.self_id))
+                        .map(|f| f.image_bytes.as_deref())
+                })
+        })??;
+        paged_raster::probe(bytes).ok().map(|i| (i.width, i.height))
+    }
+
     pub(super) fn relinked_image_transform(
         &self,
         id: &str,

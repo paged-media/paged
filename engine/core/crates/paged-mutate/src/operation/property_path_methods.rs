@@ -424,6 +424,10 @@ impl PropertyPath {
             PropertyPath::FrameGradientStrokeMode => "frame.gradientStrokeMode",
             PropertyPath::FrameFillMesh => "frame.fillMesh",
             PropertyPath::FramePatternTransform => "frame.patternTransform",
+            PropertyPath::DocumentRulerOrigin => "document.rulerOrigin",
+            PropertyPath::DocumentHorizontalUnits => "document.horizontalUnits",
+            PropertyPath::DocumentVerticalUnits => "document.verticalUnits",
+            PropertyPath::DocumentZeroPoint => "document.zeroPoint",
         }
     }
 }
