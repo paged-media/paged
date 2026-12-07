@@ -4263,6 +4263,7 @@ dependencies = [
  "paged-data-session",
  "paged-data-store",
  "paged-fidelity",
+ "paged-fmt",
  "paged-gen",
  "paged-host",
  "paged-host-api",
