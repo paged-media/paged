@@ -40,7 +40,8 @@ npx paged inspect brochure.idml --json
 `paged` is the engine's own command line (`engine/core/crates/paged-cli` in the repository),
 compiled for your platform: it opens IDML and `.paged`, authors through the `paged.*`
 scripting API the editor runs, renders what the editor renders, exports IDML, `.paged` and
-PDF (PDF/X-4, marks, bookmarks, tagged PDF, comments), packages a document with its links and
+PDF (PDF/X-4, PDF/X-1a and X-3 with transparency flattened, marks, bookmarks, tagged PDF,
+comments), packages a document with its links and
 fonts, reads and applies data bindings, fills templates, answers the engine's diagnostic
 questions, and serves the engine over MCP (`paged mcp`) or HTTP (`paged engine-serve`).
 `paged --help` lists the commands, `paged <command> --help` a command's options; the

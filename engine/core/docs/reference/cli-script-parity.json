@@ -853,6 +853,24 @@
             "colorPolicy"
           ],
           "flag": "color-policy"
+        },
+        {
+          "fields": [
+            "flattener"
+          ],
+          "flag": "flattener"
+        },
+        {
+          "fields": [
+            "flattenerPreset"
+          ],
+          "flag": "flattener-preset"
+        },
+        {
+          "fields": [
+            "flattenText"
+          ],
+          "flag": "flatten-text"
         }
       ],
       "flags": "PdfOptions",

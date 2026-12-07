@@ -110,4 +110,5 @@ default-filter = """
       | test(=late_fonts::the_annual_late_registration_cost)
     ))
   | (binary_id(idml-export::it) & test(=package_diff_probe::unmutated_export_of_the_named_package_is_entry_identical))
+  | (binary_id(paged-export-pdf::it) & test(=indesign_pdfx::indesign_pdfx_x1a_against_indesigns_own))
 """

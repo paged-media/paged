@@ -157,6 +157,6 @@ mod tests {
         .unwrap_err();
         assert!(unknown
             .to_string()
-            .contains("standard, print, print-marks, screen"));
+            .contains("standard, print, print-marks, print-x1a, print-x3, screen"));
     }
 }

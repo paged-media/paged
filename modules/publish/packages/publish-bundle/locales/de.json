@@ -12,7 +12,7 @@
   "publish.commands.openIdml": "IDML öffnen",
   "publish.commands.pagesNotAscending": "Seiten „{pages}“ ist kein aufsteigender Bereich ab Seite 1",
   "publish.commands.pagesNotRange": "Seiten „{pages}“ ist weder „Alle“, eine Seitenzahl noch ein Bereich „a-b“",
-  "publish.commands.pdfx4Profile": "PDF/X-4 braucht ein Ausgabe-Intent-Profil (den Namen eines registrierten Profils)",
+  "publish.commands.pdfx4Profile": "{standard} braucht ein Ausgabe-Intent-Profil (den Namen eines registrierten Profils)",
   "publish.commands.preflight": "Preflight",
   "publish.commands.savePaged": "Als .paged speichern",
   "publish.io.idmlPackage": "IDML-Paket",
