@@ -10472,7 +10472,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -10488,7 +10488,7 @@
               "defaults": [
                 "pdf17"
               ],
-              "help": "\"pdf17\" (default) or \"pdfx4\". X-4 needs a resolvable output intent — give one here or let the document's profile serve",
+              "help": "\"pdf17\" (default), \"pdfx4\", \"pdfx1a\" or \"pdfx3\". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve",
               "long": "standard",
               "name": "standard",
               "positional": false,
@@ -10631,6 +10631,48 @@
               "help": "`preserveNumbers` (the default) or `convertToDestination`",
               "long": "color-policy",
               "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused",
+              "long": "flattener",
+              "name": "flattener",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The flattener's resolutions: `high` (the default), `medium` or `low`",
+              "long": "flattener-preset",
+              "name": "flattener_preset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PRESET"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Text on a flattened page: `live` (the default) or `outlines`",
+              "long": "flatten-text",
+              "name": "flatten_text",
               "positional": false,
               "repeatable": false,
               "required": false,
@@ -10818,7 +10860,7 @@
             },
             {
               "defaults": [],
-              "help": "A named export profile the options start from: standard, print, print-marks or screen. A flag set away from its default wins over the profile's value",
+              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
               "long": "profile",
               "name": "profile",
               "positional": false,
@@ -10834,7 +10876,7 @@
               "defaults": [
                 "pdf17"
               ],
-              "help": "\"pdf17\" (default) or \"pdfx4\". X-4 needs a resolvable output intent — give one here or let the document's profile serve",
+              "help": "\"pdf17\" (default), \"pdfx4\", \"pdfx1a\" or \"pdfx3\". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve",
               "long": "standard",
               "name": "standard",
               "positional": false,
@@ -10977,6 +11019,48 @@
               "help": "`preserveNumbers` (the default) or `convertToDestination`",
               "long": "color-policy",
               "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused",
+              "long": "flattener",
+              "name": "flattener",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The flattener's resolutions: `high` (the default), `medium` or `low`",
+              "long": "flattener-preset",
+              "name": "flattener_preset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PRESET"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Text on a flattened page: `live` (the default) or `outlines`",
+              "long": "flatten-text",
+              "name": "flatten_text",
               "positional": false,
               "repeatable": false,
               "required": false,
