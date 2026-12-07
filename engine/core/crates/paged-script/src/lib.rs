@@ -92,6 +92,8 @@ pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
 mod item_ops;
+mod text_ops;
+use text_ops::{paged_find, paged_find_replace};
 mod path_ops;
 /// The set planner at the value level (engine ADR 1319).
 pub mod plan;
@@ -1085,6 +1087,9 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         // Engine ADRs 1018 and 1021.
         .function(guarded(paged_find), js_string!("find"), 2)
         .function(guarded(paged_find_replace), js_string!("findReplace"), 3)
+        .function(guarded(text_ops::find_change), js_string!("findChange"), 3)
+        .function(guarded(text_ops::text_units), js_string!("textUnits"), 2)
+        .function(guarded(text_ops::text_range), js_string!("textRange"), 3)
         .function(guarded(paged_set_list_level), js_string!("setListLevel"), 4)
         .function(
             guarded(paged_restart_numbering),
@@ -4457,81 +4462,6 @@ fn paged_set_style_property(
 }
 
 // ---------------------------------------------------- Word editing (ADRs 1018, 1021)
-
-/// The find options a script passes: `paged_wire::FindSpec` without `find`.
-#[derive(Default, serde::Deserialize)]
-#[serde(default, rename_all = "camelCase")]
-struct FindOptions {
-    story_id: Option<String>,
-    mode: paged_wire::FindMode,
-    match_case: bool,
-    whole_word: bool,
-    paragraph_style: Option<String>,
-    character_style: Option<String>,
-    limit: Option<u32>,
-    replace_all: bool,
-    replace_paragraph_style: Option<String>,
-    replace_character_style: Option<String>,
-}
-
-impl FindOptions {
-    fn spec(&self, find: String) -> paged_wire::FindSpec {
-        paged_wire::FindSpec {
-            find,
-            story_id: self.story_id.clone(),
-            mode: self.mode,
-            match_case: self.match_case,
-            whole_word: self.whole_word,
-            paragraph_style: self.paragraph_style.clone(),
-            character_style: self.character_style.clone(),
-            limit: self.limit,
-        }
-    }
-}
-
-/// `paged.find(text, options?)` — the hits of `text` as a JSON string
-/// (engine ADR 1021); options `{ storyId, mode: "literal"|"wildcards"|
-/// "regex", matchCase, wholeWord, paragraphStyle, characterStyle, limit }`.
-/// A bad pattern returns `"[]"` with a warning.
-fn paged_find(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let find = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let options = from_js::<FindOptions>(args.get_or_undefined(1), ctx).unwrap_or_default();
-    let spec = options.spec(find);
-    let s = with_model(|m| match m.find_text(&spec) {
-        Ok(hits) => serde_json::to_string(&hits).unwrap_or_default(),
-        Err(e) => {
-            push_output(format!("[warn] paged.find — {e}; returning []"));
-            "[]".to_string()
-        }
-    });
-    Ok(JsValue::from(js_string!(s)))
-}
-
-/// `paged.findReplace(text, replace, options?)` — replace the first hit, or
-/// every hit with `{ replaceAll: true }`, in one undo step (engine ADR
-/// 1021). The find options of `paged.find`, plus `replaceParagraphStyle`
-/// / `replaceCharacterStyle`.
-fn paged_find_replace(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let find = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let replace = args
-        .get_or_undefined(1)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let options = from_js::<FindOptions>(args.get_or_undefined(2), ctx).unwrap_or_default();
-    Ok(apply_bool(&Mutation::FindReplace {
-        spec: options.spec(find),
-        replace,
-        replace_all: options.replace_all,
-        paragraph_style: options.replace_paragraph_style.clone(),
-        character_style: options.replace_character_style.clone(),
-    }))
-}
 
 /// `paged.setListLevel(storyId, start, end, { level } | { delta })` — the
 /// list level of the paragraphs touching story chars `[start, end)`

@@ -108,6 +108,10 @@ pub enum Source {
     },
     /// A `paged.*` function of the owner's id answering addresses.
     Function { name: &'static str },
+    /// The owner's text in a unit (`paged.textUnits(address, unit)`,
+    /// engine ADR 1345): its characters, words, lines, paragraphs, style
+    /// ranges, insertion points, or the whole of it (`texts`).
+    Units { unit: &'static str },
 }
 
 /// What a method's argument is, for the script's units and origin.
@@ -150,6 +154,8 @@ pub enum Returns {
     },
     /// JSON text, parsed.
     Json,
+    /// `paged.find`'s hits, as objects of a kind: each hit's characters.
+    Hits { kind: &'static str },
 }
 
 /// What a method passes for the object itself.
@@ -166,6 +172,10 @@ pub enum This {
     Range,
     /// Nothing: a document method acts on the document the call selects.
     None,
+    /// The object as a find's scope (engine ADR 1346): its story and range
+    /// merged into the options, the last argument (a document searches
+    /// every story, a frame the text it shows).
+    Scope,
 }
 
 /// A method: a `paged.*` function called with the object first.
@@ -372,6 +382,82 @@ const PAGE_ITEMS: &[&str] = &[
     "instance",
 ];
 
+const fn units(name: &'static str, of: &'static str, summary: &'static str) -> Collection {
+    Collection {
+        name,
+        of,
+        source: Source::Units { unit: name },
+        summary,
+        add: None,
+    }
+}
+
+/// The units of a text (engine ADR 1345): a story's, a range's, the text a
+/// frame shows. Characters and insertion points inside it; words, lines
+/// and paragraphs it touches, whole; style ranges cut to it.
+const TEXT_UNITS: [Collection; 6] = [
+    units("characters", "text", "The characters."),
+    units(
+        "words",
+        "text",
+        "The words: runs between white space and dashes, punctuation included.",
+    ),
+    units(
+        "lines",
+        "text",
+        "The composed lines (overset text the layout did not set has none).",
+    ),
+    units(
+        "textStyleRanges",
+        "text",
+        "Runs of one formatting (the characters' and their paragraph's).",
+    ),
+    units(
+        "insertionPoints",
+        "text",
+        "Every place a caret stands; between two paragraphs, one at the end of the first and one \
+         at the start of the second.",
+    ),
+    units("texts", "text", "The text as one range."),
+];
+
+const TEXT_COLLECTIONS: [Collection; 7] = join(
+    [units(
+        "paragraphs",
+        "paragraph",
+        "The paragraphs it touches, whole.",
+    )],
+    TEXT_UNITS,
+);
+
+const FIND: Method = method(
+    "find",
+    "paged.find",
+    This::Scope,
+    &[Arg::Value, Arg::Value],
+    Returns::Hits { kind: "text" },
+    "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or \
+     pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+);
+const CHANGE: Method = method(
+    "change",
+    "paged.findChange",
+    This::Scope,
+    &[Arg::Value, Arg::Value, Arg::Value],
+    Returns::Objects { kind: "text" },
+    "Replace every match as one undo step (`paged.findChange`'s options, and \
+     replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+);
+const APPLY_STYLE: Method = method(
+    "applyStyle",
+    "paged.applyStyle",
+    This::Range,
+    &[Arg::Value],
+    Returns::Value,
+    "Apply a paragraph or character style to the range.",
+);
+const TEXT_METHODS: [Method; 3] = [APPLY_STYLE, FIND, CHANGE];
+
 const fn kind(name: &'static str, summary: &'static str) -> Kind {
     Kind {
         name,
@@ -520,7 +606,7 @@ const MASTER_COLLECTIONS: [Collection; 8] = join(
     PAGE_ITEMS_ON_MASTER,
 );
 
-const FRAME_COLLECTIONS: [Collection; 8] = join(
+const FRAME_OWN: [Collection; 8] = join(
     [
         query("frames", "frame", "{self} > frame", "A group's members."),
         query(
@@ -532,6 +618,8 @@ const FRAME_COLLECTIONS: [Collection; 8] = join(
     ],
     PAGE_ITEMS_IN_GROUP,
 );
+/// A frame's items (a group's) and the text a text frame shows.
+const FRAME_COLLECTIONS: [Collection; 15] = join(FRAME_OWN, TEXT_COLLECTIONS);
 
 const LAYER_COLLECTIONS: [Collection; 7] = join(
     [query(
@@ -586,6 +674,8 @@ pub const KINDS: &[Kind] = &[
                 Returns::Objects { kind: "auto" },
                 "The objects a selector matches, in document order.",
             ),
+            FIND,
+            CHANGE,
         ],
     },
     Kind {
@@ -705,8 +795,25 @@ pub const KINDS: &[Kind] = &[
                 summary: "The text frames the story flows through, head first.",
                 add: None,
             },
+            TEXT_UNITS[0],
+            TEXT_UNITS[1],
+            TEXT_UNITS[2],
+            TEXT_UNITS[3],
+            TEXT_UNITS[4],
+            TEXT_UNITS[5],
         ],
         methods: &[
+            method(
+                "range",
+                "paged.textRange",
+                This::Id,
+                &[Arg::Value, Arg::Value],
+                Returns::Object { kind: "text" },
+                "The text from one character offset to another (an insertion point when they are \
+                 equal).",
+            ),
+            FIND,
+            CHANGE,
             method(
                 "insertText",
                 "paged.insertText",
@@ -734,6 +841,19 @@ pub const KINDS: &[Kind] = &[
         ],
     },
     Kind {
+        name: "text",
+        summary: "A range of a story's text (engine ADR 1345): characters, a word, a line, a \
+                  style range, an insertion point, any range by offset. Its properties are the \
+                  story's character and paragraph rows and its content, read and written for \
+                  the range; it is resolved on every access.",
+        schema: "story",
+        rows: &["storyRange"],
+        paths: &[],
+        addresses: &["storyRange"],
+        collections: &TEXT_COLLECTIONS,
+        methods: &TEXT_METHODS,
+    },
+    Kind {
         name: "paragraph",
         summary: "A range of a story's text: one paragraph. Its properties are the story's \
                   character and paragraph rows, read and written for the range.",
@@ -741,15 +861,8 @@ pub const KINDS: &[Kind] = &[
         rows: &["storyRange"],
         paths: &[],
         addresses: &["storyRange"],
-        collections: &[],
-        methods: &[method(
-            "applyStyle",
-            "paged.applyStyle",
-            This::Range,
-            &[Arg::Value],
-            Returns::Value,
-            "Apply a paragraph or character style to the range.",
-        )],
+        collections: &TEXT_COLLECTIONS,
+        methods: &TEXT_METHODS,
     },
     Kind {
         name: "frame",
@@ -843,6 +956,8 @@ pub const KINDS: &[Kind] = &[
                 "Fit the frame's picture to the frame (Proportionally, FillProportionally, \
                  ContentToFrame, CenterContent) or the frame to its picture (FrameToContent).",
             ),
+            FIND,
+            CHANGE,
         ],
     },
     Kind {

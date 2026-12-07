@@ -24,6 +24,7 @@ mod object_model;
 mod object_model_items;
 mod object_model_query;
 mod object_model_surface;
+mod object_model_text;
 mod script_authoring_surface;
 mod script_basics;
 mod script_frame_proxy;

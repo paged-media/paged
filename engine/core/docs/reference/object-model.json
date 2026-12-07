@@ -360,6 +360,37 @@
           },
           "summary": "The objects a selector matches, in document order.",
           "this": "none"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.find",
+          "name": "find",
+          "returns": {
+            "hits": {
+              "kind": "text"
+            }
+          },
+          "summary": "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+          "this": "scope"
+        },
+        {
+          "args": [
+            "value",
+            "value",
+            "value"
+          ],
+          "calls": "paged.findChange",
+          "name": "change",
+          "returns": {
+            "objects": {
+              "kind": "text"
+            }
+          },
+          "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+          "this": "scope"
         }
       ],
       "properties": [
@@ -1417,10 +1448,110 @@
             "prefix": "textFrame:"
           },
           "summary": "The text frames the story flows through, head first."
+        },
+        {
+          "name": "characters",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "characters"
+          },
+          "summary": "The characters."
+        },
+        {
+          "name": "words",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "words"
+          },
+          "summary": "The words: runs between white space and dashes, punctuation included."
+        },
+        {
+          "name": "lines",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "lines"
+          },
+          "summary": "The composed lines (overset text the layout did not set has none)."
+        },
+        {
+          "name": "textStyleRanges",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "textStyleRanges"
+          },
+          "summary": "Runs of one formatting (the characters' and their paragraph's)."
+        },
+        {
+          "name": "insertionPoints",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "insertionPoints"
+          },
+          "summary": "Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second."
+        },
+        {
+          "name": "texts",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "texts"
+          },
+          "summary": "The text as one range."
         }
       ],
       "kind": "story",
       "methods": [
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.textRange",
+          "name": "range",
+          "returns": {
+            "object": {
+              "kind": "text"
+            }
+          },
+          "summary": "The text from one character offset to another (an insertion point when they are equal).",
+          "this": "id"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.find",
+          "name": "find",
+          "returns": {
+            "hits": {
+              "kind": "text"
+            }
+          },
+          "summary": "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+          "this": "scope"
+        },
+        {
+          "args": [
+            "value",
+            "value",
+            "value"
+          ],
+          "calls": "paged.findChange",
+          "name": "change",
+          "returns": {
+            "objects": {
+              "kind": "text"
+            }
+          },
+          "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+          "this": "scope"
+        },
         {
           "args": [
             "value",
@@ -1537,7 +1668,1054 @@
       "addressKinds": [
         "storyRange"
       ],
-      "collections": [],
+      "collections": [
+        {
+          "name": "paragraphs",
+          "of": "paragraph",
+          "source": {
+            "kind": "units",
+            "unit": "paragraphs"
+          },
+          "summary": "The paragraphs it touches, whole."
+        },
+        {
+          "name": "characters",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "characters"
+          },
+          "summary": "The characters."
+        },
+        {
+          "name": "words",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "words"
+          },
+          "summary": "The words: runs between white space and dashes, punctuation included."
+        },
+        {
+          "name": "lines",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "lines"
+          },
+          "summary": "The composed lines (overset text the layout did not set has none)."
+        },
+        {
+          "name": "textStyleRanges",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "textStyleRanges"
+          },
+          "summary": "Runs of one formatting (the characters' and their paragraph's)."
+        },
+        {
+          "name": "insertionPoints",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "insertionPoints"
+          },
+          "summary": "Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second."
+        },
+        {
+          "name": "texts",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "texts"
+          },
+          "summary": "The text as one range."
+        }
+      ],
+      "kind": "text",
+      "methods": [
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.applyStyle",
+          "name": "applyStyle",
+          "returns": "value",
+          "summary": "Apply a paragraph or character style to the range.",
+          "this": "range"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.find",
+          "name": "find",
+          "returns": {
+            "hits": {
+              "kind": "text"
+            }
+          },
+          "summary": "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+          "this": "scope"
+        },
+        {
+          "args": [
+            "value",
+            "value",
+            "value"
+          ],
+          "calls": "paged.findChange",
+          "name": "change",
+          "returns": {
+            "objects": {
+              "kind": "text"
+            }
+          },
+          "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+          "this": "scope"
+        }
+      ],
+      "properties": [
+        {
+          "access": "readWrite",
+          "name": "characterFontSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLeading",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterTracking",
+          "nullable": true,
+          "type": {
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFillColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpaceBefore",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpaceAfter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphFirstLineIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedParagraphStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "paragraphStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "appliedConditions",
+          "nullable": true,
+          "object": "condition",
+          "type": {
+            "kind": "ref",
+            "to": "condition"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "LeftAlign",
+              "CenterAlign",
+              "RightAlign",
+              "LeftJustified",
+              "CenterJustified",
+              "RightJustified",
+              "FullyJustified",
+              "ToBindingSide",
+              "AwayFromBindingSide"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStylePdfExportTag",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStyleNextStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "paragraphStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphAppliedNumberingList",
+          "nullable": true,
+          "object": "numberingList",
+          "type": {
+            "kind": "ref",
+            "to": "numberingList"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontFamily",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontStyle",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterKerningMethod",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Metrics",
+              "Optical",
+              "None"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterCase",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "AllCaps",
+              "SmallCaps",
+              "CapToSmallCap"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterPosition",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Normal",
+              "Superscript",
+              "Subscript",
+              "OTSuperscript",
+              "OTSubscript",
+              "OTNumerator",
+              "OTDenominator"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLanguage",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "language"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterBaselineShift",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHorizontalScale",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterVerticalScale",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterSkew",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "deg"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderline",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterStrikethru",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterNoBreak",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterLigatures",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterOtfFeatures",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHighlightColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterHidden",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderlineType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "none",
+              "single",
+              "words",
+              "double",
+              "thick",
+              "dotted",
+              "dashed",
+              "dotDash",
+              "dotDotDash",
+              "wave",
+              "doubleWave"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterUnderlineColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterDoubleStrikethrough",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ltr",
+              "rtl",
+              "auto"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterDirection",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "ltr",
+              "rtl"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterEastAsianFont",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexFont",
+          "nullable": true,
+          "type": {
+            "kind": "ref",
+            "to": "font"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexFontSize",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexBold",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexItalic",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterComplexScript",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterFontHint",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "default",
+              "eastAsia",
+              "cs"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "characterContentControl",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphShadingTint",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderOn",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderColor",
+          "nullable": true,
+          "type": {
+            "kind": "color"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBorderWeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphLeftIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRightIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDropCapCharacters",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphDropCapLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphHyphenation",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphHyphenationZone",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepLinesTogether",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepWithNext",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepAllLinesTogether",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepFirstLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphKeepLastLines",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphStartParagraph",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "Anywhere",
+              "NextColumn",
+              "NextFrame",
+              "NextPage",
+              "NextOddPage",
+              "NextEvenPage"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "SingleColumn",
+              "SpanColumns",
+              "SplitColumns"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanSplitColumnCount",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "keywords": [
+              "All"
+            ],
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnMinSpaceBefore",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSpanColumnMinSpaceAfter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSplitColumnInsideGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSplitColumnOutsideGutter",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRuleAbove",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "ParagraphRuleSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphRuleBelow",
+          "nullable": true,
+          "type": {
+            "fields": {},
+            "kind": "struct",
+            "open": true,
+            "shape": "ParagraphRuleSpec"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphTabStops",
+          "nullable": false,
+          "type": {
+            "kind": "list",
+            "of": {
+              "fields": {},
+              "kind": "struct",
+              "open": true,
+              "shape": "TabStopSpec"
+            }
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphListType",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoList",
+              "BulletList",
+              "NumberedList"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletCharacter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingFormat",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletsTextAfter",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingExpression",
+          "nullable": true,
+          "type": {
+            "kind": "text"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingStartAt",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingContinue",
+          "nullable": true,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingLevel",
+          "nullable": true,
+          "type": {
+            "integer": true,
+            "kind": "number"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingApplyRestartPolicy",
+          "nullable": true,
+          "type": {
+            "kind": "bool"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBulletsCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphNumberingCharacterStyle",
+          "nullable": true,
+          "object": "style",
+          "type": {
+            "kind": "ref",
+            "to": "characterStyle"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphComposer",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "HL Composer",
+              "HL Single",
+              "HL Composer Optyca",
+              "HL Single Optyca",
+              "HL Composer J",
+              "HL Single J",
+              "Word First-fit"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphAutoLeading",
+          "nullable": true,
+          "type": {
+            "kind": "number",
+            "unit": "percent"
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphSingleWordJustification",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "FullyJustified",
+              "LeftAlign",
+              "CenterAlign",
+              "RightAlign"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphLastLineIndent",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "paragraphBalanceRaggedLines",
+          "nullable": true,
+          "type": {
+            "kind": "enum",
+            "members": [
+              "NoBalancing",
+              "FullyBalanced",
+              "PyramidShape",
+              "VeeShape"
+            ]
+          }
+        },
+        {
+          "access": "readWrite",
+          "heavy": true,
+          "name": "content",
+          "nullable": true,
+          "type": {
+            "kind": "text",
+            "multiline": true
+          }
+        }
+      ],
+      "schema": "story",
+      "summary": "A range of a story's text (engine ADR 1345): characters, a word, a line, a style range, an insertion point, any range by offset. Its properties are the story's character and paragraph rows and its content, read and written for the range; it is resolved on every access."
+    },
+    {
+      "addressKinds": [
+        "storyRange"
+      ],
+      "collections": [
+        {
+          "name": "paragraphs",
+          "of": "paragraph",
+          "source": {
+            "kind": "units",
+            "unit": "paragraphs"
+          },
+          "summary": "The paragraphs it touches, whole."
+        },
+        {
+          "name": "characters",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "characters"
+          },
+          "summary": "The characters."
+        },
+        {
+          "name": "words",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "words"
+          },
+          "summary": "The words: runs between white space and dashes, punctuation included."
+        },
+        {
+          "name": "lines",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "lines"
+          },
+          "summary": "The composed lines (overset text the layout did not set has none)."
+        },
+        {
+          "name": "textStyleRanges",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "textStyleRanges"
+          },
+          "summary": "Runs of one formatting (the characters' and their paragraph's)."
+        },
+        {
+          "name": "insertionPoints",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "insertionPoints"
+          },
+          "summary": "Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second."
+        },
+        {
+          "name": "texts",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "texts"
+          },
+          "summary": "The text as one range."
+        }
+      ],
       "kind": "paragraph",
       "methods": [
         {
@@ -1549,6 +2727,37 @@
           "returns": "value",
           "summary": "Apply a paragraph or character style to the range.",
           "this": "range"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.find",
+          "name": "find",
+          "returns": {
+            "hits": {
+              "kind": "text"
+            }
+          },
+          "summary": "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+          "this": "scope"
+        },
+        {
+          "args": [
+            "value",
+            "value",
+            "value"
+          ],
+          "calls": "paged.findChange",
+          "name": "change",
+          "returns": {
+            "objects": {
+              "kind": "text"
+            }
+          },
+          "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+          "this": "scope"
         }
       ],
       "properties": [
@@ -2503,6 +3712,69 @@
             "selector": "{self} > group"
           },
           "summary": "The groups."
+        },
+        {
+          "name": "paragraphs",
+          "of": "paragraph",
+          "source": {
+            "kind": "units",
+            "unit": "paragraphs"
+          },
+          "summary": "The paragraphs it touches, whole."
+        },
+        {
+          "name": "characters",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "characters"
+          },
+          "summary": "The characters."
+        },
+        {
+          "name": "words",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "words"
+          },
+          "summary": "The words: runs between white space and dashes, punctuation included."
+        },
+        {
+          "name": "lines",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "lines"
+          },
+          "summary": "The composed lines (overset text the layout did not set has none)."
+        },
+        {
+          "name": "textStyleRanges",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "textStyleRanges"
+          },
+          "summary": "Runs of one formatting (the characters' and their paragraph's)."
+        },
+        {
+          "name": "insertionPoints",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "insertionPoints"
+          },
+          "summary": "Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second."
+        },
+        {
+          "name": "texts",
+          "of": "text",
+          "source": {
+            "kind": "units",
+            "unit": "texts"
+          },
+          "summary": "The text as one range."
         }
       ],
       "kind": "frame",
@@ -2605,6 +3877,37 @@
           "returns": "value",
           "summary": "Fit the frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent) or the frame to its picture (FrameToContent).",
           "this": "address"
+        },
+        {
+          "args": [
+            "value",
+            "value"
+          ],
+          "calls": "paged.find",
+          "name": "find",
+          "returns": {
+            "hits": {
+              "kind": "text"
+            }
+          },
+          "summary": "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+          "this": "scope"
+        },
+        {
+          "args": [
+            "value",
+            "value",
+            "value"
+          ],
+          "calls": "paged.findChange",
+          "name": "change",
+          "returns": {
+            "objects": {
+              "kind": "text"
+            }
+          },
+          "summary": "Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+          "this": "scope"
         }
       ],
       "properties": [
@@ -4845,7 +6148,7 @@
           "units": "bounds"
         },
         {
-          "access": "derived",
+          "access": "readWrite",
           "name": "frameText",
           "nullable": true,
           "type": {

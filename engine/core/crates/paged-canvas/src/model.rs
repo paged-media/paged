@@ -37,7 +37,7 @@ mod apply;
 mod build;
 mod collections;
 mod color;
-mod content_span;
+pub(crate) mod content_span;
 mod element_properties;
 mod fonts;
 mod history;
@@ -55,6 +55,8 @@ mod scene_layers;
 mod session;
 pub use object_rows::ITEM_LABEL_KEY;
 mod structure;
+pub mod text_units;
+pub use text_units::{TextSpan, TextUnit};
 #[cfg(test)]
 mod tests;
 mod translate;

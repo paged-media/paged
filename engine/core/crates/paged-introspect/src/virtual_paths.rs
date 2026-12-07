@@ -702,8 +702,9 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     // in the item's own coordinates, as `frameBounds` holds them.
     d("frame", "visibleBounds", bounds().derived()),
     // The text set in this frame: its share of the thread, paragraphs
-    // joined by `\n`; null for an item that is not a text frame.
-    d("frame", "frameText", text().derived()),
+    // joined by `\n`; null for an item that is not a text frame. Engine
+    // ADR 1345: a write replaces that share, the rest of the thread kept.
+    d("frame", "frameText", text().derived().written()),
     // The thread's text does not fit: this is the last frame of an
     // overset story.
     d("frame", "overflows", bool_().derived().required()),
@@ -1088,7 +1089,8 @@ fn row(
     s: PropertySchema,
     virtual_op: Option<VirtualJson>,
 ) -> SchemaRow {
-    let access = if s.derived {
+    // A derived row a write replaces too (`written`) reads and writes.
+    let access = if s.derived && s.read_only {
         "derived"
     } else if s.read_only {
         "readOnly"

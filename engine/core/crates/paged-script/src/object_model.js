@@ -663,6 +663,11 @@
           return JSON.parse(
             paged[s.name.slice("paged.".length)](idOf(owner.address)),
           );
+        case "units": {
+          // The owner's text in a unit (engine ADR 1345).
+          const raw = paged.textUnits(owner.address, s.unit);
+          return raw ? JSON.parse(raw) : [];
+        }
       }
       return [];
     });
@@ -1065,6 +1070,35 @@
     }
     return v;
   }
+  // A story range's story, start and end (an insertion point may name
+  // its paragraph: `@4..4#2`).
+  function rangeOf(address) {
+    const r = /^storyRange:(.*)@(\d+)\.\.(\d+)(?:#(\d+))?$/.exec(address);
+    return r
+      ? {
+          story: r[1],
+          start: Number(r[2]),
+          end: Number(r[3]),
+          paragraph: r[4] === undefined ? null : Number(r[4]),
+        }
+      : null;
+  }
+  // An object as a find's scope (engine ADR 1346): the options its story
+  // and range add; a document searches every story, a frame the text it
+  // shows. `null` for an object that holds no text.
+  function scopeOf(t) {
+    if (t.kind.name === "document") return {};
+    if (t.kind.name === "story") return { storyId: idOf(t.address) };
+    let address = t.address;
+    if (t.kind.name === "frame") {
+      const raw = paged.textUnits(address, "texts");
+      const whole = raw ? JSON.parse(raw) : [];
+      if (!whole.length) return null;
+      address = whole[0];
+    }
+    const r = rangeOf(address);
+    return r ? { storyId: r.story, range: [r.start, r.end] } : null;
+  }
   function method(t, m) {
     return function (...args) {
       return within(t.doc, () => {
@@ -1073,10 +1107,16 @@
         else if (m.this === "id") lead = [idOf(t.address)];
         else if (m.this === "addressList") lead = [[t.address]];
         else if (m.this === "range") {
-          const r = /^storyRange:(.*)@(\d+)\.\.(\d+)$/.exec(t.address);
-          lead = r ? [r[1], Number(r[2]), Number(r[3])] : [t.address];
+          const r = rangeOf(t.address);
+          lead = r ? [r.story, r.start, r.end] : [t.address];
         }
         const rest = m.args.map((kind, i) => argument(t, kind, args[i]));
+        if (m.this === "scope") {
+          const scope = scopeOf(t);
+          if (scope === null) return [];
+          const last = rest.length - 1;
+          rest[last] = Object.assign({}, rest[last] || {}, scope);
+        }
         const fn = paged[m.calls.slice("paged.".length)];
         const out = fn(...lead, ...rest);
         const r = m.returns;
@@ -1089,6 +1129,19 @@
           return list.map((a) => objectOf(t.doc, a, r.objects.kind));
         }
         if (r.id) return objectOf(t.doc, r.id.prefix + out, r.id.kind);
+        if (r.hits) {
+          // Each hit's characters, as a range of its story.
+          const hits = typeof out === "string" ? JSON.parse(out) : out;
+          return hits.map((h) =>
+            objectOf(
+              t.doc,
+              within(t.doc, () =>
+                paged.textRange(h.storyId, h.charStart, h.charEnd),
+              ),
+              r.hits.kind,
+            ),
+          );
+        }
         return out;
       });
     };
