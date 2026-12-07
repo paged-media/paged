@@ -4557,6 +4557,7 @@ dependencies = [
  "paged-test-resources",
  "pdf-writer",
  "serde_json",
+ "sha2",
  "subsetter",
  "thiserror",
  "tracing",

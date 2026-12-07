@@ -823,6 +823,24 @@
       "meaning": "A placed image had no usable bytes; a placeholder is drawn."
     },
     {
+      "code": "omitted_by_standard",
+      "component": "engine/paged-export-pdf",
+      "severity": "dropped",
+      "meaning": "A PDF/X-1a or X-3 export left out what its standard does not allow: the links and comments inside the page, a tagged structure."
+    },
+    {
+      "code": "transparency_rasterized",
+      "component": "engine/paged-export-pdf",
+      "severity": "approximated",
+      "meaning": "A PDF/X-1a or X-3 export drew a region where transparency acts as an image of the page there, at the resolution the finding names."
+    },
+    {
+      "code": "transparency_vectorized",
+      "component": "engine/paged-export-pdf",
+      "severity": "info",
+      "meaning": "A PDF/X-1a or X-3 export replaced a transparent object by opaque vector pieces in the colours it composites to; nothing visible changed."
+    },
+    {
       "code": "idml.appearance.baked",
       "component": "engine/paged-model",
       "severity": "approximated",

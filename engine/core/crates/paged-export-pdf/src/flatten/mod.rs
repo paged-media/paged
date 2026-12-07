@@ -40,6 +40,7 @@
 //!   region covers that nothing after it overlaps is drawn again on top,
 //!   so text above transparency stays live text.
 
+mod cmyk;
 mod raster;
 mod vector;
 
@@ -47,6 +48,7 @@ use std::collections::HashMap;
 
 use paged_compose::{BlendMode, DisplayCommand as C, DisplayList, Paint, Rect};
 
+pub(crate) use cmyk::{FlatRaster, InkPictures, RegionPixels};
 pub(crate) use raster::{plan_page, FlatOp, FlattenPlan};
 
 /// Which flattener a PDF/X-1a or X-3 export runs.

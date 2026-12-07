@@ -50,7 +50,7 @@ pub(crate) enum FlatOp {
     /// The page as drawn up to here, over the paper, cut to `clip` (page
     /// pt rects).
     Raster {
-        raster: paged_gpu::RegionRaster,
+        raster: super::FlatRaster,
         clip: Vec<Rect>,
     },
     /// Draw the opaque commands `range` again, inside the clips the
@@ -95,6 +95,7 @@ pub(crate) fn plan_page(
     list: &DisplayList,
     page_index: usize,
     device: Option<&crate::color::DeviceCmyk>,
+    pictures: &mut super::InkPictures,
     diagnostics: &mut Vec<ExportDiagnostic>,
 ) -> Result<FlattenPlan, ExportError> {
     let classification = classify(list);
@@ -150,6 +151,8 @@ pub(crate) fn plan_page(
             settings.preset,
             &reasons,
             page_index,
+            device,
+            pictures,
         )?;
         let finding = ExportDiagnostic::TransparencyRasterized {
             ppi: placed.ppi.round(),
@@ -255,7 +258,7 @@ fn regions(classification: &Classification, atoms: &[usize]) -> Vec<Region> {
 struct Placed {
     /// The command index the image is drawn before.
     at: usize,
-    raster: paged_gpu::RegionRaster,
+    raster: super::FlatRaster,
     ppi: f32,
     reason: &'static str,
     replays: Vec<FlatOp>,
@@ -268,6 +271,8 @@ fn place(
     preset: super::FlattenerPreset,
     reasons: &HashMap<usize, &'static str>,
     page_index: usize,
+    device: Option<&crate::color::DeviceCmyk>,
+    pictures: &mut super::InkPictures,
 ) -> Result<Placed, ExportError> {
     let atoms = &classification.atoms;
     let members: Vec<&Atom> = region.atoms.iter().map(|&k| &atoms[k]).collect();
@@ -322,15 +327,16 @@ fn place(
     if pixels(ppi) > MAX_REGION_PIXELS {
         ppi = (f64::from(ppi) * (MAX_REGION_PIXELS / pixels(ppi)).sqrt()).floor() as f32;
     }
-    let raster = paged_gpu::rasterize_region(list, at, bounds, ppi).ok_or_else(|| {
-        ExportError::FlattenIncomplete {
-            page_index,
-            what: format!(
-                "a region at {:.0}, {:.0} pt could not be drawn",
-                bounds.x, bounds.y
-            ),
-        }
-    })?;
+    let raster =
+        super::cmyk::rasterize(list, at, bounds, ppi, device, pictures).ok_or_else(|| {
+            ExportError::FlattenIncomplete {
+                page_index,
+                what: format!(
+                    "a region at {:.0}, {:.0} pt could not be drawn",
+                    bounds.x, bounds.y
+                ),
+            }
+        })?;
     let reason = region
         .atoms
         .iter()

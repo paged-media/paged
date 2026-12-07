@@ -63,6 +63,7 @@ paged-test-resources.workspace = true
 # Engine ADR 1336 — a flattened page against the engine's own raster, and
 # against InDesign's PDF/X-1a, measured as the fidelity gate measures.
 paged-fidelity = { path = "../paged-fidelity" }
+sha2 = "0.11"
 # Engine ADR 1041 — the pattern tests hold poppler and Illustrator to the
 # engine's own CPU raster of the same page.
 paged-renderer = { path = "../paged-renderer", features = ["cpu"] }

@@ -501,23 +501,32 @@ pub fn write_image(
     Some(img_ref)
 }
 
-/// Engine ADR 1336 — a flattened region's image: the opaque sRGB pixels
-/// the CPU rasteriser drew, in the output intent's CMYK under PDF/X-1a,
-/// as RGB (which `/DefaultRGB` defines) otherwise.
-pub(crate) fn write_region_raster(state: &mut DocState, raster: &paged_gpu::RegionRaster) -> Ref {
-    let rgb: Vec<[u8; 3]> = raster
-        .rgba
-        .as_chunks::<4>()
-        .0
-        .iter()
-        .map(|px| [px[0], px[1], px[2]])
-        .collect();
-    let (data, cmyk) = match state.device_cmyk.clone() {
-        Some(device) => (
-            flate(&device.rgb8(&rgb).into_iter().flatten().collect::<Vec<u8>>()),
-            true,
-        ),
-        None => (flate(rgb.as_flattened()), false),
+/// Engine ADR 1336 — a flattened region's image: CMYK as the flattener
+/// drew it ink by ink, or opaque sRGB pixels, converted to the output
+/// intent's CMYK under PDF/X-1a and left RGB (which `/DefaultRGB` defines)
+/// otherwise.
+pub(crate) fn write_region_raster(
+    state: &mut DocState,
+    raster: &crate::flatten::FlatRaster,
+) -> Ref {
+    use crate::flatten::RegionPixels;
+    let (data, cmyk) = match &raster.pixels {
+        RegionPixels::Cmyk(inks) => (flate(inks), true),
+        RegionPixels::Rgba(rgba) => {
+            let rgb: Vec<[u8; 3]> = rgba
+                .as_chunks::<4>()
+                .0
+                .iter()
+                .map(|px| [px[0], px[1], px[2]])
+                .collect();
+            match state.device_cmyk.clone() {
+                Some(device) => (
+                    flate(&device.rgb8(&rgb).into_iter().flatten().collect::<Vec<u8>>()),
+                    true,
+                ),
+                None => (flate(rgb.as_flattened()), false),
+            }
+        }
     };
     let r = state.refs.alloc();
     let mut x = state.pdf.image_xobject(r, &data);

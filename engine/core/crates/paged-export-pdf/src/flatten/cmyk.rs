@@ -1,0 +1,300 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Engine ADR 1336 — a flattened region drawn in CMYK, one ink at a time.
+//!
+//! The CPU rasteriser draws RGB. A print document blends in CMYK (InDesign's
+//! transparency blending space): 50 % magenta over the paper is M 50, not
+//! the RGB half-tone of magenta converted back, and 100 % K stays K. The
+//! separable blend functions act on each ink's complement on its own
+//! (ISO 32000-1, 11.3.5), and the rasteriser blends each channel of a grey
+//! on its own too, so a region is drawn four times: each time every colour
+//! of the page replaced by the grey of one ink's complement (RGB colours
+//! and pictures converted to the output intent's CMYK first). The four greys
+//! are the region's CMYK. A region with what does not separate (a
+//! non-separable or Photoshop blend mode, a colour adjustment) is drawn
+//! in RGB and converted, as before.
+
+use std::collections::HashMap;
+
+use paged_compose::{BlendMode, Color, DisplayCommand as C, DisplayList, LayerEffect, Paint, Rect};
+
+use crate::color::DeviceCmyk;
+
+/// A region's pixels: CMYK (0 = no ink), or opaque RGBA to convert.
+pub(crate) enum RegionPixels {
+    Cmyk(Vec<u8>),
+    Rgba(Vec<u8>),
+}
+
+/// A flattened region's image.
+pub(crate) struct FlatRaster {
+    pub bounds: Rect,
+    pub w: u32,
+    pub h: u32,
+    pub pixels: RegionPixels,
+}
+
+/// The grey pictures of an export: kept for the whole session, so no
+/// buffer the rasteriser's picture store has seen is freed and handed out
+/// again for another picture of the same size while the export runs.
+#[derive(Default)]
+pub(crate) struct InkPictures {
+    by_source: HashMap<(usize, usize, u32, u32), [bytes::Bytes; 4]>,
+}
+
+/// Whether `list.commands[..end]` separates: every blend mode one the
+/// rasteriser blends channel by channel, no colour adjustment.
+fn separates(list: &DisplayList, end: usize) -> bool {
+    list.commands[..end.min(list.commands.len())]
+        .iter()
+        .all(|c| match c {
+            C::BeginBlendGroup { blend_mode, .. } | C::FillPathBlend { blend_mode, .. } => {
+                separable(*blend_mode)
+            }
+            C::PushLayer {
+                blend_mode, effect, ..
+            } => separable(*blend_mode) && !matches!(effect, LayerEffect::ColorAdjust { .. }),
+            _ => true,
+        })
+}
+
+fn separable(mode: BlendMode) -> bool {
+    mode.is_native()
+        && !matches!(
+            mode,
+            BlendMode::Hue | BlendMode::Saturation | BlendMode::Color | BlendMode::Luminosity
+        )
+}
+
+/// The region `rect` of the page as drawn up to `at`, at `ppi`: in CMYK
+/// when the page separates, else in RGB.
+pub(crate) fn rasterize(
+    list: &DisplayList,
+    at: usize,
+    rect: Rect,
+    ppi: f32,
+    device: Option<&DeviceCmyk>,
+    pictures: &mut InkPictures,
+) -> Option<FlatRaster> {
+    let device = device.filter(|_| separates(list, at));
+    let Some(device) = device else {
+        let r = paged_gpu::rasterize_region(list, at, rect, ppi)?;
+        return Some(FlatRaster {
+            bounds: r.bounds_pt(),
+            w: r.w,
+            h: r.h,
+            pixels: RegionPixels::Rgba(r.rgba),
+        });
+    };
+    let mut planes: Vec<paged_gpu::RegionRaster> = Vec::with_capacity(4);
+    // All four lists alive until the four renders are done.
+    let lists: Vec<DisplayList> = (0..4)
+        .map(|ink| ink_list(list, at, rect, ink, device, pictures))
+        .collect();
+    for l in &lists {
+        planes.push(paged_gpu::rasterize_region(l, at, rect, ppi)?);
+    }
+    let first = &planes[0];
+    let n = (first.w as usize) * (first.h as usize);
+    let mut cmyk = vec![0u8; n * 4];
+    for (ink, plane) in planes.iter().enumerate() {
+        for (i, px) in plane.rgba.as_chunks::<4>().0.iter().take(n).enumerate() {
+            // The grey is the ink's complement.
+            cmyk[i * 4 + ink] = 255 - px[0];
+        }
+    }
+    Some(FlatRaster {
+        bounds: first.bounds_pt(),
+        w: first.w,
+        h: first.h,
+        pixels: RegionPixels::Cmyk(cmyk),
+    })
+}
+
+/// The grey of an additive value `v` (0 = full ink), at `alpha`: the
+/// linear-light colour the rasteriser encodes back to `v`.
+fn grey(v: f32, alpha: f32) -> Color {
+    let l = paged_color::math::srgb_to_linear(v.clamp(0.0, 1.0));
+    Color::rgba(l, l, l, alpha)
+}
+
+/// The CMYK (0..=1) of a display-list colour.
+fn inks_of(c: Color, device: &DeviceCmyk) -> [f32; 4] {
+    device.color(c)
+}
+
+fn ink_color(c: Color, ink: usize, device: &DeviceCmyk) -> Color {
+    grey(1.0 - inks_of(c, device)[ink], c.a)
+}
+
+fn ink_paint(p: &Paint, ink: usize, device: &DeviceCmyk) -> Paint {
+    match p {
+        Paint::Solid(c) => Paint::Solid(ink_color(*c, ink, device)),
+        Paint::Cmyk {
+            c, m, y, k, rgb, ..
+        } => Paint::Solid(grey(1.0 - [*c, *m, *y, *k][ink], rgb.a)),
+        other => other.clone(),
+    }
+}
+
+/// `list` with every colour replaced by the grey of ink `ink`.
+fn ink_list(
+    list: &DisplayList,
+    at: usize,
+    rect: Rect,
+    ink: usize,
+    device: &DeviceCmyk,
+    pictures: &mut InkPictures,
+) -> DisplayList {
+    let mut out = list.clone();
+    let colour = |c: &mut Color| *c = ink_color(*c, ink, device);
+    for cmd in out.commands.iter_mut() {
+        match cmd {
+            C::FillPath { paint, .. }
+            | C::FillPathBlend { paint, .. }
+            | C::FillPathOverprint { paint, .. }
+            | C::StrokePath { paint, .. }
+            | C::StrokePathOverprint { paint, .. } => *paint = ink_paint(paint, ink, device),
+            C::DropShadow { shadow, .. } | C::PathShadow { shadow, .. } => {
+                colour(&mut shadow.color)
+            }
+            C::InnerShadow { params, .. } => colour(&mut params.color),
+            C::OuterGlow { params, .. } => colour(&mut params.color),
+            C::InnerGlow { params, .. } => colour(&mut params.color),
+            C::Satin { params, .. } => colour(&mut params.color),
+            C::BevelEmboss { params, .. } => {
+                colour(&mut params.highlight_color);
+                colour(&mut params.shadow_color);
+            }
+            _ => {}
+        }
+    }
+    for g in &mut out.gradients {
+        g.stops.iter_mut().for_each(|s| colour(&mut s.color));
+    }
+    for g in &mut out.radial_gradients {
+        g.stops.iter_mut().for_each(|s| colour(&mut s.color));
+    }
+    for g in &mut out.sweep_gradients {
+        g.stops.iter_mut().for_each(|s| colour(&mut s.color));
+    }
+    for m in &mut out.meshes {
+        match &mut m.kind {
+            paged_compose::MeshKind::Patches(patches) => {
+                for p in patches {
+                    p.colors.iter_mut().for_each(colour);
+                }
+            }
+            paged_compose::MeshKind::Freeform(f) => {
+                for s in f.points.iter_mut().chain(f.lines.iter_mut().flatten()) {
+                    colour(&mut s.color);
+                }
+            }
+        }
+    }
+    for p in &mut out.patterns {
+        let mut tile = (*p.tile).clone();
+        for item in &mut tile.items {
+            if let Some(f) = &mut item.fill {
+                *f = ink_paint(f, ink, device);
+            }
+            if let Some((s, _)) = &mut item.stroke {
+                *s = ink_paint(s, ink, device);
+            }
+        }
+        p.tile = std::sync::Arc::new(tile);
+    }
+    // The pictures the region shows, as greys of the ink.
+    let extents = paged_compose::command_extents(list);
+    for (i, cmd) in list.commands[..at.min(list.commands.len())]
+        .iter()
+        .enumerate()
+    {
+        let C::Image { image_id, .. } = cmd else {
+            continue;
+        };
+        if !extents[i].is_some_and(|e| super::overlaps(e, rect)) {
+            continue;
+        }
+        let Some(img) = list.image(*image_id) else {
+            continue;
+        };
+        if let Some(greys) = picture_inks(img, device, pictures) {
+            let slot = &mut out.images[image_id.0 as usize];
+            *slot = paged_compose::DecodedImage {
+                width: img.width,
+                height: img.height,
+                encoded: bytes::Bytes::new(),
+                rgba: greys[ink].clone(),
+                icc: None,
+                rendering: None,
+            };
+        }
+    }
+    out
+}
+
+/// A picture's four ink greys (RGBA, its alpha kept), made once a session.
+fn picture_inks(
+    img: &paged_compose::DecodedImage,
+    device: &DeviceCmyk,
+    pictures: &mut InkPictures,
+) -> Option<[bytes::Bytes; 4]> {
+    let source: &[u8] = if img.rgba.is_empty() {
+        &img.encoded
+    } else {
+        &img.rgba
+    };
+    let key = (
+        source.as_ptr() as usize,
+        source.len(),
+        img.width,
+        img.height,
+    );
+    if let Some(found) = pictures.by_source.get(&key) {
+        return Some(found.clone());
+    }
+    let n = (img.width as usize) * (img.height as usize);
+    let rgba: Vec<u8> = if img.rgba.len() == n * 4 {
+        img.rgba.to_vec()
+    } else {
+        let conv = paged_raster::PagedColour::new(img.rendering.unwrap_or_default());
+        paged_raster::decode_rgba8_at_with(&img.encoded, img.width, img.height, &conv)?
+    };
+    if rgba.len() < n * 4 {
+        return None;
+    }
+    let rgb: Vec<[u8; 3]> = rgba
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| [p[0], p[1], p[2]])
+        .collect();
+    let cmyk = device.rgb8(&rgb);
+    let greys: [bytes::Bytes; 4] = std::array::from_fn(|ink| {
+        let mut out = Vec::with_capacity(n * 4);
+        for (px, c) in rgba.as_chunks::<4>().0.iter().zip(&cmyk) {
+            let v = 255 - c[ink];
+            out.extend_from_slice(&[v, v, v, px[3]]);
+        }
+        bytes::Bytes::from(out)
+    });
+    pictures.by_source.insert(key, greys.clone());
+    Some(greys)
+}

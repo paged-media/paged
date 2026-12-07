@@ -39,6 +39,12 @@ use crate::gstate::{FrameKind, StateStack};
 use crate::writer::{DocState, FinishedPage, PageResources, PendingForm, PendingFormGroup};
 use crate::{ExportDiagnostic, ExportError, ExportInput};
 
+mod brackets;
+mod flat;
+use brackets::find_symbol_end;
+pub(crate) use brackets::{find_group_end, find_soft_mask_parts};
+pub(crate) use flat::feathered_run;
+
 pub(crate) fn export_page(
     state: &mut DocState,
     input: &ExportInput<'_>,
@@ -340,75 +346,6 @@ fn flate(data: &[u8]) -> Vec<u8> {
     enc.finish().unwrap_or_default()
 }
 
-/// Find the index of the EndBlendGroup/PopLayer matching the
-/// Begin/Push at `start`. The bracket pairs form a well-nested tree,
-/// so counting only the same pair kind is sufficient.
-pub(crate) fn find_group_end(commands: &[DisplayCommand], start: usize) -> usize {
-    let is_layer = matches!(commands[start], DisplayCommand::PushLayer { .. });
-    let mut depth = 0usize;
-    for (idx, cmd) in commands.iter().enumerate().skip(start) {
-        match (is_layer, cmd) {
-            (false, DisplayCommand::BeginBlendGroup { .. })
-            | (true, DisplayCommand::PushLayer { .. }) => depth += 1,
-            (false, DisplayCommand::EndBlendGroup(_)) | (true, DisplayCommand::PopLayer(_)) => {
-                depth -= 1;
-                if depth == 0 {
-                    return idx;
-                }
-            }
-            _ => {}
-        }
-    }
-    // Unbalanced list — treat everything to the end as the group.
-    commands.len()
-}
-
-/// Engine ADR 1039 — the `EndSymbol` closing the `BeginSymbol` at `start`
-/// (symbols do not nest; an unclosed one runs to the end).
-fn find_symbol_end(commands: &[DisplayCommand], start: usize) -> usize {
-    commands
-        .iter()
-        .enumerate()
-        .skip(start + 1)
-        .find(|(_, c)| matches!(c, DisplayCommand::EndSymbol(_)))
-        .map(|(i, _)| i)
-        .unwrap_or(commands.len())
-}
-
-/// C-28 — locate the `BeginMaskedContent` and `EndSoftMask` matching
-/// the `BeginSoftMask` at `start`. Returns `(mid, end)` such that
-/// `start+1..mid` is the mask ARTWORK and `mid+1..end` is the masked
-/// content. Soft-mask brackets nest well-formed, so counting only the
-/// soft-mask markers is sufficient — the artwork itself may contain a
-/// whole nested bracket.
-///
-/// An unbalanced list degrades safely: a missing `BeginMaskedContent`
-/// makes the whole tail artwork (nothing paints, which is the honest
-/// reading of "the mask never closed"); a missing `EndSoftMask` runs
-/// the masked content to the end of the list.
-pub(crate) fn find_soft_mask_parts(commands: &[DisplayCommand], start: usize) -> (usize, usize) {
-    let mut depth = 0usize;
-    let mut mid = commands.len();
-    for (idx, cmd) in commands.iter().enumerate().skip(start) {
-        match cmd {
-            DisplayCommand::BeginSoftMask { .. } => depth += 1,
-            DisplayCommand::BeginMaskedContent(_) => {
-                if depth == 1 && mid == commands.len() {
-                    mid = idx;
-                }
-            }
-            DisplayCommand::EndSoftMask(_) => {
-                depth -= 1;
-                if depth == 0 {
-                    return (mid.min(idx), idx);
-                }
-            }
-            _ => {}
-        }
-    }
-    (mid, commands.len())
-}
-
 /// Per-page walk state. `walk` recurses for captured transparency
 /// groups, each into its own content stream; everything else
 /// (resource interning, font usage, counters) is shared.
@@ -462,96 +399,6 @@ struct Walker<'a, 'b> {
 }
 
 impl<'a, 'b> Walker<'a, 'b> {
-    /// Engine ADR 1336 — draw what a flattening plan puts in place of
-    /// transparency: a region's image clipped to its footprints, opaque
-    /// commands drawn again over it, the opaque pieces of a
-    /// vector-flattened object.
-    fn emit_flat_ops(&mut self, content: &mut Content, ops: &[crate::flatten::FlatOp]) {
-        use crate::flatten::FlatOp;
-        let list = self.list;
-        for op in ops {
-            match op {
-                FlatOp::Raster { raster, clip } => {
-                    let img_ref = crate::image::write_region_raster(self.state, raster);
-                    let name = format!("Xf{}", self.xobject_counter);
-                    self.xobject_counter += 1;
-                    self.resources.x_objects.insert(name.clone(), img_ref);
-                    content.save_state();
-                    for r in clip {
-                        content.rect(r.x, r.y, r.w, r.h);
-                    }
-                    content.clip_nonzero();
-                    content.end_path();
-                    let b = raster.bounds_pt();
-                    // The unit square is y-up; content space is y-down.
-                    content.transform([b.w, 0.0, 0.0, -b.h, b.x, b.y + b.h]);
-                    content.x_object(Name(name.as_bytes()));
-                    content.restore_state();
-                }
-                FlatOp::Replay { clips, range } => {
-                    content.save_state();
-                    for &k in clips {
-                        if let DisplayCommand::PushClip { path_id, transform } = &list.commands[k] {
-                            if let Some(path) = list.paths.get(*path_id) {
-                                emit_transformed_clip(content, path, transform);
-                            }
-                        }
-                    }
-                    let mut stack = StateStack::new();
-                    let was = std::mem::replace(&mut self.replaying, true);
-                    self.walk(content, &mut stack, range.clone());
-                    self.replaying = was;
-                    stack.flush(content);
-                    content.restore_state();
-                }
-                FlatOp::Fill { path, paint, clips } => {
-                    content.save_state();
-                    for c in clips {
-                        crate::path::emit_path(content, c);
-                        crate::path::clip(content, c);
-                        content.end_path();
-                    }
-                    crate::color::set_fill_paint(
-                        content,
-                        self.state,
-                        &mut self.resources,
-                        self.input,
-                        &list.spot_inks,
-                        paint,
-                    );
-                    crate::path::emit_path(content, path);
-                    crate::path::fill(content, path);
-                    content.restore_state();
-                }
-                FlatOp::Stroke {
-                    path,
-                    paint,
-                    stroke,
-                    clips,
-                } => {
-                    content.save_state();
-                    for c in clips {
-                        crate::path::emit_path(content, c);
-                        crate::path::clip(content, c);
-                        content.end_path();
-                    }
-                    crate::color::set_stroke_paint(
-                        content,
-                        self.state,
-                        &mut self.resources,
-                        self.input,
-                        &list.spot_inks,
-                        paint,
-                    );
-                    crate::path::emit_stroke_params(content, stroke);
-                    crate::path::emit_path(content, path);
-                    content.stroke();
-                    content.restore_state();
-                }
-            }
-        }
-    }
-
     /// Engine ADR 1039 — the form XObject of a symbol definition, written
     /// the first time any page draws it: the definition's own list walked
     /// into a content stream with a resources dictionary of its own (so
@@ -2019,68 +1866,6 @@ impl<'a, 'b> Walker<'a, 'b> {
         content.stroke();
         content.restore_state();
     }
-}
-
-/// The feathered run that opens at `at` (see `Walker::feathered_run`):
-/// `(feather index, last index of the run)`, or `None` when the command
-/// there opens none. Shared with the PDF/X flattener's classification,
-/// which treats a run as one object.
-pub(crate) fn feathered_run(
-    commands: &[DisplayCommand],
-    at: usize,
-    range_end: usize,
-) -> Option<(usize, usize)> {
-    let (fill_path, mut j) = match commands.get(at)? {
-        DisplayCommand::FillPath { path_id, .. }
-        | DisplayCommand::FillPathBlend { path_id, .. }
-        | DisplayCommand::FillPathOverprint { path_id, .. } => (*path_id, at + 1),
-        DisplayCommand::BeginFeatheredObject { path_id, .. } => {
-            // The object's first feather: after its fill, picture,
-            // interior effects, stroke and (on a text frame) text, all
-            // of which the run masks. The feathers carry the marker's
-            // path, the outline grown to the stroke's outer edge;
-            // the interior effects keep the frame's own.
-            let first = (at + 1..range_end).find(|&k| match &commands[k] {
-                DisplayCommand::Feather { path_id: p, .. }
-                | DisplayCommand::DirectionalFeather { path_id: p, .. }
-                | DisplayCommand::GradientFeather { path_id: p, .. } => p == path_id,
-                _ => false,
-            })?;
-            if (at + 1..first)
-                .any(|k| matches!(commands[k], DisplayCommand::BeginFeatheredObject { .. }))
-            {
-                return None;
-            }
-            (*path_id, first)
-        }
-        _ => return None,
-    };
-    let mut feather = None;
-    let mut end = at;
-    while j < range_end {
-        let same = |p: &paged_compose::PathId| *p == fill_path;
-        match &commands[j] {
-            DisplayCommand::Feather { path_id, .. }
-            | DisplayCommand::DirectionalFeather { path_id, .. }
-                if same(path_id) =>
-            {
-                feather.get_or_insert(j);
-                end = j;
-            }
-            DisplayCommand::InnerShadow { path_id, .. }
-            | DisplayCommand::InnerGlow { path_id, .. }
-            | DisplayCommand::BevelEmboss { path_id, .. }
-            | DisplayCommand::Satin { path_id, .. }
-            | DisplayCommand::GradientFeather { path_id, .. }
-                if same(path_id) =>
-            {
-                end = j;
-            }
-            _ => break,
-        }
-        j += 1;
-    }
-    feather.map(|f| (f, end))
 }
 
 /// Clip path emission: transformed point-by-point into the CURRENT

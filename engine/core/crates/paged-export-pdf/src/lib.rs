@@ -705,6 +705,9 @@ pub struct ExportSession {
     /// document `finish()`. Stamped by diffing the diagnostics length
     /// before/after each `export_next_page`.
     finding_pages: Vec<Option<usize>>,
+    /// Engine ADR 1336 — the ink greys of the pictures flattened regions
+    /// show, kept for the session.
+    pictures: flatten::InkPictures,
 }
 
 impl ExportSession {
@@ -744,6 +747,7 @@ impl ExportSession {
             next: 0,
             diagnostics: Vec::new(),
             finding_pages: Vec::new(),
+            pictures: flatten::InkPictures::default(),
         })
     }
 
@@ -773,6 +777,7 @@ impl ExportSession {
                 &page.list,
                 page_index,
                 self.state.device_cmyk.as_deref(),
+                &mut self.pictures,
                 &mut self.diagnostics,
             )?)
         } else {

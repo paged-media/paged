@@ -46,6 +46,12 @@ fn corpus(rel: &str) -> std::path::PathBuf {
 /// A paged-gen sample, built as the export builds it, its links resolved
 /// from the repository's own fixtures.
 pub(crate) fn build(sample: &str) -> Built {
+    build_with(sample, None)
+}
+
+/// [`build`] with the CMYK working space `cmyk` (CMYK swatches stay CMYK
+/// paints, as on a host that has the document's profile).
+pub(crate) fn build_with(sample: &str, cmyk: Option<&[u8]>) -> Built {
     let s = paged_gen::samples::build(sample).unwrap_or_else(|| panic!("no sample {sample}"));
     let bytes = paged_gen::write_idml(&s).expect("emit");
     let document = idml_import::import_idml_doc(&bytes).expect("import");
@@ -55,9 +61,21 @@ pub(crate) fn build(sample: &str) -> Built {
         corpus("generated-fixtures"),
         corpus("generated/placed-pdf-Links"),
     ];
+    // The fixtures' faces, as the fidelity gate maps them
+    // (corpus/generated/*.fonts.sh).
+    for (family, file) in [
+        ("Inter", "Inter.ttf"),
+        ("Open Sans", "OpenSans.ttf"),
+        ("Minion Pro", "CormorantGaramond.ttf"),
+    ] {
+        if let Ok(bytes) = std::fs::read(corpus(&format!("fonts/{file}"))) {
+            assets.add_font(family, None, bytes);
+        }
+    }
     let mut opts = PipelineOptions {
         collect_glyph_runs: true,
         assets: Some(&assets),
+        cmyk_icc_profile: cmyk,
         ..Default::default()
     };
     opts.font = font.as_deref();
@@ -66,6 +84,7 @@ pub(crate) fn build(sample: &str) -> Built {
         let mut opts2 = PipelineOptions {
             collect_glyph_runs: true,
             assets: Some(&assets),
+            cmyk_icc_profile: cmyk,
             ..Default::default()
         };
         opts2.font = font.as_deref();
