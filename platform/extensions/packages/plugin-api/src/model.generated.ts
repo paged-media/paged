@@ -160,6 +160,10 @@ export interface ModelDocument extends ModelObjectBase<"document">, ModelDocumen
   read(request: unknown): Promise<unknown>;
   /** The objects a selector matches, in document order. (`paged.query`) */
   query(selector: unknown): Promise<Array<ModelObject>>;
+  /** The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit). (`paged.find`) */
+  find(text: unknown, arg1: unknown): Promise<Array<ModelText>>;
+  /** Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges. (`paged.findChange`) */
+  change(text: unknown, replace: unknown, arg2: unknown): Promise<Array<ModelText>>;
 }
 
 /** What `page.get` answers, by row (`page` in the catalog's objectSchemas). */
@@ -314,12 +318,254 @@ export interface ModelStory extends ModelObjectBase<"story"> {
   readonly paragraphs: ModelCollection<"paragraph">;
   /** The text frames the story flows through, head first. */
   readonly frames: ModelCollection<"frame">;
+  /** The characters. */
+  readonly characters: ModelCollection<"text">;
+  /** The words: runs between white space and dashes, punctuation included. */
+  readonly words: ModelCollection<"text">;
+  /** The composed lines (overset text the layout did not set has none). */
+  readonly lines: ModelCollection<"text">;
+  /** Runs of one formatting (the characters' and their paragraph's). */
+  readonly textStyleRanges: ModelCollection<"text">;
+  /** Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second. */
+  readonly insertionPoints: ModelCollection<"text">;
+  /** The text as one range. */
+  readonly texts: ModelCollection<"text">;
+  /** The tables standing in the text. */
+  readonly tables: ModelCollection<"table">;
+  /** The frames anchored in the text (inline, above the line or custom). */
+  readonly anchoredFrames: ModelCollection<"frame">;
+  /** The footnotes' reference characters in the text (paged.collection("footnotes") reads their notes). */
+  readonly footnotes: ModelCollection<"text">;
+  /** The text from one character offset to another (an insertion point when they are equal). (`paged.textRange`) */
+  range(start: unknown, end?: unknown): Promise<ModelText | null>;
+  /** The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit). (`paged.find`) */
+  find(text: unknown, arg1: unknown): Promise<Array<ModelText>>;
+  /** Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges. (`paged.findChange`) */
+  change(text: unknown, replace: unknown, arg2: unknown): Promise<Array<ModelText>>;
   /** Insert text at a character offset; \n splits paragraphs. (`paged.insertText`) */
   insertText(offset: unknown, text: unknown): Promise<unknown>;
   /** Delete the characters [start, end). (`paged.deleteRange`) */
   deleteRange(start: unknown, end: unknown): Promise<unknown>;
   /** A new table at the end of the story. (`paged.insertTable`) */
   insertTable(spec: unknown): Promise<unknown>;
+}
+
+/** What `text.get` answers, by row (`story` in the catalog's objectSchemas). */
+export interface ModelTextProperties {
+  characterFontSize: number | null;
+  characterLeading: number | null;
+  characterTracking: number | null;
+  characterFillColor: string | null;
+  paragraphSpaceBefore: number | null;
+  paragraphSpaceAfter: number | null;
+  paragraphFirstLineIndent: number | null;
+  appliedParagraphStyle: ModelStyle | null;
+  appliedCharacterStyle: ModelStyle | null;
+  appliedConditions: ModelCondition | null;
+  paragraphJustification: "LeftAlign" | "CenterAlign" | "RightAlign" | "LeftJustified" | "CenterJustified" | "RightJustified" | "FullyJustified" | "ToBindingSide" | "AwayFromBindingSide" | null;
+  paragraphStylePdfExportTag: string | null;
+  paragraphStyleNextStyle: ModelStyle | null;
+  paragraphAppliedNumberingList: ModelNumberingList | null;
+  characterFontFamily: string | null;
+  characterFontStyle: string | null;
+  characterKerningMethod: "Metrics" | "Optical" | "None" | null;
+  characterCase: "Normal" | "AllCaps" | "SmallCaps" | "CapToSmallCap" | null;
+  characterPosition: "Normal" | "Superscript" | "Subscript" | "OTSuperscript" | "OTSubscript" | "OTNumerator" | "OTDenominator" | null;
+  characterLanguage: string | null;
+  characterBaselineShift: number | null;
+  characterHorizontalScale: number | null;
+  characterVerticalScale: number | null;
+  characterSkew: number | null;
+  characterUnderline: boolean;
+  characterStrikethru: boolean;
+  characterNoBreak: boolean;
+  characterLigatures: boolean;
+  characterOtfFeatures: string | null;
+  characterHighlightColor: string | null;
+  characterHidden: boolean;
+  characterUnderlineType: "none" | "single" | "words" | "double" | "thick" | "dotted" | "dashed" | "dotDash" | "dotDotDash" | "wave" | "doubleWave" | null;
+  characterUnderlineColor: string | null;
+  characterDoubleStrikethrough: boolean;
+  paragraphDirection: "ltr" | "rtl" | "auto" | null;
+  characterDirection: "ltr" | "rtl" | null;
+  characterEastAsianFont: string | null;
+  characterComplexFont: string | null;
+  characterComplexFontSize: number | null;
+  characterComplexBold: boolean;
+  characterComplexItalic: boolean;
+  characterComplexScript: boolean;
+  characterFontHint: "default" | "eastAsia" | "cs" | null;
+  characterContentControl: string | null;
+  paragraphShadingOn: boolean;
+  paragraphShadingColor: string | null;
+  paragraphShadingTint: number | null;
+  paragraphBorderOn: boolean;
+  paragraphBorderColor: string | null;
+  paragraphBorderWeight: number | null;
+  paragraphLeftIndent: number | null;
+  paragraphRightIndent: number | null;
+  paragraphDropCapCharacters: number | null;
+  paragraphDropCapLines: number | null;
+  paragraphHyphenation: boolean;
+  paragraphHyphenationZone: number | null;
+  paragraphKeepLinesTogether: boolean;
+  paragraphKeepWithNext: number | null;
+  paragraphKeepAllLinesTogether: boolean;
+  paragraphKeepFirstLines: number | null;
+  paragraphKeepLastLines: number | null;
+  paragraphStartParagraph: "Anywhere" | "NextColumn" | "NextFrame" | "NextPage" | "NextOddPage" | "NextEvenPage" | null;
+  paragraphSpanColumnType: "SingleColumn" | "SpanColumns" | "SplitColumns" | null;
+  paragraphSpanSplitColumnCount: number | "All" | null;
+  paragraphSpanColumnMinSpaceBefore: number | null;
+  paragraphSpanColumnMinSpaceAfter: number | null;
+  paragraphSplitColumnInsideGutter: number | null;
+  paragraphSplitColumnOutsideGutter: number | null;
+  paragraphRuleAbove: Record<string, unknown> | null;
+  paragraphRuleBelow: Record<string, unknown> | null;
+  paragraphTabStops: Array<Record<string, unknown>>;
+  paragraphListType: "NoList" | "BulletList" | "NumberedList" | null;
+  paragraphBulletCharacter: string | null;
+  paragraphNumberingFormat: string | null;
+  paragraphBulletsTextAfter: string | null;
+  paragraphNumberingExpression: string | null;
+  paragraphNumberingStartAt: number | null;
+  paragraphNumberingContinue: boolean | null;
+  paragraphNumberingLevel: number | null;
+  paragraphNumberingApplyRestartPolicy: boolean | null;
+  paragraphBulletsCharacterStyle: ModelStyle | null;
+  paragraphNumberingCharacterStyle: ModelStyle | null;
+  paragraphComposer: "HL Composer" | "HL Single" | "HL Composer Optyca" | "HL Single Optyca" | "HL Composer J" | "HL Single J" | "Word First-fit" | null;
+  paragraphAutoLeading: number | null;
+  paragraphSingleWordJustification: "FullyJustified" | "LeftAlign" | "CenterAlign" | "RightAlign" | null;
+  paragraphLastLineIndent: number | null;
+  paragraphBalanceRaggedLines: "NoBalancing" | "FullyBalanced" | "PyramidShape" | "VeeShape" | null;
+  content: string | null;
+}
+
+/** What `text.set` takes: the writable rows. */
+export interface ModelTextWrites {
+  characterFontSize: number | string | null;
+  characterLeading: number | string | null;
+  characterTracking: number | null;
+  characterFillColor: string | null;
+  paragraphSpaceBefore: number | string | null;
+  paragraphSpaceAfter: number | string | null;
+  paragraphFirstLineIndent: number | string | null;
+  appliedParagraphStyle: ModelObjectArgument | null;
+  appliedCharacterStyle: ModelObjectArgument | null;
+  appliedConditions: ModelObjectArgument | null;
+  paragraphJustification: "LeftAlign" | "CenterAlign" | "RightAlign" | "LeftJustified" | "CenterJustified" | "RightJustified" | "FullyJustified" | "ToBindingSide" | "AwayFromBindingSide" | null;
+  paragraphStylePdfExportTag: string | null;
+  paragraphStyleNextStyle: ModelObjectArgument | null;
+  paragraphAppliedNumberingList: ModelObjectArgument | null;
+  characterFontFamily: ModelObjectArgument | null;
+  characterFontStyle: string | null;
+  characterKerningMethod: "Metrics" | "Optical" | "None" | null;
+  characterCase: "Normal" | "AllCaps" | "SmallCaps" | "CapToSmallCap" | null;
+  characterPosition: "Normal" | "Superscript" | "Subscript" | "OTSuperscript" | "OTSubscript" | "OTNumerator" | "OTDenominator" | null;
+  characterLanguage: ModelObjectArgument | null;
+  characterBaselineShift: number | string | null;
+  characterHorizontalScale: number | null;
+  characterVerticalScale: number | null;
+  characterSkew: number | null;
+  characterUnderline: boolean;
+  characterStrikethru: boolean;
+  characterNoBreak: boolean;
+  characterLigatures: boolean;
+  characterOtfFeatures: string | null;
+  characterHighlightColor: string | null;
+  characterHidden: boolean;
+  characterUnderlineType: "none" | "single" | "words" | "double" | "thick" | "dotted" | "dashed" | "dotDash" | "dotDotDash" | "wave" | "doubleWave" | null;
+  characterUnderlineColor: string | null;
+  characterDoubleStrikethrough: boolean;
+  paragraphDirection: "ltr" | "rtl" | "auto" | null;
+  characterDirection: "ltr" | "rtl" | null;
+  characterEastAsianFont: ModelObjectArgument | null;
+  characterComplexFont: ModelObjectArgument | null;
+  characterComplexFontSize: number | string | null;
+  characterComplexBold: boolean;
+  characterComplexItalic: boolean;
+  characterComplexScript: boolean;
+  characterFontHint: "default" | "eastAsia" | "cs" | null;
+  characterContentControl: string | null;
+  paragraphShadingOn: boolean;
+  paragraphShadingColor: string | null;
+  paragraphShadingTint: number | null;
+  paragraphBorderOn: boolean;
+  paragraphBorderColor: string | null;
+  paragraphBorderWeight: number | string | null;
+  paragraphLeftIndent: number | string | null;
+  paragraphRightIndent: number | string | null;
+  paragraphDropCapCharacters: number | null;
+  paragraphDropCapLines: number | null;
+  paragraphHyphenation: boolean;
+  paragraphHyphenationZone: number | string | null;
+  paragraphKeepLinesTogether: boolean;
+  paragraphKeepWithNext: number | null;
+  paragraphKeepAllLinesTogether: boolean;
+  paragraphKeepFirstLines: number | null;
+  paragraphKeepLastLines: number | null;
+  paragraphStartParagraph: "Anywhere" | "NextColumn" | "NextFrame" | "NextPage" | "NextOddPage" | "NextEvenPage" | null;
+  paragraphSpanColumnType: "SingleColumn" | "SpanColumns" | "SplitColumns" | null;
+  paragraphSpanSplitColumnCount: number | "All" | null;
+  paragraphSpanColumnMinSpaceBefore: number | string | null;
+  paragraphSpanColumnMinSpaceAfter: number | string | null;
+  paragraphSplitColumnInsideGutter: number | string | null;
+  paragraphSplitColumnOutsideGutter: number | string | null;
+  paragraphRuleAbove: Readonly<Record<string, unknown>> | null;
+  paragraphRuleBelow: Readonly<Record<string, unknown>> | null;
+  paragraphTabStops: ReadonlyArray<Readonly<Record<string, unknown>>>;
+  paragraphListType: "NoList" | "BulletList" | "NumberedList" | null;
+  paragraphBulletCharacter: string | null;
+  paragraphNumberingFormat: string | null;
+  paragraphBulletsTextAfter: string | null;
+  paragraphNumberingExpression: string | null;
+  paragraphNumberingStartAt: number | null;
+  paragraphNumberingContinue: boolean | null;
+  paragraphNumberingLevel: number | null;
+  paragraphNumberingApplyRestartPolicy: boolean | null;
+  paragraphBulletsCharacterStyle: ModelObjectArgument | null;
+  paragraphNumberingCharacterStyle: ModelObjectArgument | null;
+  paragraphComposer: "HL Composer" | "HL Single" | "HL Composer Optyca" | "HL Single Optyca" | "HL Composer J" | "HL Single J" | "Word First-fit" | null;
+  paragraphAutoLeading: number | null;
+  paragraphSingleWordJustification: "FullyJustified" | "LeftAlign" | "CenterAlign" | "RightAlign" | null;
+  paragraphLastLineIndent: number | string | null;
+  paragraphBalanceRaggedLines: "NoBalancing" | "FullyBalanced" | "PyramidShape" | "VeeShape" | null;
+  content: string | null;
+}
+
+/** A range of a story's text (engine ADR 1345): characters, a word, a line, a style range, an insertion point, any range by offset. Its properties are the story's character and paragraph rows and its content, read and written for the range; it is resolved on every access. */
+export interface ModelText extends ModelObjectBase<"text"> {
+  /** The paragraphs it touches, whole. */
+  readonly paragraphs: ModelCollection<"paragraph">;
+  /** The characters. */
+  readonly characters: ModelCollection<"text">;
+  /** The words: runs between white space and dashes, punctuation included. */
+  readonly words: ModelCollection<"text">;
+  /** The composed lines (overset text the layout did not set has none). */
+  readonly lines: ModelCollection<"text">;
+  /** Runs of one formatting (the characters' and their paragraph's). */
+  readonly textStyleRanges: ModelCollection<"text">;
+  /** Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second. */
+  readonly insertionPoints: ModelCollection<"text">;
+  /** The text as one range. */
+  readonly texts: ModelCollection<"text">;
+  /** The tables standing in the text. */
+  readonly tables: ModelCollection<"table">;
+  /** The frames anchored in the text (inline, above the line or custom). */
+  readonly anchoredFrames: ModelCollection<"frame">;
+  /** The footnotes' reference characters in the text (paged.collection("footnotes") reads their notes). */
+  readonly footnotes: ModelCollection<"text">;
+  /** Apply a paragraph or character style to the range. (`paged.applyStyle`) */
+  applyStyle(styleRef: unknown): Promise<unknown>;
+  /** The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit). (`paged.find`) */
+  find(text: unknown, arg1: unknown): Promise<Array<ModelText>>;
+  /** Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges. (`paged.findChange`) */
+  change(text: unknown, replace: unknown, arg2: unknown): Promise<Array<ModelText>>;
+  /** A footnote whose reference stands at the text's start, holding text; answers its id. (`paged.insertFootnote`) */
+  insertFootnote(text: unknown): Promise<unknown>;
+  /** A frame (width, height, an image's path?) anchored at the text's start, inline; answers it. Its anchored rows place it. (`paged.insertAnchoredFrame`) */
+  insertAnchoredFrame(width: number, height: number, imageUri?: unknown): Promise<ModelFrame | null>;
 }
 
 /** What `paragraph.get` answers, by row (`story` in the catalog's objectSchemas). */
@@ -508,8 +754,36 @@ export interface ModelParagraphWrites {
 
 /** A range of a story's text: one paragraph. Its properties are the story's character and paragraph rows, read and written for the range. */
 export interface ModelParagraph extends ModelObjectBase<"paragraph"> {
+  /** The paragraphs it touches, whole. */
+  readonly paragraphs: ModelCollection<"paragraph">;
+  /** The characters. */
+  readonly characters: ModelCollection<"text">;
+  /** The words: runs between white space and dashes, punctuation included. */
+  readonly words: ModelCollection<"text">;
+  /** The composed lines (overset text the layout did not set has none). */
+  readonly lines: ModelCollection<"text">;
+  /** Runs of one formatting (the characters' and their paragraph's). */
+  readonly textStyleRanges: ModelCollection<"text">;
+  /** Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second. */
+  readonly insertionPoints: ModelCollection<"text">;
+  /** The text as one range. */
+  readonly texts: ModelCollection<"text">;
+  /** The tables standing in the text. */
+  readonly tables: ModelCollection<"table">;
+  /** The frames anchored in the text (inline, above the line or custom). */
+  readonly anchoredFrames: ModelCollection<"frame">;
+  /** The footnotes' reference characters in the text (paged.collection("footnotes") reads their notes). */
+  readonly footnotes: ModelCollection<"text">;
   /** Apply a paragraph or character style to the range. (`paged.applyStyle`) */
   applyStyle(styleRef: unknown): Promise<unknown>;
+  /** The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit). (`paged.find`) */
+  find(text: unknown, arg1: unknown): Promise<Array<ModelText>>;
+  /** Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges. (`paged.findChange`) */
+  change(text: unknown, replace: unknown, arg2: unknown): Promise<Array<ModelText>>;
+  /** A footnote whose reference stands at the text's start, holding text; answers its id. (`paged.insertFootnote`) */
+  insertFootnote(text: unknown): Promise<unknown>;
+  /** A frame (width, height, an image's path?) anchored at the text's start, inline; answers it. Its anchored rows place it. (`paged.insertAnchoredFrame`) */
+  insertAnchoredFrame(width: number, height: number, imageUri?: unknown): Promise<ModelFrame | null>;
 }
 
 /** What `frame.get` answers, by row (`frame` in the catalog's objectSchemas). */
@@ -902,6 +1176,7 @@ export interface ModelFrameWrites {
   opacityMaskType: "luminosity" | "alpha";
   opacityMaskInvert: boolean;
   opacityMaskClip: boolean;
+  frameText: string | null;
 }
 
 /** A page item: a text frame, a graphic frame, a shape, a line, a group. A text frame knows its story and the text it holds. */
@@ -922,6 +1197,26 @@ export interface ModelFrame extends ModelObjectBase<"frame"> {
   readonly graphicLines: ModelCollection<"frame">;
   /** The groups. */
   readonly groups: ModelCollection<"frame">;
+  /** The paragraphs it touches, whole. */
+  readonly paragraphs: ModelCollection<"paragraph">;
+  /** The characters. */
+  readonly characters: ModelCollection<"text">;
+  /** The words: runs between white space and dashes, punctuation included. */
+  readonly words: ModelCollection<"text">;
+  /** The composed lines (overset text the layout did not set has none). */
+  readonly lines: ModelCollection<"text">;
+  /** Runs of one formatting (the characters' and their paragraph's). */
+  readonly textStyleRanges: ModelCollection<"text">;
+  /** Every place a caret stands; between two paragraphs, one at the end of the first and one at the start of the second. */
+  readonly insertionPoints: ModelCollection<"text">;
+  /** The text as one range. */
+  readonly texts: ModelCollection<"text">;
+  /** The tables standing in the text. */
+  readonly tables: ModelCollection<"table">;
+  /** The frames anchored in the text (inline, above the line or custom). */
+  readonly anchoredFrames: ModelCollection<"frame">;
+  /** The footnotes' reference characters in the text (paged.collection("footnotes") reads their notes). */
+  readonly footnotes: ModelCollection<"text">;
   /** Delete the item. (`paged.deleteElement`) */
   delete(): Promise<unknown>;
   /** Copies of the item offset by (dx, dy); answers them. (`paged.duplicateElements`) */
@@ -942,6 +1237,10 @@ export interface ModelFrame extends ModelObjectBase<"frame"> {
   transform(change: ModelChange, about?: ModelAbout): Promise<unknown>;
   /** Fit the frame's picture to the frame (Proportionally, FillProportionally, ContentToFrame, CenterContent) or the frame to its picture (FrameToContent). (`paged.fitFrame`) */
   fit(mode: unknown): Promise<unknown>;
+  /** The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit). (`paged.find`) */
+  find(text: unknown, arg1: unknown): Promise<Array<ModelText>>;
+  /** Replace every match as one undo step (`paged.findChange`'s options, and replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges. (`paged.findChange`) */
+  change(text: unknown, replace: unknown, arg2: unknown): Promise<Array<ModelText>>;
 }
 
 /** What `layer.get` answers, by row (`layer` in the catalog's objectSchemas). */
@@ -1266,6 +1565,37 @@ export interface ModelSectionWrites {}
 /** A numbering section. */
 export interface ModelSection extends ModelObjectBase<"section"> {}
 
+/** What `table.get` answers, by row (`table` in the catalog's objectSchemas). */
+export interface ModelTableProperties {
+  appliedTableStyle: ModelStyle | null;
+  tableRowCount: number;
+  tableColumnCount: number;
+  tableHeaderRowCount: number;
+  tableFooterRowCount: number;
+  story: ModelStory;
+}
+
+/** What `table.set` takes: the writable rows. */
+export interface ModelTableWrites {
+  appliedTableStyle: ModelObjectArgument | null;
+}
+
+/** A table standing in a story's text (engine ADR 1348): its cells, rows and columns, its style. */
+export interface ModelTable extends ModelObjectBase<"table"> {
+  /** Every cell, row by row. */
+  readonly cells: ModelCollection<"cell">;
+  /** Insert an empty body row at an index. (`paged.insertTableRow`) */
+  insertRow(at: unknown): Promise<unknown>;
+  /** Delete the body row at an index. (`paged.deleteTableRow`) */
+  deleteRow(at: unknown): Promise<unknown>;
+  /** Insert an empty column at an index. (`paged.insertTableColumn`) */
+  insertColumn(at: unknown): Promise<unknown>;
+  /** Delete the column at an index. (`paged.deleteTableColumn`) */
+  deleteColumn(at: unknown): Promise<unknown>;
+  /** Delete the table and its paragraph. (`paged.deleteTable`) */
+  delete(): Promise<unknown>;
+}
+
 /** What `cell.get` answers, by row (`cell` in the catalog's objectSchemas). */
 export interface ModelCellProperties {
   appliedCellStyle: ModelStyle | null;
@@ -1292,6 +1622,8 @@ export interface ModelCellProperties {
   rowKeepWithNext: boolean;
   rowSpan: number;
   columnSpan: number;
+  cellText: string | null;
+  story: ModelStory;
 }
 
 /** What `cell.set` takes: the writable rows. */
@@ -1320,10 +1652,14 @@ export interface ModelCellWrites {
   rowKeepWithNext: boolean;
   rowSpan: number;
   columnSpan: number;
+  cellText: string | null;
 }
 
-/** A cell (the catalog's `cell` rows). */
-export interface ModelCell extends ModelObjectBase<"cell"> {}
+/** A table cell (engine ADR 1348): its text (`cellText`), its style and its look. */
+export interface ModelCell extends ModelObjectBase<"cell"> {
+  /** Merge: the cell spans rows and columns (1, 1 unmerges). (`paged.setCellSpan`) */
+  setSpan(rowSpan: unknown, columnSpan: unknown): Promise<unknown>;
+}
 
 /** What `colorGroup.get` answers, by row (`colorGroup` in the catalog's objectSchemas). */
 export interface ModelColorGroupProperties {
@@ -1413,23 +1749,6 @@ export interface ModelNumberingListWrites {
 /** A numberingList (the catalog's `numberingList` rows). */
 export interface ModelNumberingList extends ModelObjectBase<"numberingList"> {}
 
-/** What `table.get` answers, by row (`table` in the catalog's objectSchemas). */
-export interface ModelTableProperties {
-  appliedTableStyle: ModelStyle | null;
-  tableRowCount: number;
-  tableColumnCount: number;
-  tableHeaderRowCount: number;
-  tableFooterRowCount: number;
-}
-
-/** What `table.set` takes: the writable rows. */
-export interface ModelTableWrites {
-  appliedTableStyle: ModelObjectArgument | null;
-}
-
-/** A table (the catalog's `table` rows). */
-export interface ModelTable extends ModelObjectBase<"table"> {}
-
 /** What `textVariable.get` answers, by row (`textVariable` in the catalog's objectSchemas). */
 export interface ModelTextVariableProperties {
   textVariableName: string | null;
@@ -1460,7 +1779,7 @@ export interface ModelKindMap {
     object: ModelDocument;
     properties: ModelDocumentProperties;
     writes: ModelDocumentWrites;
-    methods: "undo" | "redo" | "insertPage" | "read" | "query";
+    methods: "undo" | "redo" | "insertPage" | "read" | "query" | "find" | "change";
   };
   page: {
     object: ModelPage;
@@ -1484,19 +1803,25 @@ export interface ModelKindMap {
     object: ModelStory;
     properties: ModelStoryProperties;
     writes: ModelStoryWrites;
-    methods: "insertText" | "deleteRange" | "insertTable";
+    methods: "range" | "find" | "change" | "insertText" | "deleteRange" | "insertTable";
+  };
+  text: {
+    object: ModelText;
+    properties: ModelTextProperties;
+    writes: ModelTextWrites;
+    methods: "applyStyle" | "find" | "change" | "insertFootnote" | "insertAnchoredFrame";
   };
   paragraph: {
     object: ModelParagraph;
     properties: ModelParagraphProperties;
     writes: ModelParagraphWrites;
-    methods: "applyStyle";
+    methods: "applyStyle" | "find" | "change" | "insertFootnote" | "insertAnchoredFrame";
   };
   frame: {
     object: ModelFrame;
     properties: ModelFrameProperties;
     writes: ModelFrameWrites;
-    methods: "delete" | "duplicate" | "place" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit";
+    methods: "delete" | "duplicate" | "place" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit" | "find" | "change";
   };
   layer: {
     object: ModelLayer;
@@ -1522,11 +1847,17 @@ export interface ModelKindMap {
     writes: ModelSectionWrites;
     methods: never;
   };
+  table: {
+    object: ModelTable;
+    properties: ModelTableProperties;
+    writes: ModelTableWrites;
+    methods: "insertRow" | "deleteRow" | "insertColumn" | "deleteColumn" | "delete";
+  };
   cell: {
     object: ModelCell;
     properties: ModelCellProperties;
     writes: ModelCellWrites;
-    methods: never;
+    methods: "setSpan";
   };
   colorGroup: {
     object: ModelColorGroup;
@@ -1562,12 +1893,6 @@ export interface ModelKindMap {
     object: ModelNumberingList;
     properties: ModelNumberingListProperties;
     writes: ModelNumberingListWrites;
-    methods: never;
-  };
-  table: {
-    object: ModelTable;
-    properties: ModelTableProperties;
-    writes: ModelTableWrites;
     methods: never;
   };
   textVariable: {

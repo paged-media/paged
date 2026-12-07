@@ -1172,9 +1172,9 @@
     {
       "name": "paged.insertAnchoredFrame",
       "params": "(storyId, offset, width, height, imageUri?)",
-      "returns": "bool",
+      "returns": "string|null",
       "kind": "author",
-      "summary": "Anchor a frame in the text at a story offset; with imageUri the frame is created holding that image."
+      "summary": "Anchor a frame in the text at a story offset; with imageUri the frame is created holding that image. Returns the frame's address (rectangle:<id>), null when refused (engine ADR 1348)."
     },
     {
       "name": "paged.insertHyperlink",
@@ -1381,10 +1381,10 @@
     },
     {
       "name": "paged.find",
-      "params": "(text, {storyId?, mode?, matchCase?, wholeWord?, paragraphStyle?, characterStyle?, limit?})",
+      "params": "(text, {storyId?, mode?, matchCase?, wholeWord?, paragraphStyle?, characterStyle?, limit?, range?})",
       "returns": "string",
       "kind": "read",
-      "summary": "Find text (literal, Word wildcards or a regex; ^p ^t ^l ^m work in every mode): a JSON array of hits with story, caret and character ranges and context."
+      "summary": "Find text (literal, Word wildcards or a regex, ^p ^t ^l ^m working in those; or mode pattern, an ECMAScript RegExp taken as written; range [start, end] searches those story characters of storyId): a JSON array of hits with story, caret and character ranges and context."
     },
     {
       "name": "paged.findReplace",
@@ -1392,6 +1392,34 @@
       "returns": "bool",
       "kind": "author",
       "summary": "Replace the first hit, or every hit, of a find; ^p ^t ^l ^& and $1 work in the replacement. One undo step."
+    },
+    {
+      "name": "paged.findChange",
+      "params": "(text, replace, {replaceParagraphStyle?, replaceCharacterStyle?, …find options})",
+      "returns": "string[] (storyRange addresses) JSON | null",
+      "kind": "author",
+      "summary": "Replace every hit of a find as one undo step and answer the text each replacement left, as storyRange addresses in story order ([] when nothing matches; null when refused). The object model's find/change (engine ADR 1346)."
+    },
+    {
+      "name": "paged.textRange",
+      "params": "(storyId, start, end?)",
+      "returns": "string (a storyRange address) | null",
+      "kind": "read",
+      "summary": "A story's characters [start, end) as a storyRange address, kept inside the story (an insertion point when end is absent or equal). null for a story the document does not have. The object model's story.range (engine ADR 1345)."
+    },
+    {
+      "name": "paged.textObjects",
+      "params": "(address, kind)",
+      "returns": "string[] (addresses) JSON | null",
+      "kind": "read",
+      "summary": "The tables, anchoredFrames or footnotes (each one's reference character, a storyRange) standing in a story's or a story range's text, or a table's cells, as addresses in text order. null for a target or kind the document does not have. The object model's tables, anchoredFrames, footnotes and cells (engine ADR 1348)."
+    },
+    {
+      "name": "paged.textUnits",
+      "params": "(address, unit)",
+      "returns": "string[] (storyRange addresses) JSON | null",
+      "kind": "read",
+      "summary": "A story's, a story range's or a text frame's characters, words, lines, paragraphs, textStyleRanges or insertionPoints as storyRange addresses in story order (an insertion point names its paragraph: @4..4#2). null for an address or unit the document does not have. The object model's text collections (engine ADR 1345)."
     },
     {
       "name": "paged.setListLevel",
@@ -16610,6 +16638,41 @@
       },
       "wire": "text",
       "nullable": true,
+      "access": "readWrite",
+      "bindable": true
+    },
+    {
+      "addressKind": "cell",
+      "path": "cellText",
+      "type": {
+        "kind": "text"
+      },
+      "wire": "text",
+      "nullable": true,
+      "access": "readWrite",
+      "bindable": true
+    },
+    {
+      "addressKind": "table",
+      "path": "story",
+      "type": {
+        "kind": "ref",
+        "to": "story"
+      },
+      "wire": "text",
+      "nullable": false,
+      "access": "derived",
+      "bindable": false
+    },
+    {
+      "addressKind": "cell",
+      "path": "story",
+      "type": {
+        "kind": "ref",
+        "to": "story"
+      },
+      "wire": "text",
+      "nullable": false,
       "access": "derived",
       "bindable": false
     },
@@ -17193,6 +17256,29 @@
             "kind": "attr"
           }
         ]
+      },
+      {
+        "addressKind": "cell",
+        "path": "cellText",
+        "type": {
+          "kind": "text"
+        },
+        "nullable": true,
+        "access": "readWrite",
+        "bindable": true,
+        "wire": "text"
+      },
+      {
+        "addressKind": "cell",
+        "path": "story",
+        "type": {
+          "kind": "ref",
+          "to": "story"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
       }
     ],
     "colorGroup": [
@@ -23309,8 +23395,8 @@
           "kind": "text"
         },
         "nullable": true,
-        "access": "derived",
-        "bindable": false,
+        "access": "readWrite",
+        "bindable": true,
         "wire": "text"
       },
       {
@@ -29640,6 +29726,18 @@
         "access": "derived",
         "bindable": false,
         "wire": "length"
+      },
+      {
+        "addressKind": "table",
+        "path": "story",
+        "type": {
+          "kind": "ref",
+          "to": "story"
+        },
+        "nullable": false,
+        "access": "derived",
+        "bindable": false,
+        "wire": "text"
       }
     ],
     "textVariable": [
