@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 307,
-      "bound": 307,
+      "members": 308,
+      "bound": 308,
       "unsupported": 0,
-      "runnable": 307
+      "runnable": 308
     },
     "percent": 100.0,
     "byClass": {
@@ -46,10 +46,10 @@
         "runnable": 6
       },
       "Font": {
-        "members": 8,
-        "bound": 8,
+        "members": 9,
+        "bound": 9,
         "unsupported": 0,
-        "runnable": 8
+        "runnable": 9
       },
       "GraphicLine": {
         "members": 0,
@@ -198,7 +198,7 @@
     },
     "byBind": {
       "collection": 2,
-      "native": 176,
+      "native": 177,
       "noop": 2,
       "object": 116,
       "session": 11
@@ -1185,6 +1185,14 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
         }
       ]
     },
@@ -1478,14 +1486,6 @@
           "bind": "native:link-member"
         },
         {
-          "name": "linkResourceModified",
-          "kind": "property",
-          "type": "bool",
-          "units": "none",
-          "access": "r",
-          "bind": "native:link-member"
-        },
-        {
           "name": "id",
           "kind": "property",
           "type": "number",
@@ -1532,6 +1532,14 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
         }
       ]
     },

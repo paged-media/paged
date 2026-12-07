@@ -47,3 +47,9 @@ name = "toSpecifier"
 kind = "method"
 type = "string"
 bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"

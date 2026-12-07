@@ -42,12 +42,12 @@ pub fn link_status(status: &str) -> &'static str {
     }
 }
 
-/// InDesign's `linkType` for paged's kind of file.
+/// InDesign's `linkType` for paged's kind of file, as InDesign names the
+/// kinds it was seen to (an Illustrator file places through its PDF).
 pub fn link_type(format: &str) -> String {
     match format {
-        "PDF" => "Adobe PDF".into(),
-        "Illustrator" => "Adobe Illustrator".into(),
-        "Photoshop" => "Photoshop".into(),
+        "PDF" | "Illustrator" => "Adobe Portable Document Format (PDF)".into(),
+        "PNG" => "Portable Network Graphics (PNG)".into(),
         other => other.to_string(),
     }
 }
@@ -165,7 +165,6 @@ pub(crate) fn link_member(
         "status" => status_object(ctx, "LinkStatus", link_status(status)),
         "linkType" => text(&link_type(row["format"].as_str().unwrap_or_default())),
         "size" => JsValue::from(row["size"].as_f64().unwrap_or(0.0)),
-        "linkResourceModified" => JsValue::from(status == "outOfDate"),
         "id" => JsValue::from(super::doc::object_id(ctx, doc, &id) as f64),
         _ => JsValue::undefined(),
     })
@@ -254,7 +253,8 @@ mod tests {
         assert_eq!(font_status("installed"), "INSTALLED");
         assert_eq!(font_status("substituted"), "NOT_AVAILABLE");
         assert_eq!(font_status("missing"), "NOT_AVAILABLE");
-        assert_eq!(link_type("PDF"), "Adobe PDF");
+        assert_eq!(link_type("PDF"), "Adobe Portable Document Format (PDF)");
+        assert_eq!(link_type("PNG"), "Portable Network Graphics (PNG)");
         assert_eq!(link_type("JPEG"), "JPEG");
     }
 }

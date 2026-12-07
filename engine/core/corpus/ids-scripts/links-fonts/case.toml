@@ -1,0 +1,21 @@
+# A template's link and font reports (engine ADR 1333).
+description = "document.links and document.fonts: links found in the template's Links/, one missing; a font of Document fonts/, an installed one, a missing one"
+covers = ["links", "Link.name", "Link.status", "fonts", "Font.fontFamily", "Font.fontStyleName", "Font.status"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/links-fonts/links-fonts.idml"
+to = "input/links-fonts.idml"
+
+[[mount]]
+from = "../templates/links-fonts/Links"
+to = "input/Links"
+
+[[mount]]
+from = "../../fonts/Lora.ttf"
+to = "input/Document fonts/Lora.ttf"

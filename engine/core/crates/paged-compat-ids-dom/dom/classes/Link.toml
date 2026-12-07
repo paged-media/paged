@@ -34,12 +34,6 @@ name = "size"
 type = "number"
 bind = "native:link-member"
 
-# The file changed since the document read it.
-[[member]]
-name = "linkResourceModified"
-type = "bool"
-bind = "native:link-member"
-
 [[member]]
 name = "id"
 type = "number"
@@ -76,3 +70,9 @@ name = "toSpecifier"
 kind = "method"
 type = "string"
 bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"

@@ -48,12 +48,12 @@ fn a_documents_links_and_fonts_read_as_paged_reports_them() {
            var l = doc.links[0];
            var f = doc.fonts[0];
            [doc.links.length, l.name, String(l.status), l.linkType, l.isValid,
-            l.linkResourceModified, l.status == LinkStatus.NORMAL,
+            l.status == LinkStatus.NORMAL,
             doc.fonts.length, f.fontFamily, f.fontStyleName, String(f.status)].join("|");"#,
     );
     assert_eq!(
         out,
-        "1|picture.png|NORMAL|PNG|true|false|true|1|Inter|Regular|INSTALLED"
+        "1|picture.png|NORMAL|Portable Network Graphics (PNG)|true|true|1|Inter|Regular|INSTALLED"
     );
 
     std::fs::remove_file(fx.path("picture.png")).unwrap();

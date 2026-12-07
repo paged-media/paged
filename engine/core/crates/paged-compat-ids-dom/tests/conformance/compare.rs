@@ -203,7 +203,22 @@ fn exports(case: &Case, rec: &Recording, obs: &Observation) -> Verdict {
     if rec.exports.is_empty() && obs.exports.is_empty() {
         return Verdict::NotApplicable;
     }
-    let recorded: Vec<&str> = rec.exports.iter().map(|e| e.path.as_str()).collect();
+    // InDesign leaves its font cache list (`AdobeFnt*.lst`) in a document's
+    // `Document fonts/` folder when it activates the fonts there: its own
+    // bookkeeping, no output of the script (engine ADR 1333).
+    let cache = |p: &&str| {
+        let name = p.rsplit('/').next().unwrap_or(p);
+        name.starts_with("AdobeFnt") && name.ends_with(".lst")
+    };
+    let recorded: Vec<&str> = rec
+        .exports
+        .iter()
+        .map(|e| e.path.as_str())
+        .filter(|p| !cache(p))
+        .collect();
+    if recorded.is_empty() && obs.exports.is_empty() {
+        return Verdict::NotApplicable;
+    }
     let observed: Vec<&str> = obs.exports.iter().map(|e| e.path.as_str()).collect();
     let missing: Vec<&str> = recorded
         .iter()
