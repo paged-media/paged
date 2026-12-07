@@ -1033,6 +1033,15 @@ fn data_merge() {
     };
     copy("templates/multi-record-grid.idml", "template.idml");
     copy("csv/multi-record-grid.csv", "data.csv");
+    // The template declares InDesign's CMYK profile by name: a machine that
+    // has it installed converts with it, another says it does not (a
+    // notice on stderr). What the merge prints is the same on both.
+    let installed = |s: &str| -> String {
+        s.lines()
+            .filter(|l| !l.starts_with("colour: no installed profile matches"))
+            .map(|l| format!("{l}\n"))
+            .collect()
+    };
     fx.help("paged data merge");
     fx.run(&["data", "merge", "template.idml"])
         .code(2)
@@ -1049,6 +1058,7 @@ fn data_merge() {
         "merged.paged",
     ])
     .code(1)
+    .map_stderr(installed)
     .golden("paged data merge", "input-no-such-record");
     fx.run(&[
         "data",
@@ -1066,6 +1076,7 @@ fn data_merge() {
         "merged.paged",
     ])
     .code(0)
+    .map_stderr(installed)
     .golden("paged data merge", "multiple");
 }
 
