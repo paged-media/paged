@@ -4,6 +4,7 @@
   that provoked it) and extensions ADR 337 with its amendment (`ObjectWrite.followUp`); amends the
   Wave 4 refresh (debounced after every edit) for the writes that commit an undo step of their own.
   Amended 2026-12-01: the refreshes other document changes provoke join those changes' steps.
+  Amended 2026-12-07: an undo that overtakes a write (amendment 2).
 - **Scope:** `sheet-bundle/src/refresh-step.ts` (new: the step a refresh writes into),
   `src/version-commit.ts` (new: a typed command's commit), `src/object-bridge.ts` (the object
   model's door, moved out of `session.ts`, with `refreshJoins` and `refreshInStep`), `session.ts`
@@ -118,3 +119,59 @@ editor client's undo group use it; the single-owner rule `not-amendable-reader` 
 style made; an undo inside the debounce; the next edit after an undo; a host without the
 feature) and `test/chain-gesture-reflow.spec.ts` wait for each refresh, undo once, expect the
 change and the page back with the redo kept, and redo both.
+
+## Amendment 2026-12-07 — an undo that overtakes a write
+
+PP-SHEET-1 still flaked after the first two decisions: a sheet renamed through its property
+field, then one undo at once, and the old name never came back. Its trace says why. The first
+read after Enter already answered the new name; the undo that followed reported an empty undo
+log behind it, and the page lost its placed frame. The undo had taken back the placement, the
+only step there was, because the rename was not a step yet.
+
+A write through the object model is readable as soon as its planner has applied it to the
+workbook in memory. It becomes an undo step later: the registry reads the current label, writes
+the version's parts (four on a workbook's first write, each a round trip with its bytes) and only
+then commits the label; its page refresh joins that step after (decision 1). An undo sent in
+between reaches the document first and takes back the step BEFORE the write; the write then
+lands as the newest step. Two more races sit on the same path:
+
+- **Between the commit and the refresh.** The commit's reply and the refresh's first join are
+  one more round trip apart (a labelled write names its step with `labelStep`). An undo there
+  took the step back, but the refresh counted the undos from its own begin, not from the commit,
+  so it read its refused join as "another step came first" (decision 4) and wrote the page as a
+  step of its own: the workbook went back to the old name, the binding kept the new one, and the
+  redo stack was gone.
+- **The version follow before the commit.** The undo starts the object model's follower, which
+  reads the label and loads the version it names. Read before the write's commit, it loads the
+  version before the write; the commit then makes the label name the write's version while the
+  workbook in memory holds the older one.
+
+1. **The editor orders a user's undo after the writes in flight.** `CanvasClient.holdHistory`
+   runs a write while it holds the history: an undo, a redo, an `undoTo` or a `redoTo` the
+   client sends meanwhile waits for it (10 s at most, then goes as it came), so it moves the
+   history past the write, page and all. The registry the editor hands out
+   (`apps/canvas/src/object-model.ts` `historyOrdered`) holds every `set` and `batch` this way:
+   a property field, a bundle's `host.objects`, a data binding. A typed command is not held:
+   its handler may move the history itself (draw's knife withdraws its probe with an undo), and
+   an undo waiting for it would wait for itself. Nor is the script bridge's tracked view: a
+   script's writes fold into the script's own step. Without a hold an undo goes at once, in the
+   order it was sent, as before. A write the user makes after an undo that is still waiting may
+   go first.
+2. **A step handed over by number counts the moves from its commit.** `RefreshSteps` remembers
+   the undos and redos seen when each recent step's change event arrived (it comes with the
+   commit's reply), and `begin(appliedSeq)` counts from there. A join refused after an undo
+   between the commit and the refresh is the history's and writes nothing; one refused because
+   another step came after it still lands as a step of its own.
+3. **A write overtaken by the history follows the label again.** The object model counts the
+   undos and redos it sees; a write whose commit's follow-up finds that the count moved since
+   the write was planned reloads the version the label names before its refresh
+   (`refreshCommitted`, `reconcile(true)`). The workbook ends as the version the label names
+   whichever came first, the follower's read or the commit.
+
+Points 2 and 3 hold for an undo from anywhere (a headless host, a second client); point 1 is
+what makes a user's Cmd-Z right after a rename take the rename back. The version's shape, its
+snapshot and its read moved from `object-model.ts` into `version-commit.ts` beside its commit.
+`test/undo-race.spec.ts` (real engines) orders one undo before the commit, between the commit
+and the refresh, and inside the refresh, and checks the workbook against the label, the binding
+against the history and the redo; `test/refresh-step.spec.ts` covers the count from the commit;
+the editor's `test/unit/client/history-hold.test.ts` covers the hold and the registry's writes.
