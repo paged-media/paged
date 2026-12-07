@@ -300,7 +300,13 @@ fn export_profiles() {
         r#"console.log(paged.exportProfiles("pdf").map(p => p.name).join(","));
            try { paged.exportProfiles("press") } catch (e) { console.log(e.code) }"#,
     );
-    assert_eq!(out, ["[log] pdf17,pdfx4", "[log] invalidValue"]);
+    assert_eq!(
+        out,
+        [
+            "[log] standard,print,print-marks,screen",
+            "[log] invalidValue"
+        ]
+    );
     let mut m = blank();
     assert_eq!(ok(&mut m, "paged.exportProfiles('pdf').length"), "0");
 }

@@ -4263,6 +4263,7 @@ dependencies = [
  "paged-data-session",
  "paged-data-store",
  "paged-fidelity",
+ "paged-fmt",
  "paged-gen",
  "paged-host",
  "paged-host-api",
@@ -4283,6 +4284,8 @@ dependencies = [
  "serde",
  "serde_json",
  "sha2",
+ "tempfile",
+ "toml",
  "ureq",
  "zip",
 ]

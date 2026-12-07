@@ -45,6 +45,7 @@
 mod fs;
 pub mod options;
 mod path;
+pub mod profiles;
 mod state;
 #[cfg(feature = "test-host")]
 mod test_host;

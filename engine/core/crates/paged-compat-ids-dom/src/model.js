@@ -1,0 +1,92 @@
+// The adapter's door to paged's object model (engine ADR 1327). Called with
+// the `paged` object paged-script installed in this run's context (no
+// global is left behind); answers the functions the object model's
+// mapping (model.rs) calls with plain values: document handles, paged
+// addresses, catalog paths, paged's unit names. Every read and write is a
+// member of paged's own object model (engine ADR 1322), never a second
+// implementation: this only turns its objects into addresses and back.
+(function (paged) {
+  "use strict";
+  function byHandle(h) {
+    const list = paged.documents();
+    for (let i = 0; i < list.length; i++) {
+      if (list[i].handle === h) return list[i];
+    }
+    return null;
+  }
+  function doc(h) {
+    const d = byHandle(h);
+    if (d === null) throw new TypeError("document " + h + " is not open");
+    return d;
+  }
+  // The object at `address` of document `h`; the document itself at `doc`.
+  function object(h, address) {
+    const d = doc(h);
+    if (address === "doc") return d;
+    const o = d.object(address);
+    if (o === null || o === undefined) {
+      throw new TypeError(address + " is not in document " + h);
+    }
+    return o;
+  }
+  // A value of the model as plain data: an object as its address.
+  function plain(v) {
+    if (v === null || v === undefined) return null;
+    if (Array.isArray(v)) return v.map(plain);
+    if (typeof v === "object" && typeof v.address === "string") {
+      return { address: v.address };
+    }
+    return v;
+  }
+  function units(u) {
+    return u ? { units: u } : undefined;
+  }
+  return {
+    // Open a document; an IDML opens as an untitled copy, as InDesign
+    // converts it.
+    open(path, copy) {
+      return paged.open(path, { copy: !!copy }).handle;
+    },
+    documents() {
+      return paged.documents().map((d) => d.handle);
+    },
+    info(h) {
+      return paged.documentInfo(h);
+    },
+    // 0: the document is closed; 1: it is open and the address answers
+    // nothing; 2: the object is there.
+    state(h, address) {
+      const d = byHandle(h);
+      if (d === null) return 0;
+      if (address === "doc") return 2;
+      const o = d.object(address);
+      return o !== null && o !== undefined && o.isValid ? 2 : 1;
+    },
+    get(h, address, path, unit) {
+      return plain(object(h, address).get(path, units(unit)));
+    },
+    set(h, address, path, value, unit) {
+      object(h, address).set(path, value, units(unit));
+    },
+    // The addresses of a collection of the model (`pages`, `paragraphs`).
+    items(h, address, name) {
+      const c = object(h, address)[name];
+      return c === null || c === undefined
+        ? []
+        : c.toArray().map((o) => o.address);
+    },
+    // The addresses a selector matches in document `h`, in document order.
+    query(h, selector) {
+      return doc(h).within(() => JSON.parse(paged.query(selector)));
+    },
+    save(h, path) {
+      return doc(h).save(path === null ? undefined : path);
+    },
+    close(h, save) {
+      doc(h).close({ save: !!save });
+    },
+    exportFile(h, path, options) {
+      return doc(h).export(path, options === null ? undefined : options);
+    },
+  };
+});

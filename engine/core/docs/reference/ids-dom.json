@@ -2,36 +2,54 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 41,
-      "bound": 33,
-      "unsupported": 8,
-      "runnable": 12
+      "members": 96,
+      "bound": 96,
+      "unsupported": 0,
+      "runnable": 96
     },
-    "percent": 80.5,
+    "percent": 100.0,
     "byClass": {
       "Application": {
-        "members": 7,
-        "bound": 7,
+        "members": 14,
+        "bound": 14,
         "unsupported": 0,
-        "runnable": 5
+        "runnable": 14
       },
       "Document": {
-        "members": 9,
-        "bound": 9,
+        "members": 16,
+        "bound": 16,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 16
       },
-      "Page": {
-        "members": 5,
-        "bound": 3,
-        "unsupported": 2,
-        "runnable": 0
+      "ErrorListError": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 6
       },
-      "Paragraph": {
+      "PDFExportPreference": {
         "members": 1,
         "bound": 1,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 1
+      },
+      "PDFExportPreset": {
+        "members": 3,
+        "bound": 3,
+        "unsupported": 0,
+        "runnable": 3
+      },
+      "Page": {
+        "members": 9,
+        "bound": 9,
+        "unsupported": 0,
+        "runnable": 9
+      },
+      "Paragraph": {
+        "members": 4,
+        "bound": 4,
+        "unsupported": 0,
+        "runnable": 4
       },
       "ScriptArg": {
         "members": 4,
@@ -45,84 +63,40 @@
         "unsupported": 0,
         "runnable": 3
       },
-      "Spread": {
-        "members": 2,
-        "bound": 2,
+      "ServerSetting": {
+        "members": 8,
+        "bound": 8,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 8
+      },
+      "Spread": {
+        "members": 7,
+        "bound": 7,
+        "unsupported": 0,
+        "runnable": 7
       },
       "Story": {
-        "members": 3,
-        "bound": 1,
-        "unsupported": 2,
-        "runnable": 0
+        "members": 8,
+        "bound": 8,
+        "unsupported": 0,
+        "runnable": 8
       },
       "TextFrame": {
-        "members": 7,
-        "bound": 3,
-        "unsupported": 4,
-        "runnable": 0
+        "members": 13,
+        "bound": 13,
+        "unsupported": 0,
+        "runnable": 13
       }
     },
     "byBind": {
-      "collection": 7,
-      "native": 9,
+      "collection": 3,
+      "native": 63,
       "noop": 2,
-      "object": 7,
-      "session": 8,
-      "unsupported": 8
+      "object": 17,
+      "session": 11
     }
   },
-  "needs": [
-    {
-      "needs": "collection:story.paragraphs (a story's paragraphs as range objects)",
-      "members": [
-        "Story.paragraphs"
-      ]
-    },
-    {
-      "needs": "object:frame.contents (the text a frame of a thread holds, read and replaced)",
-      "members": [
-        "TextFrame.contents"
-      ]
-    },
-    {
-      "needs": "object:frame.label (an item's plain-text label; paged's labels take only x-paged: keys with a JSON value)",
-      "members": [
-        "TextFrame.label"
-      ]
-    },
-    {
-      "needs": "object:frame.overflows (the story runs on past this frame)",
-      "members": [
-        "TextFrame.overflows"
-      ]
-    },
-    {
-      "needs": "object:frame.story (the story a text frame shows)",
-      "members": [
-        "TextFrame.parentStory"
-      ]
-    },
-    {
-      "needs": "object:page.name (the page's number as its section numbers it)",
-      "members": [
-        "Page.name"
-      ]
-    },
-    {
-      "needs": "object:page.spread (the spread that holds the page)",
-      "members": [
-        "Page.parent"
-      ]
-    },
-    {
-      "needs": "object:story.frames (the frames a story threads through, in order)",
-      "members": [
-        "Story.textContainers"
-      ]
-    }
-  ],
+  "needs": [],
   "classes": [
     {
       "name": "Application",
@@ -138,6 +112,14 @@
           "units": "none",
           "access": "r",
           "bind": "session:documents"
+        },
+        {
+          "name": "activeDocument",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "session:active-document"
         },
         {
           "name": "open",
@@ -180,6 +162,54 @@
           "bind": "native:script-preferences"
         },
         {
+          "name": "pdfExportPresets",
+          "kind": "property",
+          "type": "PDFExportPresets",
+          "units": "none",
+          "access": "r",
+          "bind": "native:pdf-export-presets"
+        },
+        {
+          "name": "pdfExportPreferences",
+          "kind": "property",
+          "type": "PDFExportPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:pdf-export-preferences"
+        },
+        {
+          "name": "serverSettings",
+          "kind": "property",
+          "type": "ServerSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-settings"
+        },
+        {
+          "name": "errorListErrors",
+          "kind": "property",
+          "type": "ErrorListErrors",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list"
+        },
+        {
+          "name": "selection",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:selection"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
           "name": "consoleout",
           "kind": "method",
           "type": "undefined",
@@ -194,7 +224,7 @@
       "extends": null,
       "collection": "Documents",
       "address": "doc",
-      "specifier": "/document[@id={id}]",
+      "specifier": "document",
       "members": [
         {
           "name": "name",
@@ -213,12 +243,28 @@
           "bind": "session:document-path"
         },
         {
+          "name": "saved",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "session:document-saved"
+        },
+        {
+          "name": "modified",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "session:document-modified"
+        },
+        {
           "name": "pages",
           "kind": "property",
           "type": "Pages",
           "units": "none",
           "access": "r",
-          "bind": "collection:page"
+          "bind": "object:doc.pages"
         },
         {
           "name": "spreads",
@@ -226,7 +272,7 @@
           "type": "Spreads",
           "units": "none",
           "access": "r",
-          "bind": "collection:spread"
+          "bind": "object:doc.spreads"
         },
         {
           "name": "stories",
@@ -234,7 +280,7 @@
           "type": "Stories",
           "units": "none",
           "access": "r",
-          "bind": "collection:story"
+          "bind": "object:doc.stories"
         },
         {
           "name": "textFrames",
@@ -242,7 +288,7 @@
           "type": "TextFrames",
           "units": "none",
           "access": "r",
-          "bind": "collection:textFrame"
+          "bind": "collection:{self} > spread > page > textFrame, {self} > spread > textFrame"
         },
         {
           "name": "save",
@@ -267,6 +313,154 @@
           "units": "none",
           "access": "r",
           "bind": "session:export"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Application",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "ErrorListError",
+      "extends": null,
+      "collection": "ErrorListErrors",
+      "address": null,
+      "specifier": "error-list-error",
+      "members": [
+        {
+          "name": "listErrorCode",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "listErrorLevel",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "listErrorMessage",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "listErrorTime",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:error-list-entry"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "PDFExportPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/pdf-export-preference",
+      "members": [
+        {
+          "name": "pageRange",
+          "kind": "property",
+          "type": "string|enum:PageRange",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:pdf-page-range",
+          "default": "PageRange.ALL_PAGES"
+        }
+      ]
+    },
+    {
+      "name": "PDFExportPreset",
+      "extends": null,
+      "collection": "PDFExportPresets",
+      "address": null,
+      "specifier": "pdf-export-preset",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-name"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -275,7 +469,7 @@
       "extends": null,
       "collection": "Pages",
       "address": "page",
-      "specifier": "{parent}/page[@id={id}]",
+      "specifier": "page",
       "members": [
         {
           "name": "name",
@@ -283,8 +477,7 @@
           "type": "string",
           "units": "none",
           "access": "r",
-          "bind": "unsupported:page-name",
-          "needs": "object:page.name (the page's number as its section numbers it)"
+          "bind": "object:page.name"
         },
         {
           "name": "bounds",
@@ -300,7 +493,7 @@
           "type": "number",
           "units": "none",
           "access": "r",
-          "bind": "object:page.index"
+          "bind": "native:document-offset"
         },
         {
           "name": "textFrames",
@@ -316,8 +509,39 @@
           "type": "Spread",
           "units": "none",
           "access": "r",
-          "bind": "unsupported:page-parent",
-          "needs": "object:page.spread (the spread that holds the page)"
+          "bind": "object:page.spread"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -326,7 +550,7 @@
       "extends": null,
       "collection": "Paragraphs",
       "address": "storyRange",
-      "specifier": "{parent}/paragraph[{index}]",
+      "specifier": "paragraph",
       "members": [
         {
           "name": "contents",
@@ -334,7 +558,31 @@
           "type": "string",
           "units": "none",
           "access": "rw",
-          "bind": "object:story.content"
+          "bind": "native:paragraph-contents"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -416,11 +664,84 @@
       ]
     },
     {
+      "name": "ServerSetting",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/server-setting",
+      "members": [
+        {
+          "name": "port",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "adminPort",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "configuration",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "hostName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "useConsole",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "useErrorList",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "maximumErrors",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:server-setting"
+        },
+        {
+          "name": "imagePreview",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:server-setting"
+        }
+      ]
+    },
+    {
       "name": "Spread",
       "extends": null,
       "collection": "Spreads",
       "address": "spread",
-      "specifier": "{parent}/spread[@id={id}]",
+      "specifier": "spread",
       "members": [
         {
           "name": "pages",
@@ -428,7 +749,7 @@
           "type": "Pages",
           "units": "none",
           "access": "r",
-          "bind": "collection:{self} > page"
+          "bind": "object:spread.pages"
         },
         {
           "name": "textFrames",
@@ -436,7 +757,47 @@
           "type": "TextFrames",
           "units": "none",
           "access": "r",
-          "bind": "collection:{self} > page > textFrame"
+          "bind": "collection:{self} > page > textFrame, {self} > textFrame"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -445,7 +806,7 @@
       "extends": null,
       "collection": "Stories",
       "address": "story",
-      "specifier": "{parent}/story[@id={id}]",
+      "specifier": "story",
       "members": [
         {
           "name": "contents",
@@ -461,8 +822,7 @@
           "type": "Paragraphs",
           "units": "none",
           "access": "r",
-          "bind": "unsupported:story-paragraphs",
-          "needs": "collection:story.paragraphs (a story's paragraphs as range objects)"
+          "bind": "object:story.paragraphs"
         },
         {
           "name": "textContainers",
@@ -470,8 +830,47 @@
           "type": "array",
           "units": "none",
           "access": "r",
-          "bind": "unsupported:story-frames",
-          "needs": "object:story.frames (the frames a story threads through, in order)"
+          "bind": "object:story.frames"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Document",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -480,7 +879,7 @@
       "extends": null,
       "collection": "TextFrames",
       "address": "frame",
-      "specifier": "{parent}/textFrame[@id={id}]",
+      "specifier": "text-frame",
       "members": [
         {
           "name": "contents",
@@ -488,8 +887,7 @@
           "type": "string",
           "units": "none",
           "access": "rw",
-          "bind": "unsupported:frame-contents",
-          "needs": "object:frame.contents (the text a frame of a thread holds, read and replaced)"
+          "bind": "native:frame-contents"
         },
         {
           "name": "geometricBounds",
@@ -505,8 +903,7 @@
           "type": "string",
           "units": "none",
           "access": "rw",
-          "bind": "unsupported:script-label",
-          "needs": "object:frame.label (an item's plain-text label; paged's labels take only x-paged: keys with a JSON value)"
+          "bind": "object:frame.label"
         },
         {
           "name": "overflows",
@@ -514,8 +911,7 @@
           "type": "bool",
           "units": "none",
           "access": "r",
-          "bind": "unsupported:frame-overflows",
-          "needs": "object:frame.overflows (the story runs on past this frame)"
+          "bind": "object:frame.overflows"
         },
         {
           "name": "parentStory",
@@ -523,8 +919,15 @@
           "type": "Story",
           "units": "none",
           "access": "r",
-          "bind": "unsupported:frame-story",
-          "needs": "object:frame.story (the story a text frame shows)"
+          "bind": "object:frame.story"
+        },
+        {
+          "name": "parentPage",
+          "kind": "property",
+          "type": "Page|enum:NothingEnum",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.page"
         },
         {
           "name": "nextTextFrame",
@@ -541,6 +944,46 @@
           "units": "none",
           "access": "rw",
           "bind": "object:frame.previousTextFrame"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Spread",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-index"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     }
@@ -549,6 +992,14 @@
     {
       "name": "Documents",
       "item": "Document"
+    },
+    {
+      "name": "ErrorListErrors",
+      "item": "ErrorListError"
+    },
+    {
+      "name": "PDFExportPresets",
+      "item": "PDFExportPreset"
     },
     {
       "name": "Pages",
@@ -579,7 +1030,7 @@
           "name": "AUTO_VALUE",
           "value": 1635087471,
           "fourcc": "auto",
-          "source": "tbd"
+          "source": "observed"
         }
       ]
     },
@@ -688,6 +1139,17 @@
           "value": 1851876449,
           "fourcc": "nada",
           "source": "public-doc"
+        }
+      ]
+    },
+    {
+      "name": "PageRange",
+      "values": [
+        {
+          "name": "ALL_PAGES",
+          "value": 1886547553,
+          "fourcc": "prna",
+          "source": "observed"
         }
       ]
     },
@@ -894,6 +1356,60 @@
       "number": 27,
       "message": "Stack overrun",
       "source": "observed"
+    },
+    {
+      "code": "invalidObject",
+      "number": 45,
+      "message": "Object is invalid",
+      "source": "observed"
+    },
+    {
+      "code": "removedObject",
+      "number": 30476,
+      "message": "The requested action could not be completed because the object no longer exists.",
+      "source": "observed"
+    },
+    {
+      "code": "outOfRange",
+      "number": 30481,
+      "message": "Data is out of range.{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "badUnit",
+      "number": 30480,
+      "message": "No data of the requested type is available: {detail}",
+      "source": "observed"
+    },
+    {
+      "code": "missingFile",
+      "number": 29446,
+      "message": "Either the file does not exist, you do not have permission, or the file may be in use by another application: {detail}",
+      "source": "observed"
+    },
+    {
+      "code": "noDocuments",
+      "number": 90884,
+      "message": "No documents are open.",
+      "source": "observed"
+    },
+    {
+      "code": "noWindows",
+      "number": 90886,
+      "message": "No document windows are open.",
+      "source": "observed"
+    },
+    {
+      "code": "unsavedFullName",
+      "number": 90938,
+      "message": "Unsaved documents have no full name.",
+      "source": "observed"
+    },
+    {
+      "code": "host",
+      "number": 1,
+      "message": "{detail}",
+      "source": "paged"
     }
   ]
 }

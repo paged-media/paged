@@ -24,10 +24,9 @@
 //! every write goes through `paged_mutate::apply`; the host functions
 //! installed here are the only path JS can take to reach it.
 //!
-//! Boa is pure Rust, so the wasm build needs nothing more than
-//! `cargo build --target wasm32-unknown-unknown` — no libc sysroot,
-//! no wasm-capable clang, no WASI polyfill (which were all required
-//! by the previous rquickjs/QuickJS-in-C path).
+//! Boa is pure Rust, so the wasm build needs nothing more than `cargo build
+//! --target wasm32-unknown-unknown` — no libc sysroot, no wasm-capable clang,
+//! no WASI polyfill (which the previous rquickjs/QuickJS-in-C path required).
 //!
 //! v1 surface (function-style + Proxy sugar via the bootstrap JS):
 //!   paged.set(idStr, pathStr, value)
@@ -69,6 +68,8 @@ mod actions;
 pub use actions::clear_actions;
 mod budget;
 mod documents;
+mod embed;
+pub use embed::{embed_on_host, Embedded, EmbeddedOutcome};
 pub mod engines;
 mod evaluate;
 use evaluate::{evaluate, evaluate_installed};
@@ -93,8 +94,7 @@ pub use host_bridge::MAX_HOST_ROUNDS;
 mod path_ops;
 /// The set planner at the value level (engine ADR 1319).
 pub mod plan;
-use paged_canvas::CanvasModel;
-use paged_canvas::PageId;
+use paged_canvas::{CanvasModel, PageId};
 use path_ops::*;
 use plan::SetRefusal;
 use serde::{Deserialize, Serialize};

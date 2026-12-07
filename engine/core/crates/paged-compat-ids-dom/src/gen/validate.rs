@@ -165,14 +165,31 @@ fn class_shape(d: &Description, class: &ClassDef, catalog: &Catalog, problems: &
                     "{name}: address {kind:?} is not an address kind of the catalog"
                 ));
             }
-            if class.specifier.is_empty() {
-                problems.push(format!("{name}: an addressed class has a specifier"));
+            if !element_name(class.specifier) {
+                problems.push(format!(
+                    "{name}: an addressed class names the element of its specifiers \
+                     (kebab-case, `text-frame`), not {:?}",
+                    class.specifier
+                ));
             }
         }
-        None if class.collection.is_some() => problems.push(format!(
-            "{name}: a class with a collection names its address kind"
-        )),
-        None => {}
+        // An object of the adapter's own: the application's, its
+        // preferences, or the items of an application collection (a
+        // preset), which name their element.
+        None if class.collection.is_some() => {
+            if !element_name(class.specifier) {
+                problems.push(format!(
+                    "{name}: a collection's class names the element of its specifiers"
+                ));
+            }
+        }
+        None => {
+            if !class.specifier.starts_with('/') {
+                problems.push(format!(
+                    "{name}: the adapter's own object has its specifier (`/`, `/script-arg`)"
+                ));
+            }
+        }
     }
     let mut seen = BTreeSet::new();
     for m in class.members {
@@ -180,6 +197,14 @@ fn class_shape(d: &Description, class: &ClassDef, catalog: &Catalog, problems: &
             problems.push(format!("{name}.{} is described twice", m.name));
         }
     }
+}
+
+/// The element a specifier names: `text-frame`, `page` (kebab-case).
+fn element_name(s: &str) -> bool {
+    !s.is_empty()
+        && !s.starts_with('-')
+        && s.chars()
+            .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 
 /// The names a member's type refers to, `|`-separated.
@@ -275,6 +300,24 @@ fn member(
                     "{at}: object:{kind}.{member} on a class whose objects are {own}"
                 )),
                 Some(_) => {}
+            }
+            if crate::model::model_collection(kind, member).is_some() {
+                if !m
+                    .ty
+                    .split('|')
+                    .any(|t| t == "array" || d.collections.iter().any(|c| c.name == t))
+                {
+                    problems.push(format!(
+                        "{at}: object:{kind}.{member} is a collection of paged's object model; \
+                         the member answers a collection"
+                    ));
+                }
+                if m.access == Access::Rw {
+                    problems.push(format!(
+                        "{at}: writable, but {kind}.{member} is a collection"
+                    ));
+                }
+                return;
             }
             match catalog.object(kind, member) {
                 None => problems.push(format!("{at}: paged's object model has no {kind}.{member}")),

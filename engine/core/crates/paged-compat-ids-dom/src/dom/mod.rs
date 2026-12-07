@@ -17,30 +17,41 @@
  */
 
 //! The object model's objects in a run: a proxy per object whose traps
-//! dispatch every member through the description's tables, and the
-//! enumeration values. A member the description does not know throws
-//! `unknownMember`; one whose binding this runtime does not execute yet
-//! throws `notYetBound`; an unsupported one `unsupported` (both counted).
+//! dispatch every member through the description's tables, the
+//! collections, and the enumeration values. A member the description does
+//! not know throws `unknownMember`; an unsupported one `unsupported`
+//! (counted) — nothing is silent.
 //!
-//! Phase 0 binds only the adapter's own objects (the application, its
-//! script arguments and preferences). Objects that name paged documents,
-//! their collections and plural operations belong to paged's own object
-//! model, which the adapter will map onto (engine ADR 1320).
+//! An object names its target: one of the adapter's own objects (the
+//! application, its preferences), a paged object (a document and an
+//! address in it, engine ADR 1327), a preset, every item of a collection,
+//! or nothing (an index past the end). Members of paged objects reach
+//! paged's own object model through [`crate::model`] (`doc.rs`); a
+//! collection lists its items afresh on every access (`coll.rs`).
+
+mod coll;
+mod convert;
+mod doc;
+mod export;
+mod server;
 
 use std::collections::BTreeMap;
 
 use boa_engine::gc::{empty_trace, Finalize, Trace};
-use boa_engine::object::builtins::{JsProxy, JsProxyBuilder};
+use boa_engine::object::builtins::{JsArray, JsProxy, JsProxyBuilder};
 use boa_engine::object::{FunctionObjectBuilder, JsData, ObjectInitializer};
 use boa_engine::property::Attribute;
 use boa_engine::{
-    js_string, Context, JsArgs, JsObject, JsResult, JsString, JsSymbol, JsValue, NativeFunction,
+    js_string, Context, JsArgs, JsError, JsObject, JsResult, JsString, JsSymbol, JsValue,
+    NativeFunction,
 };
 
 use crate::description::{Access, Bind, ClassDef, EnumDef, MemberDef, MemberKind};
 use crate::error::throw;
 use crate::generated::{CLASSES, ENUMS};
 use crate::with_state;
+
+pub(crate) use coll::Coll;
 
 /// A value the adapter keeps for the session (a preference).
 #[derive(Debug, Clone, PartialEq)]
@@ -54,8 +65,8 @@ pub(crate) enum Stored {
 }
 
 /// The run's objects: the private key that unwraps a proxy, and one object
-/// per enumeration value and per specifier, so `===` holds between two
-/// reads of the same one.
+/// per enumeration value and per object reference, so `===` holds between
+/// two reads of the same one.
 #[derive(Default)]
 pub(crate) struct Registry {
     symbol: Option<JsSymbol>,
@@ -78,21 +89,56 @@ unsafe impl Trace for EnumRef {
 }
 impl JsData for EnumRef {}
 
+/// What an object of the model names.
+#[derive(Debug, Clone, PartialEq)]
+pub(crate) enum Target {
+    /// One of the adapter's own objects (the application, its
+    /// preferences, its script arguments).
+    Own,
+    /// A paged object: document `doc` (its handle) and the address of the
+    /// object in it (`doc` for the document itself).
+    Doc { doc: u32, address: String },
+    /// A PDF export preset, by its index in [`export::PRESETS`].
+    Preset(usize),
+    /// Every item of a collection (`everyItem()`).
+    Every(Box<Coll>),
+    /// An error of the instance's error list, by its position.
+    ListError(usize),
+    /// Nothing: an index past a collection's end, a name no item has.
+    Nothing,
+}
+
+impl Target {
+    fn key(&self) -> String {
+        match self {
+            Target::Own => String::new(),
+            Target::Doc { doc, address } => format!("{doc}:{address}"),
+            Target::Preset(i) => format!("preset:{i}"),
+            Target::Every(c) => format!("every:{}", c.specifier),
+            Target::ListError(i) => format!("error:{i}"),
+            Target::Nothing => "nothing".into(),
+        }
+    }
+}
+
 /// The data behind an object's proxy.
 #[derive(Debug, Clone)]
-struct DomRef {
-    class: usize,
-    specifier: String,
+pub(crate) struct DomRef {
+    pub class: usize,
+    /// The object's specifier as InDesign writes it for the way the object
+    /// was reached (an index, an id, a name).
+    pub specifier: String,
+    pub target: Target,
 }
 
 impl Finalize for DomRef {}
-// SAFETY: an index and a string, no garbage-collected references.
+// SAFETY: indices and strings, no garbage-collected references.
 unsafe impl Trace for DomRef {
     empty_trace!();
 }
 impl JsData for DomRef {}
 
-fn class_index(name: &str) -> usize {
+pub(crate) fn class_index(name: &str) -> usize {
     CLASSES
         .iter()
         .position(|c| c.name == name)
@@ -134,7 +180,7 @@ fn enum_to_string(this: &JsValue, _: &[JsValue], _: &mut Context) -> JsResult<Js
 }
 
 /// The object of enumeration value `(e, v)`.
-fn enum_object(ctx: &mut Context, e: usize, v: usize) -> JsObject {
+pub(crate) fn enum_object(ctx: &mut Context, e: usize, v: usize) -> JsObject {
     if let Some(obj) = with_state(ctx, |s| s.dom.enums.get(&(e, v)).cloned()) {
         return obj;
     }
@@ -159,6 +205,13 @@ fn enum_object(ctx: &mut Context, e: usize, v: usize) -> JsObject {
     obj
 }
 
+/// The enumeration value `Enum.NAME`.
+pub(crate) fn enum_named(ctx: &mut Context, e: &str, v: &str) -> Option<JsObject> {
+    let ei = ENUMS.iter().position(|x| x.name == e)?;
+    let vi = ENUMS[ei].values.iter().position(|x| x.name == v)?;
+    Some(enum_object(ctx, ei, vi))
+}
+
 /// The enumeration value an object is: its enumeration's name, its name,
 /// its number.
 pub(crate) fn enum_of(obj: &JsObject) -> Option<(&'static str, &'static str, i64)> {
@@ -168,53 +221,97 @@ pub(crate) fn enum_of(obj: &JsObject) -> Option<(&'static str, &'static str, i64
     Some((e.name, v.name, v.value))
 }
 
-/// The class and specifier of an object of the object model.
-pub(crate) fn object_of(obj: &JsObject, ctx: &mut Context) -> Option<(String, String)> {
+/// The enumeration value a script passed: the object, or its number.
+pub(crate) fn enum_arg(value: &JsValue, e: &str) -> Option<&'static str> {
+    let def = ENUMS.iter().find(|x| x.name == e)?;
+    if let Some(o) = value.as_object() {
+        if let Some((name, v, _)) = enum_of(&o) {
+            return (name == e).then_some(v);
+        }
+    }
+    let n = value.as_number()?;
+    def.values
+        .iter()
+        .find(|x| x.value as f64 == n)
+        .map(|x| x.name)
+}
+
+/// The proxy behind a value: the object or the collection it is.
+enum Unwrapped {
+    Object(DomRef),
+    Collection(Coll),
+}
+
+fn unwrap(obj: &JsObject, ctx: &mut Context) -> Option<Unwrapped> {
     JsProxy::from_object(obj.clone()).ok()?;
     let symbol = with_state(ctx, |s| s.dom.symbol.clone())?;
     let target = obj.get(symbol, ctx).ok()?;
     let target = target.as_object()?;
-    let r = target.downcast_ref::<DomRef>()?;
-    Some((CLASSES[r.class].name.to_string(), r.specifier.clone()))
+    if let Some(r) = target.downcast_ref::<DomRef>() {
+        return Some(Unwrapped::Object(r.clone()));
+    }
+    target
+        .downcast_ref::<Coll>()
+        .map(|c| Unwrapped::Collection(c.clone()))
 }
 
-/// The object of class `class` at `specifier`.
-fn dom_object(ctx: &mut Context, class: usize, specifier: &str) -> JsResult<JsObject> {
-    if let Some(obj) = with_state(ctx, |s| s.dom.objects.get(specifier).cloned()) {
+/// The object of the model a value is.
+pub(crate) fn dom_ref_of(value: &JsValue, ctx: &mut Context) -> Option<DomRef> {
+    match unwrap(&value.as_object()?, ctx)? {
+        Unwrapped::Object(r) => Some(r),
+        Unwrapped::Collection(_) => None,
+    }
+}
+
+/// The class and specifier of an object or a collection of the model.
+pub(crate) fn object_of(obj: &JsObject, ctx: &mut Context) -> Option<(String, String)> {
+    Some(match unwrap(obj, ctx)? {
+        Unwrapped::Object(r) => (CLASSES[r.class].name.to_string(), r.specifier),
+        Unwrapped::Collection(c) => (
+            CLASSES[c.class].collection.unwrap_or("").to_string(),
+            c.specifier,
+        ),
+    })
+}
+
+/// The object `r` names, one per specifier and target.
+pub(crate) fn dom_object(ctx: &mut Context, r: DomRef) -> JsResult<JsObject> {
+    ensure_symbol(ctx);
+    let key = format!("{}\u{1}{}", r.specifier, r.target.key());
+    if let Some(obj) = with_state(ctx, |s| s.dom.objects.get(&key).cloned()) {
         return Ok(obj);
     }
-    let target = JsObject::from_proto_and_data(
-        None,
-        DomRef {
-            class,
-            specifier: specifier.to_string(),
-        },
-    );
+    let target = JsObject::from_proto_and_data(None, r);
     let proxy: JsObject = JsProxyBuilder::new(target)
         .get(dom_get)
         .set(dom_set)
         .has(dom_has)
         .build(ctx)?
         .into();
-    with_state(ctx, |s| {
-        s.dom.objects.insert(specifier.to_string(), proxy.clone())
-    });
+    with_state(ctx, |s| s.dom.objects.insert(key, proxy.clone()));
     Ok(proxy)
 }
 
 /// The adapter's object of class `name` (it has one, at its specifier).
-fn own_object(ctx: &mut Context, name: &str) -> JsResult<JsValue> {
+pub(crate) fn own_object(ctx: &mut Context, name: &str) -> JsResult<JsValue> {
     let class = class_index(name);
-    Ok(dom_object(ctx, class, CLASSES[class].specifier)?.into())
+    Ok(dom_object(
+        ctx,
+        DomRef {
+            class,
+            specifier: CLASSES[class].specifier.to_string(),
+            target: Target::Own,
+        },
+    )?
+    .into())
 }
 
 /// The application object.
 pub(crate) fn app(ctx: &mut Context) -> JsResult<JsValue> {
-    ensure_symbol(ctx);
     own_object(ctx, "Application")
 }
 
-fn ensure_symbol(ctx: &mut Context) {
+pub(crate) fn ensure_symbol(ctx: &mut Context) {
     with_state(ctx, |s| {
         if s.dom.symbol.is_none() {
             s.dom.symbol = JsSymbol::new(Some(js_string!("paged.ids.object")));
@@ -245,16 +342,18 @@ pub(crate) fn install_globals(ctx: &mut Context) -> JsResult<()> {
     Ok(())
 }
 
-fn target_ref(args: &[JsValue]) -> Option<(JsObject, usize)> {
+fn target_ref(args: &[JsValue]) -> Option<DomRef> {
     let target = args.get_or_undefined(0).as_object()?;
-    let class = target.downcast_ref::<DomRef>()?.class;
-    Some((target, class))
+    let r = target.downcast_ref::<DomRef>()?.clone();
+    Some(r)
 }
 
-fn text_function(ctx: &mut Context, name: &'static str, text: &'static str) -> JsValue {
-    let f = NativeFunction::from_copy_closure(move |_, _, _| {
-        Ok(JsString::from(format!("[object {text}]")).into())
-    });
+pub(crate) fn text_function(ctx: &mut Context, name: &'static str, text: &str) -> JsValue {
+    let text = JsString::from(format!("[object {text}]"));
+    let f = NativeFunction::from_copy_closure_with_captures(
+        |_, _, text: &JsString, _| Ok(text.clone().into()),
+        text,
+    );
     FunctionObjectBuilder::new(ctx.realm(), f)
         .name(JsString::from(name))
         .length(0)
@@ -263,7 +362,7 @@ fn text_function(ctx: &mut Context, name: &'static str, text: &'static str) -> J
 }
 
 fn dom_has(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let Some((_, class)) = target_ref(args) else {
+    let Some(r) = target_ref(args) else {
         return Ok(false.into());
     };
     let key = args.get_or_undefined(1);
@@ -271,24 +370,24 @@ fn dom_has(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         return Ok(false.into());
     }
     let name = key.to_string(ctx)?.to_std_string_escaped();
-    Ok((find_member(class, &name).is_some() || name == "toString").into())
+    Ok((find_member(r.class, &name).is_some() || name == "toString").into())
 }
 
 fn dom_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let Some((target, class)) = target_ref(args) else {
+    let Some(r) = target_ref(args) else {
         return Ok(JsValue::undefined());
     };
     let key = args.get_or_undefined(1);
     if let Some(symbol) = key.as_symbol() {
         let private = with_state(ctx, |s| s.dom.symbol.clone());
         return Ok(if private.as_ref() == Some(&symbol) {
-            target.into()
+            args.get_or_undefined(0).clone()
         } else {
             JsValue::undefined()
         });
     }
     let name = key.to_string(ctx)?.to_std_string_escaped();
-    let def = &CLASSES[class];
+    let def = &CLASSES[r.class];
     match name.as_str() {
         "toString" | "toSource" => {
             return Ok(text_function(
@@ -306,17 +405,20 @@ fn dom_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         "valueOf" => return Ok(JsValue::undefined()),
         _ => {}
     }
-    let Some(member) = find_member(class, &name) else {
+    let Some(member) = find_member(r.class, &name) else {
         return Err(throw(ctx, "unknownMember", def.name, &name, ""));
     };
+    if let Target::Every(coll) = &r.target {
+        return coll::every_get(ctx, coll, member);
+    }
     match member.kind {
-        MemberKind::Method => Ok(method(ctx, def, member)),
-        MemberKind::Property => get_property(ctx, def, member),
+        MemberKind::Method => Ok(method(ctx, r, member)),
+        MemberKind::Property => get_property(ctx, &r, def, member),
     }
 }
 
 fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
-    let Some((_, class)) = target_ref(args) else {
+    let Some(r) = target_ref(args) else {
         return Ok(false.into());
     };
     let key = args.get_or_undefined(1);
@@ -325,21 +427,40 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
     }
     let name = key.to_string(ctx)?.to_std_string_escaped();
     let value = args.get_or_undefined(2).clone();
-    let def = &CLASSES[class];
-    let Some(member) = find_member(class, &name) else {
+    let def = &CLASSES[r.class];
+    let Some(member) = find_member(r.class, &name) else {
         return Err(throw(ctx, "unknownMember", def.name, &name, ""));
     };
     if member.kind == MemberKind::Method || member.access == Access::R {
         return Err(throw(ctx, "readOnly", def.name, member.name, ""));
     }
+    if let Target::Every(coll) = &r.target {
+        coll::every_set(ctx, coll, member, &value)?;
+        return Ok(true.into());
+    }
     match member.bind {
         Bind::Noop { .. }
         | Bind::Native {
-            resolver: "measurement-unit",
+            resolver: "measurement-unit" | "pdf-page-range",
         } => {
             let stored = checked(ctx, def, member, &value)?;
             let key = format!("{}.{}", def.name, member.name);
             with_state(ctx, |s| s.session.prefs.insert(key, stored));
+            Ok(true.into())
+        }
+        Bind::Object { .. }
+        | Bind::Path { .. }
+        | Bind::PathOnDoc { .. }
+        | Bind::Native {
+            resolver: "frame-contents" | "paragraph-contents",
+        } => {
+            doc::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "server-setting",
+        } => {
+            server::set_setting(ctx, def, member, &value)?;
             Ok(true.into())
         }
         bind => Err(not_run(ctx, def, member, bind)),
@@ -347,12 +468,12 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
 }
 
 /// The error of a member this runtime does not run, counted.
-fn not_run(
+pub(crate) fn not_run(
     ctx: &mut Context,
     class: &ClassDef,
     member: &MemberDef,
     bind: Bind,
-) -> boa_engine::JsError {
+) -> JsError {
     let at = format!("{}.{}", class.name, member.name);
     match bind {
         Bind::Unsupported { code } => {
@@ -368,6 +489,51 @@ fn not_run(
             throw(ctx, "notYetBound", class.name, member.name, "")
         }
     }
+}
+
+/// A use paged does not support yet, counted under `Class.member` with its
+/// code: InDesign's error 55 with what paged needs.
+pub(crate) fn unsupported(
+    ctx: &mut Context,
+    class: &str,
+    member: &str,
+    code: &str,
+    detail: &str,
+) -> JsError {
+    with_state(ctx, |s| s.count(format!("{class}.{member}"), code));
+    throw(
+        ctx,
+        "unsupported",
+        class,
+        member,
+        &format!("{code}: {detail}"),
+    )
+}
+
+/// What a value is, as InDesign's errors name what they received.
+pub(crate) fn received(ctx: &mut Context, value: &JsValue) -> JsResult<String> {
+    if value.is_undefined() {
+        return Ok("nothing".to_string());
+    }
+    if let Some(s) = value.as_string() {
+        return Ok(format!("\"{}\"", s.to_std_string_escaped()));
+    }
+    if let Some(o) = value.as_object() {
+        if o.is_array() {
+            let items = JsArray::from_object(o)?;
+            let n = items.length(ctx)?;
+            let mut parts = Vec::new();
+            for i in 0..n {
+                let v = items.get(i, ctx)?;
+                parts.push(v.to_string(ctx)?.to_std_string_escaped());
+            }
+            return Ok(format!("({})", parts.join(", ")));
+        }
+        if let Some((_, name, _)) = enum_of(&o) {
+            return Ok(name.to_string());
+        }
+    }
+    Ok(value.to_string(ctx)?.to_std_string_escaped())
 }
 
 /// `value` checked against a writable member's type, as it is kept.
@@ -414,27 +580,34 @@ fn checked(
             }
         }
     }
-    let expected = member
-        .ty
-        .split('|')
-        .map(|alt| match alt.strip_prefix("enum:") {
-            Some(e) => format!("{e} enumerator"),
-            None => alt.to_string(),
-        })
-        .collect::<Vec<_>>()
-        .join(" or ");
-    let received = if value.is_undefined() {
-        "nothing".to_string()
-    } else {
-        value.to_string(ctx)?.to_std_string_escaped()
-    };
+    let received = received(ctx, value)?;
     Err(throw(
         ctx,
         "invalidValue",
         class.name,
         member.name,
-        &format!("{expected}, but received {received}."),
+        &format!("{}, but received {received}.", expected(member)),
     ))
+}
+
+/// What a member takes, as InDesign's errors spell it.
+pub(crate) fn expected(member: &MemberDef) -> String {
+    member
+        .ty
+        .split('|')
+        .map(|alt| match alt.strip_prefix("enum:") {
+            Some(e) => format!("{e} enumerator"),
+            None if alt == "bounds" => "Array of 4 Units".to_string(),
+            None => {
+                let mut c = alt.chars();
+                match c.next() {
+                    Some(f) => f.to_uppercase().collect::<String>() + c.as_str(),
+                    None => String::new(),
+                }
+            }
+        })
+        .collect::<Vec<_>>()
+        .join(" or ")
 }
 
 fn stored_value(ctx: &mut Context, stored: &Stored) -> JsResult<JsValue> {
@@ -461,7 +634,11 @@ fn default_value(ctx: &mut Context, text: &str) -> JsResult<JsValue> {
 }
 
 /// A kept preference, or the member's default.
-fn preference(ctx: &mut Context, class: &ClassDef, member: &MemberDef) -> JsResult<JsValue> {
+pub(crate) fn preference(
+    ctx: &mut Context,
+    class: &ClassDef,
+    member: &MemberDef,
+) -> JsResult<JsValue> {
     let key = format!("{}.{}", class.name, member.name);
     match with_state(ctx, |s| s.session.prefs.get(&key).cloned()) {
         Some(stored) => stored_value(ctx, &stored),
@@ -472,7 +649,19 @@ fn preference(ctx: &mut Context, class: &ClassDef, member: &MemberDef) -> JsResu
     }
 }
 
-fn get_property(ctx: &mut Context, class: &ClassDef, member: &MemberDef) -> JsResult<JsValue> {
+/// The kept value of `Class.member`, or its default, by name.
+pub(crate) fn preference_of(ctx: &mut Context, class: &str, member: &str) -> JsResult<JsValue> {
+    let c = class_index(class);
+    let m = find_member(c, member).expect("a described preference");
+    preference(ctx, &CLASSES[c], m)
+}
+
+fn get_property(
+    ctx: &mut Context,
+    r: &DomRef,
+    class: &'static ClassDef,
+    member: &'static MemberDef,
+) -> JsResult<JsValue> {
     match member.bind {
         Bind::Const { value } => {
             let json = serde_json::from_str(value).unwrap_or(serde_json::Value::Null);
@@ -482,21 +671,38 @@ fn get_property(ctx: &mut Context, class: &ClassDef, member: &MemberDef) -> JsRe
         Bind::Native { resolver } => match resolver {
             "script-args" => own_object(ctx, "ScriptArg"),
             "script-preferences" => own_object(ctx, "ScriptPreference"),
+            "pdf-export-preferences" => own_object(ctx, "PDFExportPreference"),
             "compat-version" => Ok(js_string!(crate::COMPAT_VERSION).into()),
-            "measurement-unit" => preference(ctx, class, member),
-            _ => Err(not_run(ctx, class, member, member.bind)),
+            "measurement-unit" | "pdf-page-range" => preference(ctx, class, member),
+            "pdf-export-presets" => coll::collection(ctx, export::presets()),
+            "server-settings" => own_object(ctx, "ServerSetting"),
+            "server-setting" => Ok(server::setting(ctx, member.name)),
+            "error-list" => coll::collection(ctx, server::list()),
+            "error-list-entry" => server::entry(ctx, r, member),
+            "selection" => Err(throw(ctx, "noWindows", class.name, member.name, "")),
+            "preset-name" => export::preset_name(ctx, r),
+            "is-valid" => doc::is_valid(ctx, r).map(JsValue::from),
+            _ => doc::native(ctx, r, class, member, resolver),
         },
         Bind::Session { op: "host-name" } => {
             let name = with_state(ctx, |s| s.host_name.clone());
             Ok(JsString::from(name).into())
         }
+        Bind::Session { op } => doc::session_get(ctx, r, class, member, op),
+        Bind::Object { .. }
+        | Bind::Path { .. }
+        | Bind::PathOnDoc { .. }
+        | Bind::Collection { .. } => doc::get(ctx, r, class, member),
         bind => Err(not_run(ctx, class, member, bind)),
     }
 }
 
-/// A method of an object: a function that runs its binding.
-fn method(ctx: &mut Context, class: &'static ClassDef, member: &'static MemberDef) -> JsValue {
-    let f = NativeFunction::from_copy_closure(move |_, args, ctx| call(ctx, class, member, args));
+/// A method of an object: a function that runs its binding on the object.
+fn method(ctx: &mut Context, r: DomRef, member: &'static MemberDef) -> JsValue {
+    let f = NativeFunction::from_copy_closure_with_captures(
+        move |_, args, r: &DomRef, ctx| call(ctx, r, member, args),
+        r,
+    );
     FunctionObjectBuilder::new(ctx.realm(), f)
         .name(JsString::from(member.name))
         .length(0)
@@ -525,15 +731,34 @@ fn text_arg(
     Ok(value.to_string(ctx)?.to_std_string_escaped())
 }
 
-fn call(
+pub(crate) fn call(
     ctx: &mut Context,
-    class: &'static ClassDef,
+    r: &DomRef,
     member: &'static MemberDef,
     args: &[JsValue],
 ) -> JsResult<JsValue> {
-    let Bind::Native { resolver } = member.bind else {
-        return Err(not_run(ctx, class, member, member.bind));
-    };
+    let class = &CLASSES[r.class];
+    match member.bind {
+        Bind::Native {
+            resolver: "to-specifier",
+        } => Ok(JsString::from(r.specifier.as_str()).into()),
+        Bind::Native { resolver }
+            if resolver.starts_with("script-args") || resolver == "console-out" =>
+        {
+            own_call(ctx, class, member, resolver, args)
+        }
+        Bind::Session { op } => doc::session_call(ctx, r, class, member, op, args),
+        bind => Err(not_run(ctx, class, member, bind)),
+    }
+}
+
+fn own_call(
+    ctx: &mut Context,
+    class: &ClassDef,
+    member: &MemberDef,
+    resolver: &str,
+    args: &[JsValue],
+) -> JsResult<JsValue> {
     match resolver {
         "script-args.get-value" => {
             let name = text_arg(ctx, class, member, args, 0)?;

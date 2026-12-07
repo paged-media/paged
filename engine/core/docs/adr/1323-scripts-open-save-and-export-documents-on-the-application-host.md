@@ -1,6 +1,8 @@
 # ADR 1323 — Scripts open, save and export documents on the application host; one budget mechanism; the CLI and scripting are one surface
 
-- **Status:** Accepted 2026-12-06.
+- **Status:** Accepted 2026-12-06. Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md):
+  paged's export profiles are defined once in `paged-host-api` (`profiles.rs`), and the test host
+  offers them.
 - **Scope:** `paged-script` (`budget.rs`, `host.rs`, `documents.rs`, `outcome.rs`,
   `segment.rs`; `run_on_host`), `paged-action` (`evaluate_sliced`, `Deadline::passed`),
   `paged-host-api` (`options.rs`: the option types; `NewDocument.size`; the trait's `render`,

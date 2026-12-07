@@ -117,8 +117,11 @@ const widths = doc.pages.everyItem().pageBounds;
 Lengths are read and written in `paged.units` — `pt` (the default), `mm`, `cm`,
 `in`, `pc` or `px` (at `paged.dpi`, 72 by default). Positions (the rows IDML
 keeps as `GeometricBounds`: `frameBounds`, `pageBounds`) are relative to
-`paged.origin` — the item's `page` (the default) or its `spread`. A call can
-name its own: `frame.get("frameBounds", { units: "mm", origin: "spread" })`.
+`paged.origin` — the item's `page` (the default) or its `spread` — and go
+through the item's transform: an IDML frame stores its bounds in its own
+coordinates and its `ItemTransform` places them (a rotated or skewed item's
+bounds are not written; set its `frameTransform`). A call can name its own:
+`frame.get("frameBounds", { units: "mm", origin: "spread" })`.
 Method arguments that are bounds on a page (`page.insertTextFrame(bounds)`)
 follow the same settings.
 

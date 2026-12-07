@@ -1,14 +1,17 @@
 name = "TextFrame"
 collection = "TextFrames"
 address = "frame"
-specifier = "{parent}/textFrame[@id={id}]"
+specifier = "text-frame"
 
+# The text set in the frame, as InDesign spells it (engine ADR 1327). Read:
+# paged's `frame.frameText`. Written: the frame's share of its story, as a
+# story range's `content` (an overset frame's hidden text and the thread's
+# other frames' stay, as in InDesign).
 [[member]]
 name = "contents"
 type = "string"
 access = "rw"
-bind = "unsupported:frame-contents"
-needs = "object:frame.contents (the text a frame of a thread holds, read and replaced)"
+bind = "native:frame-contents"
 
 [[member]]
 name = "geometricBounds"
@@ -21,20 +24,22 @@ bind = "object:frame.frameBounds"
 name = "label"
 type = "string"
 access = "rw"
-bind = "unsupported:script-label"
-needs = "object:frame.label (an item's plain-text label; paged's labels take only x-paged: keys with a JSON value)"
+bind = "object:frame.label"
 
 [[member]]
 name = "overflows"
 type = "bool"
-bind = "unsupported:frame-overflows"
-needs = "object:frame.overflows (the story runs on past this frame)"
+bind = "object:frame.overflows"
 
 [[member]]
 name = "parentStory"
 type = "Story"
-bind = "unsupported:frame-story"
-needs = "object:frame.story (the story a text frame shows)"
+bind = "object:frame.story"
+
+[[member]]
+name = "parentPage"
+type = "Page|enum:NothingEnum"
+bind = "object:frame.page"
 
 [[member]]
 name = "nextTextFrame"
@@ -47,3 +52,30 @@ name = "previousTextFrame"
 type = "TextFrame|enum:NothingEnum"
 access = "rw"
 bind = "object:frame.previousTextFrame"
+
+[[member]]
+name = "parent"
+type = "Spread"
+bind = "native:parent"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:object-id"
+
+# The frame's position among its spread's text frames, front first.
+[[member]]
+name = "index"
+type = "number"
+bind = "native:object-index"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

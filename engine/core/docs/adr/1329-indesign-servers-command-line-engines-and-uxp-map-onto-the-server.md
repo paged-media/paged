@@ -85,9 +85,8 @@ InDesign Server's `ServerSetting` names them: `port`, `adminPort`, `configuratio
 `useConsole`, `useErrorList`, `maximumErrors`, `imagePreview`). With `-errorlist`, every error a
 script ends in is kept in the instance's `server::ErrorList` (`ErrorListError`'s members: the
 number, a level, the message, the time), the oldest dropped past `-maxerrors` (default 100, our
-choice). The object model's `app.serverSettings` and `app.errorListErrors` read them once the
-mapping binds those members (ADR 1327's slice or a later one); the state is there for
-them. A refused request (a language paged does not run) never ran and is not listed.
+choice). The object model's `app.serverSettings` and `app.errorListErrors` read them (bound by
+[ADR 1327](1327-indesign-documents-are-pageds-own-objects.md)). A refused request (a language paged does not run) never ran and is not listed.
 
 ### 5. The configuration home
 

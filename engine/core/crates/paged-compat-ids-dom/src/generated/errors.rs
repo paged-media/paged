@@ -161,4 +161,58 @@ pub static ERRORS: &[ErrorDef] = &[
         message: "Stack overrun",
         source: Source::Observed,
     },
+    ErrorDef {
+        code: "invalidObject",
+        number: 45,
+        message: "Object is invalid",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "removedObject",
+        number: 30476,
+        message: "The requested action could not be completed because the object no longer exists.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "outOfRange",
+        number: 30481,
+        message: "Data is out of range.{detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "badUnit",
+        number: 30480,
+        message: "No data of the requested type is available: {detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "missingFile",
+        number: 29446,
+        message: "Either the file does not exist, you do not have permission, or the file may be in use by another application: {detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "noDocuments",
+        number: 90884,
+        message: "No documents are open.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "noWindows",
+        number: 90886,
+        message: "No document windows are open.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "unsavedFullName",
+        number: 90938,
+        message: "Unsaved documents have no full name.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "host",
+        number: 1,
+        message: "{detail}",
+        source: Source::Paged,
+    },
 ];

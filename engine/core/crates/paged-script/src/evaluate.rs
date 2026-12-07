@@ -37,7 +37,7 @@ pub(crate) fn evaluate(ctx: &mut Context, source: &str, budget: &ScriptBudget) -
 
 /// Install the bridge, the frame proxy and the object model into a fresh
 /// context: once per context (a persistent engine keeps them).
-fn install(ctx: &mut Context) -> Result<(), String> {
+pub(crate) fn install(ctx: &mut Context) -> Result<(), String> {
     if let Err(e) = install_bridge(ctx) {
         return Err(format!("bridge install: {}", format_error(&e, ctx)));
     }

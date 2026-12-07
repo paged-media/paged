@@ -51,6 +51,9 @@ pub struct Plan {
 #[serde(rename_all = "camelCase")]
 pub struct ScriptRun {
     pub response: RunScriptResult,
+    /// The error the run ended in, with what the SOAP answer does not
+    /// carry (its line and file).
+    pub error: Option<IdsError>,
     pub console: Vec<ConsoleLine>,
     /// `app.scriptArgs` when the run ended.
     pub script_args: Vec<(String, String)>,
@@ -145,6 +148,7 @@ pub fn refused(message: String) -> ScriptRun {
 fn failed(error: IdsError, args: Vec<(String, String)>) -> ScriptRun {
     ScriptRun {
         response: response_of(IdsValue::Undefined, Some(&error)),
+        error: Some(error),
         console: Vec::new(),
         script_args: args,
         unsupported: Vec::new(),
@@ -247,6 +251,7 @@ pub fn run(
     }
     ScriptRun {
         response: response_of(outcome.result, outcome.error.as_ref()),
+        error: outcome.error,
         console: outcome.console,
         script_args: outcome.script_args_out,
         unsupported: outcome.unsupported,
