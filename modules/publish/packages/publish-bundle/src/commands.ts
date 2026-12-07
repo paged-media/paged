@@ -96,6 +96,9 @@ export const EXPORT_PDF_ARGS_TYPE = exportPdfArgs as ValueType;
  *  of the wire's `ExportPdfWireOptions` it sets, none optional. */
 export interface PdfWireOptions {
   standard: string | null;
+  flattener: string | null;
+  flattenerPreset: string | null;
+  flattenText: string | null;
   outputIntentProfile: string | null;
   outputCondition: string | null;
   colorPolicy: string | null;
