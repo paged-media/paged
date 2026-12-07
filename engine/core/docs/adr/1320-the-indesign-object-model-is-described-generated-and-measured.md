@@ -8,7 +8,10 @@
   [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md): an addressed class's `specifier` names the element of its
   specifiers (`text-frame`), an `object:` binding may name a collection of paged's object model
   (`object:doc.pages`), an application collection's items are the adapter's own objects, and
-  every binding kind runs: the seed's `notYetBound` and `unsupported` members are bound.
+  every binding kind runs: the seed's `notYetBound` and `unsupported` members are bound. Amended
+  2026-12-07 by [ADR 1344](1344-indesigns-page-items-and-rulers-map-onto-pageds-model.md):
+  the type `null` (a member that reads null for nothing), and `ids-dom.json`'s
+  `census.weightedMembers`, the census's weighted coverage `dom-gen` holds as a ratchet.
 - **Scope:** the compatibility adapter `paged-compat-ids-dom`
   ([PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md)): its description
   (`dom/classes/*.toml`, `dom/enums/*.toml`, `dom/errors.toml`), its generator (`dom-gen`, feature

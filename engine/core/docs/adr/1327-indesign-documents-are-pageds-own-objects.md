@@ -1,6 +1,9 @@
 # ADR 1327 — InDesign's documents, pages, stories and text frames are paged's own objects: the first mapping slice
 
-- **Status:** Accepted 2026-12-07.
+- **Status:** Accepted 2026-12-07. Amended 2026-12-07 by
+  [ADR 1344](1344-indesigns-page-items-and-rulers-map-onto-pageds-model.md): the ruler origin,
+  `AUTO_VALUE`, ciceros and agates, a group member's bounds, `add` and the page-item kinds of
+  the "left" list are closed.
 - **Scope:** Phase 1, adapter track, of
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md): the mapping of
   `paged-compat-ids-dom` (`src/dom/`: `mod.rs`, `doc.rs`, `coll.rs`, `convert.rs`,

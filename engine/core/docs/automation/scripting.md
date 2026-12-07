@@ -89,19 +89,99 @@ frame.properties = { frameOpacity: 80, frameFillColor: "Color/Black" };
 ## Collections
 
 `length`, an index (`doc.pages[0]`), `item(index | name)`, `itemByName(name)`,
-`itemById(id)`, `where(selector | predicate)` (a selector filter:
-`where('[label.Label="price"]')`, `where("[name^=Head]")`), `toArray()`,
-iteration, `map`, `forEach`, `filter`. Collections are read afresh on every
-access.
+`itemById(id)`, `itemByRange(from, to)` (both included, each an index — from the
+end when negative —, a name or an object), `where(selector | predicate)` (a
+selector filter: `where('[label.Label="price"]')`, `where("[name^=Head]")`),
+`toArray()`, iteration, `map`, `forEach`, `filter`. Collections are read afresh
+on every access.
 
-| Owner           | Collections                                                                                                                                                                 |
-| --------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| document        | `pages`, `spreads`, `masters`, `stories`, `frames` (every page item on the spreads), `layers`, `swatches`, `paragraphStyles`, `characterStyles`, `objectStyles`, `sections` |
-| page            | `frames`                                                                                                                                                                    |
-| spread          | `pages`, `frames`                                                                                                                                                           |
-| story           | `paragraphs` (text ranges), `frames` (the thread, head first)                                                                                                               |
-| frame (a group) | `frames`                                                                                                                                                                    |
-| layer, master   | `frames`                                                                                                                                                                    |
+| Owner           | Collections                                                                                                                                                                                                |
+| --------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| document        | `pages`, `spreads`, `masters`, `stories`, `frames` (every page item on the spreads), `layers`, `swatches`, `paragraphStyles`, `characterStyles`, `objectStyles`, `sections`, and the page-item kinds below |
+| page            | `frames` (a group as one item), `allFrames` (group members too), the kinds                                                                                                                                 |
+| spread          | `pages`, `frames` (every item), the kinds                                                                                                                                                                  |
+| story           | `paragraphs` (text ranges), `frames` (the thread, head first)                                                                                                                                              |
+| frame (a group) | `frames` (its members), `allFrames`, the kinds                                                                                                                                                             |
+| layer           | `frames`, the kinds                                                                                                                                                                                        |
+| master          | `frames`, `allFrames`, the kinds                                                                                                                                                                           |
+
+The page-item kinds (engine ADR 1340) are `textFrames`, `rectangles`, `ovals`,
+`polygons`, `graphicLines` and `groups`: an owner's own items of that kind.
+
+### Adding
+
+`add(properties)` makes an item where the collection makes items, and writes
+every other property to it in the same step (engine ADR 1340):
+
+| Collection                                                                                           | Made by                                                                          | Takes at creation                                                                                                                                                 |
+| ---------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `textFrames`, `rectangles`, `ovals`, `polygons`, `graphicLines` of a page, spread, document or layer | `paged.insertTextFrame`, `insertFrame`, `insertOval`, `insertPath`, `insertLine` | `frameBounds` (in the script's units and origin), on the page (a spread's, the document's first page; a layer's items on the document's first page, on the layer) |
+| `groups` of a page, spread or document                                                               | `paged.createGroup`                                                              | the items, as the argument (`doc.groups.add([a, b])`) or `items`                                                                                                  |
+| `layers`                                                                                             | `paged.layerInsert`                                                              | `layerName`                                                                                                                                                       |
+| `swatches`                                                                                           | `paged.createSwatch`                                                             | `name`, `space`, `value`, `model`, `tint`                                                                                                                         |
+| `objectStyles`, `paragraphStyles`, `characterStyles`                                                 | `paged.createObjectStyle`, …                                                     | `name`, `basedOn`                                                                                                                                                 |
+| `pages`                                                                                              | `paged.insertPage`                                                               | `after` (a page; the end when absent)                                                                                                                             |
+| `masters`                                                                                            | `paged.createMaster`                                                             | `name`, `widthPt`, `heightPt` (the document's page size when absent), `duplicateOf`                                                                               |
+
+```js
+const page = doc.pages[0];
+const box = page.rectangles.add({
+  frameBounds: [20, 20, 60, 100],
+  label: "logo",
+  frameStrokeWeight: 1,
+});
+const group = doc.groups.add([
+  box,
+  page.ovals.add({ frameBounds: [70, 20, 90, 40] }),
+]);
+const top = doc.layers.add({ layerName: "Overlay" });
+box.itemLayer = top; // a reference row is written with an object
+doc.swatches.add({
+  name: "Brand",
+  space: "CMYK",
+  value: [100, 60, 0, 10],
+  model: "Spot",
+});
+box.frameFillColor = "Brand";
+```
+
+An item knows its `page`, `spread` (the pasteboard included) and `group` (the
+group holding it; null at the top level); `visibleBounds` are its bounds grown by
+the part of its stroke outside its path. A group's `frameBounds` are its
+members'; a group's methods move its members with it.
+
+### Transforming and fitting
+
+`frame.transform(change, about?)` (`paged.transformItem`, engine ADR 1341) moves,
+rotates, scales, shears or reflects an item about a reference point, as one
+mutation of its transform (a group's members follow it):
+`change` is `{ translate: [dx, dy], moveTo: [x, y], rotate: deg, scale: [sx, sy],
+shear: deg, reflect: "horizontal" | "vertical" | "both", matrix: [a, b, c, d, tx,
+ty] }` (lengths in the script's units, `moveTo` in its units and origin, angles
+counter-clockwise); `about` is an `AnchorPoint` name of the item's bounding box
+(`"CenterAnchor"`; its top-left when absent), `[x, y]`, or `{ anchor, own: true,
+stroke }` for an anchor of the item's own turned box, grown by its stroke.
+`frame.fit(mode)` (`paged.fitFrame`) fits a graphic frame's picture with the
+engine's fitting (`Proportionally`, `FillProportionally`, `ContentToFrame`,
+`CenterContent`, `ContentAwareFit`, at the frame's fitting reference point) or
+the frame to its picture (`FrameToContent`); `frame.place(path, options)` puts a
+file into it.
+
+```js
+box.transform({ rotate: 30 }, "CenterAnchor");
+box.transform({ moveTo: [10, 10] });
+const photo = page.rectangles.add({ frameBounds: [100, 20, 200, 180] });
+photo.place("in/photo.jpg", { fit: "FillProportionally" });
+photo.fit("FrameToContent");
+```
+
+### Labels
+
+`label` is an item's own label (IDML's script label). Any other key is a label of
+the script's own on an item, a page or the document — `frame.set("labels[job]",
+"4711")`, `doc.get("labels[client]")` — plain text, kept as IDML keeps
+`insertLabel`'s (engine ADR 1343); `x-paged:<plugin>` keys stay the plug-ins',
+with their JSON envelope.
 
 `everyItem()` operates on every item at once: a read answers an array, a write
 sets every item as one `paged.batch` per document (all or nothing), a method
@@ -115,15 +195,27 @@ const widths = doc.pages.everyItem().pageBounds;
 ## Units and origin
 
 Lengths are read and written in `paged.units` — `pt` (the default), `mm`, `cm`,
-`in`, `pc` or `px` (at `paged.dpi`, 72 by default). Positions (the rows IDML
-keeps as `GeometricBounds`: `frameBounds`, `pageBounds`) are relative to
-`paged.origin` — the item's `page` (the default) or its `spread` — and go
-through the item's transform: an IDML frame stores its bounds in its own
-coordinates and its `ItemTransform` places them (a rotated or skewed item's
-bounds are not written; set its `frameTransform`). A call can name its own:
-`frame.get("frameBounds", { units: "mm", origin: "spread" })`.
+`in`, `pc`, `ci` (ciceros, 12.787875 pt as InDesign measures them), `ag`
+(agates, 14 to the inch), `px` (at `paged.dpi`, 72 by default), or `ruler`: the
+document's ruler units, across for x and widths, down for y and heights.
+Positions (the rows IDML keeps as `GeometricBounds`: `frameBounds`,
+`pageBounds`, and `visibleBounds`) are relative to `paged.origin` — the item's
+`page` (the default), its `spread`'s top-left, the spread's `spine`, or `ruler`:
+the document's ruler origin moved by its zero point, as its rulers show them (a
+page's own bounds from its spread's top-left; at the spine origin the zero point
+moves only the pages). They go through the item's transform: an IDML frame
+stores its bounds in its own coordinates and its `ItemTransform` places them (a
+rotated or skewed item's bounds are not written; transform it). A call can name
+its own: `frame.get("frameBounds", { units: "mm", origin: "spread" })`.
 Method arguments that are bounds on a page (`page.insertTextFrame(bounds)`)
 follow the same settings.
+
+The document's rulers are rows of the document (engine ADR 1342), read from IDML's
+`<ViewPreference>` and `ZeroPoint` and written back where InDesign keeps them:
+`documentRulerOrigin` (`SpreadOrigin`, `PageOrigin`, `SpineOrigin`),
+`documentHorizontalUnits` and `documentVerticalUnits` (`Points`, `Picas`,
+`Inches`, `InchesDecimal`, `Millimeters`, `Centimeters`, `Ciceros`, `Agates`,
+`Pixels`) and `documentZeroPoint` (`[x, y]`).
 
 ## A whole job
 
