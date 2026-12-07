@@ -111,15 +111,9 @@ impl DeviceCmyk {
     }
 }
 
-/// The naive RGB → CMYK of the colour pickers (K the darkest channel's
-/// complement, the rest relative to what is left).
-fn naive_cmyk([r, g, b]: [f32; 3]) -> [f32; 4] {
-    let k = 1.0 - r.max(g).max(b).clamp(0.0, 1.0);
-    if k >= 1.0 - 1e-6 {
-        return [0.0, 0.0, 0.0, 1.0];
-    }
-    let f = |v: f32| ((1.0 - v.clamp(0.0, 1.0) - k) / (1.0 - k)).clamp(0.0, 1.0);
-    [f(r), f(g), f(b), k]
+/// The naive RGB → CMYK the engine uses wherever no profile is configured.
+fn naive_cmyk(rgb: [f32; 3]) -> [f32; 4] {
+    paged_color::math::srgb_to_naive_cmyk(rgb)
 }
 
 fn srgb_of(c: Color) -> [f32; 3] {

@@ -926,9 +926,8 @@ impl<'a, 'b> Walker<'a, 'b> {
                     continue;
                 }
             }
-            if let Some((feather_idx, end)) = self
-                .feathered_run(i, range.end)
-                .filter(|_| !self.flat)
+            if let Some((feather_idx, end)) =
+                self.feathered_run(i, range.end).filter(|_| !self.flat)
             {
                 if self.emit_feathered_run(content, stack, i, feather_idx, end) {
                     i = end + 1;
@@ -969,7 +968,8 @@ impl<'a, 'b> Walker<'a, 'b> {
                         ok
                     }
                 };
-                if embeddable && input.fonts.is_some() && !self.plan.is_some_and(|p| p.outline_text) {
+                if embeddable && input.fonts.is_some() && !self.plan.is_some_and(|p| p.outline_text)
+                {
                     // Gather the consecutive run (within this range).
                     let mut slice: Vec<&GlyphRunEntry> = Vec::new();
                     let mut j = i;

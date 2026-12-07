@@ -268,8 +268,12 @@ fn a_flattened_export_is_deterministic() {
     let built = build("transparency");
     let profile = stand_in_cmyk();
     let s = Some(settings(FlattenerKind::Vector));
-    let a = export(&built, PdfStandard::PdfX1a, s, &profile).unwrap().bytes;
-    let b = export(&built, PdfStandard::PdfX1a, s, &profile).unwrap().bytes;
+    let a = export(&built, PdfStandard::PdfX1a, s, &profile)
+        .unwrap()
+        .bytes;
+    let b = export(&built, PdfStandard::PdfX1a, s, &profile)
+        .unwrap()
+        .bytes;
     assert!(a == b, "two exports differ");
 }
 
@@ -345,4 +349,156 @@ fn the_checker_catches_live_transparency_and_rgb() {
         .bytes;
     let violations = check(&plain, Level::X1a2001).join("\n");
     assert!(violations.contains("the RGB operator rg"), "{violations}");
+}
+
+/// The operators of page `number` (1-based).
+fn page_ops(bytes: &[u8], number: u32) -> Vec<lopdf::content::Operation> {
+    let doc = lopdf::Document::load_mem(bytes).unwrap();
+    let id = doc.get_pages()[&number];
+    lopdf::content::Content::decode(&doc.get_page_content(id))
+        .unwrap()
+        .operations
+}
+
+fn cmyk_fills(ops: &[lopdf::content::Operation]) -> Vec<[f32; 4]> {
+    ops.iter()
+        .filter(|op| op.operator == "k")
+        .map(|op| std::array::from_fn(|i| op.operands[i].as_float().unwrap()))
+        .collect()
+}
+
+/// Engine ADR 1337 — 50 % black over a yellow box: the vector flattener
+/// draws no image, only opaque pieces: half black over the paper, and
+/// over the yellow the inks the two composite to (CMYK, as InDesign
+/// blends a CMYK document).
+#[test]
+fn the_vector_flattener_replaces_an_opacity_by_opaque_pieces() {
+    let built = build("transparency");
+    let result = export(
+        &built,
+        PdfStandard::PdfX1a,
+        Some(settings(FlattenerKind::Vector)),
+        &stand_in_cmyk(),
+    )
+    .unwrap();
+    assert!(
+        result
+            .findings
+            .iter()
+            .any(|f| f.code == "transparency_vectorized" && f.page_index == Some(1)),
+        "{:?}",
+        result.findings
+    );
+    let ops = page_ops(&result.bytes, 2);
+    assert!(
+        !ops.iter().any(|op| op.operator == "Do"),
+        "page 2 draws no image"
+    );
+    let fills = cmyk_fills(&ops);
+    let near = |a: [f32; 4], b: [f32; 4]| (0..4).all(|i| (a[i] - b[i]).abs() < 0.01);
+    assert!(
+        fills.iter().any(|f| near(*f, [0.0, 0.0, 0.0, 0.5])),
+        "half black over the paper: {fills:?}"
+    );
+    assert!(
+        fills.iter().any(|f| near(*f, [0.0, 0.0, 0.5, 0.5])),
+        "half black over yellow: {fills:?}"
+    );
+    // Multiply (page 4): the overlap is the yellow's and the black's inks.
+    let fills = cmyk_fills(&page_ops(&result.bytes, 4));
+    assert!(
+        fills.iter().any(|f| near(*f, [0.0, 0.0, 1.0, 1.0])),
+        "black multiplied over yellow: {fills:?}"
+    );
+}
+
+/// A page rasterised by poppler at 72 dpi, or `None` without it.
+fn poppler(pdf: &[u8], page: usize, tag: &str) -> Option<image::RgbImage> {
+    paged_test_resources::tool("pdftoppm")?;
+    let dir = std::env::temp_dir().join(format!("paged-pdfx-{tag}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).expect("temp dir");
+    let pdf_path = dir.join("doc.pdf");
+    std::fs::write(&pdf_path, pdf).expect("write pdf");
+    let n = (page + 1).to_string();
+    let status = std::process::Command::new("pdftoppm")
+        .args(["-r", "72", "-png", "-singlefile", "-f", &n, "-l", &n])
+        .arg(&pdf_path)
+        .arg(dir.join("page"))
+        .stderr(std::process::Stdio::null())
+        .status()
+        .expect("run pdftoppm");
+    assert!(status.success(), "pdftoppm failed");
+    let png = std::fs::read(dir.join("page.png")).expect("rasterised page");
+    let _ = std::fs::remove_dir_all(&dir);
+    Some(image::load_from_memory(&png).expect("decode").to_rgb8())
+}
+
+/// Engine ADRs 1336 and 1337 — flattened is still the same page: every
+/// page of the transparency fixtures, exported to PDF/X-3 (whose RGB stays
+/// RGB, so nothing but the flattening differs) with either flattener and
+/// drawn by poppler, measured against the engine's own raster of the page
+/// as the same page written with live transparency (PDF 1.7) measures: the
+/// flattener may add little to what poppler and the engine already differ
+/// by.
+#[test]
+fn flattened_pages_look_as_the_engine_draws_them() {
+    // Worst page measured 2026-12-07 (low preset): mean ΔE +0.269, SSIM
+    // −0.0097 over the live page (transparency-targets page 1, raster: its
+    // text inside 50 % groups drawn into a 150 ppi image); sized with
+    // about 20 % headroom.
+    const MORE_MEAN_DE: f64 = 0.33;
+    const LESS_SSIM: f64 = 0.012;
+    let profile = stand_in_cmyk();
+    for name in ["transparency", "transparency-targets", "effects"] {
+        let built = build(name);
+        let live = export(&built, PdfStandard::Pdf17, None, &profile)
+            .unwrap()
+            .bytes;
+        let flat: Vec<(FlattenerKind, Vec<u8>)> = [FlattenerKind::Raster, FlattenerKind::Vector]
+            .into_iter()
+            .map(|kind| {
+                let bytes = export(&built, PdfStandard::PdfX3, Some(settings(kind)), &profile)
+                    .unwrap()
+                    .bytes;
+                (kind, bytes)
+            })
+            .collect();
+        for (i, page) in built.doc.pages.iter().enumerate() {
+            let mut o = paged_gpu::RasterOptions::new(page.width_pt, page.height_pt);
+            o.dpi = 72.0;
+            let engine =
+                image::DynamicImage::ImageRgba8(paged_gpu::rasterize(&page.list, &o)).to_rgb8();
+            let Some(base) = poppler(&live, i, &format!("{name}-live")) else {
+                return;
+            };
+            if engine.dimensions() != base.dimensions() {
+                continue;
+            }
+            let (base, _) = paged_fidelity::diff::compare_images(&engine, &base).unwrap();
+            for (kind, bytes) in &flat {
+                let ours = poppler(bytes, i, &format!("{name}-{}", kind.name())).expect("poppler");
+                let (report, _) = paged_fidelity::diff::compare_images(&engine, &ours).unwrap();
+                println!(
+                    "{name} {} page {}: mean ΔE {:.3} (live {:.3}), SSIM {:.4} (live {:.4})",
+                    kind.name(),
+                    i + 1,
+                    report.mean_delta_e,
+                    base.mean_delta_e,
+                    report.ssim,
+                    base.ssim
+                );
+                assert!(
+                    report.mean_delta_e <= base.mean_delta_e + MORE_MEAN_DE
+                        && report.ssim >= base.ssim - LESS_SSIM,
+                    "{name} ({}) page {}: mean ΔE {:.3} (live {:.3}), SSIM {:.4} (live {:.4})",
+                    kind.name(),
+                    i + 1,
+                    report.mean_delta_e,
+                    base.mean_delta_e,
+                    report.ssim,
+                    base.ssim
+                );
+            }
+        }
+    }
 }

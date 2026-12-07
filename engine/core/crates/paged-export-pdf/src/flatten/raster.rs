@@ -94,6 +94,7 @@ pub(crate) fn plan_page(
     input: &ExportInput<'_>,
     list: &DisplayList,
     page_index: usize,
+    device: Option<&crate::color::DeviceCmyk>,
     diagnostics: &mut Vec<ExportDiagnostic>,
 ) -> Result<FlattenPlan, ExportError> {
     let classification = classify(list);
@@ -122,7 +123,7 @@ pub(crate) fn plan_page(
     let mut reasons: HashMap<usize, &'static str> = HashMap::new();
     for &k in &transparent {
         if settings.kind == FlattenerKind::Vector {
-            match super::vector::decompose(input, list, &classification, k) {
+            match super::vector::decompose(device, list, &classification, k) {
                 Ok(ops) => {
                     let finding = ExportDiagnostic::TransparencyVectorized {
                         what: vector_what(&classification.atoms[k]),
@@ -297,9 +298,7 @@ fn place(
 
     // Hard edges in the region — text, line art, a transparent object
     // with a hard edge — want the line-art resolution.
-    let hard = members
-        .iter()
-        .any(|a| a.cause.is_some_and(|c| !c.soft()))
+    let hard = members.iter().any(|a| a.cause.is_some_and(|c| !c.soft()))
         || atoms.iter().any(|a| {
             a.cause.is_none()
                 && a.start < at

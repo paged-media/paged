@@ -197,10 +197,7 @@ fn check_catalog(doc: &Document, v: &mut Vec<String>) {
         b"MarkInfo",
     ] {
         if catalog.get(key).is_ok() {
-            v.push(format!(
-                "the catalog has /{}",
-                String::from_utf8_lossy(key)
-            ));
+            v.push(format!("the catalog has /{}", String::from_utf8_lossy(key)));
         }
     }
     if let Ok(names) = catalog.get(b"Names") {
@@ -278,7 +275,14 @@ fn check_pages(doc: &Document, level: Level, v: &mut Vec<String>) {
             .map(|o| deref(doc, o))
             .and_then(|o| o.as_dict().ok());
         let content = doc.get_page_content(id);
-        check_content(doc, &content, resources, level, &format!("page {number}"), v);
+        check_content(
+            doc,
+            &content,
+            resources,
+            level,
+            &format!("page {number}"),
+            v,
+        );
     }
 }
 
@@ -342,7 +346,12 @@ fn check_content(
 }
 
 /// Whether a colour space is allowed by `level`.
-fn colour_space(doc: &Document, cs: &Object, level: Level, default_rgb: bool) -> Result<(), String> {
+fn colour_space(
+    doc: &Document,
+    cs: &Object,
+    level: Level,
+    default_rgb: bool,
+) -> Result<(), String> {
     let x1a = level == Level::X1a2001;
     match deref(doc, cs) {
         Object::Name(n) => match n.as_slice() {
@@ -350,7 +359,10 @@ fn colour_space(doc: &Document, cs: &Object, level: Level, default_rgb: bool) ->
             b"DeviceRGB" if x1a => Err("DeviceRGB".into()),
             b"DeviceRGB" if !default_rgb => Err("DeviceRGB without /DefaultRGB".into()),
             b"DeviceRGB" => Ok(()),
-            other => Err(format!("the colour space {}", String::from_utf8_lossy(other))),
+            other => Err(format!(
+                "the colour space {}",
+                String::from_utf8_lossy(other)
+            )),
         },
         Object::Array(a) => {
             let family = a.first().and_then(name_of).unwrap_or(b"?");
@@ -431,9 +443,7 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
             for key in [b"TR".as_slice(), b"TR2"] {
                 if let Ok(tr) = dict.get(key) {
                     if name_of(deref(doc, tr)) != Some(b"Default") {
-                        seen.insert(format!(
-                            "{at}: an ExtGState with a transfer function"
-                        ));
+                        seen.insert(format!("{at}: an ExtGState with a transfer function"));
                     }
                 }
             }
@@ -443,7 +453,11 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
             if dict.get(b"SMask").is_ok() || dict.get(b"SMaskInData").is_ok() {
                 seen.insert(format!("{at}: an image with a soft mask"));
             }
-            if !dict.get(b"ImageMask").and_then(Object::as_bool).unwrap_or(false) {
+            if !dict
+                .get(b"ImageMask")
+                .and_then(Object::as_bool)
+                .unwrap_or(false)
+            {
                 match dict.get(b"ColorSpace") {
                     Ok(cs) => {
                         if let Err(e) = colour_space(doc, cs, level, true) {
@@ -538,14 +552,10 @@ fn check_objects(doc: &Document, level: Level, v: &mut Vec<String>) {
             }
         }
         // Actions.
-        if dict.get(b"JS").is_ok()
-            || dict.get(b"S").ok().and_then(name_of) == Some(b"JavaScript")
-        {
+        if dict.get(b"JS").is_ok() || dict.get(b"S").ok().and_then(name_of) == Some(b"JavaScript") {
             seen.insert(format!("{at}: JavaScript"));
         }
-        if ty == Some(b"Annot")
-            && !matches!(subtype, Some(b"PrinterMark" | b"TrapNet"))
-        {
+        if ty == Some(b"Annot") && !matches!(subtype, Some(b"PrinterMark" | b"TrapNet")) {
             seen.insert(format!("{at}: an annotation"));
         }
         if ty == Some(b"ObjStm") || ty == Some(b"XRef") {

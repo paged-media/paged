@@ -772,6 +772,7 @@ impl ExportSession {
                 input,
                 &page.list,
                 page_index,
+                self.state.device_cmyk.as_deref(),
                 &mut self.diagnostics,
             )?)
         } else {

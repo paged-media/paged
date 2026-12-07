@@ -291,12 +291,10 @@ pub fn write_image(
 
     // DCT passthrough — the original bytes, verbatim (under PDF/X-1a only
     // a CMYK or grey JPEG: an RGB one is converted below).
-    let jpeg_components_now = (downsample_to.is_none()
-        && !img.encoded.is_empty()
-        && is_jpeg(&img.encoded))
-    .then(|| jpeg_components(&img.encoded).unwrap_or(3));
-    if let Some(components) =
-        jpeg_components_now.filter(|c| device.is_none() || matches!(c, 1 | 4))
+    let jpeg_components_now =
+        (downsample_to.is_none() && !img.encoded.is_empty() && is_jpeg(&img.encoded))
+            .then(|| jpeg_components(&img.encoded).unwrap_or(3));
+    if let Some(components) = jpeg_components_now.filter(|c| device.is_none() || matches!(c, 1 | 4))
     {
         // ICC stream first (separate borrow), then the XObject.
         let icc_ref = img
