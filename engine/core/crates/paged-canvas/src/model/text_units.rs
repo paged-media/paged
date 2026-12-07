@@ -397,8 +397,27 @@ impl CanvasModel {
                 return None;
             }
             let (_, table) = self.table_and_story(id)?;
-            let mut cells: Vec<(u32, u32)> =
-                table.cells.iter().filter_map(|c| c.coords()).collect();
+            // A cell a merge covers is no cell of the table's (InDesign
+            // lists the merged cell once).
+            let covered: std::collections::HashSet<(u32, u32)> = table
+                .cells
+                .iter()
+                .filter_map(|c| {
+                    c.coords()
+                        .map(|at| (at, c.column_span.max(1), c.row_span.max(1)))
+                })
+                .flat_map(|((col, row), cs, rs)| {
+                    (row..row + rs)
+                        .flat_map(move |r| (col..col + cs).map(move |c| (c, r)))
+                        .filter(move |&at| at != (col, row))
+                })
+                .collect();
+            let mut cells: Vec<(u32, u32)> = table
+                .cells
+                .iter()
+                .filter_map(|c| c.coords())
+                .filter(|at| !covered.contains(at))
+                .collect();
             cells.sort_by_key(|&(col, row)| (row, col));
             return Some(
                 cells

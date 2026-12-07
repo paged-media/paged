@@ -251,7 +251,7 @@ fn tables_footnotes_and_anchored_frames_stand_in_the_text() {
         t.insertRow(1);
         console.log(t.tableRowCount, t.cells.length);
         t.cells[0].setSpan(1, 2);
-        console.log(t.cells[0].columnSpan);
+        console.log(t.cells[0].columnSpan, t.cells.length);
         const id = s.range(6, 6).insertFootnote("A note.");
         const notes = JSON.parse(paged.collection("footnotes"));
         console.log(typeof id, s.footnotes.length, s.paragraphs[0].footnotes.length, notes[0].text.indexOf("A note.") >= 0);
@@ -267,7 +267,7 @@ fn tables_footnotes_and_anchored_frames_stand_in_the_text() {
     assert_eq!(out[0], "1 table 6 2 3 true");
     assert_eq!(out[1], r#"["","B1","","","","Last\ncell"]"#);
     assert_eq!(out[2], "3 9");
-    assert_eq!(out[3], "2");
+    assert_eq!(out[3], "2 8");
     assert_eq!(out[4], "string 1 1 true");
     assert_eq!(out[5], "3");
     assert!(out[6].starts_with("frame 1 true "), "{out:?}");
