@@ -1,22 +1,22 @@
 {
   "about": "The size ratchet of the shipped engine wasm (tooling/ci/wasm-size-ratchet.mjs). `measured` is the release build's size in bytes on CI at `measuredAt`; `max` is what the file may be. A build over `max` fails: raise it here, in the change that grows the artifact, and say why in the commit.",
-  "measuredAt": "42569ad4f",
+  "measuredAt": "06d6066dc",
   "artifacts": {
     "engine/core/packages/canvas-wasm/paged_canvas_wasm_bg.wasm": {
-      "measured": 49054209,
-      "max": 49550000
+      "measured": 48991168,
+      "max": 49481000
     },
     "engine/core/packages/canvas-wasm/introspect/paged_introspect_wasm_bg.wasm": {
-      "measured": 24011343,
-      "max": 24232000
+      "measured": 24012337,
+      "max": 24252000
     },
     "engine/core/packages/canvas-wasm/repo/paged_repo_wasm_bg.wasm": {
-      "measured": 752020,
+      "measured": 752047,
       "max": 759500
     },
     "engine/core/web/idml-viewer/wasm/paged_sdk_bg.wasm": {
-      "measured": 19675453,
-      "max": 19866000
+      "measured": 19675531,
+      "max": 19872000
     }
   }
 }
