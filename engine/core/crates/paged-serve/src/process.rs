@@ -279,6 +279,47 @@ fn forward(shared: Arc<Shared>, index: usize, stream: impl Read + Send + 'static
         });
 }
 
+/// Why a starting child did not connect.
+#[derive(Debug, PartialEq, Eq)]
+enum Unconnected {
+    /// It ended without connecting: its exit status.
+    Ended(String),
+    /// It is still running and did not connect by the deadline.
+    Late,
+    /// The listener failed.
+    Failed(String),
+}
+
+/// Wait for a starting child's connection: `accept` takes it from the
+/// listener's queue (`WouldBlock` while there is none), `exited` is the
+/// child's exit status once it has ended. The exit is looked at before the
+/// queue: a child that connects, says why it cannot start and ends leaves
+/// its connection queued, so only one that had ended with nothing queued
+/// never connected. (Looking at the queue first lost what such a child said
+/// when it ended between the two looks.)
+fn accept_child<S>(
+    mut accept: impl FnMut() -> std::io::Result<S>,
+    mut exited: impl FnMut() -> Option<String>,
+    deadline: Instant,
+) -> Result<S, Unconnected> {
+    loop {
+        let ended = exited();
+        match accept() {
+            Ok(stream) => return Ok(stream),
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if let Some(status) = ended {
+                    return Err(Unconnected::Ended(status));
+                }
+                if Instant::now() >= deadline {
+                    return Err(Unconnected::Late);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(e) => return Err(Unconnected::Failed(e.to_string())),
+        }
+    }
+}
+
 /// Start the child of instance `index`, generation `generation`, and wait
 /// until it is ready.
 fn spawn(
@@ -317,26 +358,21 @@ fn spawn(
         Err(why)
     };
     let deadline = Instant::now() + shared.start_timeout;
-    let mut stream = loop {
-        match listener.accept() {
-            Ok((stream, _)) => break stream,
-            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
-                let exited = process
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner())
-                    .try_wait()
-                    .ok()
-                    .flatten();
-                if let Some(status) = exited {
-                    return Err(format!("the child ended before it connected ({status})"));
-                }
-                if Instant::now() >= deadline {
-                    return fail("the child did not connect in time".into());
-                }
-                std::thread::sleep(Duration::from_millis(5));
-            }
-            Err(e) => return fail(e.to_string()),
+    let accepted = accept_child(
+        || listener.accept().map(|(stream, _)| stream),
+        || {
+            let mut p = process.lock().unwrap_or_else(|e| e.into_inner());
+            p.try_wait().ok().flatten().map(|s| s.to_string())
+        },
+        deadline,
+    );
+    let mut stream = match accepted {
+        Ok(stream) => stream,
+        Err(Unconnected::Ended(status)) => {
+            return Err(format!("the child ended before it connected ({status})"))
         }
+        Err(Unconnected::Late) => return fail("the child did not connect in time".into()),
+        Err(Unconnected::Failed(e)) => return fail(e),
     };
     let setup = (|| -> std::io::Result<()> {
         stream.set_nonblocking(false)?;
@@ -674,6 +710,37 @@ mod tests {
         };
         assert_eq!(past_deadline(&mut closed), Outcome::Crashed(DUMPED.into()));
         assert_eq!(closed.asked, ["frame", "ended"]);
+    }
+
+    /// A starting child as a test scripts it: the listener's queue, which a
+    /// look at the child's exit may fill (it connected and ended meanwhile).
+    #[test]
+    fn a_child_that_connects_and_ends_while_the_supervisor_looks_is_heard() {
+        let queue = std::cell::RefCell::new(Vec::<&str>::new());
+        let accept = || {
+            queue
+                .borrow_mut()
+                .pop()
+                .ok_or_else(|| std::io::Error::from(std::io::ErrorKind::WouldBlock))
+        };
+        let far = Instant::now() + Duration::from_secs(60);
+        let connects_and_ends = || {
+            queue.borrow_mut().push("what the child said");
+            Some("exit status: 1".to_string())
+        };
+        assert_eq!(
+            accept_child(accept, connects_and_ends, far).ok(),
+            Some("what the child said")
+        );
+        assert_eq!(
+            accept_child(accept, || Some("exit status: 1".into()), far).err(),
+            Some(Unconnected::Ended("exit status: 1".into())),
+            "ended with nothing queued: it never connected"
+        );
+        assert_eq!(
+            accept_child(accept, || None, Instant::now()).err(),
+            Some(Unconnected::Late)
+        );
     }
 
     #[test]
