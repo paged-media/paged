@@ -1,0 +1,56 @@
+{
+  "assets": [
+    {
+      "source": {
+        "url": "https://storage.example/in/catalogue.idml?sig=one",
+        "storageType": "AWS"
+      },
+      "destination": "jobs/catalogue.idml"
+    },
+    {
+      "source": { "url": "https://storage.example/in/fonts/Sans.ttf?sig=two" },
+      "destination": "fonts/Sans.ttf"
+    }
+  ],
+  "params": {
+    "targetDocuments": ["jobs/catalogue.idml"],
+    "outputMediaType": "application/pdf",
+    "pageRange": "2-3",
+    "pdfPreset": "High Quality Print",
+    "createTaggedPDF": false,
+    "includeBookmarks": true,
+    "includeHyperlinks": true,
+    "useDocumentBleeds": true,
+    "createSeparateFiles": false,
+    "outputFileBaseString": "catalogue-print",
+    "outputFolderPath": "print",
+    "generalSettings": {
+      "fonts": {
+        "fontsDirectories": ["fonts"],
+        "missingFontStrategy": "fail"
+      },
+      "links": {
+        "replaceLinks": [
+          {
+            "targetDocument": "jobs/catalogue.idml",
+            "mapping": [
+              {
+                "newAssetRelativePath": "fonts/Sans.ttf",
+                "currentURI": "file:/old/Sans.ttf"
+              }
+            ]
+          }
+        ]
+      }
+    }
+  },
+  "outputs": [
+    {
+      "source": "print/catalogue-print.pdf",
+      "destination": {
+        "url": "https://storage.example/out/catalogue.pdf?sig=three",
+        "storageType": "Azure"
+      }
+    }
+  ]
+}

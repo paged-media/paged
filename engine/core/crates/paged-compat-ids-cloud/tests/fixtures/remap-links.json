@@ -1,0 +1,27 @@
+{
+  "assets": [
+    {
+      "source": { "url": "https://storage.example/in/report.idml?sig=one" },
+      "destination": "report.idml"
+    },
+    {
+      "source": { "url": "https://storage.example/in/new-photo.png?sig=two" },
+      "destination": "Links/new-photo.png"
+    }
+  ],
+  "params": {
+    "targetDocument": ["report.idml"],
+    "dataSource": [
+      {
+        "sourceURI": "file:/old/photo.png",
+        "destinationURI": "Links/new-photo.png"
+      }
+    ]
+  },
+  "outputs": [
+    {
+      "source": "report.idml",
+      "destination": { "url": "https://storage.example/out/report.idml?sig=three" }
+    }
+  ]
+}

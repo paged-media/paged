@@ -1,0 +1,5 @@
+{
+  "appVersionStrategy": "fixed_major_and_minor_version",
+  "majorAppVersion": "20",
+  "minorAppVersion": "0"
+}

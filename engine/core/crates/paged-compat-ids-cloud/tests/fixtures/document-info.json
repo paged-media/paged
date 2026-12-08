@@ -1,0 +1,16 @@
+{
+  "assets": [
+    {
+      "source": { "url": "https://storage.example/in/report.idml?sig=one" },
+      "destination": "report.idml"
+    }
+  ],
+  "params": {
+    "targetDocument": "report.idml",
+    "pageInfo": { "enabled": true },
+    "linkInfo": { "enabled": true },
+    "fontInfo": { "enabled": true },
+    "pageItemInfo": { "enabled": false },
+    "textStoryInfo": { "enabled": false }
+  }
+}

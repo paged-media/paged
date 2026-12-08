@@ -907,13 +907,7 @@ mod client {
         ))
     }
 
-    pub fn put(
-        _: &FetchPolicy,
-        _: &str,
-        _: Duration,
-        _: &Path,
-        _: &str,
-    ) -> Result<(), FetchError> {
+    pub fn put(_: &FetchPolicy, _: &str, _: Duration, _: &Path, _: &str) -> Result<(), FetchError> {
         Err(FetchError::new(
             FetchErrorKind::NoClient,
             "this build has no network client",

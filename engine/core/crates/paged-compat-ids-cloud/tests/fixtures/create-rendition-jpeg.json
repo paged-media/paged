@@ -1,0 +1,15 @@
+{
+  "assets": [
+    { "source": { "url": "https://storage.example/in/flyer.idml?sig=one" } }
+  ],
+  "params": {
+    "targetDocuments": ["flyer.idml"],
+    "outputMediaType": "image/jpeg",
+    "resolution": 150,
+    "quality": "high",
+    "renderingStyle": "baseline_encoding",
+    "colorSpace": "rgb",
+    "antiAlias": true,
+    "embedColorProfile": false
+  }
+}

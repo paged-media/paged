@@ -1,0 +1,26 @@
+{
+  "assets": [
+    {
+      "source": { "url": "https://storage.example/in/badge.idml?sig=one" },
+      "destination": "badge.idml"
+    },
+    {
+      "source": { "url": "https://storage.example/in/people.csv?sig=two" },
+      "destination": "people.csv"
+    }
+  ],
+  "params": {
+    "targetDocument": "badge.idml",
+    "dataSource": "people.csv",
+    "outputMediaType": "application/x-indesign",
+    "copyfittingSettings": { "enabled": false },
+    "presignedUrlsInDataSource": false,
+    "outputFolderPath": "merged"
+  },
+  "outputs": [
+    {
+      "source": "merged/badge.indd",
+      "destination": { "url": "https://storage.example/out/badge.indd?sig=three" }
+    }
+  ]
+}

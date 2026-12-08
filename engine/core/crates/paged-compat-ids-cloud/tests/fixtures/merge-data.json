@@ -1,0 +1,37 @@
+{
+  "assets": [
+    {
+      "source": { "url": "https://storage.example/in/badge.idml?sig=one" },
+      "destination": "badge.idml"
+    },
+    {
+      "source": { "url": "https://storage.example/in/people.csv?sig=two" },
+      "destination": "people.csv"
+    }
+  ],
+  "params": {
+    "targetDocument": "badge.idml",
+    "dataSource": "people.csv",
+    "outputMediaType": "application/pdf",
+    "recordRange": "1-4",
+    "allowMultipleRecordsPerPage": true,
+    "multipleRecordLayoutOptions": {
+      "arrangeBy": "columns_first",
+      "columnSpacing": "12pt",
+      "rowSpacing": "6"
+    },
+    "imagePlacementOptions": {
+      "fittingOption": "fill_proportional",
+      "centerImage": false
+    },
+    "removeBlankLines": true,
+    "exportSettings": { "pdfPreset": "High Quality Print" },
+    "outputFileBaseString": "badges"
+  },
+  "outputs": [
+    {
+      "source": "range1/badges.pdf",
+      "destination": { "url": "https://storage.example/out/badges.pdf?sig=three" }
+    }
+  ]
+}

@@ -74,7 +74,7 @@ fn fonts(case: &Case) -> Vec<PathBuf> {
 
 /// An application host as `paged ids serve` gives its instance: paged's
 /// `App`, its sandbox the folder `root`, the documents opened with `fonts`.
-fn app(root: &Path, fonts: Vec<PathBuf>) -> App {
+pub(crate) fn app(root: &Path, fonts: Vec<PathBuf>) -> App {
     App::new(AppOptions {
         mounts: vec![Mount {
             at: VPath::root(),
@@ -93,9 +93,9 @@ fn app(root: &Path, fonts: Vec<PathBuf>) -> App {
 
 /// The instance's host with its console kept where the test reads it:
 /// InDesign Server's console is the server's, not the SOAP answer's.
-struct Console {
-    app: App,
-    lines: Arc<Mutex<Vec<String>>>,
+pub(crate) struct Console {
+    pub(crate) app: App,
+    pub(crate) lines: Arc<Mutex<Vec<String>>>,
 }
 
 impl DocumentHost for Console {
@@ -227,7 +227,7 @@ impl DocumentHost for Console {
 
 /// `paged ids serve`'s server in process, on a free port, its one instance
 /// on a thread (`--isolation thread`), its host made by `factory`.
-fn soap_server(factory: impl Fn() -> Console + Send + Sync + 'static) -> Started {
+pub(crate) fn soap_server(factory: impl Fn() -> Console + Send + Sync + 'static) -> Started {
     let args: Vec<String> = ["-port", "0", "--isolation", "thread"]
         .iter()
         .map(|s| s.to_string())
@@ -283,7 +283,7 @@ fn unescape(s: &str) -> String {
 }
 
 /// A `RunScript` envelope: the script by its sandbox path, its arguments.
-fn run_script(file: &str, language: &str, args: &[(String, String)]) -> String {
+pub(crate) fn run_script(file: &str, language: &str, args: &[(String, String)]) -> String {
     let args: String = args
         .iter()
         .map(|(n, v)| {
@@ -301,7 +301,7 @@ fn run_script(file: &str, language: &str, args: &[(String, String)]) -> String {
 }
 
 /// POST `xml` to the server and answer the response's body.
-fn post(addr: SocketAddr, xml: &str) -> String {
+pub(crate) fn post(addr: SocketAddr, xml: &str) -> String {
     let mut w = TcpStream::connect(addr).expect("connect");
     w.set_read_timeout(Some(Duration::from_secs(120))).unwrap();
     write!(
@@ -390,7 +390,7 @@ fn data(xml: &str) -> (IdsValue, &str) {
 }
 
 /// A `RunScriptResponse`: the error number and string, the typed result.
-fn response(body: &str) -> (i32, Option<String>, IdsValue) {
+pub(crate) fn response(body: &str) -> (i32, Option<String>, IdsValue) {
     let number = element(body, "errorNumber")
         .and_then(|n| n.parse().ok())
         .unwrap_or(-1);
@@ -640,11 +640,11 @@ fn job_folder() -> tempfile::TempDir {
     dir
 }
 
-fn open_sans() -> PathBuf {
+pub(crate) fn open_sans() -> PathBuf {
     engine().join("corpus/fonts/OpenSans.ttf")
 }
 
-fn free_port() -> u16 {
+pub(crate) fn free_port() -> u16 {
     std::net::TcpListener::bind(("127.0.0.1", 0))
         .expect("bind a free port")
         .local_addr()
