@@ -42,6 +42,9 @@ pub const MAX_UNPACKED: u64 = 64 * 1024 * 1024;
 /// The most files a bundle holds.
 pub const MAX_FILES: usize = 1000;
 
+/// A bundle's files: each path in the bundle and its bytes.
+pub type BundleFiles = Vec<(String, Vec<u8>)>;
+
 /// Why a bundle is not registered, or a script not found.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum ScriptError {
@@ -135,7 +138,7 @@ pub fn strategy(
 }
 
 /// A bundle's files by their path, `manifest.json` checked.
-pub fn read_bundle(zip: &[u8]) -> Result<(Manifest, EntryPoint, Vec<(String, Vec<u8>)>), String> {
+pub fn read_bundle(zip: &[u8]) -> Result<(Manifest, EntryPoint, BundleFiles), String> {
     let mut archive = zip::ZipArchive::new(std::io::Cursor::new(zip))
         .map_err(|e| format!("the bundle is not a ZIP file: {e}"))?;
     if archive.len() > MAX_FILES {
@@ -183,7 +186,7 @@ pub fn read_bundle(zip: &[u8]) -> Result<(Manifest, EntryPoint, Vec<(String, Vec
         .map(str::to_string)
         .ok_or("the bundle has no manifest.json")?;
     let root = manifest_at.trim_end_matches("manifest.json").to_string();
-    let files: Vec<(String, Vec<u8>)> = files
+    let files: BundleFiles = files
         .into_iter()
         .filter_map(|(n, b)| n.strip_prefix(&root).map(|n| (n.to_string(), b)))
         .collect();
@@ -356,11 +359,7 @@ impl Scripts {
 
     /// The script `id` named `name` (as its URL names it) and its bundle's
     /// files.
-    pub fn bundle(
-        &self,
-        id: &str,
-        name: &str,
-    ) -> Result<(Record, Vec<(String, Vec<u8>)>), ScriptError> {
+    pub fn bundle(&self, id: &str, name: &str) -> Result<(Record, BundleFiles), ScriptError> {
         let _g = self.guard();
         let record = self
             .records()
