@@ -139,12 +139,24 @@ selection, the active window), which no server script can use.
 
 - **The presets lane, recorded with InDesign 20.0.1:** 168 pages, 86 meet the bar and 82 do
   not (`BELOW`). The conformance template meets it on all six presets, and paged-gen's
-  `transparency` on PDF/X-1a. Below it: pages 6 to 14 of `images` on every preset (54; the
-  fidelity gate's reference for that fixture covers pages 1 to 5, so those pages are not
-  gated anywhere yet); `transparency` at Smallest File Size (11 of 12: paged's JPEG at low
-  quality and 100 ppi is not InDesign's), at PDF/X-3 (8: its flattening) and pages 4, 7 and
-  8 at High Quality Print, Press Quality and PDF/X-4 (live blends, p99 ΔE 2.8 to 4.1). The
-  page count, the PDF/X key, the trim box and the tagging agree with InDesign's on all 18
+  `transparency` on PDF/X-1a. Below it, in four groups, none of them loosened:
+  - pages 6 to 14 of `images` on every preset (54). They place a picture
+    (`photo.webp`) the lane does not put beside the documents: InDesign, with no stored
+    preview in a generated document, draws the empty frame; paged stamps its missing-picture
+    placeholder (30 % grey and a cross, drawn to match InDesign's PDFs of documents that do
+    store one). The lane's set-up, and paged's placeholder where no preview is stored: the
+    fidelity gate's reference of that fixture covers pages 1 to 5 only, so these pages are
+    measured nowhere else;
+  - `transparency` at Smallest File Size (11 of 12): paged keeps the rasters of effects at
+    its own resolution and compression, where InDesign resamples them to the preset's 100
+    ppi and compresses them as JPEG at low quality;
+  - `transparency` at PDF/X-3 (8 of 12): paged's PDF/X-3 flattening differs from InDesign's,
+    where its PDF/X-1a flattening now meets the bar on every page;
+  - pages 4, 7 and 8 of `transparency` at High Quality Print, Press Quality and PDF/X-4
+    (9): live transparency, which poppler composites slightly differently for paged's blend
+    groups than for InDesign's (mean ΔE 0.1 to 0.22, p99 2.8 to 4.1).
+
+  The page count, the PDF/X key, the trim box and the tagging agree with InDesign's on all 18
   exports; the output condition on the PDF/X ones. A plain PDF of paged's carries the host's
   CMYK profile as an output intent (`Custom`) where InDesign's has none, and paged's automatic
   compression keeps some pictures lossless that InDesign writes as JPEG.
