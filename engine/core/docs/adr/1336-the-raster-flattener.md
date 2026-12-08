@@ -130,6 +130,10 @@ flattener as RGB, so a [Black] shadow is four-colour; mean ΔE 0.19–1.15), a C
 list carries as RGB, a spot tint transform, or the [Black] overprint preference. `the_indesign_pdfx_recording_is_current` replays
 the recording in CI and holds the fifteen as a ratchet.
 
+Re-recorded 2026-12-08 with InDesign 20.0.1, after engine ADR 1357 (Overprint `[Black]`, an
+effect of a process swatch separating as its inks): 89 meet, 5 as live, 11 unreferenced, 5
+below both; ADR 1357 names them.
+
 ## Consequences
 
 - The display list carries an effect's colour (a shadow's, a glow's) and a gradient's stops

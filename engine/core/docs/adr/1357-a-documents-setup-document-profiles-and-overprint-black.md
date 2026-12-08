@@ -72,7 +72,10 @@ and the overprint preview showed the knockout.
    process colour paints only the inks it carries and leaves the others' planes as they were,
    whatever the blend mode (overprint mode 1, ISO 32000-1, 11.7.4.3), and an effect whose colour
    is a process swatch on the page separates as that swatch's inks (a shadow of `[Black]` is
-   black alone, as InDesign's is), not as the profile's rich black of its RGB.
+   black alone, as InDesign's is), not as the profile's rich black of its RGB. The vector
+   flattener asks whether an overprint lies under a transparent object by the exact regions
+   they paint, not by the extents padded for a miter: a `[Black]` label beside a transparent
+   frame keeps the frame vector, as InDesign keeps it.
 7. **Placed art keeps its own.** The paths a placed EPS, PDF page or SVG adds are recorded
    (`DisplayList::mark_placed`, `OverprintBlack::placed`) and left alone: InDesign does not overprint black inside placed
    art either.
@@ -91,4 +94,10 @@ and the overprint preview showed the knockout.
   built, so no gate threshold moves. The Overprint Preview and the separations show `[Black]`
   overprinting.
 - The InDesign comparison of paged's PDF/X-1a ([ADR 1336](1336-the-raster-flattener.md)) was
-  re-recorded: MEASUREMENTS.
+  re-recorded with InDesign 20.0.1: of 110 pages, 89 meet §13.2 (80 before), 5 read as live
+  (4), 11 are unreferenced (11) and 5 are below both bars (15; the ratchet `BELOW` falls to 5).
+  The `[Black]`-over-yellow pages of `transparency` meet it now (pages 2, 3 and 6: mean ΔE
+  0.215, 0.08 and 0.871 to 0.019, 0.017 and 0.024; p99 11.4, 4.2 and 46.4 to 0.34, 0.26 and
+  0.26), as do the shadow, glow and satin pages of `effects` (2, 3, 4, 11, 12) and
+  `line-shadows`; `rect-shadows` reads as live. Below both still: `gradients` 4 (RGB stops),
+  `swatches` 2 (a Lab spot tint), `transparency-targets` 2 and 3 and `feather-strokes` 1.
