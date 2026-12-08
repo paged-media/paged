@@ -32,6 +32,7 @@ import type {
   BundleHost,
   ModelFrame,
   ModelObject,
+  ObjectsSurface,
   PluginManifest,
 } from "@paged-media/plugin-api";
 
@@ -44,7 +45,7 @@ import {
   TYPES,
 } from "../../../scripts/gen-object-model.mjs";
 import { createHeadlessHost, type HeadlessHost } from "../src/harness";
-import { ModelError } from "../src/model";
+import { bundleHostModel, ModelError } from "../src/model";
 import { MODEL_KINDS, MODEL_MEMBERS } from "../src/model-table.generated";
 import { silentConsole as silent } from "../src/testing";
 
@@ -278,5 +279,35 @@ describe("host.model on the real engine", () => {
   it("refuses a read without capabilities.document.read", async () => {
     const { host } = await setup({});
     await expect(host.model.activeDocument()).rejects.toThrow(/document\.read/);
+  });
+});
+
+describe("host.model's runs", () => {
+  it("are host operations: the engine's guards, no wall clock (ADR 1112, amendment of 2026-12-08)", async () => {
+    // A call of the model is the SDK's own one-expression script around
+    // one member: the user-script deadline (the engine's 2 s default)
+    // could not stop the engine's work inside it, only report a write that
+    // had committed as a failure. The loop, recursion and stack guards
+    // stand; a script keeps its own budget.
+    const sent: { kind: string; payload: Record<string, unknown> }[] = [];
+    const client = {
+      async send(message: { kind: string; payload: Record<string, unknown> }) {
+        sent.push(message);
+        return {
+          kind: "scriptResult",
+          payload: { output: ['paged-model:{"value":null}'], error: null },
+        };
+      },
+    };
+    const model = bundleHostModel(() => client as never, {} as ObjectsSurface, {
+      read() {},
+      write() {},
+      documents() {},
+    });
+    expect(await model.activeDocument()).toBeNull();
+    expect(sent).toHaveLength(1);
+    expect(sent[0]!.kind).toBe("executeScript");
+    expect(sent[0]!.payload["budget"]).toEqual({ wallClockMs: 0 });
+    expect(sent[0]!.payload["hostObjects"]).toBe(true);
   });
 });
