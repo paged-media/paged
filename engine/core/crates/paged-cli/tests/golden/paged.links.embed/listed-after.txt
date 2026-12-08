@@ -1,0 +1,6 @@
+$ paged links list out.paged
+--- exit: 0
+--- stdout
+rectangle:u5	embedded	picture.png	./picture.png
+--- stderr
+(empty)

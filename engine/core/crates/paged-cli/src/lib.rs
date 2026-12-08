@@ -39,6 +39,7 @@ pub mod inspect;
 pub mod instance;
 pub mod invoke;
 pub mod library;
+pub mod links;
 pub mod mcp;
 pub mod new;
 pub mod object;

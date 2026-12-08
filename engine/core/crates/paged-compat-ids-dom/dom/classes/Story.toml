@@ -278,12 +278,13 @@ type = "number"
 access = "rw"
 bind = "object:text.paragraphDropCapLines"
 
-# The font as InDesign names it, family and style joined by a tab
-# (paged's characterFontFamily and characterFontStyle); written as that
-# name, the family alone, or an object with a name.
+# The document's Font whose family and style are paged's
+# characterFontFamily and characterFontStyle; a font document.fonts does
+# not list is its name, family and style joined by a tab. Written as a
+# Font, that name, or the family alone.
 [[member]]
 name = "appliedFont"
-type = "string"
+type = "Font|string"
 access = "rw"
 bind = "native:applied-font"
 

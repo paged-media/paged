@@ -183,6 +183,15 @@
     package(folder, options) {
       return paged.packageDocument(this.handle, folder, options);
     }
+    // Engine ADRs 1330, 1331 — the document's links and fonts, as the host
+    // reports them now.
+    get links() {
+      const handle = this.handle;
+      return paged.documentLinks(handle).map((row) => new Link(handle, row));
+    }
+    get fonts() {
+      return paged.documentFonts(this.handle);
+    }
     fillTemplate(values) {
       return within(this, () => paged.fillTemplate(values));
     }
@@ -199,6 +208,31 @@
     }
     toJSON() {
       return { document: this.handle };
+    }
+  }
+
+  // A document's link (engine ADR 1330): a placed file, by its frame's
+  // address. Its fields are the host's report when it was read; relink,
+  // update and embed answer the link as it is after.
+  class Link {
+    constructor(handle, row) {
+      Object.assign(this, row);
+      Object.defineProperty(this, "document", { value: handle });
+    }
+    relink(path) {
+      return new Link(
+        this.document,
+        paged.relinkLink(this.document, this.id, path),
+      );
+    }
+    update() {
+      return new Link(this.document, paged.updateLink(this.document, this.id));
+    }
+    embed() {
+      return new Link(this.document, paged.embedLink(this.document, this.id));
+    }
+    toString() {
+      return "[link " + this.id + "]";
     }
   }
 

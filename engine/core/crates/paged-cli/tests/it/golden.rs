@@ -729,6 +729,7 @@ fn sources() -> String {
         include_str!("golden_document.rs"),
         include_str!("golden_read.rs"),
         include_str!("golden_hosts.rs"),
+        include_str!("golden_links.rs"),
     ]
     .concat()
 }

@@ -242,6 +242,102 @@ pub struct FontInfo {
     pub source: FontSource,
 }
 
+/// The state of a document's link (engine ADR 1330).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum LinkStatus {
+    /// The file is where the link resolves and is what the document drew.
+    Normal,
+    /// No file answers the link.
+    Missing,
+    /// The file changed since the document read it, or appeared after the
+    /// document drew it missing: `update` reads it again.
+    OutOfDate,
+    /// The document carries the file's bytes itself.
+    Embedded,
+}
+
+/// A document's link: a placed file, by the frame that holds it (engine ADR
+/// 1330).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct LinkInfo {
+    /// The link, by the address of the frame that holds it
+    /// (`rectangle:u1f`): what `relink`, `update` and `embed` name.
+    pub id: String,
+    /// The linked file's name.
+    pub name: String,
+    /// The link as the document spells it (`LinkResourceURI`).
+    pub uri: String,
+    /// Where the link resolves now: a file-system path for the command
+    /// line, a sandbox path in a script (`null` outside the sandbox and for
+    /// a missing link).
+    pub path: Option<String>,
+    pub status: LinkStatus,
+    /// The file's size in bytes, when it is found.
+    pub size: Option<u64>,
+    /// When the file was last modified, in milliseconds since 1970, when
+    /// it is found.
+    pub modified: Option<f64>,
+    /// The file's kind by its name (`JPEG`, `PNG`, `TIFF`, `Photoshop`,
+    /// `EPS`, `Illustrator`, `PDF`, `SVG`, …).
+    pub format: String,
+    /// Whether the document draws the file: `false` for a missing link and
+    /// for a file no decoder reads.
+    pub drawn: bool,
+}
+
+/// Whether a font a document uses is served (engine ADR 1331).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FontStatus {
+    /// A face of the family in the asked style sets the text.
+    Installed,
+    /// Another face sets the text: the fallback, or the family's face in
+    /// another style.
+    Substituted,
+    /// No face sets the text: it is not drawn.
+    Missing,
+}
+
+/// Where a face that serves a document comes from (engine ADR 1331).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum FontOrigin {
+    /// Registered by the open's options (`fonts`, `fontFamily`, `font`).
+    Registered,
+    /// The document's own `Document fonts/` folder.
+    Document,
+    /// A font folder of the options (`fontFolders`, a configuration
+    /// home's `fonts/`).
+    Folder,
+    /// The system's font folders.
+    System,
+    /// The host's fallback face.
+    Fallback,
+}
+
+/// One font a document's text is set in, and what serves it: a row of the
+/// missing-font report (engine ADR 1331).
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct DocumentFont {
+    pub family: String,
+    /// The style the text asks for (`Regular` when it names none).
+    pub style: String,
+    pub status: FontStatus,
+    /// Where the face that sets the text comes from; `null` when none does.
+    pub origin: Option<FontOrigin>,
+    /// The face's file: a file-system path for the command line, a sandbox
+    /// path in a script (`null` outside the sandbox, for a registered face
+    /// and for the bundled fallback).
+    pub path: Option<String>,
+    /// The face's PostScript name, when a face serves.
+    pub postscript_name: Option<String>,
+    /// How many runs of text ask for it.
+    pub runs: u32,
+}
+
 /// Who a host is.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]

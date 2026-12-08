@@ -67,7 +67,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         text:
           "A photograph enters a document twice: as pixels to decode and " +
           "as a claim about their source. Here one image runs six codecs, " +
-          "an EPS stays undecoded, and fitting is worked.",
+          "an EPS draws from its PostScript, and fitting is worked.",
         style: STYLE.deck,
       },
     ],

@@ -1,0 +1,33 @@
+# A link's state (engine ADR 1333): paged's link statuses (engine ADR 1330)
+# under InDesign's names, the numbers observed in the desktop application.
+name = "LinkStatus"
+
+[[value]]
+name = "NORMAL"
+fourcc = "norm"
+value = 1852797549
+source = "observed"
+
+[[value]]
+name = "LINK_OUT_OF_DATE"
+fourcc = "lood"
+value = 1819242340
+source = "observed"
+
+[[value]]
+name = "LINK_MISSING"
+fourcc = "lmis"
+value = 1819109747
+source = "observed"
+
+[[value]]
+name = "LINK_EMBEDDED"
+fourcc = "Lmbd"
+value = 1282237028
+source = "observed"
+
+[[value]]
+name = "LINK_INACCESSIBLE"
+fourcc = "lina"
+value = 1818848865
+source = "observed"

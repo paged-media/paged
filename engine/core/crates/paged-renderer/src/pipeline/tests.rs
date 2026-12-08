@@ -2592,7 +2592,7 @@ fn undecodable_bytes_are_undecoded_not_missing() {
     rects[0].has_image_element = true;
     rects[0].image_link = Some("assets/legacy.eps".into());
     rects[0].image_bytes = Some(
-        b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 72\nnewpath 0 0 moveto 72 72 lineto stroke\n%%EOF\n"
+        b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 72\nnewpath 0 0 moveto 72 72 lineto pagednosuchop stroke\n%%EOF\n"
             .to_vec(),
     );
     rects[1].image_link = Some("file:///no/such/plate.tif".into());
@@ -2653,7 +2653,9 @@ fn one_frame_idml() -> Vec<u8> {
 }
 
 /// An EPSI file: a 72 x 36 preview at 1 bit (left half black) over a
-/// 36 x 18 pt bounding box.
+/// 36 x 18 pt bounding box, whose program stops on an undefined operator so
+/// its preview stands in (an EPS the interpreter runs to its end draws from
+/// its PostScript, linked or embedded: engine ADRs 1033, 1330).
 fn epsi_bytes() -> Vec<u8> {
     let mut s = String::from(
         "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 36 18\n%%EndComments\n%%BeginPreview: 72 36 1 36\n",
@@ -2662,7 +2664,7 @@ fn epsi_bytes() -> Vec<u8> {
         // 36 black pixels, 36 white: 4.5 bytes of FF, then 0.
         s.push_str("%FFFFFFFFF000000000\n");
     }
-    s.push_str("%%EndPreview\nnewpath 0 0 moveto 36 18 lineto stroke\n%%EOF\n");
+    s.push_str("%%EndPreview\nnewpath 0 0 moveto 36 18 lineto pagednosuchop stroke\n%%EOF\n");
     s.into_bytes()
 }
 
@@ -2739,7 +2741,7 @@ fn a_dos_eps_with_a_tiff_preview_is_drawn() {
         img.write_to(&mut out, image::ImageFormat::Tiff).unwrap();
         out.into_inner()
     };
-    let ps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 8 4\n%%EndComments\n";
+    let ps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 8 4\n%%EndComments\npagednosuchop\n";
     let mut eps = vec![0xC5, 0xD0, 0xD3, 0xC6];
     for (off, len) in [
         (30u32, ps.len() as u32),

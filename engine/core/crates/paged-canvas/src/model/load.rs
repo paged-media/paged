@@ -128,6 +128,7 @@ impl CanvasModel {
         let font_bytes = opts.fonts.into_iter().next().map(bytes::Bytes::from);
         let font_registry = opts.font_registry;
         let scene_font_registry = opts.scene_font_registry;
+        let asset_source = opts.asset_source;
         // Concept 2 — profile registry + activation precedence:
         // explicit CanvasOptions::cmyk_icc_profile wins; else a
         // registered profile whose name matches the designmap's
@@ -158,7 +159,8 @@ impl CanvasModel {
                 hit
             }),
         };
-        let resolver = build_font_resolver(&font_registry, font_bytes.as_ref());
+        let resolver =
+            build_font_resolver(&font_registry, font_bytes.as_ref(), asset_source.as_ref());
 
         let t_build = phase_now();
         // Engine ADR 1314 — the spreads a progressive load composes first.
@@ -296,7 +298,8 @@ impl CanvasModel {
             resource_render_scale: 1.0,
             font_bytes,
             font_registry,
-            scene_font_resolver: build_font_resolver(&scene_font_registry, None),
+            scene_font_resolver: build_font_resolver(&scene_font_registry, None, None),
+            asset_source,
             scene_font_registry,
             initial_icc_bytes: icc_bytes.clone(),
             icc_bytes,

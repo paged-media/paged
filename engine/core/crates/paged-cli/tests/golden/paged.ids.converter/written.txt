@@ -1,0 +1,6 @@
+$ paged ids converter --source /jobs/templates --recursive -o converter.jsx
+--- exit: 0
+--- stdout
+(empty)
+--- stderr
+wrote converter.jsx: run it in InDesign (File > Scripts)

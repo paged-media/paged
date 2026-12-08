@@ -64,9 +64,10 @@ pub use state::HostState;
 #[cfg(feature = "test-host")]
 pub use test_host::TestHost;
 pub use types::{
-    ConsoleChannel, DocHandle, DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo,
-    FontSource, HostError, HostErrorKind, HostInfo, NewDocument, PageRange, PdfSettings,
-    ProfileKind, SaveChoice, DEFAULT_PAGE_SIZE,
+    ConsoleChannel, DocHandle, DocumentFont, DocumentInfo, ExportProfile, ExportReport,
+    ExportRequest, FontInfo, FontOrigin, FontSource, FontStatus, HostError, HostErrorKind,
+    HostInfo, LinkInfo, LinkStatus, NewDocument, PageRange, PdfSettings, ProfileKind, SaveChoice,
+    DEFAULT_PAGE_SIZE,
 };
 
 /// The document host of a session (engine ADR 1319). See the crate
@@ -197,6 +198,43 @@ pub trait DocumentHost {
     ) -> Result<(), HostError> {
         let _ = (doc, values);
         Err(unsupported("fill a template"))
+    }
+
+    // A document's links and fonts (engine ADRs 1330, 1331): what `paged
+    // links` and `paged fonts` report and do.
+
+    /// The document's links, each with where it resolves now and its
+    /// status.
+    fn links(&mut self, doc: DocHandle) -> Result<Vec<LinkInfo>, HostError> {
+        let _ = doc;
+        Err(unsupported("report links"))
+    }
+
+    /// Point the link `link` (a [`LinkInfo::id`]) at the file `file`: one
+    /// undo step that keeps the frame and the picture's size in it.
+    fn relink(&mut self, doc: DocHandle, link: &str, file: &VPath) -> Result<LinkInfo, HostError> {
+        let _ = (doc, link, file);
+        Err(unsupported("relink"))
+    }
+
+    /// Read the file of the link `link` again.
+    fn update_link(&mut self, doc: DocHandle, link: &str) -> Result<LinkInfo, HostError> {
+        let _ = (doc, link);
+        Err(unsupported("update links"))
+    }
+
+    /// Embed the file of the link `link` in the document: one undo step;
+    /// the link keeps its name.
+    fn embed_link(&mut self, doc: DocHandle, link: &str) -> Result<LinkInfo, HostError> {
+        let _ = (doc, link);
+        Err(unsupported("embed links"))
+    }
+
+    /// The fonts the document's text is set in and what serves each: the
+    /// missing-font report.
+    fn document_fonts(&mut self, doc: DocHandle) -> Result<Vec<DocumentFont>, HostError> {
+        let _ = doc;
+        Err(unsupported("report fonts"))
     }
 }
 

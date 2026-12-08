@@ -11,7 +11,7 @@
     "modules/image/image-js/src/layers.rs": 7662,
     "platform/extensions/packages/plugin-sdk/src/host-impl.ts": 6990,
     "engine/core/crates/paged-gpu/src/vcpu.rs": 6312,
-    "engine/core/crates/paged-script/src/lib.rs": 6295,
+    "engine/core/crates/paged-script/src/lib.rs": 6290,
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6144,
     "engine/core/crates/idml-import/src/spread.rs": 5868,
     "modules/data/packages/data-bundle/src/session.ts": 5798,

@@ -26,7 +26,7 @@
 use std::path::{Path, PathBuf};
 
 use paged_compat_ids_dom::{run, IdsError, IdsValue, Language, Origin, RunBudget, RunRequest};
-use paged_host_api::{TestHost, VPath};
+use paged_host_api::VPath;
 use serde_json::{json, Value};
 
 use super::case::{files, Case, Kind, WORK};
@@ -121,15 +121,17 @@ pub fn shim_error(e: &IdsError) -> Value {
     })
 }
 
-/// The adapter on the test host: a fresh host per case, the job's folder at
-/// `/ids-work` of its sandbox, fonts from `corpus/fonts`.
+/// The adapter on paged's application host: a fresh host per case, the
+/// job's folder at `/ids-work` of its sandbox, fonts from `corpus/fonts`.
+/// The application host reads links and fonts from disk (engine ADR 1333),
+/// as every surface's does.
 pub struct AdapterRunner {
     /// `engine/core/corpus/fonts`.
     pub fonts: PathBuf,
 }
 
 impl AdapterRunner {
-    fn host(&self, case: &Case, root: &Path) -> TestHost {
+    fn host(&self, case: &Case, root: &Path) -> paged_host::App {
         let paths: Vec<PathBuf> = case
             .config
             .fonts
@@ -142,11 +144,20 @@ impl AdapterRunner {
                 }
             })
             .collect();
-        let options = paged_canvas::CanvasOptions {
-            font_registry: paged_canvas::font_registry_from_paths(&paths),
-            ..Default::default()
-        };
-        TestHost::with_options(root, options)
+        paged_host::App::new(paged_host::AppOptions {
+            mounts: vec![paged_host::Mount {
+                at: VPath::root(),
+                dir: root.to_path_buf(),
+                writable: true,
+            }],
+            assets: paged_host::OpenOptions {
+                fonts: paths,
+                ..paged_host::OpenOptions::default()
+            },
+            notices: paged_host::NoticeSink::Keep,
+            console: paged_host::ConsoleSink::Keep,
+            profiles: Vec::new(),
+        })
     }
 }
 

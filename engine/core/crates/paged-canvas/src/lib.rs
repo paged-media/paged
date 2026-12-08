@@ -216,7 +216,9 @@ pub use snapshot::{
 
 // Re-export upstream identifiers + the display-list IR so consumers
 // depend on a single root crate.
-pub use paged_renderer::{BuiltDocument, BuiltPage, CellAddr, DisplayCommand, DisplayList, PageId};
+pub use paged_renderer::{
+    AssetSource, BuiltDocument, BuiltPage, CellAddr, DisplayCommand, DisplayList, PageId,
+};
 
 #[cfg(test)]
 mod decode_door_tests {

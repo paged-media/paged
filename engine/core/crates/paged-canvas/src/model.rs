@@ -137,6 +137,11 @@ pub struct CanvasOptions {
     /// these; a designmap naming one of them activates it at load
     /// when no explicit `cmyk_icc_profile` is supplied.
     pub color_profiles: Vec<ColorProfileEntry>,
+    /// The host's source of linked files and faces (engine ADR 1330),
+    /// which every build of the document asks for a link the document does
+    /// not embed and a family no registered face serves. A native host
+    /// sets it; the editor's worker leaves it out (`None`).
+    pub asset_source: Option<std::sync::Arc<dyn paged_renderer::AssetSource>>,
 }
 
 /// Concept 2 — one named ICC profile payload.
@@ -644,6 +649,8 @@ pub struct CanvasModel {
     /// tracing.
     scene_font_registry: Vec<FontEntry>,
     scene_font_resolver: Option<BytesResolver>,
+    /// [`CanvasOptions::asset_source`].
+    asset_source: Option<std::sync::Arc<dyn paged_renderer::AssetSource>>,
     icc_bytes: Option<Vec<u8>>,
     /// Concept 2 — the load-time profile bytes (explicit
     /// `CanvasOptions::cmyk_icc_profile` or the designmap-name

@@ -1,0 +1,25 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "links-relink",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "5adc5118dcf0f2877cd7ffba27a3501d3065e433fa45694055f8d8e5c8dc51e7",
+  "result": "art.ai NORMAL\nart.eps LINK_EMBEDDED\nart.pdf NORMAL\nphoto.jpg NORMAL\nphoto.png NORMAL\nphoto.png NORMAL\nphoto.psd NORMAL\nphoto.tif NORMAL",
+  "resultType": "string",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "input/Document fonts/AdobeFnt24.lst",
+      "bytes": 832,
+      "sha256": "00d745191a7f3e659e877b61e342c08cbd0bd00b09eebaf3f9b53d5802a93d32"
+    }
+  ]
+}

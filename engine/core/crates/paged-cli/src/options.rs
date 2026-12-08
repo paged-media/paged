@@ -68,6 +68,27 @@ pub struct DocumentOptions {
     /// math and the run says so.
     #[arg(long = "cmyk-profile", value_name = "NAME|FILE")]
     pub cmyk_profile: Option<String>,
+
+    /// Folder of faces read when the document asks for their family,
+    /// repeatable: searched after the document's own `Document fonts/`
+    /// and before the system's fonts.
+    #[arg(long = "font-folder", value_name = "DIR")]
+    pub font_folders: Vec<PathBuf>,
+
+    /// Leave the system's font folders out: only the faces the flags name
+    /// and the document's `Document fonts/` serve.
+    #[arg(long = "no-system-fonts")]
+    pub no_system_fonts: bool,
+
+    /// Folder a link is looked for in when its file is not where it says,
+    /// repeatable: its relative path below it, then its file name.
+    #[arg(long = "link-folder", value_name = "DIR")]
+    pub link_folders: Vec<PathBuf>,
+
+    /// Look for a link whose path starts with FROM with TO in its place,
+    /// repeatable: `--link-map "S:/Jobs=/srv/jobs"`.
+    #[arg(long = "link-map", value_name = "FROM=TO")]
+    pub link_map: Vec<String>,
 }
 
 impl DocumentOptions {
@@ -75,13 +96,19 @@ impl DocumentOptions {
     pub fn host(&self) -> OpenOptions {
         OpenOptions {
             // A command opens its document to read or to write `-o`; it
-            // never saves over it, so it has no use for an untitled copy.
+            // never saves over it, so it has no use for an untitled copy,
+            // nor for another file to save to.
             copy: false,
+            save_to: None,
             fonts: self.fonts.clone(),
             font_family: self.font_family.clone(),
             font: self.font.clone(),
             no_default_font: self.no_default_font,
             cmyk_profile: self.cmyk_profile.clone(),
+            font_folders: self.font_folders.clone(),
+            no_system_fonts: self.no_system_fonts,
+            link_folders: self.link_folders.clone(),
+            link_map: self.link_map.clone(),
         }
     }
 

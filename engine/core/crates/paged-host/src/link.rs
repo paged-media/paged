@@ -18,9 +18,10 @@
 
 //! Links found on disk, and files into frames.
 //!
-//! **Raster images** go in as inline bytes (`ReplaceImageBytes`), the one
-//! image lane a host's documents have: the canvas installs no link
-//! resolver, so a `placeImage(uri)` link alone renders nothing.
+//! **Raster images** placed from a file go in as inline bytes
+//! (`ReplaceImageBytes`): the document carries them. A `placeImage(uri)`
+//! link draws from disk where the document is drawn ([`crate::assets`],
+//! engine ADR 1330), found by [`LinkResolution`].
 //!
 //! **SVG** goes in as native page items: the engine's own SVG import
 //! (`RequestSvgImport`, engine ADR 1031) plans the batch, fitted
@@ -28,11 +29,11 @@
 //! stood in for is removed — an SVG has no place *inside* a graphic
 //! frame, it becomes the paths, groups and swatches it draws.
 //!
-//! **A link a document cannot resolve** is looked up on disk by
-//! [`LinkResolution`] (absolute, `file:`, or relative to its bases in
-//! order) and embedded the same way ([`embed_links`]), so a script can
-//! say `placeImage(frame, "photo.jpg")` and the saved document carries
-//! the picture.
+//! **A link** is looked up on disk by [`LinkResolution`] (its own path,
+//! the path maps, its bases and their `Links/` folders) and, when asked,
+//! embedded the same way ([`embed_links`]), so `paged script` can say
+//! `placeImage(frame, "photo.jpg")` and the saved document carries the
+//! picture.
 
 use std::path::{Path, PathBuf};
 
@@ -179,16 +180,50 @@ pub fn place(
     })
 }
 
-/// Where a document's links are looked for on disk: the folders a
-/// relative link is tried against, in order.
+/// Where a document's links are looked for on disk (engine ADRs 1317,
+/// 1330): the link's own path when it is absolute; the path maps; the
+/// folders a relative link is tried against, in order; then the link's
+/// file name in each folder's `Links/` and in the folder itself.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct LinkResolution {
     pub bases: Vec<PathBuf>,
+    /// `(FROM, TO)`: a link whose path starts with `FROM` is looked for
+    /// with `TO` in its place (another machine's folder, a drive letter, a
+    /// sandbox path).
+    pub map: Vec<(String, PathBuf)>,
 }
 
 impl LinkResolution {
     pub fn new(bases: Vec<PathBuf>) -> Self {
-        Self { bases }
+        Self {
+            bases,
+            map: Vec::new(),
+        }
+    }
+
+    /// Where the links of the document at `doc` (none for a document with
+    /// no file) are looked for when it opens with `opts`: its folder, then
+    /// the options' link folders, through the options' path maps.
+    pub fn for_document(doc: Option<&Path>, opts: &crate::OpenOptions) -> Result<Self> {
+        let mut bases: Vec<PathBuf> = Vec::new();
+        if let Some(dir) = doc.and_then(Path::parent) {
+            bases.push(if dir.as_os_str().is_empty() {
+                PathBuf::from(".")
+            } else {
+                dir.to_path_buf()
+            });
+        }
+        bases.extend(opts.link_folders.iter().cloned());
+        let map = opts
+            .link_map
+            .iter()
+            .map(|spec| {
+                paged_host_api::options::parse_link_map(spec).ok_or_else(|| {
+                    Error::invalid(format!("--link-map wants FROM=TO, got {spec:?}"))
+                })
+            })
+            .collect::<Result<_>>()?;
+        Ok(Self { bases, map })
     }
 
     /// The folders `files` stand in (an empty parent is the working
@@ -204,20 +239,50 @@ impl LinkResolution {
             });
         }
         bases.push(std::env::current_dir()?);
-        Ok(Self { bases })
+        Ok(Self::new(bases))
     }
 
-    /// A link's file on disk: the path [`link_path`] reads, when
-    /// absolute, else the first of the bases that holds it. `None` when
-    /// no such file exists.
+    /// A link's file on disk, the first of: the path [`link_path`] reads,
+    /// when absolute and there; that path with a map's `TO` for its
+    /// `FROM`; a relative path below each base; the file's name in each
+    /// base's `Links/` folder, then in the base. `None` when no such file
+    /// exists.
     pub fn resolve(&self, uri: &str) -> Option<PathBuf> {
         let path = link_path(uri)?;
-        if path.is_absolute() {
-            return path.is_file().then_some(path);
+        if path.is_absolute() && path.is_file() {
+            return Some(path);
         }
+        // A path of another machine keeps its own separators: `C:\Links\a.jpg`.
+        let spelled = path.to_string_lossy().replace('\\', "/");
+        for (from, to) in &self.map {
+            let from = from.replace('\\', "/");
+            let from = from.trim_end_matches('/');
+            let Some(rest) = spelled.strip_prefix(from) else {
+                continue;
+            };
+            if !(rest.is_empty() || rest.starts_with('/')) {
+                continue;
+            }
+            let candidate = to.join(rest.trim_start_matches('/'));
+            if candidate.is_file() {
+                return Some(candidate);
+            }
+        }
+        let foreign = path.is_absolute() || spelled.get(1..2) == Some(":");
+        if !foreign {
+            if let Some(p) = self
+                .bases
+                .iter()
+                .map(|b| b.join(&path))
+                .find(|p| p.is_file())
+            {
+                return Some(p);
+            }
+        }
+        let name = spelled.rsplit('/').next().filter(|n| !n.is_empty())?;
         self.bases
             .iter()
-            .map(|b| b.join(&path))
+            .flat_map(|b| [b.join(crate::package::LINKS_DIR).join(name), b.join(name)])
             .find(|p| p.is_file())
     }
 }
@@ -534,14 +599,16 @@ pub struct EmbeddedLinks {
     pub unresolved: Vec<String>,
 }
 
-/// Embed every image link the document cannot resolve but the disk can,
-/// looked up through `links`.
+/// Embed every image link the document does not embed yet whose file the
+/// disk has, looked up through `links`: what `paged script` does with the
+/// links a run leaves, as its help says. The document draws a link from
+/// disk without this (engine ADR 1330); embedding is this call, asked for.
 pub fn embed_links(session: &mut DocSession, links: &LinkResolution) -> Result<EmbeddedLinks> {
     let missing: Vec<_> = session
         .model()?
         .links()
         .into_iter()
-        .filter(|l| l.status == "missing")
+        .filter(|l| !l.embedded && !l.uri.starts_with("inline:"))
         .collect();
     let mut done = EmbeddedLinks::default();
     for link in missing {

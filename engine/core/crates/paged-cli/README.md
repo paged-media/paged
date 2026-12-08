@@ -53,7 +53,9 @@ paged describe [--compact]                # the capability catalog, no document
 paged digest  <doc> [--compact]           # the verification oracle, as JSON
 paged session                       # the paged-run NDJSON protocol
 paged serve   [--port N] [--instances N] [--queue N]   # paged's HTTP API (also: engine-serve)
-paged ids     serve -port N | wsdl | run <script>    # InDesign Server compatibility
+paged links   list <doc> [--json] | relink <doc> <link> <file> -o <f> | embed <doc> [link]… -o <f>
+paged fonts   <doc> [--json]                         # what serves each font: the missing-font report
+paged ids     serve -port N | wsdl | run <script> | converter   # InDesign Server compatibility
 ```
 
 Every document command takes the same asset flags:
@@ -67,7 +69,19 @@ Every document command takes the same asset flags:
                                     no family
 --cmyk-profile <name|path>          a path, or a name resolved against
                                     the host's installed profiles
+--font-folder <dir>                 repeatable; faces read when the
+                                    document asks for their family
+--no-system-fonts                   leave the system's font folders out
+--link-folder <dir>                 repeatable; where a link is looked
+                                    for when it is not where it says
+--link-map "FROM=TO"                repeatable; a link of another
+                                    machine, found with TO for FROM
 ```
+
+A document draws its linked pictures from disk (engine ADR 1330): a link's
+own path, `--link-map`, the document's folder and its `Links/`, then
+`--link-folder`. Its faces come from the flags' faces, the document's
+`Document fonts/`, `--font-folder` and the system's fonts (engine ADR 1331).
 
 ### Fonts and colour: the ordering rule
 
@@ -143,13 +157,14 @@ Scripts, documents and paged's object model:
 
 ### Images and SVG from a script
 
-A document opened here has one image lane, inline bytes: the canvas
-installs no link resolver, so `paged.placeImage(frame, uri)` alone writes
-a link that renders nothing. After the script, `paged script` therefore
-embeds every link it can find on disk — the uri absolute, `file://`, or
-relative to the script's folder, the document's folder, then the working
-directory — with the fitting the call asked for. A link no file serves
-stays a link and is reported.
+`paged.placeImage(frame, uri)` writes a link, which the document draws
+from disk (engine ADR 1330). After the script, `paged script` embeds
+every link it can find on disk, as it always has — the uri absolute,
+`file://`, or relative to the script's folder, the document's folder,
+then the working directory — with the fitting the call asked for, so the
+file it writes carries its pictures wherever it goes. A link no file
+serves stays a link and is reported. `paged links embed` embeds a
+document's links on their own.
 
 An `.svg`, there or through `paged place`, is drawing rather than a
 picture: it goes through the engine's SVG import (`RequestSvgImport`,
@@ -343,14 +358,16 @@ InDesign Server compatibility (PM-0022), an adapter on the generic core:
 - `paged ids wsdl [--location URL]` prints that description.
 - `paged ids run <script> [--arg name=value]… [--lang javascript|uxpscript] [--json]` runs
   a script as `RunScript` runs it, through the same function, without HTTP.
+- `paged ids converter [-o converter.jsx] [--source DIR] [--recursive] [--pdf PRESET]` prints
+  the script that converts InDesign documents to IDML in your own InDesign, with
+  `conversion-report.json`; `app.open` of an `.indd` then opens the `<name>.indd.idml` beside
+  it (engine ADR 1332).
 
 Scripts see the working directory as their file system.
 
 ## What it is not
 
 `paged-inspect` still exists and still should. It drives the raw
-pipeline and can resolve an external `Links/photo.jpg` off the
-filesystem; `paged` cannot, because `CanvasModel`'s asset resolver is
-fonts-only and images reach it as bytes already in the container. **So
-can the editor's canvas — which is the point.** That limit is the parity
-contract, not a gap.
+pipeline, with its own `--links-dir`. `paged` reads a document's links
+through the application host's source (engine ADR 1330), which the
+editor's canvas leaves out: its pictures reach it as bytes.

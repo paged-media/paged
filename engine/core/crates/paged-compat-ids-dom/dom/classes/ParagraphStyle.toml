@@ -191,11 +191,12 @@ type = "ParagraphStyle|string"
 access = "rw"
 bind = "object:style.paragraphStyleNextStyle"
 
-# The font, family and style joined by a tab (paged's
-# characterFontFamily and characterFontStyle).
+# The document's Font (paged's characterFontFamily and
+# characterFontStyle), or its name, family and style joined by a tab, when
+# document.fonts does not list it.
 [[member]]
 name = "appliedFont"
-type = "string"
+type = "Font|string"
 access = "rw"
 bind = "native:applied-font"
 

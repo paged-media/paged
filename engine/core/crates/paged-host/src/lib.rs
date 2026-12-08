@@ -38,6 +38,11 @@
 //! * [`LinkResolution`] and [`embed_links`] — a link's file found on disk
 //!   and embedded; [`place`] puts a file into a frame (a picture, an SVG's
 //!   page items, a PSD's layers).
+//! * [`assets`] — what a document reads while it builds: its links from
+//!   disk (found by [`LinkResolution`]: beside it, in its `Links/`, in the
+//!   options' folders, through their path maps) and its faces from the
+//!   shared, lazy font registry ([`fonts`]); [`links`] reports both and
+//!   relinks, updates and embeds (engine ADRs 1330, 1331).
 //! * [`export`] — IDML, `.paged` and PDF through the editor's exporters;
 //!   [`render`] — pages as the editor rasterises them; [`package`] — the
 //!   document, its links and its fonts collected into one folder.
@@ -63,9 +68,12 @@
 //! Native only: the host reads and writes files.
 
 pub mod app;
+pub mod assets;
 mod error;
 pub mod export;
+pub mod fonts;
 pub mod link;
+pub mod links;
 mod open;
 pub mod package;
 pub mod profiles;

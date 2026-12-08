@@ -54,6 +54,9 @@ tempfile = "3"
 # convention.
 paged-canvas = { path = "../paged-canvas" }
 paged-fidelity = { path = "../paged-fidelity" }
+# The adapter's conformance runner opens its documents on paged's
+# application host, which reads links and fonts from disk (engine ADR 1333).
+paged-host = { path = "../paged-host" }
 paged-test-resources.workspace = true
 toml = "1"
 sha2 = "0.11"

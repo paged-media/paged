@@ -49,7 +49,7 @@ impl CanvasModel {
         size_pt: f32,
     ) -> Option<TextMetrics> {
         use paged_renderer::AssetResolver;
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref())?;
+        let resolver = self.asset_resolver()?;
         // No family is "the face an un-styled run resolves to": layout gives
         // such a run `[No paragraph style]`'s font, so measure in that face
         // too. The resolver's own fallback differs from it in a document
@@ -139,7 +139,8 @@ impl CanvasModel {
             crate::channel::FontScope::SceneLayer => {
                 let frames = self.scene_layer_frames_naming(|family| family == entry.family);
                 push_font_entry(&mut self.scene_font_registry, entry);
-                self.scene_font_resolver = build_font_resolver(&self.scene_font_registry, None);
+                self.scene_font_resolver =
+                    build_font_resolver(&self.scene_font_registry, None, None);
                 self.rebuild_scene_frames(frames)
             }
         }
@@ -282,7 +283,7 @@ impl CanvasModel {
                 return Vec::new();
             }
         }
-        let resolver = build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
+        let resolver = self.asset_resolver();
         let table = build_font_table(&self.scene, self.font_bytes.as_ref(), resolver.as_ref());
         let old = std::mem::replace(&mut self.font_table, table);
         let new = &self.font_table;
@@ -381,12 +382,15 @@ pub(super) fn build_font_table(
 /// The resolver over `registry` and the fallback face. It holds the
 /// registry's own buffers, not copies (engine ADR 1318): it is built for
 /// every rebuild, measurement and export, and a copy each time was a copy
-/// of every registered face each time.
+/// of every registered face each time. The host's source of links and
+/// faces (engine ADR 1330) rides along: the resolver asks it for what the
+/// registry and the document do not hold.
 pub(super) fn build_font_resolver(
     registry: &[FontEntry],
     default_font: Option<&bytes::Bytes>,
+    source: Option<&std::sync::Arc<dyn paged_renderer::AssetSource>>,
 ) -> Option<BytesResolver> {
-    if registry.is_empty() && default_font.is_none() {
+    if registry.is_empty() && default_font.is_none() && source.is_none() {
         return None;
     }
     let mut r = BytesResolver::new();
@@ -394,7 +398,58 @@ pub(super) fn build_font_resolver(
         r.add_font(&entry.family, entry.style.as_deref(), entry.bytes.clone());
     }
     r.default_font = default_font.cloned();
+    r.source = source.cloned();
     Some(r)
+}
+
+impl CanvasModel {
+    /// The resolver every build, measurement and export of this document
+    /// uses: the registry, the fallback face and the host's source.
+    pub(super) fn asset_resolver(&self) -> Option<BytesResolver> {
+        build_font_resolver(
+            &self.font_registry,
+            self.font_bytes.as_ref(),
+            self.asset_source.as_ref(),
+        )
+    }
+
+    /// The fallback face: what sets text no registered or sourced face
+    /// serves.
+    pub fn default_font_bytes(&self) -> Option<&bytes::Bytes> {
+        self.font_bytes.as_ref()
+    }
+
+    /// The host's source of links and faces this document builds with
+    /// (engine ADR 1330), if any.
+    pub fn asset_source(&self) -> Option<&std::sync::Arc<dyn paged_renderer::AssetSource>> {
+        self.asset_source.as_ref()
+    }
+
+    /// Read the linked files `uris` again on the next build (engine ADR
+    /// 1330): their decoded pictures are dropped from the decode cache and
+    /// the document is built again, asking the host's source for them.
+    /// What a host calls after it found a link out of date, or the file a
+    /// link names changed on disk. Answers the pages the build touched.
+    pub fn reload_links(
+        &mut self,
+        uris: &[String],
+    ) -> Result<Vec<PageId>, crate::channel::LoadError> {
+        {
+            let mut cache = self.image_decode_cache.borrow_mut();
+            // A picture decoded for a non-default rendering intent is kept
+            // under its link and a `#rendering=` suffix.
+            cache.retain(|key, _| {
+                !uris.iter().any(|uri| {
+                    key == uri
+                        || key
+                            .strip_prefix(uri.as_str())
+                            .is_some_and(|rest| rest.starts_with("#rendering="))
+                })
+            });
+        }
+        self.commit_and_rebuild(Invalidation::Everything)?;
+        Ok(self.built.pages.iter().map(|p| p.id.clone()).collect())
+    }
 }
 
 /// v43 (W-06) — pick the registry face serving `family` (+ optional

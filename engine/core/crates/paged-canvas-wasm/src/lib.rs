@@ -288,6 +288,7 @@ mod wasm {
                 scene_font_registry: self.core.scene_font_registry.clone(),
                 cmyk_icc_profile,
                 color_profiles: self.core.color_profiles.clone(),
+                asset_source: self.core.asset_source.clone(),
             };
             let doc_id = format!("doc-{}", seq);
             // u64 because `WorkerToMain.seq` is u64 to match the

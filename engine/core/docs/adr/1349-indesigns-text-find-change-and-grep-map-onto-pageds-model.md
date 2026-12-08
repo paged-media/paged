@@ -132,10 +132,15 @@ alone find nothing, `\>` only its first hit); the recorded set leaves those out.
 
 ## Consequences
 
-- The census's weighted coverage (`weightedMembers`) rises from 65.5 % to 74.1 %. The rest of the
-  most used members are ScriptUI's dialog members (`show`, `text`, `value`, `onClick`, …), the
-  windows a server does not have, fonts (Phase 3A) and the general preferences: the phase's 80 %
-  is not reached through the object model, and the gap is recorded in `status.md`.
+- The census's weighted coverage (`weightedMembers`) rises from 65.5 % to 74.1 %, and to 75.4 %
+  with Phase 3A's links and fonts (engine ADR 1333). The rest of the most used members are
+  ScriptUI's dialog members (`show`, `text`, `value`, `onClick`, …), the windows a server does
+  not have and the general preferences: the phase's 80 % is not reached through the object model,
+  and the gap is recorded in `status.md`.
+- `appliedFont` (text, story, paragraph and character styles) answers the document's `Font`
+  (engine ADR 1333's `document.fonts`) whose family and style it is set in, and the font's name
+  (family and style joined by a tab) when the report does not list it, as InDesign answers a font
+  it lacks; it is written as a `Font`, that name or the family alone.
 - Left, with what paged should gain: a style's rows read through its `basedOn` (InDesign reads
   the effective value), auto leading told apart from "the style's", clearing a range's overrides,
   a table put in at an insertion point and text converted to a table, a footnote's text as rows of

@@ -37,9 +37,10 @@ pub use mounts::{Mount, MountFs};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::CanvasModel;
 use paged_host_api::{
-    ConsoleChannel, DocHandle, DocumentHost, DocumentInfo, ExportProfile, ExportReport,
-    ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo, HostState,
-    NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice, TemplateFieldValue, VPath,
+    ConsoleChannel, DocHandle, DocumentFont, DocumentHost, DocumentInfo, ExportProfile,
+    ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo,
+    HostState, LinkInfo, NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice,
+    TemplateFieldValue, VPath,
 };
 use paged_script::{ScriptBudget, ScriptResult};
 
@@ -177,8 +178,26 @@ impl App {
     /// the host's, a named face or profile instead of the host's.
     fn assets_with(&self, options: &OpenOptions) -> OpenOptions {
         let base = &self.assets;
+        let chain = |a: &Vec<PathBuf>, b: &Vec<PathBuf>| a.iter().chain(b).cloned().collect();
+        // A link spelled as a sandbox path is found through the mounts
+        // (engine ADR 1330), after the maps the options name.
+        let mounts = self
+            .fs
+            .mounts()
+            .map(|m| format!("{}={}", m.at, m.dir.display()));
         OpenOptions {
             copy: options.copy,
+            font_folders: chain(&base.font_folders, &options.font_folders),
+            no_system_fonts: options.no_system_fonts || base.no_system_fonts,
+            link_folders: chain(&base.link_folders, &options.link_folders),
+            link_map: base
+                .link_map
+                .iter()
+                .chain(&options.link_map)
+                .cloned()
+                .chain(mounts)
+                .collect(),
+            save_to: options.save_to.clone(),
             fonts: base.fonts.iter().chain(&options.fonts).cloned().collect(),
             font_family: base
                 .font_family
@@ -227,18 +246,24 @@ impl App {
     /// Open the document at the native `path` with the host's assets and
     /// what `options` adds: what `paged script DOC` and every command's
     /// document argument open through.
+    ///
+    /// With [`OpenOptions::save_to`] the document is read from `path` but
+    /// takes that file as its own (engine ADR 1332): its name, and where
+    /// saving it in place writes. Its links and fonts are still found
+    /// beside `path`, where it was read from.
     pub fn open_file(&mut self, path: &Path, options: &OpenOptions) -> Result<DocHandle> {
         let assets = self.assets_with(options);
         let mut session = DocSession::with_sink(self.notices);
         session.open(path, &assets)?;
+        let own = assets.save_to.as_deref().unwrap_or(path);
         let (name, file) = if assets.copy {
             (self.untitled_name(), None)
         } else {
             (
-                path.file_name()
+                own.file_name()
                     .map(|n| n.to_string_lossy().into_owned())
                     .unwrap_or_default(),
-                Some(path.to_path_buf()),
+                Some(own.to_path_buf()),
             )
         };
         Ok(self.adopt(session, name, file, assets))
@@ -247,9 +272,13 @@ impl App {
     /// A new, untitled document: what `paged new` makes.
     pub fn create_document(&mut self, spec: &NewDocument) -> Result<DocHandle> {
         let (width_pt, height_pt) = spec.page_size().map_err(host_error)?;
-        let assets = self.assets.clone();
+        let assets = self.assets_with(&OpenOptions::default());
         let mut session = DocSession::with_sink(self.notices);
         session.register_fonts(&assets)?;
+        // A new document has no folder: its links are found in the link
+        // folders, its faces in the font folders and the system's.
+        let source = crate::assets::HostAssets::for_document(None, &assets)?;
+        session.set_assets(Some(std::sync::Arc::new(source)));
         // The fallback face an opened document gets: a new one sets its
         // text in the same face.
         let font = crate::OpenOptionsExt::fallback_font(&assets)?;
@@ -463,6 +492,33 @@ impl App {
                 None => Ok(spec.clone()),
             })
             .collect::<std::result::Result<_, HostError>>()?;
+        out.font_folders = options
+            .font_folders
+            .iter()
+            .map(map)
+            .collect::<std::result::Result<_, _>>()?;
+        out.link_folders = options
+            .link_folders
+            .iter()
+            .map(map)
+            .collect::<std::result::Result<_, _>>()?;
+        // A map's FROM is how links are spelled (any machine's path); its
+        // TO is a folder of the sandbox.
+        out.link_map = options
+            .link_map
+            .iter()
+            .map(|spec| match paged_host_api::options::parse_link_map(spec) {
+                Some((from, to)) => Ok(format!("{from}={}", map(&to)?.display())),
+                None => Ok(spec.clone()),
+            })
+            .collect::<std::result::Result<_, HostError>>()?;
+        out.save_to = options
+            .save_to
+            .as_ref()
+            .map(|p| -> std::result::Result<PathBuf, HostError> {
+                self.fs.native(&VPath::root().join(&p.to_string_lossy())?)
+            })
+            .transpose()?;
         if let Some(profile) = &options.cmyk_profile {
             if profile.starts_with('/') {
                 let v = VPath::parse(profile)?;
@@ -777,5 +833,72 @@ impl DocumentHost for App {
 
     fn now_ms(&self) -> f64 {
         self.started.elapsed().as_secs_f64() * 1000.0
+    }
+
+    fn links(&mut self, doc: DocHandle) -> std::result::Result<Vec<LinkInfo>, HostError> {
+        let rows = crate::links::list(self.session(doc)?)?;
+        Ok(rows.into_iter().map(|r| self.sandboxed_link(r)).collect())
+    }
+
+    fn relink(
+        &mut self,
+        doc: DocHandle,
+        link: &str,
+        file: &VPath,
+    ) -> std::result::Result<LinkInfo, HostError> {
+        let native = self.readable(file)?;
+        let row = crate::links::relink(self.session(doc)?, link, &native)?;
+        Ok(self.sandboxed_link(row))
+    }
+
+    fn update_link(
+        &mut self,
+        doc: DocHandle,
+        link: &str,
+    ) -> std::result::Result<LinkInfo, HostError> {
+        let row = crate::links::update(self.session(doc)?, link)?;
+        Ok(self.sandboxed_link(row))
+    }
+
+    fn embed_link(
+        &mut self,
+        doc: DocHandle,
+        link: &str,
+    ) -> std::result::Result<LinkInfo, HostError> {
+        let row = crate::links::embed(self.session(doc)?, link)?;
+        Ok(self.sandboxed_link(row))
+    }
+
+    fn document_fonts(
+        &mut self,
+        doc: DocHandle,
+    ) -> std::result::Result<Vec<DocumentFont>, HostError> {
+        let rows = crate::links::fonts(self.session(doc)?)?;
+        Ok(rows
+            .into_iter()
+            .map(|mut r| {
+                r.path = r.path.and_then(|p| self.sandbox_path(&p));
+                r
+            })
+            .collect())
+    }
+}
+
+impl App {
+    /// A native path as the sandbox spells it, `None` outside it: a script
+    /// sees the sandbox alone.
+    fn sandbox_path(&self, native: &str) -> Option<String> {
+        let path = Path::new(native);
+        let absolute = path.canonicalize().unwrap_or_else(|_| path.to_path_buf());
+        self.fs
+            .virtual_path(&absolute)
+            .or_else(|| self.fs.virtual_path(path))
+            .map(|v| v.as_str().to_string())
+    }
+
+    /// A link row with its path as the sandbox spells it.
+    fn sandboxed_link(&self, mut row: LinkInfo) -> LinkInfo {
+        row.path = row.path.and_then(|p| self.sandbox_path(&p));
+        row
     }
 }

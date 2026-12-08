@@ -1,0 +1,7 @@
+$ paged links embed linked.paged -o out.paged
+--- exit: 0
+--- stdout
+rectangle:u5	embedded	picture.png	./picture.png
+→ out.paged — paged, <N> bytes
+--- stderr
+(empty)

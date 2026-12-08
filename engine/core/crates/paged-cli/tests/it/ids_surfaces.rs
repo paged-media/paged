@@ -190,6 +190,37 @@ impl DocumentHost for Console {
     ) -> Result<(), HostError> {
         self.app.fill_template(doc, values)
     }
+    fn links(&mut self, doc: DocHandle) -> Result<Vec<paged_host_api::LinkInfo>, HostError> {
+        self.app.links(doc)
+    }
+    fn relink(
+        &mut self,
+        doc: DocHandle,
+        link: &str,
+        file: &VPath,
+    ) -> Result<paged_host_api::LinkInfo, HostError> {
+        self.app.relink(doc, link, file)
+    }
+    fn update_link(
+        &mut self,
+        doc: DocHandle,
+        link: &str,
+    ) -> Result<paged_host_api::LinkInfo, HostError> {
+        self.app.update_link(doc, link)
+    }
+    fn embed_link(
+        &mut self,
+        doc: DocHandle,
+        link: &str,
+    ) -> Result<paged_host_api::LinkInfo, HostError> {
+        self.app.embed_link(doc, link)
+    }
+    fn document_fonts(
+        &mut self,
+        doc: DocHandle,
+    ) -> Result<Vec<paged_host_api::DocumentFont>, HostError> {
+        self.app.document_fonts(doc)
+    }
 }
 
 // ---------------------------------------------------------------- SOAP

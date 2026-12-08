@@ -152,7 +152,24 @@ impl OpenOptionsExt for OpenOptions {
     /// The registry to install: the scan first, then `font_family`, so an
     /// explicit binding replaces a scanned one.
     fn font_entries(&self) -> Result<Vec<FontEntry>> {
-        let mut entries = paged_canvas::font_registry_from_paths(&self.fonts);
+        // Each face read is the shared registry's one buffer of its file
+        // (engine ADR 1331); the first file of a (family, style) wins.
+        let registry = crate::fonts::shared();
+        let mut entries: Vec<FontEntry> = Vec::new();
+        for file in paged_canvas::font_files_from_paths(&self.fonts) {
+            if entries
+                .iter()
+                .any(|e| e.family == file.family && e.style == file.style)
+            {
+                continue;
+            }
+            let bytes = registry.intern(&file.path, file.bytes.into());
+            entries.push(FontEntry {
+                family: file.family,
+                style: file.style,
+                bytes,
+            });
+        }
         for spec in &self.font_family {
             let FontBinding {
                 family,
@@ -169,7 +186,7 @@ impl OpenOptionsExt for OpenOptions {
             entries.push(FontEntry {
                 family,
                 style,
-                bytes: bytes.into(),
+                bytes: registry.intern(&path, bytes.into()),
             });
         }
         Ok(entries)
@@ -227,14 +244,22 @@ impl DocSession {
     /// Register the assets, load `path`, and settle the working colour
     /// space — in that order, which is the whole point of
     /// [`OpenOptions`].
+    ///
+    /// The document reads its links from disk and its faces from the
+    /// shared font registry as it builds (engine ADRs 1330, 1331): beside
+    /// `path` (its `Links/` and `Document fonts/` folders), in the folders
+    /// the options name, and in the system's font folders.
     pub fn open(&mut self, path: &Path, opts: &OpenOptions) -> Result<DocumentHandle> {
         self.register_fonts(opts)?;
         let bytes = std::fs::read(path).io_context(|| format!("read {}", path.display()))?;
+        let assets = crate::assets::HostAssets::for_document(Some(path), opts)?;
+        self.set_assets(Some(std::sync::Arc::new(assets)));
         self.load_registered(bytes, &path.display().to_string(), opts)
     }
 
     /// [`Self::open`] for a document already in memory; `name` is what
-    /// an error calls it.
+    /// an error calls it. Its links are found in the options' link folders
+    /// (it has no folder of its own).
     pub fn open_bytes(
         &mut self,
         bytes: Vec<u8>,
@@ -242,6 +267,8 @@ impl DocSession {
         opts: &OpenOptions,
     ) -> Result<DocumentHandle> {
         self.register_fonts(opts)?;
+        let assets = crate::assets::HostAssets::for_document(None, opts)?;
+        self.set_assets(Some(std::sync::Arc::new(assets)));
         self.load_registered(bytes, name, opts)
     }
 
@@ -311,17 +338,7 @@ impl DocSession {
     /// use.
     pub fn register_fonts(&mut self, opts: &OpenOptions) -> Result<()> {
         for entry in opts.font_entries()? {
-            let family = entry.family.clone();
-            let reply = self.send(MainToWorkerKind::RegisterFont {
-                family: family.clone(),
-                style: entry.style.clone(),
-                bytes: Vec::from(entry.bytes).into(),
-                // A headless host lays out documents; it has no plugin
-                // scene layers for a scene-scoped face to serve.
-                scope: paged_canvas::channel::FontScope::Document,
-            })?;
-            expect_reply!(reply, WorkerToMainKind::FontRegistered { .. } => (),
-                format!("register font {family:?}"))?;
+            self.register_face(entry)?;
         }
         Ok(())
     }

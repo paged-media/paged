@@ -46,8 +46,12 @@
   return {
     // Open a document; an IDML opens as an untitled copy, as InDesign
     // converts it.
-    open(path, copy) {
-      return paged.open(path, { copy: !!copy }).handle;
+    open(path, copy, saveTo) {
+      const options = { copy: !!copy };
+      // An InDesign document's IDML opens under the document's name
+      // (engine ADR 1332).
+      if (saveTo) options.saveTo = saveTo;
+      return paged.open(path, options).handle;
     },
     documents() {
       return paged.documents().map((d) => d.handle);
@@ -179,5 +183,27 @@
     exportFile(h, path, options) {
       return doc(h).export(path, options === null ? undefined : options);
     },
+    // The document's links and fonts (engine ADRs 1330, 1331, 1333), as
+    // plain records; a link by its id.
+    links(h) {
+      return doc(h).links.map((l) => Object.assign({}, l));
+    },
+    relink(h, id, path) {
+      return Object.assign({}, link(h, id).relink(path));
+    },
+    updateLink(h, id) {
+      return Object.assign({}, link(h, id).update());
+    },
+    embedLink(h, id) {
+      return Object.assign({}, link(h, id).embed());
+    },
+    fonts(h) {
+      return doc(h).fonts;
+    },
   };
+  function link(h, id) {
+    const found = doc(h).links.find((l) => l.id === id);
+    if (!found) throw new TypeError("link " + id + " is not in document " + h);
+    return found;
+  }
 });

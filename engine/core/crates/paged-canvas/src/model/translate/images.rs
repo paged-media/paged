@@ -85,7 +85,14 @@ impl CanvasModel {
                         .image_decode_cache
                         .borrow()
                         .get(uri)
-                        .map(|img| (img.width, img.height)),
+                        .map(|img| (img.width, img.height))
+                        // A link the host reads from disk (engine ADR 1330):
+                        // its size from the file.
+                        .or_else(|| {
+                            let bytes = self.asset_source.as_ref()?.link(uri)?;
+                            let info = paged_raster::probe(&bytes).ok()?;
+                            Some((info.width, info.height))
+                        }),
                 };
                 Some(Operation::RelinkImage {
                     image_transform: self.relinked_image_transform(&id, new_size),

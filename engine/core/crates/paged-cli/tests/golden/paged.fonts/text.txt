@@ -1,0 +1,6 @@
+$ paged fonts seed.paged --no-system-fonts
+--- exit: 0
+--- stdout
+Inter	Regular	installed	fallback	
+--- stderr
+(empty)

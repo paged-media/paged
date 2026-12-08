@@ -348,3 +348,94 @@ fn reads() {
     let from_script: Vec<String> = serde_json::from_str(&out[7]).unwrap();
     assert_eq!(query, from_script);
 }
+
+/// A report as both doors give it, but for where a file is: the command
+/// line names a file-system path, a script a sandbox path. Each is held
+/// to its file's name; a number is read as a number.
+fn same_report(cli: serde_json::Value, script: serde_json::Value) {
+    fn normal(mut v: serde_json::Value) -> serde_json::Value {
+        for row in v.as_array_mut().into_iter().flatten() {
+            if let Some(path) = row.get_mut("path") {
+                if let Some(p) = path.as_str() {
+                    *path = p.rsplit('/').next().unwrap_or_default().into();
+                }
+            }
+            if let Some(m) = row.get_mut("modified") {
+                if let Some(n) = m.as_f64() {
+                    *m = serde_json::json!(n);
+                }
+            }
+        }
+        v
+    }
+    assert_eq!(normal(cli), normal(script));
+}
+
+#[test]
+fn links_list() {
+    covers!("cli:paged links list", "script:paged.documentLinks");
+    let fx = Fx::new("conformance-links-list");
+    crate::golden_links::linked(&fx);
+    let cli = fx.run(&["links", "list", "linked.paged", "--json"]).code(0);
+    let out = script(
+        &fx,
+        r#"console.log(JSON.stringify(paged.open("linked.paged").links));"#,
+    );
+    same_report(cli.json(), serde_json::from_str(&out[0]).unwrap());
+}
+
+#[test]
+fn links_relink() {
+    covers!("cli:paged links relink", "script:paged.relinkLink");
+    let fx = Fx::new("conformance-links-relink");
+    crate::golden_links::linked(&fx);
+    fx.write("other.png", fx.read("picture.png"));
+    fx.run(&[
+        "links",
+        "relink",
+        "linked.paged",
+        "rectangle:u5",
+        "other.png",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    script(
+        &fx,
+        r#"const d = paged.open("linked.paged");
+           d.links[0].relink("other.png");
+           d.saveCopy("script.paged");"#,
+    );
+    same_file(&fx, "cli.paged", "script.paged");
+}
+
+#[test]
+fn links_embed() {
+    covers!("cli:paged links embed", "script:paged.embedLink");
+    let fx = Fx::new("conformance-links-embed");
+    crate::golden_links::linked(&fx);
+    fx.run(&["links", "embed", "linked.paged", "-o", "cli.paged"])
+        .code(0);
+    script(
+        &fx,
+        r#"const d = paged.open("linked.paged");
+           d.links.forEach((l) => l.embed());
+           d.saveCopy("script.paged");"#,
+    );
+    same_file(&fx, "cli.paged", "script.paged");
+}
+
+#[test]
+fn fonts() {
+    covers!("cli:paged fonts", "script:paged.documentFonts");
+    let fx = Fx::new("conformance-fonts");
+    fx.seeded("seed.paged");
+    let cli = fx
+        .run(&["fonts", "seed.paged", "--no-system-fonts", "--json"])
+        .code(0);
+    let out = script(
+        &fx,
+        r#"console.log(JSON.stringify(paged.open("seed.paged", { noSystemFonts: true }).fonts));"#,
+    );
+    same_report(cli.json(), serde_json::from_str(&out[0]).unwrap());
+}

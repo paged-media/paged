@@ -1,0 +1,16 @@
+$ paged fonts seed.paged --no-system-fonts --no-default-font --json
+--- exit: 0
+--- stdout
+[
+  {
+    "family": "",
+    "origin": null,
+    "path": null,
+    "postscriptName": null,
+    "runs": 1,
+    "status": "missing",
+    "style": "Regular"
+  }
+]
+--- stderr
+warning: 1 text run(s) shaped 0 glyphs — no registered font answered for them, so the text will not appear. Pass --fonts <dir> to register families, or --font <file> as a fallback face (without --no-default-font the bundled one stands in).

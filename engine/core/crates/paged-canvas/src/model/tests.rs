@@ -664,9 +664,9 @@ fn anchored_pictures_are_listed_and_a_data_uri_resolves() {
 }
 
 /// Engine ADR 207 — a placed image whose bytes are present but that no
-/// decoder reads (an EPS: no PostScript interpreter, by declaration)
-/// is `"undecoded"`, not `"missing"`; a link to nothing beside it is
-/// still `"missing"`.
+/// decoder reads (an EPS whose program the interpreter stops on, with no
+/// preview) is `"undecoded"`, not `"missing"`; a link to nothing beside it
+/// is still `"missing"`.
 #[test]
 fn undecodable_placed_bytes_are_undecoded_not_missing() {
     use std::io::Write;
@@ -693,7 +693,7 @@ fn undecodable_placed_bytes_are_undecoded_not_missing() {
 <Spread Self="s1" PageCount="1">
 <Page Self="p1" Name="1" GeometricBounds="0 0 792 612" ItemTransform="1 0 0 1 0 0"/>
 <Rectangle Self="eps" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 50 50">
-<Image Self="img1" LinkResourceURI="file:///legacy.eps"><Properties><Contents><![CDATA[JSFQUy1BZG9iZS0zLjAgRVBTRi0zLjAKJSVCb3VuZGluZ0JveDogMCAwIDcyIDcyCm5ld3BhdGggMCAwIG1vdmV0byA3MiA3MiBsaW5ldG8gc3Ryb2tlCiUlRU9GCg==]]></Contents></Properties></Image>
+<Image Self="img1" LinkResourceURI="file:///legacy.eps"><Properties><Contents><![CDATA[JSFQUy1BZG9iZS0zLjAgRVBTRi0zLjAKJSVCb3VuZGluZ0JveDogMCAwIDcyIDcyCm5ld3BhdGggMCAwIG1vdmV0byA3MiA3MiBsaW5ldG8gcGFnZWRub3N1Y2hvcCBzdHJva2UKJSVFT0YK]]></Contents></Properties></Image>
 </Rectangle>
 <Rectangle Self="lost" GeometricBounds="0 0 100 100" ItemTransform="1 0 0 1 200 50">
 <Image Self="img2" LinkResourceURI="file:///lost-plate.tif"/>

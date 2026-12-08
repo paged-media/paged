@@ -1353,7 +1353,7 @@ pub fn description() -> Value {
         "documents": {
             "functions": ["paged.open", "paged.create", "paged.documents", "paged.activeDocument"],
             "document": {
-                "properties": ["handle", "name", "path", "modified", "pageCount", "isValid"],
+                "properties": ["handle", "name", "path", "modified", "pageCount", "isValid", "links", "fonts"],
                 "methods": [
                     { "name": "save", "calls": "paged.saveDocument", "args": "(path?)" },
                     { "name": "saveCopy", "calls": "paged.saveDocument", "args": "(path)" },
@@ -1365,6 +1365,24 @@ pub fn description() -> Value {
                     { "name": "activate", "calls": "paged.activateDocument", "args": "()" },
                     { "name": "within", "calls": "paged.selectDocument", "args": "(f)" }
                 ]
+            },
+            "link": {
+                "about": "a document's link (engine ADR 1330), an item of document.links: the host's \
+                          report row when it was read",
+                "calls": "paged.documentLinks",
+                "properties": ["id", "name", "uri", "path", "status", "size", "modified", "format", "drawn", "document"],
+                "methods": [
+                    { "name": "relink", "calls": "paged.relinkLink", "args": "(path)" },
+                    { "name": "update", "calls": "paged.updateLink", "args": "()" },
+                    { "name": "embed", "calls": "paged.embedLink", "args": "()" }
+                ]
+            },
+            "font": {
+                "about": "a font the document's text is set in (engine ADR 1331), an item of \
+                          document.fonts",
+                "calls": "paged.documentFonts",
+                "properties": ["family", "style", "status", "origin", "path", "postscriptName", "runs"],
+                "methods": []
             }
         },
         "object": {

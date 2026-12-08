@@ -380,7 +380,7 @@
       "max_changed_ratio": 0.1353,
       "max_mean_de": 5.807,
       "min_ssim": 0.8999,
-      "rationale": "the picture: the EPS frame is a declared loss — no PostScript interpreter, by declaration, so the frame's own fill stands in where InDesign interprets the file."
+      "rationale": "the picture: measured while the EPS frame showed its own fill where InDesign interprets the file; the engine now draws the EPS from its PostScript (engine ADR 1330), so tighten after the next nightly measures it."
     },
     "74": {
       "max_changed_ratio": 0.0723,

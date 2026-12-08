@@ -1,0 +1,25 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "links-fonts",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "2185145750bdd1221f9e0e7dccd8e44a0829b837f78123e18c78adc34e7f4d8e",
+  "result": "font Lora / Regular INSTALLED\nfont Open Sans / Regular INSTALLED\nfont Paged Missing Sans / Bold NOT_AVAILABLE\nlink art.ai NORMAL Adobe Portable Document Format (PDF) 818\nlink art.eps NORMAL EPS 197\nlink art.pdf NORMAL Adobe Portable Document Format (PDF) 818\nlink gone.png LINK_MISSING Portable Network Graphics (PNG) 0\nlink photo.jpg NORMAL JPEG 893\nlink photo.png NORMAL Portable Network Graphics (PNG) 388\nlink photo.psd NORMAL Photoshop 5370\nlink photo.tif NORMAL TIFF 27408",
+  "resultType": "string",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "input/Document fonts/AdobeFnt24.lst",
+      "bytes": 832,
+      "sha256": "d44df35f3c595775f8570f18baa2b8f983b8d664b12cfcd2f4c2cf5332da65a7"
+    }
+  ]
+}

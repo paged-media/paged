@@ -109,8 +109,11 @@ describe("Links panel: states", () => {
       op: "placeImage",
       args: { elementId: frame.id, uri: "file:///assets/legacy.eps" },
     } as never);
+    // A program the PostScript interpreter stops on (an undefined
+    // operator), and no preview: an EPS it runs to its end draws from its
+    // PostScript, embedded as linked (engine ADR 1330).
     const eps = new TextEncoder().encode(
-      "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 72\n%%EOF\n",
+      "%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 72 72\npagednosuchop\n%%EOF\n",
     );
     await h.mutate({
       op: "replaceImageBytes",

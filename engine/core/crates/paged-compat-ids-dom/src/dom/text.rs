@@ -942,9 +942,35 @@ fn parent_frames(ctx: &mut Context, st: &StoryText, a: u32, b: u32) -> JsResult<
     Ok(JsArray::from_iter(out, ctx).into())
 }
 
-/// `appliedFont`: InDesign's font name, its family and style joined by a
-/// tab (paged's `characterFontFamily` and `characterFontStyle`).
+/// `appliedFont`: the document's font (`document.fonts`, engine ADR 1333)
+/// whose family and style are paged's `characterFontFamily` and
+/// `characterFontStyle`; a font the report does not list is its name, the
+/// family and style joined by a tab, as InDesign answers a font it lacks.
 fn applied_font(ctx: &mut Context, doc: u32, address: &str) -> JsResult<JsValue> {
+    let name = applied_font_name(ctx, doc, address)?;
+    let (family, style) = name.split_once('\t').unwrap_or((name.as_str(), ""));
+    let rows = super::links::font_rows(ctx, doc).unwrap_or_default();
+    let found = rows.iter().position(|row| {
+        row["family"].as_str() == Some(family) && row["style"].as_str() == Some(style)
+    });
+    let Some(index) = found else {
+        return Ok(JsString::from(name).into());
+    };
+    let fonts = super::links::fonts(doc);
+    Ok(dom_object(
+        ctx,
+        DomRef {
+            class: fonts.class,
+            specifier: format!("{}[{index}]", fonts.specifier),
+            target: Target::Font { doc, index },
+        },
+    )?
+    .into())
+}
+
+/// InDesign's name of a text's or a style's font: paged's
+/// `characterFontFamily` and `characterFontStyle` joined by a tab.
+fn applied_font_name(ctx: &mut Context, doc: u32, address: &str) -> JsResult<String> {
     let family = model::get(ctx, doc, address, "characterFontFamily", None)?;
     let style = model::get(ctx, doc, address, "characterFontStyle", None)?;
     let family = match &family {
@@ -958,7 +984,7 @@ fn applied_font(ctx: &mut Context, doc: u32, address: &str) -> JsResult<JsValue>
         _ => String::new(),
     };
     let style = style.as_str().unwrap_or("Regular");
-    Ok(JsString::from(format!("{family}\t{style}")).into())
+    Ok(format!("{family}\t{style}"))
 }
 
 /// `appliedFont =`: a font's name (`Family\tStyle`, or the family alone)

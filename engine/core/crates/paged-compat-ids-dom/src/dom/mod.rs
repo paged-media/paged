@@ -38,6 +38,7 @@ mod footnotes;
 mod grep;
 mod items;
 mod layout;
+mod links;
 mod server;
 mod tables;
 mod text;
@@ -124,6 +125,11 @@ pub(crate) enum Target {
     Every(Box<Coll>),
     /// An error of the instance's error list, by its position.
     ListError(usize),
+    /// A link of document `doc`, by paged's link id (its frame's address;
+    /// engine ADR 1333).
+    Link { doc: u32, id: String },
+    /// A font of document `doc`, by its row in paged's font report.
+    Font { doc: u32, index: usize },
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -142,6 +148,8 @@ impl Target {
             Target::Preset(i) => format!("preset:{i}"),
             Target::Every(c) => format!("every:{}", c.specifier),
             Target::ListError(i) => format!("error:{i}"),
+            Target::Link { doc, id } => format!("link:{doc}:{id}"),
+            Target::Font { doc, index } => format!("font:{doc}:{index}"),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -782,6 +790,15 @@ fn get_property(
             "server-setting" => Ok(server::setting(ctx, member.name)),
             "error-list" => coll::collection(ctx, server::list()),
             "error-list-entry" => server::entry(ctx, r, member),
+            "document-links" | "document-fonts" => match &r.target {
+                Target::Doc { doc, .. } if resolver == "document-links" => {
+                    coll::collection(ctx, links::links(*doc))
+                }
+                Target::Doc { doc, .. } => coll::collection(ctx, links::fonts(*doc)),
+                _ => Err(throw(ctx, "invalidObject", class.name, member.name, "")),
+            },
+            "link-member" => links::link_member(ctx, r, class, member),
+            "font-member" => links::font_member(ctx, r, class, member),
             "selection" => Err(throw(ctx, "noWindows", class.name, member.name, "")),
             "preset-name" => export::preset_name(ctx, r),
             "is-valid" => doc::is_valid(ctx, r).map(JsValue::from),
@@ -870,6 +887,9 @@ pub(crate) fn call(
                 resolver
                 @ ("select" | "text-remove" | "apply-paragraph-style" | "apply-character-style"),
         } => text::call(ctx, r, class, member, resolver, args),
+        Bind::Native { resolver } if resolver.starts_with("link-") => {
+            links::link_call(ctx, r, class, member, args)
+        }
         Bind::Native { resolver } if matches!(r.target, Target::Text { .. }) => {
             text::call(ctx, r, class, member, resolver, args)
         }

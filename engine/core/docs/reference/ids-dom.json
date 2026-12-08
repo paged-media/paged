@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 630,
-      "bound": 625,
+      "members": 653,
+      "bound": 648,
       "unsupported": 5,
-      "runnable": 625
+      "runnable": 648
     },
     "percent": 99.2,
     "byClass": {
@@ -70,10 +70,10 @@
         "runnable": 7
       },
       "Document": {
-        "members": 47,
-        "bound": 47,
+        "members": 49,
+        "bound": 49,
         "unsupported": 0,
-        "runnable": 47
+        "runnable": 49
       },
       "DocumentPreference": {
         "members": 15,
@@ -111,6 +111,12 @@
         "unsupported": 0,
         "runnable": 19
       },
+      "Font": {
+        "members": 9,
+        "bound": 9,
+        "unsupported": 0,
+        "runnable": 9
+      },
       "Footnote": {
         "members": 3,
         "bound": 3,
@@ -146,6 +152,12 @@
         "bound": 0,
         "unsupported": 0,
         "runnable": 0
+      },
+      "Link": {
+        "members": 12,
+        "bound": 12,
+        "unsupported": 0,
+        "runnable": 12
       },
       "MarginPreference": {
         "members": 9,
@@ -319,7 +331,7 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 358,
+      "native": 381,
       "noop": 2,
       "object": 245,
       "session": 12,
@@ -327,16 +339,16 @@
     }
   },
   "census": {
-    "weightedMembers": 74.1,
-    "servedUsage": 12534,
+    "weightedMembers": 75.4,
+    "servedUsage": 12753,
     "totalUsage": 16915,
     "members": 854,
-    "served": 382,
+    "served": 394,
     "bySource": {
       "collections": 738,
-      "enumerations": 995,
+      "enumerations": 1010,
       "language": 3831,
-      "objectModel": 6970
+      "objectModel": 7174
     },
     "unserved": [
       [
@@ -396,14 +408,6 @@
         43
       ],
       [
-        "size",
-        41
-      ],
-      [
-        "update",
-        40
-      ],
-      [
         "target",
         38
       ],
@@ -413,10 +417,6 @@
       ],
       [
         "active",
-        35
-      ],
-      [
-        "fonts",
         35
       ],
       [
@@ -450,10 +450,6 @@
       [
         "children",
         30
-      ],
-      [
-        "location",
-        29
       ],
       [
         "description",
@@ -496,8 +492,24 @@
         22
       ],
       [
-        "status",
+        "transformReferencePoint",
         22
+      ],
+      [
+        "onChanging",
+        21
+      ],
+      [
+        "ungroupRemembersLayers",
+        21
+      ],
+      [
+        "x",
+        21
+      ],
+      [
+        "y",
+        21
       ]
     ]
   },
@@ -1498,7 +1510,7 @@
         {
           "name": "appliedFont",
           "kind": "property",
-          "type": "string",
+          "type": "Font|string",
           "units": "none",
           "access": "rw",
           "bind": "native:applied-font"
@@ -1715,6 +1727,22 @@
           "units": "none",
           "access": "r",
           "bind": "object:doc.textFrames"
+        },
+        {
+          "name": "links",
+          "kind": "property",
+          "type": "Links",
+          "units": "none",
+          "access": "r",
+          "bind": "native:document-links"
+        },
+        {
+          "name": "fonts",
+          "kind": "property",
+          "type": "Fonts",
+          "units": "none",
+          "access": "r",
+          "bind": "native:document-fonts"
         },
         {
           "name": "rectangles",
@@ -2769,6 +2797,87 @@
       ]
     },
     {
+      "name": "Font",
+      "extends": null,
+      "collection": "Fonts",
+      "address": null,
+      "specifier": "font",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:font-member"
+        },
+        {
+          "name": "fontFamily",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:font-member"
+        },
+        {
+          "name": "fontStyleName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:font-member"
+        },
+        {
+          "name": "postscriptName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:font-member"
+        },
+        {
+          "name": "status",
+          "kind": "property",
+          "type": "enum:FontStatus",
+          "units": "none",
+          "access": "r",
+          "bind": "native:font-member"
+        },
+        {
+          "name": "location",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:font-member"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
+    },
+    {
       "name": "Footnote",
       "extends": null,
       "collection": "Footnotes",
@@ -3058,6 +3167,111 @@
       "address": "storyRange",
       "specifier": "line",
       "members": []
+    },
+    {
+      "name": "Link",
+      "extends": null,
+      "collection": "Links",
+      "address": null,
+      "specifier": "link",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
+          "name": "filePath",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
+          "name": "status",
+          "kind": "property",
+          "type": "enum:LinkStatus",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
+          "name": "linkType",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
+          "name": "size",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
+          "name": "relink",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-relink"
+        },
+        {
+          "name": "update",
+          "kind": "method",
+          "type": "Link",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-update"
+        },
+        {
+          "name": "unlink",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-unlink"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
     },
     {
       "name": "MarginPreference",
@@ -4229,7 +4443,7 @@
         {
           "name": "appliedFont",
           "kind": "property",
-          "type": "string",
+          "type": "Font|string",
           "units": "none",
           "access": "rw",
           "bind": "native:applied-font"
@@ -5000,7 +5214,7 @@
         {
           "name": "appliedFont",
           "kind": "property",
-          "type": "string",
+          "type": "Font|string",
           "units": "none",
           "access": "rw",
           "bind": "native:applied-font"
@@ -5652,7 +5866,7 @@
         {
           "name": "appliedFont",
           "kind": "property",
-          "type": "string",
+          "type": "Font|string",
           "units": "none",
           "access": "rw",
           "bind": "native:applied-font"
@@ -6148,6 +6362,10 @@
       "item": "ErrorListError"
     },
     {
+      "name": "Fonts",
+      "item": "Font"
+    },
+    {
       "name": "Footnotes",
       "item": "Footnote"
     },
@@ -6170,6 +6388,10 @@
     {
       "name": "Lines",
       "item": "Line"
+    },
+    {
+      "name": "Links",
+      "item": "Link"
     },
     {
       "name": "MasterSpreads",
@@ -6758,6 +6980,41 @@
       ]
     },
     {
+      "name": "FontStatus",
+      "values": [
+        {
+          "name": "INSTALLED",
+          "value": 1718831470,
+          "fourcc": "fsIn",
+          "source": "observed"
+        },
+        {
+          "name": "NOT_AVAILABLE",
+          "value": 1718832705,
+          "fourcc": "fsNA",
+          "source": "observed"
+        },
+        {
+          "name": "FAUXED",
+          "value": 1718830689,
+          "fourcc": "fsFa",
+          "source": "observed"
+        },
+        {
+          "name": "SUBSTITUTED",
+          "value": 1718834037,
+          "fourcc": "fsSu",
+          "source": "observed"
+        },
+        {
+          "name": "UNKNOWN",
+          "value": 1433299822,
+          "fourcc": "Unkn",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "Justification",
       "catalog": "storyRange.paragraphJustification",
       "values": [
@@ -6833,6 +7090,41 @@
           "name": "AUTO",
           "value": 1635019116,
           "fourcc": "atil",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "LinkStatus",
+      "values": [
+        {
+          "name": "NORMAL",
+          "value": 1852797549,
+          "fourcc": "norm",
+          "source": "observed"
+        },
+        {
+          "name": "LINK_OUT_OF_DATE",
+          "value": 1819242340,
+          "fourcc": "lood",
+          "source": "observed"
+        },
+        {
+          "name": "LINK_MISSING",
+          "value": 1819109747,
+          "fourcc": "lmis",
+          "source": "observed"
+        },
+        {
+          "name": "LINK_EMBEDDED",
+          "value": 1282237028,
+          "fourcc": "Lmbd",
+          "source": "observed"
+        },
+        {
+          "name": "LINK_INACCESSIBLE",
+          "value": 1818848865,
+          "fourcc": "lina",
           "source": "observed"
         }
       ]

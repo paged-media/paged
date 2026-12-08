@@ -271,7 +271,45 @@ fn main() -> Result<()> {
                 json,
                 assets,
             } => paged_cli::ids::run(&script, &then, &args, lang.as_deref(), json, &assets.host()),
+            paged_cli::cli::IdsCommand::Converter {
+                out,
+                source,
+                target,
+                recursive,
+                pdf,
+                overwrite,
+            } => paged_cli::ids::converter(
+                out.as_deref(),
+                &paged_compat_ids_dom::converter::ConverterOptions {
+                    source,
+                    target,
+                    recursive,
+                    pdf,
+                    overwrite,
+                },
+            ),
         },
+        Command::Links { what } => match what {
+            paged_cli::cli::LinksCommand::List { doc, json, assets } => {
+                paged_cli::links::list(&doc, &assets, json)
+            }
+            paged_cli::cli::LinksCommand::Relink {
+                doc,
+                link,
+                file,
+                out,
+                pdf,
+                assets,
+            } => paged_cli::links::relink(&doc, &link, &file, &out, &pdf, &assets),
+            paged_cli::cli::LinksCommand::Embed {
+                doc,
+                links,
+                out,
+                pdf,
+                assets,
+            } => paged_cli::links::embed(&doc, &links, &out, &pdf, &assets),
+        },
+        Command::Fonts { doc, json, assets } => paged_cli::links::fonts(&doc, &assets, json),
         Command::Template { what } => match what {
             paged_cli::cli::TemplateCommand::Fields { doc, json, assets } => {
                 paged_cli::template::fields(&doc, &assets, json)

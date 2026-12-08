@@ -239,6 +239,22 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         out.insert(format!("{prefix}.{name}"));
         let _ = chunk;
     }
+    // `documents::install` adds the links and fonts functions (engine ADRs
+    // 1330, 1331) from its own table: `("name", function, length)`.
+    let docs = include_str!("../../src/documents.rs");
+    let at = docs
+        .find("pub(crate) fn install")
+        .expect("documents::install moved or was renamed");
+    let table = &docs[at..at + docs[at..].find("\n}\n").expect("install has no end")];
+    for line in table.lines() {
+        if let Some(name) = line
+            .trim()
+            .strip_prefix("(\"")
+            .and_then(|rest| rest.split('"').next())
+        {
+            out.insert(format!("paged.{name}"));
+        }
+    }
     out
 }
 
