@@ -62,6 +62,10 @@ function history(
       ...(amend !== undefined ? { amend } : {}),
       applied: out.applied,
     });
+    // The change event arrives with the reply, before the caller resumes.
+    if (out.applied)
+      for (const l of [...listeners])
+        l({ kind: "mutationApplied", pageIds: [], appliedSeq: out.appliedSeq });
     return out;
   };
   const move = (kind: "undoApplied" | "redoApplied") => {
@@ -151,6 +155,37 @@ describe("a refresh writes into ONE undo step [sheet.edit.undo]", () => {
       expect(h.sent.filter((s) => s.applied)).toHaveLength(1);
       expect(h.sent).toHaveLength(2);
     }
+  });
+
+  it("an undo after the commit but before the refresh begins: the refresh writes nothing (amendment 2)", async () => {
+    const h = history();
+    const steps = createRefreshSteps(h.host);
+    const label = await h.edit(); // the write's commit, seen with its reply
+    // The undo lands before the refresh begins (the registry names the step
+    // in a round trip of its own): it counts from the commit, not the begin.
+    h.undo();
+    const into = steps.begin(label.applied ? label.appliedSeq : undefined);
+    const r = await into.host.document.mutate(op("batch"));
+    expect(r.applied).toBe(false);
+    expect(
+      (await into.host.document.mutate(op("setPluginMetadata"))).applied,
+    ).toBe(false);
+    // Refused once, never written as a step of its own: the redo is kept.
+    expect(h.sent.slice(1)).toEqual([
+      { op: "batch", amend: 1, applied: false },
+    ]);
+  });
+
+  it("an undo before the commit leaves the commit the last step: the refresh joins it (amendment 2)", async () => {
+    const h = history();
+    const steps = createRefreshSteps(h.host);
+    await h.edit(); // 1: the step before the write
+    h.undo(); // reaches the document before the write's commit
+    const label = await h.edit(); // 2: the commit lands after the undo
+    const into = steps.begin(label.applied ? label.appliedSeq : undefined);
+    await into.host.document.mutate(op("batch"));
+    expect(h.sent.at(-1)).toEqual({ op: "batch", amend: 2, applied: true });
+    expect(into.step()).toBe(3);
   });
 
   it("when another step came first, the write lands as a step of its own and the rest joins it", async () => {
