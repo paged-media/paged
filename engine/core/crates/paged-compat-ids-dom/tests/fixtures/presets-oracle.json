@@ -323,7 +323,7 @@
         ],
         "output_condition": "FOGRA27",
         "pages": 2,
-        "pdfx": null,
+        "pdfx": "PDF/X-4",
         "tagged": false,
         "trim_box": [
           595.3,
@@ -331,7 +331,7 @@
         ],
         "version": "1.6"
       },
-      "paged_pdf_sha256": "27e2ef1319bfa9d2608bb5fc0b06c0bd420ba6492abe19ad435c1d0a53a6cfbe",
+      "paged_pdf_sha256": "2c347b792b6bb8a3e7f38973318720eebf0206a2c9feca1a7c518c5437983400",
       "pages": [
         {
           "metrics": {
@@ -1155,7 +1155,7 @@
         ],
         "output_condition": "FOGRA27",
         "pages": 12,
-        "pdfx": null,
+        "pdfx": "PDF/X-4",
         "tagged": false,
         "trim_box": [
           595.3,
@@ -1163,7 +1163,7 @@
         ],
         "version": "1.6"
       },
-      "paged_pdf_sha256": "62d27f43967c2e1b8b276d6764b310224ac2f3100228e6a672fd60dc3318c0d1",
+      "paged_pdf_sha256": "541429ef917a17bf3ff62eec9d5bf4d6f65bf8031c6895b719143a132f86d2fb",
       "pages": [
         {
           "metrics": {
@@ -2163,7 +2163,7 @@
         ],
         "output_condition": "FOGRA27",
         "pages": 14,
-        "pdfx": null,
+        "pdfx": "PDF/X-4",
         "tagged": false,
         "trim_box": [
           595.3,
@@ -2171,7 +2171,7 @@
         ],
         "version": "1.6"
       },
-      "paged_pdf_sha256": "5b390ff458b05f0671f213d9200cc48079874c7b6de2ee888c347083d6ab208d",
+      "paged_pdf_sha256": "62a93eaf3364be34c4ba2cb7ad3fe50942ba8556baa3a61a67ef4549f17e99e8",
       "pages": [
         {
           "metrics": {
