@@ -25,6 +25,7 @@ use std::net::TcpStream;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
+use paged_jobs::stub::Stub;
 use paged_test_resources::covers;
 
 use crate::golden::{check_golden, engine_root, golden_dir, Fx};
@@ -97,12 +98,18 @@ fn until(port: u16, id: &str, want: &str) {
     }
 }
 
-/// A job that runs until it is cancelled (or the server's time limit).
-const SPIN: &str = r#"{
-  "operation": "script",
-  "inputs": [{ "path": "spin.js", "data": "d2hpbGUgKHRydWUpIHt9" }],
-  "params": { "script": "spin.js" }
-}"#;
+/// A job that stays running while its input is fetched from a stalling
+/// stub: the one instance is taken, and a second job waits.
+fn slow(stub: &Stub) -> String {
+    format!(
+        r#"{{
+  "operation": "info",
+  "inputs": [{{ "path": "slow.idml", "url": "{}" }}],
+  "params": {{ "document": "slow.idml" }}
+}}"#,
+        stub.url("/slow.idml")
+    )
+}
 
 const EXPORT: &str = r#"{
   "operation": "export",
@@ -122,12 +129,14 @@ fn jobs_serve_and_its_client() {
     for c in ["serve", "submit", "status", "result", "cancel", "list"] {
         fx.help(&format!("paged jobs {c}"));
     }
-    fx.write(
-        "basic.idml",
-        std::fs::read(engine_root().join("corpus/ids-scripts/templates/basic.idml")).unwrap(),
-    );
+    let template =
+        std::fs::read(engine_root().join("corpus/ids-scripts/templates/basic.idml")).unwrap();
+    fx.write("basic.idml", &template);
+    let stub = Stub::start();
+    stub.file("/slow.idml", template);
+    stub.stall("/slow.idml", Duration::from_secs(4));
     fx.write("job.json", EXPORT);
-    fx.write("spin.json", SPIN);
+    fx.write("slow.json", slow(&stub));
     fx.write("bad.json", "{");
 
     // Usage errors.
@@ -167,10 +176,13 @@ fn jobs_serve_and_its_client() {
         .code(1)
         .golden("paged jobs list", "input-not-a-url");
 
-    // The server: one instance, the cloud routes on.
+    // The server: one instance, the cloud routes on, the stub's origin
+    // listed (on loopback, so private addresses allowed).
     let port = free_port();
-    let p = port.to_string();
-    let url = format!("http://127.0.0.1:{port}");
+    let p = format!("127.0.0.1:{port}");
+    let s = stub.origin().trim_start_matches("http://").to_string();
+    let url = format!("http://{p}");
+    let origin = stub.origin();
     let mut child = fx
         .command(
             env!("CARGO_BIN_EXE_paged"),
@@ -178,12 +190,15 @@ fn jobs_serve_and_its_client() {
                 "jobs",
                 "serve",
                 "--port",
-                &p,
+                &port.to_string(),
                 "--instances",
                 "1",
                 "--ids-cloud",
                 "--store",
                 "store",
+                "--allow-origin",
+                &origin,
+                "--allow-private-addresses",
             ],
         )
         .env_remove("PAGED_API_KEYS")
@@ -203,12 +218,12 @@ fn jobs_serve_and_its_client() {
         .code(0);
     let first = id_of(&run.stdout);
     run.mask(&first, "<ID>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs submit", "wait");
     fx.run(&["jobs", "status", &first, "--server", &url])
         .code(0)
         .mask(&first, "<ID>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs status", "succeeded");
     fx.run(&[
         "jobs",
@@ -218,24 +233,24 @@ fn jobs_serve_and_its_client() {
         &url,
     ])
     .code(1)
-    .mask(&p, "<PORT>")
+    .mask(&p, "127.0.0.1:<PORT>")
     .golden("paged jobs status", "input-no-such-job");
     fx.run(&["jobs", "result", &first, "--out", "got", "--server", &url])
         .code(0)
         .mask(&first, "<ID>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs result", "downloaded");
     assert!(fx.read("got/basic.pdf").starts_with(b"%PDF-"));
 
     // A job running, one queued behind it and cancelled, then the first.
     let run = fx
-        .run(&["jobs", "submit", "spin.json", "--server", &url])
+        .run(&["jobs", "submit", "slow.json", "--server", &url])
         .code(0);
-    let spinning = id_of(&run.stdout);
-    run.mask(&spinning, "<ID2>")
-        .mask(&p, "<PORT>")
+    let slow_id = id_of(&run.stdout);
+    run.mask(&slow_id, "<ID2>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs submit", "queued");
-    until(port, &spinning, "running");
+    until(port, &slow_id, "running");
     let run = fx
         .run(&["jobs", "submit", "job.json", "--server", &url])
         .code(0);
@@ -243,27 +258,27 @@ fn jobs_serve_and_its_client() {
     fx.run(&["jobs", "cancel", &queued, "--server", &url])
         .code(0)
         .mask(&queued, "<ID3>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs cancel", "queued-job");
     fx.run(&["jobs", "cancel", &queued, "--server", &url])
         .code(1)
         .mask(&queued, "<ID3>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs cancel", "input-ended");
     fx.run(&["jobs", "result", &queued, "--out", "none", "--server", &url])
         .code(1)
         .mask(&queued, "<ID3>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs result", "input-cancelled");
-    fx.run(&["jobs", "cancel", &spinning, "--server", &url])
+    fx.run(&["jobs", "cancel", &slow_id, "--server", &url])
         .code(0);
-    until(port, &spinning, "cancelled");
+    until(port, &slow_id, "cancelled");
     fx.run(&["jobs", "list", "--server", &url])
         .code(0)
         .mask(&first, "<ID>")
-        .mask(&spinning, "<ID2>")
+        .mask(&slow_id, "<ID2>")
         .mask(&queued, "<ID3>")
-        .mask(&p, "<PORT>")
+        .mask(&p, "127.0.0.1:<PORT>")
         .golden("paged jobs list", "three-jobs");
 
     // The routes: health, a refused origin, no such job, the cloud's
@@ -285,10 +300,17 @@ fn jobs_serve_and_its_client() {
     let greeting: String = String::from_utf8_lossy(&out.stderr)
         .lines()
         .take(2)
-        .map(|l| format!("{}\n", l.replace(&p, "<PORT>")))
+        .map(|l| {
+            format!(
+                "{}\n",
+                l.replace(&p, "127.0.0.1:<PORT>")
+                    .replace(&s, "127.0.0.1:<STUB>")
+            )
+        })
         .collect();
     let transcript = format!(
-        "$ paged jobs serve --port <PORT> --instances 1 --ids-cloud --store store\n\
+        "$ paged jobs serve --port <PORT> --instances 1 --ids-cloud --store store \
+         --allow-origin http://127.0.0.1:<STUB> --allow-private-addresses\n\
          --- stderr (first lines)\n{greeting}{transcript}"
     );
     check_golden(

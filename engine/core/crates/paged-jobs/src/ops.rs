@@ -857,8 +857,8 @@ fn merge_fields(app: &mut App, doc: DocHandle) -> Result<Value, JobError> {
     let mut fields = Vec::new();
     for frame in &template.spec.frames {
         match &frame.content {
-            paged_data_lower::merge::MergeFrameContent::Text { text } => {
-                for span in paged_data_lower::merge::placeholder_spans(text) {
+            data_lower::merge::MergeFrameContent::Text { text } => {
+                for span in data_lower::merge::placeholder_spans(text) {
                     fields.push(json!({
                         "field": span.field,
                         "kind": if span.image { "image" } else { "text" },
@@ -866,7 +866,7 @@ fn merge_fields(app: &mut App, doc: DocHandle) -> Result<Value, JobError> {
                     }));
                 }
             }
-            paged_data_lower::merge::MergeFrameContent::Image { field } => {
+            data_lower::merge::MergeFrameContent::Image { field } => {
                 fields.push(json!({
                     "field": field.trim_start_matches('@'),
                     "kind": "image",
