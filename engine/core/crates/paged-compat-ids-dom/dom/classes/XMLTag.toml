@@ -1,0 +1,41 @@
+# A tag of a document's XML structure (engine ADR 1358): paged's tag
+# (`doc.xmlTags`) under InDesign's names. Written by us from public
+# documentation and observed behaviour (PM-0022 §5).
+name = "XMLTag"
+collection = "XMLTags"
+specifier = "XML-tag"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "native:xml-member"
+
+# The tag's colour; a tag with none set shows the colour InDesign gives the
+# tag of its position.
+[[member]]
+name = "tagColor"
+type = "enum:UIColors"
+bind = "native:xml-member"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:xml-member"
+
+# Delete the tag.
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:xml-remove"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

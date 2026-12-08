@@ -1,0 +1,15 @@
+# How `importXML` meets the structure (engine ADR 1358): paged's merge and
+# append modes. The numbers as the desktop probe observed them.
+name = "XMLImportStyles"
+
+[[value]]
+name = "MERGE_IMPORT"
+fourcc = "XMmi"
+value = 1481469289
+source = "observed"
+
+[[value]]
+name = "APPEND_IMPORT"
+fourcc = "XMai"
+value = 1481466217
+source = "observed"

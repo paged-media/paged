@@ -1,7 +1,70 @@
-# A document's setup: facing pages, bleed and slug.
+# A document's setup: page size, facing pages, bleed and slug.
+# `app.documentPreferences` is one too: the setup a new document takes,
+# kept for the session (engine ADR 1359).
 name = "DocumentPreference"
 address = "doc"
 specifier = "document-preference"
+
+# The page size: every page of the document's size takes the new one, a
+# left-hand page keeping its spine edge, every other page its left edge
+# and every page its top (engine ADR 1359).
+[[member]]
+name = "pageWidth"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:page-size"
+
+[[member]]
+name = "pageHeight"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:page-size"
+
+# PORTRAIT unless the page is wider than tall; writing the other turns
+# every page of the document's size.
+[[member]]
+name = "pageOrientation"
+type = "enum:PageOrientation"
+access = "rw"
+bind = "native:page-orientation"
+
+# The first page's number: the first numbering section's start.
+[[member]]
+name = "startPageNumber"
+type = "number"
+access = "rw"
+bind = "native:start-page-number"
+
+# paged makes print documents: the web and mobile intents are refused.
+[[member]]
+name = "intent"
+type = "enum:DocumentIntentOptions"
+access = "rw"
+bind = "native:document-intent"
+
+# While one is true, writing one offset of the bleed (of the slug) writes
+# all four; kept for the session.
+[[member]]
+name = "documentBleedUniformSize"
+type = "bool"
+access = "rw"
+bind = "native:uniform-size"
+
+[[member]]
+name = "documentSlugUniformSize"
+type = "bool"
+access = "rw"
+bind = "native:uniform-size"
+
+# Black overprints when it prints (engine ADR 1357).
+[[member]]
+name = "overprintBlack"
+type = "bool"
+access = "rw"
+bind = "object:doc.documentOverprintBlack"
+default = "true"
 
 [[member]]
 name = "facingPages"
@@ -9,66 +72,70 @@ type = "bool"
 access = "rw"
 bind = "object:doc.facingPages"
 
+# Writing it adds pages at the end, or removes the last ones.
 [[member]]
 name = "pagesPerDocument"
 type = "number"
-bind = "object:doc.pageCount"
+access = "rw"
+bind = "native:pages-per-document"
 
+# The bleed and the slug: paged's rows; while the uniform size is on,
+# writing one offset writes all four.
 [[member]]
 name = "documentBleedTopOffset"
 type = "number"
 units = "v"
 access = "rw"
-bind = "object:doc.documentBleedTop"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "documentBleedBottomOffset"
 type = "number"
 units = "v"
 access = "rw"
-bind = "object:doc.documentBleedBottom"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "documentBleedInsideOrLeftOffset"
 type = "number"
 units = "h"
 access = "rw"
-bind = "object:doc.documentBleedInsideOrLeft"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "documentBleedOutsideOrRightOffset"
 type = "number"
 units = "h"
 access = "rw"
-bind = "object:doc.documentBleedOutsideOrRight"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "slugTopOffset"
 type = "number"
 units = "v"
 access = "rw"
-bind = "object:doc.documentSlugTop"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "slugBottomOffset"
 type = "number"
 units = "v"
 access = "rw"
-bind = "object:doc.documentSlugBottom"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "slugInsideOrLeftOffset"
 type = "number"
 units = "h"
 access = "rw"
-bind = "object:doc.documentSlugInsideOrLeft"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "slugRightOrOutsideOffset"
 type = "number"
 units = "h"
 access = "rw"
-bind = "object:doc.documentSlugRightOrOutside"
+bind = "native:bleed-offset"
 
 [[member]]
 name = "parent"

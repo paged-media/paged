@@ -1,0 +1,38 @@
+# The PDF/X level a PDF export conforms to. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "PDFXStandards"
+
+[[value]]
+name = "NONE"
+fourcc = "none"
+value = 1852796517
+source = "observed"
+
+[[value]]
+name = "PDFX1A2001_STANDARD"
+fourcc = "SC1a"
+value = 1396912481
+source = "observed"
+
+[[value]]
+name = "PDFX32002_STANDARD"
+fourcc = "SCX3"
+value = 1396922419
+source = "observed"
+
+[[value]]
+name = "PDFX1A2003_STANDARD"
+fourcc = "S1a3"
+value = 1395745075
+source = "observed"
+
+[[value]]
+name = "PDFX32003_STANDARD"
+fourcc = "SX33"
+value = 1398289203
+source = "observed"
+
+[[value]]
+name = "PDFX42010_STANDARD"
+fourcc = "SX4X"
+value = 1398289496
+source = "observed"

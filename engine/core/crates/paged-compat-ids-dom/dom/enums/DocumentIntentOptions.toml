@@ -1,0 +1,21 @@
+# What a document is made for (`documentPreferences.intent`), recorded from
+# InDesign 20.0.1.
+name = "DocumentIntentOptions"
+
+[[value]]
+name = "PRINT_INTENT"
+fourcc = "intp"
+value = 1768846448
+source = "observed"
+
+[[value]]
+name = "WEB_INTENT"
+fourcc = "intw"
+value = 1768846455
+source = "observed"
+
+[[value]]
+name = "MOBILE_INTENT"
+fourcc = "intm"
+value = 1768846445
+source = "observed"

@@ -1,0 +1,38 @@
+# How a PDF export compresses colour and greyscale pictures. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "BitmapCompression"
+
+[[value]]
+name = "NONE"
+fourcc = "none"
+value = 1852796517
+source = "observed"
+
+[[value]]
+name = "AUTO_COMPRESSION"
+fourcc = "aCmp"
+value = 1631808880
+source = "observed"
+
+[[value]]
+name = "JPEG"
+fourcc = "jpgf"
+value = 1785751398
+source = "observed"
+
+[[value]]
+name = "ZIP"
+fourcc = "zipC"
+value = 2053730371
+source = "observed"
+
+[[value]]
+name = "JPEG_2000"
+fourcc = "jpg2"
+value = 1785751346
+source = "observed"
+
+[[value]]
+name = "AUTOMATIC_JPEG_2000"
+fourcc = "ajp2"
+value = 1634365490
+source = "observed"

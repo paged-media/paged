@@ -1,0 +1,90 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "pdf-presets-export",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "c611ca641658b4c490b47fa375c63e79d3f55f93ba57864ad04e525002ac38ea",
+  "result": [
+    true,
+    true,
+    "ACROBAT_6",
+    100,
+    "RGB",
+    false
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 3,
+        "textFrames": [],
+        "stories": []
+      },
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/press.pdf",
+      "bytes": 23529,
+      "sha256": "eb1369290508f2a978f8a54d66ab7b8b4f13fe81dd0506539c3da92380e3ae4b"
+    },
+    {
+      "path": "output/small.pdf",
+      "bytes": 26324,
+      "sha256": "79353cd2ccce5d536ab9f70f08e8135b06cbb0edab98bc51bb462df3b313e04c"
+    }
+  ]
+}

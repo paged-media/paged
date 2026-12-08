@@ -90,6 +90,45 @@ answers `errorNumber` 0 and `<scriptResult><data xsi:type="xsd:string">paged: 2<
 `require("uxp").script` gives `args` (`name=value` strings) and `setResult`. AppleScript, Visual Basic and compiled `.jsxbin` are refused with a non-zero
 `errorNumber` and an `errorString` that says so.
 
+A UXP script's promises settle before its run ends, so `await` (also at the script's top level)
+and `.then` work (engine ADR 1359). `require("uxp").storage` is UXP's file system on the
+instance's sandbox: `localFileSystem` (`getEntryWithUrl`, `createEntryWithUrl` for `file:`,
+`plugin-temp:` and `plugin-data:` URLs, `getTemporaryFolder`, `getDataFolder`), entries
+(`name`, `nativePath` and `url` as sandbox paths, `isFile`, `isFolder`, `getMetadata`,
+`delete`, `moveTo`, `copyTo`), files (`read` and `write` with `formats.utf8` or
+`formats.binary`, `append`), folders (`getEntries`, `getEntry`, `createFile`, `createFolder`,
+`createEntry`, `renameEntry`). The pickers (`getFileForOpening`, `getFileForSaving`,
+`getFolder`) ask a user and are refused. `require("os")` gives `platform()`, `arch()`,
+`homedir()` and `tmpdir()` (the sandbox's `/home/user` and `/tmp`) and `EOL`. Any other module
+raises InDesign's `Module not found` error.
+
+`app.doScript` runs a function (called with `withArguments` as its one argument, the array, as
+InDesign passes it) or JavaScript source, text or a file (with an empty `arguments`, as
+InDesign gives it), in the run's engine; every `UndoModes` value is taken and the run stays one
+undo step per document (paged's undo steps carry no name). AppleScript, Visual Basic and UXP
+script through `doScript` are refused; a value that is no `ScriptLanguage` or `UndoModes`
+enumerator raises InDesign's 30477.
+
+Image export (`exportFile` with `ExportFormat.JPG` or `PNG_FORMAT`) reads the session's
+`app.jpegExportPreferences` and `app.pngExportPreferences` (InDesign's defaults: JPEG maximum
+quality at 150 ppi, PNG at 72 ppi): the resolution (1 to 2400), the range or `pageString`,
+`exportingSpread`, `useDocumentBleeds`, the colour space (RGB or gray) and, for a PNG,
+`transparentBackground`. The JPEG qualities LOW, MEDIUM, HIGH and MAXIMUM are paged's JPEG
+qualities 75, 78, 94 and 99; a PNG's quality changes nothing (it is lossless). A range writes
+the first image at the path and the others as `name2.jpg`, `name3.jpg`, …; a path without the
+extension gets it. CMYK JPEG, `antiAlias = false`, progressive JPEG and `simulateOverprint`
+are refused.
+
+`app.documentPresets` holds the built-in `[Default]` (also found as `[Standard]`, the German
+install's name) and the session's presets (`add`, `item`, `remove`; the built-in one cannot be
+removed); `app.documents.add(showingWindow, documentPreset, withProperties)` makes a document
+from a preset (an object or a name) or, as InDesign does, from `app.documentPreferences` and
+`app.marginPreferences` when there are properties or no preset. A document's
+`documentPreferences` sets `pageWidth`, `pageHeight` (every page of the old size is resized),
+`pageOrientation`, `pagesPerDocument`, `startPageNumber` (the first section's start),
+the bleed and slug with their uniform flags, and `overprintBlack`; `intent` is
+`PRINT_INTENT`, and WEB and MOBILE are refused.
+
 A session belongs to the connection that began it: send `BeginSession`, then the calls with the
 `sessionID` SOAP header on the same kept-alive connection, then `EndSession`. A header naming
 another connection's session is refused with `Client opened session with ID 1 but the SOAP header

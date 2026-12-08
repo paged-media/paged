@@ -1,0 +1,32 @@
+# The PDF version a PDF export writes, as Acrobat versions name it. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "AcrobatCompatibility"
+
+[[value]]
+name = "ACROBAT_4"
+fourcc = "Ac40"
+value = 1097020464
+source = "observed"
+
+[[value]]
+name = "ACROBAT_5"
+fourcc = "Ac50"
+value = 1097020720
+source = "observed"
+
+[[value]]
+name = "ACROBAT_6"
+fourcc = "Ac60"
+value = 1097020976
+source = "observed"
+
+[[value]]
+name = "ACROBAT_7"
+fourcc = "Ac70"
+value = 1097021232
+source = "observed"
+
+[[value]]
+name = "ACROBAT_8"
+fourcc = "Ac80"
+value = 1097021488
+source = "observed"

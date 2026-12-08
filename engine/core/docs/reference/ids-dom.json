@@ -2,18 +2,18 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 308,
-      "bound": 308,
+      "members": 515,
+      "bound": 515,
       "unsupported": 0,
-      "runnable": 308
+      "runnable": 515
     },
     "percent": 100.0,
     "byClass": {
       "Application": {
-        "members": 15,
-        "bound": 15,
+        "members": 21,
+        "bound": 21,
         "unsupported": 0,
-        "runnable": 15
+        "runnable": 21
       },
       "CharacterStyle": {
         "members": 8,
@@ -28,16 +28,22 @@
         "runnable": 3
       },
       "Document": {
-        "members": 40,
-        "bound": 40,
+        "members": 45,
+        "bound": 45,
         "unsupported": 0,
-        "runnable": 40
+        "runnable": 45
       },
       "DocumentPreference": {
-        "members": 13,
-        "bound": 13,
+        "members": 21,
+        "bound": 21,
         "unsupported": 0,
-        "runnable": 13
+        "runnable": 21
+      },
+      "DocumentPreset": {
+        "members": 29,
+        "bound": 29,
+        "unsupported": 0,
+        "runnable": 29
       },
       "ErrorListError": {
         "members": 6,
@@ -62,6 +68,12 @@
         "bound": 8,
         "unsupported": 0,
         "runnable": 8
+      },
+      "JPEGExportPreference": {
+        "members": 11,
+        "bound": 11,
+        "unsupported": 0,
+        "runnable": 11
       },
       "Layer": {
         "members": 19,
@@ -100,16 +112,22 @@
         "runnable": 0
       },
       "PDFExportPreference": {
-        "members": 1,
-        "bound": 1,
+        "members": 46,
+        "bound": 46,
         "unsupported": 0,
-        "runnable": 1
+        "runnable": 46
       },
       "PDFExportPreset": {
-        "members": 3,
-        "bound": 3,
+        "members": 47,
+        "bound": 47,
         "unsupported": 0,
-        "runnable": 3
+        "runnable": 47
+      },
+      "PNGExportPreference": {
+        "members": 10,
+        "bound": 10,
+        "unsupported": 0,
+        "runnable": 10
       },
       "Page": {
         "members": 26,
@@ -118,10 +136,10 @@
         "runnable": 26
       },
       "PageItem": {
-        "members": 38,
-        "bound": 38,
+        "members": 41,
+        "bound": 41,
         "unsupported": 0,
-        "runnable": 38
+        "runnable": 41
       },
       "Paragraph": {
         "members": 4,
@@ -194,27 +212,57 @@
         "bound": 6,
         "unsupported": 0,
         "runnable": 6
+      },
+      "XMLAttribute": {
+        "members": 5,
+        "bound": 5,
+        "unsupported": 0,
+        "runnable": 5
+      },
+      "XMLElement": {
+        "members": 15,
+        "bound": 15,
+        "unsupported": 0,
+        "runnable": 15
+      },
+      "XMLExportPreference": {
+        "members": 10,
+        "bound": 10,
+        "unsupported": 0,
+        "runnable": 10
+      },
+      "XMLImportPreference": {
+        "members": 10,
+        "bound": 10,
+        "unsupported": 0,
+        "runnable": 10
+      },
+      "XMLTag": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 6
       }
     },
     "byBind": {
       "collection": 2,
-      "native": 177,
-      "noop": 2,
-      "object": 116,
+      "native": 363,
+      "noop": 31,
+      "object": 108,
       "session": 11
     }
   },
   "census": {
-    "weightedMembers": 67.1,
-    "servedUsage": 11348,
+    "weightedMembers": 69.0,
+    "servedUsage": 11668,
     "totalUsage": 16915,
     "members": 854,
-    "served": 301,
+    "served": 336,
     "bySource": {
       "collections": 1282,
-      "enumerations": 825,
+      "enumerations": 874,
       "language": 3831,
-      "objectModel": 5410
+      "objectModel": 5681
     },
     "unserved": [
       [
@@ -224,10 +272,6 @@
       [
         "text",
         123
-      ],
-      [
-        "value",
-        105
       ],
       [
         "width",
@@ -314,14 +358,6 @@
         37
       ],
       [
-        "pageHeight",
-        36
-      ],
-      [
-        "pageWidth",
-        36
-      ],
-      [
         "active",
         35
       ],
@@ -376,21 +412,33 @@
       [
         "onChange",
         28
+      ],
+      [
+        "center",
+        27
+      ],
+      [
+        "graphics",
+        26
+      ],
+      [
+        "items",
+        26
       ]
     ],
-    "weightedMembersServer": 78.2,
-    "serverServedUsage": 10274,
+    "weightedMembersServer": 80.1,
+    "serverServedUsage": 10523,
     "serverTotalUsage": 13142,
     "desktopMembers": 373,
     "desktopUsage": 3773,
-    "scriptsCovered": 27.2,
-    "scriptsCoveredServer": 44.8,
+    "scriptsCovered": 27.3,
+    "scriptsCoveredServer": 45.1,
     "scripts": {
       "rule": "A script is a desktop script when it uses ScriptUI (Window, ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, selection, active document or window, dialog object, copy or paste: Adobe's public documentation, cited there); compiled scripts count apart. A member is left out of the server's weighted coverage when it is listed, or when every census script that uses it is a desktop script.",
       "total": 798,
-      "covered": 217,
+      "covered": 218,
       "server": 355,
-      "serverCovered": 159,
+      "serverCovered": 160,
       "desktopOnly": 440,
       "compiled": 3,
       "blocking": [
@@ -475,20 +523,12 @@
           8
         ],
         [
-          "value",
-          8
-        ],
-        [
           "color",
           7
         ],
         [
           "warn",
           7
-        ],
-        [
-          "EXPORT_ALL",
-          6
         ],
         [
           "pathPoints",
@@ -516,10 +556,6 @@
         ],
         [
           "Log",
-          5
-        ],
-        [
-          "MAXIMUM",
           5
         ],
         [
@@ -553,6 +589,18 @@
         [
           "querySelector",
           5
+        ],
+        [
+          "rect",
+          5
+        ],
+        [
+          "textFramePreferences",
+          5
+        ],
+        [
+          "OPEN_PATH",
+          4
         ]
       ]
     }
@@ -637,6 +685,54 @@
           "units": "none",
           "access": "r",
           "bind": "native:pdf-export-preferences"
+        },
+        {
+          "name": "jpegExportPreferences",
+          "kind": "property",
+          "type": "JPEGExportPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:own-object"
+        },
+        {
+          "name": "pngExportPreferences",
+          "kind": "property",
+          "type": "PNGExportPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:own-object"
+        },
+        {
+          "name": "documentPresets",
+          "kind": "property",
+          "type": "DocumentPresets",
+          "units": "none",
+          "access": "r",
+          "bind": "native:document-presets"
+        },
+        {
+          "name": "documentPreferences",
+          "kind": "property",
+          "type": "DocumentPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:own-object"
+        },
+        {
+          "name": "marginPreferences",
+          "kind": "property",
+          "type": "MarginPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:own-object"
+        },
+        {
+          "name": "importFile",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:import-file"
         },
         {
           "name": "serverSettings",
@@ -898,6 +994,46 @@
           "bind": "native:document-fonts"
         },
         {
+          "name": "xmlElements",
+          "kind": "property",
+          "type": "XMLElements",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "xmlTags",
+          "kind": "property",
+          "type": "XMLTags",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "importXML",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-import"
+        },
+        {
+          "name": "xmlImportPreferences",
+          "kind": "property",
+          "type": "XMLImportPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "xmlExportPreferences",
+          "kind": "property",
+          "type": "XMLExportPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
           "name": "rectangles",
           "kind": "property",
           "type": "Rectangles",
@@ -1131,6 +1267,71 @@
       "specifier": "document-preference",
       "members": [
         {
+          "name": "pageWidth",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:page-size"
+        },
+        {
+          "name": "pageHeight",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:page-size"
+        },
+        {
+          "name": "pageOrientation",
+          "kind": "property",
+          "type": "enum:PageOrientation",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:page-orientation"
+        },
+        {
+          "name": "startPageNumber",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:start-page-number"
+        },
+        {
+          "name": "intent",
+          "kind": "property",
+          "type": "enum:DocumentIntentOptions",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-intent"
+        },
+        {
+          "name": "documentBleedUniformSize",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:uniform-size"
+        },
+        {
+          "name": "documentSlugUniformSize",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:uniform-size"
+        },
+        {
+          "name": "overprintBlack",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:doc.documentOverprintBlack",
+          "default": "true"
+        },
+        {
           "name": "facingPages",
           "kind": "property",
           "type": "bool",
@@ -1143,8 +1344,8 @@
           "kind": "property",
           "type": "number",
           "units": "none",
-          "access": "r",
-          "bind": "object:doc.pageCount"
+          "access": "rw",
+          "bind": "native:pages-per-document"
         },
         {
           "name": "documentBleedTopOffset",
@@ -1152,7 +1353,7 @@
           "type": "number",
           "units": "v",
           "access": "rw",
-          "bind": "object:doc.documentBleedTop"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "documentBleedBottomOffset",
@@ -1160,7 +1361,7 @@
           "type": "number",
           "units": "v",
           "access": "rw",
-          "bind": "object:doc.documentBleedBottom"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "documentBleedInsideOrLeftOffset",
@@ -1168,7 +1369,7 @@
           "type": "number",
           "units": "h",
           "access": "rw",
-          "bind": "object:doc.documentBleedInsideOrLeft"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "documentBleedOutsideOrRightOffset",
@@ -1176,7 +1377,7 @@
           "type": "number",
           "units": "h",
           "access": "rw",
-          "bind": "object:doc.documentBleedOutsideOrRight"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "slugTopOffset",
@@ -1184,7 +1385,7 @@
           "type": "number",
           "units": "v",
           "access": "rw",
-          "bind": "object:doc.documentSlugTop"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "slugBottomOffset",
@@ -1192,7 +1393,7 @@
           "type": "number",
           "units": "v",
           "access": "rw",
-          "bind": "object:doc.documentSlugBottom"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "slugInsideOrLeftOffset",
@@ -1200,7 +1401,7 @@
           "type": "number",
           "units": "h",
           "access": "rw",
-          "bind": "object:doc.documentSlugInsideOrLeft"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "slugRightOrOutsideOffset",
@@ -1208,7 +1409,7 @@
           "type": "number",
           "units": "h",
           "access": "rw",
-          "bind": "object:doc.documentSlugRightOrOutside"
+          "bind": "native:bleed-offset"
         },
         {
           "name": "parent",
@@ -1225,6 +1426,272 @@
           "units": "none",
           "access": "r",
           "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "DocumentPreset",
+      "extends": null,
+      "collection": "DocumentPresets",
+      "address": null,
+      "specifier": "document-preset",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset"
+        },
+        {
+          "name": "pageWidth",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "595.275590551"
+        },
+        {
+          "name": "pageHeight",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "841.889763778"
+        },
+        {
+          "name": "pageOrientation",
+          "kind": "property",
+          "type": "enum:PageOrientation",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "PageOrientation.PORTRAIT"
+        },
+        {
+          "name": "pageSize",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "\"A4\""
+        },
+        {
+          "name": "pagesPerDocument",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "1"
+        },
+        {
+          "name": "facingPages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "true"
+        },
+        {
+          "name": "startPageNumber",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "1"
+        },
+        {
+          "name": "top",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "36"
+        },
+        {
+          "name": "bottom",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "36"
+        },
+        {
+          "name": "left",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "36"
+        },
+        {
+          "name": "right",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "36"
+        },
+        {
+          "name": "columnCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "1"
+        },
+        {
+          "name": "columnGutter",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "12"
+        },
+        {
+          "name": "documentBleedTopOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "documentBleedBottomOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "documentBleedInsideOrLeftOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "documentBleedOutsideOrRightOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "documentBleedUniformSize",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "true"
+        },
+        {
+          "name": "slugTopOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "slugBottomOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "slugInsideOrLeftOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "slugRightOrOutsideOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "0"
+        },
+        {
+          "name": "documentSlugUniformSize",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "false"
+        },
+        {
+          "name": "intent",
+          "kind": "property",
+          "type": "enum:DocumentIntentOptions",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "DocumentIntentOptions.PRINT_INTENT"
+        },
+        {
+          "name": "createPrimaryTextFrame",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:document-preset",
+          "default": "false"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:document-preset-remove"
         },
         {
           "name": "toSpecifier",
@@ -1452,6 +1919,114 @@
           "units": "none",
           "access": "r",
           "bind": "object:frame.groups"
+        }
+      ]
+    },
+    {
+      "name": "JPEGExportPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/jpeg-export-preference",
+      "members": [
+        {
+          "name": "jpegQuality",
+          "kind": "property",
+          "type": "enum:JPEGOptionsQuality",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "JPEGOptionsQuality.MAXIMUM"
+        },
+        {
+          "name": "exportResolution",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "150"
+        },
+        {
+          "name": "jpegColorSpace",
+          "kind": "property",
+          "type": "enum:JpegColorSpaceEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "JpegColorSpaceEnum.RGB"
+        },
+        {
+          "name": "antiAlias",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "true"
+        },
+        {
+          "name": "useDocumentBleeds",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
+        },
+        {
+          "name": "jpegExportRange",
+          "kind": "property",
+          "type": "enum:ExportRangeOrAllPages",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "ExportRangeOrAllPages.EXPORT_ALL"
+        },
+        {
+          "name": "pageString",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "exportingSpread",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
+        },
+        {
+          "name": "jpegRenderingStyle",
+          "kind": "property",
+          "type": "enum:JPEGOptionsFormat",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "JPEGOptionsFormat.BASELINE_ENCODING"
+        },
+        {
+          "name": "embedColorProfile",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
+        },
+        {
+          "name": "simulateOverprint",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
         }
       ]
     },
@@ -2043,6 +2618,409 @@
           "access": "rw",
           "bind": "native:pdf-page-range",
           "default": "PageRange.ALL_PAGES"
+        },
+        {
+          "name": "acrobatCompatibility",
+          "kind": "property",
+          "type": "enum:AcrobatCompatibility",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "AcrobatCompatibility.ACROBAT_5"
+        },
+        {
+          "name": "standardsCompliance",
+          "kind": "property",
+          "type": "enum:PDFXStandards",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "PDFXStandards.NONE"
+        },
+        {
+          "name": "pdfColorSpace",
+          "kind": "property",
+          "type": "enum:PDFColorSpace",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "PDFColorSpace.UNCHANGED_COLOR_SPACE"
+        },
+        {
+          "name": "colorBitmapSampling",
+          "kind": "property",
+          "type": "enum:Sampling",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "Sampling.BICUBIC_DOWNSAMPLE"
+        },
+        {
+          "name": "colorBitmapSamplingDPI",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "300"
+        },
+        {
+          "name": "thresholdToCompressColor",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "450"
+        },
+        {
+          "name": "colorBitmapCompression",
+          "kind": "property",
+          "type": "enum:BitmapCompression",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "BitmapCompression.AUTO_COMPRESSION"
+        },
+        {
+          "name": "colorBitmapQuality",
+          "kind": "property",
+          "type": "enum:CompressionQuality",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "CompressionQuality.MAXIMUM"
+        },
+        {
+          "name": "grayscaleBitmapSampling",
+          "kind": "property",
+          "type": "enum:Sampling",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "Sampling.BICUBIC_DOWNSAMPLE"
+        },
+        {
+          "name": "grayscaleBitmapSamplingDPI",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "300"
+        },
+        {
+          "name": "thresholdToCompressGray",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "450"
+        },
+        {
+          "name": "grayscaleBitmapCompression",
+          "kind": "property",
+          "type": "enum:BitmapCompression",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "BitmapCompression.AUTO_COMPRESSION"
+        },
+        {
+          "name": "grayscaleBitmapQuality",
+          "kind": "property",
+          "type": "enum:CompressionQuality",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "CompressionQuality.MAXIMUM"
+        },
+        {
+          "name": "monochromeBitmapSampling",
+          "kind": "property",
+          "type": "enum:Sampling",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "Sampling.BICUBIC_DOWNSAMPLE"
+        },
+        {
+          "name": "monochromeBitmapSamplingDPI",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "1200"
+        },
+        {
+          "name": "thresholdToCompressMonochrome",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "1800"
+        },
+        {
+          "name": "monochromeBitmapCompression",
+          "kind": "property",
+          "type": "enum:MonoBitmapCompression",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "MonoBitmapCompression.CCIT4"
+        },
+        {
+          "name": "subsetFontsBelow",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "100"
+        },
+        {
+          "name": "cropMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "registrationMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "colorBars",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "pageInformationMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "bleedMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "pageMarksOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "6"
+        },
+        {
+          "name": "useDocumentBleedWithPDF",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "bleedTop",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "0"
+        },
+        {
+          "name": "bleedBottom",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "0"
+        },
+        {
+          "name": "bleedInside",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "0"
+        },
+        {
+          "name": "bleedOutside",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "0"
+        },
+        {
+          "name": "includeSlugWithPDF",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeHyperlinks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeBookmarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeStructure",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "true"
+        },
+        {
+          "name": "exportReaderSpreads",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "exportGuidesAndGrids",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "exportNonprintingObjects",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "false"
+        },
+        {
+          "name": "exportLayers",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "false"
+        },
+        {
+          "name": "generateThumbnails",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "false"
+        },
+        {
+          "name": "optimizePDF",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "true"
+        },
+        {
+          "name": "compressTextAndLineArt",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "true"
+        },
+        {
+          "name": "cropImagesToFrames",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "true"
+        },
+        {
+          "name": "outputCondition",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "outputConditionName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged's PDF export has no such setting",
+          "default": "\"\""
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -2062,6 +3040,358 @@
           "bind": "native:preset-name"
         },
         {
+          "name": "acrobatCompatibility",
+          "kind": "property",
+          "type": "enum:AcrobatCompatibility",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "standardsCompliance",
+          "kind": "property",
+          "type": "enum:PDFXStandards",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "pdfColorSpace",
+          "kind": "property",
+          "type": "enum:PDFColorSpace",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "colorBitmapSampling",
+          "kind": "property",
+          "type": "enum:Sampling",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "colorBitmapSamplingDPI",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "thresholdToCompressColor",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "colorBitmapCompression",
+          "kind": "property",
+          "type": "enum:BitmapCompression",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "colorBitmapQuality",
+          "kind": "property",
+          "type": "enum:CompressionQuality",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "grayscaleBitmapSampling",
+          "kind": "property",
+          "type": "enum:Sampling",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "grayscaleBitmapSamplingDPI",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "thresholdToCompressGray",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "grayscaleBitmapCompression",
+          "kind": "property",
+          "type": "enum:BitmapCompression",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "grayscaleBitmapQuality",
+          "kind": "property",
+          "type": "enum:CompressionQuality",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "monochromeBitmapSampling",
+          "kind": "property",
+          "type": "enum:Sampling",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "monochromeBitmapSamplingDPI",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "thresholdToCompressMonochrome",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "monochromeBitmapCompression",
+          "kind": "property",
+          "type": "enum:MonoBitmapCompression",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "subsetFontsBelow",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "cropMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "registrationMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "colorBars",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "pageInformationMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "bleedMarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "pageMarksOffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "useDocumentBleedWithPDF",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "bleedTop",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "bleedBottom",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "bleedInside",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "bleedOutside",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "includeSlugWithPDF",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "includeHyperlinks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "includeBookmarks",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "includeStructure",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "exportReaderSpreads",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "exportGuidesAndGrids",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "exportNonprintingObjects",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "exportLayers",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "generateThumbnails",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "optimizePDF",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "compressTextAndLineArt",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "cropImagesToFrames",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "outputCondition",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "outputConditionName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-remove"
+        },
+        {
           "name": "isValid",
           "kind": "property",
           "type": "bool",
@@ -2076,6 +3406,105 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "PNGExportPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/png-export-preference",
+      "members": [
+        {
+          "name": "pngQuality",
+          "kind": "property",
+          "type": "enum:PNGQualityEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "PNGQualityEnum.MEDIUM"
+        },
+        {
+          "name": "exportResolution",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "72"
+        },
+        {
+          "name": "pngColorSpace",
+          "kind": "property",
+          "type": "enum:PNGColorSpaceEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "PNGColorSpaceEnum.RGB"
+        },
+        {
+          "name": "antiAlias",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "true"
+        },
+        {
+          "name": "useDocumentBleeds",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
+        },
+        {
+          "name": "pngExportRange",
+          "kind": "property",
+          "type": "enum:ExportRangeOrAllPages",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "ExportRangeOrAllPages.EXPORT_ALL"
+        },
+        {
+          "name": "pageString",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "exportingSpread",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
+        },
+        {
+          "name": "transparentBackground",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
+        },
+        {
+          "name": "simulateOverprint",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:image-export-preference",
+          "default": "false"
         }
       ]
     },
@@ -2518,6 +3947,30 @@
           "units": "none",
           "access": "r",
           "bind": "native:place"
+        },
+        {
+          "name": "markup",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-markup"
+        },
+        {
+          "name": "placeXML",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-place"
+        },
+        {
+          "name": "associatedXMLElement",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
         },
         {
           "name": "bringToFront",
@@ -3301,6 +4754,439 @@
           "bind": "native:to-specifier"
         }
       ]
+    },
+    {
+      "name": "XMLAttribute",
+      "extends": null,
+      "collection": "XMLAttributes",
+      "address": null,
+      "specifier": "XML-attribute",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "value",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "XMLElement",
+      "extends": null,
+      "collection": "XMLElements",
+      "address": null,
+      "specifier": "XML-element",
+      "members": [
+        {
+          "name": "markupTag",
+          "kind": "property",
+          "type": "XMLTag",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "xmlElements",
+          "kind": "property",
+          "type": "XMLElements",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "xmlAttributes",
+          "kind": "property",
+          "type": "XMLAttributes",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "xmlContent",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "any",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "placeXML",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-place"
+        },
+        {
+          "name": "evaluateXPathExpression",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-xpath"
+        },
+        {
+          "name": "importXML",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-import"
+        },
+        {
+          "name": "untag",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-untag"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "XMLExportPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/xml-export-preference",
+      "members": [
+        {
+          "name": "characterReferences",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:read by the XML export (characterReferences)",
+          "default": "false"
+        },
+        {
+          "name": "fileEncoding",
+          "kind": "property",
+          "type": "enum:XMLFileEncoding",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by the XML export unless UTF8",
+          "default": "XMLFileEncoding.UTF8"
+        },
+        {
+          "name": "exportFromSelected",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a server has no selection: the export starts at the root",
+          "default": "false"
+        },
+        {
+          "name": "excludeDtd",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged keeps no DTD, so none is written",
+          "default": "true"
+        },
+        {
+          "name": "viewAfterExport",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a server shows nothing",
+          "default": "false"
+        },
+        {
+          "name": "ruby",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by the XML export when true",
+          "default": "false"
+        },
+        {
+          "name": "allowTransform",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by the XML export when true",
+          "default": "false"
+        },
+        {
+          "name": "copyOriginalImages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by the XML export when true",
+          "default": "false"
+        },
+        {
+          "name": "copyOptimizedImages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by the XML export when true",
+          "default": "false"
+        },
+        {
+          "name": "copyFormattedImages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by the XML export when true",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "name": "XMLImportPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/xml-import-preference",
+      "members": [
+        {
+          "name": "importStyle",
+          "kind": "property",
+          "type": "enum:XMLImportStyles",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:read by importXML (mode)",
+          "default": "XMLImportStyles.MERGE_IMPORT"
+        },
+        {
+          "name": "repeatTextElements",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:read by importXML (cloneRepeats)",
+          "default": "true"
+        },
+        {
+          "name": "ignoreWhitespace",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:read by importXML (ignoreWhitespace)",
+          "default": "false"
+        },
+        {
+          "name": "importToSelected",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a server has no selection: the import goes to the root",
+          "default": "true"
+        },
+        {
+          "name": "ignoreUnmatchedIncoming",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:InDesign was not seen to honour it either",
+          "default": "false"
+        },
+        {
+          "name": "importTextIntoTables",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:no structure maps onto tables yet",
+          "default": "true"
+        },
+        {
+          "name": "importCALSTables",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:no structure maps onto tables yet",
+          "default": "true"
+        },
+        {
+          "name": "createLinkToXML",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by importXML when true",
+          "default": "false"
+        },
+        {
+          "name": "removeUnmatchedExisting",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by importXML when true",
+          "default": "false"
+        },
+        {
+          "name": "allowTransform",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:refused by importXML when true",
+          "default": "false"
+        }
+      ]
+    },
+    {
+      "name": "XMLTag",
+      "extends": null,
+      "collection": "XMLTags",
+      "address": null,
+      "specifier": "XML-tag",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "tagColor",
+          "kind": "property",
+          "type": "enum:UIColors",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-member"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:xml-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
     }
   ],
   "collections": [
@@ -3315,6 +5201,10 @@
     {
       "name": "Documents",
       "item": "Document"
+    },
+    {
+      "name": "DocumentPresets",
+      "item": "DocumentPreset"
     },
     {
       "name": "ErrorListErrors",
@@ -3395,9 +5285,56 @@
     {
       "name": "TextFrames",
       "item": "TextFrame"
+    },
+    {
+      "name": "XMLAttributes",
+      "item": "XMLAttribute"
+    },
+    {
+      "name": "XMLElements",
+      "item": "XMLElement"
+    },
+    {
+      "name": "XMLTags",
+      "item": "XMLTag"
     }
   ],
   "enums": [
+    {
+      "name": "AcrobatCompatibility",
+      "values": [
+        {
+          "name": "ACROBAT_4",
+          "value": 1097020464,
+          "fourcc": "Ac40",
+          "source": "observed"
+        },
+        {
+          "name": "ACROBAT_5",
+          "value": 1097020720,
+          "fourcc": "Ac50",
+          "source": "observed"
+        },
+        {
+          "name": "ACROBAT_6",
+          "value": 1097020976,
+          "fourcc": "Ac60",
+          "source": "observed"
+        },
+        {
+          "name": "ACROBAT_7",
+          "value": 1097021232,
+          "fourcc": "Ac70",
+          "source": "observed"
+        },
+        {
+          "name": "ACROBAT_8",
+          "value": 1097021488,
+          "fourcc": "Ac80",
+          "source": "observed"
+        }
+      ]
+    },
     {
       "name": "AnchorPoint",
       "values": [
@@ -3464,6 +5401,47 @@
           "name": "AUTO_VALUE",
           "value": 1635087471,
           "fourcc": "auto",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "BitmapCompression",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 1852796517,
+          "fourcc": "none",
+          "source": "observed"
+        },
+        {
+          "name": "AUTO_COMPRESSION",
+          "value": 1631808880,
+          "fourcc": "aCmp",
+          "source": "observed"
+        },
+        {
+          "name": "JPEG",
+          "value": 1785751398,
+          "fourcc": "jpgf",
+          "source": "observed"
+        },
+        {
+          "name": "ZIP",
+          "value": 2053730371,
+          "fourcc": "zipC",
+          "source": "observed"
+        },
+        {
+          "name": "JPEG_2000",
+          "value": 1785751346,
+          "fourcc": "jpg2",
+          "source": "observed"
+        },
+        {
+          "name": "AUTOMATIC_JPEG_2000",
+          "value": 1634365490,
+          "fourcc": "ajp2",
           "source": "observed"
         }
       ]
@@ -3557,6 +5535,53 @@
       ]
     },
     {
+      "name": "CompressionQuality",
+      "values": [
+        {
+          "name": "MINIMUM",
+          "value": 1701727598,
+          "fourcc": "enMn",
+          "source": "observed"
+        },
+        {
+          "name": "LOW",
+          "value": 1701727351,
+          "fourcc": "enLw",
+          "source": "observed"
+        },
+        {
+          "name": "MEDIUM",
+          "value": 1701727588,
+          "fourcc": "enMd",
+          "source": "observed"
+        },
+        {
+          "name": "HIGH",
+          "value": 1701726313,
+          "fourcc": "enHi",
+          "source": "observed"
+        },
+        {
+          "name": "MAXIMUM",
+          "value": 1701727608,
+          "fourcc": "enMx",
+          "source": "observed"
+        },
+        {
+          "name": "FOUR_BIT",
+          "value": 1701721186,
+          "fourcc": "en4b",
+          "source": "observed"
+        },
+        {
+          "name": "EIGHT_BIT",
+          "value": 1701722210,
+          "fourcc": "en8b",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "CoordinateSpaces",
       "values": [
         {
@@ -3592,6 +5617,29 @@
       ]
     },
     {
+      "name": "DocumentIntentOptions",
+      "values": [
+        {
+          "name": "PRINT_INTENT",
+          "value": 1768846448,
+          "fourcc": "intp",
+          "source": "observed"
+        },
+        {
+          "name": "WEB_INTENT",
+          "value": 1768846455,
+          "fourcc": "intw",
+          "source": "observed"
+        },
+        {
+          "name": "MOBILE_INTENT",
+          "value": 1768846445,
+          "fourcc": "intm",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "ExportFormat",
       "values": [
         {
@@ -3616,6 +5664,58 @@
           "name": "INDESIGN_MARKUP",
           "value": 1768189292,
           "fourcc": "idml",
+          "source": "observed"
+        },
+        {
+          "name": "XML",
+          "value": 1481460768,
+          "fourcc": "XML ",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ExportPresetFormat",
+      "values": [
+        {
+          "name": "PDF_EXPORT_PRESETS_FORMAT",
+          "value": 1716745324,
+          "fourcc": "fStl",
+          "source": "observed"
+        },
+        {
+          "name": "PRINTER_PRESETS_FORMAT",
+          "value": 1918071916,
+          "fourcc": "rStl",
+          "source": "observed"
+        },
+        {
+          "name": "FLATTENER_PRESETS_FORMAT",
+          "value": 1951626348,
+          "fourcc": "tStl",
+          "source": "observed"
+        },
+        {
+          "name": "DOCUMENT_PRESETS_FORMAT",
+          "value": 1683190892,
+          "fourcc": "dStl",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ExportRangeOrAllPages",
+      "values": [
+        {
+          "name": "EXPORT_RANGE",
+          "value": 1785742674,
+          "fourcc": "jpER",
+          "source": "observed"
+        },
+        {
+          "name": "EXPORT_ALL",
+          "value": 1785742657,
+          "fourcc": "jpEA",
           "source": "observed"
         }
       ]
@@ -3698,6 +5798,75 @@
           "name": "UNKNOWN",
           "value": 1433299822,
           "fourcc": "Unkn",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "JPEGOptionsFormat",
+      "values": [
+        {
+          "name": "BASELINE_ENCODING",
+          "value": 1785751394,
+          "fourcc": "jpgb",
+          "source": "observed"
+        },
+        {
+          "name": "PROGRESSIVE_ENCODING",
+          "value": 1785751408,
+          "fourcc": "jpgp",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "JPEGOptionsQuality",
+      "values": [
+        {
+          "name": "LOW",
+          "value": 1701727351,
+          "fourcc": "enLw",
+          "source": "observed"
+        },
+        {
+          "name": "MEDIUM",
+          "value": 1701727588,
+          "fourcc": "enMd",
+          "source": "observed"
+        },
+        {
+          "name": "HIGH",
+          "value": 1701726313,
+          "fourcc": "enHi",
+          "source": "observed"
+        },
+        {
+          "name": "MAXIMUM",
+          "value": 1701727608,
+          "fourcc": "enMx",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "JpegColorSpaceEnum",
+      "values": [
+        {
+          "name": "RGB",
+          "value": 1666336578,
+          "fourcc": "cRGB",
+          "source": "observed"
+        },
+        {
+          "name": "CMYK",
+          "value": 1129142603,
+          "fourcc": "CMYK",
+          "source": "observed"
+        },
+        {
+          "name": "GRAY",
+          "value": 1766290041,
+          "fourcc": "iGry",
           "source": "observed"
         }
       ]
@@ -3883,6 +6052,41 @@
       ]
     },
     {
+      "name": "MonoBitmapCompression",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 1852796517,
+          "fourcc": "none",
+          "source": "observed"
+        },
+        {
+          "name": "CCIT3",
+          "value": 1128879155,
+          "fourcc": "CIT3",
+          "source": "observed"
+        },
+        {
+          "name": "CCIT4",
+          "value": 1128879156,
+          "fourcc": "CIT4",
+          "source": "observed"
+        },
+        {
+          "name": "ZIP",
+          "value": 2053730371,
+          "fourcc": "zipC",
+          "source": "observed"
+        },
+        {
+          "name": "RUN_LENGTH",
+          "value": 1919839299,
+          "fourcc": "rnlC",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "NothingEnum",
       "values": [
         {
@@ -3890,6 +6094,151 @@
           "value": 1851876449,
           "fourcc": "nada",
           "source": "public-doc"
+        }
+      ]
+    },
+    {
+      "name": "PDFColorSpace",
+      "values": [
+        {
+          "name": "RGB",
+          "value": 1666336578,
+          "fourcc": "cRGB",
+          "source": "observed"
+        },
+        {
+          "name": "CMYK",
+          "value": 1129142603,
+          "fourcc": "CMYK",
+          "source": "observed"
+        },
+        {
+          "name": "UNCHANGED_COLOR_SPACE",
+          "value": 1970161251,
+          "fourcc": "unFc",
+          "source": "observed"
+        },
+        {
+          "name": "REPURPOSE_RGB",
+          "value": 1917994818,
+          "fourcc": "rRGB",
+          "source": "observed"
+        },
+        {
+          "name": "REPURPOSE_CMYK",
+          "value": 1917013337,
+          "fourcc": "rCMY",
+          "source": "observed"
+        },
+        {
+          "name": "GRAY",
+          "value": 1766290041,
+          "fourcc": "iGry",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "PDFXStandards",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 1852796517,
+          "fourcc": "none",
+          "source": "observed"
+        },
+        {
+          "name": "PDFX1A2001_STANDARD",
+          "value": 1396912481,
+          "fourcc": "SC1a",
+          "source": "observed"
+        },
+        {
+          "name": "PDFX32002_STANDARD",
+          "value": 1396922419,
+          "fourcc": "SCX3",
+          "source": "observed"
+        },
+        {
+          "name": "PDFX1A2003_STANDARD",
+          "value": 1395745075,
+          "fourcc": "S1a3",
+          "source": "observed"
+        },
+        {
+          "name": "PDFX32003_STANDARD",
+          "value": 1398289203,
+          "fourcc": "SX33",
+          "source": "observed"
+        },
+        {
+          "name": "PDFX42010_STANDARD",
+          "value": 1398289496,
+          "fourcc": "SX4X",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "PNGColorSpaceEnum",
+      "values": [
+        {
+          "name": "RGB",
+          "value": 1666336578,
+          "fourcc": "cRGB",
+          "source": "observed"
+        },
+        {
+          "name": "GRAY",
+          "value": 1766290041,
+          "fourcc": "iGry",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "PNGQualityEnum",
+      "values": [
+        {
+          "name": "LOW",
+          "value": 1701727351,
+          "fourcc": "enLw",
+          "source": "observed"
+        },
+        {
+          "name": "MEDIUM",
+          "value": 1701727588,
+          "fourcc": "enMd",
+          "source": "observed"
+        },
+        {
+          "name": "HIGH",
+          "value": 1701726313,
+          "fourcc": "enHi",
+          "source": "observed"
+        },
+        {
+          "name": "MAXIMUM",
+          "value": 1701727608,
+          "fourcc": "enMx",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "PageOrientation",
+      "values": [
+        {
+          "name": "PORTRAIT",
+          "value": 1751738216,
+          "fourcc": "high",
+          "source": "observed"
+        },
+        {
+          "name": "LANDSCAPE",
+          "value": 2003395685,
+          "fourcc": "wide",
+          "source": "observed"
         }
       ]
     },
@@ -3990,6 +6339,35 @@
       ]
     },
     {
+      "name": "Sampling",
+      "values": [
+        {
+          "name": "NONE",
+          "value": 1852796517,
+          "fourcc": "none",
+          "source": "observed"
+        },
+        {
+          "name": "DOWNSAMPLE",
+          "value": 1684951917,
+          "fourcc": "dnSm",
+          "source": "observed"
+        },
+        {
+          "name": "SUBSAMPLE",
+          "value": 1935823725,
+          "fourcc": "sbSm",
+          "source": "observed"
+        },
+        {
+          "name": "BICUBIC_DOWNSAMPLE",
+          "value": 1650742125,
+          "fourcc": "bdSm",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "SaveOptions",
       "values": [
         {
@@ -4038,6 +6416,12 @@
           "value": 1095978087,
           "fourcc": "ASLg",
           "source": "observed"
+        },
+        {
+          "name": "VISUAL_BASIC",
+          "value": 1447185511,
+          "fourcc": "VBLg",
+          "source": "public-doc"
         }
       ]
     },
@@ -4064,6 +6448,173 @@
           "value": 1936998735,
           "fourcc": "stAO",
           "idml": "OutsideAlignment",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "UIColors",
+      "values": [
+        {
+          "name": "LIGHT_BLUE",
+          "value": 1766613612,
+          "fourcc": "iLbl",
+          "source": "observed"
+        },
+        {
+          "name": "RED",
+          "value": 1767007588,
+          "fourcc": "iRed",
+          "source": "observed"
+        },
+        {
+          "name": "GREEN",
+          "value": 1766290030,
+          "fourcc": "iGrn",
+          "source": "observed"
+        },
+        {
+          "name": "BLUE",
+          "value": 1765960821,
+          "fourcc": "iBlu",
+          "source": "observed"
+        },
+        {
+          "name": "YELLOW",
+          "value": 1767468151,
+          "fourcc": "iYlw",
+          "source": "observed"
+        },
+        {
+          "name": "MAGENTA",
+          "value": 1766680430,
+          "fourcc": "iMgn",
+          "source": "observed"
+        },
+        {
+          "name": "CYAN",
+          "value": 1766029678,
+          "fourcc": "iCyn",
+          "source": "observed"
+        },
+        {
+          "name": "GRAY",
+          "value": 1766290041,
+          "fourcc": "iGry",
+          "source": "observed"
+        },
+        {
+          "name": "BLACK",
+          "value": 1765960811,
+          "fourcc": "iBlk",
+          "source": "observed"
+        },
+        {
+          "name": "ORANGE",
+          "value": 1766814318,
+          "fourcc": "iOrn",
+          "source": "observed"
+        },
+        {
+          "name": "DARK_GREEN",
+          "value": 1766090610,
+          "fourcc": "iDgr",
+          "source": "observed"
+        },
+        {
+          "name": "TEAL",
+          "value": 1767138668,
+          "fourcc": "iTel",
+          "source": "observed"
+        },
+        {
+          "name": "TAN",
+          "value": 1767137646,
+          "fourcc": "iTan",
+          "source": "observed"
+        },
+        {
+          "name": "BROWN",
+          "value": 1765962350,
+          "fourcc": "iBrn",
+          "source": "observed"
+        },
+        {
+          "name": "VIOLET",
+          "value": 1767271540,
+          "fourcc": "iVlt",
+          "source": "observed"
+        },
+        {
+          "name": "GOLD",
+          "value": 1766288484,
+          "fourcc": "iGld",
+          "source": "observed"
+        },
+        {
+          "name": "DARK_BLUE",
+          "value": 1766089324,
+          "fourcc": "iDbl",
+          "source": "observed"
+        },
+        {
+          "name": "PINK",
+          "value": 1766878827,
+          "fourcc": "iPnk",
+          "source": "observed"
+        },
+        {
+          "name": "LAVENDER",
+          "value": 1766618734,
+          "fourcc": "iLvn",
+          "source": "observed"
+        },
+        {
+          "name": "BRICK_RED",
+          "value": 1765962340,
+          "fourcc": "iBrd",
+          "source": "observed"
+        },
+        {
+          "name": "OLIVE_GREEN",
+          "value": 1766812790,
+          "fourcc": "iOlv",
+          "source": "observed"
+        },
+        {
+          "name": "PEACH",
+          "value": 1766876008,
+          "fourcc": "iPch",
+          "source": "observed"
+        },
+        {
+          "name": "BURGUNDY",
+          "value": 1765962343,
+          "fourcc": "iBrg",
+          "source": "observed"
+        },
+        {
+          "name": "GRASS_GREEN",
+          "value": 1766287218,
+          "fourcc": "iGgr",
+          "source": "observed"
+        },
+        {
+          "name": "OCHRE",
+          "value": 1766810482,
+          "fourcc": "iOcr",
+          "source": "observed"
+        },
+        {
+          "name": "PURPLE",
+          "value": 1766879856,
+          "fourcc": "iPrp",
+          "source": "observed"
+        },
+        {
+          "name": "LIGHT_GRAY",
+          "value": 1766614898,
+          "fourcc": "iLgr",
           "source": "observed"
         }
       ]
@@ -4116,6 +6667,46 @@
           "name": "NEVER_INTERACT",
           "value": 1699640946,
           "fourcc": "eNvr",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "XMLFileEncoding",
+      "values": [
+        {
+          "name": "UTF8",
+          "value": 1937134904,
+          "fourcc": "svU8",
+          "source": "observed"
+        },
+        {
+          "name": "UTF16",
+          "value": 1937125686,
+          "fourcc": "sv16",
+          "source": "observed"
+        },
+        {
+          "name": "SHIFT_JIS",
+          "value": 1249077875,
+          "fourcc": "Jsjs",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "XMLImportStyles",
+      "values": [
+        {
+          "name": "MERGE_IMPORT",
+          "value": 1481469289,
+          "fourcc": "XMmi",
+          "source": "observed"
+        },
+        {
+          "name": "APPEND_IMPORT",
+          "value": 1481466217,
+          "fourcc": "XMai",
           "source": "observed"
         }
       ]
@@ -4297,6 +6888,12 @@
       "source": "observed"
     },
     {
+      "code": "nameInUse",
+      "number": 30619,
+      "message": "An object with this name already exists.{detail}",
+      "source": "observed"
+    },
+    {
       "code": "badUnit",
       "number": 30480,
       "message": "No data of the requested type is available: {detail}",
@@ -4331,6 +6928,36 @@
       "number": 1,
       "message": "{detail}",
       "source": "paged"
+    },
+    {
+      "code": "xmlMalformed",
+      "number": 97318,
+      "message": "{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "xmlTagName",
+      "number": 49106,
+      "message": "The name of the tag you are trying to create is invalid.",
+      "source": "observed"
+    },
+    {
+      "code": "xmlTagExists",
+      "number": 49089,
+      "message": "A tag with this name already exists. Choose another name.",
+      "source": "observed"
+    },
+    {
+      "code": "xmlHref",
+      "number": 49099,
+      "message": "{detail}",
+      "source": "observed"
+    },
+    {
+      "code": "xpathExpression",
+      "number": 103219,
+      "message": "XPath expression error",
+      "source": "observed"
     }
   ]
 }

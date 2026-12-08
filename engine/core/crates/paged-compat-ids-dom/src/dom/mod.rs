@@ -33,9 +33,15 @@ mod coll;
 mod convert;
 mod doc;
 mod export;
+mod images;
 mod items;
+mod joboptions;
 mod links;
+pub(crate) mod presets;
+mod scripts;
 mod server;
+pub(crate) mod setup;
+mod xml;
 
 use std::collections::BTreeMap;
 
@@ -113,6 +119,11 @@ pub(crate) enum Target {
     Link { doc: u32, id: String },
     /// A font of document `doc`, by its row in paged's font report.
     Font { doc: u32, index: usize },
+    /// A document preset, by its id (engine ADR 1359).
+    DocPreset(u32),
+    /// An element, a tag or an attribute of a document's XML structure
+    /// (engine ADR 1358).
+    Xml(xml::XmlTarget),
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -127,6 +138,8 @@ impl Target {
             Target::ListError(i) => format!("error:{i}"),
             Target::Link { doc, id } => format!("link:{doc}:{id}"),
             Target::Font { doc, index } => format!("font:{doc}:{index}"),
+            Target::DocPreset(id) => format!("document-preset:{id}"),
+            Target::Xml(t) => t.key(),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -451,7 +464,29 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         coll::every_set(ctx, coll, member, &value)?;
         return Ok(true.into());
     }
+    if setup::app_setup(&r) {
+        setup::set(ctx, &r, def, member, &value)?;
+        return Ok(true.into());
+    }
     match member.bind {
+        Bind::Native { resolver } if setup::RESOLVERS.contains(&resolver) => {
+            setup::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "export-preference",
+        } => {
+            // Engine ADR 1359 — lengths are kept in points.
+            let per = presets::unit_points(ctx, member)?;
+            let value = match value.as_number() {
+                Some(n) if per != 1.0 => JsValue::from(n * per),
+                _ => value,
+            };
+            let stored = checked(ctx, def, member, &value)?;
+            let key = format!("{}.{}", def.name, member.name);
+            with_state(ctx, |s| s.session.prefs.insert(key, stored));
+            Ok(true.into())
+        }
         Bind::Noop { .. }
         | Bind::Native {
             resolver: "measurement-unit" | "pdf-page-range",
@@ -477,9 +512,21 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             Ok(true.into())
         }
         Bind::Native {
+            resolver: "image-export-preference",
+        } => {
+            images::set_preference(ctx, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
             resolver: "rotation-angle" | "properties",
         } => {
             items::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "xml-member",
+        } => {
+            xml::set(ctx, &r, def, member, &value)?;
             Ok(true.into())
         }
         bind => Err(not_run(ctx, def, member, bind)),
@@ -556,7 +603,7 @@ pub(crate) fn received(ctx: &mut Context, value: &JsValue) -> JsResult<String> {
 }
 
 /// `value` checked against a writable member's type, as it is kept.
-fn checked(
+pub(crate) fn checked(
     ctx: &mut Context,
     class: &ClassDef,
     member: &MemberDef,
@@ -637,7 +684,7 @@ fn stored_value(ctx: &mut Context, stored: &Stored) -> JsResult<JsValue> {
 }
 
 /// A default's value: JSON, or `Enum.NAME`.
-fn default_value(ctx: &mut Context, text: &str) -> JsResult<JsValue> {
+pub(crate) fn default_value(ctx: &mut Context, text: &str) -> JsResult<JsValue> {
     if let Ok(json) = serde_json::from_str::<serde_json::Value>(text) {
         return JsValue::from_json(&json, ctx);
     }
@@ -681,7 +728,14 @@ fn get_property(
     class: &'static ClassDef,
     member: &'static MemberDef,
 ) -> JsResult<JsValue> {
+    // `app.documentPreferences`, `app.marginPreferences` (engine ADR 1359).
+    if setup::app_setup(r) {
+        return setup::get(ctx, r, class, member, "");
+    }
     match member.bind {
+        Bind::Native { resolver } if setup::RESOLVERS.contains(&resolver) => {
+            setup::get(ctx, r, class, member, resolver)
+        }
         Bind::Const { value } => {
             let json = serde_json::from_str(value).unwrap_or(serde_json::Value::Null);
             JsValue::from_json(&json, ctx)
@@ -692,7 +746,19 @@ fn get_property(
             "script-preferences" => own_object(ctx, "ScriptPreference"),
             "pdf-export-preferences" => own_object(ctx, "PDFExportPreference"),
             "compat-version" => Ok(js_string!(crate::COMPAT_VERSION).into()),
-            "measurement-unit" | "pdf-page-range" => preference(ctx, class, member),
+            "measurement-unit" | "pdf-page-range" | "image-export-preference" => {
+                preference(ctx, class, member)
+            }
+            // Engine ADR 1359 — kept in points, read in the script's unit.
+            "export-preference" => {
+                let v = preference(ctx, class, member)?;
+                let per = presets::unit_points(ctx, member)?;
+                Ok(match v.as_number() {
+                    Some(n) if per != 1.0 => JsValue::from(n / per),
+                    _ => v,
+                })
+            }
+            "preset-value" => export::preset_value(ctx, r, member),
             "pdf-export-presets" => coll::collection(ctx, export::presets()),
             "server-settings" => own_object(ctx, "ServerSetting"),
             "server-setting" => Ok(server::setting(ctx, member.name)),
@@ -710,6 +776,7 @@ fn get_property(
             "selection" => Err(throw(ctx, "noWindows", class.name, member.name, "")),
             "preset-name" => export::preset_name(ctx, r),
             "is-valid" => doc::is_valid(ctx, r).map(JsValue::from),
+            "xml-member" => xml::get(ctx, r, class, member),
             _ => doc::native(ctx, r, class, member, resolver),
         },
         Bind::Session { op: "host-name" } => {
@@ -776,8 +843,20 @@ pub(crate) fn call(
             own_call(ctx, class, member, resolver, args)
         }
         Bind::Session { op } => doc::session_call(ctx, r, class, member, op, args),
+        Bind::Native {
+            resolver: "import-file",
+        } => presets::import_file(ctx, class, member, args),
+        Bind::Native {
+            resolver: "document-preset-remove",
+        } => setup::remove_preset(ctx, r, class, member),
+        Bind::Native {
+            resolver: "preset-remove",
+        } => presets::remove(ctx, r, class, member),
         Bind::Native { resolver } if resolver.starts_with("link-") => {
             links::link_call(ctx, r, class, member, args)
+        }
+        Bind::Native { resolver } if resolver.starts_with("xml-") => {
+            xml::call(ctx, r, class, member, resolver, args)
         }
         Bind::Native { resolver } => items::call(ctx, r, class, member, resolver, args),
         bind => Err(not_run(ctx, class, member, bind)),

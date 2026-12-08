@@ -1,0 +1,21 @@
+# The encodings an XML export can write (engine ADR 1358); paged writes
+# UTF-8. The numbers as the desktop probe observed them.
+name = "XMLFileEncoding"
+
+[[value]]
+name = "UTF8"
+fourcc = "svU8"
+value = 1937134904
+source = "observed"
+
+[[value]]
+name = "UTF16"
+fourcc = "sv16"
+value = 1937125686
+source = "observed"
+
+[[value]]
+name = "SHIFT_JIS"
+fourcc = "Jsjs"
+value = 1249077875
+source = "observed"

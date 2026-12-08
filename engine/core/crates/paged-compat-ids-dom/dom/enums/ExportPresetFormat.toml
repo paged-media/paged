@@ -1,0 +1,26 @@
+# The kinds of presets `importFile` reads. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "ExportPresetFormat"
+
+[[value]]
+name = "PDF_EXPORT_PRESETS_FORMAT"
+fourcc = "fStl"
+value = 1716745324
+source = "observed"
+
+[[value]]
+name = "PRINTER_PRESETS_FORMAT"
+fourcc = "rStl"
+value = 1918071916
+source = "observed"
+
+[[value]]
+name = "FLATTENER_PRESETS_FORMAT"
+fourcc = "tStl"
+value = 1951626348
+source = "observed"
+
+[[value]]
+name = "DOCUMENT_PRESETS_FORMAT"
+fourcc = "dStl"
+value = 1683190892
+source = "observed"

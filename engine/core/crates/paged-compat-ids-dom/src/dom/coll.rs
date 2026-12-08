@@ -75,11 +75,15 @@ pub(crate) enum Source {
     },
     /// InDesign's PDF presets paged maps.
     Presets,
+    /// The document presets (engine ADR 1359).
+    DocPresets,
     /// The instance's error list.
     ErrorList,
     /// A document's links and fonts (engine ADR 1333).
     Links(u32),
     Fonts(u32),
+    /// A collection of a document's XML structure (engine ADR 1358).
+    Xml(super::xml::XmlSource),
     /// Objects of a document chosen once: a range (`itemByRange`), or the
     /// items of a collection of every item (`everyItem().pageItems`).
     Fixed {
@@ -204,14 +208,16 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
                 .map(|address| Target::Doc { doc: *doc, address })
                 .collect()
         }
-        Source::Presets => (0..super::export::PRESETS.len())
+        Source::Presets => (0..super::presets::count(ctx))
             .map(Target::Preset)
             .collect(),
+        Source::DocPresets => super::setup::targets(ctx),
         Source::ErrorList => (0..super::server::entries(ctx).len())
             .map(Target::ListError)
             .collect(),
         Source::Links(doc) => super::links::link_targets(ctx, *doc)?,
         Source::Fonts(doc) => super::links::font_targets(ctx, *doc)?,
+        Source::Xml(s) => super::xml::targets(ctx, s)?,
     })
 }
 
@@ -310,7 +316,9 @@ pub(crate) fn name_of(ctx: &mut Context, t: &Target, class: &str) -> JsResult<Op
                 .ok()
                 .and_then(|v| v.as_str().map(str::to_string))
         }
-        Target::Preset(i) => Some(super::export::PRESETS[*i].name.to_string()),
+        Target::Preset(i) => super::presets::name(ctx, *i),
+        Target::DocPreset(id) => super::setup::name(ctx, *id),
+        Target::Xml(x) => super::xml::name_of(ctx, x)?,
         _ => None,
     })
 }
@@ -319,7 +327,11 @@ fn by_name(ctx: &mut Context, c: &Coll, name: &str) -> JsResult<JsValue> {
     let class = CLASSES[c.class].name;
     let how = format!("@name=\"{name}\"");
     if let Source::Presets = c.source {
-        let target = super::export::preset_named(name).map_or(Target::Nothing, Target::Preset);
+        let target = super::presets::named(ctx, name).map_or(Target::Nothing, Target::Preset);
+        return item_object(ctx, c, &how, target);
+    }
+    if let Source::DocPresets = c.source {
+        let target = super::setup::named(ctx, name).map_or(Target::Nothing, Target::DocPreset);
         return item_object(ctx, c, &how, target);
     }
     for t in list(ctx, c)? {
@@ -517,8 +529,10 @@ fn coll_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValu
             Ok(JsString::from(c.specifier.as_str()).into())
         }),
         // A new item, made by paged's model (engine ADR 1340).
-        "add" => coll_method(ctx, c, "add", |ctx, c, args| {
-            super::items::collection_add(ctx, c, args)
+        "add" => coll_method(ctx, c, "add", |ctx, c, args| match c.source {
+            // Engine ADR 1358 — an element, a tag, an attribute.
+            Source::Xml(_) => super::xml::add(ctx, c, args),
+            _ => super::items::collection_add(ctx, c, args),
         }),
         "itemByRange" => coll_method(ctx, c, "itemByRange", |ctx, c, args| {
             super::items::range(ctx, c, args)

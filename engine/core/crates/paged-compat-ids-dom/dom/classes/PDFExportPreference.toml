@@ -1,5 +1,8 @@
 # `app.pdfExportPreferences`: kept for the session, like every application
-# preference; `exportFile` reads them (engine ADR 1327).
+# preference; `exportFile` reads them when no preset is given (engine ADRs
+# 1327 and 1359). The defaults are those of a fresh InDesign, the
+# `[High Quality Print]` preset's. Lengths are in the script's measurement
+# unit.
 name = "PDFExportPreference"
 specifier = "/pdf-export-preference"
 
@@ -11,3 +14,338 @@ type = "string|enum:PageRange"
 access = "rw"
 bind = "native:pdf-page-range"
 default = "PageRange.ALL_PAGES"
+
+
+# The PDF version of a plain PDF (ACROBAT_4 writes 1.4).
+[[member]]
+name = "acrobatCompatibility"
+type = "enum:AcrobatCompatibility"
+access = "rw"
+bind = "native:export-preference"
+default = "AcrobatCompatibility.ACROBAT_5"
+
+# The PDF/X level: PDF/X-1a:2001, PDF/X-3:2002 or PDF/X-4.
+[[member]]
+name = "standardsCompliance"
+type = "enum:PDFXStandards"
+access = "rw"
+bind = "native:export-preference"
+default = "PDFXStandards.NONE"
+
+# A plain PDF converts colour to the output intent for CMYK or REPURPOSE_CMYK.
+[[member]]
+name = "pdfColorSpace"
+type = "enum:PDFColorSpace"
+access = "rw"
+bind = "native:export-preference"
+default = "PDFColorSpace.UNCHANGED_COLOR_SPACE"
+
+# NONE keeps colour pictures as they are.
+[[member]]
+name = "colorBitmapSampling"
+type = "enum:Sampling"
+access = "rw"
+bind = "native:export-preference"
+default = "Sampling.BICUBIC_DOWNSAMPLE"
+
+# The resolution colour pictures are resampled to.
+[[member]]
+name = "colorBitmapSamplingDPI"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "300"
+
+# The effective resolution above which they are.
+[[member]]
+name = "thresholdToCompressColor"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "450"
+
+# AUTO_COMPRESSION, JPEG or ZIP (NONE writes Flate).
+[[member]]
+name = "colorBitmapCompression"
+type = "enum:BitmapCompression"
+access = "rw"
+bind = "native:export-preference"
+default = "BitmapCompression.AUTO_COMPRESSION"
+
+# The JPEG quality.
+[[member]]
+name = "colorBitmapQuality"
+type = "enum:CompressionQuality"
+access = "rw"
+bind = "native:export-preference"
+default = "CompressionQuality.MAXIMUM"
+
+[[member]]
+name = "grayscaleBitmapSampling"
+type = "enum:Sampling"
+access = "rw"
+bind = "native:export-preference"
+default = "Sampling.BICUBIC_DOWNSAMPLE"
+
+[[member]]
+name = "grayscaleBitmapSamplingDPI"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "300"
+
+[[member]]
+name = "thresholdToCompressGray"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "450"
+
+# Greyscale pictures are compressed as colour ones are.
+[[member]]
+name = "grayscaleBitmapCompression"
+type = "enum:BitmapCompression"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "BitmapCompression.AUTO_COMPRESSION"
+
+[[member]]
+name = "grayscaleBitmapQuality"
+type = "enum:CompressionQuality"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "CompressionQuality.MAXIMUM"
+
+[[member]]
+name = "monochromeBitmapSampling"
+type = "enum:Sampling"
+access = "rw"
+bind = "native:export-preference"
+default = "Sampling.BICUBIC_DOWNSAMPLE"
+
+[[member]]
+name = "monochromeBitmapSamplingDPI"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "1200"
+
+[[member]]
+name = "thresholdToCompressMonochrome"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "1800"
+
+# Monochrome pictures are written with Flate.
+[[member]]
+name = "monochromeBitmapCompression"
+type = "enum:MonoBitmapCompression"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "MonoBitmapCompression.CCIT4"
+
+# A font is embedded whole from this share of its glyphs used.
+[[member]]
+name = "subsetFontsBelow"
+type = "number"
+access = "rw"
+bind = "native:export-preference"
+default = "100"
+
+[[member]]
+name = "cropMarks"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "registrationMarks"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "colorBars"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "pageInformationMarks"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+# Paged draws no bleed marks: true is refused.
+[[member]]
+name = "bleedMarks"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "pageMarksOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:export-preference"
+default = "6"
+
+[[member]]
+name = "useDocumentBleedWithPDF"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "bleedTop"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:export-preference"
+default = "0"
+
+[[member]]
+name = "bleedBottom"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:export-preference"
+default = "0"
+
+[[member]]
+name = "bleedInside"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:export-preference"
+default = "0"
+
+[[member]]
+name = "bleedOutside"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:export-preference"
+default = "0"
+
+[[member]]
+name = "includeSlugWithPDF"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "includeHyperlinks"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "includeBookmarks"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "includeStructure"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "true"
+
+# Paged exports pages: true is refused.
+[[member]]
+name = "exportReaderSpreads"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+# True is refused.
+[[member]]
+name = "exportGuidesAndGrids"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+# True is refused.
+[[member]]
+name = "exportNonprintingObjects"
+type = "bool"
+access = "rw"
+bind = "native:export-preference"
+default = "false"
+
+[[member]]
+name = "exportLayers"
+type = "bool"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "false"
+
+[[member]]
+name = "generateThumbnails"
+type = "bool"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "false"
+
+[[member]]
+name = "optimizePDF"
+type = "bool"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "true"
+
+# Paged always compresses.
+[[member]]
+name = "compressTextAndLineArt"
+type = "bool"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "true"
+
+# Paged always crops.
+[[member]]
+name = "cropImagesToFrames"
+type = "bool"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "true"
+
+[[member]]
+name = "outputCondition"
+type = "string"
+access = "rw"
+bind = "native:export-preference"
+default = "\"\""
+
+[[member]]
+name = "outputConditionName"
+type = "string"
+access = "rw"
+bind = "noop:paged's PDF export has no such setting"
+default = "\"\""
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

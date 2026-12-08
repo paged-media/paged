@@ -1,0 +1,16 @@
+# UXP's storage and os modules (engine ADR 1359).
+description = "require('uxp').storage read, write, append, folders and entries in the job's folder; require('os'); a refused module"
+covers = ["require", "uxp.storage", "os"]
+kind = "uxp"
+script = "script.idjs"
+
+[args]
+work = "{work}"
+
+[[export]]
+path = "note.txt"
+compare = "bytes"
+
+# The case opens no document.
+[compare]
+state = false

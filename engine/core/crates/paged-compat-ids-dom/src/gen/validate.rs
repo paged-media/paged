@@ -200,11 +200,15 @@ fn class_shape(d: &Description, class: &ClassDef, catalog: &Catalog, problems: &
     }
 }
 
-/// The element a specifier names: `text-frame`, `page` (kebab-case).
+/// The element a specifier names: `text-frame`, `page` (kebab-case), or
+/// one InDesign spells with a capital prefix (`XML-element`, engine ADR
+/// 1358).
 fn element_name(s: &str) -> bool {
-    !s.is_empty()
-        && !s.starts_with('-')
-        && s.chars()
+    let rest = s.strip_prefix("XML-").unwrap_or(s);
+    !rest.is_empty()
+        && !rest.starts_with('-')
+        && rest
+            .chars()
             .all(|c| c.is_ascii_lowercase() || c.is_ascii_digit() || c == '-')
 }
 

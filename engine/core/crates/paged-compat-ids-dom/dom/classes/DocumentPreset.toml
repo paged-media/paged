@@ -1,0 +1,234 @@
+# A document preset of the application: InDesign's built-in one (named
+# `[Default]`; a German install names it `[Standard]`, and either name finds
+# it) and those `documentPresets.add` makes for the session (engine ADR
+# 1359). An adapter object: it names no document object of paged's. Its
+# values are those of InDesign 20.0.1's built-in preset; lengths are in the
+# script's measurement unit. `documents.add` makes a document of paged's
+# with them (`paged.create`, engine ADR 1357).
+name = "DocumentPreset"
+collection = "DocumentPresets"
+specifier = "document-preset"
+
+# The built-in preset's name answers in English.
+[[member]]
+name = "name"
+type = "string"
+access = "rw"
+bind = "native:document-preset"
+
+[[member]]
+name = "pageWidth"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "595.275590551"
+
+[[member]]
+name = "pageHeight"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "841.889763778"
+
+# Writing it turns the page: width and height trade places.
+[[member]]
+name = "pageOrientation"
+type = "enum:PageOrientation"
+access = "rw"
+bind = "native:document-preset"
+default = "PageOrientation.PORTRAIT"
+
+# A named size (A3, A4, A5, Letter, Legal, Tabloid) or `Custom`; writing a
+# name sets the width and height in the preset's orientation.
+[[member]]
+name = "pageSize"
+type = "string"
+access = "rw"
+bind = "native:document-preset"
+default = "\"A4\""
+
+[[member]]
+name = "pagesPerDocument"
+type = "number"
+access = "rw"
+bind = "native:document-preset"
+default = "1"
+
+[[member]]
+name = "facingPages"
+type = "bool"
+access = "rw"
+bind = "native:document-preset"
+default = "true"
+
+[[member]]
+name = "startPageNumber"
+type = "number"
+access = "rw"
+bind = "native:document-preset"
+default = "1"
+
+[[member]]
+name = "top"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "36"
+
+[[member]]
+name = "bottom"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "36"
+
+[[member]]
+name = "left"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "36"
+
+[[member]]
+name = "right"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "36"
+
+[[member]]
+name = "columnCount"
+type = "number"
+access = "rw"
+bind = "native:document-preset"
+default = "1"
+
+[[member]]
+name = "columnGutter"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "12"
+
+[[member]]
+name = "documentBleedTopOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+[[member]]
+name = "documentBleedBottomOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+[[member]]
+name = "documentBleedInsideOrLeftOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+[[member]]
+name = "documentBleedOutsideOrRightOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+# While it is true, writing one bleed offset writes all four.
+[[member]]
+name = "documentBleedUniformSize"
+type = "bool"
+access = "rw"
+bind = "native:document-preset"
+default = "true"
+
+[[member]]
+name = "slugTopOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+[[member]]
+name = "slugBottomOffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+[[member]]
+name = "slugInsideOrLeftOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+[[member]]
+name = "slugRightOrOutsideOffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:document-preset"
+default = "0"
+
+# While it is true, writing one slug offset writes all four.
+[[member]]
+name = "documentSlugUniformSize"
+type = "bool"
+access = "rw"
+bind = "native:document-preset"
+default = "false"
+
+# paged makes print documents: a document made for the web or for
+# mobile devices is refused when it is made.
+[[member]]
+name = "intent"
+type = "enum:DocumentIntentOptions"
+access = "rw"
+bind = "native:document-preset"
+default = "DocumentIntentOptions.PRINT_INTENT"
+
+# paged makes no primary text frame: a preset asking for one is refused
+# when a document is made from it.
+[[member]]
+name = "createPrimaryTextFrame"
+type = "bool"
+access = "rw"
+bind = "native:document-preset"
+default = "false"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+# The built-in preset stays: removing it is refused.
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:document-preset-remove"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

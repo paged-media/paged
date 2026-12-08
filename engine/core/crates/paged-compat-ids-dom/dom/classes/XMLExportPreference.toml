@@ -1,0 +1,77 @@
+# `document.xmlExportPreferences` (engine ADR 1358): kept for the session,
+# like every preference. `exportFile(ExportFormat.XML, …)` reads them:
+# character references map onto paged's XmlExportOptions; a value paged
+# cannot honour is refused when the export runs. Defaults as the desktop
+# probe observed them.
+name = "XMLExportPreference"
+specifier = "/xml-export-preference"
+
+[[member]]
+name = "characterReferences"
+type = "bool"
+access = "rw"
+bind = "noop:read by the XML export (characterReferences)"
+default = "false"
+
+[[member]]
+name = "fileEncoding"
+type = "enum:XMLFileEncoding"
+access = "rw"
+bind = "noop:refused by the XML export unless UTF8"
+default = "XMLFileEncoding.UTF8"
+
+[[member]]
+name = "exportFromSelected"
+type = "bool"
+access = "rw"
+bind = "noop:a server has no selection: the export starts at the root"
+default = "false"
+
+[[member]]
+name = "excludeDtd"
+type = "bool"
+access = "rw"
+bind = "noop:paged keeps no DTD, so none is written"
+default = "true"
+
+[[member]]
+name = "viewAfterExport"
+type = "bool"
+access = "rw"
+bind = "noop:a server shows nothing"
+default = "false"
+
+[[member]]
+name = "ruby"
+type = "bool"
+access = "rw"
+bind = "noop:refused by the XML export when true"
+default = "false"
+
+[[member]]
+name = "allowTransform"
+type = "bool"
+access = "rw"
+bind = "noop:refused by the XML export when true"
+default = "false"
+
+[[member]]
+name = "copyOriginalImages"
+type = "bool"
+access = "rw"
+bind = "noop:refused by the XML export when true"
+default = "false"
+
+[[member]]
+name = "copyOptimizedImages"
+type = "bool"
+access = "rw"
+bind = "noop:refused by the XML export when true"
+default = "false"
+
+[[member]]
+name = "copyFormattedImages"
+type = "bool"
+access = "rw"
+bind = "noop:refused by the XML export when true"
+default = "false"

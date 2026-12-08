@@ -447,6 +447,12 @@ fn uxp_scripts_require_the_object_model_and_set_their_result() {
     // Without `setResult` the result is undefined, whatever the completion.
     let out = run(&mut host, request(Language::Uxp, "42"));
     assert_eq!(out.result, IdsValue::Undefined);
+    // A module paged has not: InDesign's error, the use counted.
     let out = run(&mut host, request(Language::Uxp, "require('fs')"));
-    assert_eq!(out.error.unwrap().paged_code, "unsupported");
+    assert!(out
+        .error
+        .unwrap()
+        .message
+        .starts_with("Module not found: \"fs\""));
+    assert_eq!(out.unsupported[0].code, "uxp-module");
 }

@@ -1,0 +1,14 @@
+# The colour space of a PNG export, recorded from InDesign 20.0.1.
+name = "PNGColorSpaceEnum"
+
+[[value]]
+name = "RGB"
+fourcc = "cRGB"
+value = 1666336578
+source = "observed"
+
+[[value]]
+name = "GRAY"
+fourcc = "iGry"
+value = 1766290041
+source = "observed"

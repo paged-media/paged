@@ -1,0 +1,113 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "xml-import",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "5cf1227fa883e567ee02733128a32668c2924bea371787da2fa979950ac80ac5",
+  "result": [
+    "tagged Summer Sale / Dear customer",
+    "frames Autumn Sale / Dear Grace, now only 5.00!",
+    "0 Headline Autumn Sale 0",
+    "1 Letter Dear Grace, now only 5.00! 2",
+    "2 Note first 0",
+    "3 Note second 0",
+    "content Story",
+    "tag Headline LIGHT_BLUE",
+    "tag Letter RED",
+    "tag Name GREEN",
+    "tag Note YELLOW",
+    "tag Price BLUE",
+    "tag Root LIGHT_BLUE",
+    "xpath 1 second",
+    "xpath 2 Name Price",
+    "syntax 103219",
+    "<?xml version=\"1.0\" encoding=\"UTF-8\" standalone=\"yes\"?>\n<Root><Headline>Autumn Sale</Headline><Letter>Dear <Name>Grace</Name>, now only <Price>5.00</Price>!</Letter><Note kind=\"a\">first</Note><Note kind=\"b\">second</Note></Root>\n"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              400
+            ],
+            "contents": "Autumn Sale",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              300,
+              400
+            ],
+            "contents": "Dear ﻿Grace﻿, now only ﻿5.00﻿!",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "Autumn Sale",
+          "Dear ﻿Grace﻿, now only ﻿5.00﻿!",
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/structure.xml",
+      "bytes": 228,
+      "sha256": "7889a418f04568bbf349665567c6e8a8ec8720ec65c5cbb499123f2cacfa99f9"
+    }
+  ]
+}

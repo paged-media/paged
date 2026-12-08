@@ -1,0 +1,43 @@
+# JPEG export through the application's JPEG preferences (engine ADR 1359).
+description = "exportFile as JPEG: one page at 72, 150 and 300 ppi, every page, the file names"
+covers = ["exportFile", "jpegExportPreferences"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+# The images are compared by their pixel sizes (the script reads them from
+# the headers) and their names, not by their bytes: two encoders.
+[[export]]
+path = "output/page2-72.jpg"
+compare = "exists"
+
+[[export]]
+path = "output/page2-150.jpg"
+compare = "exists"
+
+[[export]]
+path = "output/page2-300.jpg"
+compare = "exists"
+
+[[export]]
+path = "output/all.jpg"
+compare = "exists"
+
+[[export]]
+path = "output/all2.jpg"
+compare = "exists"
+
+[[export]]
+path = "output/bare.jpg"
+compare = "exists"
+
+[[export]]
+path = "output/bare2.jpg"
+compare = "exists"

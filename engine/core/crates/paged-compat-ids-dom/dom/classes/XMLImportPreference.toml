@@ -1,0 +1,77 @@
+# `document.xmlImportPreferences` (engine ADR 1358): kept for the session,
+# like every preference. `importXML` reads them: the import style, repeated
+# elements and white space map onto paged's XmlImportOptions; a value paged
+# cannot honour is refused when the import runs. Defaults as the desktop
+# probe observed them.
+name = "XMLImportPreference"
+specifier = "/xml-import-preference"
+
+[[member]]
+name = "importStyle"
+type = "enum:XMLImportStyles"
+access = "rw"
+bind = "noop:read by importXML (mode)"
+default = "XMLImportStyles.MERGE_IMPORT"
+
+[[member]]
+name = "repeatTextElements"
+type = "bool"
+access = "rw"
+bind = "noop:read by importXML (cloneRepeats)"
+default = "true"
+
+[[member]]
+name = "ignoreWhitespace"
+type = "bool"
+access = "rw"
+bind = "noop:read by importXML (ignoreWhitespace)"
+default = "false"
+
+[[member]]
+name = "importToSelected"
+type = "bool"
+access = "rw"
+bind = "noop:a server has no selection: the import goes to the root"
+default = "true"
+
+[[member]]
+name = "ignoreUnmatchedIncoming"
+type = "bool"
+access = "rw"
+bind = "noop:InDesign was not seen to honour it either"
+default = "false"
+
+[[member]]
+name = "importTextIntoTables"
+type = "bool"
+access = "rw"
+bind = "noop:no structure maps onto tables yet"
+default = "true"
+
+[[member]]
+name = "importCALSTables"
+type = "bool"
+access = "rw"
+bind = "noop:no structure maps onto tables yet"
+default = "true"
+
+[[member]]
+name = "createLinkToXML"
+type = "bool"
+access = "rw"
+bind = "noop:refused by importXML when true"
+default = "false"
+
+[[member]]
+name = "removeUnmatchedExisting"
+type = "bool"
+access = "rw"
+bind = "noop:refused by importXML when true"
+default = "false"
+
+[[member]]
+name = "allowTransform"
+type = "bool"
+access = "rw"
+bind = "noop:refused by importXML when true"
+default = "false"

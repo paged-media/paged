@@ -54,6 +54,47 @@ name = "pdfExportPreferences"
 type = "PDFExportPreference"
 bind = "native:pdf-export-preferences"
 
+# The JPEG and PNG export preferences, kept for the session like every
+# application preference; `exportFile` reads them (engine ADR 1359).
+[[member]]
+name = "jpegExportPreferences"
+type = "JPEGExportPreference"
+bind = "native:own-object"
+
+[[member]]
+name = "pngExportPreferences"
+type = "PNGExportPreference"
+bind = "native:own-object"
+
+# The document presets: InDesign's built-in `[Default]` and those the
+# session adds (engine ADR 1359).
+[[member]]
+name = "documentPresets"
+type = "DocumentPresets"
+bind = "native:document-presets"
+
+# The setup and the margins a new document takes when `documents.add` is
+# given no preset, kept for the session; their defaults are the built-in
+# preset's (engine ADR 1359).
+[[member]]
+name = "documentPreferences"
+type = "DocumentPreference"
+bind = "native:own-object"
+
+[[member]]
+name = "marginPreferences"
+type = "MarginPreference"
+bind = "native:own-object"
+
+# importFile(format, from): a `.joboptions` file's PDF preset joins
+# `pdfExportPresets` for the session, named after the file (engine ADR
+# 1359); the other preset formats are refused.
+[[member]]
+name = "importFile"
+kind = "method"
+type = "undefined"
+bind = "native:import-file"
+
 # The instance's server settings and error list (engine ADR 1329).
 [[member]]
 name = "serverSettings"

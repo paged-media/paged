@@ -1,0 +1,10 @@
+# Document presets, documents made from them, the document's setup
+# (engine ADR 1359).
+description = "documentPresets, documents.add with a preset and with properties, documentPreferences page size, orientation, start page, overprintBlack"
+covers = ["documentPresets", "documents.add", "documentPreferences"]
+kind = "extendscript"
+script = "script.jsx"
+
+# The documents it makes are closed: nothing is left to compare.
+[compare]
+state = false

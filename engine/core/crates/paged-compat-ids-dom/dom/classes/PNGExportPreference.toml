@@ -1,0 +1,83 @@
+# `app.pngExportPreferences`: kept for the session, like every application
+# preference; `exportFile(ExportFormat.PNG_FORMAT)` reads them onto paged's
+# image export (engine ADR 1356). The defaults are InDesign 20.0.1's. A
+# value paged cannot honour (no anti-aliasing, simulated overprint) is kept
+# and refused when the export reads it.
+name = "PNGExportPreference"
+specifier = "/png-export-preference"
+
+# A PNG is lossless: every quality writes the same pixels.
+[[member]]
+name = "pngQuality"
+type = "enum:PNGQualityEnum"
+access = "rw"
+bind = "native:image-export-preference"
+default = "PNGQualityEnum.MEDIUM"
+
+# Pixels per inch.
+[[member]]
+name = "exportResolution"
+type = "number"
+access = "rw"
+bind = "native:image-export-preference"
+default = "72"
+
+[[member]]
+name = "pngColorSpace"
+type = "enum:PNGColorSpaceEnum"
+access = "rw"
+bind = "native:image-export-preference"
+default = "PNGColorSpaceEnum.RGB"
+
+[[member]]
+name = "antiAlias"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "true"
+
+[[member]]
+name = "useDocumentBleeds"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"
+
+[[member]]
+name = "pngExportRange"
+type = "enum:ExportRangeOrAllPages"
+access = "rw"
+bind = "native:image-export-preference"
+default = "ExportRangeOrAllPages.EXPORT_ALL"
+
+# The pages `EXPORT_RANGE` writes: page names, spans and lists ("1-3,5"),
+# `+n` for the n-th page.
+[[member]]
+name = "pageString"
+type = "string"
+access = "rw"
+bind = "native:image-export-preference"
+default = "\"\""
+
+# One image per spread of the pages chosen.
+[[member]]
+name = "exportingSpread"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"
+
+# Uncovered pixels transparent instead of paper white.
+[[member]]
+name = "transparentBackground"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"
+
+[[member]]
+name = "simulateOverprint"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"

@@ -92,7 +92,7 @@ pub(crate) fn ruler_units(ctx: &mut Context, doc: u32) -> JsResult<(&'static str
 }
 
 /// Points per unit of paged's unit `unit`.
-fn points_per(unit: &str) -> f64 {
+pub(crate) fn points_per(unit: &str) -> f64 {
     paged_script::object_model::UNITS
         .iter()
         .find(|(u, _)| *u == unit)

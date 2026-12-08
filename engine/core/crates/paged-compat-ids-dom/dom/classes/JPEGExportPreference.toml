@@ -1,0 +1,91 @@
+# `app.jpegExportPreferences`: kept for the session, like every application
+# preference; `exportFile(ExportFormat.JPG)` reads them onto paged's image
+# export (engine ADR 1356). The defaults are InDesign 20.0.1's. A value
+# paged cannot honour (CMYK, no anti-aliasing, progressive encoding,
+# simulated overprint) is kept and refused when the export reads it.
+name = "JPEGExportPreference"
+specifier = "/jpeg-export-preference"
+
+# LOW, MEDIUM, HIGH and MAXIMUM as the JPEG qualities 75, 78, 94 and 99:
+# what InDesign's own quantisation tables measure as.
+[[member]]
+name = "jpegQuality"
+type = "enum:JPEGOptionsQuality"
+access = "rw"
+bind = "native:image-export-preference"
+default = "JPEGOptionsQuality.MAXIMUM"
+
+# Pixels per inch.
+[[member]]
+name = "exportResolution"
+type = "number"
+access = "rw"
+bind = "native:image-export-preference"
+default = "150"
+
+[[member]]
+name = "jpegColorSpace"
+type = "enum:JpegColorSpaceEnum"
+access = "rw"
+bind = "native:image-export-preference"
+default = "JpegColorSpaceEnum.RGB"
+
+[[member]]
+name = "antiAlias"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "true"
+
+[[member]]
+name = "useDocumentBleeds"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"
+
+[[member]]
+name = "jpegExportRange"
+type = "enum:ExportRangeOrAllPages"
+access = "rw"
+bind = "native:image-export-preference"
+default = "ExportRangeOrAllPages.EXPORT_ALL"
+
+# The pages `EXPORT_RANGE` writes: page names, spans and lists ("1-3,5"),
+# `+n` for the n-th page.
+[[member]]
+name = "pageString"
+type = "string"
+access = "rw"
+bind = "native:image-export-preference"
+default = "\"\""
+
+# One image per spread of the pages chosen.
+[[member]]
+name = "exportingSpread"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"
+
+[[member]]
+name = "jpegRenderingStyle"
+type = "enum:JPEGOptionsFormat"
+access = "rw"
+bind = "native:image-export-preference"
+default = "JPEGOptionsFormat.BASELINE_ENCODING"
+
+# paged embeds the sRGB profile in every RGB image it writes.
+[[member]]
+name = "embedColorProfile"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"
+
+[[member]]
+name = "simulateOverprint"
+type = "bool"
+access = "rw"
+bind = "native:image-export-preference"
+default = "false"

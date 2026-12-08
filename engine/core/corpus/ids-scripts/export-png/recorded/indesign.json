@@ -1,0 +1,116 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "export-png",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "9512eb84cc039fbad0cb32238e2f827b42db97add158fc29d4d076d2607444b8",
+  "result": [
+    "page2-72.png 595x842",
+    "page2-150.png 1240x1754",
+    "page2-300.png 2480x3508",
+    "595x842",
+    "595x842",
+    "spread-72.png 800x600",
+    "spread-150.png 1667x1250",
+    "spread-300.png 3333x2500",
+    "MEDIUM"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/all.png",
+      "bytes": 8383,
+      "sha256": "ab6b2239b389b15270688b651a0b7d965fb583f98bd53f200ac8156034a24d0f"
+    },
+    {
+      "path": "output/all2.png",
+      "bytes": 4369,
+      "sha256": "90a18f8a3ca3ed81f5e45f39cfe30c13579e882c5b2fec3b9351f9837e06d04a"
+    },
+    {
+      "path": "output/page2-150.png",
+      "bytes": 12657,
+      "sha256": "ddd737eeef886305472f07db0a864f0471ea23d865422839a275fdaea014f379"
+    },
+    {
+      "path": "output/page2-300.png",
+      "bytes": 38370,
+      "sha256": "728337e723c4aa1be00ad523163e60e282353a1236cde3c2c66fa345a80104e5"
+    },
+    {
+      "path": "output/page2-72.png",
+      "bytes": 4369,
+      "sha256": "90a18f8a3ca3ed81f5e45f39cfe30c13579e882c5b2fec3b9351f9837e06d04a"
+    },
+    {
+      "path": "output/spread-150.png",
+      "bytes": 8988,
+      "sha256": "74b70af18c25e5c9467505a96e9b48af4f5ad7401f3eec0d96f43b56b6bc96b4"
+    },
+    {
+      "path": "output/spread-300.png",
+      "bytes": 30270,
+      "sha256": "ef84074ed76f1fc10bf957ca15eedc4ae0aca80dbb345a8e3c0f59a776d97d3b"
+    },
+    {
+      "path": "output/spread-72.png",
+      "bytes": 2808,
+      "sha256": "9bffc718d47d764be0f08f1446896d3cb953eb80417a2aef81ab2b23dc04e5d4"
+    }
+  ]
+}

@@ -1,0 +1,15 @@
+# A page's orientation (`documentPreferences.pageOrientation`, a document
+# preset's), recorded from InDesign 20.0.1.
+name = "PageOrientation"
+
+[[value]]
+name = "PORTRAIT"
+fourcc = "high"
+value = 1751738216
+source = "observed"
+
+[[value]]
+name = "LANDSCAPE"
+fourcc = "wide"
+value = 2003395685
+source = "observed"

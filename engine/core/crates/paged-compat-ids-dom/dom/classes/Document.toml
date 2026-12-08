@@ -70,6 +70,35 @@ name = "fonts"
 type = "Fonts"
 bind = "native:document-fonts"
 
+# The document's XML structure (engine ADR 1358): its root as the one item
+# of `xmlElements`, its tags, an import, the preferences an import and an
+# export read.
+[[member]]
+name = "xmlElements"
+type = "XMLElements"
+bind = "native:xml-member"
+
+[[member]]
+name = "xmlTags"
+type = "XMLTags"
+bind = "native:xml-member"
+
+[[member]]
+name = "importXML"
+kind = "method"
+type = "undefined"
+bind = "native:xml-import"
+
+[[member]]
+name = "xmlImportPreferences"
+type = "XMLImportPreference"
+bind = "native:xml-member"
+
+[[member]]
+name = "xmlExportPreferences"
+type = "XMLExportPreference"
+bind = "native:xml-member"
+
 [[member]]
 name = "rectangles"
 type = "Rectangles"

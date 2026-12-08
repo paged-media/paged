@@ -1,0 +1,46 @@
+# PNG export through the application's PNG preferences (engine ADR 1359).
+description = "exportFile as PNG: one page at 72, 150 and 300 ppi, every page, a spread"
+covers = ["exportFile", "pngExportPreferences", "exportingSpread"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+# Compared by pixel size and name, not bytes (see export-jpeg).
+[[export]]
+path = "output/page2-72.png"
+compare = "exists"
+
+[[export]]
+path = "output/page2-150.png"
+compare = "exists"
+
+[[export]]
+path = "output/page2-300.png"
+compare = "exists"
+
+[[export]]
+path = "output/all.png"
+compare = "exists"
+
+[[export]]
+path = "output/all2.png"
+compare = "exists"
+
+[[export]]
+path = "output/spread-72.png"
+compare = "exists"
+
+[[export]]
+path = "output/spread-150.png"
+compare = "exists"
+
+[[export]]
+path = "output/spread-300.png"
+compare = "exists"

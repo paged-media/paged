@@ -1,0 +1,111 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "export-jpeg",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "57ea5bc2d3d837fefe2acf78153e22bd9cde8c403b710efbc535103cc4dac84c",
+  "result": [
+    "page2-72.jpg 595x842",
+    "page2-150.jpg 1240x1754",
+    "page2-300.jpg 2480x3508",
+    "595x842",
+    "595x842",
+    true,
+    true,
+    "LOW",
+    72
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/all.jpg",
+      "bytes": 19506,
+      "sha256": "d274326330ded411941e396c281759cd85cdc6bca9cc89c8b0535b0b618776a3"
+    },
+    {
+      "path": "output/all2.jpg",
+      "bytes": 17087,
+      "sha256": "507bc6e75292364e58d7b231864e973af7576f035f543433ada7cac8e01f0274"
+    },
+    {
+      "path": "output/bare.jpg",
+      "bytes": 19506,
+      "sha256": "d274326330ded411941e396c281759cd85cdc6bca9cc89c8b0535b0b618776a3"
+    },
+    {
+      "path": "output/bare2.jpg",
+      "bytes": 17087,
+      "sha256": "507bc6e75292364e58d7b231864e973af7576f035f543433ada7cac8e01f0274"
+    },
+    {
+      "path": "output/page2-150.jpg",
+      "bytes": 149473,
+      "sha256": "a4f75fbd827efcb079f945d1d26cb7119a7381b4c710b015bc5c172b42f4405a"
+    },
+    {
+      "path": "output/page2-300.jpg",
+      "bytes": 589173,
+      "sha256": "c999dc8b3d6d6d39a6998f1ee6766636a7699555273deb70b7d6d0665d6fad0e"
+    },
+    {
+      "path": "output/page2-72.jpg",
+      "bytes": 35934,
+      "sha256": "b455d32fd6aeb0197a10174d8db5be4c3f6983c3a337c0c39979fc38a72bfa88"
+    }
+  ]
+}

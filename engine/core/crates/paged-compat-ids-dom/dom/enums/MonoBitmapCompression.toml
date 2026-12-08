@@ -1,0 +1,32 @@
+# How a PDF export compresses monochrome pictures. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "MonoBitmapCompression"
+
+[[value]]
+name = "NONE"
+fourcc = "none"
+value = 1852796517
+source = "observed"
+
+[[value]]
+name = "CCIT3"
+fourcc = "CIT3"
+value = 1128879155
+source = "observed"
+
+[[value]]
+name = "CCIT4"
+fourcc = "CIT4"
+value = 1128879156
+source = "observed"
+
+[[value]]
+name = "ZIP"
+fourcc = "zipC"
+value = 2053730371
+source = "observed"
+
+[[value]]
+name = "RUN_LENGTH"
+fourcc = "rnlC"
+value = 1919839299
+source = "observed"

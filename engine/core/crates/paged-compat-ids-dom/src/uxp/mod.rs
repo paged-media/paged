@@ -23,22 +23,33 @@
 //! - `require("uxp").script` ([`script`]): `args`, the script arguments as
 //!   `name=value` strings, and `setResult(v)`, the run's result (what
 //!   `RunScript` answers; the completion value is not);
+//! - `require("uxp").storage` ([`storage`], engine ADR 1359): UXP's file
+//!   system over the host's sandbox; the pickers are refused (a server has
+//!   no dialogs);
+//! - `require("os")`: the platform, the architecture, the sandbox's home
+//!   and temporary folders, the line end;
 //! - `console`.
 //!
 //! A UXP script is chosen by `scriptLanguage` (`uxpscript`) or a script
 //! file's `.idjs` extension (`paged-compat-ids-soap`'s `script::plan`).
-//! Promise jobs are not run yet: a script's synchronous part is the run.
-//! The rest of UXP's `require` surface is Phase 4 (PM-0022): any other
-//! module is refused (`unsupported`, counted).
+//! After the script's synchronous part the run drives the promise jobs to
+//! completion ([`settle`]), so `await` and `.then` work, and a script that
+//! awaits at its top level runs as the body of an async function. Any
+//! other module is refused with InDesign's "Module not found" error (counted).
 
 mod script;
+mod storage;
 
+use boa_engine::builtins::promise::PromiseState;
+use boa_engine::object::builtins::JsPromise;
 use boa_engine::object::ObjectInitializer;
 use boa_engine::property::Attribute;
-use boa_engine::{js_string, Context, JsArgs, JsResult, JsValue, NativeFunction};
+use boa_engine::{
+    js_string, Context, JsArgs, JsError, JsNativeError, JsResult, JsValue, NativeFunction, Script,
+    Source,
+};
 use paged_host_api::ConsoleChannel;
 
-use crate::error::throw;
 use crate::generated::ENUMS;
 use crate::with_state;
 
@@ -47,7 +58,76 @@ fn require(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         .get_or_undefined(0)
         .to_string(ctx)?
         .to_std_string_escaped();
-    match name.as_str() {
+    // One object per module and run: `storage.formats.binary` is the same
+    // value however often the module is required.
+    let known = ["indesign", "uxp", "os"].into_iter().find(|m| *m == name);
+    if let Some(m) = known {
+        let kept = with_state(ctx, |s| {
+            s.uxp_modules
+                .iter()
+                .find(|(k, _)| *k == m)
+                .map(|(_, o)| o.clone())
+        });
+        if let Some(o) = kept {
+            return Ok(o.into());
+        }
+        let made = module(ctx, m)?;
+        if let Some(o) = made.as_object() {
+            with_state(ctx, |s| s.uxp_modules.push((m, o.clone())));
+        }
+        return Ok(made);
+    }
+    // InDesign's UXP raises a plain `Error` with this text for a module it
+    // has not (observed, InDesign 20.0.1); paged counts the use.
+    with_state(ctx, |s| s.count(format!("require.{name}"), "uxp-module"));
+    Err(JsNativeError::error()
+        .with_message(format!(
+            "Module not found: \"{name}\" (Without a leading './' or '../' to indicate a \
+             relative path, the module was not searched) ."
+        ))
+        .into())
+}
+
+/// The source a UXP script runs as: itself, or, when it parses only with
+/// `await` at its top level, the body of an async function opened on its
+/// first line (its lines keep their numbers).
+pub(crate) fn source_for(ctx: &mut Context, source: &str) -> String {
+    let parses = |ctx: &mut Context, text: &str| {
+        Script::parse(Source::from_bytes(text.as_bytes()), None, ctx).is_ok()
+    };
+    if !source.contains("await") || parses(ctx, source) {
+        return source.to_string();
+    }
+    let wrapped = format!("(async () => {{{source}\n}})()");
+    if parses(ctx, &wrapped) {
+        wrapped
+    } else {
+        source.to_string()
+    }
+}
+
+/// Drive the promise jobs to completion after a script's synchronous
+/// part (within the run's limits). A promise the script answers (the async
+/// body of a top-level `await`) that was rejected is the run's error.
+pub(crate) fn settle(ctx: &mut Context, value: JsValue) -> JsResult<JsValue> {
+    ctx.run_jobs()?;
+    let Some(promise) = value
+        .as_object()
+        .and_then(|o| JsPromise::from_object(o.clone()).ok())
+    else {
+        return Ok(value);
+    };
+    match promise.state() {
+        PromiseState::Rejected(e) => Err(JsError::from_opaque(e)),
+        PromiseState::Fulfilled(v) => Ok(v),
+        PromiseState::Pending => Ok(JsValue::undefined()),
+    }
+}
+
+/// A module `require` answers.
+fn module(ctx: &mut Context, name: &str) -> JsResult<JsValue> {
+    match name {
+        "os" => Ok(storage::os(ctx)?.into()),
         "indesign" => {
             let app = crate::dom::app(ctx)?;
             let enums: Vec<_> = (0..ENUMS.len())
@@ -60,20 +140,15 @@ fn require(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             }
             Ok(module.build().into())
         }
-        "uxp" => {
+        _ => {
             let script = script::object(ctx)?;
+            let storage = storage::module(ctx)?;
             let module = ObjectInitializer::new(ctx)
                 .property(js_string!("script"), script, Attribute::ENUMERABLE)
+                .property(js_string!("storage"), storage, Attribute::ENUMERABLE)
                 .build();
             Ok(module.into())
         }
-        other => Err(throw(
-            ctx,
-            "unsupported",
-            "require",
-            other,
-            "no such module in paged",
-        )),
     }
 }
 

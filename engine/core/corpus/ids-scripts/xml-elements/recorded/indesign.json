@@ -1,0 +1,90 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "xml-elements",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "20cfe5dc38310a38d1cfd6d5b15e4c20d079ef234b5846015a80a19275d348e2",
+  "result": [
+    "made  2 0 1",
+    "parent item Document",
+    "attributes 2 sku=b2",
+    "attributes 1",
+    "retagged cost true",
+    "contents Table",
+    "placed Table Story",
+    "untagged 1 Table",
+    "removed 0  ",
+    "tag name 49106",
+    "tag taken 49089",
+    "malformed 97318"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              200,
+              400
+            ],
+            "contents": "",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "",
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

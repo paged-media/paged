@@ -1,7 +1,9 @@
-# A PDF export preset of the application: InDesign's built-in presets that
-# map onto paged's own export profiles (engine ADR 1327). An adapter object:
-# it names no document object of paged's. Phase 4 maps the other built-in
-# presets and the `.joboptions` files.
+# A PDF export preset of the application: InDesign's built-in presets and
+# those `importFile(ExportPresetFormat.PDF_EXPORT_PRESETS_FORMAT, file)`
+# reads from a `.joboptions` file (engine ADRs 1327 and 1359). An adapter
+# object: it names no document object of paged's. Its settings are the
+# members `app.pdfExportPreferences` has; lengths are in the script's
+# measurement unit.
 name = "PDFExportPreset"
 collection = "PDFExportPresets"
 specifier = "pdf-export-preset"
@@ -10,6 +12,235 @@ specifier = "pdf-export-preset"
 name = "name"
 type = "string"
 bind = "native:preset-name"
+
+
+[[member]]
+name = "acrobatCompatibility"
+type = "enum:AcrobatCompatibility"
+bind = "native:preset-value"
+
+[[member]]
+name = "standardsCompliance"
+type = "enum:PDFXStandards"
+bind = "native:preset-value"
+
+[[member]]
+name = "pdfColorSpace"
+type = "enum:PDFColorSpace"
+bind = "native:preset-value"
+
+[[member]]
+name = "colorBitmapSampling"
+type = "enum:Sampling"
+bind = "native:preset-value"
+
+[[member]]
+name = "colorBitmapSamplingDPI"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "thresholdToCompressColor"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "colorBitmapCompression"
+type = "enum:BitmapCompression"
+bind = "native:preset-value"
+
+[[member]]
+name = "colorBitmapQuality"
+type = "enum:CompressionQuality"
+bind = "native:preset-value"
+
+[[member]]
+name = "grayscaleBitmapSampling"
+type = "enum:Sampling"
+bind = "native:preset-value"
+
+[[member]]
+name = "grayscaleBitmapSamplingDPI"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "thresholdToCompressGray"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "grayscaleBitmapCompression"
+type = "enum:BitmapCompression"
+bind = "native:preset-value"
+
+[[member]]
+name = "grayscaleBitmapQuality"
+type = "enum:CompressionQuality"
+bind = "native:preset-value"
+
+[[member]]
+name = "monochromeBitmapSampling"
+type = "enum:Sampling"
+bind = "native:preset-value"
+
+[[member]]
+name = "monochromeBitmapSamplingDPI"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "thresholdToCompressMonochrome"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "monochromeBitmapCompression"
+type = "enum:MonoBitmapCompression"
+bind = "native:preset-value"
+
+[[member]]
+name = "subsetFontsBelow"
+type = "number"
+bind = "native:preset-value"
+
+[[member]]
+name = "cropMarks"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "registrationMarks"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "colorBars"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "pageInformationMarks"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "bleedMarks"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "pageMarksOffset"
+type = "number"
+units = "h"
+bind = "native:preset-value"
+
+[[member]]
+name = "useDocumentBleedWithPDF"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "bleedTop"
+type = "number"
+units = "v"
+bind = "native:preset-value"
+
+[[member]]
+name = "bleedBottom"
+type = "number"
+units = "v"
+bind = "native:preset-value"
+
+[[member]]
+name = "bleedInside"
+type = "number"
+units = "h"
+bind = "native:preset-value"
+
+[[member]]
+name = "bleedOutside"
+type = "number"
+units = "h"
+bind = "native:preset-value"
+
+[[member]]
+name = "includeSlugWithPDF"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "includeHyperlinks"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "includeBookmarks"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "includeStructure"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "exportReaderSpreads"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "exportGuidesAndGrids"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "exportNonprintingObjects"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "exportLayers"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "generateThumbnails"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "optimizePDF"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "compressTextAndLineArt"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "cropImagesToFrames"
+type = "bool"
+bind = "native:preset-value"
+
+[[member]]
+name = "outputCondition"
+type = "string"
+bind = "native:preset-value"
+
+[[member]]
+name = "outputConditionName"
+type = "string"
+bind = "native:preset-value"
+
+# A preset a `.joboptions` file added is removed for the session; a
+# built-in preset is refused (engine ADR 1359).
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:preset-remove"
 
 [[member]]
 name = "isValid"
