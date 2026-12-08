@@ -18,26 +18,74 @@
 
 //! The goldens of `paged jobs` (engine ADR 1360): the server, and the
 //! client commands against it — a job submitted and waited for, its status
-//! and outputs, a queued job cancelled, the list.
+//! and outputs, a queued job cancelled, the list. Every golden of a test is
+//! checked before the test fails, so one run reports all that differ.
 
 use std::io::{Read as _, Write as _};
 use std::net::TcpStream;
+use std::path::Path;
 use std::process::Stdio;
 use std::time::{Duration, Instant};
 
 use paged_jobs::stub::Stub;
 use paged_test_resources::covers;
 
-use crate::golden::{check_golden, engine_root, golden_dir, Fx};
+use crate::golden::{check_golden, engine_root, golden_dir, Fx, Run};
+
+/// The goldens a test checks, every one of them before it fails.
+#[derive(Default)]
+struct Goldens(Vec<String>);
+
+impl Goldens {
+    fn file(&mut self, path: &Path, actual: &str) {
+        let outcome = std::panic::catch_unwind(|| check_golden(path, actual));
+        if let Err(e) = outcome {
+            let text = e
+                .downcast_ref::<String>()
+                .cloned()
+                .or_else(|| e.downcast_ref::<&str>().map(|s| s.to_string()))
+                .unwrap_or_default();
+            self.0.push(text);
+        }
+    }
+
+    fn check(&mut self, run: &Run, command: &str, case: &str) {
+        self.file(
+            &golden_dir(command).join(format!("{case}.txt")),
+            &run.transcript(),
+        );
+    }
+
+    /// `<command> --help`, exit 0, against `<command>/help.txt`.
+    fn help(&mut self, fx: &Fx, command: &str) {
+        let args: Vec<&str> = command
+            .split(' ')
+            .skip(1)
+            .chain(std::iter::once("--help"))
+            .collect();
+        let run = fx.run(&args).code(0);
+        self.check(&run, command, "help");
+    }
+
+    fn finish(self) {
+        assert!(
+            self.0.is_empty(),
+            "{} golden(s) differ:\n\n{}",
+            self.0.len(),
+            self.0.join("\n\n")
+        );
+    }
+}
 
 #[test]
 fn jobs() {
     covers!("cli:paged jobs");
     let fx = Fx::new("jobs");
-    fx.help("paged jobs");
-    fx.run(&["jobs"])
-        .code(2)
-        .golden("paged jobs", "usage-no-subcommand");
+    let mut g = Goldens::default();
+    g.help(&fx, "paged jobs");
+    let run = fx.run(&["jobs"]).code(2);
+    g.check(&run, "paged jobs", "usage-no-subcommand");
+    g.finish();
 }
 
 /// One HTTP exchange on a connection of its own: the status and the body.
@@ -61,6 +109,20 @@ fn http(port: u16, method: &str, path: &str, body: &str) -> (u16, String) {
         .map(|(_, b)| b.to_string())
         .unwrap_or_default();
     (status, body)
+}
+
+fn http_up(port: u16) -> bool {
+    let Ok(mut s) = TcpStream::connect(("127.0.0.1", port)) else {
+        return false;
+    };
+    if s.write_all(b"GET /healthz HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n")
+        .is_err()
+    {
+        return false;
+    }
+    let mut out = String::new();
+    let _ = s.read_to_string(&mut out);
+    out.starts_with("HTTP/1.1 200")
 }
 
 fn free_port() -> u16 {
@@ -126,8 +188,9 @@ fn jobs_serve_and_its_client() {
     covers!("cli:paged jobs cancel");
     covers!("cli:paged jobs list");
     let fx = Fx::new("jobs-serve");
+    let mut g = Goldens::default();
     for c in ["serve", "submit", "status", "result", "cancel", "list"] {
-        fx.help(&format!("paged jobs {c}"));
+        g.help(&fx, &format!("paged jobs {c}"));
     }
     let template =
         std::fs::read(engine_root().join("corpus/ids-scripts/templates/basic.idml")).unwrap();
@@ -140,41 +203,38 @@ fn jobs_serve_and_its_client() {
     fx.write("bad.json", "{");
 
     // Usage errors.
-    fx.run(&["jobs", "serve", "--turbo"])
-        .code(2)
-        .golden("paged jobs serve", "usage-unknown-flag");
-    fx.run(&["jobs", "submit"])
-        .code(2)
-        .golden("paged jobs submit", "usage-no-spec");
-    fx.run(&["jobs", "status"])
-        .code(2)
-        .golden("paged jobs status", "usage-no-id");
-    fx.run(&["jobs", "result", "some-id"])
-        .code(2)
-        .golden("paged jobs result", "usage-no-out");
-    fx.run(&["jobs", "cancel"])
-        .code(2)
-        .golden("paged jobs cancel", "usage-no-id");
-    fx.run(&["jobs", "list", "--turbo"])
-        .code(2)
-        .golden("paged jobs list", "usage-unknown-flag");
+    let run = fx.run(&["jobs", "serve", "--turbo"]).code(2);
+    g.check(&run, "paged jobs serve", "usage-unknown-flag");
+    let run = fx.run(&["jobs", "submit"]).code(2);
+    g.check(&run, "paged jobs submit", "usage-no-spec");
+    let run = fx.run(&["jobs", "status"]).code(2);
+    g.check(&run, "paged jobs status", "usage-no-id");
+    let run = fx.run(&["jobs", "result", "some-id"]).code(2);
+    g.check(&run, "paged jobs result", "usage-no-out");
+    let run = fx.run(&["jobs", "cancel"]).code(2);
+    g.check(&run, "paged jobs cancel", "usage-no-id");
+    let run = fx.run(&["jobs", "list", "--turbo"]).code(2);
+    g.check(&run, "paged jobs list", "usage-unknown-flag");
 
     // Input errors a server is not needed for.
-    fx.run(&["jobs", "serve", "--bind", "0.0.0.0", "--port", "1"])
-        .code(1)
-        .golden("paged jobs serve", "input-exposed-without-keys");
-    fx.run(&[
-        "jobs",
-        "submit",
-        "bad.json",
-        "--server",
-        "http://127.0.0.1:1",
-    ])
-    .code(1)
-    .golden("paged jobs submit", "input-not-json");
-    fx.run(&["jobs", "list", "--server", "jobs.example"])
-        .code(1)
-        .golden("paged jobs list", "input-not-a-url");
+    let run = fx
+        .run(&["jobs", "serve", "--bind", "0.0.0.0", "--port", "1"])
+        .code(1);
+    g.check(&run, "paged jobs serve", "input-exposed-without-keys");
+    let run = fx
+        .run(&[
+            "jobs",
+            "submit",
+            "bad.json",
+            "--server",
+            "http://127.0.0.1:1",
+        ])
+        .code(1);
+    g.check(&run, "paged jobs submit", "input-not-json");
+    let run = fx
+        .run(&["jobs", "list", "--server", "jobs.example"])
+        .code(1);
+    g.check(&run, "paged jobs list", "input-not-a-url");
 
     // The server: one instance, the cloud routes on, the stub's origin
     // listed (on loopback, so private addresses allowed).
@@ -207,7 +267,7 @@ fn jobs_serve_and_its_client() {
         .spawn()
         .expect("spawn jobs serve");
     let deadline = Instant::now() + Duration::from_secs(60);
-    while http_up(port).is_none() {
+    while !http_up(port) {
         assert!(Instant::now() < deadline, "jobs serve listens on {port}");
         std::thread::sleep(Duration::from_millis(50));
     }
@@ -217,29 +277,31 @@ fn jobs_serve_and_its_client() {
         .run(&["jobs", "submit", "job.json", "--wait", "--server", &url])
         .code(0);
     let first = id_of(&run.stdout);
-    run.mask(&first, "<ID>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs submit", "wait");
-    fx.run(&["jobs", "status", &first, "--server", &url])
+    let run = run.mask(&first, "<ID>").mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs submit", "wait");
+    let run = fx
+        .run(&["jobs", "status", &first, "--server", &url])
         .code(0)
         .mask(&first, "<ID>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs status", "succeeded");
-    fx.run(&[
-        "jobs",
-        "status",
-        "00000000-0000-4000-8000-000000000000",
-        "--server",
-        &url,
-    ])
-    .code(1)
-    .mask(&p, "127.0.0.1:<PORT>")
-    .golden("paged jobs status", "input-no-such-job");
-    fx.run(&["jobs", "result", &first, "--out", "got", "--server", &url])
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs status", "succeeded");
+    let run = fx
+        .run(&[
+            "jobs",
+            "status",
+            "00000000-0000-4000-8000-000000000000",
+            "--server",
+            &url,
+        ])
+        .code(1)
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs status", "input-no-such-job");
+    let run = fx
+        .run(&["jobs", "result", &first, "--out", "got", "--server", &url])
         .code(0)
         .mask(&first, "<ID>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs result", "downloaded");
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs result", "downloaded");
     assert!(fx.read("got/basic.pdf").starts_with(b"%PDF-"));
 
     // A job running, one queued behind it and cancelled, then the first.
@@ -247,39 +309,42 @@ fn jobs_serve_and_its_client() {
         .run(&["jobs", "submit", "slow.json", "--server", &url])
         .code(0);
     let slow_id = id_of(&run.stdout);
-    run.mask(&slow_id, "<ID2>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs submit", "queued");
+    let run = run.mask(&slow_id, "<ID2>").mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs submit", "queued");
     until(port, &slow_id, "running");
     let run = fx
         .run(&["jobs", "submit", "job.json", "--server", &url])
         .code(0);
     let queued = id_of(&run.stdout);
-    fx.run(&["jobs", "cancel", &queued, "--server", &url])
+    let run = fx
+        .run(&["jobs", "cancel", &queued, "--server", &url])
         .code(0)
         .mask(&queued, "<ID3>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs cancel", "queued-job");
-    fx.run(&["jobs", "cancel", &queued, "--server", &url])
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs cancel", "queued-job");
+    let run = fx
+        .run(&["jobs", "cancel", &queued, "--server", &url])
         .code(1)
         .mask(&queued, "<ID3>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs cancel", "input-ended");
-    fx.run(&["jobs", "result", &queued, "--out", "none", "--server", &url])
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs cancel", "input-ended");
+    let run = fx
+        .run(&["jobs", "result", &queued, "--out", "none", "--server", &url])
         .code(1)
         .mask(&queued, "<ID3>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs result", "input-cancelled");
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs result", "input-cancelled");
     fx.run(&["jobs", "cancel", &slow_id, "--server", &url])
         .code(0);
     until(port, &slow_id, "cancelled");
-    fx.run(&["jobs", "list", "--server", &url])
+    let run = fx
+        .run(&["jobs", "list", "--server", &url])
         .code(0)
         .mask(&first, "<ID>")
         .mask(&slow_id, "<ID2>")
         .mask(&queued, "<ID3>")
-        .mask(&p, "127.0.0.1:<PORT>")
-        .golden("paged jobs list", "three-jobs");
+        .mask(&p, "127.0.0.1:<PORT>");
+    g.check(&run, "paged jobs list", "three-jobs");
 
     // The routes: health, a refused origin, no such job, the cloud's
     // object model version.
@@ -313,17 +378,9 @@ fn jobs_serve_and_its_client() {
          --allow-origin http://127.0.0.1:<STUB> --allow-private-addresses\n\
          --- stderr (first lines)\n{greeting}{transcript}"
     );
-    check_golden(
+    g.file(
         &golden_dir("paged jobs serve").join("call.txt"),
         &transcript,
     );
-}
-
-fn http_up(port: u16) -> Option<()> {
-    let mut s = TcpStream::connect(("127.0.0.1", port)).ok()?;
-    s.write_all(b"GET /healthz HTTP/1.1\r\nhost: localhost\r\nconnection: close\r\n\r\n")
-        .ok()?;
-    let mut out = String::new();
-    s.read_to_string(&mut out).ok()?;
-    out.starts_with("HTTP/1.1 200").then_some(())
+    g.finish();
 }
