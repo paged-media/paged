@@ -150,12 +150,14 @@ at 5.4 s. Two causes, one of each kind.
   fresh merges of W8's shape through `host.model`: `dataMerge` 985 ms → 818 ms (median; 41 ms →
   37 ms with the JIT on); the activeDocument run before it, the object model's bootstrap and
   little else, 330 ms either way.
-- `data / bun test`'s W8, the whole test (two merges, the behaviour checks): 2.0–3.9 s on the six
-  runs of main before this ADR, 3.6–6.6 s with it (one of five failed on the deadline),
-  4.3 s and 4.9 s with this amendment. Timed inside the test on one runner each: the second
-  merge 542 ms → 392 ms; the first, on a cold engine, 1.4 s before and after — two script runs'
-  worth of the object model's bootstrap, run while the wasm still warms up, is most of it. The
-  first merge's run is what overran the 2 s deadline on a loaded runner; it now has none.
+- `data / bun test`'s W8, the whole test (two merges, the behaviour checks, in the parallel
+  suite): 2.0–3.9 s on the six runs of main before this ADR, 3.6–6.6 s with it (one of five
+  failed on the deadline), 4.3–6.1 s on three runs with this amendment, none failing. The
+  whole test's time is mostly the runner's load. Timed inside the test on one runner each: the
+  second merge 542 ms → 392 ms; the first, on a cold engine, 1.4 s before and after — two
+  script runs' worth of the object model's bootstrap, run while the wasm still warms up, is
+  most of it. The first merge's run is what overran the 2 s deadline on a loaded runner; it now
+  has none.
 - `paged-scene` `frame_for_reads_the_hosting_frame_off_the_spreads`; paged-mutate's derived-index
   and hint tests over the positional index; `paged-merge`'s eight recordings unchanged.
 - plugin-sdk `test/model.spec.ts`, "host.model's runs are host operations".
