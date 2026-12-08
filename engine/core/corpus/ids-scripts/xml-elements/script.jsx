@@ -46,7 +46,7 @@ price.markupTag = doc.xmlTags.add("cost");
 out.push("retagged " + price.markupTag.name + " " + doc.xmlTags.itemByName("cost").isValid);
 name.contents = "Table";
 out.push("contents " + plain(item.contents));
-var frame = doc.pages[0].textFrames.add({ geometricBounds: [72, 72, 200, 400] });
+var frame = doc.pages[0].textFrames.add({ geometricBounds: [420, 72, 520, 400] });
 item.placeXML(frame);
 out.push("placed " + plain(frame.contents) + " " + item.xmlContent.constructor.name);
 // Placing makes the children anew (InDesign: 30476 on the old ones); take them again.

@@ -137,4 +137,29 @@ selection, the active window), which no server script can use.
 
 ## Consequences
 
-- MEASUREMENTS.
+- **The presets lane, recorded with InDesign 20.0.1:** 168 pages, 86 meet the bar and 82 do
+  not (`BELOW`). The conformance template meets it on all six presets, and paged-gen's
+  `transparency` on PDF/X-1a. Below it: pages 6 to 14 of `images` on every preset (54; the
+  fidelity gate's reference for that fixture covers pages 1 to 5, so those pages are not
+  gated anywhere yet); `transparency` at Smallest File Size (11 of 12: paged's JPEG at low
+  quality and 100 ppi is not InDesign's), at PDF/X-3 (8: its flattening) and pages 4, 7 and
+  8 at High Quality Print, Press Quality and PDF/X-4 (live blends, p99 ΔE 2.8 to 4.1). The
+  page count, the PDF/X key, the trim box and the tagging agree with InDesign's on all 18
+  exports; the output condition on the PDF/X ones. A plain PDF of paged's carries the host's
+  CMYK profile as an output intent (`Custom`) where InDesign's has none, and paged's automatic
+  compression keeps some pictures lossless that InDesign writes as JPEG.
+- PDF/X-4 now also names itself in the Info dictionary (`GTS_PDFXVersion`), as InDesign's do.
+- **Conformance:** 44 public cases; this phase's eleven were recorded with InDesign 20.0.1.
+  Known differences the ratchet records: a crop-marked page's media box (paged's marks take
+  the offset plus 24 pt, InDesign's the offset plus 15 pt: `joboptions`' PDF is 18 pt larger
+  each way) and the U+FEFF markers InDesign keeps around tagged text (`xml-import`'s state);
+  every other dimension of the eleven passes. InDesign's PDF of
+  `pdf-export-preferences` embeds its CMYK working profile and is compared by existence until
+  paged takes a profile inclusion policy (`includeICCProfiles`).
+- **Coverage, merged with Phase 5:** `weightedMembers` 69.0 % (from 67.1 %),
+  `weightedMembersServer` 80.1 %; `scriptsCovered` 27.3 % (218 of 798 scripts) and
+  `scriptsCoveredServer` 45.1 % (160 of 355). The phase aimed at 70 %. The members that keep
+  most of the server's scripts out are text and its formatting (`pointSize`,
+  `appliedParagraphStyle`, `insertionPoints`, `appliedFont`, `texts`), tables (`tables`,
+  `cells`, `rows`), graphics (`contentType`, `graphicType`, `paths`) and a few of the
+  language's (`unload`, `addEventListener`).
