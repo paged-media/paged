@@ -2,30 +2,72 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 350,
-      "bound": 350,
-      "unsupported": 0,
-      "runnable": 350
+      "members": 695,
+      "bound": 690,
+      "unsupported": 5,
+      "runnable": 690
     },
-    "percent": 100.0,
+    "percent": 99.3,
     "byClass": {
-      "Application": {
-        "members": 17,
-        "bound": 17,
-        "unsupported": 0,
-        "runnable": 17
-      },
-      "CharacterStyle": {
+      "AnchoredObjectSetting": {
         "members": 8,
         "bound": 8,
         "unsupported": 0,
         "runnable": 8
+      },
+      "Application": {
+        "members": 27,
+        "bound": 27,
+        "unsupported": 0,
+        "runnable": 27
+      },
+      "Cell": {
+        "members": 18,
+        "bound": 18,
+        "unsupported": 0,
+        "runnable": 18
+      },
+      "ChangeGrepPreference": {
+        "members": 19,
+        "bound": 19,
+        "unsupported": 0,
+        "runnable": 19
+      },
+      "ChangeTextPreference": {
+        "members": 19,
+        "bound": 19,
+        "unsupported": 0,
+        "runnable": 19
+      },
+      "Character": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "CharacterStyle": {
+        "members": 22,
+        "bound": 22,
+        "unsupported": 0,
+        "runnable": 22
+      },
+      "CharacterStyleGroup": {
+        "members": 1,
+        "bound": 0,
+        "unsupported": 1,
+        "runnable": 0
       },
       "Color": {
         "members": 3,
         "bound": 3,
         "unsupported": 0,
         "runnable": 3
+      },
+      "Column": {
+        "members": 7,
+        "bound": 7,
+        "unsupported": 0,
+        "runnable": 7
       },
       "DataMerge": {
         "members": 8,
@@ -46,16 +88,16 @@
         "runnable": 11
       },
       "Document": {
-        "members": 43,
-        "bound": 43,
+        "members": 52,
+        "bound": 52,
         "unsupported": 0,
-        "runnable": 43
+        "runnable": 52
       },
       "DocumentPreference": {
-        "members": 13,
-        "bound": 13,
+        "members": 15,
+        "bound": 15,
         "unsupported": 0,
-        "runnable": 13
+        "runnable": 15
       },
       "ErrorListError": {
         "members": 6,
@@ -63,11 +105,41 @@
         "unsupported": 0,
         "runnable": 6
       },
+      "FindChangeGrepOption": {
+        "members": 10,
+        "bound": 10,
+        "unsupported": 0,
+        "runnable": 10
+      },
+      "FindChangeTextOption": {
+        "members": 12,
+        "bound": 12,
+        "unsupported": 0,
+        "runnable": 12
+      },
+      "FindGrepPreference": {
+        "members": 19,
+        "bound": 19,
+        "unsupported": 0,
+        "runnable": 19
+      },
+      "FindTextPreference": {
+        "members": 19,
+        "bound": 19,
+        "unsupported": 0,
+        "runnable": 19
+      },
       "Font": {
         "members": 9,
         "bound": 9,
         "unsupported": 0,
         "runnable": 9
+      },
+      "Footnote": {
+        "members": 3,
+        "bound": 3,
+        "unsupported": 0,
+        "runnable": 3
       },
       "GraphicLine": {
         "members": 0,
@@ -81,11 +153,23 @@
         "unsupported": 0,
         "runnable": 8
       },
+      "InsertionPoint": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
+      },
       "Layer": {
         "members": 19,
         "bound": 19,
         "unsupported": 0,
         "runnable": 19
+      },
+      "Line": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
       },
       "Link": {
         "members": 12,
@@ -136,22 +220,28 @@
         "runnable": 26
       },
       "PageItem": {
-        "members": 39,
-        "bound": 39,
+        "members": 42,
+        "bound": 42,
         "unsupported": 0,
-        "runnable": 39
+        "runnable": 42
       },
       "Paragraph": {
-        "members": 4,
-        "bound": 4,
+        "members": 0,
+        "bound": 0,
         "unsupported": 0,
-        "runnable": 4
+        "runnable": 0
       },
       "ParagraphStyle": {
-        "members": 8,
-        "bound": 8,
+        "members": 32,
+        "bound": 32,
         "unsupported": 0,
-        "runnable": 8
+        "runnable": 32
+      },
+      "ParagraphStyleGroup": {
+        "members": 1,
+        "bound": 0,
+        "unsupported": 1,
+        "runnable": 0
       },
       "Polygon": {
         "members": 0,
@@ -176,6 +266,12 @@
         "bound": 0,
         "unsupported": 0,
         "runnable": 0
+      },
+      "Row": {
+        "members": 7,
+        "bound": 7,
+        "unsupported": 0,
+        "runnable": 7
       },
       "ScriptArg": {
         "members": 4,
@@ -202,10 +298,10 @@
         "runnable": 16
       },
       "Story": {
-        "members": 8,
-        "bound": 8,
+        "members": 52,
+        "bound": 52,
         "unsupported": 0,
-        "runnable": 8
+        "runnable": 52
       },
       "Swatch": {
         "members": 9,
@@ -213,38 +309,76 @@
         "unsupported": 0,
         "runnable": 9
       },
-      "TextFrame": {
-        "members": 7,
-        "bound": 7,
+      "Table": {
+        "members": 13,
+        "bound": 13,
         "unsupported": 0,
-        "runnable": 7
+        "runnable": 13
+      },
+      "Text": {
+        "members": 57,
+        "bound": 56,
+        "unsupported": 1,
+        "runnable": 56
+      },
+      "TextFrame": {
+        "members": 21,
+        "bound": 21,
+        "unsupported": 0,
+        "runnable": 21
+      },
+      "TextFramePreference": {
+        "members": 11,
+        "bound": 9,
+        "unsupported": 2,
+        "runnable": 9
+      },
+      "TextStyleRange": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
+      },
+      "TextWrapPreference": {
+        "members": 5,
+        "bound": 5,
+        "unsupported": 0,
+        "runnable": 5
       },
       "ViewPreference": {
         "members": 6,
         "bound": 6,
         "unsupported": 0,
         "runnable": 6
+      },
+      "Word": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
       }
     },
     "byBind": {
       "collection": 2,
-      "native": 202,
+      "const": 6,
+      "native": 406,
       "noop": 19,
-      "object": 116,
-      "session": 11
+      "object": 245,
+      "session": 12,
+      "unsupported": 5
     }
   },
   "census": {
-    "weightedMembers": 67.1,
-    "servedUsage": 11348,
+    "weightedMembers": 75.4,
+    "servedUsage": 12753,
     "totalUsage": 16915,
     "members": 854,
-    "served": 301,
+    "served": 394,
     "bySource": {
-      "collections": 1282,
-      "enumerations": 825,
+      "collections": 738,
+      "enumerations": 1010,
       "language": 3831,
-      "objectModel": 5410
+      "objectModel": 7174
     },
     "unserved": [
       [
@@ -260,24 +394,8 @@
         105
       ],
       [
-        "width",
-        103
-      ],
-      [
         "onClick",
         82
-      ],
-      [
-        "height",
-        81
-      ],
-      [
-        "characters",
-        72
-      ],
-      [
-        "select",
-        64
       ],
       [
         "alignChildren",
@@ -300,10 +418,6 @@
         52
       ],
       [
-        "insertionPoints",
-        50
-      ],
-      [
         "activeWindow",
         47
       ],
@@ -324,32 +438,12 @@
         43
       ],
       [
-        "parentTextFrames",
-        39
-      ],
-      [
-        "appliedParagraphStyle",
-        38
-      ],
-      [
         "target",
-        38
-      ],
-      [
-        "texts",
         38
       ],
       [
         "alignment",
         37
-      ],
-      [
-        "pageHeight",
-        36
-      ],
-      [
-        "pageWidth",
-        36
       ],
       [
         "active",
@@ -358,10 +452,6 @@
       [
         "generalPreferences",
         34
-      ],
-      [
-        "findGrepPreferences",
-        32
       ],
       [
         "marginBottom",
@@ -388,15 +478,7 @@
         31
       ],
       [
-        "changeGrepPreferences",
-        30
-      ],
-      [
         "children",
-        30
-      ],
-      [
-        "findWhat",
         30
       ],
       [
@@ -406,11 +488,162 @@
       [
         "onChange",
         28
+      ],
+      [
+        "center",
+        27
+      ],
+      [
+        "graphics",
+        26
+      ],
+      [
+        "items",
+        26
+      ],
+      [
+        "window",
+        25
+      ],
+      [
+        "activePage",
+        24
+      ],
+      [
+        "minimumSize",
+        24
+      ],
+      [
+        "paths",
+        23
+      ],
+      [
+        "info",
+        22
+      ],
+      [
+        "transformReferencePoint",
+        22
+      ],
+      [
+        "onChanging",
+        21
+      ],
+      [
+        "ungroupRemembersLayers",
+        21
+      ],
+      [
+        "x",
+        21
+      ],
+      [
+        "y",
+        21
       ]
     ]
   },
-  "needs": [],
+  "needs": [
+    {
+      "needs": "a text method clearOverrides(scope) that removes a range's local character and paragraph formatting",
+      "members": [
+        "Text.clearOverrides"
+      ]
+    },
+    {
+      "needs": "frame.textFrameAutoSizingReferencePoint: the point an auto-sizing frame keeps (IDML AutoSizingReferencePoint)",
+      "members": [
+        "TextFramePreference.autoSizingReferencePoint"
+      ]
+    },
+    {
+      "needs": "frame.textFrameUseNoLineBreaksForAutoSizing (IDML UseNoLineBreaksForAutoSizing)",
+      "members": [
+        "TextFramePreference.useNoLineBreaksForAutoSizing"
+      ]
+    },
+    {
+      "needs": "style groups in paged's model (doc.paragraphStyleGroups, doc.characterStyleGroups: name, styles, add)",
+      "members": [
+        "CharacterStyleGroup.name",
+        "ParagraphStyleGroup.name"
+      ]
+    }
+  ],
   "classes": [
+    {
+      "name": "AnchoredObjectSetting",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "anchored-object-setting",
+      "members": [
+        {
+          "name": "anchoredPosition",
+          "kind": "property",
+          "type": "enum:AnchorPosition",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.anchoredPosition"
+        },
+        {
+          "name": "anchorXoffset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:frame.anchoredXOffset"
+        },
+        {
+          "name": "anchorYoffset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:frame.anchoredYOffset"
+        },
+        {
+          "name": "spineRelative",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.anchoredSpineRelative"
+        },
+        {
+          "name": "lockPosition",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.anchoredLockPosition"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
     {
       "name": "Application",
       "extends": null,
@@ -539,6 +772,86 @@
           "bind": "native:do-script"
         },
         {
+          "name": "findGrepPreferences",
+          "kind": "property",
+          "type": "FindGrepPreference|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preferences"
+        },
+        {
+          "name": "changeGrepPreferences",
+          "kind": "property",
+          "type": "ChangeGrepPreference|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preferences"
+        },
+        {
+          "name": "findTextPreferences",
+          "kind": "property",
+          "type": "FindTextPreference|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preferences"
+        },
+        {
+          "name": "changeTextPreferences",
+          "kind": "property",
+          "type": "ChangeTextPreference|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preferences"
+        },
+        {
+          "name": "findChangeGrepOptions",
+          "kind": "property",
+          "type": "FindChangeGrepOption|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preferences"
+        },
+        {
+          "name": "findChangeTextOptions",
+          "kind": "property",
+          "type": "FindChangeTextOption|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preferences"
+        },
+        {
+          "name": "findGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-grep"
+        },
+        {
+          "name": "changeGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-grep"
+        },
+        {
+          "name": "findText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-text"
+        },
+        {
+          "name": "changeText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-text"
+        },
+        {
           "name": "preflightProfiles",
           "kind": "property",
           "type": "PreflightProfiles",
@@ -555,6 +868,523 @@
           "bind": "native:preflight-processes"
         }
       ]
+    },
+    {
+      "name": "Cell",
+      "extends": null,
+      "collection": "Cells",
+      "address": "cell",
+      "specifier": "cell",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:cell.cellText"
+        },
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:cell-name"
+        },
+        {
+          "name": "rowSpan",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:cell.rowSpan"
+        },
+        {
+          "name": "columnSpan",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:cell.columnSpan"
+        },
+        {
+          "name": "merge",
+          "kind": "method",
+          "type": "Cell",
+          "units": "none",
+          "access": "r",
+          "bind": "native:cell-merge"
+        },
+        {
+          "name": "unmerge",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:cell-merge"
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:cell.cellFillColor"
+        },
+        {
+          "name": "fillTint",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:cell.cellFillTint"
+        },
+        {
+          "name": "topInset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:cell.cellInsetTop"
+        },
+        {
+          "name": "leftInset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:cell.cellInsetLeft"
+        },
+        {
+          "name": "bottomInset",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:cell.cellInsetBottom"
+        },
+        {
+          "name": "rightInset",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:cell.cellInsetRight"
+        },
+        {
+          "name": "verticalJustification",
+          "kind": "property",
+          "type": "enum:VerticalJustification",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:cell.cellVerticalJustification"
+        },
+        {
+          "name": "parentStory",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "object:cell.story"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
+    },
+    {
+      "name": "ChangeGrepPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@change-grep-preferences",
+      "members": [
+        {
+          "name": "changeTo",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedParagraphStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedCharacterStyle",
+          "kind": "property",
+          "type": "CharacterStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "const:true"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "ChangeTextPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@change-text-preferences",
+      "members": [
+        {
+          "name": "changeTo",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedParagraphStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedCharacterStyle",
+          "kind": "property",
+          "type": "CharacterStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "const:true"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "Character",
+      "extends": "Text",
+      "collection": "Characters",
+      "address": "storyRange",
+      "specifier": "character",
+      "members": []
     },
     {
       "name": "CharacterStyle",
@@ -626,6 +1456,136 @@
           "units": "none",
           "access": "rw",
           "bind": "native:properties"
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:style.characterFontSize"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:style.characterLeading"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterTracking"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:style.characterBaselineShift"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterCase"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterPosition"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterUnderline"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterStrikethru"
+        },
+        {
+          "name": "noBreak",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterNoBreak"
+        },
+        {
+          "name": "ligatures",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterLigatures"
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterFillColor"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterFontStyle"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "Font|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:applied-font"
+        },
+        {
+          "name": "basedOn",
+          "kind": "property",
+          "type": "ParagraphStyle|CharacterStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.basedOn"
+        }
+      ]
+    },
+    {
+      "name": "CharacterStyleGroup",
+      "extends": null,
+      "collection": "CharacterStyleGroups",
+      "address": null,
+      "specifier": "character-style-group",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:style-groups",
+          "needs": "style groups in paged's model (doc.paragraphStyleGroups, doc.characterStyleGroups: name, styles, add)"
         }
       ]
     },
@@ -659,6 +1619,71 @@
           "units": "none",
           "access": "rw",
           "bind": "object:swatch.value"
+        }
+      ]
+    },
+    {
+      "name": "Column",
+      "extends": null,
+      "collection": "Columns",
+      "address": null,
+      "specifier": "column",
+      "members": [
+        {
+          "name": "cells",
+          "kind": "property",
+          "type": "Cells",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-cells"
+        },
+        {
+          "name": "width",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:line-size"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-index"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Table",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-parent"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -1234,6 +2259,78 @@
           "bind": "native:properties"
         },
         {
+          "name": "allParagraphStyles",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.paragraphStyles"
+        },
+        {
+          "name": "allCharacterStyles",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "object:doc.characterStyles"
+        },
+        {
+          "name": "paragraphStyleGroups",
+          "kind": "property",
+          "type": "ParagraphStyleGroups",
+          "units": "none",
+          "access": "r",
+          "bind": "native:style-groups"
+        },
+        {
+          "name": "characterStyleGroups",
+          "kind": "property",
+          "type": "CharacterStyleGroups",
+          "units": "none",
+          "access": "r",
+          "bind": "native:style-groups"
+        },
+        {
+          "name": "filePath",
+          "kind": "property",
+          "type": "file",
+          "units": "none",
+          "access": "r",
+          "bind": "session:document-folder"
+        },
+        {
+          "name": "findGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-grep"
+        },
+        {
+          "name": "changeGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-grep"
+        },
+        {
+          "name": "findText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-text"
+        },
+        {
+          "name": "changeText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-text"
+        },
+        {
           "name": "dataMergeProperties",
           "kind": "property",
           "type": "DataMerge",
@@ -1347,6 +2444,22 @@
           "bind": "object:doc.documentSlugRightOrOutside"
         },
         {
+          "name": "pageWidth",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "native:page-size"
+        },
+        {
+          "name": "pageHeight",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:page-size"
+        },
+        {
           "name": "parent",
           "kind": "property",
           "type": "Document",
@@ -1418,6 +2531,574 @@
           "units": "none",
           "access": "r",
           "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "FindChangeGrepOption",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@find-change-grep-options",
+      "members": [
+        {
+          "name": "searchBackwards",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeFootnotes",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "true"
+        },
+        {
+          "name": "includeHiddenLayers",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeLockedLayersForFind",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeLockedStoriesForFind",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeMasterPages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "kanaSensitive",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "true"
+        },
+        {
+          "name": "widthSensitive",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "true"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "const:true"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "FindChangeTextOption",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@find-change-text-options",
+      "members": [
+        {
+          "name": "caseSensitive",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "wholeWord",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "searchBackwards",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeFootnotes",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "true"
+        },
+        {
+          "name": "includeHiddenLayers",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeLockedLayersForFind",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeLockedStoriesForFind",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "includeMasterPages",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "false"
+        },
+        {
+          "name": "kanaSensitive",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "true"
+        },
+        {
+          "name": "widthSensitive",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "true"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "const:true"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "FindGrepPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@find-grep-preferences",
+      "members": [
+        {
+          "name": "findWhat",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedParagraphStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedCharacterStyle",
+          "kind": "property",
+          "type": "CharacterStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "const:true"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "FindTextPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@find-text-preferences",
+      "members": [
+        {
+          "name": "findWhat",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedParagraphStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "appliedCharacterStyle",
+          "kind": "property",
+          "type": "CharacterStyle|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "\"\""
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool|enum:NothingEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:find-change-preference",
+          "default": "NothingEnum.NOTHING"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "const:true"
         },
         {
           "name": "toSpecifier",
@@ -1511,6 +3192,39 @@
       ]
     },
     {
+      "name": "Footnote",
+      "extends": null,
+      "collection": "Footnotes",
+      "address": "storyRange",
+      "specifier": "footnote",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:footnote-contents"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
       "name": "GraphicLine",
       "extends": "PageItem",
       "collection": "GraphicLines",
@@ -1590,6 +3304,14 @@
           "bind": "object:frame.groups"
         }
       ]
+    },
+    {
+      "name": "InsertionPoint",
+      "extends": "Text",
+      "collection": "InsertionPoints",
+      "address": "storyRange",
+      "specifier": "insertion-point",
+      "members": []
     },
     {
       "name": "Layer",
@@ -1751,6 +3473,14 @@
           "bind": "native:properties"
         }
       ]
+    },
+    {
+      "name": "Line",
+      "extends": "Text",
+      "collection": "Lines",
+      "address": "storyRange",
+      "specifier": "line",
+      "members": []
     },
     {
       "name": "Link",
@@ -2688,6 +4418,30 @@
           "bind": "native:arrange"
         },
         {
+          "name": "contentType",
+          "kind": "property",
+          "type": "enum:ContentType",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:content-type"
+        },
+        {
+          "name": "anchoredObjectSettings",
+          "kind": "property",
+          "type": "AnchoredObjectSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:anchored-object-settings"
+        },
+        {
+          "name": "textWrapPreferences",
+          "kind": "property",
+          "type": "TextWrapPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-wrap-preferences"
+        },
+        {
           "name": "parent",
           "kind": "property",
           "type": "any",
@@ -2755,44 +4509,11 @@
     },
     {
       "name": "Paragraph",
-      "extends": null,
+      "extends": "Text",
       "collection": "Paragraphs",
       "address": "storyRange",
       "specifier": "paragraph",
-      "members": [
-        {
-          "name": "contents",
-          "kind": "property",
-          "type": "string",
-          "units": "none",
-          "access": "rw",
-          "bind": "native:paragraph-contents"
-        },
-        {
-          "name": "parent",
-          "kind": "property",
-          "type": "Story",
-          "units": "none",
-          "access": "r",
-          "bind": "native:parent"
-        },
-        {
-          "name": "isValid",
-          "kind": "property",
-          "type": "bool",
-          "units": "none",
-          "access": "r",
-          "bind": "native:is-valid"
-        },
-        {
-          "name": "toSpecifier",
-          "kind": "method",
-          "type": "string",
-          "units": "none",
-          "access": "r",
-          "bind": "native:to-specifier"
-        }
-      ]
+      "members": []
     },
     {
       "name": "ParagraphStyle",
@@ -2864,6 +4585,216 @@
           "units": "none",
           "access": "rw",
           "bind": "native:properties"
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:style.characterFontSize"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:style.characterLeading"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterTracking"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:style.characterBaselineShift"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterCase"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterPosition"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterUnderline"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterStrikethru"
+        },
+        {
+          "name": "noBreak",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterNoBreak"
+        },
+        {
+          "name": "ligatures",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterLigatures"
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterFillColor"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.characterFontStyle"
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.paragraphJustification"
+        },
+        {
+          "name": "firstLineIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:style.paragraphFirstLineIndent"
+        },
+        {
+          "name": "leftIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:style.paragraphLeftIndent"
+        },
+        {
+          "name": "rightIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:style.paragraphRightIndent"
+        },
+        {
+          "name": "spaceBefore",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:style.paragraphSpaceBefore"
+        },
+        {
+          "name": "spaceAfter",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:style.paragraphSpaceAfter"
+        },
+        {
+          "name": "hyphenation",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.paragraphHyphenation"
+        },
+        {
+          "name": "autoLeading",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.paragraphAutoLeading"
+        },
+        {
+          "name": "keepLinesTogether",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.paragraphKeepLinesTogether"
+        },
+        {
+          "name": "nextStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.paragraphStyleNextStyle"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "Font|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:applied-font"
+        },
+        {
+          "name": "basedOn",
+          "kind": "property",
+          "type": "ParagraphStyle|CharacterStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:style.basedOn"
+        }
+      ]
+    },
+    {
+      "name": "ParagraphStyleGroup",
+      "extends": null,
+      "collection": "ParagraphStyleGroups",
+      "address": null,
+      "specifier": "paragraph-style-group",
+      "members": [
+        {
+          "name": "name",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:style-groups",
+          "needs": "style groups in paged's model (doc.paragraphStyleGroups, doc.characterStyleGroups: name, styles, add)"
         }
       ]
     },
@@ -2988,6 +4919,71 @@
       "address": "frame",
       "specifier": "rectangle",
       "members": []
+    },
+    {
+      "name": "Row",
+      "extends": null,
+      "collection": "Rows",
+      "address": null,
+      "specifier": "row",
+      "members": [
+        {
+          "name": "cells",
+          "kind": "property",
+          "type": "Cells",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-cells"
+        },
+        {
+          "name": "height",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "native:line-size"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-index"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Table",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-parent"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:line-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
     },
     {
       "name": "ScriptArg",
@@ -3292,12 +5288,68 @@
           "bind": "object:story.content"
         },
         {
+          "name": "length",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-length"
+        },
+        {
+          "name": "characters",
+          "kind": "property",
+          "type": "Characters",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "words",
+          "kind": "property",
+          "type": "Words",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "lines",
+          "kind": "property",
+          "type": "Lines",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
           "name": "paragraphs",
           "kind": "property",
           "type": "Paragraphs",
           "units": "none",
           "access": "r",
-          "bind": "object:story.paragraphs"
+          "bind": "native:text-units"
+        },
+        {
+          "name": "insertionPoints",
+          "kind": "property",
+          "type": "InsertionPoints",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "textStyleRanges",
+          "kind": "property",
+          "type": "TextStyleRanges",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "texts",
+          "kind": "property",
+          "type": "Texts",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
         },
         {
           "name": "textContainers",
@@ -3306,6 +5358,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:story.frames"
+        },
+        {
+          "name": "overflows",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.overset"
         },
         {
           "name": "parent",
@@ -3346,6 +5406,294 @@
           "units": "none",
           "access": "r",
           "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:text.characterFontSize"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:text.characterLeading"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterTracking"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:text.characterBaselineShift"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterHorizontalScale"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterVerticalScale"
+        },
+        {
+          "name": "skew",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterSkew"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterCase"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterPosition"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterUnderline"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterStrikethru"
+        },
+        {
+          "name": "noBreak",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterNoBreak"
+        },
+        {
+          "name": "ligatures",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterLigatures"
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterFillColor"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterFontStyle"
+        },
+        {
+          "name": "appliedParagraphStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.appliedParagraphStyle"
+        },
+        {
+          "name": "appliedCharacterStyle",
+          "kind": "property",
+          "type": "CharacterStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.appliedCharacterStyle"
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphJustification"
+        },
+        {
+          "name": "firstLineIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:text.paragraphFirstLineIndent"
+        },
+        {
+          "name": "leftIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:text.paragraphLeftIndent"
+        },
+        {
+          "name": "rightIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:text.paragraphRightIndent"
+        },
+        {
+          "name": "spaceBefore",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:text.paragraphSpaceBefore"
+        },
+        {
+          "name": "spaceAfter",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:text.paragraphSpaceAfter"
+        },
+        {
+          "name": "hyphenation",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphHyphenation"
+        },
+        {
+          "name": "autoLeading",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphAutoLeading"
+        },
+        {
+          "name": "keepLinesTogether",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphKeepLinesTogether"
+        },
+        {
+          "name": "dropCapCharacters",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphDropCapCharacters"
+        },
+        {
+          "name": "dropCapLines",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphDropCapLines"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "Font|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:applied-font"
+        },
+        {
+          "name": "findGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-grep"
+        },
+        {
+          "name": "changeGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-grep"
+        },
+        {
+          "name": "findText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-text"
+        },
+        {
+          "name": "changeText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-text"
+        },
+        {
+          "name": "tables",
+          "kind": "property",
+          "type": "Tables",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.tables"
+        },
+        {
+          "name": "footnotes",
+          "kind": "property",
+          "type": "Footnotes",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.footnotes"
         }
       ]
     },
@@ -3431,6 +5779,585 @@
       ]
     },
     {
+      "name": "Table",
+      "extends": null,
+      "collection": "Tables",
+      "address": "table",
+      "specifier": "table",
+      "members": [
+        {
+          "name": "cells",
+          "kind": "property",
+          "type": "Cells",
+          "units": "none",
+          "access": "r",
+          "bind": "object:table.cells"
+        },
+        {
+          "name": "rows",
+          "kind": "property",
+          "type": "Rows",
+          "units": "none",
+          "access": "r",
+          "bind": "native:table-lines"
+        },
+        {
+          "name": "columns",
+          "kind": "property",
+          "type": "Columns",
+          "units": "none",
+          "access": "r",
+          "bind": "native:table-lines"
+        },
+        {
+          "name": "bodyRowCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:table-counts"
+        },
+        {
+          "name": "columnCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:table-counts"
+        },
+        {
+          "name": "headerRowCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "object:table.tableHeaderRowCount"
+        },
+        {
+          "name": "footerRowCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "object:table.tableFooterRowCount"
+        },
+        {
+          "name": "parentStory",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "object:table.story"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:remove"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:object-id"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
+    },
+    {
+      "name": "Text",
+      "extends": null,
+      "collection": "Texts",
+      "address": "storyRange",
+      "specifier": "text",
+      "members": [
+        {
+          "name": "contents",
+          "kind": "property",
+          "type": "string|enum:SpecialCharacters",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:text-contents"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-index"
+        },
+        {
+          "name": "length",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-length"
+        },
+        {
+          "name": "characters",
+          "kind": "property",
+          "type": "Characters",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "words",
+          "kind": "property",
+          "type": "Words",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "lines",
+          "kind": "property",
+          "type": "Lines",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "paragraphs",
+          "kind": "property",
+          "type": "Paragraphs",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "insertionPoints",
+          "kind": "property",
+          "type": "InsertionPoints",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "textStyleRanges",
+          "kind": "property",
+          "type": "TextStyleRanges",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "texts",
+          "kind": "property",
+          "type": "Texts",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "parentStory",
+          "kind": "property",
+          "type": "Story",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent-story"
+        },
+        {
+          "name": "parentTextFrames",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent-text-frames"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        },
+        {
+          "name": "select",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:select"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-remove"
+        },
+        {
+          "name": "applyParagraphStyle",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:apply-paragraph-style"
+        },
+        {
+          "name": "applyCharacterStyle",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:apply-character-style"
+        },
+        {
+          "name": "clearOverrides",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:clear-overrides",
+          "needs": "a text method clearOverrides(scope) that removes a range's local character and paragraph formatting"
+        },
+        {
+          "name": "pointSize",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:text.characterFontSize"
+        },
+        {
+          "name": "leading",
+          "kind": "property",
+          "type": "number|enum:Leading",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:text.characterLeading"
+        },
+        {
+          "name": "tracking",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterTracking"
+        },
+        {
+          "name": "baselineShift",
+          "kind": "property",
+          "type": "number",
+          "units": "typo",
+          "access": "rw",
+          "bind": "object:text.characterBaselineShift"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterHorizontalScale"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterVerticalScale"
+        },
+        {
+          "name": "skew",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterSkew"
+        },
+        {
+          "name": "capitalization",
+          "kind": "property",
+          "type": "enum:Capitalization",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterCase"
+        },
+        {
+          "name": "position",
+          "kind": "property",
+          "type": "enum:Position",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterPosition"
+        },
+        {
+          "name": "underline",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterUnderline"
+        },
+        {
+          "name": "strikeThru",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterStrikethru"
+        },
+        {
+          "name": "noBreak",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterNoBreak"
+        },
+        {
+          "name": "ligatures",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterLigatures"
+        },
+        {
+          "name": "fillColor",
+          "kind": "property",
+          "type": "Swatch|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterFillColor"
+        },
+        {
+          "name": "fontStyle",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.characterFontStyle"
+        },
+        {
+          "name": "appliedParagraphStyle",
+          "kind": "property",
+          "type": "ParagraphStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.appliedParagraphStyle"
+        },
+        {
+          "name": "appliedCharacterStyle",
+          "kind": "property",
+          "type": "CharacterStyle|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.appliedCharacterStyle"
+        },
+        {
+          "name": "justification",
+          "kind": "property",
+          "type": "enum:Justification",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphJustification"
+        },
+        {
+          "name": "firstLineIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:text.paragraphFirstLineIndent"
+        },
+        {
+          "name": "leftIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:text.paragraphLeftIndent"
+        },
+        {
+          "name": "rightIndent",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:text.paragraphRightIndent"
+        },
+        {
+          "name": "spaceBefore",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:text.paragraphSpaceBefore"
+        },
+        {
+          "name": "spaceAfter",
+          "kind": "property",
+          "type": "number",
+          "units": "v",
+          "access": "rw",
+          "bind": "object:text.paragraphSpaceAfter"
+        },
+        {
+          "name": "hyphenation",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphHyphenation"
+        },
+        {
+          "name": "autoLeading",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphAutoLeading"
+        },
+        {
+          "name": "keepLinesTogether",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphKeepLinesTogether"
+        },
+        {
+          "name": "dropCapCharacters",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphDropCapCharacters"
+        },
+        {
+          "name": "dropCapLines",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:text.paragraphDropCapLines"
+        },
+        {
+          "name": "appliedFont",
+          "kind": "property",
+          "type": "Font|string",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:applied-font"
+        },
+        {
+          "name": "findGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-grep"
+        },
+        {
+          "name": "changeGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-grep"
+        },
+        {
+          "name": "findText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-text"
+        },
+        {
+          "name": "changeText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-text"
+        },
+        {
+          "name": "tables",
+          "kind": "property",
+          "type": "Tables",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.tables"
+        },
+        {
+          "name": "rectangles",
+          "kind": "property",
+          "type": "Rectangles",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.anchoredFrames"
+        },
+        {
+          "name": "footnotes",
+          "kind": "property",
+          "type": "Footnotes",
+          "units": "none",
+          "access": "r",
+          "bind": "object:story.footnotes"
+        }
+      ]
+    },
+    {
       "name": "TextFrame",
       "extends": "PageItem",
       "collection": "TextFrames",
@@ -3443,7 +6370,7 @@
           "type": "string",
           "units": "none",
           "access": "rw",
-          "bind": "native:frame-contents"
+          "bind": "object:frame.frameText"
         },
         {
           "name": "overflows",
@@ -3492,6 +6419,274 @@
           "units": "none",
           "access": "r",
           "bind": "native:object-index"
+        },
+        {
+          "name": "characters",
+          "kind": "property",
+          "type": "Characters",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "words",
+          "kind": "property",
+          "type": "Words",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "lines",
+          "kind": "property",
+          "type": "Lines",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "paragraphs",
+          "kind": "property",
+          "type": "Paragraphs",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "insertionPoints",
+          "kind": "property",
+          "type": "InsertionPoints",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "textStyleRanges",
+          "kind": "property",
+          "type": "TextStyleRanges",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "texts",
+          "kind": "property",
+          "type": "Texts",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-units"
+        },
+        {
+          "name": "textFramePreferences",
+          "kind": "property",
+          "type": "TextFramePreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:text-frame-preferences"
+        },
+        {
+          "name": "findGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-grep"
+        },
+        {
+          "name": "changeGrep",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-grep"
+        },
+        {
+          "name": "findText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:find-text"
+        },
+        {
+          "name": "changeText",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:change-text"
+        },
+        {
+          "name": "tables",
+          "kind": "property",
+          "type": "Tables",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.tables"
+        },
+        {
+          "name": "footnotes",
+          "kind": "property",
+          "type": "Footnotes",
+          "units": "none",
+          "access": "r",
+          "bind": "object:frame.footnotes"
+        }
+      ]
+    },
+    {
+      "name": "TextFramePreference",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "text-frame-preference",
+      "members": [
+        {
+          "name": "insetSpacing",
+          "kind": "property",
+          "type": "number|array",
+          "units": "bounds",
+          "access": "rw",
+          "bind": "native:inset-spacing"
+        },
+        {
+          "name": "verticalJustification",
+          "kind": "property",
+          "type": "enum:VerticalJustification",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.textFrameVerticalJustification"
+        },
+        {
+          "name": "autoSizingType",
+          "kind": "property",
+          "type": "enum:AutoSizingTypeEnum",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.textFrameAutoSizing"
+        },
+        {
+          "name": "autoSizingReferencePoint",
+          "kind": "property",
+          "type": "enum:AutoSizingReferenceEnum",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:auto-sizing-reference",
+          "needs": "frame.textFrameAutoSizingReferencePoint: the point an auto-sizing frame keeps (IDML AutoSizingReferencePoint)"
+        },
+        {
+          "name": "useNoLineBreaksForAutoSizing",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "unsupported:auto-sizing-line-breaks",
+          "needs": "frame.textFrameUseNoLineBreaksForAutoSizing (IDML UseNoLineBreaksForAutoSizing)"
+        },
+        {
+          "name": "textColumnCount",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.textFrameColumnCount"
+        },
+        {
+          "name": "textColumnGutter",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:frame.textFrameColumnGutter"
+        },
+        {
+          "name": "firstBaselineOffset",
+          "kind": "property",
+          "type": "enum:FirstBaseline",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.textFrameFirstBaseline"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "TextFrame",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "TextStyleRange",
+      "extends": "Text",
+      "collection": "TextStyleRanges",
+      "address": "storyRange",
+      "specifier": "text-style-range",
+      "members": []
+    },
+    {
+      "name": "TextWrapPreference",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "text-wrap-preference",
+      "members": [
+        {
+          "name": "textWrapMode",
+          "kind": "property",
+          "type": "enum:TextWrapModes",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameTextWrapMode"
+        },
+        {
+          "name": "invert",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.textWrapInvert"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -3551,16 +6746,40 @@
           "bind": "native:to-specifier"
         }
       ]
+    },
+    {
+      "name": "Word",
+      "extends": "Text",
+      "collection": "Words",
+      "address": "storyRange",
+      "specifier": "word",
+      "members": []
     }
   ],
   "collections": [
+    {
+      "name": "Cells",
+      "item": "Cell"
+    },
+    {
+      "name": "Characters",
+      "item": "Character"
+    },
     {
       "name": "CharacterStyles",
       "item": "CharacterStyle"
     },
     {
+      "name": "CharacterStyleGroups",
+      "item": "CharacterStyleGroup"
+    },
+    {
       "name": "Colors",
       "item": "Color"
+    },
+    {
+      "name": "Columns",
+      "item": "Column"
     },
     {
       "name": "Documents",
@@ -3575,6 +6794,10 @@
       "item": "Font"
     },
     {
+      "name": "Footnotes",
+      "item": "Footnote"
+    },
+    {
       "name": "GraphicLines",
       "item": "GraphicLine"
     },
@@ -3583,8 +6806,16 @@
       "item": "Group"
     },
     {
+      "name": "InsertionPoints",
+      "item": "InsertionPoint"
+    },
+    {
       "name": "Layers",
       "item": "Layer"
+    },
+    {
+      "name": "Lines",
+      "item": "Line"
     },
     {
       "name": "Links",
@@ -3623,6 +6854,10 @@
       "item": "ParagraphStyle"
     },
     {
+      "name": "ParagraphStyleGroups",
+      "item": "ParagraphStyleGroup"
+    },
+    {
       "name": "Polygons",
       "item": "Polygon"
     },
@@ -3639,6 +6874,10 @@
       "item": "Rectangle"
     },
     {
+      "name": "Rows",
+      "item": "Row"
+    },
+    {
       "name": "Spreads",
       "item": "Spread"
     },
@@ -3651,8 +6890,24 @@
       "item": "Swatch"
     },
     {
+      "name": "Tables",
+      "item": "Table"
+    },
+    {
+      "name": "Texts",
+      "item": "Text"
+    },
+    {
       "name": "TextFrames",
       "item": "TextFrame"
+    },
+    {
+      "name": "TextStyleRanges",
+      "item": "TextStyleRange"
+    },
+    {
+      "name": "Words",
+      "item": "Word"
     }
   ],
   "enums": [
@@ -3716,6 +6971,30 @@
       ]
     },
     {
+      "name": "AnchorPosition",
+      "catalog": "frame.anchoredPosition",
+      "values": [
+        {
+          "name": "ABOVE_LINE",
+          "value": 1095716961,
+          "idml": "AboveLine",
+          "source": "observed"
+        },
+        {
+          "name": "ANCHORED",
+          "value": 1097814113,
+          "idml": "Anchored",
+          "source": "observed"
+        },
+        {
+          "name": "INLINE_POSITION",
+          "value": 1095716969,
+          "idml": "InlinePosition",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "ArrangeBy",
       "values": [
         {
@@ -3744,6 +7023,106 @@
       ]
     },
     {
+      "name": "AutoSizingReferenceEnum",
+      "values": [
+        {
+          "name": "BOTTOM_CENTER_POINT",
+          "value": 1651467109,
+          "fourcc": "boce",
+          "source": "observed"
+        },
+        {
+          "name": "BOTTOM_LEFT_POINT",
+          "value": 1651469413,
+          "fourcc": "bole",
+          "source": "observed"
+        },
+        {
+          "name": "BOTTOM_RIGHT_POINT",
+          "value": 1651470953,
+          "fourcc": "bori",
+          "source": "observed"
+        },
+        {
+          "name": "CENTER_POINT",
+          "value": 1668183154,
+          "fourcc": "cntr",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_CENTER_POINT",
+          "value": 1818583909,
+          "fourcc": "lece",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_CENTER_POINT",
+          "value": 1919509349,
+          "fourcc": "rice",
+          "source": "observed"
+        },
+        {
+          "name": "TOP_CENTER_POINT",
+          "value": 1953456997,
+          "fourcc": "toce",
+          "source": "observed"
+        },
+        {
+          "name": "TOP_LEFT_POINT",
+          "value": 1953459301,
+          "fourcc": "tole",
+          "source": "observed"
+        },
+        {
+          "name": "TOP_RIGHT_POINT",
+          "value": 1953460841,
+          "fourcc": "tori",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "AutoSizingTypeEnum",
+      "catalog": "frame.textFrameAutoSizing",
+      "values": [
+        {
+          "name": "HEIGHT_AND_WIDTH",
+          "value": 1752069993,
+          "fourcc": "hnwi",
+          "idml": "HeightAndWidth",
+          "source": "observed"
+        },
+        {
+          "name": "HEIGHT_AND_WIDTH_PROPORTIONALLY",
+          "value": 1752070000,
+          "fourcc": "hnwp",
+          "idml": "HeightAndWidthProportionally",
+          "source": "observed"
+        },
+        {
+          "name": "HEIGHT_ONLY",
+          "value": 1751476583,
+          "fourcc": "heig",
+          "idml": "HeightOnly",
+          "source": "observed"
+        },
+        {
+          "name": "OFF",
+          "value": 1330005536,
+          "fourcc": "OFF ",
+          "idml": "Off",
+          "source": "observed"
+        },
+        {
+          "name": "WIDTH_ONLY",
+          "value": 2003395700,
+          "fourcc": "widt",
+          "idml": "WidthOnly",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "BoundingBoxLimits",
       "values": [
         {
@@ -3756,6 +7135,46 @@
           "name": "GEOMETRIC_PATH_BOUNDS",
           "value": 1768844080,
           "fourcc": "ink0",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "Capitalization",
+      "catalog": "storyRange.characterCase",
+      "values": [
+        {
+          "name": "ALL_CAPS",
+          "value": 1634493296,
+          "fourcc": "alcp",
+          "idml": "AllCaps",
+          "source": "observed"
+        },
+        {
+          "name": "CAP_TO_SMALL_CAP",
+          "value": 1664250723,
+          "fourcc": "c2sc",
+          "idml": "CapToSmallCap",
+          "source": "observed"
+        },
+        {
+          "name": "LOWER_CASE",
+          "value": 1819244387,
+          "fourcc": "lowc",
+          "source": "observed"
+        },
+        {
+          "name": "NORMAL",
+          "value": 1852797549,
+          "fourcc": "norm",
+          "idml": "Normal",
+          "source": "observed"
+        },
+        {
+          "name": "SMALL_CAPS",
+          "value": 1936548720,
+          "fourcc": "smcp",
+          "idml": "SmallCaps",
           "source": "observed"
         }
       ]
@@ -3832,6 +7251,29 @@
       ]
     },
     {
+      "name": "ContentType",
+      "values": [
+        {
+          "name": "GRAPHIC_TYPE",
+          "value": 1735553140,
+          "fourcc": "grpt",
+          "source": "observed"
+        },
+        {
+          "name": "TEXT_TYPE",
+          "value": 1952412773,
+          "fourcc": "t_te",
+          "source": "observed"
+        },
+        {
+          "name": "UNASSIGNED",
+          "value": 1970168179,
+          "fourcc": "unas",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "CoordinateSpaces",
       "values": [
         {
@@ -3897,6 +7339,54 @@
           "name": "INDESIGN_SNIPPET",
           "value": 1936617588,
           "fourcc": "snpt",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "FirstBaseline",
+      "catalog": "frame.textFrameFirstBaseline",
+      "values": [
+        {
+          "name": "ASCENT_OFFSET",
+          "value": 1296135023,
+          "fourcc": "MAso",
+          "idml": "AscentOffset",
+          "source": "observed"
+        },
+        {
+          "name": "CAP_HEIGHT",
+          "value": 1296255087,
+          "fourcc": "MCHo",
+          "idml": "CapHeight",
+          "source": "observed"
+        },
+        {
+          "name": "EMBOX_HEIGHT",
+          "value": 1296386159,
+          "fourcc": "MEHo",
+          "idml": "EmBoxHeight",
+          "source": "observed"
+        },
+        {
+          "name": "FIXED_HEIGHT",
+          "value": 1313228911,
+          "fourcc": "NFHo",
+          "idml": "FixedHeight",
+          "source": "observed"
+        },
+        {
+          "name": "LEADING_OFFSET",
+          "value": 1296852079,
+          "fourcc": "MLdo",
+          "idml": "LeadingOffset",
+          "source": "observed"
+        },
+        {
+          "name": "X_HEIGHT",
+          "value": 1299728495,
+          "fourcc": "MxHo",
+          "idml": "XHeight",
           "source": "observed"
         }
       ]
@@ -4026,6 +7516,86 @@
           "name": "UNKNOWN",
           "value": 1433299822,
           "fourcc": "Unkn",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "Justification",
+      "catalog": "storyRange.paragraphJustification",
+      "values": [
+        {
+          "name": "AWAY_FROM_BINDING_SIDE",
+          "value": 1633772147,
+          "fourcc": "aabs",
+          "idml": "AwayFromBindingSide",
+          "source": "observed"
+        },
+        {
+          "name": "CENTER_ALIGN",
+          "value": 1667591796,
+          "fourcc": "cent",
+          "idml": "CenterAlign",
+          "source": "observed"
+        },
+        {
+          "name": "CENTER_JUSTIFIED",
+          "value": 1667920756,
+          "fourcc": "cjst",
+          "idml": "CenterJustified",
+          "source": "observed"
+        },
+        {
+          "name": "FULLY_JUSTIFIED",
+          "value": 1718971500,
+          "fourcc": "full",
+          "idml": "FullyJustified",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_ALIGN",
+          "value": 1818584692,
+          "fourcc": "left",
+          "idml": "LeftAlign",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_JUSTIFIED",
+          "value": 1818915700,
+          "fourcc": "ljst",
+          "idml": "LeftJustified",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_ALIGN",
+          "value": 1919379572,
+          "fourcc": "rght",
+          "idml": "RightAlign",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_JUSTIFIED",
+          "value": 1919578996,
+          "fourcc": "rjst",
+          "idml": "RightJustified",
+          "source": "observed"
+        },
+        {
+          "name": "TO_BINDING_SIDE",
+          "value": 1630691955,
+          "fourcc": "a2bs",
+          "idml": "ToBindingSide",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "Leading",
+      "values": [
+        {
+          "name": "AUTO",
+          "value": 1635019116,
+          "fourcc": "atil",
           "source": "observed"
         }
       ]
@@ -4218,6 +7788,11 @@
           "value": 1851876449,
           "fourcc": "nada",
           "source": "public-doc"
+        },
+        {
+          "name": "nothing",
+          "value": 1851876449,
+          "source": "observed"
         }
       ]
     },
@@ -4251,6 +7826,61 @@
           "name": "SINGLE_SIDED",
           "value": 1970496888,
           "fourcc": "usex",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "Position",
+      "catalog": "storyRange.characterPosition",
+      "values": [
+        {
+          "name": "NORMAL",
+          "value": 1852797549,
+          "fourcc": "norm",
+          "idml": "Normal",
+          "source": "observed"
+        },
+        {
+          "name": "OT_DENOMINATOR",
+          "value": 1884247140,
+          "fourcc": "pOTd",
+          "idml": "OTDenominator",
+          "source": "observed"
+        },
+        {
+          "name": "OT_NUMERATOR",
+          "value": 1884247150,
+          "fourcc": "pOTn",
+          "idml": "OTNumerator",
+          "source": "observed"
+        },
+        {
+          "name": "OT_SUBSCRIPT",
+          "value": 1884247138,
+          "fourcc": "pOTb",
+          "idml": "OTSubscript",
+          "source": "observed"
+        },
+        {
+          "name": "OT_SUPERSCRIPT",
+          "value": 1884247155,
+          "fourcc": "pOTs",
+          "idml": "OTSuperscript",
+          "source": "observed"
+        },
+        {
+          "name": "SUBSCRIPT",
+          "value": 1935831907,
+          "fourcc": "sbsc",
+          "idml": "Subscript",
+          "source": "observed"
+        },
+        {
+          "name": "SUPERSCRIPT",
+          "value": 1936749411,
+          "fourcc": "spsc",
+          "idml": "Superscript",
           "source": "observed"
         }
       ]
@@ -4377,6 +8007,21 @@
           "value": 1634954016,
           "fourcc": "ask ",
           "source": "public-doc"
+        },
+        {
+          "name": "no",
+          "value": 1852776480,
+          "source": "observed"
+        },
+        {
+          "name": "yes",
+          "value": 2036691744,
+          "source": "observed"
+        },
+        {
+          "name": "ask",
+          "value": 1634954016,
+          "source": "observed"
         }
       ]
     },
@@ -4410,6 +8055,395 @@
       ]
     },
     {
+      "name": "SpecialCharacters",
+      "values": [
+        {
+          "name": "ARABIC_COMMA",
+          "value": 1396798051,
+          "fourcc": "SArc",
+          "source": "observed"
+        },
+        {
+          "name": "ARABIC_KASHIDA",
+          "value": 1396798059,
+          "fourcc": "SArk",
+          "source": "observed"
+        },
+        {
+          "name": "ARABIC_QUESTION_MARK",
+          "value": 1396797805,
+          "fourcc": "SAqm",
+          "source": "observed"
+        },
+        {
+          "name": "ARABIC_SEMICOLON",
+          "value": 1396798307,
+          "fourcc": "SAsc",
+          "source": "observed"
+        },
+        {
+          "name": "AUTO_PAGE_NUMBER",
+          "value": 1396797550,
+          "fourcc": "SApn",
+          "source": "observed"
+        },
+        {
+          "name": "BULLET_CHARACTER",
+          "value": 1396862068,
+          "fourcc": "SBlt",
+          "source": "observed"
+        },
+        {
+          "name": "COLUMN_BREAK",
+          "value": 1396927554,
+          "fourcc": "SClB",
+          "source": "observed"
+        },
+        {
+          "name": "COPYRIGHT_SYMBOL",
+          "value": 1396929140,
+          "fourcc": "SCrt",
+          "source": "observed"
+        },
+        {
+          "name": "DEGREE_SYMBOL",
+          "value": 1396991858,
+          "fourcc": "SDgr",
+          "source": "observed"
+        },
+        {
+          "name": "DISCRETIONARY_HYPHEN",
+          "value": 1396983920,
+          "fourcc": "SDHp",
+          "source": "observed"
+        },
+        {
+          "name": "DISCRETIONARY_LINE_BREAK",
+          "value": 1397777484,
+          "fourcc": "SPdL",
+          "source": "observed"
+        },
+        {
+          "name": "DOTTED_CIRCLE",
+          "value": 1399092323,
+          "fourcc": "Sdtc",
+          "source": "observed"
+        },
+        {
+          "name": "DOUBLE_LEFT_QUOTE",
+          "value": 1396984945,
+          "fourcc": "SDLq",
+          "source": "observed"
+        },
+        {
+          "name": "DOUBLE_RIGHT_QUOTE",
+          "value": 1396986481,
+          "fourcc": "SDRq",
+          "source": "observed"
+        },
+        {
+          "name": "DOUBLE_STRAIGHT_QUOTE",
+          "value": 1396986737,
+          "fourcc": "SDSq",
+          "source": "observed"
+        },
+        {
+          "name": "ELLIPSIS_CHARACTER",
+          "value": 1397518451,
+          "fourcc": "SLps",
+          "source": "observed"
+        },
+        {
+          "name": "EM_DASH",
+          "value": 1397058884,
+          "fourcc": "SEmD",
+          "source": "observed"
+        },
+        {
+          "name": "EM_SPACE",
+          "value": 1397058899,
+          "fourcc": "SEmS",
+          "source": "observed"
+        },
+        {
+          "name": "END_NESTED_STYLE",
+          "value": 1396855379,
+          "fourcc": "SBRS",
+          "source": "observed"
+        },
+        {
+          "name": "EN_DASH",
+          "value": 1397059140,
+          "fourcc": "SEnD",
+          "source": "observed"
+        },
+        {
+          "name": "EN_SPACE",
+          "value": 1397059155,
+          "fourcc": "SEnS",
+          "source": "observed"
+        },
+        {
+          "name": "EVEN_PAGE_BREAK",
+          "value": 1397059650,
+          "fourcc": "SEpB",
+          "source": "observed"
+        },
+        {
+          "name": "FIGURE_SPACE",
+          "value": 1397122899,
+          "fourcc": "SFgS",
+          "source": "observed"
+        },
+        {
+          "name": "FIXED_WIDTH_NONBREAKING_SPACE",
+          "value": 1399746146,
+          "fourcc": "Snnb",
+          "source": "observed"
+        },
+        {
+          "name": "FLUSH_SPACE",
+          "value": 1397124179,
+          "fourcc": "SFlS",
+          "source": "observed"
+        },
+        {
+          "name": "FOOTNOTE_SYMBOL",
+          "value": 1399221837,
+          "fourcc": "SfnM",
+          "source": "observed"
+        },
+        {
+          "name": "FORCED_LINE_BREAK",
+          "value": 1397124194,
+          "fourcc": "SFlb",
+          "source": "observed"
+        },
+        {
+          "name": "FRAME_BREAK",
+          "value": 1397125698,
+          "fourcc": "SFrB",
+          "source": "observed"
+        },
+        {
+          "name": "HAIR_SPACE",
+          "value": 1397256787,
+          "fourcc": "SHrS",
+          "source": "observed"
+        },
+        {
+          "name": "HEBREW_GERESH",
+          "value": 1397253989,
+          "fourcc": "SHge",
+          "source": "observed"
+        },
+        {
+          "name": "HEBREW_GERSHAYIM",
+          "value": 1397254003,
+          "fourcc": "SHgs",
+          "source": "observed"
+        },
+        {
+          "name": "HEBREW_MAQAF",
+          "value": 1397252717,
+          "fourcc": "SHbm",
+          "source": "observed"
+        },
+        {
+          "name": "HEBREW_SOF_PASUK",
+          "value": 1397252723,
+          "fourcc": "SHbs",
+          "source": "observed"
+        },
+        {
+          "name": "INDENT_HERE_TAB",
+          "value": 1397319796,
+          "fourcc": "SIht",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_TO_RIGHT_EMBEDDING",
+          "value": 1399616101,
+          "fourcc": "Slre",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_TO_RIGHT_MARK",
+          "value": 1399616109,
+          "fourcc": "Slrm",
+          "source": "observed"
+        },
+        {
+          "name": "LEFT_TO_RIGHT_OVERRIDE",
+          "value": 1399616111,
+          "fourcc": "Slro",
+          "source": "observed"
+        },
+        {
+          "name": "NEXT_PAGE_NUMBER",
+          "value": 1397649518,
+          "fourcc": "SNpn",
+          "source": "observed"
+        },
+        {
+          "name": "NONBREAKING_HYPHEN",
+          "value": 1397645928,
+          "fourcc": "SNbh",
+          "source": "observed"
+        },
+        {
+          "name": "NONBREAKING_SPACE",
+          "value": 1397645907,
+          "fourcc": "SNbS",
+          "source": "observed"
+        },
+        {
+          "name": "ODD_PAGE_BREAK",
+          "value": 1397715010,
+          "fourcc": "SOpB",
+          "source": "observed"
+        },
+        {
+          "name": "PAGE_BREAK",
+          "value": 1397778242,
+          "fourcc": "SPgB",
+          "source": "observed"
+        },
+        {
+          "name": "PARAGRAPH_SYMBOL",
+          "value": 1397776754,
+          "fourcc": "SPar",
+          "source": "observed"
+        },
+        {
+          "name": "POP_DIRECTIONAL_FORMATTING",
+          "value": 1399874662,
+          "fourcc": "Spdf",
+          "source": "observed"
+        },
+        {
+          "name": "PREVIOUS_PAGE_NUMBER",
+          "value": 1397780590,
+          "fourcc": "SPpn",
+          "source": "observed"
+        },
+        {
+          "name": "PUNCTUATION_SPACE",
+          "value": 1397780051,
+          "fourcc": "SPnS",
+          "source": "observed"
+        },
+        {
+          "name": "QUARTER_SPACE",
+          "value": 1397847379,
+          "fourcc": "SQuS",
+          "source": "observed"
+        },
+        {
+          "name": "REGISTERED_TRADEMARK",
+          "value": 1397904493,
+          "fourcc": "SRTm",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_INDENT_TAB",
+          "value": 1397909876,
+          "fourcc": "SRit",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_TO_LEFT_EMBEDDING",
+          "value": 1400007781,
+          "fourcc": "Srle",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_TO_LEFT_MARK",
+          "value": 1400007789,
+          "fourcc": "Srlm",
+          "source": "observed"
+        },
+        {
+          "name": "RIGHT_TO_LEFT_OVERRIDE",
+          "value": 1400007791,
+          "fourcc": "Srlo",
+          "source": "observed"
+        },
+        {
+          "name": "SECTION_MARKER",
+          "value": 1400073805,
+          "fourcc": "SsnM",
+          "source": "observed"
+        },
+        {
+          "name": "SECTION_SYMBOL",
+          "value": 1400073811,
+          "fourcc": "SsnS",
+          "source": "observed"
+        },
+        {
+          "name": "SINGLE_LEFT_QUOTE",
+          "value": 1397967985,
+          "fourcc": "SSLq",
+          "source": "observed"
+        },
+        {
+          "name": "SINGLE_RIGHT_QUOTE",
+          "value": 1397969521,
+          "fourcc": "SSRq",
+          "source": "observed"
+        },
+        {
+          "name": "SINGLE_STRAIGHT_QUOTE",
+          "value": 1397969777,
+          "fourcc": "SSSq",
+          "source": "observed"
+        },
+        {
+          "name": "SIXTH_SPACE",
+          "value": 1397975379,
+          "fourcc": "SSiS",
+          "source": "observed"
+        },
+        {
+          "name": "TEXT_VARIABLE",
+          "value": 1397781622,
+          "fourcc": "SPtv",
+          "source": "observed"
+        },
+        {
+          "name": "THIN_SPACE",
+          "value": 1398042195,
+          "fourcc": "STnS",
+          "source": "observed"
+        },
+        {
+          "name": "THIRD_SPACE",
+          "value": 1398040659,
+          "fourcc": "SThS",
+          "source": "observed"
+        },
+        {
+          "name": "TRADEMARK_SYMBOL",
+          "value": 1398041963,
+          "fourcc": "STmk",
+          "source": "observed"
+        },
+        {
+          "name": "ZERO_WIDTH_JOINER",
+          "value": 1400534890,
+          "fourcc": "Szwj",
+          "source": "observed"
+        },
+        {
+          "name": "ZERO_WIDTH_NONJOINER",
+          "value": 1397780074,
+          "fourcc": "SPnj",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "StrokeAlignment",
       "catalog": "frame.frameStrokeAlignment",
       "values": [
@@ -4432,6 +8466,47 @@
           "value": 1936998735,
           "fourcc": "stAO",
           "idml": "OutsideAlignment",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "TextWrapModes",
+      "catalog": "frame.frameTextWrapMode",
+      "values": [
+        {
+          "name": "BOUNDING_BOX_TEXT_WRAP",
+          "value": 1651729523,
+          "fourcc": "bsds",
+          "idml": "BoundingBoxTextWrap",
+          "source": "observed"
+        },
+        {
+          "name": "CONTOUR",
+          "value": 1835233134,
+          "fourcc": "mcon",
+          "idml": "Contour",
+          "source": "observed"
+        },
+        {
+          "name": "JUMP_OBJECT_TEXT_WRAP",
+          "value": 1650552420,
+          "fourcc": "band",
+          "idml": "JumpObjectTextWrap",
+          "source": "observed"
+        },
+        {
+          "name": "NEXT_COLUMN_TEXT_WRAP",
+          "value": 1853384306,
+          "fourcc": "nxfr",
+          "idml": "NextColumnTextWrap",
+          "source": "observed"
+        },
+        {
+          "name": "NONE",
+          "value": 1852796517,
+          "fourcc": "none",
+          "idml": "None",
           "source": "observed"
         }
       ]
@@ -4484,6 +8559,40 @@
           "name": "NEVER_INTERACT",
           "value": 1699640946,
           "fourcc": "eNvr",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "VerticalJustification",
+      "catalog": "frame.textFrameVerticalJustification",
+      "values": [
+        {
+          "name": "BOTTOM_ALIGN",
+          "value": 1651471469,
+          "fourcc": "botm",
+          "idml": "BottomAlign",
+          "source": "observed"
+        },
+        {
+          "name": "CENTER_ALIGN",
+          "value": 1667591796,
+          "fourcc": "cent",
+          "idml": "CenterAlign",
+          "source": "observed"
+        },
+        {
+          "name": "JUSTIFY_ALIGN",
+          "value": 1785951334,
+          "fourcc": "jstf",
+          "idml": "JustifyAlign",
+          "source": "observed"
+        },
+        {
+          "name": "TOP_ALIGN",
+          "value": 1953460256,
+          "fourcc": "top ",
+          "idml": "TopAlign",
           "source": "observed"
         }
       ]
@@ -4692,6 +8801,18 @@
       "code": "unsavedFullName",
       "number": 90938,
       "message": "Unsaved documents have no full name.",
+      "source": "observed"
+    },
+    {
+      "code": "unsavedPath",
+      "number": 90937,
+      "message": "Unsaved documents have no path.",
+      "source": "observed"
+    },
+    {
+      "code": "noFindText",
+      "number": 33794,
+      "message": "Object contains no text for find/change.",
       "source": "observed"
     },
     {

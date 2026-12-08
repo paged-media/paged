@@ -44,3 +44,85 @@ pub(crate) fn content_span(story: &paged_model::Story, range: Option<(u32, u32)>
         None => (start_of(0), end_of(len)),
     }
 }
+
+/// [`content_span`] for a range that may name its model paragraph: an
+/// insertion point (`start == end`) at a paragraph boundary stands at the
+/// end of the paragraph it names or at the start of the next (engine ADR
+/// 1345), which the offset alone does not tell apart.
+pub(crate) fn content_span_in(
+    story: &paged_model::Story,
+    range: Option<(u32, u32)>,
+    paragraph: Option<u32>,
+) -> (u32, u32) {
+    if let (Some((a, b)), Some(p)) = (range, paragraph) {
+        if a == b {
+            if let Some(at) = caret_in(story, a, p as usize) {
+                return (at, at);
+            }
+        }
+    }
+    content_span(story, range)
+}
+
+/// The content offset of story character `at` inside model paragraph `p`;
+/// `None` when the paragraph does not hold that offset.
+fn caret_in(story: &paged_model::Story, at: u32, p: usize) -> Option<u32> {
+    let mut chars = 0u32;
+    let mut content = 0u32;
+    for (i, para) in story.paragraphs.iter().enumerate() {
+        if i > 0 {
+            content += 1;
+        }
+        let text: String = para.runs.iter().map(|r| r.text.as_str()).collect();
+        let n = text.chars().count() as u32;
+        if i == p {
+            if at < chars || at > chars + n {
+                return None;
+            }
+            let local = (at - chars) as usize;
+            let byte = text
+                .char_indices()
+                .nth(local)
+                .map_or(text.len(), |(b, _)| b);
+            return Some(content + byte as u32);
+        }
+        chars += n;
+        content += text.len() as u32;
+    }
+    None
+}
+
+/// A story's plain text: each paragraph's run text, paragraphs joined by
+/// `\n`. With `range`, the characters `[start, end)` in the story's
+/// offset space — the sum of run characters, paragraph breaks counting
+/// none (the space `storyRange` and `insertText` address) — with a `\n`
+/// wherever the range crosses into the next paragraph.
+pub(crate) fn story_text(story: &paged_model::Story, range: Option<(u32, u32)>) -> String {
+    let (start, end) = range.unwrap_or((0, u32::MAX));
+    let mut pieces: Vec<String> = Vec::new();
+    let mut offset: u32 = 0;
+    for para in &story.paragraphs {
+        let text: String = para.runs.iter().map(|r| r.text.as_str()).collect();
+        let len = text.chars().count() as u32;
+        let (p0, p1) = (offset, offset + len);
+        offset = p1;
+        let (lo, hi) = (start.max(p0), end.min(p1));
+        let inside = if range.is_none() {
+            true
+        } else if len == 0 {
+            // An empty paragraph inside the range is a line of its own.
+            start < p0 && p0 < end
+        } else {
+            lo < hi
+        };
+        if inside {
+            pieces.push(
+                text.chars()
+                    .skip((lo - p0) as usize)
+                    .take(hi.saturating_sub(lo) as usize)
+                    .collect(),
+            );
+        }
+    }
+    pieces.join("\n")
+}

@@ -123,6 +123,57 @@
     query(h, selector) {
       return doc(h).within(() => JSON.parse(paged.query(selector)));
     },
+    // A story's, a range's or a text frame's text in a unit
+    // (`paged.textUnits`, engine ADR 1345): story range addresses.
+    textUnits(h, address, unit) {
+      return doc(h).within(() => {
+        const raw = paged.textUnits(address, unit);
+        return raw ? JSON.parse(raw) : [];
+      });
+    },
+    // `paged.find`'s hits (engine ADR 1346), as plain data.
+    find(h, text, options) {
+      return doc(h).within(() => JSON.parse(paged.find(text, options)));
+    },
+    // `paged.findChange`: the replaced text's story ranges (null when the
+    // change was refused).
+    findChange(h, text, replace, options) {
+      return doc(h).within(() => {
+        const raw = paged.findChange(text, replace, options);
+        if (raw === null || raw === undefined) {
+          throw new TypeError("the change was refused");
+        }
+        return JSON.parse(raw);
+      });
+    },
+    // Text written and deleted at caret offsets (UTF-8 bytes of the
+    // story's content, a mark per paragraph break).
+    insertText(h, story, offset, text) {
+      const ok = doc(h).within(() => paged.insertText(story, offset, text));
+      if (!ok) throw new TypeError("the text was not inserted");
+    },
+    deleteRange(h, story, start, end) {
+      const ok = doc(h).within(() => paged.deleteRange(story, start, end));
+      if (!ok) throw new TypeError("the text was not deleted");
+    },
+    // A collection of the document's (`paged.collection`), as plain data.
+    collection(h, name) {
+      return doc(h).within(() => {
+        const raw = paged.collection(name);
+        return typeof raw === "string" ? JSON.parse(raw) : raw;
+      });
+    },
+    // A footnote put in at story character `offset`, and one removed.
+    insertFootnote(h, story, offset, text) {
+      const id = doc(h).within(() => paged.insertFootnote(story, offset, text));
+      if (id === null || id === undefined) {
+        throw new TypeError("the footnote was not inserted");
+      }
+      return id;
+    },
+    deleteFootnote(h, story, id) {
+      return doc(h).within(() => paged.deleteFootnote(story, id));
+    },
     save(h, path) {
       return doc(h).save(path === null ? undefined : path);
     },

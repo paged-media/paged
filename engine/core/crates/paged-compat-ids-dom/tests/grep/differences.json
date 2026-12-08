@@ -1,0 +1,17 @@
+{
+  "anchor-empty-matches": "InDesign drops the empty match at the very start of the story (x* answers 1, 2, …; ^ still answers 0); paged answers every empty match",
+  "word-starts": "InDesign does not start a word after a hyphen, symbol, & % or ' that follows the previous word (2026-|12, x+|y, it'|s) when the previous hit ended in that word; paged's \\< is the plain class boundary",
+  "word-b-digit": "the same word-start rule of InDesign's search iteration (no \\b before 12 in 2026-12, one before 1 in q=1); not reproduced",
+  "word-b-runs": "the same word-start rule: after the hit test, InDesign finds no word case in test-case; paged does",
+  "quote-double-open": "~{ follows the text's language in InDesign (a German text's opening double quote is „); paged's translation is the English “",
+  "quote-double-close": "~} follows the text's language in InDesign (German “); paged's translation is the English ”",
+  "quote-single-open": "~[ follows the text's language in InDesign (German ‚); paged's translation is the English ‘",
+  "quote-single-close": "~] follows the text's language in InDesign (German ‘); paged's translation is the English ’",
+  "unsup-conditional": "conditional patterns have no ECMAScript form: paged refuses them as unsupported (55)",
+  "unsup-G": "\\G (the end of the previous match) has no ECMAScript form: paged refuses it as unsupported (55)",
+  "unsup-branch-reset": "branch reset groups have no ECMAScript form: paged refuses them as unsupported (55)",
+  "change-quotes": "~{ ~} ~[ ~] in a replacement follow the text's language in InDesign (German „“‚‘); paged writes the English “”‘’",
+  "change-backslash": "InDesign answers the changed text of an escaped backslash one character longer than what it wrote",
+  "change-case-change": "InDesign changes case in a replacement (\\u \\l \\U \\L); paged's replacement cannot, so the change is refused as unsupported",
+  "change-column-break": "~M puts in a column break; paged's text has no character for it, so the change is refused as unsupported"
+}

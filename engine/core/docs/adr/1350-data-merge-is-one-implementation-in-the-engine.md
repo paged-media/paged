@@ -128,8 +128,8 @@ at 5.4 s. Two causes, one of each kind.
 
 1. *A `host.model` call is a host operation.* plugin-sdk's `bundleHostModel` sends every run with
    `budget: { wallClockMs: 0 }`: no wall clock; the loop, recursion and stack guards stand
-   (extensions ADR 1112, amendment of 2026-12-08; plugin-sdk 0.74.3-canary.126, `API_VERSION`
-   0.2.571). A script keeps its own budget: one that calls `doc.dataMerge` (the console,
+   (extensions ADR 1112, amendment of 2026-12-08; plugin-sdk 0.74.3-canary.128, `API_VERSION`
+   0.2.573). A script keeps its own budget: one that calls `doc.dataMerge` (the console,
    `host.runScript`, `paged script`, `paged serve`'s scripts) spends its wall clock on the merge as
    on any host call it makes.
 2. *The indexes are cheap to rebuild.* `Document::frame_for_story` holds positions,

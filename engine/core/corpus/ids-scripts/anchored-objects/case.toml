@@ -1,0 +1,14 @@
+# Anchored objects: a rectangle added at an insertion point, its anchored
+# settings read and written.
+description = "insertionPoints[i].rectangles.add makes an inline anchored rectangle; its anchoredObjectSettings read and written (position, offsets)"
+covers = ["anchoredObjectSettings", "AnchoredObjectSetting", "anchoredPosition", "anchorXoffset", "anchorYoffset", "AnchorPosition"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

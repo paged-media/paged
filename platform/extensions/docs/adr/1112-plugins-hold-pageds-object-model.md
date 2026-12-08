@@ -171,7 +171,7 @@ expression around one member of the engine's model, and a predicate runs in the 
 loop, recursion and stack guards stand, so a runaway in the model's own script still stops. A
 script keeps its own budget (`host.runScript`, the editor's console, `paged script`), and so does
 a plug-in command a script invokes: its model calls run while the script waits on the host. The
-contract moves to plugin-sdk 0.74.3-canary.126, `API_VERSION` 0.2.571.
+contract moves to plugin-sdk 0.74.3-canary.128, `API_VERSION` 0.2.573.
 
 Evidence: `test/model.spec.ts`, "host.model's runs are host operations" (the run's
 `executeScript` carries `{ wallClockMs: 0 }`).

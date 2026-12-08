@@ -158,6 +158,18 @@ impl CanvasModel {
                 .style_properties(family_collection(*family), style_id)
                 .map(|p| Value::Text(p.based_on.unwrap_or_default()))
                 .ok_or_else(missing),
+            VirtualTarget::Table { story_id, .. } if path == "story" => {
+                Ok(Value::Text(story_id.clone()))
+            }
+            VirtualTarget::Cell { story_id, .. } if path == "story" => {
+                Ok(Value::Text(story_id.clone()))
+            }
+            VirtualTarget::Cell {
+                table_id, row, col, ..
+            } => self
+                .cell_text(table_id, *row, *col)
+                .map(|(_, text)| Value::Text(text))
+                .ok_or_else(missing),
             VirtualTarget::Element { element_id } => match path {
                 "story" => Ok(id_or_null(self.frame_story_id(element_id))),
                 // A group is where its first member is.
@@ -430,6 +442,10 @@ impl CanvasModel {
         };
         let chain = self.story_frame_ids(&story);
         let at = chain.iter().position(|f| f == frame_id).unwrap_or(0);
+        // The head frame holds the story from its first character: white
+        // space a line does not start with is the frame's too (engine ADR
+        // 1345).
+        let start = if at == 0 { 0 } else { start };
         let next = chain.iter().skip(at + 1).find_map(|f| starts_in(f));
         let end = match next {
             Some(next) => next,
@@ -453,5 +469,80 @@ impl CanvasModel {
         }
         let parsed = self.scene.stories.iter().find(|s| s.self_id == story)?;
         Some(story_text(&parsed.story, Some((start, end))))
+    }
+}
+
+impl CanvasModel {
+    /// Engine ADR 1345 — `frameText` written: the text the frame shows is
+    /// replaced as a story range's `content` is (one undo step), the rest
+    /// of its thread kept; a frame that shows nothing takes the text where
+    /// its share would start (the end of the text before it). `None` when
+    /// the write is not a text frame's `frameText`.
+    pub(crate) fn resolve_frame_text(
+        &self,
+        address: &VirtualTarget,
+        path: &str,
+        value: &Value,
+        what: &str,
+    ) -> Option<Result<crate::channel::Mutation, String>> {
+        if path == "cellText" {
+            return self.resolve_cell_text(address, value, what);
+        }
+        if path == "basedOn" {
+            let VirtualTarget::Style { family, style_id } = address else {
+                return None;
+            };
+            let based_on = match value {
+                Value::Text(s) | Value::Ref(s) if !s.is_empty() => Some(s.clone()),
+                Value::Text(_) | Value::Ref(_) | Value::Length(None) => None,
+                _ => {
+                    return Some(Err(format!(
+                        "{what}: expects a style of the family or \"\""
+                    )))
+                }
+            };
+            return Some(Ok(crate::channel::Mutation::SetStyleBasedOn {
+                collection: family_collection(*family),
+                style_id: style_id.clone(),
+                based_on,
+            }));
+        }
+        if path != "frameText" {
+            return None;
+        }
+        let VirtualTarget::Element { element_id } = address else {
+            return None;
+        };
+        let ElementId::TextFrame(id) = element_id else {
+            return None;
+        };
+        let id = id.clone();
+        let Some((story, mut start, mut end)) = self.frame_char_range(&id) else {
+            return Some(Err(format!("{what}: not a text frame")));
+        };
+        if start == end {
+            // A frame no line reached: after the text of the frames before it.
+            let chain = self.story_frame_ids(&story);
+            let at = chain.iter().position(|f| *f == id).unwrap_or(0);
+            start = chain[..at]
+                .iter()
+                .filter_map(|f| self.frame_char_range(f).map(|(_, _, e)| e))
+                .max()
+                .unwrap_or(0);
+            end = start;
+        }
+        let range = VirtualTarget::Element {
+            element_id: ElementId::StoryRange {
+                story_id: story,
+                start,
+                end,
+                cell: None,
+                paragraph: None,
+            },
+        };
+        Some(
+            self.resolve_content(&range, value, what)
+                .and_then(|m| m.ok_or_else(|| format!("{what}: the frame's story has no text"))),
+        )
     }
 }

@@ -1,0 +1,56 @@
+# The point an auto-sizing text frame keeps.
+name = "AutoSizingReferenceEnum"
+
+[[value]]
+name = "BOTTOM_CENTER_POINT"
+fourcc = "boce"
+value = 1651467109
+source = "observed"
+
+[[value]]
+name = "BOTTOM_LEFT_POINT"
+fourcc = "bole"
+value = 1651469413
+source = "observed"
+
+[[value]]
+name = "BOTTOM_RIGHT_POINT"
+fourcc = "bori"
+value = 1651470953
+source = "observed"
+
+[[value]]
+name = "CENTER_POINT"
+fourcc = "cntr"
+value = 1668183154
+source = "observed"
+
+[[value]]
+name = "LEFT_CENTER_POINT"
+fourcc = "lece"
+value = 1818583909
+source = "observed"
+
+[[value]]
+name = "RIGHT_CENTER_POINT"
+fourcc = "rice"
+value = 1919509349
+source = "observed"
+
+[[value]]
+name = "TOP_CENTER_POINT"
+fourcc = "toce"
+value = 1953456997
+source = "observed"
+
+[[value]]
+name = "TOP_LEFT_POINT"
+fourcc = "tole"
+value = 1953459301
+source = "observed"
+
+[[value]]
+name = "TOP_RIGHT_POINT"
+fourcc = "tori"
+value = 1953460841
+source = "observed"

@@ -43,10 +43,20 @@ fn separator(next: &paged_model::Paragraph) -> char {
 /// A story's searchable text: its paragraphs' runs, separated as above.
 /// One byte per separator, so byte offsets here are content offsets.
 pub fn story_search_text(paragraphs: &[paged_model::Paragraph]) -> String {
+    search_text(paragraphs, FindMode::Literal)
+}
+
+/// The searchable text for a mode: the `pattern` mode separates every
+/// paragraph with `\n` (engine ADR 1346), the others as above.
+fn search_text(paragraphs: &[paged_model::Paragraph], mode: FindMode) -> String {
     let mut out = String::new();
     for (i, p) in paragraphs.iter().enumerate() {
         if i > 0 {
-            out.push(separator(p));
+            out.push(if mode == FindMode::Pattern {
+                '\n'
+            } else {
+                separator(p)
+            });
         }
         for r in &p.runs {
             out.push_str(&r.text);
@@ -76,6 +86,11 @@ fn special(c: char, regex: bool) -> Option<&'static str> {
 
 /// The pattern `spec.find` as ECMAScript regex source.
 pub fn pattern_source(spec: &FindSpec) -> Result<String, String> {
+    if spec.mode == FindMode::Pattern {
+        // Taken exactly as written (engine ADR 1346); an empty pattern
+        // finds every insertion point, as a RegExp does.
+        return Ok(spec.find.clone());
+    }
     let mut out = String::new();
     let mut chars = spec.find.chars().peekable();
     let push_literal = |out: &mut String, c: char| out.push_str(&regress::escape(&c.to_string()));
@@ -94,7 +109,7 @@ pub fn pattern_source(spec: &FindSpec) -> Result<String, String> {
         }
         match spec.mode {
             FindMode::Literal => push_literal(&mut out, c),
-            FindMode::Regex => out.push(c),
+            FindMode::Regex | FindMode::Pattern => out.push(c),
             FindMode::Wildcards => match c {
                 '?' => out.push_str("[^\\n\\f]"),
                 '*' => out.push_str("[^\\n\\f]*?"),
@@ -214,7 +229,7 @@ pub fn find(doc: &Document, spec: &FindSpec) -> Result<Vec<FindHit>, String> {
             continue;
         }
         let paragraphs = &story.story.paragraphs;
-        let text = story_search_text(paragraphs);
+        let text = search_text(paragraphs, spec.mode);
         let mut para_starts = Vec::with_capacity(paragraphs.len());
         let mut at = 0usize;
         for (i, p) in paragraphs.iter().enumerate() {
@@ -224,9 +239,21 @@ pub fn find(doc: &Document, spec: &FindSpec) -> Result<Vec<FindHit>, String> {
             para_starts.push(at);
             at += p.runs.iter().map(|r| r.text.len()).sum::<usize>();
         }
-        for m in re.find_iter(&text) {
-            let (start, end) = (m.start(), m.end());
-            if start == end {
+        // A range searches its own text (engine ADR 1346).
+        let (lo, hi) = match spec.range {
+            Some([a, b]) if spec.story_id.is_some() => {
+                let (a, b) = crate::model::content_span::content_span(
+                    &story.story,
+                    Some((a.min(b), a.max(b))),
+                );
+                (a as usize, (b as usize).max(a as usize).min(text.len()))
+            }
+            _ => (0, text.len()),
+        };
+        let pattern = spec.mode == FindMode::Pattern;
+        for m in re.find_iter(&text[lo..hi]) {
+            let (start, end) = (m.start() + lo, m.end() + lo);
+            if start == end && !pattern {
                 continue;
             }
             if spec.whole_word {
@@ -260,7 +287,10 @@ pub fn find(doc: &Document, spec: &FindSpec) -> Result<Vec<FindHit>, String> {
                 .unwrap_or(p_end);
             let ctx_end = ctx_end.max(end.min(p_end));
             let groups = (1..m.groups().count())
-                .map(|g| m.group(g).map(|r| text[r].to_string()))
+                .map(|g| {
+                    m.group(g)
+                        .map(|r| text[r.start + lo..r.end + lo].to_string())
+                })
                 .collect();
             hits.push(FindHit {
                 story_id: story.self_id.clone(),
@@ -286,13 +316,16 @@ pub fn find(doc: &Document, spec: &FindSpec) -> Result<Vec<FindHit>, String> {
 /// found text, `^^`), and in the regex modes `$1`…`$9` (`\1`… for
 /// wildcards) for the hit's groups.
 pub fn replacement_text(replace: &str, mode: FindMode, hit: &FindHit) -> Result<String, String> {
+    if mode == FindMode::Pattern {
+        return Ok(pattern_replacement(replace, hit));
+    }
     let mut out = String::new();
     let mut chars = replace.chars().peekable();
     while let Some(c) = chars.next() {
         let group_marker = match mode {
             FindMode::Regex => c == '$',
             FindMode::Wildcards => c == '\\',
-            FindMode::Literal => false,
+            FindMode::Literal | FindMode::Pattern => false,
         };
         if group_marker {
             if let Some(d) = chars.peek().and_then(|d| d.to_digit(10)).filter(|d| *d > 0) {
@@ -318,6 +351,55 @@ pub fn replacement_text(replace: &str, mode: FindMode, hit: &FindHit) -> Result<
         }
     }
     Ok(out)
+}
+
+/// The `pattern` mode's replacement (engine ADR 1346): `$&` and `$0` the
+/// found text, `$1`…`$99` its groups (an absent group is empty), `$$` a
+/// dollar; anything else as written.
+fn pattern_replacement(replace: &str, hit: &FindHit) -> String {
+    let mut out = String::new();
+    let chars: Vec<char> = replace.chars().collect();
+    let mut i = 0;
+    while i < chars.len() {
+        let c = chars[i];
+        if c != '$' || i + 1 == chars.len() {
+            out.push(c);
+            i += 1;
+            continue;
+        }
+        let n = chars[i + 1];
+        if n == '$' {
+            out.push('$');
+            i += 2;
+        } else if n == '&' || n == '0' && !chars.get(i + 2).is_some_and(char::is_ascii_digit) {
+            out.push_str(&hit.text);
+            i += 2;
+        } else if let Some(d) = n.to_digit(10) {
+            // Two digits when that group exists, as a RegExp reads them.
+            let two = chars
+                .get(i + 2)
+                .and_then(|e| e.to_digit(10))
+                .map(|e| (d * 10 + e) as usize)
+                .filter(|g| *g >= 1 && *g <= hit.groups.len());
+            let (g, used) = match two {
+                Some(g) => (g, 3),
+                None => (d as usize, 2),
+            };
+            if g >= 1 && g <= hit.groups.len() {
+                if let Some(Some(t)) = hit.groups.get(g - 1) {
+                    out.push_str(t);
+                }
+            } else {
+                out.push('$');
+                out.push(n);
+            }
+            i += used;
+        } else {
+            out.push('$');
+            i += 1;
+        }
+    }
+    out
 }
 
 #[cfg(test)]
@@ -362,5 +444,23 @@ mod tests {
             "a\nb"
         );
         assert!(replacement_text("^m", FindMode::Literal, &hit).is_err());
+    }
+
+    #[test]
+    fn pattern_mode_takes_the_pattern_and_its_replacement_as_written() {
+        let s = FindSpec {
+            find: "^a[^b]$".to_string(),
+            mode: FindMode::Pattern,
+            ..Default::default()
+        };
+        assert_eq!(pattern_source(&s).unwrap(), "^a[^b]$");
+        let hit = FindHit {
+            text: "cat".into(),
+            groups: vec![Some("c".into()), None],
+            ..Default::default()
+        };
+        let r = |t: &str| replacement_text(t, FindMode::Pattern, &hit).unwrap();
+        assert_eq!(r("[$&]^p$1$2$$$0"), "[cat]^pc$cat");
+        assert_eq!(r("$3 $x $"), "$3 $x $");
     }
 }

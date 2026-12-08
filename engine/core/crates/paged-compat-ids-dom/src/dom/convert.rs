@@ -92,7 +92,7 @@ pub(crate) fn ruler_units(ctx: &mut Context, doc: u32) -> JsResult<(&'static str
 }
 
 /// Points per unit of paged's unit `unit`.
-fn points_per(unit: &str) -> f64 {
+pub(crate) fn points_per(unit: &str) -> f64 {
     paged_script::object_model::UNITS
         .iter()
         .find(|(u, _)| *u == unit)
@@ -183,48 +183,34 @@ pub(crate) fn bounds_in(
     Ok(Value::Array(out))
 }
 
-/// paged's text as InDesign spells it.
+/// paged's text as InDesign spells it: its page-number markers one
+/// character (U+0018), the section marker U+0019, a footnote's reference
+/// U+0004 (observed, InDesign 20.0.1).
 pub(crate) fn to_indesign(text: &str) -> String {
     text.chars()
         .map(|c| match c {
             '\n' => '\r',
             '\u{2028}' => '\n',
+            '\u{E018}' | '\u{E019}' | '\u{E01A}' => '\u{0018}',
+            '\u{E01B}' => '\u{0019}',
+            '\u{E01C}' => '\u{0004}',
             other => other,
         })
         .collect()
 }
 
-/// InDesign's text as paged spells it.
+/// InDesign's text as paged spells it (a page number character the
+/// current page's).
 pub(crate) fn from_indesign(text: &str) -> String {
     text.chars()
         .map(|c| match c {
             '\r' => '\n',
             '\n' => '\u{2028}',
+            '\u{0018}' => '\u{E018}',
+            '\u{0019}' => '\u{E01B}',
             other => other,
         })
         .collect()
-}
-
-/// The text a script wrote, or InDesign's 30477.
-pub(crate) fn text_value(
-    ctx: &mut Context,
-    class: &str,
-    member: &str,
-    value: &JsValue,
-) -> JsResult<String> {
-    match value.as_string() {
-        Some(s) => Ok(s.to_std_string_escaped()),
-        None => {
-            let received = super::received(ctx, value)?;
-            Err(throw(
-                ctx,
-                "invalidValue",
-                class,
-                member,
-                &format!("String, but received {received}."),
-            ))
-        }
-    }
 }
 
 #[cfg(test)]

@@ -1,0 +1,37 @@
+# A text's case (paged's `characterCase`).
+name = "Capitalization"
+catalog = "storyRange.characterCase"
+
+[[value]]
+name = "ALL_CAPS"
+fourcc = "alcp"
+value = 1634493296
+idml = "AllCaps"
+source = "observed"
+
+[[value]]
+name = "CAP_TO_SMALL_CAP"
+fourcc = "c2sc"
+value = 1664250723
+idml = "CapToSmallCap"
+source = "observed"
+
+[[value]]
+name = "LOWER_CASE"
+fourcc = "lowc"
+value = 1819244387
+source = "observed"
+
+[[value]]
+name = "NORMAL"
+fourcc = "norm"
+value = 1852797549
+idml = "Normal"
+source = "observed"
+
+[[value]]
+name = "SMALL_CAPS"
+fourcc = "smcp"
+value = 1936548720
+idml = "SmallCaps"
+source = "observed"

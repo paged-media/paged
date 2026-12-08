@@ -1,0 +1,22 @@
+# Where an anchored object stands (paged's `anchoredPosition`, IDML's
+# spelling; engine ADR 1349).
+name = "AnchorPosition"
+catalog = "frame.anchoredPosition"
+
+[[value]]
+name = "ABOVE_LINE"
+value = 1095716961
+idml = "AboveLine"
+source = "observed"
+
+[[value]]
+name = "ANCHORED"
+value = 1097814113
+idml = "Anchored"
+source = "observed"
+
+[[value]]
+name = "INLINE_POSITION"
+value = 1095716969
+idml = "InlinePosition"
+source = "observed"

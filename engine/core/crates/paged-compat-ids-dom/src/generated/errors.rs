@@ -210,6 +210,18 @@ pub static ERRORS: &[ErrorDef] = &[
         source: Source::Observed,
     },
     ErrorDef {
+        code: "unsavedPath",
+        number: 90937,
+        message: "Unsaved documents have no path.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "noFindText",
+        number: 33794,
+        message: "Object contains no text for find/change.",
+        source: Source::Observed,
+    },
+    ErrorDef {
         code: "host",
         number: 1,
         message: "{detail}",

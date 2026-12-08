@@ -1,0 +1,254 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "text-ranges",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "548020df3170663295ebd3b9e420c8898aae858aa93737c61a0096e8faedb581",
+  "result": [
+    [
+      47,
+      47,
+      48,
+      3,
+      8,
+      3,
+      1
+    ],
+    [
+      [
+        0,
+        "Alpha beta gamma.\r"
+      ],
+      [
+        18,
+        "Delta epsilon.\r"
+      ],
+      [
+        33,
+        "Zeta eta theta"
+      ]
+    ],
+    [
+      [
+        0,
+        "Alpha"
+      ],
+      [
+        6,
+        "beta"
+      ],
+      [
+        11,
+        "gamma."
+      ],
+      [
+        18,
+        "Delta"
+      ],
+      [
+        24,
+        "epsilon."
+      ],
+      [
+        33,
+        "Zeta"
+      ],
+      [
+        38,
+        "eta"
+      ],
+      [
+        42,
+        "theta"
+      ]
+    ],
+    [
+      [
+        0,
+        "Alpha beta gamma.\r"
+      ],
+      [
+        18,
+        "Delta epsilon.\r"
+      ],
+      [
+        33,
+        "Zeta eta theta"
+      ]
+    ],
+    [
+      "\r",
+      "h",
+      46,
+      47,
+      0
+    ],
+    [
+      "Character",
+      "Word",
+      "Line",
+      "Paragraph",
+      "InsertionPoint",
+      "TextStyleRange",
+      "Text"
+    ],
+    [
+      "/document[@id=<n>]//story[@id=<n>]/character[3]",
+      "/document[@id=<n>]//story[@id=<n>]/word[1]",
+      "/document[@id=<n>]//story[@id=<n>]/insertion-point[2]",
+      "/document[@id=<n>]//story[@id=<n>]/paragraph[1]",
+      "/document[@id=<n>]//story[@id=<n>]/line[0]",
+      "/document[@id=<n>]//story[@id=<n>]/text[0]",
+      "(/document[@id=<n>]//story[@id=<n>]/character[0] to /document[@id=<n>]//story[@id=<n>]/character[4])"
+    ],
+    [
+      "Character",
+      [
+        "ta gamma.\rDelta"
+      ],
+      1,
+      "Text"
+    ],
+    [
+      8,
+      "ta gamma.\rDelta",
+      [
+        [
+          0,
+          "Alpha beta gamma.\r"
+        ],
+        [
+          18,
+          "Delta epsilon.\r"
+        ]
+      ],
+      [
+        [
+          6,
+          "beta"
+        ],
+        [
+          11,
+          "gamma."
+        ],
+        [
+          18,
+          "Delta"
+        ]
+      ],
+      15,
+      16,
+      23,
+      [
+        [
+          0,
+          "Alpha beta gamma.\r"
+        ],
+        [
+          18,
+          "Delta epsilon.\r"
+        ]
+      ]
+    ],
+    [
+      4,
+      5,
+      10,
+      1,
+      0,
+      "Story",
+      "Story",
+      1,
+      "body"
+    ],
+    [
+      0,
+      0,
+      0,
+      18,
+      "",
+      0
+    ],
+    [
+      47,
+      3,
+      48,
+      0,
+      24
+    ],
+    "Alpha beta gamma.X\rDelta epsilon.\rZeta eta theta",
+    "Alpha beta gamma.X\rYDelta epsilon.\rZeta eta theta",
+    "alpha BETA gamma.X\rYDelta epsilon.\rZeta eta thetaZ",
+    "alpha BETA gamma.X\rNew second.\rZeta eta thetaZ",
+    "First onlyNew second.\rZeta eta thetaZ",
+    [
+      "First New second.\rZeta eta thetaZ",
+      "",
+      34,
+      33
+    ],
+    [
+      [
+        0,
+        "First New second.\rZeta eta thetaZ"
+      ]
+    ]
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First New second.\rZeta eta thetaZ",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First New second.\rZeta eta thetaZ",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

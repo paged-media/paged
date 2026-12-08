@@ -1,0 +1,390 @@
+# InDesign's special characters (engine ADR 1349): written as text's
+# contents, each is paged's character, its marker (page numbers, section
+# marker) or a paragraph break whose next paragraph starts in the next
+# column, frame or page; a forced line break, a page number or a section
+# marker read alone reads as its value.
+name = "SpecialCharacters"
+
+[[value]]
+name = "ARABIC_COMMA"
+fourcc = "SArc"
+value = 1396798051
+source = "observed"
+
+[[value]]
+name = "ARABIC_KASHIDA"
+fourcc = "SArk"
+value = 1396798059
+source = "observed"
+
+[[value]]
+name = "ARABIC_QUESTION_MARK"
+fourcc = "SAqm"
+value = 1396797805
+source = "observed"
+
+[[value]]
+name = "ARABIC_SEMICOLON"
+fourcc = "SAsc"
+value = 1396798307
+source = "observed"
+
+[[value]]
+name = "AUTO_PAGE_NUMBER"
+fourcc = "SApn"
+value = 1396797550
+source = "observed"
+
+[[value]]
+name = "BULLET_CHARACTER"
+fourcc = "SBlt"
+value = 1396862068
+source = "observed"
+
+[[value]]
+name = "COLUMN_BREAK"
+fourcc = "SClB"
+value = 1396927554
+source = "observed"
+
+[[value]]
+name = "COPYRIGHT_SYMBOL"
+fourcc = "SCrt"
+value = 1396929140
+source = "observed"
+
+[[value]]
+name = "DEGREE_SYMBOL"
+fourcc = "SDgr"
+value = 1396991858
+source = "observed"
+
+[[value]]
+name = "DISCRETIONARY_HYPHEN"
+fourcc = "SDHp"
+value = 1396983920
+source = "observed"
+
+[[value]]
+name = "DISCRETIONARY_LINE_BREAK"
+fourcc = "SPdL"
+value = 1397777484
+source = "observed"
+
+[[value]]
+name = "DOTTED_CIRCLE"
+fourcc = "Sdtc"
+value = 1399092323
+source = "observed"
+
+[[value]]
+name = "DOUBLE_LEFT_QUOTE"
+fourcc = "SDLq"
+value = 1396984945
+source = "observed"
+
+[[value]]
+name = "DOUBLE_RIGHT_QUOTE"
+fourcc = "SDRq"
+value = 1396986481
+source = "observed"
+
+[[value]]
+name = "DOUBLE_STRAIGHT_QUOTE"
+fourcc = "SDSq"
+value = 1396986737
+source = "observed"
+
+[[value]]
+name = "ELLIPSIS_CHARACTER"
+fourcc = "SLps"
+value = 1397518451
+source = "observed"
+
+[[value]]
+name = "EM_DASH"
+fourcc = "SEmD"
+value = 1397058884
+source = "observed"
+
+[[value]]
+name = "EM_SPACE"
+fourcc = "SEmS"
+value = 1397058899
+source = "observed"
+
+[[value]]
+name = "END_NESTED_STYLE"
+fourcc = "SBRS"
+value = 1396855379
+source = "observed"
+
+[[value]]
+name = "EN_DASH"
+fourcc = "SEnD"
+value = 1397059140
+source = "observed"
+
+[[value]]
+name = "EN_SPACE"
+fourcc = "SEnS"
+value = 1397059155
+source = "observed"
+
+[[value]]
+name = "EVEN_PAGE_BREAK"
+fourcc = "SEpB"
+value = 1397059650
+source = "observed"
+
+[[value]]
+name = "FIGURE_SPACE"
+fourcc = "SFgS"
+value = 1397122899
+source = "observed"
+
+[[value]]
+name = "FIXED_WIDTH_NONBREAKING_SPACE"
+fourcc = "Snnb"
+value = 1399746146
+source = "observed"
+
+[[value]]
+name = "FLUSH_SPACE"
+fourcc = "SFlS"
+value = 1397124179
+source = "observed"
+
+[[value]]
+name = "FOOTNOTE_SYMBOL"
+fourcc = "SfnM"
+value = 1399221837
+source = "observed"
+
+[[value]]
+name = "FORCED_LINE_BREAK"
+fourcc = "SFlb"
+value = 1397124194
+source = "observed"
+
+[[value]]
+name = "FRAME_BREAK"
+fourcc = "SFrB"
+value = 1397125698
+source = "observed"
+
+[[value]]
+name = "HAIR_SPACE"
+fourcc = "SHrS"
+value = 1397256787
+source = "observed"
+
+[[value]]
+name = "HEBREW_GERESH"
+fourcc = "SHge"
+value = 1397253989
+source = "observed"
+
+[[value]]
+name = "HEBREW_GERSHAYIM"
+fourcc = "SHgs"
+value = 1397254003
+source = "observed"
+
+[[value]]
+name = "HEBREW_MAQAF"
+fourcc = "SHbm"
+value = 1397252717
+source = "observed"
+
+[[value]]
+name = "HEBREW_SOF_PASUK"
+fourcc = "SHbs"
+value = 1397252723
+source = "observed"
+
+[[value]]
+name = "INDENT_HERE_TAB"
+fourcc = "SIht"
+value = 1397319796
+source = "observed"
+
+[[value]]
+name = "LEFT_TO_RIGHT_EMBEDDING"
+fourcc = "Slre"
+value = 1399616101
+source = "observed"
+
+[[value]]
+name = "LEFT_TO_RIGHT_MARK"
+fourcc = "Slrm"
+value = 1399616109
+source = "observed"
+
+[[value]]
+name = "LEFT_TO_RIGHT_OVERRIDE"
+fourcc = "Slro"
+value = 1399616111
+source = "observed"
+
+[[value]]
+name = "NEXT_PAGE_NUMBER"
+fourcc = "SNpn"
+value = 1397649518
+source = "observed"
+
+[[value]]
+name = "NONBREAKING_HYPHEN"
+fourcc = "SNbh"
+value = 1397645928
+source = "observed"
+
+[[value]]
+name = "NONBREAKING_SPACE"
+fourcc = "SNbS"
+value = 1397645907
+source = "observed"
+
+[[value]]
+name = "ODD_PAGE_BREAK"
+fourcc = "SOpB"
+value = 1397715010
+source = "observed"
+
+[[value]]
+name = "PAGE_BREAK"
+fourcc = "SPgB"
+value = 1397778242
+source = "observed"
+
+[[value]]
+name = "PARAGRAPH_SYMBOL"
+fourcc = "SPar"
+value = 1397776754
+source = "observed"
+
+[[value]]
+name = "POP_DIRECTIONAL_FORMATTING"
+fourcc = "Spdf"
+value = 1399874662
+source = "observed"
+
+[[value]]
+name = "PREVIOUS_PAGE_NUMBER"
+fourcc = "SPpn"
+value = 1397780590
+source = "observed"
+
+[[value]]
+name = "PUNCTUATION_SPACE"
+fourcc = "SPnS"
+value = 1397780051
+source = "observed"
+
+[[value]]
+name = "QUARTER_SPACE"
+fourcc = "SQuS"
+value = 1397847379
+source = "observed"
+
+[[value]]
+name = "REGISTERED_TRADEMARK"
+fourcc = "SRTm"
+value = 1397904493
+source = "observed"
+
+[[value]]
+name = "RIGHT_INDENT_TAB"
+fourcc = "SRit"
+value = 1397909876
+source = "observed"
+
+[[value]]
+name = "RIGHT_TO_LEFT_EMBEDDING"
+fourcc = "Srle"
+value = 1400007781
+source = "observed"
+
+[[value]]
+name = "RIGHT_TO_LEFT_MARK"
+fourcc = "Srlm"
+value = 1400007789
+source = "observed"
+
+[[value]]
+name = "RIGHT_TO_LEFT_OVERRIDE"
+fourcc = "Srlo"
+value = 1400007791
+source = "observed"
+
+[[value]]
+name = "SECTION_MARKER"
+fourcc = "SsnM"
+value = 1400073805
+source = "observed"
+
+[[value]]
+name = "SECTION_SYMBOL"
+fourcc = "SsnS"
+value = 1400073811
+source = "observed"
+
+[[value]]
+name = "SINGLE_LEFT_QUOTE"
+fourcc = "SSLq"
+value = 1397967985
+source = "observed"
+
+[[value]]
+name = "SINGLE_RIGHT_QUOTE"
+fourcc = "SSRq"
+value = 1397969521
+source = "observed"
+
+[[value]]
+name = "SINGLE_STRAIGHT_QUOTE"
+fourcc = "SSSq"
+value = 1397969777
+source = "observed"
+
+[[value]]
+name = "SIXTH_SPACE"
+fourcc = "SSiS"
+value = 1397975379
+source = "observed"
+
+[[value]]
+name = "TEXT_VARIABLE"
+fourcc = "SPtv"
+value = 1397781622
+source = "observed"
+
+[[value]]
+name = "THIN_SPACE"
+fourcc = "STnS"
+value = 1398042195
+source = "observed"
+
+[[value]]
+name = "THIRD_SPACE"
+fourcc = "SThS"
+value = 1398040659
+source = "observed"
+
+[[value]]
+name = "TRADEMARK_SYMBOL"
+fourcc = "STmk"
+value = 1398041963
+source = "observed"
+
+[[value]]
+name = "ZERO_WIDTH_JOINER"
+fourcc = "Szwj"
+value = 1400534890
+source = "observed"
+
+[[value]]
+name = "ZERO_WIDTH_NONJOINER"
+fourcc = "SPnj"
+value = 1397780074
+source = "observed"

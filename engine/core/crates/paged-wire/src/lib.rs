@@ -59,6 +59,8 @@ use serde::{Deserialize, Serialize};
 use tsify_next::Tsify;
 
 mod address;
+mod find;
+pub use find::{FindHit, FindMode, FindSpec};
 #[cfg(all(feature = "schema", feature = "mutations"))]
 pub mod schema;
 pub use address::{address_forms, Address, AddressForm, AddressKind, GrammarError, StyleFamily};
@@ -707,77 +709,6 @@ impl From<Vec<u8>> for ByteBuf {
     fn from(v: Vec<u8>) -> Self {
         Self(v)
     }
-}
-
-/// Engine ADR 1021 — how a find pattern reads.
-#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi)]
-#[serde(rename_all = "camelCase")]
-pub enum FindMode {
-    /// The text as written (Word's specials `^p` `^t` `^l` `^m` `^?` `^#`
-    /// `^$` `^^` still apply).
-    #[default]
-    Literal,
-    /// Word's wildcards: `?` `*` `@` `<` `>` `[…]` `[!…]` `{n;m}` `(…)`.
-    Wildcards,
-    /// An ECMAScript regular expression.
-    Regex,
-}
-
-/// Engine ADR 1021 — what to find.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FindSpec {
-    pub find: String,
-    /// One story; every story when absent.
-    #[serde(default)]
-    pub story_id: Option<String>,
-    #[serde(default)]
-    pub mode: FindMode,
-    #[serde(default)]
-    pub match_case: bool,
-    #[serde(default)]
-    pub whole_word: bool,
-    /// Only hits in paragraphs of this style (`ParagraphStyle/<id>`).
-    #[serde(default)]
-    pub paragraph_style: Option<String>,
-    /// Only hits whose runs all carry this character style.
-    #[serde(default)]
-    pub character_style: Option<String>,
-    /// At most this many hits.
-    #[serde(default)]
-    pub limit: Option<u32>,
-}
-
-/// Engine ADR 1021 — one find hit.
-#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
-#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct FindHit {
-    pub story_id: String,
-    /// `[start, end)` in caret offsets: UTF-8 bytes, one per paragraph
-    /// break (what `insertText` / `deleteRange` take).
-    pub start: u32,
-    pub end: u32,
-    /// The same hit in story characters (what `applyStyle` and the
-    /// story-range paths take).
-    pub char_start: u32,
-    pub char_end: u32,
-    /// The paragraph the hit starts in.
-    pub paragraph: u32,
-    /// The matched text.
-    pub text: String,
-    /// Up to 30 characters either side, within the paragraph.
-    pub context: String,
-    /// Where the hit starts in `context`, in bytes.
-    pub context_offset: u32,
-    /// The regex groups `$1`…, `None` for one that did not take part.
-    #[serde(default)]
-    pub groups: Vec<Option<String>>,
 }
 
 /// Engine ADR 1022 — where a growing chain's first page must fall (Word's

@@ -92,6 +92,37 @@ fn the_public_cases_hold_their_ratchet() {
     );
 }
 
+/// What paged answers for one case, printed: `PAGED_IDS_CASE=<name> cargo
+/// test -p paged-compat-ids-dom --test conformance -- --ignored
+/// paged_answers_a_case --nocapture` (a case before it is recorded, or
+/// where it parts from InDesign).
+#[test]
+#[ignore = "a tool: PAGED_IDS_CASE names the case"]
+fn paged_answers_a_case() {
+    let Ok(name) = std::env::var("PAGED_IDS_CASE") else {
+        return;
+    };
+    let cases = case::load_cases(&public_cases()).expect("the cases load");
+    let c = cases
+        .iter()
+        .find(|c| c.name == name)
+        .unwrap_or_else(|| panic!("no case {name}"));
+    let mut runner = AdapterRunner {
+        fonts: engine().join("corpus/fonts"),
+    };
+    let o = runner
+        .run(c, &harness::dump_state())
+        .expect("the case runs");
+    let shown = serde_json::json!({
+        "result": o.result,
+        "resultType": o.result_type,
+        "console": o.console,
+        "error": o.error,
+        "state": o.state,
+    });
+    println!("{}", serde_json::to_string_pretty(&shown).expect("JSON"));
+}
+
 #[test]
 #[ignore = "corpus: ids-scripts"]
 fn the_private_cases_hold_their_ratchet() {
@@ -114,8 +145,8 @@ fn every_case_is_well_formed() {
     let cases = case::load_cases(&public_cases()).expect("the cases load");
     assert_eq!(
         cases.len(),
-        33,
-        "the Phase 1 slice has 15 cases, Phase 2B's eleven more, Phase 3A's two of links and fonts, Phase 5's five"
+        42,
+        "the Phase 1 slice has 15 cases, Phase 2B's eleven more, Phase 3A's two of links and fonts, Phase 5's five, Phase 3B's text nine"
     );
     for c in &cases {
         // The script is the case's own file, or a file it mounts there.

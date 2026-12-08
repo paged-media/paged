@@ -1,0 +1,6 @@
+# One character of a story.
+name = "Character"
+extends = "Text"
+collection = "Characters"
+address = "storyRange"
+specifier = "character"

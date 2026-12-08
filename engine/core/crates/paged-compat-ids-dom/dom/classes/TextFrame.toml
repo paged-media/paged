@@ -4,15 +4,15 @@ collection = "TextFrames"
 address = "frame"
 specifier = "text-frame"
 
-# The text set in the frame, as InDesign spells it (engine ADR 1327). Read:
-# paged's `frame.frameText`. Written: the frame's share of its story, as a
-# story range's `content` (an overset frame's hidden text and the thread's
-# other frames' stay, as in InDesign).
+# The text set in the frame, as InDesign spells it: paged's `frameText`,
+# written as the frame's share of its thread (an overset frame's hidden
+# text and the thread's other frames' stay, as in InDesign; engine ADR
+# 1349).
 [[member]]
 name = "contents"
 type = "string"
 access = "rw"
-bind = "native:frame-contents"
+bind = "object:frame.frameText"
 
 [[member]]
 name = "overflows"
@@ -46,3 +46,82 @@ bind = "native:parent"
 name = "index"
 type = "number"
 bind = "native:object-index"
+
+# The text the frame shows, in units (engine ADR 1349).
+[[member]]
+name = "characters"
+type = "Characters"
+bind = "native:text-units"
+
+[[member]]
+name = "words"
+type = "Words"
+bind = "native:text-units"
+
+[[member]]
+name = "lines"
+type = "Lines"
+bind = "native:text-units"
+
+[[member]]
+name = "paragraphs"
+type = "Paragraphs"
+bind = "native:text-units"
+
+[[member]]
+name = "insertionPoints"
+type = "InsertionPoints"
+bind = "native:text-units"
+
+[[member]]
+name = "textStyleRanges"
+type = "TextStyleRanges"
+bind = "native:text-units"
+
+[[member]]
+name = "texts"
+type = "Texts"
+bind = "native:text-units"
+
+# The frame's text preferences: insets, columns, vertical justification,
+# auto-sizing (paged's frame rows).
+[[member]]
+name = "textFramePreferences"
+type = "TextFramePreference"
+bind = "native:text-frame-preferences"
+
+# The text the frame shows searched (engine ADR 1349).
+[[member]]
+name = "findGrep"
+kind = "method"
+type = "array"
+bind = "native:find-grep"
+
+[[member]]
+name = "changeGrep"
+kind = "method"
+type = "array"
+bind = "native:change-grep"
+
+[[member]]
+name = "findText"
+kind = "method"
+type = "array"
+bind = "native:find-text"
+
+[[member]]
+name = "changeText"
+kind = "method"
+type = "array"
+bind = "native:change-text"
+
+# The tables standing in the text the frame shows (engine ADR 1349).
+[[member]]
+name = "tables"
+type = "Tables"
+bind = "object:frame.tables"
+
+[[member]]
+name = "footnotes"
+type = "Footnotes"
+bind = "object:frame.footnotes"

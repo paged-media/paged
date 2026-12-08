@@ -314,6 +314,71 @@ const STEPS: Step[] = [
     script: `v.e.inspect()`,
     plugin: (c) => c.v.e.inspect(),
   },
+  // Text (engine ADRs 1345-1348): units, ranges, a frame's text, find and
+  // change, tables.
+  {
+    name: "a frame's text written",
+    script: `v.a.frameText = "Alpha beta gamma.\\nDelta epsilon."`,
+    plugin: (c) => c.v.a.set("frameText", "Alpha beta gamma.\nDelta epsilon."),
+  },
+  {
+    name: "the text in units",
+    read: true,
+    script: `[v.a.story.words.everyItem().content, v.a.story.characters.length, v.a.story.insertionPoints.length, v.a.lines.length, v.a.story.textStyleRanges.length]`,
+    plugin: async (c) => {
+      const s = await c.v.a.get("story");
+      return [
+        await s.words.everyItem().get("content"),
+        await s.characters.length,
+        await s.insertionPoints.length,
+        await c.v.a.lines.length,
+        await s.textStyleRanges.length,
+      ];
+    },
+  },
+  {
+    name: "a range written and formatted",
+    script: `v.a.story.range(6, 10).content = "BETA"; v.a.story.words[0].characterFontSize = 18`,
+    plugin: async (c) => {
+      const s = await c.v.a.get("story");
+      await (await s.range(6, 10)).set("content", "BETA");
+      await (await s.words.item(0))!.set("characterFontSize", 18);
+    },
+  },
+  {
+    name: "find and change",
+    read: true,
+    script: `[d.find("[aeiou]", { mode: "pattern" }), v.a.story.paragraphs[1].change("(\\\\w+)\\\\.", "<$1>", { mode: "pattern" }), v.a.story.content]`,
+    plugin: async (c) => {
+      const s = await c.v.a.get("story");
+      return [
+        await c.d.find("[aeiou]", { mode: "pattern" }),
+        await (await s.paragraphs.item(1))!.change("(\\w+)\\.", "<$1>", {
+          mode: "pattern",
+        }),
+        await s.get("content"),
+      ];
+    },
+  },
+  {
+    name: "a table",
+    script: `v.a.story.insertTable({ rows: 2, cols: 2 }); v.a.story.tables[0].cells[3].cellText = "D"`,
+    plugin: async (c) => {
+      const s = await c.v.a.get("story");
+      await s.insertTable({ rows: 2, cols: 2 });
+      const t = (await s.tables.item(0))!;
+      await (await t.cells.item(3))!.set("cellText", "D");
+    },
+  },
+  {
+    name: "the table's cells",
+    read: true,
+    script: `v.a.story.tables[0].cells.everyItem().cellText`,
+    plugin: async (c) => {
+      const t = (await (await c.v.a.get("story")).tables.item(0))!;
+      return t.cells.everyItem().get("cellText");
+    },
+  },
 ];
 
 /** The steps as one `paged.*` script: what it read, in order. */

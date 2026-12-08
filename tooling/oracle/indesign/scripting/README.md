@@ -15,6 +15,7 @@ replays what is recorded here.
 | `run-conformance.sh`      | Records the conformance cases (engine ADR 1326) with InDesign                                      |
 | `conformance.mjs`         | The recorder `run-conformance.sh` runs: lays a case out, runs it, writes its recording             |
 | `conformance.test.mjs`    | The recorder's tests (CI: `core / ids-conformance`)                                                |
+| `record-grep.mjs`         | Records InDesign's GREP find and change for the adapter's comparison test (engine ADR 1346)        |
 
 ## Record the conformance cases
 
@@ -32,6 +33,25 @@ left and their digests, the digest of the case's inputs), with a copy of each ex
 compares by content. The folder's path never reaches a recording. The lock is taken once for all
 cases. The replay is `cargo nextest run -p paged-compat-ids-dom --test conformance`; it refuses a
 case changed since its recording.
+
+## Record the GREP comparison
+
+```bash
+bun tooling/oracle/indesign/scripting/record-grep.mjs [--date YYYY-MM-DD]
+```
+
+Runs `engine/core/crates/paged-compat-ids-dom/tests/grep/script.jsx` once through
+`run-script.sh`, with every pattern of `tests/grep/patterns.json` as the script argument
+`patterns`: each pattern on a fresh copy of one multilingual text, `story.findGrep()`, and for a
+change case `changeGrep()` and the story after. It writes `tests/grep/recorded/indesign.json`:
+InDesign's version, the date, the sha256 of the script and of the patterns, and one result per
+pattern in the patterns' order (`hits` as `[index, contents]`, `changed`, `after`, or `error`
+with InDesign's number and message), every character beyond ASCII as a `\u` escape. The
+replay is `cargo test -p paged-compat-ids-dom --test grep`: the same script in paged's adapter,
+which refuses a recording of another script or other patterns, and whose differences are the
+ones `tests/grep/differences.json` explains. The 333 patterns take InDesign about three
+minutes. A pattern that can only match empty text may never return (`findGrep` with `\B`
+alone runs until InDesign is killed): keep such patterns out of the set, except `^` and `x*`.
 
 ## Run a script
 

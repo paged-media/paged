@@ -1,0 +1,68 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "copy-fit",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "e606f0f9bdce16a3098b4f7d758fc2970734d5a49121dcd472306d6e87804927",
+  "result": [
+    7,
+    5
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "A headline long enough to run past the three lines its frame holds at this size, set in the body face so that both applications compose it alike, until the tracking pulls it in a little at a time and the last few words come back into the frame again, as they should",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "A headline long enough to run past the three lines its frame holds at this size, set in the body face so that both applications compose it alike, until the tracking pulls it in a little at a time and the last few words come back into the frame again, as they should",
+          "Page two text.",
+          "Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere. Quarterly figures show steady growth across every region we serve, with the strongest gains in the north and a modest rise elsewhere."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}
