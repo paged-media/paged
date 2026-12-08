@@ -183,8 +183,8 @@ a crash collector, as on the CI runners (`core_pattern` `|/usr/lib/systemd/syste
 `ulimit -c unlimited`), that took 0.15 s for a small process on an idle runner, 0.44 s for one of
 200 MB and up to 0.84 s with six at once, and more than the deadline under a full test run: the
 `paged serve` isolation test answered 504 for its injected abort, the whole test taking 3.39 s of
-which the abort call alone took the 3.1 s deadline (`kill_after` of one second). macOS's crash
-reporter holds an ending process the same way.
+which the abort call alone took the 3.1 s deadline (`kill_after` of one second). macOS hands an
+ending process to its crash reporter before it ends, which can hold it too.
 
 **The decision.** When the deadline passes with no frame, the supervisor asks, in this order
 (`process::past_deadline`):
@@ -210,14 +210,24 @@ status never comes sooner, and a kernel that holds a dying process holds both, w
 `CallError::Crashed` now also names a child that was ending at the deadline, and
 `CallError::TimedOut` only one still running.
 
+A start had the same fault the other way round: the supervisor looked at its listener's queue, then
+at the child's exit, so a child that connected, sent why it could not start and ended between the
+two looks was reported as "ended before it connected", its reason lost. The exit is now looked at
+first (`process::accept_child`): a child that had ended with nothing queued never connected, and a
+queued connection is always read.
+
 **Evidence.** `crates/paged-serve/src/process.rs`'s unit tests script the order of events (a
 scripted child answers each question, and records which were asked): a child still running is
 killed, a time-out; one that ended before the deadline with its connection open, one writing its
 core, and one that ended on its own before the kill took are crashes, the core writer waited for
 and not killed; a frame or the end of the connection at the deadline counts as come in time; the
-`CoreDumping` line is read. With real processes, their connection held open: children that
+`CoreDumping` line is read; a starting child whose connection is queued while its exit is looked at
+is heard. With real processes, their connection held open: children that
 exited, or took a signal, before the deadline are crashes with their own status, and one still
 running is killed, a time-out; on Linux a process dumping core through a pipe is seen dying while
-it does. `crates/paged-cli/tests/it/isolation.rs` keeps its `paged serve` test as it was; its
-`paged ids serve` test now also holds that a crash's fault does not read as a time-out (both are
-500 there, which hid the misclassification).
+it does. Measured once on a CI runner, a pool of child instances with a 30 ms deadline: the code
+before answered six injected aborts and stack overflows `TimedOut` at 30 ms, six of six; with this
+amendment it answered them `Crashed` (`signal: 6 (SIGABRT) (core dumped)`) once their cores were
+written, at 137 to 359 ms, six of six. `crates/paged-cli/tests/it/isolation.rs` keeps its
+`paged serve` test as it was; its `paged ids serve` test now also holds that a crash's fault does
+not read as a time-out (both are 500 there, which hid the misclassification).
