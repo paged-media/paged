@@ -300,9 +300,12 @@ function createEditorObjects(): EditorObjects {
     };
   }
 
-  const objectRegistry: ObjectRegistry = createObjectRegistry({
+  const sdkRegistry: ObjectRegistry = createObjectRegistry({
     core: withTableSeam(createCoreObjects(getEditor)),
   });
+  // Sheet ADR 534, amendment 2 — every write through the registry the
+  // editor hands out holds the client's history while it runs.
+  const objectRegistry = historyOrdered(sdkRegistry, () => currentEditor);
 
   // ADR 221 — scripts may ask Claude through the host bridge:
   // `JSON.parse(await paged.invoke("paged.ai.complete", { prompt }))`,
@@ -348,6 +351,39 @@ function createEditorObjects(): EditorObjects {
     editor: () => currentEditor,
     addressOfElement,
     model: editorObjectModel,
+  };
+}
+
+/** An editor client that holds its history (`CanvasClient.holdHistory`). */
+interface HistoryHolder {
+  holdHistory?<T>(work: () => Promise<T>): Promise<T>;
+}
+
+/**
+ * Sheet ADR 534, amendment 2 — `registry` with each write (`set`, `batch`)
+ * run while it holds the live editor client's history. A write can be read
+ * once its planner applied it (a plugin's own model changes at once) but is
+ * an undo step only once the registry has written its parts, committed it
+ * and run its follow-ups into that step; an undo sent meanwhile took back the
+ * step before it. Held, the undo waits and takes the write back, page and
+ * all. Not held: a typed command, whose handler may move the history itself
+ * (draw's knife withdraws its probe with an undo: an undo waiting for it
+ * would wait for itself), and the script bridge's tracked view, whose writes
+ * fold into the script's own step.
+ */
+export function historyOrdered(
+  registry: ObjectRegistry,
+  editor: () => PagedEditor | null,
+): ObjectRegistry {
+  const held = <T>(work: () => Promise<T>): Promise<T> => {
+    const client = editor()?.client as unknown as HistoryHolder | undefined;
+    return client?.holdHistory ? client.holdHistory(work) : work();
+  };
+  return {
+    ...registry,
+    set: (address, path, value, opts) =>
+      held(() => registry.set(address, path, value, opts)),
+    batch: (ops, opts) => held(() => registry.batch(ops, opts)),
   };
 }
 

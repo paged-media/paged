@@ -1,8 +1,11 @@
-// A typed command's workbook write, committed through the bundle's own
-// doors (`object-model.ts` `commandWrite`, ADR 323): the saved version's
-// parts, its label as ONE document mutation, and the page refresh the write
-// provokes inside that same undo step (sheet ADR 534).
+// A saved workbook version (ADR 323, `object-model.ts`): its parts, saved
+// content-addressed and read back for an undo, a redo or an open; and a
+// typed command's write, committed through the bundle's own doors
+// (`commandWrite`): the version's parts, its label as ONE document mutation,
+// and the page refresh the write provokes inside that same undo step (sheet
+// ADR 534).
 
+import { sha256HexPrefix } from "@paged-media/helpers";
 import type {
   BundleHost,
   Mutation,
@@ -10,7 +13,75 @@ import type {
   PartChange,
 } from "@paged-media/plugin-api";
 
+import type { ChartPatch, SheetEngine } from "./engine";
 import type { ObjectBridge } from "./object-bridge";
+
+/** Where the versions are stored, in the plugin's parts. */
+const VERSIONS = "versions/";
+
+export interface ChartOp {
+  op: "add" | "update" | "delete";
+  index?: number;
+  sheet?: number;
+  values?: string;
+  categories?: string;
+  kind?: string;
+  title?: string;
+  patch?: ChartPatch;
+}
+
+export interface VersionMeta {
+  v: 1;
+  name: string;
+  chartOps: ChartOp[];
+  /** The version's xlsx holds its charts (sheet ADR 519): nothing to
+   *  replay. Absent in versions saved before the engine wrote charts. */
+  chartsInXlsx?: true;
+  /** Plan G4 — the chart slots the version's bytes no longer carry (charts
+   *  read from the file, deleted and dropped by the save): re-opened on
+   *  load before the journal replays, so every chart keeps its index. */
+  chartSlots?: number[];
+}
+
+/** Save the workbook as a content-addressed version named `name`. */
+export async function snapshotVersion(
+  engine: SheetEngine,
+  name: string,
+): Promise<{ hash: string; parts: PartChange[] }> {
+  const bytes = engine.saveXlsx();
+  const chartSlots = engine.chartTombstones?.() ?? [];
+  const meta: VersionMeta = {
+    v: 1,
+    name,
+    chartOps: [],
+    chartsInXlsx: true,
+    ...(chartSlots.length > 0 ? { chartSlots } : {}),
+  };
+  const metaBytes = new TextEncoder().encode(JSON.stringify(meta));
+  const all = new Uint8Array(bytes.length + 1 + metaBytes.length);
+  all.set(bytes, 0);
+  all.set(metaBytes, bytes.length + 1);
+  const hash = await sha256HexPrefix(all, 32);
+  return {
+    hash,
+    parts: [
+      { path: `${VERSIONS}${hash}.xlsx`, bytes },
+      { path: `${VERSIONS}${hash}.json`, bytes: metaBytes },
+    ],
+  };
+}
+
+/** A stored version's bytes and meta; null when it is not stored. */
+export async function readVersion(
+  host: BundleHost,
+  hash: string,
+): Promise<{ bytes: Uint8Array; meta: VersionMeta } | null> {
+  const bytes = await host.parts.read(`${VERSIONS}${hash}.xlsx`);
+  const metaBytes = await host.parts.read(`${VERSIONS}${hash}.json`);
+  if (!bytes || !metaBytes) return null;
+  const meta = JSON.parse(new TextDecoder().decode(metaBytes)) as VersionMeta;
+  return { bytes, meta };
+}
 
 /**
  * Commit a saved workbook version: its parts first (content-addressed, so

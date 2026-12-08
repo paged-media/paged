@@ -44,6 +44,36 @@ export async function endUndoGroup(
   };
 }
 
+/** `CanvasClient.holdHistory`. */
+export function holdHistory<T>(
+  core: ClientCore,
+  work: () => Promise<T>,
+): Promise<T> {
+  const run = (async () => work())();
+  const hold = run.then(
+    () => undefined,
+    () => undefined,
+  );
+  core.historyHolds.add(hold);
+  void hold.then(() => core.historyHolds.delete(hold));
+  return run;
+}
+
+/** Resolves once every write that held the history when it was called has
+ *  settled, or after `timeoutMs`. */
+export async function historyReleased(
+  core: ClientCore,
+  timeoutMs: number,
+): Promise<void> {
+  const holds = [...core.historyHolds];
+  let timer: ReturnType<typeof setTimeout> | undefined;
+  const late = new Promise<void>((resolve) => {
+    timer = setTimeout(resolve, timeoutMs);
+  });
+  await Promise.race([Promise.all(holds), late]);
+  clearTimeout(timer);
+}
+
 /** `CanvasClient.mutate`. */
 export async function mutate(
   core: ClientCore,
