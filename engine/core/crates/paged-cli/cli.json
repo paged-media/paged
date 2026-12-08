@@ -13408,6 +13408,728 @@
           "subcommands": []
         }
       ]
+    },
+    {
+      "about": "paged's job API: serve it, and submit, watch, fetch, cancel and list jobs (engine ADRs 1360-1362)",
+      "args": [],
+      "longAbout": "paged's job API: serve it, and submit, watch, fetch, cancel and list jobs (engine ADRs 1360-1362).\n\nA job is one operation (`export`, `dataMerge`, `relink`, `info`, `package`, `script`) on files fetched from URLs, read from the server's mounts or sent with it; it runs on one of the server's instances through the functions the commands call, and its outputs are served at signed, expiring URLs or uploaded where it says.",
+      "name": "jobs",
+      "subcommands": [
+        {
+          "about": "Serve the job API (`/jobs`), and with `--ids-cloud` the cloud REST routes of InDesign's server-side APIs beside it (`/v3`, `/v4`)",
+          "args": [
+            {
+              "defaults": [
+                "8090"
+              ],
+              "help": "Port to listen on",
+              "long": "port",
+              "name": "port",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PORT"
+              ]
+            },
+            {
+              "defaults": [
+                "127.0.0.1"
+              ],
+              "help": "Address to bind. Any but a loopback address needs API keys",
+              "long": "bind",
+              "name": "bind",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "BIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Instances: jobs run at once. Default: the machine's parallelism",
+              "long": "instances",
+              "name": "instances",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [
+                "process"
+              ],
+              "help": "Where an instance runs: `process` (a supervised child process, restarted after a crash, a time limit or a cancel) or `thread`",
+              "long": "isolation",
+              "name": "isolation",
+              "positional": false,
+              "possibleValues": [
+                "process",
+                "thread"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ISOLATION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A job's operation's time limit in seconds; past it the instance is restarted and the job fails. Default: none",
+              "long": "job-timeout",
+              "name": "job_timeout",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SECONDS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Where the jobs' folders are kept. Default: `paged-jobs` in the system's temporary folder",
+              "long": "store",
+              "name": "store",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [
+                "24"
+              ],
+              "help": "How long a finished job and its outputs are kept, in hours",
+              "long": "retention",
+              "name": "retention",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "HOURS"
+              ]
+            },
+            {
+              "defaults": [
+                "1000"
+              ],
+              "help": "The most jobs kept; the oldest finished go first",
+              "long": "max-jobs",
+              "name": "max_jobs",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [
+                "256"
+              ],
+              "help": "The most jobs waiting; one more is answered 429",
+              "long": "max-queued",
+              "name": "max_queued",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [
+                "1073741824"
+              ],
+              "help": "The most bytes of a job's inputs, and of one fetched file",
+              "long": "max-input-bytes",
+              "name": "max_input_bytes",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "BYTES"
+              ]
+            },
+            {
+              "defaults": [
+                "3600"
+              ],
+              "help": "How long a signed output URL lives, in seconds",
+              "long": "url-ttl",
+              "name": "url_ttl",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SECONDS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "An origin inputs are fetched from and outputs uploaded to, repeatable: `https://bucket.example.com`, `https://*.example.com` (any subdomain) or `*` (any public origin). Redirects are followed only to listed origins",
+              "long": "allow-origin",
+              "name": "allow_origins",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ORIGIN"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Let a listed origin resolve to a loopback, private or link-local address (a test server; never on a shared network)",
+              "long": "allow-private-addresses",
+              "name": "allow_private_addresses",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "ALLOW_PRIVATE_ADDRESSES"
+              ]
+            },
+            {
+              "defaults": [
+                "120"
+              ],
+              "help": "One fetch's or upload's time limit, in seconds",
+              "long": "fetch-timeout",
+              "name": "fetch_timeout",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SECONDS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A folder of the server's a job's `local` inputs read from, repeatable: `--mount /in=./inputs`",
+              "long": "mount",
+              "name": "mounts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VPATH=DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A folder a job's `local` outputs are written to, repeatable",
+              "long": "mount-writable",
+              "name": "mounts_writable",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VPATH=DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The API keys, one a line (`#` starts a comment)",
+              "long": "api-key-file",
+              "name": "api_key_file",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The key output URLs are signed with (32 bytes or more), so they outlive a restart. Default: a new random key each start",
+              "long": "signing-key-file",
+              "name": "signing_key_file",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The address clients reach the server at, for the URLs it answers (`https://jobs.example.com`). Default: the bound one",
+              "long": "public-url",
+              "name": "public_url",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Serve the cloud REST routes of InDesign's server-side APIs too (`/v3/create-rendition`, `/v3/merge-data`, … and `/v3/status`), mapped onto the job API (PM-0022)",
+              "long": "ids-cloud",
+              "name": "ids_cloud",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "IDS_CLOUD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Serve the admin endpoint (status, instances, restart, shutdown) on this port",
+              "long": "admin-port",
+              "name": "admin_port",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PORT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A configuration home: `fonts/` every document opens with, `profiles/` (export profiles), `logs/` (made when missing)",
+              "long": "home",
+              "name": "home",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": "Serve the job API (`/jobs`), and with `--ids-cloud` the cloud REST routes of InDesign's server-side APIs beside it (`/v3`, `/v4`).\n\nWithout API keys the server listens on a loopback address only; with them (`--api-key-file`, or `$PAGED_API_KEYS` comma-separated) every call but a signed output URL sends one as the bearer token or `x-api-key`. Nothing is fetched until `--allow-origin` lists an origin, and never from a loopback, private or link-local address unless `--allow-private-addresses` says so.",
+          "name": "serve",
+          "subcommands": []
+        },
+        {
+          "about": "Submit a job (a JSON file, or `-` for stdin) and print its status",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The job file, or `-`",
+              "long": null,
+              "name": "spec",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "SPEC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Wait until the job has finished",
+              "long": "wait",
+              "name": "wait",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "WAIT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Wait, then download the outputs into this folder",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Print the status as JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            }
+          ],
+          "longAbout": "Submit a job (a JSON file, or `-` for stdin) and print its status.\n\nAn input `{\"path\": \"doc.idml\", \"file\": \"local/doc.idml\"}` is sent with the job (the file is read relative to the job file).",
+          "name": "submit",
+          "subcommands": []
+        },
+        {
+          "about": "Print a job's status",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The job's id",
+              "long": null,
+              "name": "id",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ID"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Print the status as JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "status",
+          "subcommands": []
+        },
+        {
+          "about": "Download a finished job's outputs",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The job's id",
+              "long": null,
+              "name": "id",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ID"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The folder to write them into",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "result",
+          "subcommands": []
+        },
+        {
+          "about": "Cancel a waiting or running job",
+          "args": [
+            {
+              "defaults": [],
+              "help": "The job's id",
+              "long": null,
+              "name": "id",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ID"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "cancel",
+          "subcommands": []
+        },
+        {
+          "about": "List the jobs the server keeps, the newest first",
+          "args": [
+            {
+              "defaults": [],
+              "help": "Print the list as JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`",
+              "long": "server",
+              "name": "server",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "URL"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "list",
+          "subcommands": []
+        }
+      ]
     }
   ],
   "protocol": 85

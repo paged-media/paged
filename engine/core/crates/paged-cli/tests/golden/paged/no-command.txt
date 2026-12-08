@@ -38,6 +38,7 @@ Commands:
   fonts      The fonts a document's text is set in and what serves each: the missing-font report (engine ADR 1331)
   library    The local library of documents `paged mcp` serves
   ids        InDesign Server compatibility: serve its SOAP interface, print the service description, run its scripts (PM-0022)
+  jobs       paged's job API: serve it, and submit, watch, fetch, cancel and list jobs (engine ADRs 1360-1362)
   help       Print this message or the help of the given subcommand(s)
 
 Options:

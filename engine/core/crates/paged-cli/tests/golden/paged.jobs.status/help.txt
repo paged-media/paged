@@ -1,0 +1,16 @@
+$ paged jobs status --help
+--- exit: 0
+--- stdout
+Print a job's status
+
+Usage: paged jobs status [OPTIONS] <ID>
+
+Arguments:
+  <ID>  The job's id
+
+Options:
+      --json          Print the status as JSON
+      --server <URL>  The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`
+  -h, --help          Print help
+--- stderr
+(empty)
