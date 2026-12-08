@@ -236,15 +236,15 @@
   },
   "census": {
     "weightedMembers": 67.1,
-    "servedUsage": 11348,
+    "servedUsage": 11354,
     "totalUsage": 16915,
     "members": 854,
-    "served": 301,
+    "served": 302,
     "bySource": {
       "collections": 1282,
       "enumerations": 825,
       "language": 3831,
-      "objectModel": 5410
+      "objectModel": 5416
     },
     "unserved": [
       [
