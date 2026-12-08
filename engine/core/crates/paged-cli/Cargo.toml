@@ -69,21 +69,21 @@ serde = { workspace = true }
 serde_json = "1"
 sha2 = "0.11"
 anyhow = { workspace = true }
-# `paged data apply --allow-origin`: the image bytes a remote uri names,
-# fetched only from the origins a run lists (core ADR 1014, amendment 5).
-# A blocking client on rustls with the `ring` provider (no aws-lc-rs: it
-# needs cmake and a C toolchain beyond `cc`) and the platform's trust store
-# (rustls-native-certs; no bundled root set). Native only: no crate the
-# wasm builds depend on reaches these.
-ureq = { version = "3.4", default-features = false, features = ["rustls-no-provider"], optional = true }
-rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
-rustls-native-certs = { version = "0.8", optional = true }
+# `paged jobs` (engine ADRs 1360-1362): paged's job API, served on
+# paged-serve, and its client; its fetch policy is the one `paged data apply
+# --allow-origin` fetches a remote picture under (core ADR 1014, amendment
+# 5). Native only: no crate the wasm builds depend on reaches it.
+paged-jobs = { path = "../paged-jobs", default-features = false }
+# `paged jobs serve --ids-cloud`: the cloud REST routes of InDesign's
+# server-side APIs as an adapter of the job API (PM-0022, engine ADR 1363).
+paged-compat-ids-cloud = { path = "../paged-compat-ids-cloud" }
 
 [features]
 default = ["fetch"]
 # Without it the binary has no network client: a remote image stays
-# `notHeadless` whatever `--allow-origin` lists.
-fetch = ["dep:ureq", "dep:rustls", "dep:rustls-native-certs"]
+# `notHeadless` whatever `--allow-origin` lists, a job fetches no URL, and
+# `paged jobs submit|status|...` reaches no server.
+fetch = ["paged-jobs/client"]
 
 [dev-dependencies]
 # `engine_serve` reads the CMYK profile the tests export PDF/X with.
