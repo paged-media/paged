@@ -90,9 +90,8 @@ pub const MAX_SCRIPT_SESSIONS: usize = 8;
 /// its presenter + scene cache.
 pub struct WorkerCore {
     pub model: Option<CanvasModel>,
-    /// Per-family font payloads accumulated via `RegisterFont`.
-    /// Survives across `LoadDocument` calls so a Playwright suite can
-    /// preload Inter / Poppins / Roboto once per worker.
+    /// Faces registered with `RegisterFont`; they survive loads, so a
+    /// suite preloads its faces once per worker.
     pub font_registry: Vec<FontEntry>,
     /// v70 — faces registered with `scope: "sceneLayer"` (scene-layer
     /// text only), kept like `font_registry` to seed every later load.
@@ -100,9 +99,8 @@ pub struct WorkerCore {
     /// Named ICC profiles registered via `RegisterColorProfile`. Same
     /// lifecycle as the font registry: survives across loads.
     pub color_profiles: Vec<ColorProfileEntry>,
-    /// In-flight PDF export sessions, keyed by the id handed out in
-    /// `ExportPdfBegun`. Cleared on `LoadDocument` (they own a build of
-    /// the PREVIOUS scene).
+    /// In-flight PDF export sessions by their `ExportPdfBegun` id; a
+    /// `LoadDocument` clears them (they own the previous scene's build).
     pub export_sessions: std::collections::HashMap<u32, paged_canvas::export::CanvasExportSession>,
     /// Monotone id source for export sessions.
     pub next_export_session: u32,
@@ -138,6 +136,9 @@ pub struct WorkerCore {
     /// reply, until [`Self::take_detached_bytes`] hands them on. One slot:
     /// the next detached reply replaces what was not taken.
     pub detached_bytes: Option<Vec<u8>>,
+    /// A native host's source of linked files and faces (engine ADR 1330),
+    /// every later load builds with; the editor's worker sets none.
+    pub asset_source: Option<std::sync::Arc<dyn paged_canvas::AssetSource>>,
 }
 
 impl Default for WorkerCore {
@@ -146,13 +147,9 @@ impl Default for WorkerCore {
     }
 }
 
-/// Snapshot of the built page table (id + size), diffed across
-/// undo/redo so page-mutation reversals carry the same page-grid
-/// refresh fields as `MutationApplied`.
-/// The built page table the editor's page grid mirrors: each page's id,
-/// size and (engine ADR 1011) place on the canvas. A change in any of them
-/// is a `page_structure_changed`.
-/// One row of [`page_table`]: a page's id, size and canvas origin, pt.
+/// One row of [`page_table`], the page grid the editor mirrors: a page's
+/// id, size and (engine ADR 1011) canvas origin, pt; a change in any is a
+/// `page_structure_changed`, diffed across undo and redo too.
 pub type PageRow = (PageId, (f32, f32), (f32, f32));
 
 pub fn page_table(model: &CanvasModel) -> Vec<PageRow> {
@@ -322,6 +319,7 @@ impl WorkerCore {
             history_depth: None,
             script_data: None,
             detached_bytes: None,
+            asset_source: None,
         }
     }
 
@@ -467,6 +465,7 @@ impl WorkerCore {
                     scene_font_registry: self.scene_font_registry.clone(),
                     cmyk_icc_profile: cmyk_icc_profile.map(|b| b.into_vec()),
                     color_profiles: self.color_profiles.clone(),
+                    asset_source: self.asset_source.clone(),
                 };
                 let doc_id = format!("doc-{}", msg.seq);
                 // v84 (engine ADR 1314) — `firstPages` composes those
@@ -522,6 +521,7 @@ impl WorkerCore {
                     scene_font_registry: self.scene_font_registry.clone(),
                     cmyk_icc_profile: None,
                     color_profiles: self.color_profiles.clone(),
+                    asset_source: self.asset_source.clone(),
                 };
                 let doc_id = format!("doc-{}", msg.seq);
                 // v81 (engine ADR 1307) — the page count and the spreads.

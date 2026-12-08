@@ -35,6 +35,7 @@ mod doc;
 mod export;
 mod items;
 mod jobs;
+mod links;
 mod server;
 
 pub(crate) use jobs::Preflight;
@@ -114,6 +115,11 @@ pub(crate) enum Target {
     Profile(usize),
     /// A preflight process of the run, by its index.
     Process(usize),
+    /// A link of document `doc`, by paged's link id (its frame's address;
+    /// engine ADR 1333).
+    Link { doc: u32, id: String },
+    /// A font of document `doc`, by its row in paged's font report.
+    Font { doc: u32, index: usize },
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -128,6 +134,8 @@ impl Target {
             Target::ListError(i) => format!("error:{i}"),
             Target::Profile(i) => format!("profile:{i}"),
             Target::Process(i) => format!("process:{i}"),
+            Target::Link { doc, id } => format!("link:{doc}:{id}"),
+            Target::Font { doc, index } => format!("font:{doc}:{index}"),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -706,6 +714,15 @@ fn get_property(
             "server-setting" => Ok(server::setting(ctx, member.name)),
             "error-list" => coll::collection(ctx, server::list()),
             "error-list-entry" => server::entry(ctx, r, member),
+            "document-links" | "document-fonts" => match &r.target {
+                Target::Doc { doc, .. } if resolver == "document-links" => {
+                    coll::collection(ctx, links::links(*doc))
+                }
+                Target::Doc { doc, .. } => coll::collection(ctx, links::fonts(*doc)),
+                _ => Err(throw(ctx, "invalidObject", class.name, member.name, "")),
+            },
+            "link-member" => links::link_member(ctx, r, class, member),
+            "font-member" => links::font_member(ctx, r, class, member),
             "selection" => Err(throw(ctx, "noWindows", class.name, member.name, "")),
             "preset-name" => export::preset_name(ctx, r),
             "is-valid" => doc::is_valid(ctx, r).map(JsValue::from),
@@ -779,6 +796,9 @@ pub(crate) fn call(
             if resolver == "preflight-wait" || resolver == "preflight-remove" =>
         {
             jobs::preflight_call(ctx, r, class, member, resolver)
+        }
+        Bind::Native { resolver } if resolver.starts_with("link-") => {
+            links::link_call(ctx, r, class, member, args)
         }
         Bind::Native { resolver } => match jobs::call(ctx, r, class, member, resolver, args) {
             Some(answer) => answer,

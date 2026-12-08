@@ -27,10 +27,11 @@
 // `replaceImageBytes` throwing on any of the six would fail the build:
 // a green page IS six successful decodes.
 //
-// The seventh exhibit is the EPS, and the exhibit IS the refusal: the
-// engine recognises the format and deliberately does not decode it —
-// no PostScript interpreter exists, by declaration — so the frame
-// renders its own fill and the label says exactly that.
+// The seventh exhibit is the EPS, placed as inline bytes like the
+// others: the engine draws it from its PostScript (its own interpreter,
+// engine ADR 1033), embedded as when linked (engine ADR 1330) — the
+// plate, the diagonal and the bar are the program's paths, not a
+// preview image — and the label says exactly that.
 
 import { statSync } from "node:fs";
 
@@ -196,7 +197,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   await place(p(73), pg73, [280, 166, 280 + W, 166 + H], EXHIBITS[4]);
   await place(p(73), pg73, [48, 372, 48 + W, 372 + H], EXHIBITS[5]);
 
-  // ── the EPS — the honest refusal ─────────────────────────────────
+  // ── the EPS — drawn from its PostScript ──────────────────────────
   const epsPath = pathResolve(ASSETS, "annual-legacy.eps");
   const epsBox: [number, number, number, number] = [280, 372, 280 + W, 372 + H];
   const eps = await doc.rectangle(pg73, epsBox);
@@ -236,8 +237,8 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   notes.push(
     epsOutcome.kind === "mutationApplied"
       ? "EPS bytes: the store accepted them (the wire is format-agnostic); " +
-          "the RENDER declines the decode and falls back to the frame's own " +
-          "fill — which is the exhibit"
+          "the render draws them from their PostScript (engine ADRs 1033, " +
+          "1330) — which is the exhibit"
       : `EPS bytes refused at the wire: ${epsOutcome.error ?? epsOutcome.kind}`,
   );
   const epsCaption = await proseFrame(
@@ -248,10 +249,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       {
         text:
           `□ EPS · ${statSync(epsPath).size.toLocaleString("en-US")} bytes of ` +
-          "EPSF-3.0 · recognised, NOT decoded — there is no PostScript " +
-          "interpreter, by declaration. What you see is the frame's own " +
-          "fill standing in: the honest render of content that exists but " +
-          "cannot be rasterised.",
+          "EPSF-3.0 · drawn from its PostScript by the engine's own " +
+          "interpreter, as InDesign draws it. No preview image is involved: " +
+          "the plate, the diagonal and the bar are the program's own paths.",
         style: STYLE.specValue,
       },
     ],
@@ -265,7 +265,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   await marginNote(
     ctx,
     p(73),
-    "EPS is recognised, not decoded (no PostScript interpreter, by declaration): the frame renders its own fill rather than a false missing-image badge over content that is present. → Appendix A",
+    "EPS draws from its PostScript, embedded or linked alike. A program the interpreter stops on falls back to the file's preview, then to the frame's own fill, never to a false missing-image badge over content that is present. → Appendix A",
   );
   elements.push(
     await specLabel(ctx, p(72), [
@@ -276,7 +276,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     await specLabel(ctx, p(73), [
       "Specimen No. 112",
       "replaceImageBytes: GIF · BMP · CMYK-JPEG (ICC)",
-      "EPS — the honest non-decode",
+      "EPS — drawn from its PostScript",
     ]),
   );
 

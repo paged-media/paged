@@ -54,6 +54,7 @@
 //!   A use paged cannot serve throws `unsupported` (InDesign's 55, counted),
 //!   an unknown member `unknownMember` — never a silent no-op.
 
+pub mod converter;
 pub mod description;
 mod dom;
 pub mod engine;
@@ -125,6 +126,13 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("server-setting", true),
     ("error-list", true),
     ("error-list-entry", true),
+    ("document-links", true),
+    ("document-fonts", true),
+    ("link-member", true),
+    ("link-relink", true),
+    ("link-update", true),
+    ("link-unlink", true),
+    ("font-member", true),
     // Engine ADR 1341 — page items, layers, masters, swatches, styles.
     ("insert-label", true),
     ("extract-label", true),

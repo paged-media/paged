@@ -339,9 +339,9 @@ impl RenderDiagnostics {
     /// grey missing-image placeholder for these, so they are exactly the
     /// links the Links panel marks `"missing"` (panels.md gap 2).
     ///
-    /// A link that DID resolve but whose bytes no decoder reads (an EPS —
-    /// there is no PostScript interpreter, by declaration — or a payload
-    /// the raster decoders reject) is not missing: the frame paints its
+    /// A link that DID resolve but whose bytes no decoder reads (an EPS
+    /// whose program the interpreter stops on and that carries no preview,
+    /// or a payload the raster decoders reject) is not missing: the frame paints its
     /// own fill, not the placeholder (Q-14), and the file is there. Those
     /// are [`Self::undecoded_image_frame_ids`] (engine ADR 207).
     pub fn missing_image_frame_ids(&self) -> std::collections::BTreeSet<String> {

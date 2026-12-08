@@ -24,11 +24,12 @@
 //! what the engine made of it, so any instance can answer any call.
 //!
 //! `POST /run` with JSON `{file, template?, script?, render?: {page, dpi?},
-//! export?, cmykProfile?}`: `file` is the `.paged` (or `.idml`) as base64;
+//! export?, cmykProfile?, reports?}`: `file` is the `.paged` (or `.idml`) as base64;
 //! the engine loads it, fills the template's fields, runs the script,
 //! renders a page (1-based) and/or exports, and
-//! answers `{output, error, png?, file?, format?, files?}` with bytes as
-//! base64. `GET /healthz` answers `ok`. Nothing else is served, and nothing
+//! answers `{output, error, png?, file?, format?, files?, links?, fonts?}` with bytes as
+//! base64; `reports: true` adds the document's link and font reports (engine
+//! ADRs 1330, 1331). `GET /healthz` answers `ok`. Nothing else is served, and nothing
 //! is kept between calls. Every answer closes its connection, as the
 //! service always did, so a caller that reads to the end of the stream
 //! keeps working.
@@ -336,8 +337,14 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
                 other => serde_json::from_value(other.clone())
                     .map_err(|e| BadCall(format!("`preflight`: {e}")))?,
             };
-            let report = paged_preflight::preflight(app.session(doc)?.model()?, &options)
-                .map_err(|e| BadCall(format!("`preflight`: {e}")))?;
+            // On the host's link and font reports (engine ADRs 1330, 1331).
+            let report =
+                paged_preflight::on_host(&mut app, doc, &options).map_err(|e| match e.kind {
+                    paged_host_api::HostErrorKind::Invalid => {
+                        anyhow::Error::from(BadCall(format!("`preflight`: {e}")))
+                    }
+                    _ => anyhow::Error::from(paged_host::app::host_error(e)),
+                })?;
             out["preflight"] = serde_json::to_value(report)?;
         }
         if let Some(ask) = call
@@ -391,6 +398,13 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
         } else if let Some(one) = files.pop() {
             out["file"] = one["file"].clone();
             out["format"] = one["format"].clone();
+        }
+        // Engine ADRs 1330, 1331: what the document's links and fonts are,
+        // as `paged links list` and `paged fonts` report them.
+        if call["reports"].as_bool() == Some(true) {
+            let session = app.session(doc)?;
+            out["links"] = serde_json::to_value(paged_host::links::list(session)?)?;
+            out["fonts"] = serde_json::to_value(paged_host::links::fonts(session)?)?;
         }
         Ok(out)
     })();
@@ -783,7 +797,9 @@ pub fn run(args: ServeArgs) -> Result<()> {
         script_timeout_ms: timeout.map(|t| t.as_millis() as u64),
     };
     if let Some(home) = &home {
-        settings.assets.fonts.push(home.fonts());
+        // The home's faces are read when a document asks for them (engine
+        // ADR 1331).
+        settings.assets.font_folders.push(home.fonts());
         paged_host::profiles::load_profiles(&home.profiles())?;
         settings.profiles = Some(home.profiles());
         if !home.startup_scripts(&["js"])?.is_empty() {

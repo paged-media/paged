@@ -173,6 +173,7 @@ pub(crate) fn is_valid(ctx: &mut Context, r: &DomRef) -> JsResult<bool> {
         Target::Preset(_) | Target::Profile(_) => true,
         Target::Process(i) => super::jobs::live_processes(ctx).contains(i),
         Target::ListError(i) => *i < super::server::entries(ctx).len(),
+        Target::Link { .. } | Target::Font { .. } => super::links::is_valid(ctx, &r.target)?,
         Target::Nothing => false,
         Target::Doc { doc, address } => model::state(ctx, *doc, address)? == State::Valid,
     })
@@ -973,8 +974,9 @@ pub(crate) fn path_or_error(
 /// `app.open(from, showingWindow, openOption)`: an IDML opens as an untitled
 /// document, as InDesign converts it; paged's own document (also saved
 /// under an `.indd` name, PM-0022 §3) opens as itself; an InDesign
-/// document is refused with the converter's name. A document opened with
-/// a window (the default) becomes the active one.
+/// document opens the IDML the converter wrote beside it under its own
+/// name, or is refused with the converter's name (engine ADR 1332). A
+/// document opened with a window (the default) becomes the active one.
 fn open(
     ctx: &mut Context,
     class: &ClassDef,
@@ -995,13 +997,22 @@ fn open(
         return Ok(boa_engine::object::builtins::JsArray::from_iter(out, ctx).into());
     }
     let path = path_or_error(ctx, class, member, from)?;
-    let head = crate::host::with_host(ctx, |h| {
-        h.fs()
-            .read(&path)
-            .ok()
-            .map(|b| b.iter().take(4).copied().collect::<Vec<u8>>())
-    });
-    let Some(head) = head else {
+    // An InDesign document opens the IDML the converter wrote beside it,
+    // under the document's name (engine ADR 1332); one paged saved under
+    // that name opens as itself.
+    let (source, save_to) = if crate::converter::is_indesign_document(&path) {
+        match crate::host::with_host(ctx, |h| crate::converter::redirect(h.fs(), &path)) {
+            Ok(crate::converter::Redirect::Own) => (path.clone(), None),
+            Ok(crate::converter::Redirect::Sibling(idml)) => (idml, Some(path.clone())),
+            Err(message) => {
+                return Err(unsupported(ctx, class.name, member.name, "indd", &message))
+            }
+        }
+    } else {
+        (path.clone(), None)
+    };
+    let exists = crate::host::with_host(ctx, |h| h.fs().stat(&source).is_ok());
+    if !exists {
         return Err(throw(
             ctx,
             "missingFile",
@@ -1009,27 +1020,26 @@ fn open(
             member.name,
             path.as_str(),
         ));
-    };
-    let ext = path
+    }
+    let ext = source
         .extension()
         .map(str::to_ascii_lowercase)
         .unwrap_or_default();
-    let zip = head.starts_with(b"PK");
-    if matches!(ext.as_str(), "indd" | "indt") && !zip {
-        return Err(unsupported(
-            ctx,
-            class.name,
-            member.name,
-            "indd",
-            "an InDesign document does not open in paged: convert it to IDML once with \
-             `paged ids converter` (PM-0022 §3)",
-        ));
-    }
-    let copy = ext == "idml";
+    // An IDML opens as an untitled copy, as InDesign converts it; the IDML
+    // of an InDesign document opens as that document.
+    let copy = ext == "idml" && save_to.is_none();
+    let save_to: JsValue = match &save_to {
+        Some(p) => JsString::from(p.as_str()).into(),
+        None => JsValue::null(),
+    };
     let doc = model::call(
         ctx,
         "open",
-        &[JsString::from(path.as_str()).into(), JsValue::from(copy)],
+        &[
+            JsString::from(source.as_str()).into(),
+            JsValue::from(copy),
+            save_to,
+        ],
     )
     .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
     let doc = doc.as_number().unwrap_or(0.0) as u32;

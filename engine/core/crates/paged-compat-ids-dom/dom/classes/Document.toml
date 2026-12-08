@@ -59,6 +59,17 @@ name = "textFrames"
 type = "TextFrames"
 bind = "object:doc.textFrames"
 
+# The document's links and fonts (engine ADR 1333): paged's reports.
+[[member]]
+name = "links"
+type = "Links"
+bind = "native:document-links"
+
+[[member]]
+name = "fonts"
+type = "Fonts"
+bind = "native:document-fonts"
+
 [[member]]
 name = "rectangles"
 type = "Rectangles"

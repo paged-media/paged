@@ -108,6 +108,16 @@ fn model_members() -> BTreeSet<String> {
     for p in doc["properties"].as_array().unwrap() {
         out.insert(format!("document.{}", p.as_str().unwrap()));
     }
+    // The records a document's reports hold (engine ADRs 1330, 1331).
+    for record in ["link", "font"] {
+        let r = &d["documents"][record];
+        for m in r["methods"].as_array().unwrap() {
+            out.insert(format!("{record}.{}", m["name"].as_str().unwrap()));
+        }
+        for p in r["properties"].as_array().unwrap() {
+            out.insert(format!("{record}.{}", p.as_str().unwrap()));
+        }
+    }
     out
 }
 

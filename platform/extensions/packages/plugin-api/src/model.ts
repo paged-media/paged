@@ -236,6 +236,36 @@ export type ModelNewDocument = Readonly<Record<string, unknown>>;
  *  `PdfExportOptions` with `profile`, `RenderOptions`, `PackageOptions`). */
 export type ModelExportOptions = Readonly<Record<string, unknown>>;
 
+/** A document's link (engine ADR 1330): a placed file, by its frame's
+ *  address. */
+export interface ModelLink {
+  readonly id: string;
+  readonly name: string;
+  /** The link as the document spells it (`LinkResourceURI`). */
+  readonly uri: string;
+  /** Where it resolves now (a sandbox path); null when missing or outside
+   *  the sandbox. */
+  readonly path: string | null;
+  readonly status: "normal" | "missing" | "outOfDate" | "embedded";
+  readonly size: number | null;
+  /** Milliseconds since 1970. */
+  readonly modified: number | null;
+  readonly format: string;
+  readonly drawn: boolean;
+}
+
+/** A font a document's text is set in (engine ADR 1331). */
+export interface ModelFont {
+  readonly family: string;
+  readonly style: string;
+  readonly status: "installed" | "substituted" | "missing";
+  readonly origin:
+    "registered" | "document" | "folder" | "system" | "fallback" | null;
+  readonly path: string | null;
+  readonly postscriptName: string | null;
+  readonly runs: number;
+}
+
 /**
  * A document's own members (engine ADR 1323): what the host knows about it
  * and its lifecycle. Opening, saving, exporting and closing need a host
@@ -250,6 +280,13 @@ export interface ModelDocumentLifecycle {
   readonly path: Promise<string | null>;
   readonly modified: Promise<boolean>;
   readonly pageCount: Promise<number>;
+  /** The document's links as its host reports them now (engine ADR 1330):
+   *  each placed file, where it resolves and its status. Where the
+   *  plug-in's host holds one document, the model's own (no paths). */
+  readonly links: Promise<readonly ModelLink[]>;
+  /** The fonts the document's text is set in and what serves each (engine
+   *  ADR 1331): the missing-font report. */
+  readonly fonts: Promise<readonly ModelFont[]>;
   /** Save in place, or to `path`; answers the sandbox path. */
   save(path?: string): Promise<string>;
   /** Save a copy; the document keeps its path and its unsaved state. */

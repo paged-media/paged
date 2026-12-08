@@ -309,6 +309,32 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         },
     ),
     (
+        "ids converter",
+        Counterpart::Process {
+            reason: "prints a script for InDesign itself (it converts InDesign documents to IDML \
+                     there); no document is open in paged",
+        },
+    ),
+    (
+        "links list",
+        script(
+            &["document.links", "paged.documentLinks"],
+            Some("links_list"),
+        ),
+    ),
+    (
+        "links relink",
+        script(&["link.relink", "paged.relinkLink"], Some("links_relink")),
+    ),
+    (
+        "links embed",
+        script(&["link.embed", "paged.embedLink"], Some("links_embed")),
+    ),
+    (
+        "fonts",
+        script(&["document.fonts", "paged.documentFonts"], Some("fonts")),
+    ),
+    (
         "template fields",
         script(&["paged.templateFields"], Some("template")),
     ),
@@ -383,6 +409,17 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.dataApply", Ok("data apply")),
     ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
+    ("paged.documentLinks", Ok("links list")),
+    ("paged.relinkLink", Ok("links relink")),
+    (
+        "paged.updateLink",
+        Err(
+            "a command reads every link afresh when it opens its document; reading one again \
+             is for a document a script or a server keeps open",
+        ),
+    ),
+    ("paged.embedLink", Ok("links embed")),
+    ("paged.documentFonts", Ok("fonts")),
 ];
 
 /// The flags that fill one of the host's option types, mapped onto its
@@ -415,12 +452,23 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("font", &["font"]),
             ("no-default-font", &["noDefaultFont"]),
             ("cmyk-profile", &["cmykProfile"]),
+            ("font-folder", &["fontFolders"]),
+            ("no-system-fonts", &["noSystemFonts"]),
+            ("link-folder", &["linkFolders"]),
+            ("link-map", &["linkMap"]),
         ],
-        unflagged: &[(
-            "copy",
-            "a command opens its document to read it or to write -o; it never saves over it, so \
-             it has no use for an untitled copy",
-        )],
+        unflagged: &[
+            (
+                "copy",
+                "a command opens its document to read it or to write -o; it never saves over it, \
+                 so it has no use for an untitled copy",
+            ),
+            (
+                "saveTo",
+                "a command writes where -o says; it never saves in place, so it has no use for \
+                 another file to save to",
+            ),
+        ],
         not_options: &[],
     },
     OptionMap {

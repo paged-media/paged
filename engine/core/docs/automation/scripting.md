@@ -55,6 +55,34 @@ space's is used, as `paged export --profile print` does. `standard: "pdfx1a"` or
 `"pdfx3"` without a `flattener` refuses a document that holds transparency, naming
 its pages and objects.
 
+### Links and fonts
+
+A document keeps its pictures as links and draws them from disk (engine ADR 1330): a link's own
+path, the open options' `linkMap` (`FROM=TO`, and a host's mounts), the document's folder and its
+`Links/`, then `linkFolders`. Its faces come from the open options' faces, the document's
+`Document fonts/`, `fontFolders`, then the system's fonts unless `noSystemFonts` (engine ADR 1331).
+
+```js
+const doc = paged.open("jobs/flyer.idml", {
+  linkFolders: ["/assets"],
+  fontFolders: ["/fonts"],
+});
+for (const link of doc.links) {
+  if (link.status === "missing") link.relink("/assets/placeholder.jpg");
+  else if (link.status === "outOfDate") link.update();
+}
+doc.links.filter((l) => l.format === "EPS").forEach((l) => l.embed());
+const missing = doc.fonts.filter((f) => f.status !== "installed"); // { family, style, status, origin, path, … }
+```
+
+| Member                                     | Calls                                                     | What                                                                                                        |
+| ------------------------------------------ | --------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `doc.links`                                | `paged.documentLinks`                                     | Each placed file: `id` (its frame), `name`, `uri`, `path`, `status`, `size`, `modified`, `format`, `drawn`. |
+| `link.relink(path)`, `update()`, `embed()` | `paged.relinkLink`, `paged.updateLink`, `paged.embedLink` | Another file (one undo step, the picture keeps its size); the file read again; its bytes into the document. |
+| `doc.fonts`                                | `paged.documentFonts`                                     | Each font the text asks for: `status` (`installed`, `substituted`, `missing`), `origin`, `path`.            |
+
+`paged links list|relink|embed` and `paged fonts` are the same functions on the command line.
+
 A long-lived host (an instance of a server) can keep a script's context by name (engine ADR 1328):
 `paged_script::run_on_host_in(host, Some("name"), …)`, or `App::run_script_in`, runs a script in
 the host's persistent engine of that name, where the globals and functions its earlier runs left
@@ -245,7 +273,9 @@ console.log(merged.records.length, merged.pages.length, merged.overset);
 card.export("out/cards.pdf", { profile: "print" });
 
 // Preflight against paged's profile `basic`: errors, warnings, findings, and
-// every rule with whether it was checked.
+// every rule with whether it was checked. Its links and fonts are what
+// `card.links` and `card.fonts` report: a missing or modified (`outOfDate`)
+// link, a font substituted or missing.
 const report = card.preflight({ profile: "basic" });
 if (!report.ok) console.warn(report.findings.map((f) => f.message));
 

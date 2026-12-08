@@ -46,5 +46,5 @@ measure of placed text for the issues lane (data ADR 564: `storyFont`, `storyFac
   not plan or measure a merge. `DataSession::plan_merge` stays for the oracle lane
   (`data-conformance`), and `data-lower`'s planner and overset rule are the engine's.
 - A merge needs an engine whose object model has `doc.dataMerge` (the editor's own, built from
-  the same revision; plugin-sdk 0.74.3-canary.123 types it). A host function is not a wire
+  the same revision; plugin-sdk 0.74.3-canary.125 types it). A host function is not a wire
   change: the protocol stays 85.

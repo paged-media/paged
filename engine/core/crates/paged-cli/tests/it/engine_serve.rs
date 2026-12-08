@@ -383,6 +383,58 @@ fn server_fonts_reach_every_call() {
     );
 }
 
+/// Engine ADRs 1330, 1331: a call that asks for `reports` gets the
+/// document's links and fonts; a server's font folder serves a family when
+/// a document asks for it, and its link folder a picture the call's
+/// document links to.
+#[test]
+fn a_call_reports_the_documents_links_and_fonts() {
+    let fonts = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts");
+    let links = tempfile::tempdir().unwrap();
+    std::fs::write(
+        links.path().join("photo.png"),
+        paged_raster::encode_rgba8_png(&[200, 30, 30, 255].repeat(16), 4, 4).unwrap(),
+    )
+    .unwrap();
+    let s = serve(
+        "reports",
+        &[
+            "--font-folder",
+            fonts.to_str().unwrap(),
+            "--no-system-fonts",
+            "--link-folder",
+            links.path().to_str().unwrap(),
+        ],
+    );
+    let file = blank_a4_idml(&s.dir);
+    let script = format!(
+        "{FILL_SCRIPT}
+        const st = JSON.parse(paged.stories());
+        const sid = st[st.length - 1].selfId;
+        paged.set('storyRange:' + sid + '@0..26', 'characterFontFamily', 'Lora');
+        const f = paged.insertFrame(page, [300, 72, 400, 200]);
+        paged.placeImage(f, 'file:/elsewhere/photo.png');"
+    );
+    let (status, out) = call(
+        s.port,
+        &json!({ "file": file, "script": script, "reports": true }),
+    );
+    assert_eq!(status, 200, "{out}");
+    assert!(out["error"].is_null(), "{out}");
+    let link = &out["links"][0];
+    assert_eq!(link["name"], "photo.png", "{out}");
+    assert_eq!(link["status"], "normal", "{out}");
+    assert_eq!(link["drawn"], true, "{out}");
+    let lora = out["fonts"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["family"] == "Lora")
+        .unwrap_or_else(|| panic!("{out}"));
+    assert_eq!(lora["status"], "installed");
+    assert_eq!(lora["origin"], "folder");
+}
+
 /// A `cmykProfile` that is not an ICC CMYK profile is the caller's error,
 /// answered 400 with a JSON error, never a PDF/X-4 with a broken output
 /// intent.

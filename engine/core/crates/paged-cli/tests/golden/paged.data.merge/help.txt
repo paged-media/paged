@@ -125,6 +125,18 @@ Options:
           
           Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
 
+      --font-folder <DIR>
+          Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts
+
+      --no-system-fonts
+          Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve
+
+      --link-folder <DIR>
+          Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name
+
+      --link-map <FROM=TO>
+          Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map "S:/Jobs=/srv/jobs"`
+
   -h, --help
           Print help (see a summary with '-h')
 --- stderr

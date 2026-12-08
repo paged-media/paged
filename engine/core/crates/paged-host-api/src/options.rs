@@ -38,9 +38,11 @@ use serde::{Deserialize, Serialize};
 
 /// How a document opens: the assets it opens with and whether it opens as
 /// an untitled copy. The command line's document flags (`--fonts`,
-/// `--font-family`, `--font`, `--no-default-font`, `--cmyk-profile`) fill
-/// the assets; a script's option object deserialises into all of it
-/// (`copy`, `fonts`, `fontFamily`, `font`, `noDefaultFont`, `cmykProfile`).
+/// `--font-family`, `--font`, `--no-default-font`, `--cmyk-profile`,
+/// `--font-folder`, `--no-system-fonts`, `--link-folder`, `--link-map`)
+/// fill the assets; a script's option object deserialises into all of it
+/// (`copy`, `fonts`, `fontFamily`, `font`, `noDefaultFont`, `cmykProfile`,
+/// `fontFolders`, `noSystemFonts`, `linkFolders`, `linkMap`, `saveTo`).
 #[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct OpenOptions {
@@ -65,6 +67,33 @@ pub struct OpenOptions {
     /// document's own declared profile name, become the working space;
     /// absent all three, colour is naive maths.
     pub cmyk_profile: Option<String>,
+    /// Folders of faces the host's font registry serves on demand (engine
+    /// ADR 1331): a face is read when a document asks for its family, not
+    /// at the open. Searched after the document's own `Document fonts/`
+    /// and before the system's fonts.
+    pub font_folders: Vec<PathBuf>,
+    /// Leave the system's font folders out of the registry: only what the
+    /// options name and the document's `Document fonts/` serve.
+    pub no_system_fonts: bool,
+    /// Folders a link is looked for in when it is not where it says (engine
+    /// ADR 1330): its relative path below each, then its file name in each.
+    pub link_folders: Vec<PathBuf>,
+    /// `FROM=TO` path maps: a link whose path starts with `FROM` is looked
+    /// for with `TO` in its place (a folder of another machine, a drive
+    /// letter, a sandbox path) before anywhere else but its own path.
+    pub link_map: Vec<String>,
+    /// The file the document takes as its own instead of the one it is read
+    /// from: its name, and where saving it in place writes (engine ADR
+    /// 1332). Absent, the document is the file it was read from.
+    pub save_to: Option<PathBuf>,
+}
+
+/// One `FROM=TO` entry of [`OpenOptions::link_map`]: `None` without the
+/// `=` or with an empty side.
+pub fn parse_link_map(spec: &str) -> Option<(String, PathBuf)> {
+    let (from, to) = spec.split_once('=')?;
+    let (from, to) = (from.trim(), to.trim());
+    (!from.is_empty() && !to.is_empty()).then(|| (from.to_string(), PathBuf::from(to)))
 }
 
 /// One `NAME[/STYLE]=PATH` binding of a family, and optionally a style,
@@ -331,8 +360,13 @@ pub struct DataApplyOptions {
 
 /// How to preflight a document (engine ADR 1352): `paged preflight`'s flags
 /// fill them, a script's `doc.preflight(options)` object deserialises into
-/// them. Defined with the preflight itself, in `paged-preflight`.
-pub use paged_preflight::PreflightOptions;
+/// them. Every field has a default.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PreflightOptions {
+    /// The profile's name (default `basic`).
+    pub profile: Option<String>,
+}
 
 /// A data merge's options (engine ADR 1350): the command line's `paged data
 /// merge` flags fill them, and a script's option object deserialises into

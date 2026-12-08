@@ -88,6 +88,26 @@
     {
       "command": "export",
       "function": "paged.exportProfiles"
+    },
+    {
+      "command": "links list",
+      "function": "paged.documentLinks"
+    },
+    {
+      "command": "links relink",
+      "function": "paged.relinkLink"
+    },
+    {
+      "function": "paged.updateLink",
+      "reason": "a command reads every link afresh when it opens its document; reading one again is for a document a script or a server keeps open"
+    },
+    {
+      "command": "links embed",
+      "function": "paged.embedLink"
+    },
+    {
+      "command": "fonts",
+      "function": "paged.documentFonts"
     }
   ],
   "commands": [
@@ -685,6 +705,61 @@
       }
     },
     {
+      "command": "ids converter",
+      "counterpart": {
+        "kind": "process",
+        "reason": "prints a script for InDesign itself (it converts InDesign documents to IDML there); no document is open in paged"
+      }
+    },
+    {
+      "command": "links list",
+      "counterpart": {
+        "conformance": "links_list",
+        "kind": "script",
+        "members": [
+          "document.links",
+          "paged.documentLinks"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "links relink",
+      "counterpart": {
+        "conformance": "links_relink",
+        "kind": "script",
+        "members": [
+          "link.relink",
+          "paged.relinkLink"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "links embed",
+      "counterpart": {
+        "conformance": "links_embed",
+        "kind": "script",
+        "members": [
+          "link.embed",
+          "paged.embedLink"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "fonts",
+      "counterpart": {
+        "conformance": "fonts",
+        "kind": "script",
+        "members": [
+          "document.fonts",
+          "paged.documentFonts"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "template fields",
       "counterpart": {
         "conformance": "template",
@@ -767,6 +842,30 @@
             "cmykProfile"
           ],
           "flag": "cmyk-profile"
+        },
+        {
+          "fields": [
+            "fontFolders"
+          ],
+          "flag": "font-folder"
+        },
+        {
+          "fields": [
+            "noSystemFonts"
+          ],
+          "flag": "no-system-fonts"
+        },
+        {
+          "fields": [
+            "linkFolders"
+          ],
+          "flag": "link-folder"
+        },
+        {
+          "fields": [
+            "linkMap"
+          ],
+          "flag": "link-map"
         }
       ],
       "flags": "DocumentOptions",
@@ -776,6 +875,10 @@
         {
           "field": "copy",
           "reason": "a command opens its document to read it or to write -o; it never saves over it, so it has no use for an untitled copy"
+        },
+        {
+          "field": "saveTo",
+          "reason": "a command writes where -o says; it never saves in place, so it has no use for another file to save to"
         }
       ]
     },
@@ -1278,11 +1381,11 @@
     }
   ],
   "summary": {
-    "capabilities": 22,
-    "capabilitiesWithACommand": 17,
-    "commands": 61,
-    "pairs": 44,
+    "capabilities": 27,
+    "capabilitiesWithACommand": 21,
+    "commands": 66,
+    "pairs": 48,
     "pending": 2,
-    "process": 15
+    "process": 16
   }
 }

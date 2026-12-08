@@ -82,7 +82,8 @@ InDesign Server scripts reach the same jobs through `dataMergeProperties`,
 - A preflight row's text is paged's (the rule and the finding's message), not InDesign's
   localised wording; a script that reads the counts, the result's first words and the shape
   reads what InDesign answers.
-- `links.modified` is reported unavailable until the links are read from disk with their
-  recorded state (Phase 3A); `[Basic]`'s other checks are paged's `basic`.
+- `[Basic]`'s link and font checks are paged's `basic` on the host's link and missing-font
+  reports (Phase 3A, ADRs 1330, 1331): a missing or modified link, a font InDesign would
+  draw with a substitute; its other checks are `basic`'s too.
 - An overset frame's `contents` ends where paged's frame ends; InDesign counts the last line's
   trailing space into the frame (Phase 3B's text ranges).

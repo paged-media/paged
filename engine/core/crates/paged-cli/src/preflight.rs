@@ -18,7 +18,7 @@
 
 //! `paged preflight` (engine ADR 1352): the document checked against a
 //! preflight profile by `paged-preflight`, the check a script's
-//! `doc.preflight()` runs too.
+//! `doc.preflight()` runs too, its links and fonts as the host reports them.
 
 use std::path::Path;
 
@@ -37,8 +37,16 @@ pub fn run(
 ) -> Result<()> {
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
-    let report = paged_preflight::preflight(session.model()?, &PreflightOptions { profile })
-        .map_err(|e| anyhow!(e))?;
+    // The links and fonts as `paged links list` and `paged fonts` report
+    // them (engine ADRs 1330, 1331): resolved on disk.
+    let reports = paged_preflight::Reports {
+        links: paged_host::links::list(&session)?,
+        fonts: paged_host::links::fonts(&session)?,
+        links_on_disk: true,
+    };
+    let report =
+        paged_preflight::preflight(session.model()?, &PreflightOptions { profile }, &reports)
+            .map_err(|e| anyhow!(e))?;
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
         return Ok(());

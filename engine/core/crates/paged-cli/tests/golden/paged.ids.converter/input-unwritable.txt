@@ -1,0 +1,9 @@
+$ paged ids converter -o no-such-folder/converter.jsx
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: write no-such-folder/converter.jsx
+
+Caused by:
+    No such file or directory (os error <N>)

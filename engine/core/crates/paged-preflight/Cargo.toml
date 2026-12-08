@@ -12,6 +12,9 @@ workspace = true
 
 [dependencies]
 paged-canvas = { path = "../paged-canvas" }
+# The options, and the host's link report and missing-font report (engine
+# ADRs 1330, 1331) the link and font checks read.
+paged-host-api = { path = "../paged-host-api" }
 paged-renderer = { path = "../paged-renderer", default-features = false }
 paged-template = { path = "../paged-template" }
 serde = { workspace = true }

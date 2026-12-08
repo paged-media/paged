@@ -193,7 +193,7 @@ impl super::CanvasModel {
     /// A one-shot build of `scene` (a copy the caller changed), off the
     /// live caches: what a lowering reads when its own edit moves pages.
     fn scratch_build(&self, scene: &Document) -> Result<BuiltDocument, WorkerError> {
-        let resolver = super::build_font_resolver(&self.font_registry, self.font_bytes.as_ref());
+        let resolver = self.asset_resolver();
         let resource_providers = self.resource_tiles.provider_entries();
         let grow_hint = std::cell::RefCell::new(self.grow_hint.borrow().clone());
         let mut options = self.pipeline_options(

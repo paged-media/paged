@@ -153,7 +153,9 @@ pub fn serve(args: &[String]) -> Result<()> {
         .transpose()?;
     let mut assets = OpenOptions::default();
     if let Some(home) = &home {
-        assets.fonts.push(home.fonts());
+        // The home's faces are read when a document asks for them (engine
+        // ADR 1331).
+        assets.font_folders.push(home.fonts());
         // An operator's profile that does not read fails the start, not a
         // call.
         paged_host::profiles::load_profiles(&home.profiles())?;
@@ -222,6 +224,27 @@ pub fn serve(args: &[String]) -> Result<()> {
 /// `paged ids wsdl`.
 pub fn print_wsdl(location: &str) -> Result<()> {
     print!("{}", wsdl::wsdl(location));
+    Ok(())
+}
+
+/// `paged ids converter`: the script that converts InDesign documents to
+/// IDML in the customer's InDesign (engine ADR 1332), printed or written
+/// to `out`.
+pub fn converter(
+    out: Option<&std::path::Path>,
+    options: &paged_compat_ids_dom::converter::ConverterOptions,
+) -> Result<()> {
+    let script = paged_compat_ids_dom::converter::script(options);
+    match out {
+        Some(path) => {
+            std::fs::write(path, &script).with_context(|| format!("write {}", path.display()))?;
+            eprintln!(
+                "wrote {}: run it in InDesign (File > Scripts)",
+                path.display()
+            );
+        }
+        None => print!("{script}"),
+    }
     Ok(())
 }
 

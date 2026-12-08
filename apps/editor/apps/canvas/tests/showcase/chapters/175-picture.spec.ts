@@ -19,8 +19,7 @@
 
 // Ch.13 The Picture — p71–p74. The opener carries the hero placement;
 // the p72–73 spread is the format gallery (the SAME photograph through
-// six codecs, plus the EPS that is recognised and honestly not
-// decoded); p74 works the fitting model and the inline-bytes lane that
+// six codecs, plus the EPS drawn from its PostScript); p74 works the fitting model and the inline-bytes lane that
 // survives the container round trip.
 
 import { annualChapter } from "../chapter";

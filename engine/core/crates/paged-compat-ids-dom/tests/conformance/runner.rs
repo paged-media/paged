@@ -27,7 +27,6 @@
 use std::path::{Path, PathBuf};
 
 use paged_compat_ids_dom::{run, IdsError, IdsValue, Language, Origin, RunBudget, RunRequest};
-use paged_host::{App, AppOptions, ConsoleSink, Mount, NoticeSink, OpenOptions};
 use paged_host_api::VPath;
 use serde_json::{json, Value};
 
@@ -123,18 +122,18 @@ pub fn shim_error(e: &IdsError) -> Value {
     })
 }
 
-/// The adapter on the application host: a fresh host per case, the job's
-/// folder at `/ids-work` of its sandbox, the documents opened with the
-/// case's fonts from `corpus/fonts`. The host every server instance is,
-/// so a case replays the package, the data merge and every other host
-/// function a production run reaches.
+/// The adapter on paged's application host: a fresh host per case, the
+/// job's folder at `/ids-work` of its sandbox, fonts from `corpus/fonts`.
+/// The host every server instance is, so a case replays the package, the
+/// data merge, the links and fonts read from disk (engine ADR 1333) and
+/// every other host function a production run reaches.
 pub struct AdapterRunner {
     /// `engine/core/corpus/fonts`.
     pub fonts: PathBuf,
 }
 
 impl AdapterRunner {
-    fn host(&self, case: &Case, root: &Path) -> App {
+    fn host(&self, case: &Case, root: &Path) -> paged_host::App {
         let paths: Vec<PathBuf> = case
             .config
             .fonts
@@ -147,18 +146,18 @@ impl AdapterRunner {
                 }
             })
             .collect();
-        App::new(AppOptions {
-            mounts: vec![Mount {
+        paged_host::App::new(paged_host::AppOptions {
+            mounts: vec![paged_host::Mount {
                 at: VPath::root(),
                 dir: root.to_path_buf(),
                 writable: true,
             }],
-            assets: OpenOptions {
+            assets: paged_host::OpenOptions {
                 fonts: paths,
-                ..OpenOptions::default()
+                ..paged_host::OpenOptions::default()
             },
-            notices: NoticeSink::Keep,
-            console: ConsoleSink::Discard,
+            notices: paged_host::NoticeSink::Keep,
+            console: paged_host::ConsoleSink::Keep,
             profiles: Vec::new(),
         })
     }

@@ -31,14 +31,26 @@
 //! template's findings. A rule paged cannot check on a document says so in
 //! the report's `rules` (`unavailable`, with why), never passes silently.
 //!
-//! Everything is read off the model as the engine built it: the links and
-//! fonts collections and the build's render diagnostics.
+//! The link and font checks read the reports every surface answers
+//! ([`Reports`]): a host's link report, which resolves each link on disk and
+//! knows a modified file (`outOfDate`), and its missing-font report (engine
+//! ADRs 1330, 1331) — [`on_host`] — or, in a script inside one document,
+//! the same reports read off the model ([`Reports::of_model`]), where a
+//! modified link cannot be known. The other checks read the build's render
+//! diagnostics.
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use paged_canvas::CanvasModel;
+use paged_host_api::reports::{model_fonts, model_links};
+use paged_host_api::{
+    DocHandle, DocumentFont, DocumentHost, FontStatus, HostError, HostErrorKind, LinkInfo,
+    LinkStatus,
+};
 use paged_renderer::{DiagnosticCode, Severity};
 use serde::{Deserialize, Serialize};
+
+pub use paged_host_api::PreflightOptions;
 
 /// The profiles paged offers, by name.
 pub const PROFILES: &[(&str, &str)] = &[(
@@ -47,12 +59,64 @@ pub const PROFILES: &[(&str, &str)] = &[(
      unresolved variables) and the engine's own render findings and a template's findings",
 )];
 
-/// How to preflight; every field has a default.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
-pub struct PreflightOptions {
-    /// The profile's name (default `basic`).
-    pub profile: Option<String>,
+/// What the link and font checks read: the document's link report and its
+/// missing-font report.
+#[derive(Debug, Clone, Default, PartialEq)]
+pub struct Reports {
+    pub links: Vec<LinkInfo>,
+    pub fonts: Vec<DocumentFont>,
+    /// The links were resolved on disk (a host's report): only then is a
+    /// modified link known.
+    pub links_on_disk: bool,
+}
+
+impl Reports {
+    /// The reports read off the model alone: a script inside one document.
+    pub fn of_model(model: &CanvasModel) -> Reports {
+        Reports {
+            links: model_links(model),
+            fonts: model_fonts(model),
+            links_on_disk: false,
+        }
+    }
+
+    /// The host's reports of document `doc`. A host that reports neither
+    /// (`unsupported`) answers the model's.
+    pub fn of_host<H: DocumentHost + ?Sized>(
+        host: &mut H,
+        doc: DocHandle,
+    ) -> Result<Reports, HostError> {
+        let unsupported = |e: &HostError| e.kind == HostErrorKind::Unsupported;
+        let (links, links_on_disk) = match host.links(doc) {
+            Ok(links) => (links, true),
+            Err(e) if unsupported(&e) => (model_links(host.model(doc)?), false),
+            Err(e) => return Err(e),
+        };
+        let fonts = match host.document_fonts(doc) {
+            Ok(fonts) => fonts,
+            Err(e) if unsupported(&e) => model_fonts(host.model(doc)?),
+            Err(e) => return Err(e),
+        };
+        Ok(Reports {
+            links,
+            fonts,
+            links_on_disk,
+        })
+    }
+}
+
+/// Preflight document `doc` of `host` with `options`, on the host's link
+/// and font reports: what every surface with a host runs (`paged
+/// preflight`, a script's `doc.preflight()`, `paged serve`).
+pub fn on_host<H: DocumentHost + ?Sized>(
+    host: &mut H,
+    doc: DocHandle,
+    options: &PreflightOptions,
+) -> Result<PreflightReport, HostError> {
+    let invalid = |e: String| HostError::new(HostErrorKind::Invalid, e);
+    profile_of(options).map_err(invalid)?;
+    let reports = Reports::of_host(host, doc)?;
+    preflight(host.model(doc)?, options, &reports).map_err(invalid)
 }
 
 /// How bad a finding is.
@@ -123,22 +187,30 @@ const RULES: &[&str] = &[
     "template",
 ];
 
-/// Preflight `model` with `options`. An unknown profile is refused.
+/// The profile `options` name, or why there is none.
+fn profile_of(options: &PreflightOptions) -> Result<&str, String> {
+    let profile = options.profile.as_deref().unwrap_or("basic");
+    if PROFILES.iter().any(|(name, _)| *name == profile) {
+        return Ok(profile);
+    }
+    Err(format!(
+        "no preflight profile {profile:?}: {}",
+        PROFILES
+            .iter()
+            .map(|(n, _)| *n)
+            .collect::<Vec<_>>()
+            .join(", ")
+    ))
+}
+
+/// Preflight `model` with `options`, its links and fonts as `reports` say.
+/// An unknown profile is refused.
 pub fn preflight(
     model: &CanvasModel,
     options: &PreflightOptions,
+    reports: &Reports,
 ) -> Result<PreflightReport, String> {
-    let profile = options.profile.as_deref().unwrap_or("basic");
-    if !PROFILES.iter().any(|(name, _)| *name == profile) {
-        return Err(format!(
-            "no preflight profile {profile:?}: {}",
-            PROFILES
-                .iter()
-                .map(|(n, _)| *n)
-                .collect::<Vec<_>>()
-                .join(", ")
-        ));
-    }
+    let profile = profile_of(options)?;
     let pages: Vec<String> = model.built().pages.iter().map(|p| p.id.0.clone()).collect();
     let page_of_index = |i: Option<usize>| i.filter(|i| *i < pages.len()).map(|i| i + 1);
     let mut findings = Vec::new();
@@ -156,45 +228,68 @@ pub fn preflight(
             r.why = Some(why.into());
         }
     };
-    unavailable(
-        "links.modified",
-        "a link's file is compared with what the document recorded by the host that reads \
-         links from disk; this document's links are checked for presence only",
-    );
+    if !reports.links_on_disk {
+        unavailable(
+            "links.modified",
+            "a modified link is known to a host that reads links from disk (the command \
+             line, a server); inside one document links are checked for presence only",
+        );
+    }
     unavailable(
         "variables.unresolved",
         "paged sets no caption or metadata variables a link could leave unresolved",
     );
 
-    // Links: one finding per frame whose picture the build could not
-    // resolve, with the page the build drew it on.
+    // Links, as the link report has them: one finding per missing or
+    // modified link, on the page the build drew its frame.
     let diags = &model.built().diagnostics.items;
-    let mut missing_frames = BTreeSet::new();
-    for l in model.links().into_iter().filter(|l| l.status == "missing") {
-        let page = diags
-            .iter()
-            .find(|d| {
-                d.code == DiagnosticCode::ImageLinkMissing
-                    && d.frame_id.as_deref() == Some(l.host_self_id.as_str())
-            })
-            .and_then(|d| page_of_index(d.page_index));
-        missing_frames.insert(l.host_self_id.clone());
+    let drawn_on: BTreeMap<&str, usize> = diags
+        .iter()
+        .filter_map(|d| Some((d.frame_id.as_deref()?, page_of_index(d.page_index)?)))
+        .collect();
+    let mut linked_frames = BTreeSet::new();
+    for l in &reports.links {
+        let frame = l.id.split_once(':').map_or(l.id.as_str(), |(_, f)| f);
+        linked_frames.insert(frame.to_string());
+        let (rule, what) = match l.status {
+            LinkStatus::Missing => ("links.missing", "is missing"),
+            LinkStatus::OutOfDate => ("links.modified", "was modified since it was placed"),
+            LinkStatus::Normal | LinkStatus::Embedded => continue,
+        };
         findings.push(Finding {
-            rule: "links.missing".into(),
+            rule: rule.into(),
             severity: FindingSeverity::Error,
-            message: format!("the linked file {} is missing", l.uri),
-            item: Some(format!("{}:{}", lower_first(&l.host_kind), l.host_self_id)),
+            message: format!("the linked file {} {what}", l.uri),
+            item: Some(l.id.clone()),
             story: None,
-            page,
+            page: drawn_on.get(frame).copied(),
             subject: Some(l.uri.clone()),
         });
     }
-    // Fonts: a family the document sets in that no registered face serves.
-    for f in model.fonts().into_iter().filter(|f| f.is_missing) {
+    // Fonts, as the missing-font report has them: a face of the family in
+    // the asked style that no font source serves, the text set in another
+    // face (`substituted`) or not at all (`missing`).
+    for f in &reports.fonts {
+        let message = match f.status {
+            FontStatus::Installed => continue,
+            FontStatus::Substituted => format!(
+                "the font {} {} is missing: {} sets its text",
+                f.family,
+                f.style,
+                f.postscript_name.as_deref().unwrap_or("another face")
+            ),
+            FontStatus::Missing if f.family.is_empty() => {
+                "text that names no font is not drawn: no fallback face serves it".to_string()
+            }
+            FontStatus::Missing => format!(
+                "the font {} {} is missing: its text is not drawn",
+                f.family, f.style
+            ),
+        };
         findings.push(Finding {
             rule: "fonts.missing".into(),
             severity: FindingSeverity::Error,
-            message: format!("the font {} is missing", f.family),
+            message,
             item: None,
             story: None,
             page: None,
@@ -214,11 +309,11 @@ pub fn preflight(
                 ("text.overset", FindingSeverity::Error)
             }
             DiagnosticCode::ImageLinkMissing => {
-                // Reported with the links, unless the links collection did
-                // not list the frame.
+                // Reported with the links, unless the link report did not
+                // list the frame.
                 if d.frame_id
                     .as_ref()
-                    .is_some_and(|f| missing_frames.contains(f))
+                    .is_some_and(|f| linked_frames.contains(f))
                 {
                     continue;
                 }
@@ -230,7 +325,7 @@ pub fn preflight(
             }
             DiagnosticCode::ImageDrawnFromPreview => ("images.preview", FindingSeverity::Warning),
             DiagnosticCode::FootnoteOverflow => ("footnotes.overflow", FindingSeverity::Warning),
-            // Reported by the fonts collection (a substitution of a face the
+            // Reported by the font report (a substitution of a face the
             // document never names is a scene layer's, not the document's).
             DiagnosticCode::FontSubstituted
             | DiagnosticCode::ImageClippingPathDeferred
@@ -287,14 +382,6 @@ pub fn preflight(
     })
 }
 
-fn lower_first(kind: &str) -> String {
-    let mut c = kind.chars();
-    match c.next() {
-        Some(f) => f.to_lowercase().chain(c).collect(),
-        None => String::new(),
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
@@ -306,6 +393,10 @@ mod tests {
         CanvasModel::load(sample, &bytes, CanvasOptions::default()).expect("loads")
     }
 
+    fn in_document(m: &CanvasModel) -> PreflightReport {
+        preflight(m, &PreflightOptions::default(), &Reports::of_model(m)).unwrap()
+    }
+
     #[test]
     fn an_unknown_profile_is_refused_and_basic_is_the_default() {
         let m = load("text");
@@ -313,13 +404,15 @@ mod tests {
             &m,
             &PreflightOptions {
                 profile: Some("press".into())
-            }
+            },
+            &Reports::of_model(&m)
         )
         .unwrap_err()
         .contains("basic"));
-        let r = preflight(&m, &PreflightOptions::default()).unwrap();
+        let r = in_document(&m);
         assert_eq!(r.profile, "basic");
         assert_eq!(r.rules.len(), RULES.len());
+        // Inside one document a modified link cannot be known.
         assert!(r
             .rules
             .iter()
@@ -329,10 +422,65 @@ mod tests {
     #[test]
     fn a_document_with_no_font_has_its_families_missing() {
         // Loaded with no font registered: every family the text names is
-        // missing, an error of the profile.
-        let r = preflight(&load("text"), &PreflightOptions::default()).unwrap();
+        // substituted, an error of the profile.
+        let r = in_document(&load("text"));
         assert!(!r.ok);
         assert!(r.findings.iter().any(|f| f.rule == "fonts.missing"));
         assert_eq!(r.errors + r.warnings, r.findings.len());
+    }
+
+    #[test]
+    fn the_host_reports_are_what_the_link_and_font_rules_find() {
+        let m = load("text");
+        let link = |id: &str, status| LinkInfo {
+            id: id.into(),
+            name: "a.jpg".into(),
+            uri: format!("file:/links/{id}.jpg"),
+            path: None,
+            status,
+            size: None,
+            modified: None,
+            format: "JPEG".into(),
+            drawn: true,
+        };
+        let font = |family: &str, status| DocumentFont {
+            family: family.into(),
+            style: "Bold".into(),
+            status,
+            origin: None,
+            path: None,
+            postscript_name: None,
+            runs: 1,
+        };
+        let reports = Reports {
+            links: vec![
+                link("rectangle:u1", LinkStatus::Normal),
+                link("rectangle:u2", LinkStatus::OutOfDate),
+                link("rectangle:u3", LinkStatus::Missing),
+                link("rectangle:u4", LinkStatus::Embedded),
+            ],
+            fonts: vec![
+                font("Served", FontStatus::Installed),
+                font("Elsewhere", FontStatus::Substituted),
+                font("Nowhere", FontStatus::Missing),
+            ],
+            links_on_disk: true,
+        };
+        let r = preflight(&m, &PreflightOptions::default(), &reports).unwrap();
+        let found = |rule: &str| {
+            r.findings
+                .iter()
+                .filter(|f| f.rule == rule)
+                .map(|f| f.item.clone().or(f.subject.clone()).unwrap_or_default())
+                .collect::<Vec<_>>()
+        };
+        assert_eq!(found("links.missing"), ["rectangle:u3"]);
+        assert_eq!(found("links.modified"), ["rectangle:u2"]);
+        assert_eq!(found("fonts.missing"), ["Elsewhere", "Nowhere"]);
+        // A host reads links from disk: the modified-link rule is checked.
+        assert!(r
+            .rules
+            .iter()
+            .any(|x| x.rule == "links.modified" && x.state == "checked"));
     }
 }

@@ -1,0 +1,7 @@
+$ paged links relink linked.paged rectangle:u5 other.png -o out.paged
+--- exit: 0
+--- stdout
+rectangle:u5	normal	other.png	<TMP>/other.png
+→ out.paged — paged, <N> bytes
+--- stderr
+(empty)

@@ -1,0 +1,11 @@
+$ paged links embed linked.paged
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --out <OUT>
+
+Usage: paged links embed --out <OUT> <DOC> [LINKS]...
+
+For more information, try '--help'.

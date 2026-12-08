@@ -1,0 +1,6 @@
+$ paged links list seed.paged
+--- exit: 0
+--- stdout
+no links
+--- stderr
+(empty)

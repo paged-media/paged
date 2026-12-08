@@ -8,10 +8,11 @@ InDesign Server compatibility: serve its SOAP interface, print the service descr
 Usage: paged ids <COMMAND>
 
 Commands:
-  serve  Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession), started with its single-dash flags: `-port N`
-  wsdl   Print the SOAP service description (WSDL) `paged ids serve` serves
-  run    Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server
-  help   Print this message or the help of the given subcommand(s)
+  serve      Serve InDesign Server's SOAP interface (RunScript, BeginSession, EndSession), started with its single-dash flags: `-port N`
+  wsdl       Print the SOAP service description (WSDL) `paged ids serve` serves
+  run        Run an InDesign Server script (ExtendScript `.jsx`, UXP `.idjs`) as `RunScript` runs it, without a server
+  converter  Print the script that converts InDesign documents (`.indd`, `.indt`) to IDML, to run in your own InDesign (PM-0022 §3)
+  help       Print this message or the help of the given subcommand(s)
 
 Options:
   -h, --help  Print help
