@@ -46,11 +46,7 @@ use super::paragraph::split_run_at;
 /// so it repaints without re-running layout (mirrors the underline/strikethru
 /// branch in `apply::character`).
 pub(super) fn frame_style_hint(doc: &Document, story_id: &str) -> InvalidationHint {
-    match doc
-        .frame_for_story
-        .get(story_id)
-        .and_then(|f| f.self_id.clone())
-    {
+    match doc.frame_for(story_id).and_then(|f| f.self_id.clone()) {
         Some(self_id) => InvalidationHint {
             frame_style: vec![NodeId::TextFrame(self_id)],
             ..Default::default()

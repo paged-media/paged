@@ -684,9 +684,7 @@ fn a_text_frame_duplicates_with_a_copy_of_its_story() {
     assert_eq!(parent_of(&frame).as_deref(), Some(story.as_str()));
     // The derived index follows: each story resolves to its own frame.
     assert_eq!(
-        doc.frame_for_story
-            .get(&story_ids[0])
-            .and_then(|f| f.self_id.clone()),
+        doc.frame_for(&story_ids[0]).and_then(|f| f.self_id.clone()),
         Some(ids[0].clone())
     );
 

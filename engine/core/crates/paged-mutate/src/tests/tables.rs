@@ -97,10 +97,7 @@ fn document_with_table() -> Document {
         ..Default::default()
     };
 
-    let mut frame_for_story = HashMap::new();
-    frame_for_story.insert("Story/t1".to_string(), frame);
-
-    Document {
+    let mut doc = Document {
         designmap: DesignMap::default(),
         palette: Graphic::default(),
         spreads: vec![ParsedSpread {
@@ -113,7 +110,7 @@ fn document_with_table() -> Document {
             story,
         }],
         master_spreads: HashMap::new(),
-        frame_for_story,
+        frame_for_story: HashMap::new(),
         text_frame_index: HashMap::new(),
         styles: StyleSheet::default(),
         anchors: Vec::new(),
@@ -121,7 +118,10 @@ fn document_with_table() -> Document {
         comment_threads: Vec::new(),
         people: Vec::new(),
         theme: None,
-    }
+    };
+    // The story's frame is on the spread; the indexes find it there.
+    doc.rebuild_indexes();
+    doc
 }
 
 /// Borrow the live table from the document under test.

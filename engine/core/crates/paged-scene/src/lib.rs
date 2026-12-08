@@ -74,10 +74,19 @@ pub struct Document {
     /// `MasterSpread/uad`). Pages reference these via
     /// `Page::applied_master`.
     pub master_spreads: HashMap<String, ParsedMasterSpread>,
-    /// `TextFrame` indexed by its `ParentStory` id — built once so the
-    /// pipeline doesn't have to scan every spread for each story.
+    /// `(spread_idx, frame_idx)` of the `TextFrame` that hosts each story,
+    /// keyed by its `ParentStory` id (the last such frame in document
+    /// order) — built so the pipeline doesn't have to scan every spread
+    /// for each story. Read it through [`frame_for`](Self::frame_for).
+    ///
+    /// Positional, like `text_frame_index` and kept true by the same
+    /// rebuild. It held a clone of every frame until engine ADR 1350's
+    /// amendment: `paged_mutate::apply` rebuilds the indexes after every
+    /// operation, so a batch applied child by child (the canvas's mixed
+    /// lane: a data merge, a pour) cloned every frame of the document once
+    /// per child: most of such a batch's cost.
     #[serde(skip)]
-    pub frame_for_story: HashMap<String, TextFrame>,
+    pub frame_for_story: HashMap<String, (usize, usize)>,
     /// `(spread_idx, frame_idx)` for each TextFrame keyed by its
     /// `Self` id. Built at open time so [`text_frame`] is O(1) and
     /// [`frame_chain`] walks long NextTextFrame chains in linear
@@ -316,12 +325,19 @@ impl Document {
     /// The frame-derived half of [`Self::rebuild_indexes`]:
     /// `frame_for_story` and `text_frame_index`.
     pub(crate) fn rebuild_frame_indexes(&mut self) {
-        let mut frame_for_story = HashMap::new();
-        let mut text_frame_index: HashMap<String, (usize, usize)> = HashMap::new();
+        // Rebuilt after every operation, so it stays cheap: positions only,
+        // and the maps sized up front (a rehash moves every entry).
+        let frames = self
+            .spreads
+            .iter()
+            .map(|s| s.spread.text_frames.len())
+            .sum();
+        let mut frame_for_story: HashMap<String, (usize, usize)> = HashMap::with_capacity(frames);
+        let mut text_frame_index: HashMap<String, (usize, usize)> = HashMap::with_capacity(frames);
         for (spread_idx, parsed) in self.spreads.iter().enumerate() {
             for (frame_idx, frame) in parsed.spread.text_frames.iter().enumerate() {
                 if let Some(id) = frame.parent_story.clone() {
-                    frame_for_story.insert(id, frame.clone());
+                    frame_for_story.insert(id, (spread_idx, frame_idx));
                 }
                 if let Some(self_id) = frame.self_id.clone() {
                     text_frame_index.insert(self_id, (spread_idx, frame_idx));
@@ -336,14 +352,19 @@ impl Document {
     fn rebuild_anchor_table(&mut self) {
         // Heading-anchor table (Phase G): heading paragraphs become anchors so
         // the Tier 3 resolver can populate the numbering map for cross-refs /
-        // TOC entries.
+        // TOC entries. A document uses few paragraph styles over many
+        // paragraphs, so each style name is classified once.
+        let mut heading: HashMap<&str, bool> = HashMap::new();
         let mut anchors: Vec<Anchor> = Vec::new();
         for parsed_story in &self.stories {
             for (paragraph_index, paragraph) in parsed_story.story.paragraphs.iter().enumerate() {
                 let Some(style_name) = paragraph.paragraph_style.as_deref() else {
                     continue;
                 };
-                if !anchors::paragraph_style_is_heading(style_name) {
+                if !*heading
+                    .entry(style_name)
+                    .or_insert_with(|| anchors::paragraph_style_is_heading(style_name))
+                {
                     continue;
                 }
                 let level = anchors::heading_level_from_style(style_name);
@@ -423,7 +444,13 @@ impl Document {
     /// `self_id`. `None` means the story is unplaced — permissible
     /// in IDML.
     pub fn frame_for(&self, story_id: &str) -> Option<&TextFrame> {
-        self.frame_for_story.get(story_id)
+        let &(spread_idx, frame_idx) = self.frame_for_story.get(story_id)?;
+        self.spreads
+            .get(spread_idx)
+            .and_then(|s| s.spread.text_frames.get(frame_idx))
+            // A position the spreads moved away from since the last
+            // rebuild names another frame, or none: never that one.
+            .filter(|f| f.parent_story.as_deref() == Some(story_id))
     }
 
     /// Look up a `TextFrame` by its `Self` id (e.g. `frameA`).
@@ -2440,6 +2467,30 @@ mod tests {
         let r1 = &flow.regions[1].geometry;
         assert_eq!((r1.width_pt, r1.height_pt), (300.0, 200.0));
         assert_eq!(r1.columns, 1);
+    }
+
+    #[test]
+    fn frame_for_reads_the_hosting_frame_off_the_spreads() {
+        let mut doc = idml_import::import_idml_doc(&pack_threaded_idml()).unwrap();
+        macro_rules! host {
+            ($story:expr) => {
+                doc.frame_for($story).and_then(|f| f.self_id.clone())
+            };
+        }
+        // The last frame in document order that names the story, as before.
+        assert_eq!(host!("u10").as_deref(), Some("frameB"));
+        // Positional (engine ADR 1350, amendment 1): a write to the frame
+        // reads back live, with no copy of it to go stale.
+        let (s, f) = doc.frame_for_story["u10"];
+        doc.spreads[s].spread.text_frames[f].column_count = Some(3);
+        assert_eq!(doc.frame_for("u10").and_then(|f| f.column_count), Some(3));
+        // A position the spreads moved away from is never another story's
+        // frame; the rebuild finds the story's other one.
+        doc.spreads[s].spread.text_frames[f].parent_story = Some("other".to_string());
+        assert!(doc.frame_for("u10").is_none());
+        doc.rebuild_indexes();
+        assert_eq!(host!("u10").as_deref(), Some("frameA"));
+        assert_eq!(host!("other").as_deref(), Some("frameB"));
     }
 
     #[test]

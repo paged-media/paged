@@ -50,11 +50,7 @@ fn locate(
 }
 
 fn reflow(doc: &Document, story_id: &str) -> InvalidationHint {
-    match doc
-        .frame_for_story
-        .get(story_id)
-        .and_then(|f| f.self_id.clone())
-    {
+    match doc.frame_for(story_id).and_then(|f| f.self_id.clone()) {
         Some(id) => InvalidationHint {
             text_reflow: vec![NodeId::TextFrame(id)],
             ..Default::default()

@@ -256,17 +256,24 @@ fn document_with_one_story(story_id: &str) -> Document {
     }
 }
 
-/// Register a placeholder host text frame for `story_id` so the
-/// character-property apply emits a non-default InvalidationHint
-/// (the hint is keyed off `frame_for_story`). Returns nothing —
-/// mutates the doc in place.
+/// Place a host text frame for `story_id` on the document (on a spread
+/// of its own when it has none) so the character-property apply emits a
+/// non-default InvalidationHint (the hint is keyed off the frame that
+/// hosts the story, `Document::frame_for`). Returns nothing — mutates the
+/// doc in place.
 fn register_host_frame(project: &mut Project, story_id: &str, frame_self_id: &str) {
-    let frame =
+    let mut frame =
         crate::apply::new_text_frame(frame_self_id.to_string(), paged_model::Bounds::ZERO, None);
-    project
-        .document_mut()
-        .frame_for_story
-        .insert(story_id.to_string(), frame);
+    frame.parent_story = Some(story_id.to_string());
+    let doc = project.document_mut();
+    if doc.spreads.is_empty() {
+        doc.spreads.push(ParsedSpread {
+            src: "Spreads/host.xml".to_string(),
+            spread: Spread::default(),
+        });
+    }
+    doc.spreads[0].spread.text_frames.push(frame);
+    doc.rebuild_indexes();
 }
 
 fn document_with_one_rectangle(self_id: &str) -> Document {
