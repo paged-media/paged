@@ -1,0 +1,100 @@
+# Engine ADR 1359 — the members InDesign Server does not have: a script
+# that uses one, or ScriptUI, is a desktop script, counted apart from the
+# scripts the server runs (`scriptsCoveredServer`), and the members are left
+# out of the server's weighted coverage (`weightedMembersServer`). Each
+# member cites a public Adobe source that says so; a name another object of
+# the server's model also has (`copy` is File's too, `place` a frame's) is
+# not listed.
+about = "Members of InDesign's scripting model that InDesign Server lacks, from Adobe's public documentation."
+
+[[source]]
+id = "ids-object-model"
+title = "Object model in InDesign Server (UXP Scripts for InDesign Server, InDesign 18.0 and later)"
+url = "https://developer.adobe.com/indesign/uxp/scripts/tutorials/ids-object-model"
+says = "The active document property does not exist in InDesign Server; the active window and the active spread of the active window are user-interface properties InDesign Server does not support; InDesign Server has no object for the user selection; it does not support the dialog object or any user-interface controls; it has no user interface, so it lacks copy and paste."
+
+[[source]]
+id = "ids-reference"
+title = "InDesign Server CC 2019 (14.0) ExtendScript object model, the reference Adobe's custom-scripts guide links"
+url = "https://developer.adobe.com/firefly-services/docs/indesign-apis/guides/writing-scripts-for-custom-scripts-api"
+says = "The server's Application has no activeDocument, activeWindow, selection, dialogs, menus, menuActions, scriptMenuActions, panels, windows or layoutWindows, and no select, copy, cut, paste, pasteInto or activate method."
+
+[[member]]
+name = "activeDocument"
+source = "ids-object-model"
+
+[[member]]
+name = "selection"
+source = "ids-object-model"
+
+[[member]]
+name = "select"
+source = "ids-object-model"
+
+[[member]]
+name = "activeWindow"
+source = "ids-object-model"
+
+[[member]]
+name = "layoutWindows"
+source = "ids-reference"
+
+[[member]]
+name = "activeSpread"
+source = "ids-object-model"
+
+[[member]]
+name = "activePage"
+source = "ids-object-model"
+
+[[member]]
+name = "zoom"
+source = "ids-object-model"
+
+[[member]]
+name = "zoomPercentage"
+source = "ids-object-model"
+
+[[member]]
+name = "transformReferencePoint"
+source = "ids-object-model"
+
+[[member]]
+name = "dialogs"
+source = "ids-object-model"
+
+[[member]]
+name = "dialogColumns"
+source = "ids-object-model"
+
+[[member]]
+name = "menus"
+source = "ids-reference"
+
+[[member]]
+name = "menuActions"
+source = "ids-reference"
+
+[[member]]
+name = "scriptMenuActions"
+source = "ids-reference"
+
+[[member]]
+name = "panels"
+source = "ids-reference"
+
+[[member]]
+name = "cut"
+source = "ids-object-model"
+
+[[member]]
+name = "paste"
+source = "ids-object-model"
+
+[[member]]
+name = "pasteInto"
+source = "ids-object-model"
+
+[[member]]
+name = "activate"
+source = "ids-reference"

@@ -73,7 +73,8 @@ fn the_census_s_weighted_coverage_is_computed_and_held() {
         "push": { "scripts": 2 },
         "onClick": { "scripts": 1 }
     }});
-    let c = census_coverage(&d, &census, &["push".to_string()]);
+    let none = paged_compat_ids_dom::gen::DesktopOnly::default();
+    let c = census_coverage(&d, &census, &["push".to_string()], &none);
     assert_eq!(
         (c.served_usage, c.total_usage, c.served, c.members),
         (19, 20, 4, 5)
@@ -100,6 +101,60 @@ fn the_census_s_weighted_coverage_is_computed_and_held() {
     // and dom-gen refuses to let it fall.
     let now = census_coverage_now(&d);
     assert!(now.weighted_members >= 60.0, "{}", now.weighted_members);
+}
+
+/// Engine ADR 1359 — the scripts every member of which is served, of all
+/// scripts and of those InDesign Server runs (no ScriptUI, no member
+/// Adobe's documentation says the server lacks, not compiled), and the
+/// weighted coverage over the members the server serves.
+#[test]
+fn the_scripts_covered_are_counted_from_the_census_rows() {
+    use paged_compat_ids_dom::gen::{census_coverage, desktop_only, DesktopOnly};
+    let d = description();
+    // Members by name, so the rows index them in this order.
+    let census = serde_json::json!({
+        "members": {
+            "POINTS": { "scripts": 4 },
+            "activeDocument": { "scripts": 3 },
+            "geometricBounds": { "scripts": 5 },
+            "onClick": { "scripts": 2 },
+            "zzUnserved": { "scripts": 1 }
+        },
+        "scripts": { "rows": [
+            { "m": [0, 2] },
+            { "m": [2, 4] },
+            { "m": [1, 2] },
+            { "m": [3], "scriptUI": true },
+            { "m": [], "jsxbin": true }
+        ]}
+    });
+    let desktop = DesktopOnly {
+        members: ["activeDocument".to_string()].into_iter().collect(),
+    };
+    let c = census_coverage(&d, &census, &[], &desktop);
+    let s = &c.scripts;
+    assert_eq!((s.total, s.covered), (5, 2), "{s:?}");
+    assert_eq!((s.server, s.server_covered), (2, 1), "{s:?}");
+    assert_eq!((s.desktop_only, s.compiled), (2, 1));
+    assert_eq!(c.scripts_covered, 40.0);
+    assert_eq!(c.scripts_covered_server, 50.0);
+    assert_eq!(s.blocking, vec![("zzUnserved".to_string(), 1)]);
+    // activeDocument is listed, onClick only desktop scripts use: both
+    // out of the server's members.
+    assert_eq!(c.desktop_members, 2);
+    assert_eq!((c.server_served_usage, c.server_total_usage), (9, 10));
+    assert_eq!(c.weighted_members_server, 90.0);
+    // The committed list cites its sources and lists the documented names.
+    let listed = desktop_only(&paged_compat_ids_dom::gen::crate_dir().join("dom")).unwrap();
+    for n in [
+        "activeDocument",
+        "selection",
+        "activeWindow",
+        "dialogs",
+        "paste",
+    ] {
+        assert!(listed.members.contains(n), "{n}");
+    }
 }
 
 #[test]

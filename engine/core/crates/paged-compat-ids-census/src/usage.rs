@@ -137,6 +137,13 @@ pub struct Usage {
     /// Global names read (identifiers that are not member names), used for
     /// the feature flags only; never reported.
     pub globals: BTreeSet<String>,
+    /// Engine ADR 1359 — member names the script defines itself: a
+    /// function assigned to a member, a method or key of an object literal
+    /// it builds (not one passed straight to a call or written to
+    /// `properties`, which is a property bag for the object model). They
+    /// stay in the member counts but leave the script's own row: what a
+    /// script defines, it serves.
+    pub defined: BTreeSet<String>,
     pub flags: BTreeSet<Feature>,
 }
 

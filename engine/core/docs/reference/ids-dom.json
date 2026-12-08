@@ -377,7 +377,185 @@
         "onChange",
         28
       ]
-    ]
+    ],
+    "weightedMembersServer": 78.2,
+    "serverServedUsage": 10274,
+    "serverTotalUsage": 13142,
+    "desktopMembers": 373,
+    "desktopUsage": 3773,
+    "scriptsCovered": 27.2,
+    "scriptsCoveredServer": 44.8,
+    "scripts": {
+      "rule": "A script is a desktop script when it uses ScriptUI (Window, ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, selection, active document or window, dialog object, copy or paste: Adobe's public documentation, cited there); compiled scripts count apart. A member is left out of the server's weighted coverage when it is listed, or when every census script that uses it is a desktop script.",
+      "total": 798,
+      "covered": 217,
+      "server": 355,
+      "serverCovered": 159,
+      "desktopOnly": 440,
+      "compiled": 3,
+      "blocking": [
+        [
+          "unload",
+          24
+        ],
+        [
+          "no",
+          16
+        ],
+        [
+          "pointSize",
+          14
+        ],
+        [
+          "appliedParagraphStyle",
+          13
+        ],
+        [
+          "contentType",
+          13
+        ],
+        [
+          "graphicType",
+          13
+        ],
+        [
+          "height",
+          13
+        ],
+        [
+          "insertionPoints",
+          13
+        ],
+        [
+          "appliedFont",
+          12
+        ],
+        [
+          "width",
+          12
+        ],
+        [
+          "layer",
+          11
+        ],
+        [
+          "paths",
+          11
+        ],
+        [
+          "addEventListener",
+          10
+        ],
+        [
+          "units",
+          10
+        ],
+        [
+          "tables",
+          9
+        ],
+        [
+          "texts",
+          9
+        ],
+        [
+          "cells",
+          8
+        ],
+        [
+          "main",
+          8
+        ],
+        [
+          "rows",
+          8
+        ],
+        [
+          "text",
+          8
+        ],
+        [
+          "value",
+          8
+        ],
+        [
+          "color",
+          7
+        ],
+        [
+          "warn",
+          7
+        ],
+        [
+          "EXPORT_ALL",
+          6
+        ],
+        [
+          "pathPoints",
+          6
+        ],
+        [
+          "storage",
+          6
+        ],
+        [
+          "target",
+          6
+        ],
+        [
+          "w",
+          6
+        ],
+        [
+          "x",
+          6
+        ],
+        [
+          "y",
+          6
+        ],
+        [
+          "Log",
+          5
+        ],
+        [
+          "MAXIMUM",
+          5
+        ],
+        [
+          "activeScript",
+          5
+        ],
+        [
+          "applyParagraphStyle",
+          5
+        ],
+        [
+          "blendMode",
+          5
+        ],
+        [
+          "h",
+          5
+        ],
+        [
+          "innerHTML",
+          5
+        ],
+        [
+          "itemLink",
+          5
+        ],
+        [
+          "localFileSystem",
+          5
+        ],
+        [
+          "querySelector",
+          5
+        ]
+      ]
+    }
   },
   "needs": [],
   "classes": [
