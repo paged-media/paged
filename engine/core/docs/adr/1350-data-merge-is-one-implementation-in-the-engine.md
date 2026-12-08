@@ -146,12 +146,13 @@ at 5.4 s. Two causes, one of each kind.
   the merge 18 ms → 9.3 ms (39 µs → 20 µs per child, the one build included),
   its undo 15 ms → 5.9 ms; the data module's run (`host.model`'s `dataMerge` script, then
   its undo) 44 ms → 26 ms.
-- On CI's own engine wasm under Bun with the wasm JIT tiers off, five fresh merges of W8's shape
-  through `host.model`: `dataMerge` WASM_BEFORE ms → WASM_AFTER ms (median), every one reported
-  as merged.
+- On CI's engine wasm (main's, then this branch's) under Bun with the wasm JIT tiers off, five
+  fresh merges of W8's shape through `host.model`: `dataMerge` 985 ms → 818 ms (median; 41 ms →
+  37 ms with the JIT on); the activeDocument run before it, the object model's bootstrap and
+  little else, 330 ms either way.
 - `data / bun test`'s W8, the whole test (two merges, the behaviour checks): 2.0–3.9 s on the six
   runs of main before this ADR, 3.6–6.6 s with it (one of five failed on the deadline),
-  CI_AFTER after this amendment.
+  4.3 s with this amendment.
 - `paged-scene` `frame_for_reads_the_hosting_frame_off_the_spreads`; paged-mutate's derived-index
   and hint tests over the positional index; `paged-merge`'s eight recordings unchanged.
 - plugin-sdk `test/model.spec.ts`, "host.model's runs are host operations".
