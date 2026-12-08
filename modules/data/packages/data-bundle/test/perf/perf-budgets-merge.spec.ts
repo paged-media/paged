@@ -128,6 +128,14 @@ const normalise = (s: string) => s.replace(/\r/g, "\n").replace(/\uFEFF/g, "");
 // bundle's doors (the engine's batch is not a `document.mutate`), wasm calls
 // 7 → 5 (no plan, no word list). The unlabelled pins are an engine before
 // protocol 69, which has no `dataMerge` to merge with.
+//
+// W8 under engine ADR 1350's amendment 1: the merge's run is a host
+// operation, so it carries no wall clock (`host.model` sends
+// `wallClockMs: 0`; a script that merges keeps its own budget). It had the
+// editor console's 2 s, which a loaded runner overran after the batch had
+// committed, so a done merge read as failed. And the batch no longer
+// clones every text frame of the document per child (the scene's story
+// index is positional). The counts do not move.
 const W8: Measured = onLabelled(
   {
     // 148 → 147, 13 → 12: the same −1 read net as below (template frame read

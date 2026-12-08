@@ -2,6 +2,11 @@
 
 - **Status:** Accepted 2026-12-07. Amends the Data Merge of
   [ADR 566](566-the-variable-data-workflow-is-legible.md) (its writer, not its workflow).
+  Amended 2026-12-08 by engine
+  [ADR 1350](../../../../engine/core/docs/adr/1350-data-merge-is-one-implementation-in-the-engine.md)'s
+  amendment 1: the module's merge runs as a host operation (`host.model` sends no wall clock),
+  and the engine's batch no longer clones every frame per child (W8 had failed on the editor
+  console's 2 s deadline after its batch had committed).
 - **Scope:** `data-bundle/src/merge.ts` (the writer leaves; `mergeRecords` and `probeTemplate`
   call the engine), `src/session.ts` (`mergeRecords`, `mergeToNewDocument`), `src/engine.ts`
   (`merge_records`), `data-js` (`merge_records`), `paged-data-session` (`merge_records`). The

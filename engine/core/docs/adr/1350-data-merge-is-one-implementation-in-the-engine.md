@@ -1,6 +1,6 @@
 # ADR 1350 — Data merge is one implementation in the engine, and paged.data's bindings are the host's
 
-- **Status:** Accepted 2026-12-07.
+- **Status:** Accepted 2026-12-07; amendment 1 2026-12-08 (the editor's merge is a host operation, with no wall clock; the scene's story index is positional, so a batch applied child by child no longer clones every frame per child).
 - **Scope:** new crate `paged-merge` (`template.rs`: the record template read off a page;
   `write.rs`: the batch; `lib.rs`: `merge`, `DataMergeOptions`, `MergeReport`); `paged-data-lower`
   (`merge_source.rs`: a data source read by InDesign's rules, record selections);
@@ -97,3 +97,65 @@ a script's reach.
 - QR-code fields (`#name`) merge as their text; a QR symbol in a graphic frame is not placed
   yet.
 - `cli-script-parity.json` has no pending `data` row; `cli.json` gains `paged data merge`.
+
+## Amendment 1 (2026-12-08): the editor's merge is a host operation, and its batch clones no frames
+
+**Context.** Once this landed, `data / bun test`'s W8 (57 records, Multiple Records, two columns,
+columns first, three pages: the data module's merge budget) failed on main: `merge: runtime
+budget exceeded: RuntimeLimit: paged:wall-clock-deadline` after 6.6 s, where the branch had passed
+at 5.4 s. Two causes, one of each kind.
+
+1. *The budget.* The data module reaches `paged_merge::merge` through `host.model`
+   (`doc.dataMerge({ records })`, extensions ADR 1112): every call is one `executeScript` run, and
+   that run named no budget, so the engine gave it a user script's, the editor console's 2 s wall
+   clock. The deadline is read between two slices of the evaluation and at a host function's
+   entry, never inside one: it cannot stop the merge, only report it once it has committed. On
+   CI's own engine wasm under Bun with the wasm JIT tiers turned off (a starved runner, as the
+   parallel suite makes one), `dataMerge` took 2.5 s and came back as the deadline, and the next
+   merge found its template consumed: the batch, one undo step, had landed.
+2. *The cost.* Sampling a loop of W8's merge natively (release, arm64): about 60 % of the script
+   run is `merge`'s one batch through `CanvasModel::apply_mutation`. A batch holding text edits
+   takes the canvas's mixed lane, which applies each child as a top-level `paged_mutate::apply`
+   and defers the document build to the end; `apply` rebuilds the `Document` indexes after every
+   operation, and that rebuild was about four fifths of each child's cost: `frame_for_story` held
+   a clone of every text frame, rebuilt into a fresh map (whose rehashes moved those large values
+   again), and the heading table lowercased every paragraph's style name, all once per child —
+   quadratic in the document. The TypeScript writer's batch went through the same lane and paid
+   the same, outside any deadline. What this ADR added was two script runs per merge (a fresh
+   context and the object model's bootstrap each, a fifth of a merge's run) and the deadline.
+
+**Decision.**
+
+1. *A `host.model` call is a host operation.* plugin-sdk's `bundleHostModel` sends every run with
+   `budget: { wallClockMs: 0 }`: no wall clock; the loop, recursion and stack guards stand
+   (extensions ADR 1112, amendment of 2026-12-08; plugin-sdk 0.74.3-canary.126, `API_VERSION`
+   0.2.571). A script keeps its own budget: one that calls `doc.dataMerge` (the console,
+   `host.runScript`, `paged script`, `paged serve`'s scripts) spends its wall clock on the merge as
+   on any host call it makes.
+2. *The indexes are cheap to rebuild.* `Document::frame_for_story` holds positions,
+   `(spread_idx, frame_idx)` like `text_frame_index`, and `Document::frame_for` reads the frame off
+   the spreads (a position whose frame no longer names the story reads nothing, never another
+   story's frame); its readers (`idml-export`, the canvas, paged-mutate's hints) go through
+   `frame_for`. `rebuild_frame_indexes` sizes both maps up front, and the heading table classifies
+   each style name once. The rebuild stays wholesale after every operation (paged-mutate's
+   post-condition); it is a fraction of what it was.
+
+**Evidence.**
+
+- W8's shape natively (`long-record-set`, 461 children in the batch; release, arm64, 100 rounds):
+  the merge 18 ms → 9.3 ms (39 µs → 20 µs per child, the one build included),
+  its undo 15 ms → 5.9 ms; the data module's run (`host.model`'s `dataMerge` script, then
+  its undo) 44 ms → 26 ms.
+- On CI's own engine wasm under Bun with the wasm JIT tiers off, five fresh merges of W8's shape
+  through `host.model`: `dataMerge` WASM_BEFORE ms → WASM_AFTER ms (median), every one reported
+  as merged.
+- `data / bun test`'s W8, the whole test (two merges, the behaviour checks): 2.0–3.9 s on the six
+  runs of main before this ADR, 3.6–6.6 s with it (one of five failed on the deadline),
+  CI_AFTER after this amendment.
+- `paged-scene` `frame_for_reads_the_hosting_frame_off_the_spreads`; paged-mutate's derived-index
+  and hint tests over the positional index; `paged-merge`'s eight recordings unchanged.
+- plugin-sdk `test/model.spec.ts`, "host.model's runs are host operations".
+
+**Consequences.** W8's counts do not move. Every batch the canvas applies child by child (a pour,
+a paste with text, the editor's own compound edits) gets the cheaper rebuild. `frame_for` reads the
+frame as it is: no copy of it goes stale between a write and the next rebuild.
