@@ -563,6 +563,9 @@ pub struct JobServer {
     pub server: Option<String>,
 }
 
+// A command line parses one of these once: boxing the server's flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
 #[derive(Debug, clap::Subcommand)]
 pub enum JobsCommand {
     /// Serve the job API (`/jobs`), and with `--ids-cloud` the cloud REST
