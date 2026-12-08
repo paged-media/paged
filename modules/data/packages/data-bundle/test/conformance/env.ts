@@ -111,7 +111,7 @@ export function loadDataModule(): Promise<DataModule> {
 }
 
 export interface Write {
-  door: "mutate" | "objects.batch";
+  door: "mutate" | "objects.batch" | "model";
   op: string;
   applied: boolean;
 }
@@ -204,11 +204,43 @@ function recorded(
       return Reflect.get(o, p, r);
     },
   });
+  // paged's object model: a document's `dataMerge` is a write (the engine's
+  // merge, one undo step), recorded as the model door's.
+  const recordMerges = (doc: object | null) =>
+    doc &&
+    new Proxy(doc, {
+      get(d, q, rd) {
+        const f = Reflect.get(d, q, rd) as unknown;
+        if (q !== "dataMerge" || typeof f !== "function") return f;
+        return async (...args: unknown[]) => {
+          const out = (await (f as (...a: unknown[]) => unknown).apply(
+            d,
+            args,
+          )) as { ok?: boolean } | null;
+          writes.push({ door: "model", op: "dataMerge", applied: !!out?.ok });
+          return out;
+        };
+      },
+    });
+  const model =
+    host.model &&
+    new Proxy(host.model, {
+      get(o, p, r) {
+        const f = Reflect.get(o, p, r) as unknown;
+        if (p !== "activeDocument" || typeof f !== "function") return f;
+        return async (...args: unknown[]) =>
+          recordMerges(
+            (await (f as (...a: unknown[]) => unknown).apply(o, args)) as
+              object | null,
+          );
+      },
+    });
   return new Proxy(host, {
     get(o, p, r) {
       if (p === "shell") return shell;
       if (p === "document") return document;
       if (p === "objects") return objects;
+      if (p === "model") return model;
       if (p === "supports")
         return (f: string) =>
           f === "shell.openPanel@1" ||

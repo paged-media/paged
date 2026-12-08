@@ -154,6 +154,43 @@ fn package_folder() {
     for ((name, x), (_, y)) in a.iter().zip(&b) {
         assert!(x == y, "{name} differs");
     }
+    // InDesign's Package for Print options (engine ADR 1353): a PDF with
+    // the PDF options an export takes (screen: print is PDF/X-4, which
+    // needs an output intent), no fonts, no report.
+    std::fs::remove_dir_all(fx.path("package")).unwrap();
+    fx.run(&[
+        "package",
+        "doc.paged",
+        "--pdf",
+        "--profile",
+        "screen",
+        "--no-fonts",
+        "--no-report",
+        "--no-paged",
+        "-o",
+        "package",
+    ])
+    .code(0);
+    let a = files(&fx.path("package"));
+    std::fs::remove_dir_all(fx.path("package")).unwrap();
+    script(
+        &fx,
+        r#"paged.open("doc.paged").package("package", { pdf: { profile: "screen" }, noFonts: true, noReport: true, noPaged: true });"#,
+    );
+    let b = files(&fx.path("package"));
+    assert_eq!(names(&a), names(&b));
+    assert!(
+        names(&a).iter().any(|n| n.ends_with(".pdf")),
+        "{:?}",
+        names(&a)
+    );
+    assert!(!names(&a).iter().any(|n| n.ends_with("Report.txt")));
+    for ((name, x), (_, y)) in a.iter().zip(&b) {
+        // A PDF carries its creation date; the rest is byte for byte.
+        if !name.ends_with(".pdf") {
+            assert!(x == y, "{name} differs");
+        }
+    }
 }
 
 #[test]
@@ -288,6 +325,255 @@ fn template() {
     same_file(&fx, "cli.paged", "script.paged");
     let read: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
     assert_eq!(read, fields["fields"]);
+}
+
+/// One of InDesign's Data Merge recordings (modules/data's conformance
+/// lane), copied into the fixture: its template, data source and images.
+fn merge_lane(fx: &Fx, id: &str) {
+    let lane = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/indesign-merge");
+    let copy = |from: std::path::PathBuf, to: &str| {
+        fx.write(
+            to,
+            std::fs::read(&from).unwrap_or_else(|e| panic!("{from:?}: {e}")),
+        );
+    };
+    copy(lane.join(format!("templates/{id}.idml")), "template.idml");
+    copy(lane.join(format!("csv/{id}.csv")), "data.csv");
+    for image in ["red.png", "green.png", "blue.png"] {
+        copy(lane.join("images").join(image), image);
+    }
+}
+
+#[test]
+fn data_merge() {
+    covers!("cli:paged data merge", "script:paged.dataMerge");
+    let fx = Fx::new("conformance-data-merge");
+    merge_lane(&fx, "image-field");
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "--records",
+        "1-2",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    let report = fx
+        .run(&[
+            "data",
+            "merge",
+            "template.idml",
+            "--source",
+            "data.csv",
+            "--per-page",
+            "multiple",
+            "--row-spacing",
+            "6",
+            "--json",
+            "-o",
+            "cli-multiple.paged",
+        ])
+        .code(0)
+        .json();
+    script(
+        &fx,
+        r#"const d = paged.open("template.idml");
+           d.dataMerge("data.csv", { records: "1-2" });
+           d.saveCopy("script.paged");"#,
+    );
+    let out = script(
+        &fx,
+        r#"const d = paged.open("template.idml");
+           const r = d.dataMerge("data.csv", { recordsPerPage: "multiple", rowSpacing: 6 });
+           console.log(JSON.stringify(r.pages.length));
+           d.saveCopy("script-multiple.paged");"#,
+    );
+    same_file(&fx, "cli.paged", "script.paged");
+    same_file(&fx, "cli-multiple.paged", "script-multiple.paged");
+    assert_eq!(
+        out[0],
+        report["pages"].as_array().unwrap().len().to_string()
+    );
+}
+
+/// A document bound to a CSV source by paged.data's labels (the data
+/// lane's fixture of `data_cli.rs`), with the source beside it.
+fn bound(fx: &Fx) {
+    fx.blank("blank.paged");
+    fx.write("author.js", crate::data_cli::AUTHOR);
+    fx.run(&["script", "blank.paged", "author.js", "-o", "bound.paged"])
+        .code(0);
+    fx.write("products.csv", "name,opacity\nAda,40\nGrace,75\n");
+}
+
+#[test]
+fn data_bindings() {
+    covers!("cli:paged data bindings", "script:paged.dataBindings");
+    let fx = Fx::new("conformance-data-bindings");
+    bound(&fx);
+    let cli = fx
+        .run(&["data", "bindings", "bound.paged", "--json"])
+        .code(0)
+        .json();
+    let out = script(
+        &fx,
+        r#"console.log(JSON.stringify(paged.open("bound.paged").dataBindings()));"#,
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    assert_eq!(ours, cli);
+    assert!(!cli["bindings"].as_array().unwrap().is_empty());
+}
+
+#[test]
+fn data_apply() {
+    covers!("cli:paged data apply", "script:paged.dataApply");
+    let fx = Fx::new("conformance-data-apply");
+    bound(&fx);
+    fx.run(&[
+        "data",
+        "apply",
+        "bound.paged",
+        "--source",
+        "products=products.csv",
+        "--record",
+        "1",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    let out = script(
+        &fx,
+        r#"const d = paged.open("bound.paged");
+           const r = d.dataApply({ sources: { products: "products.csv" }, record: 1 });
+           console.log(r.failed.length, r.applied.filter(a => a.outcome === "written").length > 0);
+           d.saveCopy("script.paged");"#,
+    );
+    assert_eq!(out[0], "0 true");
+    same_file(&fx, "cli.paged", "script.paged");
+}
+
+#[test]
+fn data_batch() {
+    covers!("cli:paged data batch", "script:paged.dataBatch");
+    let fx = Fx::new("conformance-data-batch");
+    fx.write("job.json", crate::golden_hosts::BATCH_JOB);
+    let cli = fx.run(&["data", "batch", "job.json"]).code(0).json();
+    let out = script(
+        &fx,
+        &format!(
+            "console.log(JSON.stringify(paged.dataBatch({})));",
+            crate::golden_hosts::BATCH_JOB
+        ),
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    // A script's numbers went through JavaScript: 20.0 comes back as 20.
+    assert_eq!(numbers_as_f64(ours), numbers_as_f64(cli));
+}
+
+/// `value` with every number a float, so an integer and the same float
+/// compare equal.
+fn numbers_as_f64(value: serde_json::Value) -> serde_json::Value {
+    use serde_json::Value;
+    match value {
+        Value::Number(n) => n.as_f64().map_or(Value::Number(n), |f| f.into()),
+        Value::Array(a) => Value::Array(a.into_iter().map(numbers_as_f64).collect()),
+        Value::Object(o) => {
+            Value::Object(o.into_iter().map(|(k, v)| (k, numbers_as_f64(v))).collect())
+        }
+        other => other,
+    }
+}
+
+#[test]
+fn preflight() {
+    covers!("cli:paged preflight", "script:paged.preflight");
+    let fx = Fx::new("conformance-preflight");
+    merge_lane(&fx, "overset");
+    // The merged document holds an overset record: preflight finds it.
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "-o",
+        "merged.paged",
+    ])
+    .code(0);
+    let cli = fx
+        .run(&["preflight", "merged.paged", "--json"])
+        .code(0)
+        .json();
+    let out = script(
+        &fx,
+        r#"console.log(JSON.stringify(paged.open("merged.paged").preflight({ profile: "basic" })));"#,
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    assert_eq!(numbers_as_f64(ours), numbers_as_f64(cli.clone()));
+    assert!(cli["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .any(|f| f["rule"] == "text.overset" && f["page"] == 2));
+}
+
+#[test]
+fn snippets() {
+    covers!(
+        "cli:paged snippet export",
+        "cli:paged snippet place",
+        "script:paged.exportSnippet",
+        "script:paged.placeSnippet"
+    );
+    let fx = Fx::new("conformance-snippets");
+    fx.seeded("doc.paged");
+    fx.run(&["new", "-o", "blank.paged"]).code(0);
+    let frames = fx
+        .run(&["query", "doc.paged", "textFrame", "--json"])
+        .code(0)
+        .json();
+    let first = frames["payload"]["addresses"][0]
+        .as_str()
+        .unwrap()
+        .to_string();
+    fx.run(&[
+        "snippet",
+        "export",
+        "doc.paged",
+        "--items",
+        &first,
+        "-o",
+        "cli.idms",
+    ])
+    .code(0);
+    fx.run(&[
+        "snippet",
+        "place",
+        "blank.paged",
+        "cli.idms",
+        "--at",
+        "36,48",
+        "-o",
+        "cli.paged",
+    ])
+    .code(0);
+    script(
+        &fx,
+        &format!(
+            r#"const d = paged.open("doc.paged");
+               d.exportSnippet([{first:?}], "script.idms");
+               const b = paged.open("blank.paged");
+               const placed = b.placeSnippet("script.idms", {{ at: [36, 48] }});
+               console.log(placed.length);
+               b.saveCopy("script.paged");"#
+        ),
+    );
+    same_file(&fx, "cli.idms", "script.idms");
+    same_file(&fx, "cli.paged", "script.paged");
 }
 
 #[test]

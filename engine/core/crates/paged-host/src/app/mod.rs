@@ -37,9 +37,9 @@ pub use mounts::{Mount, MountFs};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::CanvasModel;
 use paged_host_api::{
-    ConsoleChannel, DocHandle, DocumentFont, DocumentHost, DocumentInfo, ExportProfile,
-    ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind, HostInfo,
-    HostState, LinkInfo, NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice,
+    ConsoleChannel, DataApplyOptions, DocHandle, DocumentFont, DocumentHost, DocumentInfo,
+    ExportProfile, ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind,
+    HostInfo, HostState, LinkInfo, NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice,
     TemplateFieldValue, VPath,
 };
 use paged_script::{ScriptBudget, ScriptResult};
@@ -110,6 +110,8 @@ pub struct App {
     console: Vec<(ConsoleChannel, String)>,
     started: std::time::Instant,
     profiles: Vec<crate::profiles::NamedProfile>,
+    /// How a data apply fetches remote images; none: they are reported.
+    fetch: Option<crate::data::FetchFactory>,
 }
 
 impl From<Error> for HostError {
@@ -121,6 +123,11 @@ impl From<Error> for HostError {
         };
         HostError::new(kind, format!("{e:#}"))
     }
+}
+
+/// A data session's error as the host's.
+fn data_error(e: anyhow::Error) -> HostError {
+    HostError::new(HostErrorKind::Invalid, format!("{e:#}"))
 }
 
 /// A host error as the host's own (the command line reports these).
@@ -147,7 +154,14 @@ impl App {
             console: Vec::new(),
             started: std::time::Instant::now(),
             profiles: options.profiles,
+            fetch: None,
         }
+    }
+
+    /// Give data applies a network client for the origins each consents
+    /// to (the command line's); without one a remote image is reported.
+    pub fn set_fetch(&mut self, fetch: Option<crate::data::FetchFactory>) {
+        self.fetch = fetch;
     }
 
     /// The sandbox.
@@ -386,10 +400,11 @@ impl App {
         out: &Path,
         options: &PackageOptions,
     ) -> Result<Packaged> {
+        let profiles = self.profiles.clone();
         let d = self.doc_mut(doc)?;
         let file = d.file.clone().unwrap_or_else(|| PathBuf::from(&d.name));
         let assets = d.assets.clone();
-        crate::package::into_folder(&mut d.session, &file, &assets, out, options)
+        crate::package::into_folder(&mut d.session, &file, &assets, out, options, &profiles)
     }
 
     /// Place the native file `file` into the frame `frame`: what `paged
@@ -752,6 +767,74 @@ impl DocumentHost for App {
         values: &[TemplateFieldValue],
     ) -> std::result::Result<(), HostError> {
         Ok(self.fill(doc, values.to_vec())?)
+    }
+
+    fn data_bindings(
+        &mut self,
+        doc: DocHandle,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        crate::data::bindings(self.session(doc)?).map_err(data_error)
+    }
+
+    fn data_apply(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        let mut sources = Vec::new();
+        let mut dirs = Vec::new();
+        for (id, file) in &options.sources {
+            let at = VPath::root().join(file)?;
+            sources.push((id.clone(), file.clone(), self.fs.read(&at)?));
+            dirs.push(at.parent().unwrap_or_else(VPath::root));
+        }
+        let fs = self.fs.clone();
+        let mut read_image = |given: &str| -> std::result::Result<(Vec<u8>, String), String> {
+            let tries: Vec<VPath> = if given.starts_with('/') {
+                VPath::parse(given).into_iter().collect()
+            } else {
+                dirs.iter()
+                    .chain(std::iter::once(&VPath::root()))
+                    .filter_map(|d| d.join(given).ok())
+                    .collect()
+            };
+            tries
+                .iter()
+                .find_map(|p| fs.read(p).ok().map(|b| (b, p.to_string())))
+                .ok_or_else(|| {
+                    format!("no image file {given} (relative paths are read next to the sources)")
+                })
+        };
+        let fetch: Box<dyn crate::data::Fetch> = match self.fetch {
+            Some(factory) => factory(&options.allow_origins)
+                .map_err(|e| HostError::new(HostErrorKind::Invalid, e))?,
+            None => Box::new(crate::data::NoFetch),
+        };
+        let d = self.doc_mut(doc)?;
+        let container = !d
+            .file
+            .as_deref()
+            .and_then(|f| f.extension())
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+        crate::data::apply(
+            &mut d.session,
+            &mut crate::data::ApplyRun {
+                record: options.record,
+                sources,
+                read_image: &mut read_image,
+                fetch: fetch.as_ref(),
+                container,
+            },
+        )
+        .map_err(data_error)
+    }
+
+    fn data_batch(
+        &mut self,
+        job: &serde_json::Value,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        crate::data::run_batch(job.clone()).map_err(data_error)
     }
 
     fn read(

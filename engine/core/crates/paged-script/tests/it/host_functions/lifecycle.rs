@@ -296,6 +296,141 @@ fn fill_template() {
 }
 
 #[test]
+fn data_merge() {
+    covers!("script:paged.dataMerge");
+    // Inside one document: records given whole merge on its model, one
+    // record per page, the template page holding the first.
+    let (mut m, ..) = with_story("Name: <<name>>");
+    let out = json_of(&ok(
+        &mut m,
+        r#"JSON.stringify(paged.dataMerge(
+             { records: { fields: ["name"], rows: [["Ada"], ["Grace"], [null]] } },
+             { records: "1-2" }))"#,
+    ));
+    assert_eq!(out["ok"], true);
+    assert_eq!(out["pages"].as_array().map(Vec::len), Some(2));
+    assert_eq!(out["records"][1]["number"], 2);
+    let stories = ok(&mut m, "JSON.parse(paged.stories()).length");
+    assert_eq!(last_line(&stories), "2", "one story per record");
+    // A data source's path is read from the host's sandbox (every host
+    // merges through `DocumentHost::data_merge`); a page with no <<field>>
+    // merges nothing; an unknown option is refused.
+    let e = err(
+        &mut blank(),
+        r#"paged.dataMerge({ records: { fields: ["a"], rows: [] } })"#,
+    );
+    assert!(e.contains("mergeFailed"), "{e}");
+    let e = err(
+        &mut m,
+        r#"paged.dataMerge({ records: { fields: [] } }, { colour: 1 })"#,
+    );
+    assert!(e.contains("invalidOptions"), "{e}");
+    let e = err(&mut m, r#"paged.dataMerge(7)"#);
+    assert!(e.contains("invalidValue"), "{e}");
+    let out = output(
+        r#"const a = paged.open("/in/a.idml");
+           try { a.dataMerge("/in/data.csv") } catch (e) { console.log(e.code) }"#,
+    );
+    assert_eq!(out, ["[log] notFound"]);
+}
+
+/// paged.data's bindings are the host's (engine ADR 1350; `paged-host`'s
+/// `App` answers them, `paged-cli`'s conformance tests compare them with
+/// the commands); the test host has no data session, and inside one
+/// document there is no host.
+fn data_call(call: &str) -> Vec<String> {
+    output(&format!(
+        r#"const a = paged.open("/in/a.idml");
+           try {{ {call} }} catch (e) {{ console.log(e.code) }}"#
+    ))
+}
+
+#[test]
+fn preflight() {
+    covers!("script:paged.preflight");
+    // On the model: inside one document too.
+    let (mut m, ..) = with_story("Hello");
+    let r = json_of(&ok(&mut m, "JSON.stringify(paged.preflight())"));
+    assert_eq!(r["profile"], "basic");
+    assert!(r["rules"].as_array().unwrap().len() >= 5);
+    let e = err(&mut m, r#"paged.preflight({ profile: "press" })"#);
+    assert!(e.contains("invalidValue"), "{e}");
+    let e = err(&mut m, r#"paged.preflight({ profil: "basic" })"#);
+    assert!(e.contains("invalidOptions"), "{e}");
+}
+
+#[test]
+fn export_snippet() {
+    covers!("script:paged.exportSnippet");
+    // On the model: inside one document the snippet's text comes back.
+    let (mut m, _, frame, _) = with_story("Snippet text");
+    let out = ok(&mut m, &format!("paged.exportSnippet([{frame:?}])"));
+    assert!(out.contains("<?aid SnippetType=\"PageItem\"?>"), "{out}");
+    assert!(out.contains("Snippet text"), "{out}");
+    let e = err(&mut m, "paged.exportSnippet([\"page:1\"])");
+    assert!(e.contains("invalidValue"), "{e}");
+    let e = err(
+        &mut m,
+        &format!("paged.exportSnippet([{frame:?}], \"/x.idms\")"),
+    );
+    assert!(e.contains("noDocumentHost"), "{e}");
+}
+
+#[test]
+fn place_snippet() {
+    covers!("script:paged.placeSnippet");
+    let (mut m, _, frame, _) = with_story("Snippet text");
+    let out = ok(
+        &mut m,
+        &format!(
+            "const s = paged.exportSnippet([{frame:?}]);
+             JSON.stringify(paged.placeSnippet({{ snippet: s }}, {{ at: [10, 20] }}))"
+        ),
+    );
+    let placed = json_of(&out);
+    assert_eq!(
+        placed["items"].as_array().map(Vec::len),
+        Some(1),
+        "{placed}"
+    );
+    let e = err(&mut m, "paged.placeSnippet({ snippet: \"<Document/>\" })");
+    assert!(e.contains("refused"), "{e}");
+    let e = err(
+        &mut m,
+        "paged.placeSnippet({ snippet: \"x\" }, { where: 1 })",
+    );
+    assert!(e.contains("invalidOptions"), "{e}");
+}
+
+#[test]
+fn data_bindings() {
+    covers!("script:paged.dataBindings");
+    assert_eq!(data_call("a.dataBindings()"), ["[log] unsupported"]);
+    needs_a_host("paged.dataBindings()");
+}
+
+#[test]
+fn data_apply() {
+    covers!("script:paged.dataApply");
+    assert_eq!(
+        data_call("a.dataApply({ record: 1 })"),
+        ["[log] unsupported"]
+    );
+    assert_eq!(
+        data_call("a.dataApply({ recrod: 1 })"),
+        ["[log] invalidOptions"]
+    );
+    needs_a_host("paged.dataApply()");
+}
+
+#[test]
+fn data_batch() {
+    covers!("script:paged.dataBatch");
+    assert_eq!(data_call("paged.dataBatch({})"), ["[log] unsupported"]);
+    needs_a_host("paged.dataBatch({})");
+}
+
+#[test]
 fn export_profiles() {
     covers!("script:paged.exportProfiles");
     let out = output(

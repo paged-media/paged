@@ -316,17 +316,62 @@ fn page_spec<'de, D: serde::Deserializer<'de>>(d: D) -> Result<Option<String>, D
     }))
 }
 
-/// What a package writes besides the IDML package: the command line's
-/// `paged package` flags fill it, and a script's option object
-/// deserialises into it (`instructions`, `noPaged`).
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+/// What a package collects (InDesign's Package for Print, engine ADR
+/// 1353): the command line's `paged package` flags fill it, and a script's
+/// option object deserialises into it (`instructions`, `noPaged`,
+/// `noIdml`, `noLinks`, `noFonts`, `noReport`, `pdf`). By default
+/// everything: the IDML, the `.paged`, the links, the fonts, the
+/// instructions and the report.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct PackageOptions {
     /// Text for `Instructions.txt`, instead of the default note.
     pub instructions: Option<String>,
     /// Leave out `<name>.paged`.
     pub no_paged: bool,
+    /// Leave out `<name>.idml`.
+    pub no_idml: bool,
+    /// Do not copy the linked files into `Links/`.
+    pub no_links: bool,
+    /// Do not copy the fonts into `Document fonts/`.
+    pub no_fonts: bool,
+    /// Do not write `<name> Report.txt`.
+    pub no_report: bool,
+    /// Also write `<name>.pdf`, exported with these options: the PDF
+    /// options an export takes (a profile, a standard, the flattener, …),
+    /// one type on every surface.
+    pub pdf: Option<PdfExportOptions>,
 }
+
+/// What applying a document's data bindings at one record takes (core ADR
+/// 1014, engine ADR 1350): the command line's `paged data apply` flags fill
+/// it, and a script's `doc.dataApply(options)` object deserialises into it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataApplyOptions {
+    /// Each source's file, by the recipe's source id (CSV, TSV, JSON,
+    /// Parquet, XLSX).
+    pub sources: std::collections::BTreeMap<String, String>,
+    /// The record (0-based) the bindings resolve at.
+    pub record: usize,
+    /// The origins remote images may be fetched from (`scheme://host[:port]`).
+    pub allow_origins: Vec<String>,
+}
+
+/// How to preflight a document (engine ADR 1352): `paged preflight`'s flags
+/// fill them, a script's `doc.preflight(options)` object deserialises into
+/// them. Every field has a default.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct PreflightOptions {
+    /// The profile's name (default `basic`).
+    pub profile: Option<String>,
+}
+
+/// A data merge's options (engine ADR 1350): the command line's `paged data
+/// merge` flags fill them, and a script's option object deserialises into
+/// them. Defined with the merge itself, in `paged-merge`.
+pub use paged_merge::DataMergeOptions;
 
 /// How a file goes into a frame: the command line's `paged place` flags
 /// fill it, and a script's option object deserialises into it (`fit`,

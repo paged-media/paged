@@ -1,0 +1,13 @@
+# Phase 5 (engine ADRs 1350, 1354): InDesign's Data Merge onto paged's
+# data merge. The template and its data source are the data module's
+# Multiple Record recording (modules/data/conformance/indesign-merge), made
+# in InDesign from a fixture we wrote; the merge takes a range of records,
+# two columns, rows first, into a new document.
+description = "Data Merge: select a data source, merge a range of records into a Multiple Record layout"
+covers = ["dataMergeProperties", "selectDataSource", "mergeRecords", "dataMergePreferences", "recordsPerPage", "arrangeBy", "recordRange"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"

@@ -64,8 +64,10 @@ The ENGINE is far ahead of what a user can reach from the panels:
   queries, bindings, data sets, imported CSV) is saved as the `session`
   container part and restored on open (`src/persist.ts`, `load_payload`); the
   Bindings panel defines every binding kind, over `SELECT *`. MERGE (wave 5):
-  InDesign-style Data Merge (`data-lower/src/merge.rs` planner + `src/merge.ts`
-  writer) matches all 8 InDesign recordings on real core; record flow writes
+  InDesign-style Data Merge (`data-lower/src/merge.rs` planner; the engine's
+  `paged-merge` writer since engine ADR 1350 / data ADR 567, which `src/merge.ts`
+  hands the records through `doc.dataMerge`) matches all 8 InDesign recordings on
+  real core; record flow writes
   frames (`src/flow-writer.ts`); tables/barcodes re-lower in place
   (`src/relower.ts`). SOURCES + QUERY (wave 6): local import of CSV/TSV/JSON/Parquet/XLSX
   (all read in Rust by `data-store`; XLSX via `data-xlsx` over `sheet-xlsx`), saved with

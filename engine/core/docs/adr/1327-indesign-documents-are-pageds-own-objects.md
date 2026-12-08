@@ -53,7 +53,7 @@ model; the door only turns its objects into addresses.
 | InDesign | paged |
 |---|---|
 | `app.open(file, showingWindow)` | `paged.open` — an IDML as an untitled copy (InDesign converts it), paged's own document (also under an `.indd` name, PM-0022 §3) as itself; an InDesign document is refused naming `paged ids converter` (Phase 3A opens the sibling IDML) |
-| `app.documents`, `app.activeDocument` | the host's documents, in the order they were opened; the active one is the last opened with a window (a server opens with `showingWindow` false, and then none is: 90884, as the desktop answers) |
+| `app.documents`, `app.activeDocument` | the host's documents, in the order they were opened (a window reorders them, ADR 1354); the active one is the last opened with a window (a server opens with `showingWindow` false, and then none is: 90884, as the desktop answers) |
 | `Document` `name`, `fullName`, `saved`, `modified` | the host's document info; `fullName` a `File`, 90938 while untitled |
 | `Document` `pages`, `spreads`, `stories` | the model's collections `doc.pages`, `doc.spreads`, `doc.stories` |
 | `Document.textFrames`, `Spread.textFrames`, `Page.textFrames` | the selectors `{self} > spread > page > textFrame, {self} > spread > textFrame` and their spread's and page's, in InDesign's stacking order (each spread's front first) |
@@ -76,7 +76,8 @@ the defaults and an empty list on a host no server configured. The description h
 ### 3. What the adapter keeps: InDesign's alone
 
 - **The documents' order**: as they were opened (InDesign lists the documents it opened
-  without a window so).
+  without a window so). Amended by ADR 1354: a document opened or made with a window lists
+  them all newest first, and one opened without a window joins the end.
 - **Ids.** A `Self` InDesign wrote (`u` and the id in hex) reads back as that number; any other
   `Self` is numbered for the session (from 2⁴⁰ up, so the two never meet); a document's id is
   its handle. InDesign gives an opened IDML's objects ids of its own (the semantics probe:

@@ -1,0 +1,224 @@
+<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<?aid style="50" type="snippet" readerVersion="6.0" featureSet="257" product="20.0(32)" ?>
+<?aid SnippetType="PageItem"?>
+<Document DOMVersion="20.0" Self="d">
+	<Color Self="Color/Black" Model="Process" Space="CMYK" ColorValue="0 0 0 100" ColorOverride="Specialblack" ConvertToHsb="false" AlternateSpace="NoAlternateColor" AlternateColorValue="" Name="Black" ColorEditable="false" ColorRemovable="false" Visible="true" SwatchCreatorID="7937" SwatchColorGroupReference="u12ColorGroupSwatch3" />
+	<Swatch Self="Swatch/None" Name="None" ColorEditable="false" ColorRemovable="false" Visible="true" SwatchCreatorID="7937" SwatchColorGroupReference="u12ColorGroupSwatch0" />
+	<StrokeStyle Self="StrokeStyle/$ID/Solid" Name="$ID/Solid" />
+	<RootCharacterStyleGroup Self="u7a">
+		<CharacterStyle Self="CharacterStyle/$ID/[No character style]" Imported="false" SplitDocument="false" EmitCss="true" StyleUniqueId="52560354-8002-444a-a3b6-d348dffcb7f9" IncludeClass="true" ExtendedKeyboardShortcut="0 0 0" Name="$ID/[No character style]" />
+	</RootCharacterStyleGroup>
+	<RootParagraphStyleGroup Self="u79">
+		<ParagraphStyle Self="ParagraphStyle/Body" Name="Body" Imported="false" NextStyle="ParagraphStyle/Body" SplitDocument="false" EmitCss="true" StyleUniqueId="a944d8bf-ae1a-431f-80b1-7287422c860c" IncludeClass="true" ExtendedKeyboardShortcut="0 0 0" EmptyNestedStyles="true" EmptyLineStyles="true" EmptyGrepStyles="true" KeyboardShortcut="0 0" FontStyle="Regular">
+			<Properties>
+				<BasedOn type="string">$ID/[No paragraph style]</BasedOn>
+				<PreviewColor type="enumeration">Nothing</PreviewColor>
+				<Leading type="unit">15</Leading>
+				<AppliedFont type="string">Open Sans</AppliedFont>
+			</Properties>
+		</ParagraphStyle>
+		<ParagraphStyle Self="ParagraphStyle/$ID/NormalParagraphStyle" Name="$ID/NormalParagraphStyle" Imported="false" NextStyle="ParagraphStyle/$ID/NormalParagraphStyle" SplitDocument="false" EmitCss="true" StyleUniqueId="9b0e5b4d-ab83-41a0-8f72-3b15e7b7b4b8" IncludeClass="true" ExtendedKeyboardShortcut="0 0 0" EmptyNestedStyles="true" EmptyLineStyles="true" EmptyGrepStyles="true" KeyboardShortcut="0 0">
+			<Properties>
+				<BasedOn type="string">$ID/[No paragraph style]</BasedOn>
+				<PreviewColor type="enumeration">Nothing</PreviewColor>
+			</Properties>
+		</ParagraphStyle>
+	</RootParagraphStyleGroup>
+	<RootObjectStyleGroup Self="u8a">
+		<ObjectStyle Self="ObjectStyle/$ID/[Normal Text Frame]" EnableTransformAttributes="false" TopLeftCornerOption="None" TopRightCornerOption="None" BottomLeftCornerOption="None" BottomRightCornerOption="None" TopLeftCornerRadius="12" TopRightCornerRadius="12" BottomLeftCornerRadius="12" BottomRightCornerRadius="12" EmitCss="true" IncludeClass="true" EnableTextFrameAutoSizingOptions="true" ExtendedKeyboardShortcut="0 0 0" EnableTextFrameColumnRuleOptions="true" EnableExportTagging="false" EnableObjectExportAltTextOptions="false" EnableObjectExportTaggedPdfOptions="false" EnableObjectExportEpubOptions="false" Name="$ID/[Normal Text Frame]" AppliedParagraphStyle="ParagraphStyle/$ID/NormalParagraphStyle" ApplyNextParagraphStyle="false" EnableFill="true" EnableStroke="true" EnableParagraphStyle="false" EnableTextFrameGeneralOptions="true" EnableTextFrameBaselineOptions="true" EnableStoryOptions="false" EnableTextWrapAndOthers="false" EnableAnchoredObjectOptions="false" CornerRadius="12" FillColor="Swatch/None" FillTint="-1" StrokeWeight="0" MiterLimit="4" EndCap="ButtEndCap" EndJoin="MiterEndJoin" StrokeType="StrokeStyle/$ID/Solid" LeftLineEnd="None" RightLineEnd="None" StrokeColor="Swatch/None" StrokeTint="-1" GapColor="Swatch/None" GapTint="-1" StrokeAlignment="CenterAlignment" Nonprinting="false" GradientFillAngle="0" GradientStrokeAngle="0" AppliedNamedGrid="n" KeyboardShortcut="0 0" EnableFrameFittingOptions="false" CornerOption="None" EnableStrokeAndCornerOptions="true" ArrowHeadAlignment="InsidePath" LeftArrowHeadScale="100" RightArrowHeadScale="100" EnableTextFrameFootnoteOptions="true">
+			<Properties>
+				<BasedOn type="string">$ID/[None]</BasedOn>
+			</Properties>
+			<TransformAttributeOption TransformAttrLeftReference="PageEdgeReference" TransformAttrTopReference="PageEdgeReference" TransformAttrRefAnchorPoint="TopLeftAnchor" />
+			<ObjectExportOption AltTextSourceType="SourceXMLStructure" ActualTextSourceType="SourceXMLStructure" CustomAltText="$ID/" CustomActualText="$ID/" ApplyTagType="TagFromStructure" ImageConversionType="JPEG" ImageExportResolution="Ppi300" GIFOptionsPalette="AdaptivePalette" GIFOptionsInterlaced="true" JPEGOptionsQuality="High" JPEGOptionsFormat="BaselineEncoding" ImageAlignment="AlignLeft" ImageSpaceBefore="0" ImageSpaceAfter="0" UseImagePageBreak="false" ImagePageBreak="PageBreakBefore" CustomImageAlignment="false" SpaceUnit="CssPixel" CustomLayout="false" CustomLayoutType="AlignmentAndSpacing" EpubType="$ID/" SizeType="DefaultSize" CustomSize="$ID/" PreserveAppearanceFromLayout="PreserveAppearanceDefault">
+				<Properties>
+					<AltMetadataProperty NamespacePrefix="$ID/" PropertyPath="$ID/" />
+					<ActualMetadataProperty NamespacePrefix="$ID/" PropertyPath="$ID/" />
+				</Properties>
+			</ObjectExportOption>
+			<TextFramePreference FootnotesEnableOverrides="false" FootnotesSpanAcrossColumns="false" FootnotesMinimumSpacing="12" FootnotesSpaceBetween="6" TextColumnCount="1" TextColumnGutter="12" TextColumnFixedWidth="144" UseFixedColumnWidth="false" FirstBaselineOffset="AscentOffset" MinimumFirstBaselineOffset="0" VerticalJustification="TopAlign" VerticalThreshold="0" IgnoreWrap="false" VerticalBalanceColumns="false" UseFlexibleColumnWidth="false" TextColumnMaxWidth="0" AutoSizingType="Off" AutoSizingReferencePoint="CenterPoint" UseMinimumHeightForAutoSizing="false" MinimumHeightForAutoSizing="0" UseMinimumWidthForAutoSizing="false" MinimumWidthForAutoSizing="0" UseNoLineBreaksForAutoSizing="false" ColumnRuleOverride="false" ColumnRuleOffset="0" ColumnRuleTopInset="0" ColumnRuleInsetChainOverride="true" ColumnRuleBottomInset="0" ColumnRuleStrokeWidth="1" ColumnRuleStrokeColor="Color/Black" ColumnRuleStrokeType="StrokeStyle/$ID/Solid" ColumnRuleStrokeTint="100" ColumnRuleOverprintOverride="false">
+				<Properties>
+					<InsetSpacing type="list">
+						<ListItem type="unit">0</ListItem>
+						<ListItem type="unit">0</ListItem>
+						<ListItem type="unit">0</ListItem>
+						<ListItem type="unit">0</ListItem>
+					</InsetSpacing>
+				</Properties>
+			</TextFramePreference>
+			<BaselineFrameGridOption UseCustomBaselineFrameGrid="false" StartingOffsetForBaselineFrameGrid="0" BaselineFrameGridRelativeOption="TopOfInset" BaselineFrameGridIncrement="12">
+				<Properties>
+					<BaselineFrameGridColor type="enumeration">LightBlue</BaselineFrameGridColor>
+				</Properties>
+			</BaselineFrameGridOption>
+			<AnchoredObjectSetting AnchoredPosition="InlinePosition" SpineRelative="false" LockPosition="false" PinPosition="true" AnchorPoint="BottomRightAnchor" HorizontalAlignment="LeftAlign" HorizontalReferencePoint="TextFrame" VerticalAlignment="BottomAlign" VerticalReferencePoint="LineBaseline" AnchorXoffset="0" AnchorYoffset="0" AnchorSpaceAbove="0" />
+			<TextWrapPreference Inverse="false" ApplyToMasterPageOnly="false" TextWrapSide="BothSides" TextWrapMode="None">
+				<Properties>
+					<TextWrapOffset Top="0" Left="0" Bottom="0" Right="0" />
+				</Properties>
+				<ContourOption ContourType="SameAsClipping" IncludeInsideEdges="false" ContourPathName="$ID/" />
+			</TextWrapPreference>
+			<StoryPreference OpticalMarginAlignment="false" OpticalMarginSize="12" FrameType="TextFrameType" StoryOrientation="Unknown" StoryDirection="LeftToRightDirection" />
+			<FrameFittingOption AutoFit="false" LeftCrop="0" TopCrop="0" RightCrop="0" BottomCrop="0" FittingOnEmptyFrame="None" FittingAlignment="CenterAnchor" />
+			<ObjectStyleObjectEffectsCategorySettings EnableTransparency="true" EnableDropShadow="true" EnableFeather="true" EnableInnerShadow="true" EnableOuterGlow="true" EnableInnerGlow="true" EnableBevelEmboss="true" EnableSatin="true" EnableDirectionalFeather="true" EnableGradientFeather="true" />
+			<ObjectStyleStrokeEffectsCategorySettings EnableTransparency="true" EnableDropShadow="true" EnableFeather="true" EnableInnerShadow="true" EnableOuterGlow="true" EnableInnerGlow="true" EnableBevelEmboss="true" EnableSatin="true" EnableDirectionalFeather="true" EnableGradientFeather="true" />
+			<ObjectStyleFillEffectsCategorySettings EnableTransparency="true" EnableDropShadow="true" EnableFeather="true" EnableInnerShadow="true" EnableOuterGlow="true" EnableInnerGlow="true" EnableBevelEmboss="true" EnableSatin="true" EnableDirectionalFeather="true" EnableGradientFeather="true" />
+			<ObjectStyleContentEffectsCategorySettings EnableTransparency="true" EnableDropShadow="true" EnableFeather="true" EnableInnerShadow="true" EnableOuterGlow="true" EnableInnerGlow="true" EnableBevelEmboss="true" EnableSatin="true" EnableDirectionalFeather="true" EnableGradientFeather="true" />
+			<TextFrameFootnoteOptionsObject EnableOverrides="false" SpanFootnotesAcross="false" MinimumSpacingOption="12" SpaceBetweenFootnotes="6" />
+		</ObjectStyle>
+	</RootObjectStyleGroup>
+	<TinDocumentDataObject>
+		<Properties>
+			<GaijiRefMaps><![CDATA[/////wAAAAAAAAAA]]></GaijiRefMaps>
+		</Properties>
+	</TinDocumentDataObject>
+	<TransparencyDefaultContainerObject>
+		<TransparencySetting>
+			<BlendingSetting BlendMode="Normal" Opacity="100" KnockoutGroup="false" IsolateBlending="false" />
+			<DropShadowSetting Mode="None" BlendMode="Multiply" Opacity="75" XOffset="7" YOffset="7" Size="5" EffectColor="n" Noise="0" Spread="0" UseGlobalLight="false" KnockedOut="true" HonorOtherEffects="false" />
+			<FeatherSetting Mode="None" Width="9" CornerType="Diffusion" Noise="0" ChokeAmount="0" />
+			<InnerShadowSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="75" Angle="120" Distance="7" UseGlobalLight="false" ChokeAmount="0" Size="7" Noise="0" />
+			<OuterGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" />
+			<InnerGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" Source="EdgeSourced" />
+			<BevelAndEmbossSetting Applied="false" Style="InnerBevel" Technique="SmoothContour" Depth="100" Direction="Up" Size="7" Soften="0" Angle="120" Altitude="30" UseGlobalLight="false" HighlightColor="n" HighlightBlendMode="Screen" HighlightOpacity="75" ShadowColor="n" ShadowBlendMode="Multiply" ShadowOpacity="75" />
+			<SatinSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="50" Angle="120" Distance="7" Size="7" InvertEffect="false" />
+			<DirectionalFeatherSetting Applied="false" LeftWidth="0" RightWidth="0" TopWidth="0" BottomWidth="0" ChokeAmount="0" Angle="0" FollowShapeMode="LeadingEdge" Noise="0" />
+			<GradientFeatherSetting Applied="false" Type="Linear" Angle="0" Length="0" GradientStart="0 0" HiliteAngle="0" HiliteLength="0" />
+		</TransparencySetting>
+		<StrokeTransparencySetting>
+			<BlendingSetting BlendMode="Normal" Opacity="100" KnockoutGroup="false" IsolateBlending="false" />
+			<DropShadowSetting Mode="None" BlendMode="Multiply" Opacity="75" XOffset="7" YOffset="7" Size="5" EffectColor="n" Noise="0" Spread="0" UseGlobalLight="false" KnockedOut="true" HonorOtherEffects="false" />
+			<FeatherSetting Mode="None" Width="9" CornerType="Diffusion" Noise="0" ChokeAmount="0" />
+			<InnerShadowSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="75" Angle="120" Distance="7" UseGlobalLight="false" ChokeAmount="0" Size="7" Noise="0" />
+			<OuterGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" />
+			<InnerGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" Source="EdgeSourced" />
+			<BevelAndEmbossSetting Applied="false" Style="InnerBevel" Technique="SmoothContour" Depth="100" Direction="Up" Size="7" Soften="0" Angle="120" Altitude="30" UseGlobalLight="false" HighlightColor="n" HighlightBlendMode="Screen" HighlightOpacity="75" ShadowColor="n" ShadowBlendMode="Multiply" ShadowOpacity="75" />
+			<SatinSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="50" Angle="120" Distance="7" Size="7" InvertEffect="false" />
+			<DirectionalFeatherSetting Applied="false" LeftWidth="0" RightWidth="0" TopWidth="0" BottomWidth="0" ChokeAmount="0" Angle="0" FollowShapeMode="LeadingEdge" Noise="0" />
+			<GradientFeatherSetting Applied="false" Type="Linear" Angle="0" Length="0" GradientStart="0 0" HiliteAngle="0" HiliteLength="0" />
+		</StrokeTransparencySetting>
+		<FillTransparencySetting>
+			<BlendingSetting BlendMode="Normal" Opacity="100" KnockoutGroup="false" IsolateBlending="false" />
+			<DropShadowSetting Mode="None" BlendMode="Multiply" Opacity="75" XOffset="7" YOffset="7" Size="5" EffectColor="n" Noise="0" Spread="0" UseGlobalLight="false" KnockedOut="true" HonorOtherEffects="false" />
+			<FeatherSetting Mode="None" Width="9" CornerType="Diffusion" Noise="0" ChokeAmount="0" />
+			<InnerShadowSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="75" Angle="120" Distance="7" UseGlobalLight="false" ChokeAmount="0" Size="7" Noise="0" />
+			<OuterGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" />
+			<InnerGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" Source="EdgeSourced" />
+			<BevelAndEmbossSetting Applied="false" Style="InnerBevel" Technique="SmoothContour" Depth="100" Direction="Up" Size="7" Soften="0" Angle="120" Altitude="30" UseGlobalLight="false" HighlightColor="n" HighlightBlendMode="Screen" HighlightOpacity="75" ShadowColor="n" ShadowBlendMode="Multiply" ShadowOpacity="75" />
+			<SatinSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="50" Angle="120" Distance="7" Size="7" InvertEffect="false" />
+			<DirectionalFeatherSetting Applied="false" LeftWidth="0" RightWidth="0" TopWidth="0" BottomWidth="0" ChokeAmount="0" Angle="0" FollowShapeMode="LeadingEdge" Noise="0" />
+			<GradientFeatherSetting Applied="false" Type="Linear" Angle="0" Length="0" GradientStart="0 0" HiliteAngle="0" HiliteLength="0" />
+		</FillTransparencySetting>
+		<ContentTransparencySetting>
+			<BlendingSetting BlendMode="Normal" Opacity="100" KnockoutGroup="false" IsolateBlending="false" />
+			<DropShadowSetting Mode="None" BlendMode="Multiply" Opacity="75" XOffset="7" YOffset="7" Size="5" EffectColor="n" Noise="0" Spread="0" UseGlobalLight="false" KnockedOut="true" HonorOtherEffects="false" />
+			<FeatherSetting Mode="None" Width="9" CornerType="Diffusion" Noise="0" ChokeAmount="0" />
+			<InnerShadowSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="75" Angle="120" Distance="7" UseGlobalLight="false" ChokeAmount="0" Size="7" Noise="0" />
+			<OuterGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" />
+			<InnerGlowSetting Applied="false" BlendMode="Screen" Opacity="75" Noise="0" EffectColor="n" Technique="Softer" Spread="0" Size="7" Source="EdgeSourced" />
+			<BevelAndEmbossSetting Applied="false" Style="InnerBevel" Technique="SmoothContour" Depth="100" Direction="Up" Size="7" Soften="0" Angle="120" Altitude="30" UseGlobalLight="false" HighlightColor="n" HighlightBlendMode="Screen" HighlightOpacity="75" ShadowColor="n" ShadowBlendMode="Multiply" ShadowOpacity="75" />
+			<SatinSetting Applied="false" EffectColor="n" BlendMode="Multiply" Opacity="50" Angle="120" Distance="7" Size="7" InvertEffect="false" />
+			<DirectionalFeatherSetting Applied="false" LeftWidth="0" RightWidth="0" TopWidth="0" BottomWidth="0" ChokeAmount="0" Angle="0" FollowShapeMode="LeadingEdge" Noise="0" />
+			<GradientFeatherSetting Applied="false" Type="Linear" Angle="0" Length="0" GradientStart="0 0" HiliteAngle="0" HiliteLength="0" />
+		</ContentTransparencySetting>
+	</TransparencyDefaultContainerObject>
+	<Layer Self="uba" Name="Ebene 1" Visible="true" Locked="false" IgnoreWrap="false" ShowGuides="true" LockGuides="false" UI="true" Expendable="true" Printable="true">
+		<Properties>
+			<LayerColor type="enumeration">LightBlue</LayerColor>
+		</Properties>
+	</Layer>
+	<Spread Self="ue9">
+		<TextFrame Self="u118" ParentStory="u106" PreviousTextFrame="n" NextTextFrame="n" ContentType="TextType" OverriddenPageItemProps="" Visible="true" Name="$ID/" HorizontalLayoutConstraints="FlexibleDimension FixedDimension FlexibleDimension" VerticalLayoutConstraints="FlexibleDimension FixedDimension FlexibleDimension" GradientFillStart="0 0" GradientFillLength="0" GradientFillAngle="0" GradientStrokeStart="0 0" GradientStrokeLength="0" GradientStrokeAngle="0" ItemLayer="uba" Locked="false" LocalDisplaySetting="Default" GradientFillHiliteLength="0" GradientFillHiliteAngle="0" GradientStrokeHiliteLength="0" GradientStrokeHiliteAngle="0" AppliedObjectStyle="ObjectStyle/$ID/[Normal Text Frame]" ItemTransform="1 0 0 1 -292.638 -415.94500000000005" ParentInterfaceChangeCount="" TargetInterfaceChangeCount="" LastUpdatedInterfaceChangeCount="">
+			<Properties>
+				<PathGeometry>
+					<GeometryPathType PathOpen="false">
+						<PathPointArray>
+							<PathPointType Anchor="67 135.00000000000034" LeftDirection="67 135.00000000000034" RightDirection="67 135.00000000000034" />
+							<PathPointType Anchor="67 395.00000000000034" LeftDirection="67 395.00000000000034" RightDirection="67 395.00000000000034" />
+							<PathPointType Anchor="518.276 395.00000000000034" LeftDirection="518.276 395.00000000000034" RightDirection="518.276 395.00000000000034" />
+							<PathPointType Anchor="518.276 135.00000000000034" LeftDirection="518.276 135.00000000000034" RightDirection="518.276 135.00000000000034" />
+						</PathPointArray>
+					</GeometryPathType>
+				</PathGeometry>
+				<Label>
+					<KeyValuePair Key="Label" Value="body" />
+				</Label>
+			</Properties>
+			<ObjectExportOption AltTextSourceType="SourceXMLStructure" ActualTextSourceType="SourceXMLStructure" CustomAltText="$ID/" CustomActualText="$ID/" ApplyTagType="TagFromStructure" ImageConversionType="JPEG" ImageExportResolution="Ppi300" GIFOptionsPalette="AdaptivePalette" GIFOptionsInterlaced="true" JPEGOptionsQuality="High" JPEGOptionsFormat="BaselineEncoding" ImageAlignment="AlignLeft" ImageSpaceBefore="0" ImageSpaceAfter="0" UseImagePageBreak="false" ImagePageBreak="PageBreakBefore" CustomImageAlignment="false" SpaceUnit="CssPixel" CustomLayout="false" CustomLayoutType="AlignmentAndSpacing" EpubType="$ID/" SizeType="DefaultSize" CustomSize="$ID/" PreserveAppearanceFromLayout="PreserveAppearanceDefault">
+				<Properties>
+					<AltMetadataProperty NamespacePrefix="$ID/" PropertyPath="$ID/" />
+					<ActualMetadataProperty NamespacePrefix="$ID/" PropertyPath="$ID/" />
+				</Properties>
+			</ObjectExportOption>
+			<TextFramePreference TextColumnCount="1" TextColumnFixedWidth="451.27599999999995" TextColumnMaxWidth="0">
+				<Properties>
+					<InsetSpacing type="list">
+						<ListItem type="unit">0</ListItem>
+						<ListItem type="unit">0</ListItem>
+						<ListItem type="unit">0</ListItem>
+						<ListItem type="unit">0</ListItem>
+					</InsetSpacing>
+				</Properties>
+			</TextFramePreference>
+			<TextWrapPreference Inverse="false" ApplyToMasterPageOnly="false" TextWrapSide="BothSides" TextWrapMode="None">
+				<Properties>
+					<TextWrapOffset Top="0" Left="0" Bottom="0" Right="0" />
+				</Properties>
+			</TextWrapPreference>
+		</TextFrame>
+	</Spread>
+	<Story Self="u106" UserText="true" IsEndnoteStory="false" AppliedTOCStyle="n" TrackChanges="false" StoryTitle="$ID/" AppliedNamedGrid="n">
+		<StoryPreference OpticalMarginAlignment="false" OpticalMarginSize="12" FrameType="TextFrameType" StoryOrientation="Horizontal" StoryDirection="LeftToRightDirection" />
+		<InCopyExportOption IncludeGraphicProxies="true" IncludeAllResources="false" />
+		<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/Body">
+			<CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]">
+				<Content>x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x</Content>
+			</CharacterStyleRange>
+		</ParagraphStyleRange>
+	</Story>
+	<ColorGroup Self="ColorGroup/[Root Color Group]" Name="[Root Color Group]" IsRootColorGroup="true">
+		<ColorGroupSwatch Self="u12ColorGroupSwatch0" SwatchItemRef="Swatch/None" />
+		<ColorGroupSwatch Self="u12ColorGroupSwatch3" SwatchItemRef="Color/Black" />
+	</ColorGroup>
+	<?xpacket begin="﻿" id="W5M0MpCehiHzreSzNTczkc9d"?>
+<x:xmpmeta xmlns:x="adobe:ns:meta/" x:xmptk="Adobe XMP Core 9.1-c002 79.b7c64cc, 2024/07/16-07:59:40        ">
+   <rdf:RDF xmlns:rdf="http://www.w3.org/1999/02/22-rdf-syntax-ns#">
+      <rdf:Description rdf:about=""
+            xmlns:dc="http://purl.org/dc/elements/1.1/"
+            xmlns:xmp="http://ns.adobe.com/xap/1.0/"
+            xmlns:xmpGImg="http://ns.adobe.com/xap/1.0/g/img/"
+            xmlns:xmpMM="http://ns.adobe.com/xap/1.0/mm/"
+            xmlns:stEvt="http://ns.adobe.com/xap/1.0/sType/ResourceEvent#">
+         <dc:format>application/x-indesign</dc:format>
+         <xmp:CreatorTool>Adobe InDesign 20.0 (Macintosh)</xmp:CreatorTool>
+         <xmp:CreateDate>2026-12-07T10:50:43+01:00</xmp:CreateDate>
+         <xmp:MetadataDate>2026-12-07T10:50:43+01:00</xmp:MetadataDate>
+         <xmp:ModifyDate>2026-12-07T10:50:43+01:00</xmp:ModifyDate>
+         <xmp:Thumbnails>
+            <rdf:Alt>
+               <rdf:li rdf:parseType="Resource">
+                  <xmpGImg:format>JPEG</xmpGImg:format>
+                  <xmpGImg:width>512</xmpGImg:width>
+                  <xmpGImg:height>512</xmpGImg:height>
+                  <xmpGImg:image>/9j/4AAQSkZJRgABAgEASABIAAD/7QAsUGhvdG9zaG9wIDMuMAA4QklNA+0AAAAAABAASAAAAAEA&#xA;AQBIAAAAAQAB/+4AE0Fkb2JlAGQAAAAAAQUAAklE/9sAhAAKBwcHBwcKBwcKDgkJCQ4RDAsLDBEU&#xA;EBAQEBAUEQ8RERERDxERFxoaGhcRHyEhISEfKy0tLSsyMjIyMjIyMjIyAQsJCQ4MDh8XFx8rIx0j&#xA;KzIrKysrMjIyMjIyMjIyMjIyMjIyMjI+Pj4+PjJAQEBAQEBAQEBAQEBAQEBAQEBAQED/wAARCACV&#xA;AP8DAREAAhEBAxEB/8QBogAAAAcBAQEBAQAAAAAAAAAABAUDAgYBAAcICQoLAQACAgMBAQEBAQAA&#xA;AAAAAAABAAIDBAUGBwgJCgsQAAIBAwMCBAIGBwMEAgYCcwECAxEEAAUhEjFBUQYTYSJxgRQykaEH&#xA;FbFCI8FS0eEzFmLwJHKC8SVDNFOSorJjc8I1RCeTo7M2F1RkdMPS4ggmgwkKGBmElEVGpLRW01Uo&#xA;GvLj88TU5PRldYWVpbXF1eX1ZnaGlqa2xtbm9jdHV2d3h5ent8fX5/c4SFhoeIiYqLjI2Oj4KTlJ&#xA;WWl5iZmpucnZ6fkqOkpaanqKmqq6ytrq+hEAAgIBAgMFBQQFBgQIAwNtAQACEQMEIRIxQQVRE2Ei&#xA;BnGBkTKhsfAUwdHhI0IVUmJy8TMkNEOCFpJTJaJjssIHc9I14kSDF1STCAkKGBkmNkUaJ2R0VTfy&#xA;o7PDKCnT4/OElKS0xNTk9GV1hZWltcXV5fVGVmZ2hpamtsbW5vZHV2d3h5ent8fX5/c4SFhoeIiY&#xA;qLjI2Oj4OUlZaXmJmam5ydnp+So6SlpqeoqaqrrK2ur6/9oADAMBAAIRAxEAPwA2/wAazw/uXt3l&#xA;aP4DIbu5BYrtyoJKb5lZ8xjkkABQJ/hj+poxYxKAJJ5d5d/jqX/lkf8A6TLn/qrlf5iXcP8ASx/U&#xA;z8GPn8z+t3+Opf8Alkf/AKTLn/qrj+Yl3D/Sx/Uvgx8/mf1u/wAdS/8ALI//AEmXP/VXH8xLuH+l&#xA;j+pfBj5/M/rd/jqX/lkf/pMuf+quP5iXcP8ASx/Uvgx8/mf1u/x1L/yyP/0mXP8A1Vx/MS7h/pY/&#xA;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</xmpGImg:image>
+               </rdf:li>
+            </rdf:Alt>
+         </xmp:Thumbnails>
+         <xmpMM:InstanceID>xmp.iid:09244012-6c92-4249-950c-6dd8adb00144</xmpMM:InstanceID>
+         <xmpMM:DocumentID>xmp.did:09244012-6c92-4249-950c-6dd8adb00144</xmpMM:DocumentID>
+         <xmpMM:OriginalDocumentID>xmp.did:09244012-6c92-4249-950c-6dd8adb00144</xmpMM:OriginalDocumentID>
+         <xmpMM:History>
+            <rdf:Seq>
+               <rdf:li rdf:parseType="Resource">
+                  <stEvt:action>created</stEvt:action>
+                  <stEvt:instanceID>xmp.iid:09244012-6c92-4249-950c-6dd8adb00144</stEvt:instanceID>
+                  <stEvt:when>2026-12-07T10:50:43+01:00</stEvt:when>
+                  <stEvt:softwareAgent>Adobe InDesign 20.0 (Macintosh)</stEvt:softwareAgent>
+               </rdf:li>
+            </rdf:Seq>
+         </xmpMM:History>
+      </rdf:Description>
+   </rdf:RDF>
+</x:xmpmeta>
+<?xpacket end="r"?>
+</Document>

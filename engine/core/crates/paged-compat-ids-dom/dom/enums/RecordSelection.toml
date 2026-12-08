@@ -1,0 +1,21 @@
+# Which records a Data Merge merges (engine ADR 1354), as InDesign 20.0.1
+# answers them.
+name = "RecordSelection"
+
+[[value]]
+name = "ALL_RECORDS"
+fourcc = "dmAr"
+value = 1684881778
+source = "observed"
+
+[[value]]
+name = "ONE_RECORD"
+fourcc = "dmOr"
+value = 1684885362
+source = "observed"
+
+[[value]]
+name = "RANGE"
+fourcc = "dmRr"
+value = 1684886130
+source = "observed"

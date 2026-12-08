@@ -4,9 +4,11 @@
 // Each fixture's template — the IDML InDesign itself wrote
 // (conformance/indesign-merge/templates/<id>.idml) — is opened in real core,
 // the CSV is ingested into the real data-js engine with every field as TEXT
-// (as Data Merge reads it), and src/merge.ts merges it into the document
-// (`consume`: the template page becomes the first output page, as in
-// InDesign's merged document). The document is then READ BACK through the
+// (as Data Merge reads it), and src/merge.ts hands its records to the
+// engine's merge (`doc.dataMerge` on paged's object model, engine ADR 1350;
+// `consume`: the template page becomes the first output page, as in
+// InDesign's merged document). The engine reads the template off the page —
+// its image placeholder too, InDesign's own — and writes the merge. The document is then READ BACK through the
 // host — independently of the plan — and compared with recorded/<id>.json:
 //
 // - the page count;
@@ -37,12 +39,7 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import manifestJson from "../manifest.json";
-import {
-  mergeRecords,
-  pageElements,
-  readMergeTemplate,
-  type RecordsPerPage,
-} from "../src/merge";
+import { mergeRecords, pageElements, type RecordsPerPage } from "../src/merge";
 import { ENGINE_ANCHOR, REQUIRE_REAL_CORE } from "./real-core";
 import { bootRealEngine, DATA_JS_WASM } from "./real-engine";
 
@@ -52,13 +49,6 @@ const LANE = fileURLToPath(
 const spec = JSON.parse(readFileSync(join(LANE, "fixtures.json"), "utf8"));
 const TODAY = 20613;
 const TOL = 0.5;
-
-/** DEFECT (core, Wave 8 row): the IDML import moves a paragraph mark that
- *  sits between two adjacent HyperlinkTextSource elements two characters
- *  into the second one — `<<name>><Br/><<subtitle>>` reads back as
- *  `<<name>><<\nsubtitle>>`. Every Data Merge placeholder is such a source,
- *  so a template whose lines are bare placeholders is misread. */
-const BR_BETWEEN_PLACEHOLDERS = new Set(["empty-field-lines", "overset"]);
 
 const ready = ENGINE_ANCHOR !== null && existsSync(DATA_JS_WASM);
 /** RFC 4180, enough for the fixtures (quotes, doubled quotes). */
@@ -183,20 +173,6 @@ describe.skipIf(!ready && !REQUIRE_REAL_CORE)(
       while (hosts.length) hosts.pop()!.dispose();
     });
 
-    for (const id of BR_BETWEEN_PLACEHOLDERS) {
-      // Fixed in core 0.70 (protocol 70): the break stays between them.
-      it(`DEFECT core <70: ${id}'s template reads back with its line break inside the next placeholder [data.lower.merge-writer]`, async () => {
-        const fx = (spec.fixtures as any[]).find((f) => f.id === id);
-        const { h, host } = await openTemplate(id);
-        hosts.push(h);
-        const { template } = await readMergeTemplate(host);
-        expect(template!.spec.frames[0].content).toEqual({
-          kind: "text",
-          text: fx.frames.find((f: any) => f.kind === "text").lines.join("\n"),
-        });
-      });
-    }
-
     for (const fx of spec.fixtures as any[]) {
       it(`${fx.id}: pages, frames, texts, overset and images match InDesign; undo restores the template [data.lower.merge-writer]`, async () => {
         expect(ready, "real core and the data-js wasm must be available").toBe(
@@ -216,66 +192,29 @@ describe.skipIf(!ready && !REQUIRE_REAL_CORE)(
         });
         engine.ingest_result("q", textRecordSet(fx.id));
 
-        // The template, read off the page, is the one the fixture describes.
-        const tree = await host.document.tree();
-        const rects = pageElements(tree, 0).filter(
-          (e) => e.kind === "rectangle",
-        );
-        const imageFrame = fx.frames.find((f: any) => f.kind === "image");
-        const imageFields: Record<string, string> = {};
-        if (imageFrame) imageFields[rects[0].id as string] = imageFrame.field;
-        const { template, diagnostics } = await readMergeTemplate(host, {
-          imageFields,
-        });
-        expect(diagnostics).toEqual([]);
-        expect(template).not.toBeNull();
-        expect(
-          template!.spec.frames.map((f) =>
-            f.bounds.every(
-              (v, i) =>
-                Math.abs(
-                  v -
-                    fx.frames.find((x: any) => x.kind === f.content.kind)
-                      .bounds[i],
-                ) <= TOL,
-            ),
-          ),
-        ).toEqual(template!.spec.frames.map(() => true));
-        const textFrame = template!.spec.frames.find(
-          (f) => f.content.kind === "text",
-        )!;
-        const expected = fx.frames
-          .find((f: any) => f.kind === "text")
-          .lines.join("\n");
-        if ((textFrame.content as { text: string }).text !== expected) {
-          // Only where the core import defect below is pinned; the writer is
-          // then checked on the template text InDesign holds.
-          expect(
-            BR_BETWEEN_PLACEHOLDERS.has(fx.id),
-            `template text of ${fx.id}`,
-          ).toBe(true);
-          textFrame.content = { kind: "text", text: expected };
-        }
-
-        // Page handles: the in-tree engine (protocol >= 69) places pages by
-        // in-batch handle, as the session does by default.
-        const pageHandles = true;
-        const result = await mergeRecords(host, engine, template!, {
-          query: "q",
+        const result = await mergeRecords(host, engine.merge_records("q"), {
           ...mergeOptions(fx),
           template: "consume",
           imageBase: join(LANE, "images"),
-          pageHandles,
+          mergeId: "m",
         });
         expect(
           result.diagnostics.filter((d) => !d.includes("overset")),
         ).toEqual([]);
         expect(result.ok).toBe(true);
-        // One undo step when the merge fits the template page or the engine
-        // names the pages it mints in the batch (protocol 69); two otherwise.
-        expect(result.mutateCalls).toBe(
-          rec.merged.page_count > 1 && !pageHandles ? 2 : 1,
-        );
+        // One undo step: the engine names the pages it mints in the batch.
+        expect(result.mutateCalls).toBe(1);
+        // The template the engine read is the one the fixture describes.
+        const read = result.template as unknown as {
+          spec: { frames: { content: { kind: string; text?: string } }[] };
+          frames: { element: ElementId }[];
+        };
+        const expected = fx.frames
+          .find((f: any) => f.kind === "text")
+          .lines.join("\n");
+        expect(
+          read.spec.frames.find((f) => f.content.kind === "text")?.content.text,
+        ).toBe(expected);
 
         // ── read back, independently of the plan ─────────────────────────
         const pages = await host.document.collection<{ selfId: string }>(
@@ -365,61 +304,9 @@ describe.skipIf(!ready && !REQUIRE_REAL_CORE)(
           0,
         ) as ElementId[];
         expect(restored.map((e) => e.id).sort()).toEqual(
-          template!.frames.map((f) => f.element.id as string).sort(),
+          read.frames.map((f) => f.element.id as string).sort(),
         );
       });
     }
-
-    it("a template's page-local bounds come from the geometry where the engine names the page's origin, and from a hit-test probe where it does not [data.lower.merge-writer]", async () => {
-      const { h, host } = await openTemplate((spec.fixtures as any[])[0].id);
-      hosts.push(h);
-      let hits = 0;
-      /** The host, counting hit tests; `strip` answers geometry as an engine
-       *  before v0.71.13 does, without the page's origin. */
-      const counted = (strip: boolean): BundleHost => {
-        const doc = new Proxy(host.document, {
-          get(o, p, r) {
-            if (p === "hitTest") {
-              return (...a: Parameters<BundleHost["document"]["hitTest"]>) => {
-                hits += 1;
-                return o.hitTest(...a);
-              };
-            }
-            if (p === "elementGeometry" && strip) {
-              return async (
-                ids: Parameters<BundleHost["document"]["elementGeometry"]>[0],
-              ) =>
-                (await o.elementGeometry(ids)).map((g) => {
-                  const { pageOrigin: _origin, ...rest } = g as typeof g & {
-                    pageOrigin?: unknown;
-                  };
-                  return rest;
-                });
-            }
-            return Reflect.get(o, p, r);
-          },
-        });
-        return new Proxy(host, {
-          get: (o, p, r) => (p === "document" ? doc : Reflect.get(o, p, r)),
-        });
-      };
-      const direct = await readMergeTemplate(counted(false));
-      expect(direct.template, direct.diagnostics.join("; ")).not.toBeNull();
-      const named = (
-        await host.document.elementGeometry(
-          direct.template!.frames.map((f) => f.element),
-        )
-      ).some((g) => (g as { pageOrigin?: unknown }).pageOrigin != null);
-      if (named)
-        expect(hits, "no probe where the engine names the page's origin").toBe(
-          0,
-        );
-      hits = 0;
-      const probed = await readMergeTemplate(counted(true));
-      expect(hits, "the probe ran without the page's origin").toBeGreaterThan(
-        0,
-      );
-      expect(probed.template?.spec).toEqual(direct.template!.spec);
-    });
   },
 );

@@ -1,0 +1,14 @@
+# One record per page or as many as fit (engine ADR 1354).
+name = "RecordsPerPage"
+
+[[value]]
+name = "SINGLE_RECORD"
+fourcc = "dmSr"
+value = 1684886386
+source = "observed"
+
+[[value]]
+name = "MULTIPLE_RECORD"
+fourcc = "dmMr"
+value = 1684884850
+source = "observed"

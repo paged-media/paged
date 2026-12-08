@@ -7,8 +7,9 @@
 //  2. insertField at the caret sends `contentOffset` too;
 //  3. merge to a new document through `host.documents`, else refused with
 //     the documented gap;
-//  4. overset measured in one `measureStrings` call per face, else per word;
-//  5. a merge that adds pages as ONE batch (in-batch page handles), else two.
+//  4. overset measured in one `measureStrings` call per face, else per word.
+// (A merge that adds pages is ONE batch with in-batch page handles: the
+// engine's merge writes it, paged-merge's tests hold it.)
 
 import { describe, expect, it, mock } from "bun:test";
 import { waitFor, importActual } from "@paged-media/test-kit";
@@ -30,14 +31,7 @@ import {
 import type { DataEngineLike } from "../engine";
 import { commitLoweredVariable } from "../lower";
 import { contentHash } from "../persist";
-import {
-  measureWords,
-  mergeRecords,
-  oneStepMutation,
-  type MergeEngine,
-  type MergePlan,
-  type MergeTemplate,
-} from "../merge";
+import { measureWords, type FrameFont } from "../merge";
 
 import { silentConsole as silent } from "@paged-media/plugin-sdk";
 // bun:test hoists no vi.mock and has no vi.doMock / vi.resetModules: the
@@ -561,11 +555,6 @@ describe("a field placed at the caret carries contentOffset (protocol 69) [data.
 // ── 3. merge to a new document ──────────────────────────────────────────────
 
 describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
-  const template = {
-    pageId: "p1",
-    frames: [],
-    spec: { marginBox: [0, 0, 1, 1], frames: [] },
-  };
   function docsHost(docs?: { declined?: boolean }) {
     const calls: string[] = [];
     let opened: Uint8Array | null = null;
@@ -619,9 +608,11 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
   }
   const engine = () =>
     fakeEngine({
-      plan_merge: () => ({}),
-      merge_words: () => [],
-      merge_overset: () => [],
+      merge_records: () => ({
+        schema: { fields: [] },
+        columns: [],
+        row_count: 3,
+      }),
       query_record_count: () => 3,
       payload: () => ({
         queries: [{ id: "q", sql: "SELECT 1" }],
@@ -632,7 +623,7 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
   it("without the door: refused with the documented gap, the document untouched [data.lower.merge-writer]", async () => {
     const h = docsHost();
     const s = await sessionWith(h.host, engine(), {
-      readMergeTemplate: async () => ({ template, diagnostics: [] }),
+      probeTemplate: async () => ({ ok: true, diagnostics: [] }),
     });
     s.addQuery("q", "SELECT 1", "recordStream");
     const r = await s.mergeRecords({ query: "q", destination: "newDocument" });
@@ -644,11 +635,10 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
     const h = docsHost({});
     const merged: { template: string }[] = [];
     const s = await sessionWith(h.host, engine(), {
-      readMergeTemplate: async () => ({ template, diagnostics: [] }),
+      probeTemplate: async () => ({ ok: true, diagnostics: [] }),
       mergeRecords: async (
         _h: unknown,
-        _e: unknown,
-        _t: unknown,
+        _records: unknown,
         o: { template: string },
       ) => {
         merged.push(o);
@@ -675,7 +665,7 @@ describe("merge to a new document (D-26) [data.lower.merge-writer]", () => {
   it("the user keeps the current document: nothing merged [data.lower.merge-writer]", async () => {
     const h = docsHost({ declined: true });
     const s = await sessionWith(h.host, engine(), {
-      readMergeTemplate: async () => ({ template, diagnostics: [] }),
+      probeTemplate: async () => ({ ok: true, diagnostics: [] }),
     });
     s.addQuery("q", "SELECT 1", "recordStream");
     const r = await s.mergeRecords({ query: "q", destination: "newDocument" });
@@ -695,9 +685,9 @@ describe("overset words are measured in one call per face (D-27) [data.lower.mer
     sizePt,
     leadingPt: sizePt * 1.2,
   });
-  const tpl = {
+  const tpl: { frames: { font: FrameFont }[] } = {
     frames: [{ font: font(10) }, { font: font(10) }, { font: font(12) }],
-  } as unknown as MergeTemplate;
+  };
   const words = [["a", "bb"], ["bb", "ccc"], ["a"]];
 
   it("with measureStrings: one call per distinct face and size [data.lower.merge-writer]", async () => {
@@ -739,165 +729,5 @@ describe("overset words are measured in one call per face (D-27) [data.lower.mer
     const m = await measureWords(host, tpl, words);
     expect(n).toBe(5);
     expect(m[0]!.advances).toEqual({ a: 1, bb: 2 });
-  });
-});
-
-// ── 5. a merge that adds pages, in one step ─────────────────────────────────
-
-describe("a merge that adds pages is one batch with page handles (protocol 69) [data.lower.merge-writer]", () => {
-  const template: MergeTemplate = {
-    pageId: "p1" as never,
-    frames: [
-      {
-        element: { kind: "textFrame", id: "t1" } as never,
-        storyId: "s1",
-        format: [],
-        font: { family: "", style: null, sizePt: 12, leadingPt: 14.4 },
-      },
-    ],
-    spec: {
-      marginBox: [0, 0, 100, 100],
-      frames: [
-        {
-          id: "t1",
-          bounds: [0, 0, 10, 10],
-          content: { kind: "text", text: "<<a>>" },
-        },
-      ],
-    },
-  };
-  const plan: MergePlan = {
-    rows: 1,
-    columns: 1,
-    perPage: 1,
-    pageCount: 3,
-    records: [0, 1, 2].map((r) => ({
-      record: r,
-      page: r,
-      row: 0,
-      column: 0,
-      frames: [
-        {
-          template: 0,
-          bounds: [0, 0, 10, 10] as [number, number, number, number],
-          text: `r${r}`,
-        },
-      ],
-    })),
-    fields: ["a"],
-    missingFields: [],
-    diagnostics: [],
-  };
-  const engine: MergeEngine = {
-    plan_merge: () => plan,
-    merge_words: () => [[]],
-    merge_overset: () => [[false], [false], [false]],
-  };
-
-  function mergeHost(refuseHandles = false) {
-    const sent: Mutation[] = [];
-    let pages = ["p1"];
-    const host = {
-      supports: () => true,
-      text: { measureString: async () => ({ advance: 1 }) },
-      document: {
-        onWillSave: () => ({ dispose() {} }),
-        onDidChange: () => ({ dispose() {} }),
-        mutate: async (m: Mutation) => {
-          sent.push(m);
-          const ops = (m.args as { ops: Mutation[] }).ops;
-          const named = ops.some(
-            (o) =>
-              o.op === "bindCreated" &&
-              /^p\d+$/.test((o.args as { handle: string }).handle),
-          );
-          if (named && refuseHandles)
-            return {
-              applied: false,
-              error: "Mutation::Batch child 2 (bindCreated): nothing to name",
-            };
-          const added = ops.filter(
-            (o) => o.op === "duplicatePage" || o.op === "insertPage",
-          ).length;
-          for (let i = 0; i < added; i++)
-            pages.splice(1, 0, `n${pages.length}`);
-          const minted = ops
-            .filter((o) => o.op === "insertTextFrame")
-            .map((_, i) => ({
-              handle: null,
-              element: { kind: "textFrame", id: `f${i}` },
-              storyId: `S${i}`,
-            }));
-          return { applied: true, pageIds: [], minted };
-        },
-        collection: async (name: string) =>
-          name === "pages" ? pages.map((selfId) => ({ selfId })) : [],
-      },
-    } as unknown as BundleHost;
-    return { host, sent, pages: () => pages };
-  }
-
-  it("names each new page and places content on it in the same batch [data.lower.merge-writer]", () => {
-    const m = oneStepMutation(plan, template, {
-      template: "consume",
-      mergeId: "m",
-    })!;
-    const ops = (m.args as { ops: Mutation[] }).ops;
-    expect(ops.slice(0, 5).map((o) => o.op)).toEqual([
-      "deleteFrame",
-      "duplicatePage",
-      "bindCreated",
-      "duplicatePage",
-      "bindCreated",
-    ]);
-    const framePages = ops
-      .filter((o) => o.op === "insertTextFrame")
-      .map((o) => (o.args as { pageId: string }).pageId);
-    // Page 0 is the template; each duplicate lands right after it, so the
-    // last one made is the second page.
-    expect(framePages).toEqual(["p1", "$h:p1", "$h:p0"]);
-  });
-
-  it("with page handles: one mutate, one undo step [data.lower.merge-writer]", async () => {
-    const h = mergeHost();
-    const r = await mergeRecords(h.host, engine, template, {
-      query: "q",
-      recordsPerPage: { mode: "single" },
-      template: "consume",
-      pageHandles: true,
-    });
-    expect(r.ok).toBe(true);
-    expect(r.mutateCalls).toBe(1);
-    expect(h.sent).toHaveLength(1);
-    expect(r.pages).toEqual(h.pages());
-    expect(r.records.map((x) => x.frames[0]!.storyId)).toEqual([
-      "S0",
-      "S1",
-      "S2",
-    ]);
-  });
-
-  it("without them: pages, then content — two steps, as before [data.lower.merge-writer]", async () => {
-    const h = mergeHost();
-    const r = await mergeRecords(h.host, engine, template, {
-      query: "q",
-      recordsPerPage: { mode: "single" },
-      template: "consume",
-    });
-    expect(r.ok).toBe(true);
-    expect(r.mutateCalls).toBe(2);
-  });
-
-  it("an engine that refuses page handles falls back to two steps [data.lower.merge-writer]", async () => {
-    const h = mergeHost(true);
-    const r = await mergeRecords(h.host, engine, template, {
-      query: "q",
-      recordsPerPage: { mode: "single" },
-      template: "consume",
-      pageHandles: true,
-    });
-    expect(r.ok).toBe(true);
-    expect(h.sent).toHaveLength(3);
-    expect(r.diagnostics.join(" ")).toMatch(/one-step batch was refused/);
   });
 });

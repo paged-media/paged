@@ -250,15 +250,15 @@ export async function mergeRecords(env: DataEnv): Promise<void> {
   expect(env.writesSince(m)).toEqual([]);
   await seed(env);
   if (env.kind === "unit") {
-    // The fake page holds no template frame.
+    // The fake editor runs no script: the engine's merge (`doc.dataMerge`)
+    // is not there to answer, and the merge says so instead of writing.
     const r = (await run(env, `${D}.command.mergeRecords`)) as {
       ok: boolean;
       diagnostics: string[];
     };
     expect(r.ok).toBe(false);
-    expect(r.diagnostics.join(" ")).toContain(
-      "the template page has no frames",
-    );
+    expect(r.diagnostics.join(" ")).toContain("merge:");
+    expect(env.writesSince(m)).toEqual([]);
     return;
   }
   await templateFrame(env, "<<name>>");
@@ -268,8 +268,11 @@ export async function mergeRecords(env: DataEnv): Promise<void> {
   })) as { ok: boolean; records: { frames: unknown[] }[] };
   expect(r.ok).toBe(true);
   expect(r.records).toHaveLength(3);
-  // The whole merge is one document write: one undo step.
-  expect(env.writesSince(m).filter((w) => w.door === "mutate")).toHaveLength(1);
+  // The whole merge is one write, the engine's (`doc.dataMerge`, engine ADR
+  // 1350): one undo step, nothing through the bundle's own mutate door.
+  const writes = env.writesSince(m);
+  expect(writes.filter((w) => w.door === "model")).toHaveLength(1);
+  expect(writes.filter((w) => w.door === "mutate")).toEqual([]);
 }
 
 export async function merge(env: DataEnv): Promise<void> {

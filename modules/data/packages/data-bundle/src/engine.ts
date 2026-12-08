@@ -135,18 +135,14 @@ export interface DataEngineLike {
   /** §9.9: the serialized byte size of the variable half of the payload — the
    *  D-08 budget check. Optional (see `variables`). */
   data_set_payload_bytes?(): number;
-  /** Wave 5 Data Merge: plan a merge of a query's records (in delivered
-   *  order) through a record template (`MergeSpec` → `MergePlan`). Optional:
-   *  absent on a wasm artifact built before the merge lane. */
-  plan_merge?(query: string, spec: unknown): unknown;
+  /** Engine ADR 1350: the records a data merge of a query takes (its result
+   *  as delivered), which the engine's merge (`doc.dataMerge`) writes.
+   *  Optional: absent on a wasm artifact built before it. */
+  merge_records?(query: string): unknown;
   /** ADR 560: plan a catalogue (`CatalogueSpec` → `CataloguePlan`): per
    *  record or group, the value each bound template field takes. Optional:
    *  a wasm built before it lacks it. */
   plan_catalogue?(query: string, spec: unknown): unknown;
-  /** Wave 5: the distinct words of a merge plan's texts per template frame. */
-  merge_words?(plan: unknown, frames: number): unknown;
-  /** Wave 5: per record, per frame, is the merged text overset (DM-7)? */
-  merge_overset?(plan: unknown, metrics: unknown): unknown;
   /** Data ADR 564: one text's distinct words, for the host to measure. */
   text_words?(text: string): unknown;
   /** Data ADR 564: is a text overset in a frame `width` × `height` (pt) at

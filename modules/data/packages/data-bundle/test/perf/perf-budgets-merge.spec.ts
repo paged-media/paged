@@ -118,6 +118,16 @@ const normalise = (s: string) => s.replace(/\r/g, "\n").replace(/\uFEFF/g, "");
 // W8 with editor ADR 291's per-record status: a merge records its query's
 // result as what the document was written from (`mark_query_applied`), one
 // engine call: wasm calls 4 → 5 (6 → 7 labelled).
+//
+// W8 on the engine's merge (engine ADR 1350, data ADR 567): the bundle hands
+// the query's records to `doc.dataMerge` on paged's object model, ONE script
+// run that reads the template, lays the records out and writes the batch in
+// the engine (one undo step). The bundle reads nothing of the page and
+// mutates nothing itself: host calls 15 → 7 (the object model's door and the
+// session's), reads 10 → 4, mutates 1 → 0 and mutation ops 403 → 0 at the
+// bundle's doors (the engine's batch is not a `document.mutate`), wasm calls
+// 7 → 5 (no plan, no word list). The unlabelled pins are an engine before
+// protocol 69, which has no `dataMerge` to merge with.
 const W8: Measured = onLabelled(
   {
     // 148 → 147, 13 → 12: the same −1 read net as below (template frame read
@@ -137,12 +147,12 @@ const W8: Measured = onLabelled(
     storeQueries: 1,
   },
   {
-    hostCalls: 15,
-    hostReads: 10,
-    mutates: 1,
-    mutationOps: 403,
+    hostCalls: 7,
+    hostReads: 4,
+    mutates: 0,
+    mutationOps: 0,
     undoSteps: 1,
-    wasmCalls: 7,
+    wasmCalls: 5,
   },
 );
 

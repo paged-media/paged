@@ -1,0 +1,111 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "snippets",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "e62979315568b02117d03d068eec4c3a8761e982e152de861e702cb9b46e90ed",
+  "result": [
+    "1 TextFrame 300,100,348,551.3 Hello InDesign Server",
+    "1 TextFrame 72,72,200,523.3 Page two text.",
+    "1 TextFrame 500,72,760,523.3 x x x x x x x x x x x"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          },
+          {
+            "page": 1,
+            "bounds": [
+              300,
+              100,
+              348,
+              551.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              500,
+              72,
+              760,
+              523.276
+            ],
+            "contents": "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x",
+            "label": "body"
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Hello InDesign Server",
+          "Page two text.",
+          "Page two text.",
+          "x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x x"
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/headline.idms",
+      "bytes": 26876,
+      "sha256": "b6033da5b1c71e14cd2ba5acea1d83c47369d493c40e7fccf5cc2e73fe6c9146"
+    }
+  ]
+}

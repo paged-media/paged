@@ -37,11 +37,14 @@ mod find;
 mod footnotes;
 mod grep;
 mod items;
+mod jobs;
 mod layout;
 mod links;
 mod server;
 mod tables;
 mod text;
+
+pub(crate) use jobs::Preflight;
 
 use std::collections::BTreeMap;
 
@@ -125,6 +128,10 @@ pub(crate) enum Target {
     Every(Box<Coll>),
     /// An error of the instance's error list, by its position.
     ListError(usize),
+    /// A preflight profile, by its index in [`jobs::PROFILES`].
+    Profile(usize),
+    /// A preflight process of the run, by its index.
+    Process(usize),
     /// A link of document `doc`, by paged's link id (its frame's address;
     /// engine ADR 1333).
     Link { doc: u32, id: String },
@@ -148,6 +155,8 @@ impl Target {
             Target::Preset(i) => format!("preset:{i}"),
             Target::Every(c) => format!("every:{}", c.specifier),
             Target::ListError(i) => format!("error:{i}"),
+            Target::Profile(i) => format!("profile:{i}"),
+            Target::Process(i) => format!("process:{i}"),
             Target::Link { doc, id } => format!("link:{doc}:{id}"),
             Target::Font { doc, index } => format!("font:{doc}:{index}"),
             Target::Nothing => "nothing".into(),
@@ -786,6 +795,13 @@ fn get_property(
                 tables::line_get(ctx, r, class, member, resolver)
             }
             "pdf-export-presets" => coll::collection(ctx, export::presets()),
+            "preflight-profiles" => coll::collection(ctx, jobs::profiles()),
+            "preflight-processes" => coll::collection(ctx, jobs::processes()),
+            "preflight-profile-name"
+            | "preflight-results"
+            | "preflight-aggregated"
+            | "preflight-profile"
+            | "preflight-target" => jobs::preflight_get(ctx, r, class, member, resolver),
             "server-settings" => own_object(ctx, "ServerSetting"),
             "server-setting" => Ok(server::setting(ctx, member.name)),
             "error-list" => coll::collection(ctx, server::list()),
@@ -887,13 +903,21 @@ pub(crate) fn call(
                 resolver
                 @ ("select" | "text-remove" | "apply-paragraph-style" | "apply-character-style"),
         } => text::call(ctx, r, class, member, resolver, args),
+        Bind::Native { resolver }
+            if resolver == "preflight-wait" || resolver == "preflight-remove" =>
+        {
+            jobs::preflight_call(ctx, r, class, member, resolver)
+        }
         Bind::Native { resolver } if resolver.starts_with("link-") => {
             links::link_call(ctx, r, class, member, args)
         }
         Bind::Native { resolver } if matches!(r.target, Target::Text { .. }) => {
             text::call(ctx, r, class, member, resolver, args)
         }
-        Bind::Native { resolver } => items::call(ctx, r, class, member, resolver, args),
+        Bind::Native { resolver } => match jobs::call(ctx, r, class, member, resolver, args) {
+            Some(answer) => answer,
+            None => items::call(ctx, r, class, member, resolver, args),
+        },
         bind => Err(not_run(ctx, class, member, bind)),
     }
 }

@@ -56,6 +56,36 @@
           "name": "fillTemplate"
         },
         {
+          "args": "(source | { records }, options?)",
+          "calls": "paged.dataMerge",
+          "name": "dataMerge"
+        },
+        {
+          "args": "()",
+          "calls": "paged.dataBindings",
+          "name": "dataBindings"
+        },
+        {
+          "args": "(options?)",
+          "calls": "paged.dataApply",
+          "name": "dataApply"
+        },
+        {
+          "args": "(options?)",
+          "calls": "paged.preflight",
+          "name": "preflight"
+        },
+        {
+          "args": "(items, path?)",
+          "calls": "paged.exportSnippet",
+          "name": "exportSnippet"
+        },
+        {
+          "args": "(path | { snippet }, { page, at }?)",
+          "calls": "paged.placeSnippet",
+          "name": "placeSnippet"
+        },
+        {
           "args": "()",
           "calls": "paged.activateDocument",
           "name": "activate"

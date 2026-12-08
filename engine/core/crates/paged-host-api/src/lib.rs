@@ -43,9 +43,11 @@
 //! `Send`.
 
 mod fs;
+pub mod merge;
 pub mod options;
 mod path;
 pub mod profiles;
+pub mod reports;
 mod state;
 #[cfg(feature = "test-host")]
 mod test_host;
@@ -55,7 +57,8 @@ mod types;
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    FontBinding, OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, RenderOptions,
+    DataApplyOptions, DataMergeOptions, FontBinding, OpenOptions, PackageOptions, PdfExportOptions,
+    PlaceOptions, PreflightOptions, RenderOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
@@ -198,6 +201,50 @@ pub trait DocumentHost {
     ) -> Result<(), HostError> {
         let _ = (doc, values);
         Err(unsupported("fill a template"))
+    }
+
+    /// Merge the records of the data source `source` (a CSV or tab-delimited
+    /// text file, read by InDesign's Data Merge rules) into the document
+    /// through its record template (engine ADR 1350), each image field's
+    /// picture placed from beside the data source (the host's `place`).
+    /// Answers the merge's report. Every host merges through this one
+    /// function: the source and the pictures come from its sandbox.
+    fn data_merge(
+        &mut self,
+        doc: DocHandle,
+        source: &VPath,
+        options: &DataMergeOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        merge::merge_source(self, doc, source, options)
+    }
+
+    // paged.data's bindings a document carries (core ADR 1014), on the host
+    // since engine ADR 1350: what `paged data bindings | apply | batch` do.
+
+    /// The data bindings the document's labels carry, the source files
+    /// their recipe asks for and its queries.
+    fn data_bindings(&mut self, doc: DocHandle) -> Result<serde_json::Value, HostError> {
+        let _ = doc;
+        Err(unsupported("read data bindings"))
+    }
+
+    /// Resolve the document's data bindings at one record and write their
+    /// values. Answers the report (`{record, applied, queries,
+    /// missingSources, failed}`).
+    fn data_apply(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, options);
+        Err(unsupported("apply data bindings"))
+    }
+
+    /// Run a headless data batch job (paged.data's batch runner): the
+    /// per-document lowered IR.
+    fn data_batch(&mut self, job: &serde_json::Value) -> Result<serde_json::Value, HostError> {
+        let _ = job;
+        Err(unsupported("run a data batch"))
     }
 
     // A document's links and fonts (engine ADRs 1330, 1331): what `paged

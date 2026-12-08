@@ -1,0 +1,27 @@
+# Phase 5 (engine ADRs 1350, 1354): Data Merge straight to PDF. The
+# template and data source are the data-merge case's.
+description = "Data Merge: the merge options, one record merged and exported to PDF through a preset"
+covers = ["dataMergeOptions", "fittingOption", "removeBlankLines", "recordSelection", "recordNumber", "DataMerge.exportFile"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+# As in export-pdf: InDesign's built-in "High Quality Print" preset by the
+# name the recording host's (German) InDesign gives it.
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../data-merge/input/template.idml"
+to = "input/template.idml"
+
+[[mount]]
+from = "../data-merge/input/data.csv"
+to = "input/data.csv"
+
+# The template's text is set in faces the conformance host does not have:
+# the PDF is compared by its presence.
+[[export]]
+path = "output/merged.pdf"
+compare = "exists"

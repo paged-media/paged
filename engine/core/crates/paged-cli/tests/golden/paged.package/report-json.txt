@@ -15,7 +15,8 @@ $ paged package doc.paged -o pkg2 --json --instructions 'Print on matte.'
   ],
   "lost": [],
   "moduleParts": [],
-  "paged": "<TMP>/pkg2/doc.paged"
+  "paged": "<TMP>/pkg2/doc.paged",
+  "pdf": null
 }
 --- stderr
 (empty)

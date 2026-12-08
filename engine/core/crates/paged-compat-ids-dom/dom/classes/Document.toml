@@ -277,3 +277,25 @@ name = "changeText"
 kind = "method"
 type = "array"
 bind = "native:change-text"
+
+# Data Merge (engine ADR 1354): the document's merge, onto paged's
+# (engine ADR 1350).
+[[member]]
+name = "dataMergeProperties"
+type = "DataMerge"
+bind = "native:data-merge"
+
+[[member]]
+name = "dataMergeOptions"
+type = "DataMergeOption"
+bind = "native:data-merge-options"
+
+# packageForPrint(to, copyingFonts, copyingLinkedGraphics, copyingProfiles,
+# updatingGraphics, includingHiddenLayers, ignorePreflightErrors,
+# creatingReport, includeIdml, includePdf, pdfStyle, …): paged's package
+# (engine ADR 1353) into the folder; true when it is written.
+[[member]]
+name = "packageForPrint"
+kind = "method"
+type = "bool"
+bind = "native:package-for-print"

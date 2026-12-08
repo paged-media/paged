@@ -46,6 +46,16 @@
 //! not base64, an RGB profile) is answered 400 with a JSON error, and a
 //! server whose `--cmyk-profile` is not refuses to start.
 //!
+//! Production jobs (engine ADRs 1350, 1352, 1353), each what the command
+//! of its name does: `files` (`{path: base64}`) are written into the call's
+//! sandbox first (a data source and its pictures, say); `dataMerge`
+//! (`{source, options?}`) merges a data source from it into the document
+//! after the template is filled and before the script runs, answered as
+//! `dataMerge` (the report); after the script, `preflight` (`true` or the
+//! options) answers `preflight` (the report) and `package` (`true` or the
+//! options) answers `package`: every file of the package folder as `{path,
+//! file}` in path order.
+//!
 //! `template` is `{values, role?}`: the session takes `role` (`filler` by
 //! default) and sets the template's fields to `values` (`[{name, value}]`,
 //! as `setTemplateFields` spells them) before the script runs, so the
@@ -270,6 +280,7 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             console: ConsoleSink::Discard,
             profiles: ctx.profiles.clone(),
         });
+        write_files(&scratch, call.get("files"))?;
         let doc = app.open_file(&input, &OpenOptions::default())?;
         app.activate(Some(doc));
         if let Some(template) = call.get("template").filter(|t| !t.is_null()) {
@@ -296,12 +307,63 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             }
         }
         let mut out = json!({ "output": [], "error": null });
+        if let Some(merge) = call.get("dataMerge").filter(|m| !m.is_null()) {
+            let bad = |e: String| BadCall(format!("`dataMerge`: {e}"));
+            let source = merge["source"]
+                .as_str()
+                .ok_or_else(|| bad("needs `source`, a data source among `files`".into()))?;
+            let source = VPath::root().join(source).map_err(|e| bad(e.message))?;
+            let options: paged_host_api::DataMergeOptions =
+                serde_json::from_value(merge.get("options").cloned().unwrap_or(json!({})))
+                    .map_err(|e| bad(e.to_string()))?;
+            use paged_host_api::DocumentHost as _;
+            out["dataMerge"] = app
+                .data_merge(doc, &source, &options)
+                .map_err(paged_host::app::host_error)?;
+        }
         if let Some(source) = call["script"].as_str() {
             // The editor's budgets, as the session's scripts always ran, the
             // wall clock `--script-timeout`'s when it is given.
             let result = app.run_script(source, ctx.budget);
             out["output"] = json!(result.output);
             out["error"] = json!(result.error);
+        }
+        if let Some(ask) = call
+            .get("preflight")
+            .filter(|p| !p.is_null() && **p != json!(false))
+        {
+            let options: paged_host_api::PreflightOptions = match ask {
+                Value::Bool(true) => Default::default(),
+                other => serde_json::from_value(other.clone())
+                    .map_err(|e| BadCall(format!("`preflight`: {e}")))?,
+            };
+            // On the host's link and font reports (engine ADRs 1330, 1331).
+            let report =
+                paged_preflight::on_host(&mut app, doc, &options).map_err(|e| match e.kind {
+                    paged_host_api::HostErrorKind::Invalid => {
+                        anyhow::Error::from(BadCall(format!("`preflight`: {e}")))
+                    }
+                    _ => anyhow::Error::from(paged_host::app::host_error(e)),
+                })?;
+            out["preflight"] = serde_json::to_value(report)?;
+        }
+        if let Some(ask) = call
+            .get("package")
+            .filter(|p| !p.is_null() && **p != json!(false))
+        {
+            let options: paged_host::PackageOptions = match ask {
+                Value::Bool(true) => Default::default(),
+                other => serde_json::from_value(other.clone())
+                    .map_err(|e| BadCall(format!("`package`: {e}")))?,
+            };
+            let folder = scratch.join("package");
+            app.package_folder(doc, &folder, &options)?;
+            out["package"] = Value::Array(
+                folder_files(&folder)?
+                    .into_iter()
+                    .map(|(path, bytes)| json!({ "path": path, "file": b64().encode(bytes) }))
+                    .collect(),
+            );
         }
         if let Some(render) = call.get("render").filter(|r| r.is_object()) {
             let page = render["page"].as_u64().unwrap_or(1).max(1);
@@ -347,6 +409,63 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
         Ok(out)
     })();
     result
+}
+
+/// Write a call's `files` (`{path: base64}`) into its scratch directory: a
+/// path is relative, its segments plain names (no `..`, nothing absolute).
+fn write_files(scratch: &std::path::Path, files: Option<&Value>) -> Result<()> {
+    let Some(files) = files.filter(|f| !f.is_null()) else {
+        return Ok(());
+    };
+    let files = files
+        .as_object()
+        .ok_or_else(|| BadCall("`files` is {path: base64}".into()))?;
+    for (path, bytes) in files {
+        let plain = !path.is_empty()
+            && path
+                .split('/')
+                .all(|s| !s.is_empty() && s != "." && s != ".." && !s.contains('\\'));
+        if !plain {
+            return Err(BadCall(format!(
+                "`files`: {path:?} is not a relative path of plain names"
+            ))
+            .into());
+        }
+        let bytes = b64()
+            .decode(bytes.as_str().unwrap_or_default())
+            .map_err(|e| BadCall(format!("`files`: {path}: not base64: {e}")))?;
+        let target = scratch.join(path);
+        if let Some(parent) = target.parent() {
+            std::fs::create_dir_all(parent)?;
+        }
+        std::fs::write(&target, bytes)?;
+    }
+    Ok(())
+}
+
+/// Every file below `root`, by its path relative to it (`/` separated),
+/// in path order.
+fn folder_files(root: &std::path::Path) -> Result<Vec<(String, Vec<u8>)>> {
+    let mut out = Vec::new();
+    let mut stack = vec![root.to_path_buf()];
+    while let Some(dir) = stack.pop() {
+        for entry in std::fs::read_dir(&dir)? {
+            let path = entry?.path();
+            if path.is_dir() {
+                stack.push(path);
+            } else {
+                let rel = path
+                    .strip_prefix(root)?
+                    .components()
+                    .map(|c| c.as_os_str().to_string_lossy().into_owned())
+                    .collect::<Vec<_>>()
+                    .join("/");
+                out.push((rel, std::fs::read(&path)?));
+            }
+        }
+    }
+    out.sort();
+    Ok(out)
 }
 
 /// A scratch name no other call in this process has: concurrent calls start

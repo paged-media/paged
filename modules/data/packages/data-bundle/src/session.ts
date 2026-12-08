@@ -127,7 +127,7 @@ import { readTextVariableFields, textVariablesOn } from "./text-variables";
 import { contentPatch, type PayloadJson } from "./labels";
 import {
   mergeRecords as writeMerge,
-  readMergeTemplate,
+  probeTemplate,
   measureWords,
   storyFaces,
   storyFont,
@@ -1630,12 +1630,13 @@ export function createSession(
     const docs = rawHost.documents;
     const pageId = options.pageId ?? (await startPage());
     if (!pageId) return fail("no template page");
-    // The template must be readable here before the copy is made.
-    const probe = await readMergeTemplate(host, {
-      pageId: pageId as never,
+    // The template must be readable here before the copy is made (the
+    // engine reads it; a merge of no record writes nothing).
+    const probe = await probeTemplate(host, {
+      pageId,
       imageFields: options.imageFields,
     });
-    if (!probe.template)
+    if (!probe.ok)
       return fail(probe.diagnostics.join("; ") || "no template on the page");
     await flushPersistInternal();
     let bytes: Uint8Array;
@@ -5547,7 +5548,7 @@ export function createSession(
       } catch (err) {
         return fail(`engine unavailable: ${errText(err)}`);
       }
-      if (!e.plan_merge || !e.merge_words || !e.merge_overset) {
+      if (!e.merge_records) {
         return fail(
           "this engine build has no merge lane — rebuild the data-js wasm",
         );
@@ -5571,12 +5572,11 @@ export function createSession(
       const mode = options.template ?? "keep";
       const pageId = options.pageId ?? (await startPage());
       if (!pageId) return fail("no template page");
-      // A consumed template is gone from its page; a re-merge reuses the one
-      // read last time. The page is read first all the same: after an undo of
-      // the merge the template frames are back, and they are consumed again
-      // (reusing the stored template then left them on every output page).
-      // The pages and the scene tree, read once for the template and for the
-      // re-merge plan (nothing changes the document between the two).
+      // A consumed template is gone from its page; a re-merge hands the
+      // engine the one it merged through last time, which it uses only when
+      // the page holds none (after an undo of the merge the template frames
+      // are back, and the engine consumes them again). The pages and the
+      // scene tree, read once for the re-merge plan.
       let snapshot: {
         tree?: Awaited<ReturnType<typeof host.document.tree>>;
         pages?: readonly TemplatePageRow[];
@@ -5587,19 +5587,10 @@ export function createSession(
           tree: await host.document.tree(),
         };
       } catch {
-        // a host without one of the reads: each reader reads (or falls back) itself
+        // a host without one of the reads: the plan reads (or falls back) itself
       }
-      const read = await readMergeTemplate(host, {
-        pageId: pageId as never,
-        imageFields: options.imageFields,
-        ...snapshot,
-      });
       const stored =
         mode === "consume" ? (mergeTemplates.get(mergeId) ?? null) : null;
-      const template = read.template ?? stored;
-      const templatePresent = read.template !== null;
-      if (!template)
-        return fail(read.diagnostics.join("; ") || "no template on the page");
       // Replace the previous run of this merge in the first batch.
       const plan = await relowerPlan(
         { kind: "merge", merge: mergeId },
@@ -5617,22 +5608,26 @@ export function createSession(
         }
       });
       await settleLabel();
-      const engineForMerge = e as Required<
-        Pick<DataEngineLike, "plan_merge" | "merge_words" | "merge_overset">
-      >;
-      const result = await writeMerge(host, engineForMerge, template, {
-        query: await asWritten(options.query),
+      let records: unknown;
+      try {
+        records = e.merge_records!(await asWritten(options.query));
+      } catch (err) {
+        return fail(`the query has no records to merge: ${errText(err)}`);
+      }
+      const result = await writeMerge(host, records, {
         recordsPerPage: options.recordsPerPage ?? { mode: "single" },
         removeBlankLines: options.removeBlankLines ?? false,
         template: mode,
+        pageId: pageId as string,
+        imageFields: options.imageFields,
         imageBase: options.imageBase,
         mergeId,
         dataQuery: options.query,
         clear: plan.remove,
-        templatePresent,
-        pageHandles: labelActive,
+        storedTemplate: stored,
       });
-      if (result.ok) mergeTemplates.set(mergeId, template);
+      if (result.ok && result.template)
+        mergeTemplates.set(mergeId, result.template);
       mergeFrames = result.records.flatMap((r) =>
         r.frames.map((f) => ({
           binding: mergeId,

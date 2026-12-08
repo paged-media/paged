@@ -195,6 +195,28 @@
     fillTemplate(values) {
       return within(this, () => paged.fillTemplate(values));
     }
+    dataMerge(input, options) {
+      return within(this, () => paged.dataMerge(input, options));
+    }
+    dataBindings() {
+      return within(this, () => paged.dataBindings());
+    }
+    dataApply(options) {
+      return within(this, () => paged.dataApply(options));
+    }
+    preflight(options) {
+      return within(this, () => paged.preflight(options));
+    }
+    exportSnippet(items, path) {
+      const list = (Array.isArray(items) ? items : [items]).map((i) =>
+        i && typeof i === "object" ? i.address : i,
+      );
+      return within(this, () => paged.exportSnippet(list, path));
+    }
+    placeSnippet(source, options) {
+      const placed = within(this, () => paged.placeSnippet(source, options));
+      return placed.items.map((a) => this.object(a));
+    }
     within(f) {
       return within(this, f);
     }

@@ -191,27 +191,49 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     ),
     (
         "data batch",
-        Counterpart::Pending {
-            reason: "paged.data's batch runner lives in paged-cli's data session; it moves into \
-                     the host with the Rust data merge (PM-0022 Phase 5)",
-        },
+        script(&["paged.dataBatch"], Some("data_batch")),
+    ),
+    (
+        "preflight",
+        script(
+            &["document.preflight", "paged.preflight"],
+            Some("preflight"),
+        ),
+    ),
+    (
+        "snippet export",
+        script(
+            &["document.exportSnippet", "paged.exportSnippet"],
+            Some("snippets"),
+        ),
+    ),
+    (
+        "snippet place",
+        script(
+            &["document.placeSnippet", "paged.placeSnippet"],
+            Some("snippets"),
+        ),
     ),
     (
         "data bindings",
-        Counterpart::Pending {
-            reason: "the bindings a document's labels carry are read by paged-cli's data \
-                     session; a script reads its data as paged.data.* (paged script --source), \
-                     the bindings themselves move into the host with the Rust data merge \
-                     (PM-0022 Phase 5)",
-        },
+        script(
+            &["document.dataBindings", "paged.dataBindings"],
+            Some("data_bindings"),
+        ),
     ),
     (
         "data apply",
-        Counterpart::Pending {
-            reason: "applying the bindings at a record runs in paged-cli's data session \
-                     (fetching, lowering, swatches); it moves into the host, and so to \
-                     scripts, with the Rust data merge (PM-0022 Phase 5)",
-        },
+        script(
+            &["document.dataApply", "paged.dataApply"],
+            Some("data_apply"),
+        ),
+    ),
+    (
+        "data merge",
+        script(
+            &["document.dataMerge", "paged.dataMerge"],
+            Some("data_merge"),
+        ),
     ),
     ("parts list", script(READ, None)),
     ("parts read", script(READ, None)),
@@ -379,6 +401,13 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.packageDocument", Ok("package")),
     ("paged.placeFile", Ok("place")),
     ("paged.fillTemplate", Ok("template fill")),
+    ("paged.dataMerge", Ok("data merge")),
+    ("paged.preflight", Ok("preflight")),
+    ("paged.exportSnippet", Ok("snippet export")),
+    ("paged.placeSnippet", Ok("snippet place")),
+    ("paged.dataBindings", Ok("data bindings")),
+    ("paged.dataApply", Ok("data apply")),
+    ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
     ("paged.documentLinks", Ok("links list")),
     ("paged.relinkLink", Ok("links relink")),
@@ -481,6 +510,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
         fields: &[
             ("instructions", &["instructions"]),
             ("no-paged", &["noPaged"]),
+            ("no-idml", &["noIdml"]),
+            ("no-links", &["noLinks"]),
+            ("no-fonts", &["noFonts"]),
+            ("no-report", &["noReport"]),
+            ("pdf", &["pdf"]),
         ],
         unflagged: &[],
         not_options: &[
@@ -506,6 +540,102 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("frame", "the frame placed into: the call's frame"),
             ("image", "the file placed: the call's path"),
             ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "snippet place",
+        host_type: "PlaceSnippetOptions",
+        fields: &[("page", &["page"]), ("at", &["at"])],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("snippet", "the .idms placed: the call's source"),
+            ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "preflight",
+        host_type: "PreflightOptions",
+        fields: &[("profile", &["profile"])],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "data apply",
+        host_type: "DataApplyOptions",
+        fields: &[
+            ("source", &["sources"]),
+            ("record", &["record"]),
+            ("allow-origin", &["allowOrigins"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: doc.save's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "data merge",
+        host_type: "DataMergeOptions",
+        fields: &[
+            ("per-page", &["recordsPerPage"]),
+            ("arrange", &["arrange"]),
+            ("row-spacing", &["rowSpacing"]),
+            ("column-spacing", &["columnSpacing"]),
+            ("remove-blank-lines", &["removeBlankLines"]),
+            ("records", &["records"]),
+            ("keep-template", &["template"]),
+            ("page", &["page"]),
+            ("fit", &["fit"]),
+            ("image-field", &["imageFields"]),
+            ("delimiter", &["delimiter"]),
+            ("encoding", &["encoding"]),
+        ],
+        unflagged: &[
+            (
+                "frames",
+                "a caller that re-merges into a live document (paged.data in the editor) names \
+                 the template frames it read; a command merges every merge frame of the page",
+            ),
+            (
+                "label",
+                "the label paged.data finds its earlier merge by; a command writes a new \
+                 document and replaces nothing",
+            ),
+            (
+                "storedTemplate",
+                "the template an earlier merge in the same live document consumed; a command \
+                 opens its template afresh",
+            ),
+            (
+                "clear",
+                "the mutations that take an earlier merge in the same live document out; a \
+                 command has no earlier merge",
+            ),
+            (
+                "imageBase",
+                "where a records merge's image references resolve; a command's data source is \
+                 a file, and its images are read beside it",
+            ),
+        ],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("source", "the data source: the call's input path"),
+            ("out", "the file written: doc.save's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
         ],
     },
     OptionMap {

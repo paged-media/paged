@@ -194,9 +194,11 @@ fn flags_of(source: &str) -> BTreeSet<String> {
         return flags;
     }
     let cli = paged_cli::cli::Cli::command();
-    let cmd = cli
-        .find_subcommand(source)
-        .unwrap_or_else(|| panic!("no command {source}"));
+    // `data merge`: a subcommand's subcommand.
+    let cmd = source.split(' ').fold(&cli, |cmd, name| {
+        cmd.find_subcommand(name)
+            .unwrap_or_else(|| panic!("no command {source}"))
+    });
     // A group the command flattens: all its flags are the command's.
     let mut own = names(cmd);
     for name in ["DocumentOptions", "PdfOptions"] {
@@ -217,6 +219,12 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         "PackageOptions" => serde_json::to_value(paged_host::PackageOptions::default()),
         "PlaceOptions" => serde_json::to_value(paged_host::PlaceOptions::default()),
         "NewDocument" => serde_json::to_value(paged_host_api::NewDocument::default()),
+        "PlaceSnippetOptions" => {
+            serde_json::to_value(paged_snippet::PlaceSnippetOptions::default())
+        }
+        "PreflightOptions" => serde_json::to_value(paged_host_api::PreflightOptions::default()),
+        "DataApplyOptions" => serde_json::to_value(paged_host_api::DataApplyOptions::default()),
+        "DataMergeOptions" => serde_json::to_value(paged_host_api::DataMergeOptions::default()),
         other => panic!("no host type {other}"),
     }
     .unwrap();

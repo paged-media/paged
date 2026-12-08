@@ -73,6 +73,9 @@ pub(crate) fn get(
     doc: u32,
     address: &str,
 ) -> JsResult<JsValue> {
+    if let Some(answer) = super::jobs::get(ctx, r, resolver, doc) {
+        return answer;
+    }
     match resolver {
         // InDesign counts degrees counter-clockwise; paged's row clockwise
         // (y points down).
@@ -481,6 +484,14 @@ pub(crate) fn call(
             Ok(JsValue::undefined())
         }
         "place" => {
+            // An IDML snippet onto a page (engine ADR 1354).
+            let snippet = super::doc::path_of(ctx, args.get_or_undefined(0))?.is_some_and(|p| {
+                p.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("idms"))
+            });
+            if snippet && address.starts_with("page:") {
+                return super::jobs::place_snippet(ctx, class, member, doc, &address, args);
+            }
             if address.starts_with("page:") {
                 return Err(unsupported(
                     ctx,
@@ -727,6 +738,9 @@ pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> J
     let coll_name = CLASSES[c.class].collection.unwrap_or("");
     if let CollSource::Documents = c.source {
         return add_document(ctx, args);
+    }
+    if let CollSource::PreflightProcesses = c.source {
+        return super::jobs::add_process(ctx, args);
     }
     let CollSource::Model { doc, address, name } = &c.source else {
         return Err(unsupported(
@@ -1115,7 +1129,7 @@ fn add_document(ctx: &mut Context, args: &[JsValue]) -> JsResult<JsValue> {
         .map_err(|e| host_error(ctx, &e, "Documents", "add"))?;
     let handle = handle.as_number().unwrap_or(0.0) as u32;
     if args.first().and_then(JsValue::as_boolean) != Some(false) {
-        crate::with_state(ctx, |s| s.session.active = Some(handle));
+        super::coll::windowed(ctx, handle)?;
     }
     doc::document(ctx, handle)
 }

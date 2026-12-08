@@ -268,3 +268,11 @@ name = "properties"
 type = "any"
 access = "rw"
 bind = "native:properties"
+
+# exportFile(ExportFormat.INDESIGN_SNIPPET, to): the item as an IDML snippet
+# (engine ADRs 1351, 1354).
+[[member]]
+name = "exportFile"
+kind = "method"
+type = "undefined"
+bind = "native:export-snippet"

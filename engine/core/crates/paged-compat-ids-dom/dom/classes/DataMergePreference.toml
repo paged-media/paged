@@ -1,0 +1,89 @@
+# `dataMergeProperties.dataMergePreferences`: how the records are laid out
+# and which merge (engine ADR 1354). Kept for the session, like every
+# preference; `mergeRecords` reads them. Defaults as InDesign 20.0.1 reads
+# them on a new document.
+name = "DataMergePreference"
+address = "doc"
+specifier = "data-merge-preference"
+
+[[member]]
+name = "recordSelection"
+type = "enum:RecordSelection"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "RecordSelection.ALL_RECORDS"
+
+[[member]]
+name = "recordNumber"
+type = "number"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "1"
+
+# The records of RecordSelection.RANGE: `1-3, 7`.
+[[member]]
+name = "recordRange"
+type = "string"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "\"1-0\""
+
+[[member]]
+name = "recordsPerPage"
+type = "enum:RecordsPerPage"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "RecordsPerPage.SINGLE_RECORD"
+
+[[member]]
+name = "arrangeBy"
+type = "enum:ArrangeBy"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "ArrangeBy.ROWS_FIRST"
+
+# The space between records, in points.
+[[member]]
+name = "rowSpacing"
+type = "number"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "0"
+
+[[member]]
+name = "columnSpacing"
+type = "number"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "0"
+
+# The margins of a Multiple Record layout. paged lays records out in the
+# template page's own margins, the box InDesign's merge uses when these are
+# the page's.
+[[member]]
+name = "topMargin"
+type = "number"
+access = "rw"
+bind = "noop:paged merges into the template page's margins"
+default = "0"
+
+[[member]]
+name = "leftMargin"
+type = "number"
+access = "rw"
+bind = "noop:paged merges into the template page's margins"
+default = "0"
+
+[[member]]
+name = "bottomMargin"
+type = "number"
+access = "rw"
+bind = "noop:paged merges into the template page's margins"
+default = "0"
+
+[[member]]
+name = "rightMargin"
+type = "number"
+access = "rw"
+bind = "noop:paged merges into the template page's margins"
+default = "0"

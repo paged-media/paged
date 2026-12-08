@@ -60,7 +60,6 @@ const NODE_ONLY = [
   "merge",
   "ml",
   "plugins",
-  "preflight",
   "run",
   "schema",
 ];

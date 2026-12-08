@@ -96,20 +96,39 @@ fn main() -> Result<()> {
             }
             paged_cli::script::run(doc.as_deref(), &assets, &script, &opts, &pdf)
         }
+        Command::Preflight {
+            doc,
+            profile,
+            json,
+            assets,
+        } => paged_cli::preflight::run(&doc, &assets, profile, json),
         Command::Package {
             doc,
             out,
             instructions,
             no_paged,
+            no_idml,
+            no_links,
+            no_fonts,
+            no_report,
+            pdf,
             json,
+            export,
             assets,
         } => paged_cli::package::run(
             &doc,
             &assets,
             &out,
             paged_cli::package::PackageOptions {
-                instructions: instructions.as_deref(),
-                no_paged,
+                host: paged_host::PackageOptions {
+                    instructions,
+                    no_paged,
+                    no_idml,
+                    no_links,
+                    no_fonts,
+                    no_report,
+                    pdf: paged_cli::package::pdf_options(pdf, &export)?,
+                },
                 json,
             },
         ),
@@ -192,6 +211,25 @@ fn main() -> Result<()> {
         } => paged_cli::invoke::run(&doc, &assets, &op, args.as_deref(), out.as_ref(), &pdf),
         Command::Ops { json } => paged_cli::invoke::list(json),
         Command::Parts { what } => paged_cli::parts::run(&what),
+        Command::Snippet { what } => match what {
+            paged_cli::cli::SnippetCommand::Export {
+                doc,
+                items,
+                out,
+                assets,
+            } => paged_cli::snippet::export(&doc, &assets, &items, &out),
+            paged_cli::cli::SnippetCommand::Place {
+                doc,
+                snippet,
+                page,
+                at,
+                out,
+                pdf,
+                assets,
+            } => {
+                paged_cli::snippet::place(&doc, &assets, &snippet, page, at.as_deref(), &out, &pdf)
+            }
+        },
         Command::Data { what } => match what {
             paged_cli::cli::DataCommand::Batch { job } => paged_cli::data::batch_job(&job),
             paged_cli::cli::DataCommand::Bindings { doc, json, assets } => {
@@ -216,6 +254,15 @@ fn main() -> Result<()> {
                 &pdf,
                 json,
             ),
+            paged_cli::cli::DataCommand::Merge {
+                doc,
+                source,
+                out,
+                merge,
+                json,
+                pdf,
+                assets,
+            } => paged_cli::data_merge::run(&doc, &source, &out, &merge, json, &pdf, &assets),
         },
         Command::Query {
             doc,

@@ -1,0 +1,6 @@
+$ paged snippet export doc.paged --items textFrame:u1 -o one.idms
+--- exit: 0
+--- stdout
+one.idms — idms, <N> bytes
+--- stderr
+(empty)

@@ -1,0 +1,14 @@
+# The fill order of a Multiple Record layout (engine ADR 1354).
+name = "ArrangeBy"
+
+[[value]]
+name = "ROWS_FIRST"
+fourcc = "dmRf"
+value = 1684886118
+source = "observed"
+
+[[value]]
+name = "COLUMNS_FIRST"
+fourcc = "dmCf"
+value = 1684882278
+source = "observed"
