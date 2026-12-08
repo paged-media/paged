@@ -165,7 +165,7 @@ selection, the active window), which no server script can use.
   media box's edge, so the margin is the offset plus 15 pt whichever marks are on (paged's
   marks were 18 pt long with 6 pt more; measured on InDesign 20.0.1's PDFs at offsets of 6 pt,
   6 mm and 12 mm, with page information, registration marks and colour bars).
-- **Conformance:** 43 public cases, 42 passing in every dimension; this phase's ten were
+- **Conformance:** 52 public cases with Phase 3B's, 51 passing in every dimension; this phase's ten were
   recorded with InDesign 20.0.1. The one difference the ratchet records is the U+FEFF markers
   InDesign keeps around tagged text (`xml-import`'s state). InDesign's PDF of
   `pdf-export-preferences` embeds its CMYK working profile and is compared by existence until
@@ -185,10 +185,11 @@ selection, the active window), which no server script can use.
 - **The recorder waits for InDesign to finish launching.** An ExtendScript call sent while
   InDesign was still starting made it quit (-609, the connection invalid); `run-script.sh` now
   asks `get version` until it answers twice in a row before it sends a script.
-- **Coverage, merged with Phase 5:** `weightedMembers` 69.0 % (from 67.1 %),
-  `weightedMembersServer` 80.1 %; `scriptsCovered` 27.3 % (218 of 798 scripts) and
-  `scriptsCoveredServer` 45.1 % (160 of 355). The phase aimed at 70 %. The members that keep
-  most of the server's scripts out are text and its formatting (`pointSize`,
-  `appliedParagraphStyle`, `insertionPoints`, `appliedFont`, `texts`), tables (`tables`,
-  `cells`, `rows`), graphics (`contentType`, `graphicType`, `paths`) and a few of the
-  language's (`unload`, `addEventListener`).
+- **Coverage.** Merged with Phase 5 alone: `weightedMembers` 69.0 % (from 67.1 %),
+  `weightedMembersServer` 80.1 %, `scriptsCovered` 27.3 % (218 of 798 scripts),
+  `scriptsCoveredServer` 45.1 % (160 of 355). Merged with Phase 3B's text as well:
+  `weightedMembers` 76.8 %, `weightedMembersServer` 86.8 %, `scriptsCovered` 35.0 % (279 of
+  798) and `scriptsCoveredServer` 55.8 % (198 of 355). The phase aimed at 70 %. The members
+  that keep most of the server's scripts out now are graphics (`graphicType`, `paths`,
+  `pathPoints`), `layer`, `units`, the language's (`unload`, `addEventListener`) and UXP's
+  `storage`.
