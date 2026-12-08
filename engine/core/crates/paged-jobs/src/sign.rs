@@ -16,7 +16,7 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Signed temporary output URLs (engine ADR 1361): a job's output served by
+//! Signed temporary output URLs (engine ADR 1362): a job's output served by
 //! paged itself to whoever holds the URL until it expires, so a client
 //! without storage of its own gets its results. The signature is
 //! HMAC-SHA256 under the server's key over the method, the path and the
