@@ -23,7 +23,10 @@
 //! (engine ADR 1328), are here.
 
 use paged_host_api::options::PdfExportOptions;
-pub use paged_host_api::profiles::{export_profiles, pdf_profile, PDF_PROFILES};
+pub use paged_host_api::profiles::{
+    document_profile, export_profiles, pdf_profile, DOCUMENT_PROFILES, PDF_PROFILES,
+};
+use paged_host_api::NewDocument;
 
 use crate::error::{Error, Result};
 
@@ -44,20 +47,94 @@ pub fn resolve_pdf(options: &PdfExportOptions) -> Result<PdfExportOptions> {
     Ok(options.over(&profile))
 }
 
-/// An export profile of the operator's: paged's PDF options under a name of
-/// their own, read from a configuration home's `profiles/<name>.json`
-/// (engine ADR 1328). Its options may name one of paged's profiles as their
+/// A profile of the operator's: paged's PDF options under a name of their
+/// own, read from a configuration home's `profiles/<name>.json` (engine ADR
+/// 1328), or a new document's settings from `profiles/documents/<name>.json`
+/// (engine ADR 1357). Its options may name one of paged's profiles as their
 /// base (`"profile": "print"`).
 #[derive(Debug, Clone, PartialEq)]
 pub struct NamedProfile {
     pub name: String,
-    pub pdf: PdfExportOptions,
+    pub options: ProfileOptions,
+}
+
+/// What a [`NamedProfile`] sets.
+#[derive(Debug, Clone, PartialEq)]
+pub enum ProfileOptions {
+    Pdf(PdfExportOptions),
+    Document(NewDocument),
+}
+
+impl NamedProfile {
+    /// The PDF options of a PDF profile.
+    pub fn pdf(&self) -> Option<&PdfExportOptions> {
+        match &self.options {
+            ProfileOptions::Pdf(pdf) => Some(pdf),
+            ProfileOptions::Document(_) => None,
+        }
+    }
+
+    /// The settings of a document profile.
+    pub fn document(&self) -> Option<&NewDocument> {
+        match &self.options {
+            ProfileOptions::Document(doc) => Some(doc),
+            ProfileOptions::Pdf(_) => None,
+        }
+    }
 }
 
 /// The profiles in `dir`: each `<name>.json` holds paged's PDF options (as
-/// a script's option object spells them). A file that does not parse, or
-/// that takes one of paged's own names, is an error.
+/// a script's option object spells them), each `documents/<name>.json` a
+/// new document's settings. A file that does not parse, or that takes one
+/// of paged's own names, is an error.
 pub fn load_profiles(dir: &std::path::Path) -> Result<Vec<NamedProfile>> {
+    let mut out = Vec::new();
+    for (file, name) in json_files(dir)? {
+        if pdf_profile(&name).is_some() {
+            return Err(Error::invalid(format!(
+                "{}: `{name}` is one of paged's own profiles; name the file otherwise",
+                file.display()
+            )));
+        }
+        let pdf: PdfExportOptions = read_json(&file)?;
+        resolve_pdf(&pdf)?;
+        out.push(NamedProfile {
+            name,
+            options: ProfileOptions::Pdf(pdf),
+        });
+    }
+    let documents = dir.join("documents");
+    if documents.is_dir() {
+        for (file, name) in json_files(&documents)? {
+            if document_profile(&name).is_some() {
+                return Err(Error::invalid(format!(
+                    "{}: `{name}` is one of paged's own document profiles; name the file \
+                     otherwise",
+                    file.display()
+                )));
+            }
+            let doc: NewDocument = read_json(&file)?;
+            let resolved = resolve_document_with(&doc, &out)?;
+            resolved
+                .page_size()
+                .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
+            out.push(NamedProfile {
+                name,
+                options: ProfileOptions::Document(doc),
+            });
+        }
+    }
+    Ok(out)
+}
+
+fn read_json<T: serde::de::DeserializeOwned>(file: &std::path::Path) -> Result<T> {
+    let text = std::fs::read_to_string(file)
+        .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
+    serde_json::from_str(&text).map_err(|e| Error::invalid(format!("{}: {e}", file.display())))
+}
+
+/// The `.json` files directly in `dir`, sorted, with their stems.
+fn json_files(dir: &std::path::Path) -> Result<Vec<(std::path::PathBuf, String)>> {
     let mut files: Vec<std::path::PathBuf> = std::fs::read_dir(dir)
         .map_err(|e| Error::invalid(format!("{}: {e}", dir.display())))?
         .filter_map(std::result::Result::ok)
@@ -69,26 +146,50 @@ pub fn load_profiles(dir: &std::path::Path) -> Result<Vec<NamedProfile>> {
         })
         .collect();
     files.sort();
-    let mut out = Vec::new();
-    for file in files {
-        let name = file
-            .file_stem()
-            .map(|s| s.to_string_lossy().into_owned())
-            .unwrap_or_default();
-        if pdf_profile(&name).is_some() {
-            return Err(Error::invalid(format!(
-                "{}: `{name}` is one of paged's own profiles; name the file otherwise",
-                file.display()
-            )));
-        }
-        let text = std::fs::read_to_string(&file)
-            .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
-        let pdf: PdfExportOptions = serde_json::from_str(&text)
-            .map_err(|e| Error::invalid(format!("{}: {e}", file.display())))?;
-        resolve_pdf(&pdf)?;
-        out.push(NamedProfile { name, pdf });
+    Ok(files
+        .into_iter()
+        .map(|file| {
+            let name = file
+                .file_stem()
+                .map(|s| s.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            (file, name)
+        })
+        .collect())
+}
+
+/// Engine ADR 1357 — `spec` with the document profile it names applied
+/// under it (the operator's in `extra`, else paged's); a spec that names no
+/// profile is returned as it is.
+pub fn resolve_document_with(spec: &NewDocument, extra: &[NamedProfile]) -> Result<NewDocument> {
+    let Some(name) = &spec.profile else {
+        return Ok(spec.clone());
+    };
+    if let Some(found) = extra
+        .iter()
+        .find(|p| &p.name == name)
+        .and_then(NamedProfile::document)
+    {
+        let base = resolve_document_with(found, &[])?;
+        return Ok(spec.over(&base));
     }
-    Ok(out)
+    let base = document_profile(name).ok_or_else(|| {
+        let mut names: Vec<String> = export_profiles(paged_host_api::ProfileKind::NewDocument)
+            .into_iter()
+            .map(|p| p.name)
+            .collect();
+        names.extend(
+            extra
+                .iter()
+                .filter(|p| p.document().is_some())
+                .map(|p| p.name.clone()),
+        );
+        Error::invalid(format!(
+            "profile {name:?} is not a document profile: {}",
+            names.join(", ")
+        ))
+    })?;
+    Ok(spec.over(&base))
 }
 
 /// [`resolve_pdf`] with the operator's profiles `extra` beside paged's.
@@ -96,12 +197,13 @@ pub fn resolve_pdf_with(
     options: &PdfExportOptions,
     extra: &[NamedProfile],
 ) -> Result<PdfExportOptions> {
-    if let Some(found) = options
-        .profile
-        .as_ref()
-        .and_then(|name| extra.iter().find(|p| &p.name == name))
-    {
-        let base = resolve_pdf(&found.pdf)?;
+    if let Some(found) = options.profile.as_ref().and_then(|name| {
+        extra
+            .iter()
+            .find(|p| &p.name == name)
+            .and_then(NamedProfile::pdf)
+    }) {
+        let base = resolve_pdf(found)?;
         return Ok(options.over(&base));
     }
     resolve_pdf(options)
@@ -130,6 +232,39 @@ mod tests {
         assert_eq!(resolved.standard, "pdfx4", "the base profile's");
         assert!(resolved.bookmarks, "the operator's");
         assert!(resolved.tagged, "what was given");
+        // Engine ADR 1357 — a document profile beside them.
+        std::fs::create_dir(dir.path().join("documents")).unwrap();
+        std::fs::write(
+            dir.path().join("documents/house-book.json"),
+            r#"{"profile":"print-a4","pages":8,"bleed":[9,9,9,9]}"#,
+        )
+        .unwrap();
+        let extra = load_profiles(dir.path()).unwrap();
+        assert_eq!(extra.len(), 2);
+        let spec = resolve_document_with(
+            &NewDocument {
+                profile: Some("house-book".into()),
+                columns: Some(2),
+                ..NewDocument::default()
+            },
+            &extra,
+        )
+        .unwrap();
+        assert_eq!(spec.pages, 8, "the operator's");
+        assert!(spec.facing, "paged's base profile's");
+        assert_eq!(spec.columns, Some(2), "what was given");
+        assert_eq!(spec.bleed, Some([9.0; 4]));
+        assert!(resolve_document_with(
+            &NewDocument {
+                profile: Some("house".into()),
+                ..NewDocument::default()
+            },
+            &extra
+        )
+        .is_err());
+        std::fs::write(dir.path().join("documents/a4.json"), "{}").unwrap();
+        assert!(load_profiles(dir.path()).is_err(), "a page size is paged's");
+        std::fs::remove_file(dir.path().join("documents/a4.json")).unwrap();
         std::fs::write(dir.path().join("print.json"), "{}").unwrap();
         assert!(
             load_profiles(dir.path()).is_err(),
@@ -151,12 +286,12 @@ mod tests {
         assert_eq!((resolved.page_from, resolved.page_to), (Some(1), Some(1)));
         assert_eq!(resolved.profile, None);
         let unknown = resolve_pdf(&PdfExportOptions {
-            profile: Some("press".into()),
+            profile: Some("PDF/X-4:2008".into()),
             ..Default::default()
         })
         .unwrap_err();
-        assert!(unknown
-            .to_string()
-            .contains("standard, print, print-marks, print-x1a, print-x3, screen"));
+        assert!(unknown.to_string().contains(
+            "standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen"
+        ));
     }
 }

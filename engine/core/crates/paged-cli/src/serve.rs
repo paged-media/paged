@@ -304,15 +304,27 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
             out["error"] = json!(result.error);
         }
         if let Some(render) = call.get("render").filter(|r| r.is_object()) {
-            let page = render["page"].as_u64().unwrap_or(1).max(1);
-            let png = scratch.join("page.png");
-            let options = RenderOptions {
-                page: Some(page.to_string()),
-                all: false,
-                dpi: render["dpi"].as_f64().unwrap_or(96.0) as f32,
+            // Engine ADR 1356 — the render options a script names (page,
+            // dpi, format, quality, colorSpace, bleed, spreads, item,
+            // transparent); the image comes back under its format's name
+            // (`png`, `jpeg`).
+            let mut given = render.clone();
+            if given.get("page").is_none() && given.get("item").is_none() {
+                given["page"] = json!(1);
+            }
+            if given.get("dpi").is_none() {
+                given["dpi"] = json!(96.0);
+            }
+            let options: RenderOptions =
+                serde_json::from_value(given).map_err(|e| BadCall(format!("`render`: {e}")))?;
+            let format =
+                paged_host::render::ImageFormat::of(&options, std::path::Path::new("page.png"))?;
+            let (file, key) = match format {
+                paged_host::render::ImageFormat::Png => (scratch.join("page.png"), "png"),
+                paged_host::render::ImageFormat::Jpeg => (scratch.join("page.jpg"), "jpeg"),
             };
-            app.render_file(doc, &png, &options, |_| {})?;
-            out["png"] = json!(b64().encode(std::fs::read(&png)?));
+            app.render_file(doc, &file, &options, |_| {})?;
+            out[key] = json!(b64().encode(std::fs::read(&file)?));
         }
         let mut files = Vec::new();
         for ask in &asks {

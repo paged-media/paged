@@ -58,6 +58,21 @@ pub struct PdfOptions {
     /// Crop marks, registration marks, colour bars, page info.
     #[arg(long)]
     pub marks: bool,
+    /// Crop marks alone (engine ADR 1355).
+    #[arg(long)]
+    pub crop_marks: bool,
+    /// Registration marks alone.
+    #[arg(long)]
+    pub registration_marks: bool,
+    /// Colour bars alone.
+    #[arg(long)]
+    pub color_bars: bool,
+    /// Page information alone.
+    #[arg(long)]
+    pub page_info: bool,
+    /// The marks' distance from the trim, in points (default 6).
+    #[arg(long, value_name = "PT")]
+    pub marks_offset: Option<f32>,
     /// 0-based inclusive page range, e.g. `0-9`.
     #[arg(long, value_name = "FROM-TO")]
     pub pages: Option<String>,
@@ -81,6 +96,45 @@ pub struct PdfOptions {
     /// inch.
     #[arg(long, value_name = "PPI")]
     pub downsample_ppi: Option<f32>,
+    /// The effective resolution above which a colour picture is resampled
+    /// (default: 1.25 times --downsample-ppi).
+    #[arg(long, value_name = "PPI")]
+    pub downsample_above_ppi: Option<f32>,
+    /// Greyscale pictures' target (default: --downsample-ppi's).
+    #[arg(long, value_name = "PPI")]
+    pub gray_downsample_ppi: Option<f32>,
+    /// The resolution above which a greyscale picture is resampled.
+    #[arg(long, value_name = "PPI")]
+    pub gray_downsample_above_ppi: Option<f32>,
+    /// Monochrome (1-bit) pictures' target (default: never resampled).
+    #[arg(long, value_name = "PPI")]
+    pub mono_downsample_ppi: Option<f32>,
+    /// The resolution above which a monochrome picture is resampled.
+    #[arg(long, value_name = "PPI")]
+    pub mono_downsample_above_ppi: Option<f32>,
+    /// How pictures are compressed: `keep` (the default: a JPEG passes
+    /// through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for
+    /// continuous tone, lossless for flat art).
+    #[arg(long, value_name = "KIND")]
+    pub image_compression: Option<String>,
+    /// JPEG quality, 1 to 100 (default 90), where a picture is
+    /// JPEG-encoded.
+    #[arg(long, value_name = "N")]
+    pub jpeg_quality: Option<u8>,
+    /// Embed a font whole when the pages use at least this percentage of
+    /// its glyphs (default: always subset).
+    #[arg(long, value_name = "PERCENT")]
+    pub font_subset_below: Option<f32>,
+    /// A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X
+    /// levels fix their own.
+    #[arg(long, value_name = "VERSION")]
+    pub pdf_version: Option<String>,
+    /// No Link annotations for the document's hyperlinks.
+    #[arg(long)]
+    pub no_hyperlinks: bool,
+    /// The document's slug area inside the media box.
+    #[arg(long)]
+    pub include_slug: bool,
     /// `preserveNumbers` (the default) or `convertToDestination`.
     #[arg(long, value_name = "POLICY")]
     pub color_policy: Option<String>,
@@ -115,6 +169,11 @@ impl PdfOptions {
             output_intent: self.output_intent.clone(),
             output_condition: self.output_condition.clone(),
             marks: self.marks,
+            crop_marks: self.crop_marks,
+            registration_marks: self.registration_marks,
+            color_bars: self.color_bars,
+            page_info: self.page_info,
+            marks_offset: self.marks_offset,
             page_from,
             page_to,
             bookmarks: self.bookmarks,
@@ -126,6 +185,17 @@ impl PdfOptions {
                 .map(paged_host::export::parse_bleed)
                 .transpose()?,
             downsample_ppi: self.downsample_ppi,
+            downsample_above_ppi: self.downsample_above_ppi,
+            gray_downsample_ppi: self.gray_downsample_ppi,
+            gray_downsample_above_ppi: self.gray_downsample_above_ppi,
+            mono_downsample_ppi: self.mono_downsample_ppi,
+            mono_downsample_above_ppi: self.mono_downsample_above_ppi,
+            image_compression: self.image_compression.clone(),
+            jpeg_quality: self.jpeg_quality,
+            font_subset_below: self.font_subset_below,
+            pdf_version: self.pdf_version.clone(),
+            hyperlinks: self.no_hyperlinks.then_some(false),
+            include_slug: self.include_slug,
             color_policy: self.color_policy.clone(),
             flattener: self.flattener.clone(),
             flattener_preset: self.flattener_preset.clone(),

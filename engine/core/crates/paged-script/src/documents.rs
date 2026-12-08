@@ -229,14 +229,25 @@ pub(crate) fn close(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
 
 /// `paged.exportDocument(handle, path, options?)` → the export's report.
 /// The format follows the path: `.pdf` (the options are `PdfExportOptions`),
-/// `.idml`, `.paged`, `.png` (the options are `RenderOptions`).
+/// `.idml`, `.paged`, `.png`, `.jpg`/`.jpeg` (the options are
+/// `RenderOptions`, engine ADR 1356); an option object's `format` (`png`,
+/// `jpeg`) names an image format whatever the path.
 pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let doc = doc_arg(args.get_or_undefined(0), ctx)?;
     let to = path_arg(args.get_or_undefined(1), ctx)?;
-    let ext = to.extension().map(str::to_ascii_lowercase);
     let opts = args.get_or_undefined(2);
+    let image_format = opts
+        .as_object()
+        .map(|o| o.get(js_string!("format"), ctx))
+        .transpose()?
+        .and_then(|v| v.as_string().map(|s| s.to_std_string_escaped()))
+        .filter(|f| matches!(f.as_str(), "png" | "jpeg" | "jpg"));
+    let ext = match image_format {
+        Some(_) => Some("png".to_string()),
+        None => to.extension().map(str::to_ascii_lowercase),
+    };
     let report = match ext.as_deref() {
-        Some("png") => {
+        Some("png" | "jpg" | "jpeg") => {
             let render: RenderOptions = options(opts, "export", ctx)?;
             on_host("exporting a document", ctx, |h| h.render(doc, &to, &render))?
         }
@@ -268,7 +279,9 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
         _ => {
             return Err(throw(
                 "invalidPath",
-                format!("cannot tell the format of {to} — name it .pdf, .idml, .paged or .png"),
+                format!(
+                    "cannot tell the format of {to} — name it .pdf, .idml, .paged, .png or .jpg"
+                ),
                 ctx,
             ))
         }

@@ -35,20 +35,56 @@ pub fn parse_size(spec: &str) -> Result<(f32, f32)> {
     Ok(spec.page_size()?)
 }
 
-pub fn run(size: &str, pages: u32, facing: bool, out: &Path, format: &str) -> Result<()> {
-    let spec = NewDocument {
-        size: Some(size.to_string()),
+/// The new document `paged new`'s flags spell: `edges` are the margins,
+/// the bleed and the slug, each `T,I,B,O` in points.
+#[allow(clippy::too_many_arguments)]
+pub fn spec(
+    profile: Option<String>,
+    size: Option<String>,
+    pages: u32,
+    facing: bool,
+    orientation: Option<String>,
+    edges: [Option<String>; 3],
+    columns: Option<u32>,
+    gutter: Option<f32>,
+) -> Result<NewDocument> {
+    let [margins, bleed, slug] = edges.map(|e| {
+        e.as_deref()
+            .map(paged_host::export::parse_bleed)
+            .transpose()
+    });
+    Ok(NewDocument {
+        profile,
+        size,
         pages,
         facing,
+        orientation,
+        margins: margins?,
+        columns,
+        gutter,
+        bleed: bleed?,
+        slug: slug?,
         ..NewDocument::default()
-    };
-    let (width_pt, height_pt) = spec.page_size()?;
+    })
+}
+
+pub fn run(spec: &NewDocument, out: &Path, format: &str) -> Result<()> {
     let format = match ExportFormat::parse(format) {
         Some(f @ (ExportFormat::Idml | ExportFormat::Paged)) => f,
         _ => bail!("unsupported format {format:?} (idml|paged)"),
     };
     let mut app = App::new(AppOptions::default());
-    let doc = app.create_document(&spec)?;
+    let doc = app.create_document(spec)?;
+    let info = paged_host_api::DocumentHost::info(&app, doc)?;
+    let (pages, facing) = (info.pages, spec.facing);
+    let (width_pt, height_pt) = app
+        .session(doc)?
+        .model()?
+        .handle()
+        .page_sizes_pt
+        .first()
+        .copied()
+        .unwrap_or_default();
     let bytes = app.export_file(doc, out, format, &PdfExportOptions::default())?;
     let what = match pages {
         0 | 1 => format!("one {width_pt:.0} × {height_pt:.0} pt page"),

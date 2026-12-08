@@ -863,6 +863,102 @@
         },
         {
           "fields": [
+            "cropMarks"
+          ],
+          "flag": "crop-marks"
+        },
+        {
+          "fields": [
+            "registrationMarks"
+          ],
+          "flag": "registration-marks"
+        },
+        {
+          "fields": [
+            "colorBars"
+          ],
+          "flag": "color-bars"
+        },
+        {
+          "fields": [
+            "pageInfo"
+          ],
+          "flag": "page-info"
+        },
+        {
+          "fields": [
+            "marksOffset"
+          ],
+          "flag": "marks-offset"
+        },
+        {
+          "fields": [
+            "downsampleAbovePpi"
+          ],
+          "flag": "downsample-above-ppi"
+        },
+        {
+          "fields": [
+            "grayDownsamplePpi"
+          ],
+          "flag": "gray-downsample-ppi"
+        },
+        {
+          "fields": [
+            "grayDownsampleAbovePpi"
+          ],
+          "flag": "gray-downsample-above-ppi"
+        },
+        {
+          "fields": [
+            "monoDownsamplePpi"
+          ],
+          "flag": "mono-downsample-ppi"
+        },
+        {
+          "fields": [
+            "monoDownsampleAbovePpi"
+          ],
+          "flag": "mono-downsample-above-ppi"
+        },
+        {
+          "fields": [
+            "imageCompression"
+          ],
+          "flag": "image-compression"
+        },
+        {
+          "fields": [
+            "jpegQuality"
+          ],
+          "flag": "jpeg-quality"
+        },
+        {
+          "fields": [
+            "fontSubsetBelow"
+          ],
+          "flag": "font-subset-below"
+        },
+        {
+          "fields": [
+            "pdfVersion"
+          ],
+          "flag": "pdf-version"
+        },
+        {
+          "fields": [
+            "hyperlinks"
+          ],
+          "flag": "no-hyperlinks"
+        },
+        {
+          "fields": [
+            "includeSlug"
+          ],
+          "flag": "include-slug"
+        },
+        {
+          "fields": [
             "colorPolicy"
           ],
           "flag": "color-policy"
@@ -910,6 +1006,60 @@
             "dpi"
           ],
           "flag": "dpi"
+        },
+        {
+          "fields": [
+            "pages"
+          ],
+          "flag": "pages"
+        },
+        {
+          "fields": [
+            "spreads"
+          ],
+          "flag": "spreads"
+        },
+        {
+          "fields": [
+            "item"
+          ],
+          "flag": "item"
+        },
+        {
+          "fields": [
+            "format"
+          ],
+          "flag": "format"
+        },
+        {
+          "fields": [
+            "quality"
+          ],
+          "flag": "quality"
+        },
+        {
+          "fields": [
+            "colorSpace"
+          ],
+          "flag": "color-space"
+        },
+        {
+          "fields": [
+            "antiAlias"
+          ],
+          "flag": "no-anti-alias"
+        },
+        {
+          "fields": [
+            "bleed"
+          ],
+          "flag": "bleed"
+        },
+        {
+          "fields": [
+            "transparent"
+          ],
+          "flag": "transparent"
         }
       ],
       "flags": "render",
@@ -1006,6 +1156,12 @@
       "fields": [
         {
           "fields": [
+            "profile"
+          ],
+          "flag": "profile"
+        },
+        {
+          "fields": [
             "size"
           ],
           "flag": "size"
@@ -1021,6 +1177,42 @@
             "facing"
           ],
           "flag": "facing"
+        },
+        {
+          "fields": [
+            "orientation"
+          ],
+          "flag": "orientation"
+        },
+        {
+          "fields": [
+            "margins"
+          ],
+          "flag": "margins"
+        },
+        {
+          "fields": [
+            "columns"
+          ],
+          "flag": "columns"
+        },
+        {
+          "fields": [
+            "gutter"
+          ],
+          "flag": "gutter"
+        },
+        {
+          "fields": [
+            "bleed"
+          ],
+          "flag": "bleed"
+        },
+        {
+          "fields": [
+            "slug"
+          ],
+          "flag": "slug"
         }
       ],
       "flags": "new",

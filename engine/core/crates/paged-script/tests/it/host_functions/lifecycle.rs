@@ -300,12 +300,12 @@ fn export_profiles() {
     covers!("script:paged.exportProfiles");
     let out = output(
         r#"console.log(paged.exportProfiles("pdf").map(p => p.name).join(","));
-           try { paged.exportProfiles("press") } catch (e) { console.log(e.code) }"#,
+           try { paged.exportProfiles("ink") } catch (e) { console.log(e.code) }"#,
     );
     assert_eq!(
         out,
         [
-            "[log] standard,print,print-marks,print-x1a,print-x3,screen",
+            "[log] standard,print,print-marks,print-x1a,print-x3,press,proof,small,screen",
             "[log] invalidValue"
         ]
     );

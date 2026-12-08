@@ -20,10 +20,20 @@ const doc = paged.open("templates/card.idml", { copy: true }); // OpenOptions
 doc.pages[0].frames.itemByName("headline").story.content = "Hello";
 doc.export("out/card.pdf", { profile: "print", marks: true }); // PdfExportOptions
 doc.render("out/card.png", { page: 1, dpi: 72 }); // RenderOptions
+doc.export("out/spread.jpg", {
+  pages: "2-3",
+  spreads: true,
+  dpi: 150,
+  quality: 80,
+});
 doc.saveCopy("out/card.paged");
 doc.close();
 
-const fresh = paged.create({ size: "a4", pages: 2, facing: true }); // NewDocument
+const fresh = paged.create({
+  profile: "print-a4",
+  pages: 2,
+  bleed: [9, 9, 9, 9],
+}); // NewDocument
 fresh.save("out/blank.idml");
 ```
 
@@ -34,7 +44,7 @@ fresh.save("out/blank.idml");
 | `paged.documents()`, `paged.activeDocument()`                 | the same                                         | The open documents; the one `paged.*` acts on.                    |
 | `doc.save(path?)`, `doc.saveCopy(path)`                       | `paged.saveDocument`                             | `.idml` writes IDML, anything else `.paged`.                      |
 | `doc.close({ save }?)`                                        | `paged.closeDocument`                            | Unsaved changes are dropped unless `save`.                        |
-| `doc.export(path, options?)`                                  | `paged.exportDocument`                           | By extension: `.pdf`, `.idml`, `.paged`, `.png`.                  |
+| `doc.export(path, options?)`                                  | `paged.exportDocument`                           | By extension: `.pdf`, `.idml`, `.paged`, `.png`, `.jpg`.          |
 | `doc.render(path, options?)`, `doc.package(folder, options?)` | `paged.renderDocument`, `paged.packageDocument`  | What `paged render` and `paged package` write.                    |
 | `doc.fillTemplate(values)`                                    | `paged.fillTemplate`                             | What `paged template fill` does.                                  |
 | `doc.activate()`, `doc.within(f)`                             | `paged.activateDocument`, `paged.selectDocument` | Make it the active document; run `f` with `paged.*` acting on it. |
@@ -51,6 +61,29 @@ CMYK output intent: `outputIntent` names a registered profile, else the working
 space's is used, as `paged export --profile print` does. `standard: "pdfx1a"` or
 `"pdfx3"` without a `flattener` refuses a document that holds transparency, naming
 its pages and objects.
+
+`press`, `proof` and `small` (engine ADR 1355) are plain PDFs for a press (colour
+converted to the output intent), for proofs (a tagged structure) and of the smallest
+size. They set the options a print preset needs, which every surface names alike:
+`pdfVersion` (`1.4` to `1.7`), the pictures' targets and thresholds by kind
+(`downsamplePpi`/`downsampleAbovePpi` for colour, `grayDownsample*`, `monoDownsample*`),
+`imageCompression` (`keep`, `zip`, `jpeg`, `auto`) with `jpegQuality`,
+`fontSubsetBelow` (embed a font whole from that share of glyphs used), each printer's
+mark alone (`cropMarks`, `registrationMarks`, `colorBars`, `pageInfo`, `marksOffset`),
+`hyperlinks: false` and `includeSlug`.
+
+Images (engine ADR 1356) are PNG or JPEG, by the path's extension or `format`:
+`pages` (`1-3,5`), `all`, `spreads` (each image a spread), `item` (one item alone,
+cropped to what it draws), `dpi`, `quality`, `colorSpace` (`rgb` or `gray`), `bleed`
+and `transparent` (a PNG). The first file is the path, the others after it
+(`out/spread-3.jpg`), or into a folder the path names as `page-NNN.png`. A CMYK image
+is refused: export a PDF for CMYK.
+
+A new document (engine ADR 1357) starts from a document profile: a page size's name,
+`print-a4` or `print-letter` (facing pages, 36 pt margins, one column, a 12 pt gutter),
+or the operator's (a configuration home's `profiles/documents/<name>.json`, a
+`NewDocument` that may name a profile of its own); `paged.exportProfiles("newDocument")`
+lists them. `orientation`, `margins`, `columns`, `gutter`, `bleed` and `slug` override it.
 
 ### Links and fonts
 

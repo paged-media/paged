@@ -36,7 +36,7 @@ use crate::model::CanvasModel;
 use paged_export_pdf::{
     BleedOptions, ExportColorPolicy, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles,
     ExportSession, FlattenText, FlattenerKind, FlattenerPreset, FlattenerSettings, FontByteSource,
-    ImageOptions, MarkOptions, PdfStandard, RestrictedFontPolicy,
+    ImageCompression, ImageOptions, MarkOptions, PdfStandard, RestrictedFontPolicy,
 };
 
 /// Result of [`CanvasExportSession::finish`]: the serialised PDF plus
@@ -630,6 +630,24 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         (None, Some(to)) => Some((0, to as usize)),
         (None, None) => None,
     };
+    let compression = match wire.image_compression.as_deref() {
+        None => ImageCompression::Keep,
+        Some(name) => ImageCompression::from_name(name)
+            .ok_or_else(|| format!("unknown image compression: {name}"))?,
+    };
+    let pdf_version = match wire.pdf_version.as_deref() {
+        None => None,
+        Some(v) => Some(match v {
+            "1.4" => (1, 4),
+            "1.5" => (1, 5),
+            "1.6" => (1, 6),
+            "1.7" => (1, 7),
+            other => return Err(format!("unknown PDF version: {other} (1.4 to 1.7)")),
+        }),
+    };
+    if wire.jpeg_quality.is_some_and(|q| !(1..=100).contains(&q)) {
+        return Err("jpegQuality is 1 to 100".into());
+    }
     Ok(ExportOptions {
         bookmarks: Vec::new(),
         comments: Vec::new(),
@@ -652,11 +670,21 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         },
         images: ImageOptions {
             downsample_ppi: wire.downsample_ppi,
-            jpeg_quality: None,
+            downsample_above_ppi: wire.downsample_above_ppi,
+            gray_downsample_ppi: wire.gray_downsample_ppi,
+            gray_downsample_above_ppi: wire.gray_downsample_above_ppi,
+            mono_downsample_ppi: wire.mono_downsample_ppi,
+            mono_downsample_above_ppi: wire.mono_downsample_above_ppi,
+            compression,
+            jpeg_quality: wire.jpeg_quality,
         },
         restricted_fonts,
         effect_dpi: wire.effect_dpi.unwrap_or(150.0),
         title: wire.title.clone(),
         flattener,
+        pdf_version,
+        font_subset_below: wire.font_subset_below,
+        hyperlinks: wire.hyperlinks.unwrap_or(true),
+        include_slug: wire.include_slug,
     })
 }

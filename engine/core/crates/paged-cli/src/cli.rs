@@ -65,7 +65,9 @@ pub enum Command {
         /// Resolution. 72 makes one pixel one point.
         #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
         dpi: f32,
-        /// Output PNG (or directory, with `--all`).
+        #[command(flatten)]
+        image: ImageArgs,
+        /// Output PNG or JPEG (or directory, with `--all`).
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -159,15 +161,39 @@ pub enum Command {
     },
     /// Mint a blank document.
     New {
-        /// letter | legal | tabloid | a3 | a4 | a5, or WxH in points.
-        #[arg(long, default_value = paged_host_api::DEFAULT_PAGE_SIZE)]
-        size: String,
+        /// A document profile the settings start from: a page size's name,
+        /// print-a4, print-letter, or the operator's. A flag given wins over
+        /// the profile's value.
+        #[arg(long, value_name = "PROFILE")]
+        profile: Option<String>,
+        /// letter | legal | tabloid | a3 | a4 | a5, or WxH in points
+        /// (default: the profile's, else letter).
+        #[arg(long)]
+        size: Option<String>,
         /// How many pages.
         #[arg(long, default_value_t = 1)]
         pages: u32,
         /// Facing spreads, page 1 a right-hand page.
         #[arg(long)]
         facing: bool,
+        /// `portrait` or `landscape`.
+        #[arg(long, value_name = "ORIENTATION")]
+        orientation: Option<String>,
+        /// Every page's margins, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
+        #[arg(long, value_name = "T,I,B,O")]
+        margins: Option<String>,
+        /// Every page's columns.
+        #[arg(long, value_name = "N")]
+        columns: Option<u32>,
+        /// The gap between columns, in points.
+        #[arg(long, value_name = "PT")]
+        gutter: Option<f32>,
+        /// The document's bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
+        #[arg(long, value_name = "T,I,B,O")]
+        bleed: Option<String>,
+        /// The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
+        #[arg(long, value_name = "T,I,B,O")]
+        slug: Option<String>,
         /// idml | paged
         #[arg(long, default_value = "paged")]
         format: String,
@@ -971,5 +997,59 @@ mod tests {
             "these arguments carry no doc comment, so the generated page shows a \
              bare flag with nothing beside it: {bare:?}"
         );
+    }
+}
+
+/// Engine ADR 1356 — what `paged render` draws beside a page and how it
+/// encodes it.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct ImageArgs {
+    /// Pages by number, `1-3,5`: one file each, the first at `-o`, the
+    /// others after it (`name-5.png`), or into a directory `-o` names.
+    #[arg(long, value_name = "LIST")]
+    pub pages: Option<String>,
+    /// Each image is the spread of the pages chosen, its pages side by side.
+    #[arg(long)]
+    pub spreads: bool,
+    /// An item by id: the image is that item alone, cropped to what it draws.
+    #[arg(long, value_name = "ID")]
+    pub item: Option<String>,
+    /// `png` or `jpeg` (default: `-o`'s extension, else PNG).
+    #[arg(long, value_name = "FORMAT")]
+    pub format: Option<String>,
+    /// JPEG quality, 1 to 100 (default 90).
+    #[arg(long, value_name = "N")]
+    pub quality: Option<u8>,
+    /// `rgb` (the default) or `gray`.
+    #[arg(long, value_name = "SPACE")]
+    pub color_space: Option<String>,
+    /// No anti-aliasing (refused: the rasteriser always smooths edges).
+    #[arg(long)]
+    pub no_anti_alias: bool,
+    /// The document's bleed around the page.
+    #[arg(long)]
+    pub bleed: bool,
+    /// A PNG's uncovered pixels transparent instead of paper white.
+    #[arg(long)]
+    pub transparent: bool,
+}
+
+impl ImageArgs {
+    /// The render options these flags and the page flags spell.
+    pub fn options(&self, page: Option<String>, all: bool, dpi: f32) -> paged_host::RenderOptions {
+        paged_host::RenderOptions {
+            page,
+            all,
+            dpi,
+            pages: self.pages.clone(),
+            spreads: self.spreads,
+            item: self.item.clone(),
+            format: self.format.clone(),
+            quality: self.quality,
+            color_space: self.color_space.clone(),
+            anti_alias: self.no_anti_alias.then_some(false),
+            bleed: self.bleed,
+            transparent: self.transparent,
+        }
     }
 }

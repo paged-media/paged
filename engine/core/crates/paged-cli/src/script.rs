@@ -297,8 +297,8 @@ pub fn run(
         // script authored rather than of a reloaded copy of the input.
         let render = paged_host::RenderOptions {
             page: Some(opts.page.clone()),
-            all: false,
             dpi: opts.dpi,
+            ..paged_host::RenderOptions::default()
         };
         app.render_file(doc, png, &render, |page| {
             crate::render::say_rendered(page, opts.dpi)

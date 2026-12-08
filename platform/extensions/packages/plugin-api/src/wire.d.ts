@@ -6587,6 +6587,51 @@ export interface ExportPdfWireOptions {
      */
     downsamplePpi?: number | null;
     /**
+     * Engine ADR 1355 — the effective ppi above which a colour picture
+     * is resampled to `downsamplePpi`; `None` = 1.25 × the target.
+     */
+    downsampleAbovePpi?: number | null;
+    /**
+     * Greyscale pictures\' target and threshold; `None` = the colour ones.
+     */
+    grayDownsamplePpi?: number | null;
+    grayDownsampleAbovePpi?: number | null;
+    /**
+     * Monochrome (1-bit) pictures\' target and threshold; `None` = never
+     * resampled.
+     */
+    monoDownsamplePpi?: number | null;
+    monoDownsampleAbovePpi?: number | null;
+    /**
+     * \"keep\" (default: a JPEG passes through, the rest Flate) |
+     * \"zip\" | \"jpeg\" | \"auto\" (JPEG for continuous tone, Flate for
+     * flat art).
+     */
+    imageCompression?: string | null;
+    /**
+     * JPEG quality, 1-100, where a picture is JPEG-encoded (default 90).
+     */
+    jpegQuality?: number | null;
+    /**
+     * Engine ADR 1355 — embed a font whole when the pages use at least
+     * this percentage of its glyphs; `None` = always subset.
+     */
+    fontSubsetBelow?: number | null;
+    /**
+     * Engine ADR 1355 — a plain PDF\'s header version, \"1.4\" to \"1.7\"
+     * (the default); the PDF/X levels fix their own.
+     */
+    pdfVersion?: string | null;
+    /**
+     * Engine ADR 1355 — the document\'s hyperlinks as Link annotations;
+     * `None` = yes.
+     */
+    hyperlinks?: boolean | null;
+    /**
+     * Engine ADR 1355 — the document\'s slug area inside the media box.
+     */
+    includeSlug?: boolean;
+    /**
      * Raster resolution for effect soft-mask stamps (default 150).
      */
     effectDpi?: number | null;

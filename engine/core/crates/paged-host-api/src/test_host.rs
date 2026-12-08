@@ -276,7 +276,7 @@ impl DocumentHost for TestHost {
                 Vec::new(),
                 model.page_count() as u32,
             ),
-            ExportRequest::Jpeg { .. } | ExportRequest::Png { .. } => {
+            ExportRequest::Image { .. } => {
                 return Err(HostError::new(
                     HostErrorKind::Unsupported,
                     "the test host exports no images",

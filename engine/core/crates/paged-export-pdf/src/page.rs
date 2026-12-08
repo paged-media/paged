@@ -61,24 +61,13 @@ pub(crate) fn export_page(
     // declared preference; marks margin only when marks are on.
     let bleed = input.options.bleed.override_pt.unwrap_or(input.doc_bleed);
     let [bleed_top, bleed_left, bleed_bottom, bleed_right] = bleed;
-    let marks_on = input.options.marks.crop_marks
-        || input.options.marks.registration_marks
-        || input.options.marks.color_bars
-        || input.options.marks.page_info;
-    let marks_margin = if marks_on {
-        let offset = if input.options.marks.offset_pt > 0.0 {
-            input.options.marks.offset_pt
-        } else {
-            6.0
-        };
-        offset + 18.0 + 6.0
-    } else {
-        0.0
-    };
-    let off_left = bleed_left + marks_margin;
-    let off_bottom = bleed_bottom + marks_margin;
-    let media_w = trim_w + bleed_left + bleed_right + marks_margin * 2.0;
-    let media_h = trim_h + bleed_top + bleed_bottom + marks_margin * 2.0;
+    let marks_on = crate::marks::marks_on(&input.options.marks);
+    let crate::marks::MediaLayout {
+        off_left,
+        off_bottom,
+        media_w,
+        media_h,
+    } = crate::marks::media_layout(input, bleed, trim_w, trim_h);
 
     // Boxes in PDF (y-up media) coords.
     let trim_box =
@@ -256,7 +245,11 @@ pub(crate) fn export_page(
     // over the glyphs it covers. Unresolved targets carry no PDF action
     // and are skipped.
     let mut link_annots: Vec<crate::writer::LinkAnnot> = Vec::new();
-    if let Some(table) = &list.link_regions {
+    if let Some(table) = list
+        .link_regions
+        .as_ref()
+        .filter(|_| input.options.hyperlinks)
+    {
         use paged_compose::LinkTarget;
         for region in &table.regions {
             let target = match &region.target {

@@ -27,18 +27,14 @@ use paged_host::RenderOptions;
 use crate::engine::Session;
 use crate::options::DocumentOptions;
 
-#[allow(clippy::too_many_arguments)]
-pub fn run(
-    doc: &Path,
-    opts: &DocumentOptions,
-    page: Option<String>,
-    all: bool,
-    dpi: f32,
-    out: &Path,
-) -> Result<()> {
+pub fn run(doc: &Path, opts: &DocumentOptions, render: &RenderOptions, out: &Path) -> Result<()> {
     let mut session = Session::new();
     let handle = opts.open(&mut session, doc)?;
-    render_pages(&mut session, &handle, page, all, dpi, out)
+    let dpi = render.dpi;
+    paged_host::render::render_pages(&mut session, &handle, render, out, |page| {
+        say_rendered(page, dpi)
+    })?;
+    Ok(())
 }
 
 /// Rasterise from an already-open session, so `paged script` can render
@@ -52,7 +48,12 @@ pub fn render_pages(
     dpi: f32,
     out: &Path,
 ) -> Result<()> {
-    let opts = RenderOptions { page, all, dpi };
+    let opts = RenderOptions {
+        page,
+        all,
+        dpi,
+        ..RenderOptions::default()
+    };
     paged_host::render::render_pages(session, handle, &opts, out, |page| say_rendered(page, dpi))?;
     Ok(())
 }

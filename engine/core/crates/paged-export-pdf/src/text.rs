@@ -225,11 +225,28 @@ pub fn write_fonts(
             }
         }
 
-        // Subset with the SAME remapper the content streams used.
-        let glyph_remapper = &usage.remapper;
         // The face of a collection the layout shaped with: the subset,
         // its metrics and its widths all come from that one face.
         let face_index = usage.face_id.map_or(0, |f| fonts.face_index(f));
+        // Subset with the SAME remapper the content streams used. Engine
+        // ADR 1355 — a font whose used share of glyphs reaches the
+        // threshold is embedded whole: the remaining glyphs are added
+        // after the used ones (whose ids the content already wrote), and
+        // its name carries no subset tag.
+        let whole_remapper = input.options.font_subset_below.and_then(|pct| {
+            let total = ttf_parser::Face::parse(face_bytes, face_index)
+                .ok()?
+                .number_of_glyphs();
+            let used = usage.remapper.num_gids();
+            (total > 0 && f32::from(used) * 100.0 >= pct * f32::from(total)).then(|| {
+                let mut all = usage.remapper.clone();
+                for gid in 0..total {
+                    all.remap(gid);
+                }
+                all
+            })
+        });
+        let glyph_remapper = whole_remapper.as_ref().unwrap_or(&usage.remapper);
         let subset = subsetter::subset(face_bytes, face_index, glyph_remapper)
             .map_err(|e| ExportError::Subset(format!("{e:?}")))?;
         let is_cff = {
@@ -252,12 +269,16 @@ pub fn write_fonts(
         let scale = 1000.0 / units;
 
         let old_gids: Vec<u16> = glyph_remapper.remapped_gids().collect();
-        let base_name = format!("{}+PAGED{}", subset_tag(&old_gids), font_id);
+        let base_name = if whole_remapper.is_some() {
+            format!("PAGED{font_id}")
+        } else {
+            format!("{}+PAGED{}", subset_tag(&old_gids), font_id)
+        };
 
         // Engine ADR 1335 — PDF 1.3 has no OpenType font file: under the
         // PDF/X levels written as PDF 1.3 a CFF face is embedded as its
         // bare (CID-keyed, as the subsetter writes it) CFF table.
-        let bare_cff = (is_cff && input.options.standard.pdf_version() < (1, 6))
+        let bare_cff = (is_cff && input.options.header_version() < (1, 6))
             .then(|| {
                 ttf_parser::RawFace::parse(&subset, 0)
                     .ok()

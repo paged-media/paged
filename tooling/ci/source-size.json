@@ -57,7 +57,7 @@
     "engine/core/crates/paged-canvas/src/mutate.rs": 2348,
     "engine/core/crates/paged-renderer/src/pipeline/text_frame.rs": 2322,
     "modules/doc/docx-export/src/splice.rs": 2316,
-    "engine/core/crates/paged-export-pdf/src/page.rs": 2310,
+    "engine/core/crates/paged-export-pdf/src/page.rs": 2303,
     "engine/core/crates/paged-kernels/src/families/gallery.rs": 2282,
     "engine/core/crates/paged-kernels/src/families/gen.rs": 2281,
     "engine/core/crates/paged-mutate/src/operation.rs": 2275,

@@ -200,6 +200,52 @@ fn exports_go_through_the_command_line_s_functions() {
         )
         .unwrap();
     assert_eq!((render.files, render.pages), (vec![p("/out/p.png")], 1));
+    // Engine ADR 1357 — a document from a profile, a flag over it.
+    let made = app
+        .create(&paged_host_api::NewDocument {
+            profile: Some("print-a4".into()),
+            pages: 3,
+            columns: Some(2),
+            bleed: Some([9.0; 4]),
+            ..Default::default()
+        })
+        .unwrap();
+    assert_eq!(app.info(made).unwrap().pages, 3);
+    let model = app.session(made).unwrap().model().unwrap();
+    assert_eq!(model.handle().page_sizes_pt[0].0.round(), 595.0);
+    assert_eq!(model.document_preference().bleed_top, 9.0);
+    assert_eq!(model.document_preference().facing_pages, Some(true));
+    // Engine ADR 1356 — a JPEG by its extension, at the resolution asked:
+    // the sample's 595.3 pt (A4) page at 36 ppi is 298 pixels wide.
+    let jpeg = app
+        .export(
+            a,
+            &ExportRequest::Image {
+                options: Box::new(RenderOptions {
+                    dpi: 36.0,
+                    quality: Some(80),
+                    color_space: Some("gray".into()),
+                    ..RenderOptions::default()
+                }),
+                to: p("/out/p.jpg"),
+            },
+        )
+        .unwrap();
+    assert_eq!(jpeg.files, vec![p("/out/p.jpg")]);
+    let bytes = std::fs::read(dir.path().join("out/p.jpg")).unwrap();
+    let info = paged_raster::probe(&bytes).unwrap();
+    assert_eq!(info.color_model, paged_raster::ColorModel::Gray);
+    assert_eq!(info.width, 298);
+    assert!(app
+        .render(
+            a,
+            &p("/out/t.jpg"),
+            &RenderOptions {
+                transparent: true,
+                ..RenderOptions::default()
+            },
+        )
+        .is_err());
     assert_eq!(
         app.export(
             a,
@@ -226,6 +272,9 @@ fn exports_go_through_the_command_line_s_functions() {
             "print-marks",
             "print-x1a",
             "print-x3",
+            "press",
+            "proof",
+            "small",
             "screen"
         ]
     );

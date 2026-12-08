@@ -149,3 +149,57 @@ pub fn emit_marks(
 
     content.restore_state();
 }
+
+/// Whether any printer's mark is on.
+pub(crate) fn marks_on(marks: &crate::MarkOptions) -> bool {
+    marks.crop_marks || marks.registration_marks || marks.color_bars || marks.page_info
+}
+
+/// Where the trim sits in the media box, and the media box's size.
+pub(crate) struct MediaLayout {
+    pub off_left: f32,
+    pub off_bottom: f32,
+    pub media_w: f32,
+    pub media_h: f32,
+}
+
+/// The media box around a `trim_w` × `trim_h` page: the bleed (`[top,
+/// left, bottom, right]`), the marks' margin when marks are on, and — engine
+/// ADR 1355 — with the slug included, an edge reaches the slug's extent
+/// where that is further out than the bleed and the marks.
+pub(crate) fn media_layout(
+    input: &crate::ExportInput<'_>,
+    bleed: [f32; 4],
+    trim_w: f32,
+    trim_h: f32,
+) -> MediaLayout {
+    let [bleed_top, bleed_left, bleed_bottom, bleed_right] = bleed;
+    let marks_margin = if marks_on(&input.options.marks) {
+        let offset = if input.options.marks.offset_pt > 0.0 {
+            input.options.marks.offset_pt
+        } else {
+            6.0
+        };
+        offset + 18.0 + 6.0
+    } else {
+        0.0
+    };
+    if input.options.include_slug {
+        let slug = input.doc_slug;
+        let outer = |bleed: f32, slug: f32| (bleed + marks_margin).max(slug);
+        let (left, bottom) = (outer(bleed_left, slug[1]), outer(bleed_bottom, slug[2]));
+        MediaLayout {
+            off_left: left,
+            off_bottom: bottom,
+            media_w: trim_w + left + outer(bleed_right, slug[3]),
+            media_h: trim_h + bottom + outer(bleed_top, slug[0]),
+        }
+    } else {
+        MediaLayout {
+            off_left: bleed_left + marks_margin,
+            off_bottom: bleed_bottom + marks_margin,
+            media_w: trim_w + bleed_left + bleed_right + marks_margin * 2.0,
+            media_h: trim_h + bleed_top + bleed_bottom + marks_margin * 2.0,
+        }
+    }
+}

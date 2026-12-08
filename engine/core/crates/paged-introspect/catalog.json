@@ -1636,7 +1636,7 @@
       "params": "(options?)",
       "returns": "Document",
       "kind": "document",
-      "summary": "Create an untitled document from a NewDocument (size: a name or WxH in pt, else widthPt and heightPt; pages; facing); it becomes the active document. What `paged new` makes. Needs a document host."
+      "summary": "Create an untitled document from a NewDocument (profile — a page size, print-a4, print-letter or the operator's — size: a name or WxH in pt, else widthPt and heightPt; pages; facing; orientation; margins; columns; gutter; bleed; slug); it becomes the active document. What `paged new` makes. Needs a document host."
     },
     {
       "name": "paged.documents",
@@ -1692,14 +1692,14 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, pageFrom, pageTo, bookmarks, tagged, comments, bleed, downsamplePpi, colorPolicy, flattener, flattenerPreset, flattenText), .idml and .paged with none, .png with RenderOptions. The same bytes `paged export` writes."
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, flattener, flattenerPreset, flattenText), .idml and .paged with none, .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
     },
     {
       "name": "paged.renderDocument",
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Render pages to PNG with RenderOptions (page: 1-based or a page id; all: one file per page into the folder path; dpi). The same files `paged render` writes."
+      "summary": "Render pages, spreads or an item to PNG or JPEG with RenderOptions (page: 1-based or a page id; pages: 1-3,5; all: one file per page into the folder path; dpi; spreads; item; format; quality; colorSpace: rgb or gray; bleed; transparent). The same files `paged render` writes."
     },
     {
       "name": "paged.packageDocument",
@@ -1755,7 +1755,7 @@
       "params": "(kind)",
       "returns": "[{name, kind, description}] JSON",
       "kind": "document",
-      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, print-x1a, print-x3, screen), newDocument (the page sizes) or image."
+      "summary": "The host's named profiles of a kind: pdf (standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen), newDocument (the page sizes, print-a4, print-letter) or image; the operator's beside paged's."
     },
     {
       "name": "paged.documentLinks",

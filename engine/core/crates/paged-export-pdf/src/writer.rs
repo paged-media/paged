@@ -173,6 +173,8 @@ pub struct DocState {
     pub device_cmyk: Option<std::sync::Arc<crate::color::DeviceCmyk>>,
     /// The standard the file is written to.
     pub standard: PdfStandard,
+    /// The `%PDF-` header's version (engine ADR 1355).
+    pub header_version: (u8, u8),
 }
 
 /// Whether an export to `input` must define `/DefaultRGB`: PDF/X-4 or
@@ -239,6 +241,7 @@ impl DocState {
                 .device_colour_only()
                 .then(|| std::sync::Arc::new(crate::color::DeviceCmyk::new(input))),
             standard: input.options.standard,
+            header_version: input.options.header_version(),
         }
     }
 
@@ -534,7 +537,7 @@ impl DocState {
             info.finish();
         }
 
-        let (major, minor) = standard.pdf_version();
+        let (major, minor) = self.header_version;
         self.pdf.set_version(major, minor);
         // The file identifier (the trailer's `/ID`, which PDF/X-4
         // requires): a digest of every object of the file, so the same
