@@ -1,0 +1,84 @@
+# A table of a story (engine ADR 1349): paged's table, its cells, its row
+# and column counts.
+name = "Table"
+collection = "Tables"
+address = "table"
+specifier = "table"
+
+# Its cells, row by row (a merged cell once).
+[[member]]
+name = "cells"
+type = "Cells"
+bind = "object:table.cells"
+
+# The body rows (paged's rows but the header and footer ones); written,
+# rows are added or removed at the end (paged's insertRow, deleteRow).
+# Its rows and columns, header and footer rows included.
+[[member]]
+name = "rows"
+type = "Rows"
+bind = "native:table-lines"
+
+[[member]]
+name = "columns"
+type = "Columns"
+bind = "native:table-lines"
+
+# The body rows (paged's rows but the header and footer ones); written,
+# rows are added or removed at the end (paged's insertRow, deleteRow).
+[[member]]
+name = "bodyRowCount"
+type = "number"
+access = "rw"
+bind = "native:table-counts"
+
+# The columns; written, columns are added or removed at the end.
+[[member]]
+name = "columnCount"
+type = "number"
+access = "rw"
+bind = "native:table-counts"
+
+[[member]]
+name = "headerRowCount"
+type = "number"
+bind = "object:table.tableHeaderRowCount"
+
+[[member]]
+name = "footerRowCount"
+type = "number"
+bind = "object:table.tableFooterRowCount"
+
+[[member]]
+name = "parentStory"
+type = "Story"
+bind = "object:table.story"
+
+# The table and its paragraph removed (paged's delete).
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:remove"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:object-id"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"

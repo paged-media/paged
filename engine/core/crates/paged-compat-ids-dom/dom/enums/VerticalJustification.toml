@@ -1,0 +1,32 @@
+# A text frame's vertical justification (paged's
+# `textFrameVerticalJustification`, IDML's spelling; engine ADR 1349).
+name = "VerticalJustification"
+catalog = "frame.textFrameVerticalJustification"
+
+[[value]]
+name = "BOTTOM_ALIGN"
+fourcc = "botm"
+value = 1651471469
+idml = "BottomAlign"
+source = "observed"
+
+[[value]]
+name = "CENTER_ALIGN"
+fourcc = "cent"
+value = 1667591796
+idml = "CenterAlign"
+source = "observed"
+
+[[value]]
+name = "JUSTIFY_ALIGN"
+fourcc = "jstf"
+value = 1785951334
+idml = "JustifyAlign"
+source = "observed"
+
+[[value]]
+name = "TOP_ALIGN"
+fourcc = "top "
+value = 1953460256
+idml = "TopAlign"
+source = "observed"

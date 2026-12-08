@@ -1,0 +1,105 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Find and replace (engine ADRs 1021, 1346): what to find, how its
+//! pattern reads, and a hit.
+
+use serde::{Deserialize, Serialize};
+use tsify_next::Tsify;
+
+/// Engine ADR 1021 — how a find pattern reads.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi)]
+#[serde(rename_all = "camelCase")]
+pub enum FindMode {
+    /// The text as written (Word's specials `^p` `^t` `^l` `^m` `^?` `^#`
+    /// `^$` `^^` still apply).
+    #[default]
+    Literal,
+    /// Word's wildcards: `?` `*` `@` `<` `>` `[…]` `[!…]` `{n;m}` `(…)`.
+    Wildcards,
+    /// An ECMAScript regular expression.
+    Regex,
+    /// An ECMAScript regular expression taken exactly as written (engine
+    /// ADR 1346): no `^x` specials, paragraphs separated by `\n` (a page
+    /// break's paragraph too), a forced line break U+2028, `^` and `$` the
+    /// searched text's start and end; an empty match is a hit (an
+    /// insertion point). In the replacement `$&` and `$0` are the found
+    /// text, `$1`… its groups and `$$` a dollar; nothing else is special.
+    Pattern,
+}
+
+/// Engine ADR 1021 — what to find.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct FindSpec {
+    pub find: String,
+    /// One story; every story when absent.
+    #[serde(default)]
+    pub story_id: Option<String>,
+    #[serde(default)]
+    pub mode: FindMode,
+    #[serde(default)]
+    pub match_case: bool,
+    #[serde(default)]
+    pub whole_word: bool,
+    /// Only hits in paragraphs of this style (`ParagraphStyle/<id>`).
+    #[serde(default)]
+    pub paragraph_style: Option<String>,
+    /// Only hits whose runs all carry this character style.
+    #[serde(default)]
+    pub character_style: Option<String>,
+    /// At most this many hits.
+    #[serde(default)]
+    pub limit: Option<u32>,
+    /// Only hits inside these story characters `[start, end]` of
+    /// `story_id` (engine ADR 1346): the text searched is the range's.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub range: Option<[u32; 2]>,
+}
+
+/// Engine ADR 1021 — one find hit.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize, Tsify)]
+#[cfg_attr(feature = "schema", derive(schemars::JsonSchema))]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct FindHit {
+    pub story_id: String,
+    /// `[start, end)` in caret offsets: UTF-8 bytes, one per paragraph
+    /// break (what `insertText` / `deleteRange` take).
+    pub start: u32,
+    pub end: u32,
+    /// The same hit in story characters (what `applyStyle` and the
+    /// story-range paths take).
+    pub char_start: u32,
+    pub char_end: u32,
+    /// The paragraph the hit starts in.
+    pub paragraph: u32,
+    /// The matched text.
+    pub text: String,
+    /// Up to 30 characters either side, within the paragraph.
+    pub context: String,
+    /// Where the hit starts in `context`, in bytes.
+    pub context_offset: u32,
+    /// The regex groups `$1`…, `None` for one that did not take part.
+    #[serde(default)]
+    pub groups: Vec<Option<String>>,
+}

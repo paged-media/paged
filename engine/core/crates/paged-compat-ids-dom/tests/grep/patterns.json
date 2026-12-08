@@ -1,0 +1,980 @@
+[
+  { "id": "lit-word", "find": "cat", "change": null, "options": {} },
+  { "id": "lit-words", "find": "the the", "change": null, "options": {} },
+  { "id": "lit-accented", "find": "Caf\u00e9", "change": null, "options": {} },
+  { "id": "lit-decomposed", "find": "e\u0301", "change": null, "options": {} },
+  {
+    "id": "lit-ligature-char",
+    "find": "\ufb01",
+    "change": null,
+    "options": {}
+  },
+  { "id": "lit-ffi", "find": "ffi", "change": null, "options": {} },
+  { "id": "lit-fi", "find": "fi", "change": null, "options": {} },
+  { "id": "lit-astral", "find": "\ud83d\ude00", "change": null, "options": {} },
+  {
+    "id": "lit-escaped-dollar",
+    "find": "\\$\\d",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-escaped-brackets",
+    "find": "\\[br\\]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-escaped-braces",
+    "find": "\\{c\\}",
+    "change": null,
+    "options": {}
+  },
+  { "id": "lit-close-bracket", "find": "]", "change": null, "options": {} },
+  { "id": "lit-close-brace", "find": "}", "change": null, "options": {} },
+  { "id": "lit-open-brace", "find": "{", "change": null, "options": {} },
+  { "id": "lit-escaped-dot", "find": "\\.", "change": null, "options": {} },
+  {
+    "id": "lit-unknown-escape-upper",
+    "find": "\\M",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-unknown-escape-lower",
+    "find": "\\i",
+    "change": null,
+    "options": {}
+  },
+  { "id": "lit-escaped-hyphen", "find": "\\-", "change": null, "options": {} },
+  { "id": "lit-escaped-at", "find": "\\@", "change": null, "options": {} },
+  { "id": "lit-escaped-plus", "find": "\\+", "change": null, "options": {} },
+  { "id": "lit-hex-braced", "find": "\\x{e9}", "change": null, "options": {} },
+  { "id": "lit-hex-two", "find": "\\xe9", "change": null, "options": {} },
+  {
+    "id": "lit-hex-astral",
+    "find": "\\x{1F600}",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-hex-surrogate",
+    "find": "\\x{d83d}",
+    "change": null,
+    "options": {}
+  },
+  { "id": "lit-hex-lf", "find": "\\x{a}", "change": null, "options": {} },
+  { "id": "lit-hex-cr", "find": "\\x{d}", "change": null, "options": {} },
+  { "id": "lit-hex-2028", "find": "\\x{2028}", "change": null, "options": {} },
+  { "id": "lit-quoted", "find": "\\Qa/b\\E", "change": null, "options": {} },
+  { "id": "lit-unknown-tilde", "find": "~!", "change": null, "options": {} },
+  { "id": "lit-escaped-quote", "find": "\\\"", "change": null, "options": {} },
+  {
+    "id": "lit-escaped-apostrophe",
+    "find": "\\'",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-soft-hyphen-skipped",
+    "find": "softhy",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-soft-hyphen-dot",
+    "find": "soft.hy",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-soft-hyphen-named",
+    "find": "soft~-hy",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-zero-widths-skipped",
+    "find": "zwnjend",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "lit-zero-width-dot",
+    "find": "zw.nj",
+    "change": null,
+    "options": {}
+  },
+  { "id": "class-w", "find": "\\w", "change": null, "options": {} },
+  { "id": "class-w-run", "find": "\\w+", "change": null, "options": {} },
+  { "id": "class-W", "find": "\\W", "change": null, "options": {} },
+  { "id": "class-d", "find": "\\d", "change": null, "options": {} },
+  { "id": "class-d-run", "find": "\\d+", "change": null, "options": {} },
+  { "id": "class-D", "find": "\\D", "change": null, "options": {} },
+  { "id": "class-s", "find": "\\s", "change": null, "options": {} },
+  { "id": "class-S-run", "find": "\\S+", "change": null, "options": {} },
+  { "id": "class-l-run", "find": "\\l+", "change": null, "options": {} },
+  { "id": "class-u-run", "find": "\\u+", "change": null, "options": {} },
+  { "id": "class-L", "find": "\\L", "change": null, "options": {} },
+  { "id": "class-U", "find": "\\U", "change": null, "options": {} },
+  { "id": "class-h", "find": "\\h", "change": null, "options": {} },
+  { "id": "class-H-run", "find": "\\H+", "change": null, "options": {} },
+  { "id": "class-v", "find": "\\v", "change": null, "options": {} },
+  { "id": "class-V-run", "find": "\\V+", "change": null, "options": {} },
+  { "id": "class-R", "find": "\\R", "change": null, "options": {} },
+  { "id": "class-X", "find": "\\X", "change": null, "options": {} },
+  { "id": "class-C", "find": "\\C", "change": null, "options": {} },
+  { "id": "class-dot", "find": ".", "change": null, "options": {} },
+  { "id": "class-dot-all", "find": "(?s).", "change": null, "options": {} },
+  {
+    "id": "class-not-letter",
+    "find": "[^\\l\\u]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "class-not-cr", "find": "[^\\r]", "change": null, "options": {} },
+  { "id": "class-cr", "find": "[\\r]", "change": null, "options": {} },
+  { "id": "class-lf", "find": "[\\n]", "change": null, "options": {} },
+  { "id": "class-W-or-d", "find": "[\\W\\d]", "change": null, "options": {} },
+  { "id": "class-not-w-s", "find": "[^\\w\\s]", "change": null, "options": {} },
+  { "id": "class-in-S", "find": "[\\S]", "change": null, "options": {} },
+  { "id": "class-in-D", "find": "[\\D]", "change": null, "options": {} },
+  { "id": "class-u-or-d", "find": "[\\u\\d]+", "change": null, "options": {} },
+  { "id": "class-in-L", "find": "[\\L]", "change": null, "options": {} },
+  {
+    "id": "class-bracket-first",
+    "find": "[]a]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "class-not-bracket-first",
+    "find": "[^]a]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "class-hyphen-last", "find": "[a-]", "change": null, "options": {} },
+  { "id": "class-dot-literal", "find": "[.]", "change": null, "options": {} },
+  { "id": "class-dollar-caret", "find": "[$^]", "change": null, "options": {} },
+  { "id": "class-tilde-e", "find": "[~e]", "change": null, "options": {} },
+  { "id": "class-tildes", "find": "[~8~e]", "change": null, "options": {} },
+  { "id": "class-range", "find": "[A-C]+", "change": null, "options": {} },
+  {
+    "id": "class-astral",
+    "find": "[\\x{1f600}]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "class-surrogate",
+    "find": "[\\x{d83d}]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "class-p-is-letter",
+    "find": "[\\p{L}]+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "class-not-p-s",
+    "find": "[^\\p{L}\\s]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "class-apostrophe-x", "find": "['x]", "change": null, "options": {} },
+  {
+    "id": "class-escaped-quote",
+    "find": "[\\\"]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "class-joiners",
+    "find": "[-+=&>'~~]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-alpha",
+    "find": "[[:alpha:]]+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-not-alpha",
+    "find": "[^[:alpha:]]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-digit",
+    "find": "[[:digit:]]+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-alnum",
+    "find": "[[:alnum:]]+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-not-alnum",
+    "find": "[^[:alnum:]]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-space", "find": "[[:space:]]", "change": null, "options": {} },
+  {
+    "id": "posix-upper",
+    "find": "[[:upper:]]+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-lower",
+    "find": "[[:lower:]]+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-punct", "find": "[[:punct:]]", "change": null, "options": {} },
+  { "id": "posix-word", "find": "[[:word:]]+", "change": null, "options": {} },
+  {
+    "id": "posix-not-word",
+    "find": "[^[:word:]]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-xdigit",
+    "find": "[[:xdigit:]]+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-blank", "find": "[[:blank:]]", "change": null, "options": {} },
+  { "id": "posix-cntrl", "find": "[[:cntrl:]]", "change": null, "options": {} },
+  {
+    "id": "posix-not-graph",
+    "find": "[^[:graph:]]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-not-print",
+    "find": "[^[:print:]]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-unicode",
+    "find": "[[:unicode:]]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "posix-negated-name",
+    "find": "[[:^alpha:]]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-d", "find": "[[:d:]]+", "change": null, "options": {} },
+  { "id": "posix-s", "find": "[[:s:]]", "change": null, "options": {} },
+  { "id": "posix-w", "find": "[[:w:]]+", "change": null, "options": {} },
+  { "id": "posix-l", "find": "[[:l:]]+", "change": null, "options": {} },
+  { "id": "posix-u", "find": "[[:u:]]+", "change": null, "options": {} },
+  { "id": "posix-h", "find": "[[:h:]]", "change": null, "options": {} },
+  { "id": "posix-v", "find": "[[:v:]]", "change": null, "options": {} },
+  {
+    "id": "posix-with-escape",
+    "find": "[[:alpha:]\\d]+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-equiv-e", "find": "[[=e=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-E", "find": "[[=E=]]", "change": null, "options": {} },
+  {
+    "id": "posix-equiv-e-acute",
+    "find": "[[=\u00e9=]]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-equiv-a", "find": "[[=a=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-o", "find": "[[=o=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-c", "find": "[[=c=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-n", "find": "[[=n=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-s", "find": "[[=s=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-u", "find": "[[=u=]]", "change": null, "options": {} },
+  { "id": "posix-equiv-i", "find": "[[=i=]]", "change": null, "options": {} },
+  {
+    "id": "posix-equiv-sharp-s",
+    "find": "[[=\u00df=]]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "posix-collating", "find": "[[.a.]]", "change": null, "options": {} },
+  {
+    "id": "posix-collating-name",
+    "find": "[[.hyphen.]]",
+    "change": null,
+    "options": {}
+  },
+  { "id": "prop-L-is-lower", "find": "\\p{L}+", "change": null, "options": {} },
+  { "id": "prop-L-short", "find": "\\pL+", "change": null, "options": {} },
+  { "id": "prop-Lu", "find": "\\p{Lu}", "change": null, "options": {} },
+  { "id": "prop-Ll", "find": "\\p{Ll}+", "change": null, "options": {} },
+  {
+    "id": "prop-Letter",
+    "find": "\\p{Letter}+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "prop-alpha", "find": "\\p{alpha}+", "change": null, "options": {} },
+  { "id": "prop-not-L", "find": "\\P{L}", "change": null, "options": {} },
+  { "id": "prop-N", "find": "\\p{N}+", "change": null, "options": {} },
+  { "id": "prop-Nd", "find": "\\p{Nd}+", "change": null, "options": {} },
+  { "id": "prop-P", "find": "\\p{P}", "change": null, "options": {} },
+  { "id": "prop-S-is-space", "find": "\\p{S}", "change": null, "options": {} },
+  { "id": "prop-Zs", "find": "\\p{Zs}", "change": null, "options": {} },
+  { "id": "prop-So", "find": "\\p{So}", "change": null, "options": {} },
+  { "id": "prop-script", "find": "\\p{Greek}+", "change": null, "options": {} },
+  { "id": "prop-han", "find": "\\p{Han}+", "change": null, "options": {} },
+  {
+    "id": "prop-negated-name",
+    "find": "\\p{^L}",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "anchor-paragraph-end",
+    "find": "\\r",
+    "change": null,
+    "options": {}
+  },
+  { "id": "anchor-forced-break", "find": "\\n", "change": null, "options": {} },
+  { "id": "anchor-tab", "find": "\\t", "change": null, "options": {} },
+  { "id": "anchor-bol", "find": "^", "change": null, "options": {} },
+  { "id": "anchor-bol-char", "find": "^.", "change": null, "options": {} },
+  { "id": "anchor-eol-char", "find": ".$", "change": null, "options": {} },
+  { "id": "anchor-bol-word", "find": "^\\w+", "change": null, "options": {} },
+  { "id": "anchor-eol-word", "find": "\\w+$", "change": null, "options": {} },
+  {
+    "id": "anchor-no-m-bol-word",
+    "find": "(?-m)^\\w+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "anchor-no-m-eol-word",
+    "find": "(?-m)\\w+$",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "anchor-m-bol-word",
+    "find": "(?m)^\\w+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "anchor-A-word", "find": "\\A\\w+", "change": null, "options": {} },
+  { "id": "anchor-word-Z", "find": "\\w+\\Z", "change": null, "options": {} },
+  { "id": "anchor-word-z", "find": "\\w+\\z", "change": null, "options": {} },
+  { "id": "anchor-char-Z", "find": ".\\Z", "change": null, "options": {} },
+  { "id": "anchor-bol-cr", "find": "^\\r", "change": null, "options": {} },
+  {
+    "id": "anchor-empty-paragraph",
+    "find": "\\r\\r",
+    "change": null,
+    "options": {}
+  },
+  { "id": "anchor-space-eol", "find": "\\s+$", "change": null, "options": {} },
+  { "id": "anchor-bol-space", "find": "^\\s", "change": null, "options": {} },
+  {
+    "id": "anchor-no-m-bol-C",
+    "find": "(?-m)^C",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "anchor-no-m-eol-dot",
+    "find": "(?-m)\\.$",
+    "change": null,
+    "options": {}
+  },
+  { "id": "anchor-empty-matches", "find": "x*", "change": null, "options": {} },
+  { "id": "word-b-sat", "find": "\\bsat\\b", "change": null, "options": {} },
+  { "id": "word-B-ta", "find": "\\Bta", "change": null, "options": {} },
+  { "id": "word-start-t", "find": "\\<t", "change": null, "options": {} },
+  { "id": "word-end-e", "find": "e\\>", "change": null, "options": {} },
+  { "id": "word-starts", "find": "\\<\\w", "change": null, "options": {} },
+  { "id": "word-ends", "find": "\\w\\>", "change": null, "options": {} },
+  { "id": "word-b-digit", "find": "\\b\\d", "change": null, "options": {} },
+  { "id": "word-inner", "find": "\\B\\w\\B", "change": null, "options": {} },
+  { "id": "word-b-two", "find": "\\btwo\\b", "change": null, "options": {} },
+  { "id": "word-b-case", "find": "\\bcase\\b", "change": null, "options": {} },
+  { "id": "word-b-mail", "find": "\\bmail\\b", "change": null, "options": {} },
+  { "id": "word-b-runs", "find": "\\b\\w+\\b", "change": null, "options": {} },
+  { "id": "meta-para-return", "find": "~b", "change": null, "options": {} },
+  { "id": "meta-ellipsis", "find": "~e", "change": null, "options": {} },
+  { "id": "meta-bullet", "find": "~8", "change": null, "options": {} },
+  { "id": "meta-copyright", "find": "~2", "change": null, "options": {} },
+  { "id": "meta-registered", "find": "~r", "change": null, "options": {} },
+  { "id": "meta-trademark", "find": "~d", "change": null, "options": {} },
+  { "id": "meta-section", "find": "~6", "change": null, "options": {} },
+  { "id": "meta-pilcrow", "find": "~7", "change": null, "options": {} },
+  { "id": "meta-em-dash", "find": "~_", "change": null, "options": {} },
+  { "id": "meta-en-dash", "find": "~=", "change": null, "options": {} },
+  {
+    "id": "meta-discretionary-hyphen",
+    "find": "~-",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "meta-nonbreaking-hyphen",
+    "find": "~~",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-em-space", "find": "~m", "change": null, "options": {} },
+  { "id": "meta-en-space", "find": "~>", "change": null, "options": {} },
+  { "id": "meta-flush-space", "find": "~f", "change": null, "options": {} },
+  { "id": "meta-hair-space", "find": "~|", "change": null, "options": {} },
+  {
+    "id": "meta-nonbreaking-space",
+    "find": "~S",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-fixed-nbsp", "find": "~s", "change": null, "options": {} },
+  { "id": "meta-thin-space", "find": "~<", "change": null, "options": {} },
+  { "id": "meta-figure-space", "find": "~/", "change": null, "options": {} },
+  {
+    "id": "meta-punctuation-space",
+    "find": "~.",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-third-space", "find": "~3", "change": null, "options": {} },
+  { "id": "meta-quarter-space", "find": "~4", "change": null, "options": {} },
+  { "id": "meta-sixth-space", "find": "~%", "change": null, "options": {} },
+  {
+    "id": "meta-discretionary-line-break",
+    "find": "~k",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-non-joiner", "find": "~j", "change": null, "options": {} },
+  { "id": "meta-any-page-number", "find": "~#", "change": null, "options": {} },
+  { "id": "meta-page-number", "find": "~N", "change": null, "options": {} },
+  {
+    "id": "meta-next-page-number",
+    "find": "~X",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "meta-previous-page-number",
+    "find": "~V",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-section-marker", "find": "~x", "change": null, "options": {} },
+  { "id": "meta-footnote", "find": "~F", "change": null, "options": {} },
+  { "id": "meta-anchored", "find": "~a", "change": null, "options": {} },
+  { "id": "meta-index-marker", "find": "~I", "change": null, "options": {} },
+  {
+    "id": "meta-end-nested-style",
+    "find": "~h",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-indent-here", "find": "~i", "change": null, "options": {} },
+  {
+    "id": "meta-right-indent-tab",
+    "find": "~y",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-column-break", "find": "~M", "change": null, "options": {} },
+  { "id": "meta-frame-break", "find": "~R", "change": null, "options": {} },
+  { "id": "meta-page-break", "find": "~P", "change": null, "options": {} },
+  { "id": "meta-odd-page-break", "find": "~L", "change": null, "options": {} },
+  { "id": "meta-even-page-break", "find": "~E", "change": null, "options": {} },
+  { "id": "meta-any-variable", "find": "~v", "change": null, "options": {} },
+  {
+    "id": "meta-custom-text-variable",
+    "find": "~u",
+    "change": null,
+    "options": {}
+  },
+  { "id": "meta-kanji", "find": "~K+", "change": null, "options": {} },
+  { "id": "quote-any-double", "find": "\"", "change": null, "options": {} },
+  { "id": "quote-any-single", "find": "'", "change": null, "options": {} },
+  {
+    "id": "quote-straight-double",
+    "find": "~\"",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "quote-straight-single",
+    "find": "~'",
+    "change": null,
+    "options": {}
+  },
+  { "id": "quote-double-open", "find": "~{", "change": null, "options": {} },
+  { "id": "quote-double-close", "find": "~}", "change": null, "options": {} },
+  { "id": "quote-single-open", "find": "~[", "change": null, "options": {} },
+  { "id": "quote-single-close", "find": "~]", "change": null, "options": {} },
+  {
+    "id": "look-behind",
+    "find": "(?<=\\$)\\d+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "look-ahead", "find": "\\d+(?=%)", "change": null, "options": {} },
+  {
+    "id": "look-both-negative",
+    "find": "(?<!\\d)\\d{2}(?!\\d)",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "look-behind-alternatives",
+    "find": "(?<=a|bc)t",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "look-behind-plus",
+    "find": "(?<=\\w+)x",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "look-behind-range",
+    "find": "(?<=a{1,3})b",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "look-behind-two-lengths",
+    "find": "(?<=ab|c)a",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "look-behind-fixed-alternatives",
+    "find": "(?<=ab|cd)\\w",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "look-K-dollar",
+    "find": "\\$\\K\\d+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "look-K-words", "find": "sat \\Kon", "change": null, "options": {} },
+  {
+    "id": "look-tags",
+    "find": "(?<=<b>)\\w+(?=</b>)",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-backref",
+    "find": "(\\w+) \\1",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-backref-inner",
+    "find": "\\b(\\w)\\w*\\1\\b",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-named",
+    "find": "(?<w>\\w+) \\k<w>",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-python-named",
+    "find": "(?P<w>\\w+) (?P=w)",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-quote-named",
+    "find": "(?'w'\\w+) \\k'w'",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-g-number",
+    "find": "(\\w+) \\g1",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-g-braced",
+    "find": "(\\w+) \\g{1}",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-g-relative",
+    "find": "(\\w+) \\g{-1}",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-g-name",
+    "find": "(?<w>\\w+) \\g{w}",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-k-braced",
+    "find": "(?<w>\\w+) \\k{w}",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "group-non-capturing",
+    "find": "(?:ab)+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "group-capturing", "find": "(ab)+", "change": null, "options": {} },
+  {
+    "id": "group-comment",
+    "find": "(?#comment)abc",
+    "change": null,
+    "options": {}
+  },
+  { "id": "group-missing-group", "find": "\\1", "change": null, "options": {} },
+  { "id": "quant-exact", "find": "a{2}", "change": null, "options": {} },
+  { "id": "quant-open", "find": "a{1,}", "change": null, "options": {} },
+  { "id": "quant-no-min", "find": "a{,2}", "change": null, "options": {} },
+  {
+    "id": "quant-lazy-range",
+    "find": "\\d{2,3}?",
+    "change": null,
+    "options": {}
+  },
+  { "id": "quant-greedy", "find": "<b>.*</b>", "change": null, "options": {} },
+  { "id": "quant-lazy", "find": "<b>.*?</b>", "change": null, "options": {} },
+  {
+    "id": "quant-possessive-plus",
+    "find": "\\d++",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "quant-possessive-star",
+    "find": "\\d*+5",
+    "change": null,
+    "options": {}
+  },
+  { "id": "quant-atomic", "find": "(?>\\d+)5", "change": null, "options": {} },
+  {
+    "id": "quant-possessive-word",
+    "find": "\\w++\\b",
+    "change": null,
+    "options": {}
+  },
+  { "id": "quant-possessive-a", "find": "a++b", "change": null, "options": {} },
+  {
+    "id": "quant-possessive-exact",
+    "find": "\\d{2}+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "quant-backwards-range",
+    "find": "a{2,1}",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-i", "find": "(?i)abc", "change": null, "options": {} },
+  { "id": "mode-i-upper", "find": "(?i)ABC", "change": null, "options": {} },
+  { "id": "mode-default-case", "find": "abc", "change": null, "options": {} },
+  {
+    "id": "mode-default-case-upper",
+    "find": "ABC",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-not-i", "find": "(?-i)abc", "change": null, "options": {} },
+  { "id": "mode-i-inside", "find": "a(?i)BC", "change": null, "options": {} },
+  { "id": "mode-i-scoped", "find": "(?i:A)bc", "change": null, "options": {} },
+  {
+    "id": "mode-x",
+    "find": "(?x) a b c # comment",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-s-greedy",
+    "find": "(?s)wait.*bullet",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-s-lazy",
+    "find": "(?s)Tab.+?break",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-m", "find": "(?m)^T", "change": null, "options": {} },
+  { "id": "mode-not-s", "find": "(?-s).", "change": null, "options": {} },
+  {
+    "id": "mode-i-sharp-s",
+    "find": "(?i)stra\u00dfe",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-no-full-folding",
+    "find": "(?i)STRASSE",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-greek",
+    "find": "(?i)\u03c3\u03bf\u03c6\u03b9\u03b1",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-accented",
+    "find": "(?i)\u00e9cole",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-cyrillic",
+    "find": "(?i)\u0451",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-i-ffi", "find": "(?i)ffi", "change": null, "options": {} },
+  {
+    "id": "mode-i-ligature",
+    "find": "(?i)\ufb01",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-mixed",
+    "find": "(?i)caf\u00c9",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-o-stroke",
+    "find": "(?i)\u00f8",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-i-range", "find": "(?i)[a-c]+", "change": null, "options": {} },
+  { "id": "mode-i-digit", "find": "(?i)\\d", "change": null, "options": {} },
+  { "id": "mode-i-u-run", "find": "(?i)\\u+", "change": null, "options": {} },
+  { "id": "mode-i-l-run", "find": "(?i)\\l+", "change": null, "options": {} },
+  {
+    "id": "mode-i-u-class",
+    "find": "(?i)[\\u]+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-i-Lu", "find": "(?i)\\p{Lu}+", "change": null, "options": {} },
+  {
+    "id": "mode-i-posix-upper",
+    "find": "(?i)[[:upper:]]+",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "mode-i-posix-lower",
+    "find": "(?i)[[:lower:]]+",
+    "change": null,
+    "options": {}
+  },
+  { "id": "mode-i-u", "find": "(?i)\\u", "change": null, "options": {} },
+  { "id": "err-open-paren", "find": "(", "change": null, "options": {} },
+  { "id": "err-open-bracket", "find": "[a", "change": null, "options": {} },
+  { "id": "err-leading-star", "find": "*a", "change": null, "options": {} },
+  {
+    "id": "err-trailing-backslash",
+    "find": "\\",
+    "change": null,
+    "options": {}
+  },
+  { "id": "err-bad-range", "find": "[z-a]", "change": null, "options": {} },
+  { "id": "err-class-range", "find": "[\\w-z]", "change": null, "options": {} },
+  { "id": "err-digit-range", "find": "[\\d-z]", "change": null, "options": {} },
+  {
+    "id": "err-tilde-bracket",
+    "find": "[^ -~]",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "unsup-conditional",
+    "find": "(a)?(?(1)b|c)",
+    "change": null,
+    "options": {}
+  },
+  { "id": "unsup-G", "find": "\\G\\w", "change": null, "options": {} },
+  {
+    "id": "unsup-branch-reset",
+    "find": "(?|(a)|(b))",
+    "change": null,
+    "options": {}
+  },
+  {
+    "id": "change-dedupe",
+    "find": "(\\w+) \\1",
+    "change": "$1",
+    "options": {}
+  },
+  {
+    "id": "change-upper-word",
+    "find": "\\bthe\\b",
+    "change": "THE",
+    "options": {}
+  },
+  { "id": "change-wrap-found", "find": "cat", "change": "[$0]", "options": {} },
+  {
+    "id": "change-group-suffix",
+    "find": "(\\d+)%",
+    "change": "$1 pc",
+    "options": {}
+  },
+  {
+    "id": "change-join-paragraphs",
+    "find": "\\r",
+    "change": "#",
+    "options": {}
+  },
+  {
+    "id": "change-split-paragraphs",
+    "find": ";",
+    "change": "\\r",
+    "options": {}
+  },
+  { "id": "change-forced-breaks", "find": ";", "change": "\\n", "options": {} },
+  { "id": "change-em-dash", "find": "cat", "change": "~_", "options": {} },
+  {
+    "id": "change-tildes",
+    "find": "cat",
+    "change": "~e~8~2~r~d~6~7~=~-~~~m~>~f~|~S~s~<~/~.~3~4~%",
+    "options": {}
+  },
+  {
+    "id": "change-quotes",
+    "find": "cat",
+    "change": "~{~}~[~]~\"~'",
+    "options": {}
+  },
+  { "id": "change-tab", "find": "cat", "change": "\\t", "options": {} },
+  {
+    "id": "change-dollars",
+    "find": "cat",
+    "change": "$$ \\$ $ $a $&",
+    "options": {}
+  },
+  { "id": "change-backslash", "find": "cat", "change": "\\\\", "options": {} },
+  {
+    "id": "change-groups-reversed",
+    "find": "(c)(a)(t)",
+    "change": "$3$2$1",
+    "options": {}
+  },
+  {
+    "id": "change-group-then-zero",
+    "find": "(c)(a)(t)",
+    "change": "$10",
+    "options": {}
+  },
+  {
+    "id": "change-missing-group",
+    "find": "(c)(a)(t)",
+    "change": "$4",
+    "options": {}
+  },
+  {
+    "id": "change-absent-group",
+    "find": "(c)(x)?",
+    "change": "[$2]",
+    "options": {}
+  },
+  {
+    "id": "change-case-change",
+    "find": "cat",
+    "change": "\\u$0",
+    "options": {}
+  },
+  { "id": "change-page-number", "find": "cat", "change": "~#", "options": {} },
+  {
+    "id": "change-paragraph-return",
+    "find": "cat",
+    "change": "~b",
+    "options": {}
+  },
+  {
+    "id": "change-discretionary-line-break",
+    "find": "cat",
+    "change": "~k",
+    "options": {}
+  },
+  {
+    "id": "change-literal-tildes",
+    "find": "cat",
+    "change": "~a~F~v~z~",
+    "options": {}
+  },
+  {
+    "id": "change-escapes",
+    "find": "cat",
+    "change": "\\d\\0\\1\\x{41}",
+    "options": {}
+  },
+  {
+    "id": "change-across-paragraphs",
+    "find": "\\.\\r",
+    "change": "!\\r",
+    "options": {}
+  },
+  {
+    "id": "change-swap-across-paragraphs",
+    "find": "(\\w+)\\.\\r(\\w+)",
+    "change": "$2 $1",
+    "options": {}
+  },
+  {
+    "id": "change-remove-empty-paragraph",
+    "find": "\\r\\r",
+    "change": "\\r",
+    "options": {}
+  },
+  { "id": "change-delete", "find": "\\(\\+7\\)", "change": "", "options": {} },
+  {
+    "id": "change-insert-forced-break",
+    "find": "x\\*y",
+    "change": "x\\ny",
+    "options": {}
+  },
+  { "id": "change-column-break", "find": "cat", "change": "~M", "options": {} },
+  {
+    "id": "opt-case-insensitive",
+    "find": "abc",
+    "change": null,
+    "options": { "caseSensitive": false }
+  }
+]

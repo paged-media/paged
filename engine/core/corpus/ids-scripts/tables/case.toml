@@ -1,0 +1,14 @@
+# Tables: one added at a story's end, its rows, columns and cells, a cell's
+# contents written, two cells merged and unmerged.
+description = "insertionPoints[-1].tables.add at the story's end; rows, columns, cells and their counts; a cell's contents written and read; merge and unmerge; the table removed"
+covers = ["tables", "Table", "Row", "Column", "Cell", "contents", "merge", "unmerge", "bodyRowCount", "columnCount", "remove"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

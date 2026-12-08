@@ -13731,6 +13731,20 @@
           "format": "uint32",
           "minimum": 0,
           "default": null
+        },
+        "range": {
+          "description": "Only hits inside these story characters `[start, end]` of\n`story_id` (engine ADR 1346): the text searched is the range's.",
+          "type": [
+            "array",
+            "null"
+          ],
+          "items": {
+            "type": "integer",
+            "format": "uint32",
+            "minimum": 0
+          },
+          "minItems": 2,
+          "maxItems": 2
         }
       },
       "required": [
@@ -13754,6 +13768,11 @@
           "description": "An ECMAScript regular expression.",
           "type": "string",
           "const": "regex"
+        },
+        {
+          "description": "An ECMAScript regular expression taken exactly as written (engine\nADR 1346): no `^x` specials, paragraphs separated by `\\n` (a page\nbreak's paragraph too), a forced line break U+2028, `^` and `$` the\nsearched text's start and end; an empty match is a hit (an\ninsertion point). In the replacement `$&` and `$0` are the found\ntext, `$1`… its groups and `$$` a dollar; nothing else is special.",
+          "type": "string",
+          "const": "pattern"
         }
       ]
     },

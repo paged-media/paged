@@ -1,0 +1,39 @@
+# How text wraps around a page item (paged's `frameTextWrapMode`, IDML's
+# spelling; engine ADR 1349).
+name = "TextWrapModes"
+catalog = "frame.frameTextWrapMode"
+
+[[value]]
+name = "BOUNDING_BOX_TEXT_WRAP"
+fourcc = "bsds"
+value = 1651729523
+idml = "BoundingBoxTextWrap"
+source = "observed"
+
+[[value]]
+name = "CONTOUR"
+fourcc = "mcon"
+value = 1835233134
+idml = "Contour"
+source = "observed"
+
+[[value]]
+name = "JUMP_OBJECT_TEXT_WRAP"
+fourcc = "band"
+value = 1650552420
+idml = "JumpObjectTextWrap"
+source = "observed"
+
+[[value]]
+name = "NEXT_COLUMN_TEXT_WRAP"
+fourcc = "nxfr"
+value = 1853384306
+idml = "NextColumnTextWrap"
+source = "observed"
+
+[[value]]
+name = "NONE"
+fourcc = "none"
+value = 1852796517
+idml = "None"
+source = "observed"

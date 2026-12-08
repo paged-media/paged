@@ -1,7 +1,7 @@
 // GENERATED — do not edit. Vendored verbatim from the published
 // @paged-media/canvas-wasm .d.ts (tsify output from paged-media/core,
 // AGPL-3.0-only OR PMEL). Sync: node scripts/sync-wire.mjs · Check: --check.
-// Synced from @paged-media/canvas-wasm@0.85.0-dev
+// Synced from @paged-media/canvas-wasm@0.86.0-dev
 /// <reference lib="esnext.disposable" />
 /* tslint:disable */
 /* eslint-disable */
@@ -1588,7 +1588,7 @@ export interface CommentSummary {
 /**
  * Engine ADR 1021 — how a find pattern reads.
  */
-export type FindMode = "literal" | "wildcards" | "regex";
+export type FindMode = "literal" | "wildcards" | "regex" | "pattern";
 
 /**
  * Engine ADR 1021 — one find hit.
@@ -1653,6 +1653,11 @@ export interface FindSpec {
      * At most this many hits.
      */
     limit?: number | null;
+    /**
+     * Only hits inside these story characters `[start, end]` of
+     * `story_id` (engine ADR 1346): the text searched is the range\'s.
+     */
+    range?: [number, number];
 }
 
 /**

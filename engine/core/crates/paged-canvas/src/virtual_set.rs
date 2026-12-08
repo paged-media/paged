@@ -45,6 +45,7 @@ use paged_introspect::virtual_paths::{
 use paged_mutate::{NodeId, Operation, PathPointRole, PropertyPath, StyleCollection, Value};
 use paged_wire::{Address, ByteBuf, ElementId, PageId, StyleFamily, VirtualTarget};
 
+pub(crate) use super::content_span::story_text;
 use super::CanvasModel;
 use crate::channel::Mutation;
 
@@ -224,6 +225,10 @@ impl CanvasModel {
         let kind = address.address_kind();
         let what = format!("{kind}.{path}");
         let unknown = || format!("{what}: no such settable path on a {kind}");
+        // Engine ADR 1345 — the text a frame shows is written as its range.
+        if let Some(m) = self.resolve_frame_text(address, path, value, &what) {
+            return m.map(Resolved::Mutation);
+        }
         // Extensions ADR 332 — a derived row reads, nothing writes it.
         if lookup_derived(kind, path).is_some() {
             return Err(format!("{what}: read-only (derived from the document)"));
@@ -1759,14 +1764,14 @@ impl CanvasModel {
     /// as ONE batch (`deleteRange` then `insertText`), one undo step.
     /// `None` when the target has no content (the caller's "no such
     /// path").
-    fn resolve_content(
+    pub(crate) fn resolve_content(
         &self,
         address: &VirtualTarget,
         value: &Value,
         what: &str,
     ) -> Result<Option<Mutation>, String> {
-        let (story_id, range) = match address {
-            VirtualTarget::Story { story_id } => (story_id.as_str(), None),
+        let (story_id, range, paragraph) = match address {
+            VirtualTarget::Story { story_id } => (story_id.as_str(), None, None),
             VirtualTarget::Element {
                 element_id:
                     ElementId::StoryRange {
@@ -1774,9 +1779,9 @@ impl CanvasModel {
                         start,
                         end,
                         cell: None,
-                        ..
+                        paragraph,
                     },
-            } => (story_id.as_str(), Some((*start, *end))),
+            } => (story_id.as_str(), Some((*start, *end)), *paragraph),
             _ => return Ok(None),
         };
         let text = text_of(value)
@@ -1788,7 +1793,7 @@ impl CanvasModel {
             .iter()
             .find(|s| s.self_id == story_id)
             .ok_or_else(|| format!("{what}: the story {story_id} does not exist"))?;
-        let (start, end) = super::content_span::content_span(&story.story, range);
+        let (start, end) = super::content_span::content_span_in(&story.story, range, paragraph);
         let mut ops = Vec::new();
         if end > start {
             ops.push(Mutation::DeleteRange {
@@ -1982,41 +1987,6 @@ impl CanvasModel {
             }
         }
     }
-}
-
-/// A story's plain text: each paragraph's run text, paragraphs joined by
-/// `\n`. With `range`, the characters `[start, end)` in the story's
-/// offset space — the sum of run characters, paragraph breaks counting
-/// none (the space `storyRange` and `insertText` address) — with a `\n`
-/// wherever the range crosses into the next paragraph.
-pub(crate) fn story_text(story: &paged_model::Story, range: Option<(u32, u32)>) -> String {
-    let (start, end) = range.unwrap_or((0, u32::MAX));
-    let mut pieces: Vec<String> = Vec::new();
-    let mut offset: u32 = 0;
-    for para in &story.paragraphs {
-        let text: String = para.runs.iter().map(|r| r.text.as_str()).collect();
-        let len = text.chars().count() as u32;
-        let (p0, p1) = (offset, offset + len);
-        offset = p1;
-        let (lo, hi) = (start.max(p0), end.min(p1));
-        let inside = if range.is_none() {
-            true
-        } else if len == 0 {
-            // An empty paragraph inside the range is a line of its own.
-            start < p0 && p0 < end
-        } else {
-            lo < hi
-        };
-        if inside {
-            pieces.push(
-                text.chars()
-                    .skip((lo - p0) as usize)
-                    .take(hi.saturating_sub(lo) as usize)
-                    .collect(),
-            );
-        }
-    }
-    pieces.join("\n")
 }
 
 fn table_cell(t: &paged_model::Table, row: u32, col: u32) -> Option<&paged_model::TableCell> {

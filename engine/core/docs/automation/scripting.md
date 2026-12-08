@@ -227,6 +227,67 @@ doc.frames.where("textFrame").everyItem().frameFillColor = "Color/Paper";
 const widths = doc.pages.everyItem().pageBounds;
 ```
 
+## Text
+
+A story, a text frame (the text it shows) and any range of a story's text are text
+(engine ADR 1345). A range is a `text` object (`storyRange:<story>@<start>..<end>`): offsets
+count characters, not paragraph marks, as every story range does; its properties are the
+story's character and paragraph rows and `content`, read and written for the range, resolved
+on every access.
+
+| Collection                              | Holds                                                                                                                                        |
+| --------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
+| `characters`                            | each character                                                                                                                               |
+| `words`                                 | runs between white space and dashes, punctuation included (`"Héllo,"`)                                                                       |
+| `lines`                                 | the composed lines, partitioning the text (overset text the layout did not set has none)                                                     |
+| `paragraphs`                            | the paragraphs it touches, whole                                                                                                             |
+| `textStyleRanges`                       | runs of one formatting (the characters' and their paragraph's)                                                                               |
+| `insertionPoints`                       | every place a caret stands; between two paragraphs one at the end of the first and one at the start of the second (`@17..17#0`, `@17..17#1`) |
+| `texts`                                 | the text as one range                                                                                                                        |
+| `tables`, `anchoredFrames`, `footnotes` | what stands in the text (ADR 1348): tables, anchored frames, footnotes' reference characters                                                 |
+
+`story.range(start, end)` is a range by offset (an insertion point when they are equal).
+A range's `content` is replaced in one undo step; at an insertion point the text goes where
+the insertion point stands. `frame.frameText` is written too: the frame's share of its thread
+is replaced, the rest kept.
+
+```js
+const story = doc.stories[0];
+story.words[1].content = "BETA";
+story.paragraphs[0].characterFontSize = 14;
+story.insertionPoints[0].content = paged.specialCharacters.autoPageNumber + " ";
+frame.frameText = "New copy for this frame.";
+```
+
+**Find and change** (ADR 1346). The document, a story, a text frame and any text have
+`find(text, options)` — the matches, as `text` objects — and `change(find, replace,
+options)`, which replaces every match as one undo step and answers the replaced text. The
+receiver is the scope. Options are `paged.find`'s: `mode` (`literal`, Word's `wildcards`,
+`regex` with Word's `^p` specials, or `pattern`, an ECMAScript RegExp taken as written over
+the text with paragraphs separated by `\n` and a forced line break U+2028; `$&`, `$0`, `$1`…
+and `$$` in its replacement), `matchCase`, `wholeWord`, `paragraphStyle`, `characterStyle`,
+`limit`, and for `change` `replaceParagraphStyle` and `replaceCharacterStyle`.
+
+```js
+doc.change("(\\d+)\\s*EUR", "€$1", { mode: "pattern" });
+const hits = story.paragraphs[2].find("[A-Z]\\w+", {
+  mode: "pattern",
+  matchCase: true,
+});
+```
+
+**Special characters and breaks** (ADR 1347): `paged.specialCharacters` names what paged
+stores for each (`forcedLineBreak`, `autoPageNumber`, `emSpace`, `discretionaryHyphen`, …);
+`paged.breaks` names a break as the `paragraphStartParagraph` the paragraph after a paragraph
+break takes (`pageBreak` is `NextPage`).
+
+**Tables, footnotes, anchored frames** (ADR 1348): a story's `insertTable({ rows, cols })`
+appends a table; `table.cells`, `insertRow`, `deleteRow`, `insertColumn`, `deleteColumn`,
+`delete`; a cell's `cellText` reads and writes its text, `setSpan(rows, columns)` merges. A
+text's `insertFootnote(text)` puts a footnote at its start (`paged.collection("footnotes")`
+reads the notes; the document's `documentFootnote*` rows number them) and
+`insertAnchoredFrame(width, height, imageUri?)` anchors a frame there, answering it.
+
 ## Units and origin
 
 Lengths are read and written in `paged.units` — `pt` (the default), `mm`, `cm`,

@@ -1,0 +1,38 @@
+# How a text frame grows with its text (paged's `textFrameAutoSizing`).
+name = "AutoSizingTypeEnum"
+catalog = "frame.textFrameAutoSizing"
+
+[[value]]
+name = "HEIGHT_AND_WIDTH"
+fourcc = "hnwi"
+value = 1752069993
+idml = "HeightAndWidth"
+source = "observed"
+
+[[value]]
+name = "HEIGHT_AND_WIDTH_PROPORTIONALLY"
+fourcc = "hnwp"
+value = 1752070000
+idml = "HeightAndWidthProportionally"
+source = "observed"
+
+[[value]]
+name = "HEIGHT_ONLY"
+fourcc = "heig"
+value = 1751476583
+idml = "HeightOnly"
+source = "observed"
+
+[[value]]
+name = "OFF"
+fourcc = "OFF "
+value = 1330005536
+idml = "Off"
+source = "observed"
+
+[[value]]
+name = "WIDTH_ONLY"
+fourcc = "widt"
+value = 2003395700
+idml = "WidthOnly"
+source = "observed"

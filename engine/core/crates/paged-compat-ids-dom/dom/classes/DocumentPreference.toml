@@ -70,6 +70,22 @@ units = "h"
 access = "rw"
 bind = "object:doc.documentSlugRightOrOutside"
 
+# The page size: the first page's (engine ADR 1349); written, every page
+# takes it, its top-left kept.
+[[member]]
+name = "pageWidth"
+type = "number"
+units = "h"
+access = "rw"
+bind = "native:page-size"
+
+[[member]]
+name = "pageHeight"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:page-size"
+
 [[member]]
 name = "parent"
 type = "Document"

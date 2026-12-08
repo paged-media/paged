@@ -54,6 +54,11 @@ pub struct Policy {
     /// Points either way a state's geometry may differ.
     #[serde(default = "geometry")]
     pub geometry: f64,
+    /// How far either way a number of the result may differ: 0, it is
+    /// InDesign's as printed; a case that counts what composition decides
+    /// (copy fitting's steps) names what it accepts.
+    #[serde(default)]
+    pub numbers: f64,
 }
 
 fn geometry() -> f64 {
@@ -68,6 +73,7 @@ impl Default for Policy {
             state: true,
             error: default_error_fields(),
             geometry: geometry(),
+            numbers: 0.0,
         }
     }
 }

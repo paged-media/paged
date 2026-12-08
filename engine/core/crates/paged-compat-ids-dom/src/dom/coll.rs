@@ -90,6 +90,15 @@ pub(crate) enum Source {
         doc: u32,
         items: Vec<String>,
     },
+    /// The text units of a story, a text frame or a text (engine ADR
+    /// 1349), listed afresh each time.
+    Text {
+        doc: u32,
+        owner: super::text::Owner,
+        unit: super::text::Unit,
+    },
+    /// Objects chosen once (a range of text, a document's style groups).
+    Targets(Vec<Target>),
 }
 
 /// Whether a class is a page item's (its own or a base's name is
@@ -231,6 +240,8 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
                 .map(|address| Target::Doc { doc: *doc, address })
                 .collect()
         }
+        Source::Text { doc, owner, unit } => super::text::list(ctx, *doc, owner, *unit)?,
+        Source::Targets(items) => items.clone(),
         Source::Presets => (0..super::export::PRESETS.len())
             .map(Target::Preset)
             .collect(),
@@ -556,6 +567,9 @@ fn coll_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValu
             super::items::collection_add(ctx, c, args)
         }),
         "itemByRange" => coll_method(ctx, c, "itemByRange", |ctx, c, args| {
+            if let Source::Text { .. } = c.source {
+                return super::text::item_by_range(ctx, c, args);
+            }
             super::items::range(ctx, c, args)
         }),
         // The items, each by its id.
@@ -568,9 +582,28 @@ fn coll_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValu
 /// `getElements`).
 fn elements(ctx: &mut Context, c: &Coll) -> JsResult<JsValue> {
     let mut out = Vec::new();
+    let range = matches!(c.source, Source::Targets(_));
     for t in list(ctx, c)? {
         match t {
             Target::Doc { doc, address } => out.push(super::doc::reference(ctx, doc, &address)?),
+            // A range of text is one text.
+            Target::Text {
+                doc,
+                story,
+                start,
+                end,
+            } if range => {
+                let at = super::text::story_specifier(ctx, doc, &story);
+                let spec = format!("{at}/text[{start}]");
+                out.push(super::text::object(
+                    ctx,
+                    doc,
+                    &story,
+                    (start, end),
+                    "Text",
+                    spec,
+                )?);
+            }
             other => {
                 let i = out.len();
                 out.push(item_object(ctx, c, &i.to_string(), other)?);

@@ -1,0 +1,13 @@
+# findGrep and changeGrep with the GREP preferences.
+description = "findGrep and changeGrep: patterns and the classes of their hits, reverse order, style and size criteria, a change with groups, a formatting-only change, a style applied by a change, every scope"
+covers = ["findGrep", "changeGrep", "findGrepPreferences", "changeGrepPreferences", "findChangeGrepOptions", "findWhat", "changeTo", "appliedParagraphStyle", "appliedCharacterStyle", "pointSize"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

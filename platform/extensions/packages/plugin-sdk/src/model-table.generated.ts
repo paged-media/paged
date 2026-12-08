@@ -10,31 +10,32 @@ export interface ModelKindRow {
 }
 
 export const MODEL_KINDS: Readonly<Record<string, ModelKindRow>> = {
-  "document": { collections: {"pages":"page","spreads":"spread","masters":"master","stories":"story","frames":"frame","layers":"layer","swatches":"swatch","paragraphStyles":"style","characterStyles":"style","objectStyles":"style","sections":"section","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"undo":"write","redo":"write","insertPage":"write","read":"read","query":"read"} },
+  "document": { collections: {"pages":"page","spreads":"spread","masters":"master","stories":"story","frames":"frame","layers":"layer","swatches":"swatch","paragraphStyles":"style","characterStyles":"style","objectStyles":"style","sections":"section","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"undo":"write","redo":"write","insertPage":"write","read":"read","query":"read","find":"read","change":"write"} },
   "page": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write","duplicate":"write","move":"write","insertTextFrame":"write","insertFrame":"write","insertOval":"write","overrideMasterItems":"write"} },
   "spread": { collections: {"pages":"page","frames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {} },
   "master": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write"} },
-  "story": { collections: {"paragraphs":"paragraph","frames":"frame"}, methods: {"insertText":"write","deleteRange":"write","insertTable":"write"} },
-  "paragraph": { collections: {}, methods: {"applyStyle":"write"} },
-  "frame": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write","duplicate":"write","place":"write","reorder":"write","link":"write","unlink":"write","ungroup":"write","inspect":"read","transform":"write","fit":"write"} },
+  "story": { collections: {"paragraphs":"paragraph","frames":"frame","characters":"text","words":"text","lines":"text","textStyleRanges":"text","insertionPoints":"text","texts":"text","tables":"table","anchoredFrames":"frame","footnotes":"text"}, methods: {"range":"read","find":"read","change":"write","insertText":"write","deleteRange":"write","insertTable":"write"} },
+  "text": { collections: {"paragraphs":"paragraph","characters":"text","words":"text","lines":"text","textStyleRanges":"text","insertionPoints":"text","texts":"text","tables":"table","anchoredFrames":"frame","footnotes":"text"}, methods: {"applyStyle":"write","find":"read","change":"write","insertFootnote":"write","insertAnchoredFrame":"write"} },
+  "paragraph": { collections: {"paragraphs":"paragraph","characters":"text","words":"text","lines":"text","textStyleRanges":"text","insertionPoints":"text","texts":"text","tables":"table","anchoredFrames":"frame","footnotes":"text"}, methods: {"applyStyle":"write","find":"read","change":"write","insertFootnote":"write","insertAnchoredFrame":"write"} },
+  "frame": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame","paragraphs":"paragraph","characters":"text","words":"text","lines":"text","textStyleRanges":"text","insertionPoints":"text","texts":"text","tables":"table","anchoredFrames":"frame","footnotes":"text"}, methods: {"delete":"write","duplicate":"write","place":"write","reorder":"write","link":"write","unlink":"write","ungroup":"write","inspect":"read","transform":"write","fit":"write","find":"read","change":"write"} },
   "layer": { collections: {"frames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write"} },
   "swatch": { collections: {}, methods: {"delete":"write"} },
   "style": { collections: {}, methods: {} },
   "section": { collections: {}, methods: {} },
-  "cell": { collections: {}, methods: {} },
+  "table": { collections: {"cells":"cell"}, methods: {"insertRow":"write","deleteRow":"write","insertColumn":"write","deleteColumn":"write","delete":"write"} },
+  "cell": { collections: {}, methods: {"setSpan":"write"} },
   "colorGroup": { collections: {}, methods: {} },
   "condition": { collections: {}, methods: {} },
   "field": { collections: {}, methods: {} },
   "gradient": { collections: {}, methods: {} },
   "guide": { collections: {}, methods: {} },
   "numberingList": { collections: {}, methods: {} },
-  "table": { collections: {}, methods: {} },
   "textVariable": { collections: {}, methods: {} },
 };
 
 /** An address kind's model kind (the first kind that lists it, as the
  *  engine's model reads it). */
-export const MODEL_ADDRESS_KINDS: Readonly<Record<string, string>> = {"doc":"document","page":"page","spread":"spread","master":"master","story":"story","storyRange":"paragraph","textFrame":"frame","rectangle":"frame","oval":"frame","polygon":"frame","graphicLine":"frame","group":"frame","instance":"frame","layer":"layer","swatch":"swatch","style":"style","cell":"cell","colorGroup":"colorGroup","condition":"condition","field":"field","gradient":"gradient","guide":"guide","numberingList":"numberingList","table":"table","textVariable":"textVariable"};
+export const MODEL_ADDRESS_KINDS: Readonly<Record<string, string>> = {"doc":"document","page":"page","spread":"spread","master":"master","story":"story","storyRange":"text","textFrame":"frame","rectangle":"frame","oval":"frame","polygon":"frame","graphicLine":"frame","group":"frame","instance":"frame","layer":"layer","swatch":"swatch","style":"style","table":"table","cell":"cell","colorGroup":"colorGroup","condition":"condition","field":"field","gradient":"gradient","guide":"guide","numberingList":"numberingList","textVariable":"textVariable"};
 
 export const MODEL_UNITS: readonly string[] = ["pt","mm","cm","in","pc","px","ci","ag","ruler"];
 export const MODEL_ORIGINS: readonly string[] = ["page","spread","spine","ruler"];

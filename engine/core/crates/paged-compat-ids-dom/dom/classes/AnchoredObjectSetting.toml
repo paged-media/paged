@@ -1,0 +1,53 @@
+# An anchored object's settings (engine ADR 1349): paged's frame rows of an
+# anchored frame.
+name = "AnchoredObjectSetting"
+address = "frame"
+specifier = "anchored-object-setting"
+
+[[member]]
+name = "anchoredPosition"
+type = "enum:AnchorPosition"
+access = "rw"
+bind = "object:frame.anchoredPosition"
+
+[[member]]
+name = "anchorXoffset"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:frame.anchoredXOffset"
+
+[[member]]
+name = "anchorYoffset"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:frame.anchoredYOffset"
+
+[[member]]
+name = "spineRelative"
+type = "bool"
+access = "rw"
+bind = "object:frame.anchoredSpineRelative"
+
+[[member]]
+name = "lockPosition"
+type = "bool"
+access = "rw"
+bind = "object:frame.anchoredLockPosition"
+
+[[member]]
+name = "parent"
+type = "PageItem"
+bind = "native:parent"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

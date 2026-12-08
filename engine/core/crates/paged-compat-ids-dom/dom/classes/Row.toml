@@ -1,0 +1,44 @@
+# A table's row (engine ADR 1349): paged's table rows, by index.
+name = "Row"
+collection = "Rows"
+specifier = "row"
+
+[[member]]
+name = "cells"
+type = "Cells"
+bind = "native:line-cells"
+
+[[member]]
+name = "height"
+type = "number"
+units = "v"
+access = "rw"
+bind = "native:line-size"
+
+[[member]]
+name = "index"
+type = "number"
+bind = "native:line-index"
+
+[[member]]
+name = "parent"
+type = "Table"
+bind = "native:line-parent"
+
+# paged's deleteRow (a body row) or deleteColumn.
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:line-remove"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

@@ -686,7 +686,9 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     d("table", "tableHeaderRowCount", count().derived().required()),
     d("table", "tableFooterRowCount", count().derived().required()),
     // Every family's: a style of the same family, or "" at the root.
-    d("style", "basedOn", reference(RefKind::Style).read_only()),
+    // Engine ADR 1345 — written through `setStyleBasedOn` (a style the
+    // family has, or "" for the root).
+    d("style", "basedOn", reference(RefKind::Style).written()),
     // Engine ADR 1322 — paged's object model: what an item, a page and a
     // story are part of, and what of a thread a frame holds.
     // A text frame's story; null for any other item.
@@ -702,8 +704,23 @@ pub const DERIVED_PATHS: &[DerivedPath] = &[
     // in the item's own coordinates, as `frameBounds` holds them.
     d("frame", "visibleBounds", bounds().derived()),
     // The text set in this frame: its share of the thread, paragraphs
-    // joined by `\n`; null for an item that is not a text frame.
-    d("frame", "frameText", text().derived()),
+    // joined by `\n`; null for an item that is not a text frame. Engine
+    // ADR 1345: a write replaces that share, the rest of the thread kept.
+    d("frame", "frameText", text().derived().written()),
+    // Engine ADR 1348 — a table cell's text, its paragraphs joined by
+    // `\n`; a write replaces it.
+    d("cell", "cellText", text().derived().written()),
+    // The story a table (a cell) stands in.
+    d(
+        "table",
+        "story",
+        reference(RefKind::Story).derived().required(),
+    ),
+    d(
+        "cell",
+        "story",
+        reference(RefKind::Story).derived().required(),
+    ),
     // The thread's text does not fit: this is the last frame of an
     // overset story.
     d("frame", "overflows", bool_().derived().required()),
@@ -1088,7 +1105,8 @@ fn row(
     s: PropertySchema,
     virtual_op: Option<VirtualJson>,
 ) -> SchemaRow {
-    let access = if s.derived {
+    // A derived row a write replaces too (`written`) reads and writes.
+    let access = if s.derived && s.read_only {
         "derived"
     } else if s.read_only {
         "readOnly"

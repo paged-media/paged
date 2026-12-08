@@ -284,7 +284,7 @@ console.log('link', paged.insertHyperlink(story, 9, 15, 'https://paged.media'));
 const links = JSON.parse(paged.collection('hyperlinks'));
 console.log('hyperlinks', links.length, links[0] && links[0].destination.indexOf('URLDestination') > 0);
 console.log('placedAssets', JSON.parse(paged.links()).length);
-console.log('anchor', paged.insertAnchoredFrame(story, 4, 40, 20));
+console.log('anchor', paged.insertAnchoredFrame(story, 4, 40, 20).startsWith('rectangle:'));
 console.log('chars', JSON.parse(paged.stories())[0].characterCount);"#,
     );
     assert!(out.contains("link true"), "{out}");

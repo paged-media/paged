@@ -43,8 +43,8 @@ import {
 const cases = findCases(PUBLIC_CASES).map(loadCase);
 
 describe("the committed cases", () => {
-  test("are the fifteen of Phase 1, the eleven of Phase 2B, the two of Phase 3A, the five of Phase 5 and the one of Phase 6", () => {
-    expect(cases.length).toBe(34);
+  test("are the fifteen of Phase 1, the eleven of Phase 2B, the two of Phase 3A, the five of Phase 5, the nine of Phase 3B and the one of Phase 6", () => {
+    expect(cases.length).toBe(43);
   });
 
   for (const kase of cases) {
