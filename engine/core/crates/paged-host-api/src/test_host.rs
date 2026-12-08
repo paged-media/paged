@@ -282,6 +282,12 @@ impl DocumentHost for TestHost {
                     "the test host exports no images",
                 ))
             }
+            ExportRequest::Xml { .. } => {
+                return Err(HostError::new(
+                    HostErrorKind::Unsupported,
+                    "the test host exports no XML",
+                ))
+            }
         };
         let to = to.clone();
         self.fs.write(&to, &bytes)?;

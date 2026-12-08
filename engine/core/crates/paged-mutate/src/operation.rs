@@ -2075,10 +2075,10 @@ pub enum Operation {
         #[serde(default)]
         value: Option<String>,
     },
-    /// Engine ADR 1002 — inverse-only: put the XML structure back as
-    /// captured (`state`, JSON: the tags, the root, the elements of the
-    /// stories named, and whether the structure was edited). Inverse:
-    /// another `RestoreXmlStructure`.
+    /// Engine ADRs 1002, 1358 — put the XML structure back as captured
+    /// (`state`, JSON: tags, root, the named stories' elements, edited); an
+    /// XML edit or import writes its structure with it too
+    /// (`apply::xml::structure_state`). Inverse: another `RestoreXmlStructure`.
     RestoreXmlStructure {
         state: String,
     },

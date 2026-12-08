@@ -786,6 +786,15 @@ pub const KINDS: &[Kind] = &[
                 "Place a file of the sandbox in the frame (PlaceOptions).",
             ),
             method(
+                "markup",
+                "paged.markupItem",
+                This::Address,
+                &[Arg::Value],
+                Returns::Value,
+                "Tag the frame with an XML element (its id): a text frame's story keeps its \
+                 text, which becomes the element's (engine ADR 1358).",
+            ),
+            method(
                 "reorder",
                 "paged.reorderElement",
                 This::Address,
@@ -1080,7 +1089,7 @@ pub fn description() -> Value {
         "documents": {
             "functions": ["paged.open", "paged.create", "paged.documents", "paged.activeDocument"],
             "document": {
-                "properties": ["handle", "name", "path", "modified", "pageCount", "isValid", "links", "fonts"],
+                "properties": ["handle", "name", "path", "modified", "pageCount", "isValid", "links", "fonts", "xmlTags", "xmlRoot", "xmlElements"],
                 "methods": [
                     { "name": "save", "calls": "paged.saveDocument", "args": "(path?)" },
                     { "name": "saveCopy", "calls": "paged.saveDocument", "args": "(path)" },
@@ -1089,6 +1098,9 @@ pub fn description() -> Value {
                     { "name": "render", "calls": "paged.renderDocument", "args": "(path, options?)" },
                     { "name": "package", "calls": "paged.packageDocument", "args": "(folder, options?)" },
                     { "name": "fillTemplate", "calls": "paged.fillTemplate", "args": "(values)" },
+                    { "name": "importXml", "calls": "paged.importXml", "args": "(pathOrText, options?)" },
+                    { "name": "exportXml", "calls": "paged.exportXml", "args": "(path, options?)" },
+                    { "name": "evaluateXPath", "calls": "paged.evaluateXPath", "args": "(expression)" },
                     { "name": "activate", "calls": "paged.activateDocument", "args": "()" },
                     { "name": "within", "calls": "paged.selectDocument", "args": "(f)" }
                 ]
@@ -1110,6 +1122,32 @@ pub fn description() -> Value {
                 "calls": "paged.documentFonts",
                 "properties": ["family", "style", "status", "origin", "path", "postscriptName", "runs"],
                 "methods": []
+            },
+            "xmlTag": {
+                "about": "an XML tag (engine ADR 1358), an item of document.xmlTags, as read",
+                "calls": "paged.xmlTags",
+                "properties": ["name", "color", "document"],
+                "methods": []
+            },
+            "xmlElement": {
+                "about": "an XML element (engine ADR 1358) by its id: document.xmlRoot, an item of \
+                          xmlElements (arrays that also answer item(i) and itemByName(tag)); every \
+                          read asks the document again",
+                "calls": "paged.xmlElement",
+                "properties": ["id", "document", "isValid", "tag", "attributes", "text", "placed", "index", "parent", "xmlElements"],
+                "methods": [
+                    { "name": "attribute", "args": "(name)" },
+                    { "name": "setAttribute", "calls": "paged.setXmlAttribute", "args": "(name, value)" },
+                    { "name": "removeAttribute", "calls": "paged.setXmlAttribute", "args": "(name)" },
+                    { "name": "add", "calls": "paged.insertXmlElement", "args": "(tag, text?, index?)" },
+                    { "name": "place", "calls": "paged.placeXml", "args": "(frame)" },
+                    { "name": "remove", "calls": "paged.removeXmlElement", "args": "()" },
+                    { "name": "untag", "calls": "paged.untagXmlElement", "args": "()" },
+                    { "name": "evaluateXPath", "calls": "paged.evaluateXPath", "args": "(expression)" },
+                    { "name": "importXml", "calls": "paged.importXml", "args": "(pathOrText, options?)" },
+                    { "name": "exportXml", "calls": "paged.exportXml", "args": "(path, options?)" }
+                ],
+                "setters": { "tag": "paged.retagXmlElement", "text": "paged.setXmlText" }
             }
         },
         "object": {

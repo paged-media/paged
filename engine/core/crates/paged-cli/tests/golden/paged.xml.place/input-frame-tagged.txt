@@ -1,0 +1,6 @@
+$ paged xml place t.idml di2i5i1 textFrame:tfHead -o out.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: "sHead" is tagged by the XML element "di2i3" already

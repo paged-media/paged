@@ -903,7 +903,6 @@ pub fn reconstruct(
 
     report.pages = page_ids.len();
     report.spreads = spreads.len();
-    let first = plan.first().and_then(|s| s.pages.first()).cloned();
     let designmap = DesignMap {
         spreads: spreads
             .iter()
@@ -917,9 +916,10 @@ pub fn reconstruct(
         document_name: Some(recipe.name.clone().unwrap_or_else(|| "Imported PDF".into())),
         sections,
         document_preference: paged_model::DocumentPreference {
-            page_width: first.as_ref().map(|p| p.w),
-            page_height: first.as_ref().map(|p| p.h),
+            page_width: plan.first().and_then(|s| s.pages.first()).map(|p| p.w),
+            page_height: plan.first().and_then(|s| s.pages.first()).map(|p| p.h),
             facing_pages: Some(plan.iter().any(|s| s.pages.len() == 2)),
+            overprint_black: Some(false), // a PDF says per object (engine ADR 1357)
             ..Default::default()
         },
         ..Default::default()

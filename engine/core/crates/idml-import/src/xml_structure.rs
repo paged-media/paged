@@ -62,13 +62,44 @@ pub fn parse_tags(xml: &[u8]) -> Result<Vec<XmlTag>, ParseError> {
     Ok(out)
 }
 
-/// The outermost `<XMLElement>`s of a part, each with its subtree: the back
-/// story's root, or the element that tags a story.
+/// The outermost `<XMLElement>`s of a story part, each with its subtree: the
+/// element that tags a story. The story's text is the story's own.
 pub fn parse_elements(xml: &[u8]) -> Result<Vec<XmlElement>, ParseError> {
+    parse(xml, false)
+}
+
+/// The back story's root element and its tree (`XML/BackingStory.xml`),
+/// with the text its elements hold there (engine ADR 1358): an element's
+/// text before its first child is its `text`, after a child that child's
+/// `tail`; a `<Br />` is a paragraph break (`\n`). InDesign's U+FEFF
+/// markers are not text.
+pub fn parse_backing_story(xml: &[u8]) -> Result<Vec<XmlElement>, ParseError> {
+    parse(xml, true)
+}
+
+/// Appends `s` to the text the innermost open element holds at this point:
+/// its own before its first child, its last child's tail after one.
+fn push_text(stack: &mut [XmlElement], s: &str) {
+    let Some(el) = stack.last_mut() else {
+        return;
+    };
+    let s: String = s.chars().filter(|c| *c != '\u{FEFF}').collect();
+    if s.is_empty() {
+        return;
+    }
+    let slot = match el.children.last_mut() {
+        Some(child) => &mut child.tail,
+        None => &mut el.text,
+    };
+    slot.get_or_insert_with(String::new).push_str(&s);
+}
+
+fn parse(xml: &[u8], with_text: bool) -> Result<Vec<XmlElement>, ParseError> {
     let mut reader = quick_xml::Reader::from_reader(xml);
     let mut buf = Vec::new();
     let mut roots: Vec<XmlElement> = Vec::new();
     let mut stack: Vec<XmlElement> = Vec::new();
+    let mut in_content = false;
     let attach =
         |el: XmlElement, stack: &mut Vec<XmlElement>, roots: &mut Vec<XmlElement>| match stack
             .last_mut()
@@ -93,6 +124,23 @@ pub fn parse_elements(xml: &[u8]) -> Result<Vec<XmlElement>, ParseError> {
                         attr(&e, b"Name").unwrap_or_default(),
                         attr(&e, b"Value").unwrap_or_default(),
                     ));
+                }
+            }
+            Event::Start(e) if with_text && e.name().as_ref() == b"Content" => in_content = true,
+            Event::End(e) if e.name().as_ref() == b"Content" => in_content = false,
+            Event::Start(e) | Event::Empty(e) if with_text && e.name().as_ref() == b"Br" => {
+                push_text(&mut stack, "\n")
+            }
+            Event::Text(t) if in_content => {
+                let text = t.decode().map_err(quick_xml::Error::from)?;
+                push_text(&mut stack, &text);
+            }
+            Event::GeneralRef(r) if in_content => {
+                // A reference inside `<Content>` (`&#xFEFF;`, `&amp;`):
+                // quick-xml reports it apart from the text around it.
+                let name = String::from_utf8_lossy(r.as_ref());
+                if let Ok(c) = quick_xml::escape::unescape(&format!("&{name};")) {
+                    push_text(&mut stack, &c);
                 }
             }
             Event::Eof => break,
@@ -147,6 +195,41 @@ mod tests {
 		</ParagraphStyleRange>
 	</XmlStory>
 </idPkg:BackingStory>"#;
+
+    #[test]
+    fn the_back_story_keeps_the_text_of_unplaced_elements() {
+        let part = br#"<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+<idPkg:BackingStory xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging" DOMVersion="20.0">
+	<XmlStory Self="ub1" UserText="true">
+		<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/$ID/NormalParagraphStyle">
+			<CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]">
+				<XMLElement Self="di2" MarkupTag="XMLTag/Root">
+					<XMLElement Self="di2i3" MarkupTag="XMLTag/title">
+						<Content>Spring </Content>
+						<XMLElement Self="di2i3i4" MarkupTag="XMLTag/em">
+							<Content>sale</Content>
+						</XMLElement>
+						<Content> &amp; more</Content>
+						<Br />
+						<Content>today&#xFEFF;</Content>
+					</XMLElement>
+					<XMLElement Self="di2i5" MarkupTag="XMLTag/Story" XMLContent="ue3" />
+				</XMLElement>
+				<Content>&#xFEFF;</Content>
+			</CharacterStyleRange>
+		</ParagraphStyleRange>
+	</XmlStory>
+</idPkg:BackingStory>"#;
+        let root = parse_backing_story(part).unwrap().remove(0);
+        let title = &root.children[0];
+        assert_eq!(title.text.as_deref(), Some("Spring "));
+        assert_eq!(title.children[0].text.as_deref(), Some("sale"));
+        assert_eq!(title.children[0].tail.as_deref(), Some(" & more\ntoday"));
+        assert_eq!(root.children[1].text, None);
+        assert_eq!(root.text, None);
+        // A story part's elements carry no text of their own.
+        assert_eq!(parse_elements(part).unwrap()[0].children[0].text, None);
+    }
 
     #[test]
     fn tags_are_read_with_their_colours() {

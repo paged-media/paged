@@ -24,3 +24,4 @@ mod app;
 mod font_soak;
 mod fonts;
 mod links;
+mod xml;

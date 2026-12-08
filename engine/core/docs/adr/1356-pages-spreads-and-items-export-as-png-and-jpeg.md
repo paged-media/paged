@@ -25,9 +25,9 @@ pixels; `paged_raster::encode` writes PNG and JPEG with the resolution and a pro
    the host interface's `ExportRequest::Image` (which replaces the unimplemented `Jpeg` and
    `Png` requests) and `paged serve`'s `render` all fill it.
 2. **One implementation.** Each image is drawn by the CPU rasteriser as raw pixels: a page alone
-   (its size as before: `ceil(pt × dpi / 72)`), a page clipped to its bleed (the inside edge of
-   a lone facing page, the outside edges of a spread), a spread's pages side by side, or an item
-   alone, cropped. The host composes and encodes through `paged_raster::encode`: paper under a
+   (its size `round(pt × dpi / 72)`, as InDesign rounds it: an A4 page at 300 ppi is 2480 ×
+   3508), a page clipped to its bleed (the inside edge of a lone facing page, the outside edges of
+   a spread), a spread's pages side by side, or an item alone, cropped. The host composes and encodes through `paged_raster::encode`: paper under a
    JPEG and under an opaque PNG, Rec. 601 luma for grey, the sRGB profile in an RGB file, the
    resolution written.
 3. **Naming.** One image goes to the path; several go to the path and after it (`name-5.png`,

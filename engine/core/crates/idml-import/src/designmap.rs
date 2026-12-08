@@ -706,6 +706,7 @@ fn read_preference(e: &quick_xml::events::BytesStart, out: &mut DesignMap) {
             page_height: attr(e, b"PageHeight").and_then(|s| s.parse::<f32>().ok()),
             facing_pages: attr(e, b"FacingPages").and_then(|s| s.parse::<bool>().ok()),
             page_binding: attr(e, b"PageBinding"),
+            overprint_black: attr(e, b"OverprintBlack").and_then(|s| s.parse::<bool>().ok()),
         };
     }
     // W1.8 — `<FootnoteOption>` document-level footnote

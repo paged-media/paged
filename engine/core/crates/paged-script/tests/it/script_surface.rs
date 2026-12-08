@@ -66,14 +66,15 @@ const BATCH_ONLY_COUNT: usize = 1;
 /// the bridge emits `Mutation::X` at the site that implements the fn,
 /// so the variant appearing there IS the evidence a fn reaches it.
 fn ops_the_bridge_names() -> BTreeSet<String> {
-    // The bridge's source: lib.rs, the module it keeps the path
-    // operations in, and the set planner `paged.set` plans through
-    // (engine ADR 1319).
+    // The bridge's source: lib.rs, the modules it keeps the path
+    // operations and the XML structure in (engine ADR 1358), and the set
+    // planner `paged.set` plans through (engine ADR 1319).
     let src = [
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
         include_str!("../../src/plan.rs"),
+        include_str!("../../src/xml.rs"),
     ]
     .concat();
     let src = src.as_str();
@@ -239,19 +240,24 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         let _ = chunk;
     }
     // `documents::install` adds the links and fonts functions (engine ADRs
-    // 1330, 1331) from its own table: `("name", function, length)`.
-    let docs = include_str!("../../src/documents.rs");
-    let at = docs
-        .find("pub(crate) fn install")
-        .expect("documents::install moved or was renamed");
-    let table = &docs[at..at + docs[at..].find("\n}\n").expect("install has no end")];
-    for line in table.lines() {
-        if let Some(name) = line
-            .trim()
-            .strip_prefix("(\"")
-            .and_then(|rest| rest.split('"').next())
-        {
-            out.insert(format!("paged.{name}"));
+    // 1330, 1331) and `xml::install` the XML structure's (engine ADRs 1002,
+    // 1358), each from its own table: `("name", function, length)`.
+    for (module, docs) in [
+        ("documents", include_str!("../../src/documents.rs")),
+        ("xml", include_str!("../../src/xml.rs")),
+    ] {
+        let at = docs
+            .find("pub(crate) fn install")
+            .unwrap_or_else(|| panic!("{module}::install moved or was renamed"));
+        let table = &docs[at..at + docs[at..].find("\n}\n").expect("install has no end")];
+        for line in table.lines() {
+            if let Some(name) = line
+                .trim()
+                .strip_prefix("(\"")
+                .and_then(|rest| rest.split('"').next())
+            {
+                out.insert(format!("paged.{name}"));
+            }
         }
     }
     out

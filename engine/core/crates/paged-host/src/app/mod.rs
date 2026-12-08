@@ -30,6 +30,7 @@
 //! read-write.
 
 mod mounts;
+mod xml;
 
 use std::path::{Path, PathBuf};
 
@@ -687,6 +688,9 @@ impl DocumentHost for App {
             ExportRequest::Image { options, to } => {
                 return DocumentHost::render(self, doc, to, options);
             }
+            ExportRequest::Xml { options, to } => {
+                return self.xml_export(doc, to, options, pages);
+            }
         };
         let native = self.writable(to)?;
         let bytes = self.export_file(doc, &native, format, &pdf)?;
@@ -752,6 +756,37 @@ impl DocumentHost for App {
     ) -> std::result::Result<serde_json::Value, HostError> {
         let native = self.readable(file)?;
         Ok(self.place_file(doc, frame, &native, options)?.report())
+    }
+
+    fn import_xml(
+        &mut self,
+        doc: DocHandle,
+        source: &paged_host_api::XmlSource,
+        options: &paged_host_api::XmlImportOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        self.xml_import(doc, source, options)
+    }
+
+    fn place_xml(
+        &mut self,
+        doc: DocHandle,
+        element: &str,
+        frame: &str,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        self.xml_place(doc, element, frame)
+    }
+
+    fn evaluate_xpath(
+        &mut self,
+        doc: DocHandle,
+        expression: &str,
+        context: Option<&str>,
+    ) -> std::result::Result<Vec<paged_host_api::XPathHit>, HostError> {
+        Ok(crate::xml::evaluate_xpath(
+            self.doc(doc)?.session.model()?,
+            expression,
+            context,
+        )?)
     }
 
     fn fill_template(

@@ -108,8 +108,9 @@ fn model_members() -> BTreeSet<String> {
     for p in doc["properties"].as_array().unwrap() {
         out.insert(format!("document.{}", p.as_str().unwrap()));
     }
-    // The records a document's reports hold (engine ADRs 1330, 1331).
-    for record in ["link", "font"] {
+    // The records a document's reports hold (engine ADRs 1330, 1331) and
+    // its XML elements (engine ADR 1358).
+    for record in ["link", "font", "xmlElement"] {
         let r = &d["documents"][record];
         for m in r["methods"].as_array().unwrap() {
             out.insert(format!("{record}.{}", m["name"].as_str().unwrap()));
@@ -193,10 +194,13 @@ fn flags_of(source: &str) -> BTreeSet<String> {
     if let Some(flags) = group(source) {
         return flags;
     }
-    let cli = paged_cli::cli::Cli::command();
-    let cmd = cli
-        .find_subcommand(source)
-        .unwrap_or_else(|| panic!("no command {source}"));
+    // A nested command (`xml import`) is found word by word.
+    let mut cmd = &paged_cli::cli::Cli::command();
+    for word in source.split(' ') {
+        cmd = cmd
+            .find_subcommand(word)
+            .unwrap_or_else(|| panic!("no command {source}"));
+    }
     // A group the command flattens: all its flags are the command's.
     let mut own = names(cmd);
     for name in ["DocumentOptions", "PdfOptions"] {
@@ -217,6 +221,8 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         "PackageOptions" => serde_json::to_value(paged_host::PackageOptions::default()),
         "PlaceOptions" => serde_json::to_value(paged_host::PlaceOptions::default()),
         "NewDocument" => serde_json::to_value(paged_host_api::NewDocument::default()),
+        "XmlImportOptions" => serde_json::to_value(paged_host_api::XmlImportOptions::default()),
+        "XmlExportOptions" => serde_json::to_value(paged_host_api::XmlExportOptions::default()),
         other => panic!("no host type {other}"),
     }
     .unwrap();

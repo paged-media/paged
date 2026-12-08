@@ -77,13 +77,20 @@ Images (engine ADR 1356) are PNG or JPEG, by the path's extension or `format`:
 cropped to what it draws), `dpi`, `quality`, `colorSpace` (`rgb` or `gray`), `bleed`
 and `transparent` (a PNG). The first file is the path, the others after it
 (`out/spread-3.jpg`), or into a folder the path names as `page-NNN.png`. A CMYK image
-is refused: export a PDF for CMYK.
+is refused: export a PDF for CMYK. An image's pixel size is its size at `dpi` rounded to
+the nearest pixel, as InDesign sizes its image exports (an A4 page at 72 ppi is 595 × 842).
 
 A new document (engine ADR 1357) starts from a document profile: a page size's name,
 `print-a4` or `print-letter` (facing pages, 36 pt margins, one column, a 12 pt gutter),
 or the operator's (a configuration home's `profiles/documents/<name>.json`, a
 `NewDocument` that may name a profile of its own); `paged.exportProfiles("newDocument")`
 lists them. `orientation`, `margins`, `columns`, `gutter`, `bleed` and `slug` override it.
+
+Black overprints: `documentOverprintBlack` (on unless a document turns it off, kept in IDML
+as InDesign keeps it) makes every solid fill and stroke of the black ink alone at 100 %, text
+included, overprint what lies under it, in the overprint preview and in every PDF, flattened
+or not; placed art keeps its own (engine ADR 1357). `doc.documentOverprintBlack = false` knocks black
+out again.
 
 ### Links and fonts
 
@@ -112,6 +119,42 @@ const missing = doc.fonts.filter((f) => f.status !== "installed"); // { family, 
 | `doc.fonts`                                | `paged.documentFonts`                                     | Each font the text asks for: `status` (`installed`, `substituted`, `missing`), `origin`, `path`.            |
 
 `paged links list|relink|embed` and `paged fonts` are the same functions on the command line.
+
+### XML
+
+A document's XML structure is one tree (engine ADR 1358): its tags, a root, and elements that tag
+a story, a page item or a range of a story's text, or stand in no story with text of their own.
+An element is live by its id; every write is one undo step. Importing, exporting and XPath read
+and write files and so need a document host.
+
+```js
+const doc = paged.open("/in/template.idml");
+doc.importXml("/in/data.xml", { mode: "merge" }); // the template's stories take the data's text
+const letter = doc.xmlRoot.xmlElements.itemByName("Letter");
+letter.add("Note", "\nPS: see you soon"); // a new tagged range at the story's end
+letter.setAttribute("sku", "b2");
+for (const price of doc.evaluateXPath("//item[@sku='b2']/price"))
+  price.text = "4.50";
+doc.xmlRoot.xmlElements.itemByName("Photo").place("rectangle:u1f"); // its href placed as a link
+doc.export("/out/data.xml"); // or doc.exportXml(path, { from, characterReferences })
+```
+
+| Member                                                                                | Calls                                                                                                | What                                                                                                                      |
+| ------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------- |
+| `doc.xmlTags`                                                                         | `paged.xmlTags`                                                                                      | `{ name, color }` of each tag.                                                                                            |
+| `doc.xmlRoot`, `doc.xmlElements`, `element.xmlElements`                               | `paged.xmlElement`                                                                                   | The root; arrays of elements that also answer `item(i)` and `itemByName(tag)`.                                            |
+| `element.tag`, `attributes`, `text`, `placed`, `parent`, `index`                      | `paged.xmlElement`                                                                                   | Read afresh each time; `tag` and `text` are writable (`paged.retagXmlElement`, `paged.setXmlText`).                       |
+| `element.add(tag, text?, index?)`, `remove()`, `untag()`, `setAttribute(name, value)` | `paged.insertXmlElement`, `paged.removeXmlElement`, `paged.untagXmlElement`, `paged.setXmlAttribute` | A child element; the element and its content gone; the element gone and its content kept; an attribute (none removes it). |
+| `element.place(frame)`, `frame.markup(id)`                                            | `paged.placeXml`, `paged.markupItem`                                                                 | The element's text becomes a text frame's story, or it tags a graphic frame and its `href` is placed.                     |
+| `doc.importXml(pathOrText, options)`, `element.importXml(…)`                          | `paged.importXml`                                                                                    | `XmlImportOptions`: `mode` (`merge`, `append`), `under`, `ignoreWhitespace`, `textOnly`, `cloneRepeats`.                  |
+| `doc.exportXml(path, options)`, `element.exportXml(…)`                                | `paged.exportXml`                                                                                    | `XmlExportOptions`: `from`, `characterReferences`.                                                                        |
+| `doc.evaluateXPath(expression)`, `element.evaluateXPath(…)`                           | `paged.evaluateXPath`                                                                                | Elements, attribute values and texts, in document order; a subset of XPath 1.0, anything else refused.                    |
+
+Merging matches the file's root with the element imported into and its children by tag, in order:
+a story element takes the file's content as its story's text, a repeated element is added after
+the last of its tag, an element the structure lacks is added at the end. A file that is not
+well-formed is refused with its line and column. `paged xml import|place|export|xpath` are the
+same functions on the command line.
 
 A long-lived host (an instance of a server) can keep a script's context by name (engine ADR 1328):
 `paged_script::run_on_host_in(host, Some("name"), …)`, or `App::run_script_in`, runs a script in

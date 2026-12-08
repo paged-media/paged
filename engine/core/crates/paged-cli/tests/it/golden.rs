@@ -730,6 +730,7 @@ fn sources() -> String {
         include_str!("golden_read.rs"),
         include_str!("golden_hosts.rs"),
         include_str!("golden_links.rs"),
+        include_str!("golden_xml.rs"),
     ]
     .concat()
 }

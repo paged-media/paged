@@ -313,6 +313,43 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         script(&["document.fonts", "paged.documentFonts"], Some("fonts")),
     ),
     (
+        "xml import",
+        script(
+            &[
+                "document.importXml",
+                "xmlElement.importXml",
+                "paged.importXml",
+            ],
+            None,
+        ),
+    ),
+    (
+        "xml place",
+        script(&["xmlElement.place", "paged.placeXml"], None),
+    ),
+    (
+        "xml export",
+        script(
+            &[
+                "document.exportXml",
+                "xmlElement.exportXml",
+                "paged.exportXml",
+            ],
+            None,
+        ),
+    ),
+    (
+        "xml xpath",
+        script(
+            &[
+                "document.evaluateXPath",
+                "xmlElement.evaluateXPath",
+                "paged.evaluateXPath",
+            ],
+            None,
+        ),
+    ),
+    (
         "template fields",
         script(&["paged.templateFields"], Some("template")),
     ),
@@ -391,6 +428,9 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ),
     ("paged.embedLink", Ok("links embed")),
     ("paged.documentFonts", Ok("fonts")),
+    ("paged.importXml", Ok("xml import")),
+    ("paged.exportXml", Ok("xml export")),
+    ("paged.evaluateXPath", Ok("xml xpath")),
 ];
 
 /// The flags that fill one of the host's option types, mapped onto its
@@ -535,6 +575,39 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("frame", "the frame placed into: the call's frame"),
             ("image", "the file placed: the call's path"),
             ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "xml import",
+        host_type: "XmlImportOptions",
+        fields: &[
+            ("mode", &["mode"]),
+            ("under", &["under"]),
+            ("ignore-whitespace", &["ignoreWhitespace"]),
+            ("text-only", &["textOnly"]),
+            ("no-clone-repeats", &["cloneRepeats"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: the one the call acts on"),
+            (
+                "file",
+                "the file imported: the call's path (a script may pass the XML itself)",
+            ),
+            ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "xml export",
+        host_type: "XmlExportOptions",
+        fields: &[
+            ("from", &["from"]),
+            ("character-references", &["characterReferences"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: the one the call acts on"),
+            ("out", "the file written: the call's path"),
         ],
     },
     OptionMap {

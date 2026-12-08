@@ -233,7 +233,7 @@ pub fn import_idml_archive(archive: &SourceArchive) -> Result<paged_scene::Docum
         designmap.xml_tags = xml_structure::parse_tags(raw)?;
     }
     if let Some(raw) = archive.entry("XML/BackingStory.xml") {
-        designmap.xml_root = xml_structure::parse_elements(raw)?.into_iter().next();
+        designmap.xml_root = xml_structure::parse_backing_story(raw)?.into_iter().next();
     }
     let mut palette = match archive.entry("Resources/Graphic.xml") {
         Some(raw) => parse_graphic(raw)?,

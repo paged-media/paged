@@ -56,6 +56,21 @@
           "name": "fillTemplate"
         },
         {
+          "args": "(pathOrText, options?)",
+          "calls": "paged.importXml",
+          "name": "importXml"
+        },
+        {
+          "args": "(path, options?)",
+          "calls": "paged.exportXml",
+          "name": "exportXml"
+        },
+        {
+          "args": "(expression)",
+          "calls": "paged.evaluateXPath",
+          "name": "evaluateXPath"
+        },
+        {
           "args": "()",
           "calls": "paged.activateDocument",
           "name": "activate"
@@ -74,7 +89,10 @@
         "pageCount",
         "isValid",
         "links",
-        "fonts"
+        "fonts",
+        "xmlTags",
+        "xmlRoot",
+        "xmlElements"
       ]
     },
     "font": {
@@ -127,6 +145,87 @@
         "modified",
         "format",
         "drawn",
+        "document"
+      ]
+    },
+    "xmlElement": {
+      "about": "an XML element (engine ADR 1358) by its id: document.xmlRoot, an item of xmlElements (arrays that also answer item(i) and itemByName(tag)); every read asks the document again",
+      "calls": "paged.xmlElement",
+      "methods": [
+        {
+          "args": "(name)",
+          "name": "attribute"
+        },
+        {
+          "args": "(name, value)",
+          "calls": "paged.setXmlAttribute",
+          "name": "setAttribute"
+        },
+        {
+          "args": "(name)",
+          "calls": "paged.setXmlAttribute",
+          "name": "removeAttribute"
+        },
+        {
+          "args": "(tag, text?, index?)",
+          "calls": "paged.insertXmlElement",
+          "name": "add"
+        },
+        {
+          "args": "(frame)",
+          "calls": "paged.placeXml",
+          "name": "place"
+        },
+        {
+          "args": "()",
+          "calls": "paged.removeXmlElement",
+          "name": "remove"
+        },
+        {
+          "args": "()",
+          "calls": "paged.untagXmlElement",
+          "name": "untag"
+        },
+        {
+          "args": "(expression)",
+          "calls": "paged.evaluateXPath",
+          "name": "evaluateXPath"
+        },
+        {
+          "args": "(pathOrText, options?)",
+          "calls": "paged.importXml",
+          "name": "importXml"
+        },
+        {
+          "args": "(path, options?)",
+          "calls": "paged.exportXml",
+          "name": "exportXml"
+        }
+      ],
+      "properties": [
+        "id",
+        "document",
+        "isValid",
+        "tag",
+        "attributes",
+        "text",
+        "placed",
+        "index",
+        "parent",
+        "xmlElements"
+      ],
+      "setters": {
+        "tag": "paged.retagXmlElement",
+        "text": "paged.setXmlText"
+      }
+    },
+    "xmlTag": {
+      "about": "an XML tag (engine ADR 1358), an item of document.xmlTags, as read",
+      "calls": "paged.xmlTags",
+      "methods": [],
+      "properties": [
+        "name",
+        "color",
         "document"
       ]
     }
@@ -737,6 +836,14 @@
             }
           },
           "units": "lengths"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentOverprintBlack",
+          "nullable": false,
+          "type": {
+            "kind": "bool"
+          }
         },
         {
           "access": "readWrite",
@@ -2588,6 +2695,16 @@
           "name": "place",
           "returns": "value",
           "summary": "Place a file of the sandbox in the frame (PlaceOptions).",
+          "this": "address"
+        },
+        {
+          "args": [
+            "value"
+          ],
+          "calls": "paged.markupItem",
+          "name": "markup",
+          "returns": "value",
+          "summary": "Tag the frame with an XML element (its id): a text frame's story keeps its text, which becomes the element's (engine ADR 1358).",
           "this": "address"
         },
         {

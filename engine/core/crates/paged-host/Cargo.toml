@@ -36,6 +36,9 @@ paged-script = { path = "../paged-script" }
 # read from each face's naming tables, one shared buffer per file.
 paged-renderer = { path = "../paged-renderer" }
 ttf-parser = "0.25"
+# Engine ADR 1358 — XML import: the file read with its line and column on
+# an error (native only; the wasm build parses no XML files).
+roxmltree = "0.21"
 bytes = { workspace = true }
 anyhow = { workspace = true }
 serde = { workspace = true }

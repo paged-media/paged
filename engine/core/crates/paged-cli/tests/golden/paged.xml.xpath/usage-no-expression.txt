@@ -1,0 +1,11 @@
+$ paged xml xpath t.idml
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <EXPRESSION>
+
+Usage: paged xml xpath <DOC> <EXPRESSION>
+
+For more information, try '--help'.

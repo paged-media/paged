@@ -422,7 +422,9 @@ fn draw_pages(
     }
     let total_w: f32 = widths.iter().sum::<f32>() + left + right;
     let total_h = height_pt + top + bottom;
-    let px = |pt: f32| (pt * scale).ceil().max(1.0) as u32;
+    // The nearest whole pixel, as InDesign sizes its image exports (an A4
+    // page at 72 ppi is 595 × 842 px; 400 pt at 150 ppi is 833 px).
+    let px = |pt: f32| (pt * scale).round().max(1.0) as u32;
     let (width, height) = (px(total_w), px(total_h));
     let background = if opts.transparent { 0u8 } else { 255u8 };
     let mut canvas = Pixels {

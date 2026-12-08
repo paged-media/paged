@@ -491,6 +491,12 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// A document's XML structure: import a file into it, place an element
+    /// in a frame, export it, evaluate XPath over it (engine ADR 1358).
+    Xml {
+        #[command(subcommand)]
+        what: XmlCommand,
+    },
     /// The local library of documents `paged mcp` serves.
     Library {
         #[command(subcommand)]
@@ -786,6 +792,130 @@ pub enum LinksCommand {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+}
+
+/// How an imported file meets the structure (`XmlImportOptions.mode`).
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum XmlMode {
+    /// The file's root matched with the element, its children by tag in
+    /// order; the rest added.
+    Merge,
+    /// The file's root added as the element's last child.
+    Append,
+}
+
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, clap::Subcommand)]
+pub enum XmlCommand {
+    /// Import an XML file into the structure and write the result (.paged,
+    /// .idml, .pdf). A placed story element takes the file's content as its
+    /// text; an `href` on an element tagging a graphic frame places its
+    /// picture (a relative one against the file's folder). A file that is
+    /// not well-formed is refused with its line and column.
+    Import {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The XML file.
+        file: PathBuf,
+        /// merge (default) or append.
+        #[arg(long, value_enum, default_value = "merge")]
+        mode: XmlMode,
+        /// The element imported into, by its id. Default: the root.
+        #[arg(long, value_name = "ELEMENT")]
+        under: Option<String>,
+        /// Drop text that is only white space between elements.
+        #[arg(long)]
+        ignore_whitespace: bool,
+        /// Text and structure only: an `href` places no picture.
+        #[arg(long)]
+        text_only: bool,
+        /// Merge an element the file repeats into the last one of its tag
+        /// instead of adding it.
+        #[arg(long)]
+        no_clone_repeats: bool,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Place an element in a frame and write the result (.paged, .idml,
+    /// .pdf): in a text frame its text becomes the story; a graphic frame
+    /// takes the picture its `href` names (an absolute path or a file: URL).
+    Place {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The element, by its id.
+        element: String,
+        /// The frame, by its address (`textFrame:<id>`, `rectangle:<id>`).
+        frame: String,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Write the structure as an XML file.
+    Export {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The element exported, by its id. Default: the root.
+        #[arg(long, value_name = "ELEMENT")]
+        from: Option<String>,
+        /// Write characters outside ASCII as character references.
+        #[arg(long)]
+        character_references: bool,
+        /// The XML file to write.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Evaluate an XPath expression over the structure (the subset of
+    /// engine ADR 1358; anything else is refused).
+    Xpath {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The expression.
+        expression: String,
+        /// The element the expression starts from, by its id. Default: the
+        /// document.
+        #[arg(long, value_name = "ELEMENT")]
+        context: Option<String>,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+}
+
+impl XmlCommand {
+    /// `import`'s flags as the host's option type.
+    pub fn import_options(
+        mode: XmlMode,
+        under: Option<String>,
+        ignore_whitespace: bool,
+        text_only: bool,
+        no_clone_repeats: bool,
+    ) -> paged_host_api::XmlImportOptions {
+        paged_host_api::XmlImportOptions {
+            mode: match mode {
+                XmlMode::Merge => paged_host_api::XmlImportMode::Merge,
+                XmlMode::Append => paged_host_api::XmlImportMode::Append,
+            },
+            under,
+            ignore_whitespace,
+            text_only,
+            clone_repeats: !no_clone_repeats,
+        }
+    }
 }
 
 #[derive(Debug, clap::Subcommand)]

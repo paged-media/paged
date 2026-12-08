@@ -298,6 +298,9 @@ pub fn insert_document_preference(
     if let Some(binding) = &pref.page_binding {
         attrs.push(("PageBinding", binding.clone()));
     }
+    if let Some(on) = pref.overprint_black {
+        attrs.push(("OverprintBlack", on.to_string()));
+    }
 
     let mut reader = Reader::from_reader(original);
     let config = reader.config_mut();
@@ -366,6 +369,9 @@ fn page_setup(pref: &paged_model::DocumentPreference) -> Vec<(&'static str, Setu
     }
     if let Some(v) = &pref.page_binding {
         out.push(("PageBinding", Setup::Word(v.clone())));
+    }
+    if let Some(v) = pref.overprint_black {
+        out.push(("OverprintBlack", Setup::Flag(v)));
     }
     out
 }

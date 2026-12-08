@@ -1,0 +1,18 @@
+$ paged xml
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+A document's XML structure: import a file into it, place an element in a frame, export it, evaluate XPath over it (engine ADR 1358)
+
+Usage: paged xml <COMMAND>
+
+Commands:
+  import  Import an XML file into the structure and write the result (.paged, .idml, .pdf). A placed story element takes the file's content as its text; an `href` on an element tagging a graphic frame places its picture (a relative one against the file's folder). A file that is not well-formed is refused with its line and column
+  place   Place an element in a frame and write the result (.paged, .idml, .pdf): in a text frame its text becomes the story; a graphic frame takes the picture its `href` names (an absolute path or a file: URL)
+  export  Write the structure as an XML file
+  xpath   Evaluate an XPath expression over the structure (the subset of engine ADR 1358; anything else is refused)
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help  Print help

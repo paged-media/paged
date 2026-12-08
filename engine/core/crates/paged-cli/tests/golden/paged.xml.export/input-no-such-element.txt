@@ -1,0 +1,6 @@
+$ paged xml export t.idml --from nope -o out.xml
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: there is no XML element "nope"

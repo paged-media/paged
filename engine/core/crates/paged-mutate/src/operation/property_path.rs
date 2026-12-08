@@ -1722,6 +1722,9 @@ pub enum PropertyPath {
     /// The rulers' zero point (`<Document ZeroPoint>`): `Value::Lengths`
     /// `[x, y]` pt from the ruler origin, `[]` unsets it (`[0, 0]`).
     DocumentZeroPoint,
+    /// Engine ADR 1357 — `<DocumentPreference OverprintBlack>` on
+    /// `NodeId::Document`: `Value::Bool`, default true. Every page repaints.
+    DocumentOverprintBlack,
 }
 
 /// Phase H — which corner of a `PathAnchor` the path-point edit

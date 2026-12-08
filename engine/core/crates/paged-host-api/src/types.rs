@@ -245,6 +245,11 @@ pub enum ExportRequest {
     Paged {
         to: VPath,
     },
+    /// Engine ADR 1358 — the XML structure, from the root or an element.
+    Xml {
+        options: crate::XmlExportOptions,
+        to: VPath,
+    },
 }
 
 /// What an export wrote.

@@ -328,6 +328,63 @@ fn main() -> Result<()> {
             } => paged_cli::links::embed(&doc, &links, &out, &pdf, &assets),
         },
         Command::Fonts { doc, json, assets } => paged_cli::links::fonts(&doc, &assets, json),
+        Command::Xml { what } => match what {
+            paged_cli::cli::XmlCommand::Import {
+                doc,
+                file,
+                mode,
+                under,
+                ignore_whitespace,
+                text_only,
+                no_clone_repeats,
+                out,
+                pdf,
+                assets,
+            } => paged_cli::xml::import(
+                &doc,
+                &file,
+                &paged_cli::cli::XmlCommand::import_options(
+                    mode,
+                    under,
+                    ignore_whitespace,
+                    text_only,
+                    no_clone_repeats,
+                ),
+                &out,
+                &pdf,
+                &assets,
+            ),
+            paged_cli::cli::XmlCommand::Place {
+                doc,
+                element,
+                frame,
+                out,
+                pdf,
+                assets,
+            } => paged_cli::xml::place(&doc, &element, &frame, &out, &pdf, &assets),
+            paged_cli::cli::XmlCommand::Export {
+                doc,
+                from,
+                character_references,
+                out,
+                assets,
+            } => paged_cli::xml::export(
+                &doc,
+                &paged_host_api::XmlExportOptions {
+                    from,
+                    character_references,
+                },
+                &out,
+                &assets,
+            ),
+            paged_cli::cli::XmlCommand::Xpath {
+                doc,
+                expression,
+                context,
+                json,
+                assets,
+            } => paged_cli::xml::xpath(&doc, &expression, context.as_deref(), json, &assets),
+        },
         Command::Template { what } => match what {
             paged_cli::cli::TemplateCommand::Fields { doc, json, assets } => {
                 paged_cli::template::fields(&doc, &assets, json)

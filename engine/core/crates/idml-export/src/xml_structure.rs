@@ -157,7 +157,8 @@ pub fn backing_story_part(
         let attributes = !in_story && !el.attributes.is_empty();
         let children: Vec<&XmlElement> = el.children.iter().filter(|c| c.range.is_none()).collect();
         let s = element_start(el, content.as_deref());
-        if !attributes && children.is_empty() {
+        let text = el.text.as_deref().filter(|t| !t.is_empty());
+        if !attributes && children.is_empty() && text.is_none() {
             w.write_event(Event::Empty(s))?;
             return Ok(());
         }
@@ -165,10 +166,31 @@ pub fn backing_story_part(
         if attributes {
             write_attributes(w, el)?;
         }
+        if let Some(text) = text {
+            write_text(w, text)?;
+        }
         for child in children {
             write(w, child, keeps)?;
+            if let Some(tail) = child.tail.as_deref().filter(|t| !t.is_empty()) {
+                write_text(w, tail)?;
+            }
         }
         w.write_event(Event::End(BytesEnd::new("XMLElement")))?;
+        Ok(())
+    }
+    // Engine ADR 1358 — an unplaced element's text, as the back story
+    // holds it: `<Content>` runs with a `<Br />` for each paragraph break.
+    fn write_text(w: &mut Writer<Cursor<Vec<u8>>>, text: &str) -> Result<(), quick_xml::Error> {
+        for (i, segment) in text.split('\n').enumerate() {
+            if i > 0 {
+                w.write_event(Event::Empty(BytesStart::new("Br")))?;
+            }
+            if !segment.is_empty() {
+                w.write_event(Event::Start(BytesStart::new("Content")))?;
+                w.write_event(Event::Text(BytesText::new(segment)))?;
+                w.write_event(Event::End(BytesEnd::new("Content")))?;
+            }
+        }
         Ok(())
     }
     let mut w = writer();

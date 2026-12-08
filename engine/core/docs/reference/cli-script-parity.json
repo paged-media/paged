@@ -80,6 +80,18 @@
     {
       "command": "fonts",
       "function": "paged.documentFonts"
+    },
+    {
+      "command": "xml import",
+      "function": "paged.importXml"
+    },
+    {
+      "command": "xml export",
+      "function": "paged.exportXml"
+    },
+    {
+      "command": "xml xpath",
+      "function": "paged.evaluateXPath"
     }
   ],
   "commands": [
@@ -670,6 +682,57 @@
       }
     },
     {
+      "command": "xml import",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.importXml",
+          "xmlElement.importXml",
+          "paged.importXml"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "xml place",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "xmlElement.place",
+          "paged.placeXml"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "xml export",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.exportXml",
+          "xmlElement.exportXml",
+          "paged.exportXml"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "xml xpath",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.evaluateXPath",
+          "xmlElement.evaluateXPath",
+          "paged.evaluateXPath"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "template fields",
       "counterpart": {
         "conformance": "template",
@@ -1156,6 +1219,86 @@
       "fields": [
         {
           "fields": [
+            "mode"
+          ],
+          "flag": "mode"
+        },
+        {
+          "fields": [
+            "under"
+          ],
+          "flag": "under"
+        },
+        {
+          "fields": [
+            "ignoreWhitespace"
+          ],
+          "flag": "ignore-whitespace"
+        },
+        {
+          "fields": [
+            "textOnly"
+          ],
+          "flag": "text-only"
+        },
+        {
+          "fields": [
+            "cloneRepeats"
+          ],
+          "flag": "no-clone-repeats"
+        }
+      ],
+      "flags": "xml import",
+      "hostType": "XmlImportOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: the one the call acts on"
+        },
+        {
+          "flag": "file",
+          "reason": "the file imported: the call's path (a script may pass the XML itself)"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "from"
+          ],
+          "flag": "from"
+        },
+        {
+          "fields": [
+            "characterReferences"
+          ],
+          "flag": "character-references"
+        }
+      ],
+      "flags": "xml export",
+      "hostType": "XmlExportOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: the one the call acts on"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: the call's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "profile"
           ],
           "flag": "profile"
@@ -1240,10 +1383,10 @@
     }
   ],
   "summary": {
-    "capabilities": 20,
-    "capabilitiesWithACommand": 14,
-    "commands": 62,
-    "pairs": 41,
+    "capabilities": 23,
+    "capabilitiesWithACommand": 17,
+    "commands": 66,
+    "pairs": 45,
     "pending": 5,
     "process": 16
   }
