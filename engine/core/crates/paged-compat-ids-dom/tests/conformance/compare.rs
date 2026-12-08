@@ -124,15 +124,16 @@ fn verdict(found: Option<String>) -> Verdict {
     found.map_or(Verdict::Pass, Verdict::Fail)
 }
 
-fn result(rec: &Recording, obs: &Observation) -> Verdict {
+fn result(case: &Case, rec: &Recording, obs: &Observation) -> Verdict {
     if rec.result_type != obs.result_type {
         return Verdict::Fail(format!(
             "type: InDesign {}, paged {} ({})",
             rec.result_type, obs.result_type, obs.result
         ));
     }
+    let within = case.config.compare.numbers;
     verdict(diverge(&rec.result, &obs.result, "result", &|x, y| {
-        printed(x) == printed(y)
+        printed(x) == printed(y) || (x - y).abs() <= within
     }))
 }
 
@@ -298,7 +299,7 @@ pub fn compare(
     out.insert(
         "result",
         if policy.result {
-            result(rec, obs)
+            result(case, rec, obs)
         } else {
             Verdict::NotApplicable
         },

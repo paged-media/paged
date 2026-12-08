@@ -70,6 +70,9 @@ sha2 = "0.11"
 paged-gen = { path = "../paged-gen" }
 paged-color = { path = "../paged-color" }
 lopdf = { version = "0.45", default-features = false }
+# The GREP translator's tests compile what it writes with the engine paged's
+# find runs on (paged-canvas's version).
+regress = "0.12.0"
 
 [[test]]
 name = "description"

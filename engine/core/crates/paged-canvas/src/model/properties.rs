@@ -450,9 +450,14 @@ impl CanvasModel {
         let s = frame.setting.as_ref().unwrap_or(&default);
         let text = |v: &Option<String>| Value::Text(v.clone().unwrap_or_default());
         let mut entries = vec![
+            // IDML's default position is inline (engine ADR 1348).
             PropertyEntry {
                 path: PropertyPath::AnchoredPosition,
-                value: Some(text(&s.anchored_position)),
+                value: Some(Value::Text(
+                    s.anchored_position
+                        .clone()
+                        .unwrap_or_else(|| "InlinePosition".into()),
+                )),
             },
             PropertyEntry {
                 path: PropertyPath::AnchorPoint,

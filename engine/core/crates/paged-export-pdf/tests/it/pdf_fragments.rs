@@ -248,14 +248,14 @@ fn marks_paint_outside_trim_in_registration_all() {
     }
 
     // Exact crop-mark pin: the bottom-left vertical mark runs from
-    // (tx0, bleed_bottom − offset) down `MARK_LEN`: (50, 35) → (50, 17).
+    // (tx0, bleed_bottom − offset) down `MARK_LEN`: (50, 35) → (50, 20).
     let has_bl_mark = tokens.windows(6).any(|w| {
         w[2] == "m"
             && w[5] == "l"
             && num(w[0]) == Some(50.0)
             && num(w[1]) == Some(35.0)
             && num(w[3]) == Some(50.0)
-            && num(w[4]) == Some(17.0)
+            && num(w[4]) == Some(20.0)
     });
     assert!(has_bl_mark, "bottom-left crop mark not found:\n{text}");
 

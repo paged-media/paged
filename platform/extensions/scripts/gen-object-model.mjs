@@ -58,7 +58,19 @@ function effectOf(fn) {
 }
 
 /** How many of a function's parameters a method fills with the object. */
-const LEAD = { address: 1, id: 1, addressList: 1, range: 3, none: 0 };
+const LEAD = {
+  address: 1,
+  id: 1,
+  addressList: 1,
+  range: 3,
+  none: 0,
+  // A find's scope fills none of the function's parameters (it joins the
+  // options); a text's story and start two; a table's two; a cell's four.
+  scope: 0,
+  at: 2,
+  table: 2,
+  cell: 4,
+};
 
 /** The top-level parameters of a catalog signature (`(a, [t,l,b,r], c?)`). */
 function params(signature) {
@@ -222,7 +234,9 @@ export function generate(modelText, catalogText) {
               ? `Array<${objectType(r.objects.kind)}>`
               : r.id
                 ? `${objectType(r.id.kind)} | null`
-                : "unknown";
+                : r.hits
+                  ? `Array<${objectType(r.hits.kind)}>`
+                  : "unknown";
       members.push(
         `${doc(`${m.summary} (\`${m.calls}\`)`, "  ")}  ${key(m.name)}(${args.join(", ")}): Promise<${returns}>;`,
       );

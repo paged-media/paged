@@ -88,10 +88,64 @@ pub(crate) fn get(
         "margin-preferences" => own_view(ctx, r, "MarginPreference", doc, address),
         "view-preferences" => own_view(ctx, r, "ViewPreference", doc, "doc"),
         "document-preferences" => own_view(ctx, r, "DocumentPreference", doc, "doc"),
+        "text-frame-preferences" => own_view(ctx, r, "TextFramePreference", doc, address),
+        "text-wrap-preferences" => own_view(ctx, r, "TextWrapPreference", doc, address),
+        "anchored-object-settings" => own_view(ctx, r, "AnchoredObjectSetting", doc, address),
+        "content-type" => {
+            let name = content_type(ctx, doc, address)?;
+            Ok(enum_named(ctx, "ContentType", name).map_or(JsValue::undefined(), JsValue::from))
+        }
         "page-side" => page_side(ctx, doc, address),
         "properties" => properties(ctx, r),
         _ => Err(not_run(ctx, class, member, member.bind)),
     }
+}
+
+/// What a page item holds, as InDesign's `ContentType` names it: a text
+/// frame text, a frame with a picture (paged's `imageUri`) graphics, any
+/// other nothing yet (engine ADR 1349).
+fn content_type(ctx: &mut Context, doc: u32, address: &str) -> JsResult<&'static str> {
+    if address.starts_with("textFrame:") {
+        return Ok("TEXT_TYPE");
+    }
+    let image = model::get(ctx, doc, address, "imageUri", None).unwrap_or(Value::Null);
+    Ok(if image.as_str().is_some_and(|s| !s.is_empty()) {
+        "GRAPHIC_TYPE"
+    } else {
+        "UNASSIGNED"
+    })
+}
+
+/// `contentType =`: what the item holds already; another content is a frame
+/// of another kind, which paged does not convert yet (counted).
+fn set_content_type(
+    ctx: &mut Context,
+    class: &ClassDef,
+    member: &MemberDef,
+    doc: u32,
+    address: &str,
+    value: &JsValue,
+) -> JsResult<()> {
+    let Some(want) = enum_arg(value, "ContentType") else {
+        let received = received(ctx, value)?;
+        return Err(throw(
+            ctx,
+            "invalidValue",
+            class.name,
+            member.name,
+            &format!("ContentType enumerator, but received {received}."),
+        ));
+    };
+    if content_type(ctx, doc, address)? == want {
+        return Ok(());
+    }
+    Err(unsupported(
+        ctx,
+        class.name,
+        member.name,
+        "content-type",
+        "a frame's content kind is not converted by paged's model yet",
+    ))
 }
 
 /// A page's side of its spread: single-sided unless the document has
@@ -179,6 +233,13 @@ pub(crate) fn set(
         return set_properties(ctx, r, value);
     }
     let (doc, address) = live(ctx, r, member.name)?;
+    if member.bind
+        == (crate::description::Bind::Native {
+            resolver: "content-type",
+        })
+    {
+        return set_content_type(ctx, class, member, doc, &address, value);
+    }
     let Some(target) = value.as_number() else {
         let received = received(ctx, value)?;
         return Err(throw(
@@ -627,6 +688,69 @@ pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> J
         ));
     };
     let (doc, owner, name) = (*doc, address.clone(), *name);
+    // A footnote: paged's insertFootnote at the insertion point.
+    if class == "Footnote" {
+        return super::footnotes::add(ctx, doc, &owner);
+    }
+    // A rectangle anchored in the text: paged's insertAnchoredFrame at the
+    // insertion point, inline, sized by its geometricBounds in the script's
+    // unit (engine ADR 1349).
+    if class == "Rectangle" && name == "anchoredFrames" {
+        let props = properties_arg(ctx, args);
+        let per = super::convert::points_per(super::convert::script_unit(ctx)?);
+        let mut size = (72.0, 72.0);
+        if let Some(b) = take(ctx, &props, "geometricBounds")? {
+            if let Some(o) = b.as_object().filter(|o| o.is_array()) {
+                let a = boa_engine::object::builtins::JsArray::from_object(o.clone())?;
+                let n = |v: JsValue, ctx: &mut Context| v.to_number(ctx);
+                let (y1, x1) = (n(a.get(0, ctx)?, ctx)?, n(a.get(1, ctx)?, ctx)?);
+                let (y2, x2) = (n(a.get(2, ctx)?, ctx)?, n(a.get(3, ctx)?, ctx)?);
+                size = ((x2 - x1).abs() * per, (y2 - y1).abs() * per);
+            }
+        }
+        let made = model::invoke(
+            ctx,
+            doc,
+            &owner,
+            "insertAnchoredFrame",
+            &[serde_json::json!(size.0), serde_json::json!(size.1)],
+            None,
+        )
+        .map_err(|e| super::doc::host_error(ctx, &e, "Rectangles", "add"))?;
+        let Some(address) = model::address_of(&made) else {
+            return Err(throw(
+                ctx,
+                "host",
+                "Rectangles",
+                "add",
+                "the engine anchored no frame",
+            ));
+        };
+        return super::doc::reference(ctx, doc, &address);
+    }
+    // A table: paged's insertTable at the story's end (engine ADR 1349).
+    if class == "Table" {
+        let props = properties_arg(ctx, args);
+        let (made, taken) = super::tables::add(ctx, doc, &owner, &props)?;
+        let rest = match props {
+            Some(p) => {
+                let copy = boa_engine::object::ObjectInitializer::new(ctx).build();
+                for k in p.own_property_keys(ctx)? {
+                    let key = JsValue::from(k.clone())
+                        .to_string(ctx)?
+                        .to_std_string_escaped();
+                    if taken.contains(&key.as_str()) {
+                        continue;
+                    }
+                    let v = p.get(k.clone(), ctx)?;
+                    copy.set(k, v, false, ctx)?;
+                }
+                Some(copy)
+            }
+            None => None,
+        };
+        return finish(ctx, doc, &made, rest);
+    }
     let schema = doc::schema_of_address(&owner);
     let takes = crate::model::model_collection(schema, name).and_then(|m| m.add);
     if takes.is_none() {
@@ -727,6 +851,22 @@ pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> J
                     "name".into(),
                     Value::String(v.to_string(ctx)?.to_std_string_escaped()),
                 );
+            }
+            // The style it is based on: paged's at creation (engine ADR 1349).
+            if let Some(v) = take(ctx, &props, "basedOn")? {
+                let based = match dom_ref_of(&v, ctx) {
+                    Some(DomRef {
+                        target: Target::Doc { address, .. },
+                        ..
+                    }) => Some(address),
+                    _ => match v.as_string() {
+                        Some(n) => doc::named(ctx, doc, class, &n.to_std_string_escaped())?,
+                        None => None,
+                    },
+                };
+                if let Some(a) = based {
+                    paged.insert("basedOn".into(), json!({ "address": a }));
+                }
             }
         }
         "MasterSpread" => {

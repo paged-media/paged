@@ -1,6 +1,9 @@
 # ADR 1021 — Find and replace
 
-- **Status:** Accepted 2026-10-24.
+- **Status:** Accepted 2026-10-24. Amended 2026-12-07 by
+  [ADR 1346](1346-find-and-change-in-pageds-object-model-pattern-mode-and-ranges.md): the
+  `pattern` mode (an ECMAScript RegExp taken as written, empty matches hits), a range as the
+  scope, `paged.findChange`.
 - **Scope:** protocol v76 (`findReplace` and `RequestFindText` / `FoundText` ride v76, which
   is unreleased: governance rule 4). `paged-wire` (`FindSpec`, `FindMode`, `FindHit`,
   `Mutation::FindReplace`); `paged-canvas` (`find.rs`, `CanvasModel::find_text`,

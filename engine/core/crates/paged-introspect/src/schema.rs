@@ -535,6 +535,14 @@ impl PropertySchema {
             ..self
         }
     }
+    /// A derived row a write replaces too (engine ADR 1345: the text a
+    /// frame shows).
+    pub const fn written(self) -> Self {
+        Self {
+            read_only: false,
+            ..self
+        }
+    }
     pub const fn required(self) -> Self {
         Self {
             nullable: false,

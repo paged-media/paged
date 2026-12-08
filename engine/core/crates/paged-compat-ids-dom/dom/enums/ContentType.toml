@@ -1,0 +1,20 @@
+# What a page item holds (engine ADR 1349): text, graphics, or nothing yet.
+name = "ContentType"
+
+[[value]]
+name = "GRAPHIC_TYPE"
+fourcc = "grpt"
+value = 1735553140
+source = "observed"
+
+[[value]]
+name = "TEXT_TYPE"
+fourcc = "t_te"
+value = 1952412773
+source = "observed"
+
+[[value]]
+name = "UNASSIGNED"
+fourcc = "unas"
+value = 1970168179
+source = "observed"

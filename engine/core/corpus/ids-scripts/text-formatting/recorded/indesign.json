@@ -1,0 +1,189 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "text-formatting",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "b9c1fb91ab8025e6e58e0d72bcdc43875ec8f869746a2cd8b9d1914bcabac3c6",
+  "result": [
+    [
+      12,
+      15,
+      0,
+      0,
+      100,
+      "NORMAL",
+      "NORMAL",
+      false,
+      false,
+      "LEFT_ALIGN",
+      0,
+      0,
+      0,
+      "Body",
+      "Open Sans\tRegular",
+      "Regular",
+      "Black"
+    ],
+    [
+      20,
+      24,
+      0,
+      0,
+      100,
+      "NORMAL",
+      "SUPERSCRIPT",
+      false,
+      false,
+      "LEFT_ALIGN",
+      0,
+      0,
+      0,
+      "Body",
+      "Open Sans\tRegular",
+      "Regular",
+      "Paper"
+    ],
+    [
+      12,
+      15,
+      -10,
+      2,
+      100,
+      "NORMAL",
+      "NORMAL",
+      true,
+      false,
+      "LEFT_ALIGN",
+      0,
+      0,
+      0,
+      "Body",
+      "Open Sans\tRegular",
+      "Regular",
+      "Black"
+    ],
+    [
+      12,
+      15,
+      0,
+      0,
+      90,
+      "ALL_CAPS",
+      "NORMAL",
+      false,
+      false,
+      "LEFT_ALIGN",
+      0,
+      0,
+      0,
+      "Body",
+      "Open Sans\tRegular",
+      "Regular",
+      "Black"
+    ],
+    [
+      12,
+      15,
+      0,
+      0,
+      100,
+      "NORMAL",
+      "NORMAL",
+      false,
+      false,
+      "CENTER_ALIGN",
+      12,
+      4,
+      6,
+      "Body",
+      "Open Sans\tRegular",
+      "Regular",
+      "Black"
+    ],
+    [
+      "Big",
+      "Body",
+      18,
+      3,
+      "Emph",
+      14,
+      true
+    ],
+    [
+      "Big",
+      "Big",
+      "Emph",
+      14,
+      true,
+      18,
+      3,
+      18
+    ],
+    [
+      16,
+      16
+    ],
+    [
+      "Body",
+      "Body",
+      12
+    ]
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "Alpha beta gamma.\rDelta epsilon eta.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "Alpha beta gamma.\rDelta epsilon eta.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

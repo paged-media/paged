@@ -108,6 +108,13 @@ pub enum Source {
     },
     /// A `paged.*` function of the owner's id answering addresses.
     Function { name: &'static str },
+    /// The owner's text in a unit (`paged.textUnits(address, unit)`,
+    /// engine ADR 1345): its characters, words, lines, paragraphs, style
+    /// ranges, insertion points, or the whole of it (`texts`).
+    Units { unit: &'static str },
+    /// The objects standing in the owner's text, or a table's cells
+    /// (`paged.textObjects(address, name)`, engine ADR 1348).
+    Objects { name: &'static str },
 }
 
 /// What a method's argument is, for the script's units and origin.
@@ -150,6 +157,8 @@ pub enum Returns {
     },
     /// JSON text, parsed.
     Json,
+    /// `paged.find`'s hits, as objects of a kind: each hit's characters.
+    Hits { kind: &'static str },
 }
 
 /// What a method passes for the object itself.
@@ -166,6 +175,16 @@ pub enum This {
     Range,
     /// Nothing: a document method acts on the document the call selects.
     None,
+    /// The object as a find's scope (engine ADR 1346): its story and range
+    /// merged into the options, the last argument (a document searches
+    /// every story, a frame the text it shows).
+    Scope,
+    /// A text's story and its start (where something is put in the text).
+    At,
+    /// A table's story and id.
+    Table,
+    /// A cell's story, table, row and column.
+    Cell,
 }
 
 /// A method: a `paged.*` function called with the object first.
@@ -372,6 +391,133 @@ const PAGE_ITEMS: &[&str] = &[
     "instance",
 ];
 
+const fn units(name: &'static str, of: &'static str, summary: &'static str) -> Collection {
+    Collection {
+        name,
+        of,
+        source: Source::Units { unit: name },
+        summary,
+        add: None,
+    }
+}
+
+/// The units of a text (engine ADR 1345): a story's, a range's, the text a
+/// frame shows. Characters and insertion points inside it; words, lines
+/// and paragraphs it touches, whole; style ranges cut to it.
+const TEXT_UNITS: [Collection; 6] = [
+    units("characters", "text", "The characters."),
+    units(
+        "words",
+        "text",
+        "The words: runs between white space and dashes, punctuation included.",
+    ),
+    units(
+        "lines",
+        "text",
+        "The composed lines (overset text the layout did not set has none).",
+    ),
+    units(
+        "textStyleRanges",
+        "text",
+        "Runs of one formatting (the characters' and their paragraph's).",
+    ),
+    units(
+        "insertionPoints",
+        "text",
+        "Every place a caret stands; between two paragraphs, one at the end of the first and one \
+         at the start of the second.",
+    ),
+    units("texts", "text", "The text as one range."),
+];
+
+const fn objects(name: &'static str, of: &'static str, summary: &'static str) -> Collection {
+    Collection {
+        name,
+        of,
+        source: Source::Objects { name },
+        summary,
+        add: None,
+    }
+}
+
+/// What stands in a text (engine ADR 1348): its tables, anchored frames and
+/// footnotes (each footnote's reference character, a text).
+const TEXT_OBJECTS: [Collection; 3] = [
+    objects("tables", "table", "The tables standing in the text."),
+    objects(
+        "anchoredFrames",
+        "frame",
+        "The frames anchored in the text (inline, above the line or custom).",
+    ),
+    objects(
+        "footnotes",
+        "text",
+        "The footnotes' reference characters in the text (paged.collection(\"footnotes\") reads \
+         their notes).",
+    ),
+];
+
+const TEXT_COLLECTIONS: [Collection; 10] = join(
+    join::<1, 6, 7>(
+        [units(
+            "paragraphs",
+            "paragraph",
+            "The paragraphs it touches, whole.",
+        )],
+        TEXT_UNITS,
+    ),
+    TEXT_OBJECTS,
+);
+
+const FIND: Method = method(
+    "find",
+    "paged.find",
+    This::Scope,
+    &[Arg::Value, Arg::Value],
+    Returns::Hits { kind: "text" },
+    "The text that matches, as ranges (`paged.find`'s options: mode literal, wildcards, regex or \
+     pattern; matchCase, wholeWord, paragraphStyle, characterStyle, limit).",
+);
+const CHANGE: Method = method(
+    "change",
+    "paged.findChange",
+    This::Scope,
+    &[Arg::Value, Arg::Value, Arg::Value],
+    Returns::Objects { kind: "text" },
+    "Replace every match as one undo step (`paged.findChange`'s options, and \
+     replaceParagraphStyle, replaceCharacterStyle); answers the replaced text, as ranges.",
+);
+const APPLY_STYLE: Method = method(
+    "applyStyle",
+    "paged.applyStyle",
+    This::Range,
+    &[Arg::Value],
+    Returns::Value,
+    "Apply a paragraph or character style to the range.",
+);
+const TEXT_METHODS: [Method; 5] = [
+    APPLY_STYLE,
+    FIND,
+    CHANGE,
+    method(
+        "insertFootnote",
+        "paged.insertFootnote",
+        This::At,
+        &[Arg::Value],
+        Returns::Value,
+        "A footnote whose reference stands at the text's start, holding text; answers its id.",
+    ),
+    method(
+        "insertAnchoredFrame",
+        "paged.insertAnchoredFrame",
+        This::At,
+        &[Arg::Length, Arg::Length, Arg::Value],
+        Returns::Object { kind: "frame" },
+        "A frame (width, height, an image's path?) anchored at the text's start, inline; answers \
+         it. Its anchored rows place it.",
+    ),
+];
+
 const fn kind(name: &'static str, summary: &'static str) -> Kind {
     Kind {
         name,
@@ -520,7 +666,7 @@ const MASTER_COLLECTIONS: [Collection; 8] = join(
     PAGE_ITEMS_ON_MASTER,
 );
 
-const FRAME_COLLECTIONS: [Collection; 8] = join(
+const FRAME_OWN: [Collection; 8] = join(
     [
         query("frames", "frame", "{self} > frame", "A group's members."),
         query(
@@ -532,6 +678,8 @@ const FRAME_COLLECTIONS: [Collection; 8] = join(
     ],
     PAGE_ITEMS_IN_GROUP,
 );
+/// A frame's items (a group's) and the text a text frame shows.
+const FRAME_COLLECTIONS: [Collection; 18] = join(FRAME_OWN, TEXT_COLLECTIONS);
 
 const LAYER_COLLECTIONS: [Collection; 7] = join(
     [query(
@@ -586,6 +734,8 @@ pub const KINDS: &[Kind] = &[
                 Returns::Objects { kind: "auto" },
                 "The objects a selector matches, in document order.",
             ),
+            FIND,
+            CHANGE,
         ],
     },
     Kind {
@@ -705,8 +855,28 @@ pub const KINDS: &[Kind] = &[
                 summary: "The text frames the story flows through, head first.",
                 add: None,
             },
+            TEXT_UNITS[0],
+            TEXT_UNITS[1],
+            TEXT_UNITS[2],
+            TEXT_UNITS[3],
+            TEXT_UNITS[4],
+            TEXT_UNITS[5],
+            TEXT_OBJECTS[0],
+            TEXT_OBJECTS[1],
+            TEXT_OBJECTS[2],
         ],
         methods: &[
+            method(
+                "range",
+                "paged.textRange",
+                This::Id,
+                &[Arg::Value, Arg::Value],
+                Returns::Object { kind: "text" },
+                "The text from one character offset to another (an insertion point when they are \
+                 equal).",
+            ),
+            FIND,
+            CHANGE,
             method(
                 "insertText",
                 "paged.insertText",
@@ -734,6 +904,19 @@ pub const KINDS: &[Kind] = &[
         ],
     },
     Kind {
+        name: "text",
+        summary: "A range of a story's text (engine ADR 1345): characters, a word, a line, a \
+                  style range, an insertion point, any range by offset. Its properties are the \
+                  story's character and paragraph rows and its content, read and written for \
+                  the range; it is resolved on every access.",
+        schema: "story",
+        rows: &["storyRange"],
+        paths: &[],
+        addresses: &["storyRange"],
+        collections: &TEXT_COLLECTIONS,
+        methods: &TEXT_METHODS,
+    },
+    Kind {
         name: "paragraph",
         summary: "A range of a story's text: one paragraph. Its properties are the story's \
                   character and paragraph rows, read and written for the range.",
@@ -741,15 +924,8 @@ pub const KINDS: &[Kind] = &[
         rows: &["storyRange"],
         paths: &[],
         addresses: &["storyRange"],
-        collections: &[],
-        methods: &[method(
-            "applyStyle",
-            "paged.applyStyle",
-            This::Range,
-            &[Arg::Value],
-            Returns::Value,
-            "Apply a paragraph or character style to the range.",
-        )],
+        collections: &TEXT_COLLECTIONS,
+        methods: &TEXT_METHODS,
     },
     Kind {
         name: "frame",
@@ -852,6 +1028,8 @@ pub const KINDS: &[Kind] = &[
                 "Fit the frame's picture to the frame (Proportionally, FillProportionally, \
                  ContentToFrame, CenterContent) or the frame to its picture (FrameToContent).",
             ),
+            FIND,
+            CHANGE,
         ],
     },
     Kind {
@@ -899,6 +1077,40 @@ pub const KINDS: &[Kind] = &[
         methods: &[],
     },
     kind("section", "A numbering section."),
+    Kind {
+        name: "table",
+        summary: "A table standing in a story's text (engine ADR 1348): its cells, rows and \
+                  columns, its style.",
+        schema: "table",
+        rows: &["table"],
+        paths: &[],
+        addresses: &["table"],
+        collections: &[objects("cells", "cell", "Every cell, row by row.")],
+        methods: &[
+            method("insertRow", "paged.insertTableRow", This::Table, &[Arg::Value], Returns::Value, "Insert an empty body row at an index."),
+            method("deleteRow", "paged.deleteTableRow", This::Table, &[Arg::Value], Returns::Value, "Delete the body row at an index."),
+            method("insertColumn", "paged.insertTableColumn", This::Table, &[Arg::Value], Returns::Value, "Insert an empty column at an index."),
+            method("deleteColumn", "paged.deleteTableColumn", This::Table, &[Arg::Value], Returns::Value, "Delete the column at an index."),
+            method("delete", "paged.deleteTable", This::Table, &[], Returns::Value, "Delete the table and its paragraph."),
+        ],
+    },
+    Kind {
+        name: "cell",
+        summary: "A table cell (engine ADR 1348): its text (`cellText`), its style and its look.",
+        schema: "cell",
+        rows: &["cell"],
+        paths: &[],
+        addresses: &["cell"],
+        collections: &[],
+        methods: &[method(
+            "setSpan",
+            "paged.setCellSpan",
+            This::Cell,
+            &[Arg::Value, Arg::Value],
+            Returns::Value,
+            "Merge: the cell spans rows and columns (1, 1 unmerges).",
+        )],
+    },
 ];
 
 /// What a catalog reference names, as an object: the catalog's `ref` target,
@@ -950,6 +1162,65 @@ pub const RULER_UNITS: &[(&str, &str)] = &[
     ("Pixels", "px"),
 ];
 
+/// paged's special characters (engine ADR 1347): each by paged's name, as
+/// the text paged stores for it (a story's `content` reads it, a write puts
+/// it in). The markers are paged's own private-use characters; a forced line
+/// break is U+2028; a paragraph break is the `\n` that splits paragraphs.
+pub const SPECIAL_CHARACTERS: &[(&str, &str)] = &[
+    ("paragraphBreak", "\n"),
+    ("forcedLineBreak", "\u{2028}"),
+    ("tab", "\t"),
+    ("autoPageNumber", "\u{E018}"),
+    ("nextPageNumber", "\u{E019}"),
+    ("previousPageNumber", "\u{E01A}"),
+    ("sectionMarker", "\u{E01B}"),
+    ("footnoteReference", "\u{E01C}"),
+    ("emSpace", "\u{2003}"),
+    ("enSpace", "\u{2002}"),
+    ("flushSpace", "\u{2001}"),
+    ("hairSpace", "\u{200A}"),
+    ("nonbreakingSpace", "\u{00A0}"),
+    ("fixedWidthNonbreakingSpace", "\u{202F}"),
+    ("thinSpace", "\u{2009}"),
+    ("figureSpace", "\u{2007}"),
+    ("punctuationSpace", "\u{2008}"),
+    ("thirdSpace", "\u{2004}"),
+    ("quarterSpace", "\u{2005}"),
+    ("sixthSpace", "\u{2006}"),
+    ("emDash", "\u{2014}"),
+    ("enDash", "\u{2013}"),
+    ("discretionaryHyphen", "\u{00AD}"),
+    ("nonbreakingHyphen", "\u{2011}"),
+    ("discretionaryLineBreak", "\u{200B}"),
+    ("zeroWidthNonJoiner", "\u{200C}"),
+    ("zeroWidthJoiner", "\u{200D}"),
+    ("bullet", "\u{2022}"),
+    ("ellipsis", "\u{2026}"),
+    ("copyright", "\u{00A9}"),
+    ("registeredTrademark", "\u{00AE}"),
+    ("trademark", "\u{2122}"),
+    ("sectionSymbol", "\u{00A7}"),
+    ("paragraphSymbol", "\u{00B6}"),
+    ("degree", "\u{00B0}"),
+    ("doubleLeftQuote", "\u{201C}"),
+    ("doubleRightQuote", "\u{201D}"),
+    ("singleLeftQuote", "\u{2018}"),
+    ("singleRightQuote", "\u{2019}"),
+    ("doubleStraightQuote", "\""),
+    ("singleStraightQuote", "'"),
+];
+
+/// paged's breaks (engine ADR 1347): not characters but where a paragraph
+/// starts — a paragraph break whose new paragraph takes this
+/// `paragraphStartParagraph`.
+pub const BREAKS: &[(&str, &str)] = &[
+    ("columnBreak", "NextColumn"),
+    ("frameBreak", "NextFrame"),
+    ("pageBreak", "NextPage"),
+    ("oddPageBreak", "NextOddPage"),
+    ("evenPageBreak", "NextEvenPage"),
+];
+
 /// The rows other than IDML's `GeometricBounds` that hold a position the
 /// script's origin moves (engine ADR 1342).
 pub const POSITIONS: &[&str] = &["visibleBounds"];
@@ -989,6 +1260,8 @@ fn table() -> Value {
         "units": UNITS.iter().map(|(u, pt)| json!([u, pt])).collect::<Vec<_>>(),
         "rulerUnits": RULER_UNITS.iter().map(|(r, u)| json!([r, u])).collect::<Vec<_>>(),
         "positions": POSITIONS,
+        "specialCharacters": SPECIAL_CHARACTERS.iter().map(|(n, t)| json!([n, t])).collect::<Vec<_>>(),
+        "breaks": BREAKS.iter().map(|(n, s)| json!([n, s])).collect::<Vec<_>>(),
     })
 }
 
@@ -1181,6 +1454,15 @@ pub fn description() -> Value {
             "defaultDpi": 72
         },
         "references": REFERENCES.iter().map(|(to, kind, prefix)| json!({ "to": to, "kind": kind, "prefix": prefix })).collect::<Vec<_>>(),
+        "text": {
+            "specialCharacters": SPECIAL_CHARACTERS.iter().map(|(n, t)| (n.to_string(), json!(t))).collect::<serde_json::Map<_, _>>(),
+            "breaks": BREAKS.iter().map(|(n, s)| (n.to_string(), json!(s))).collect::<serde_json::Map<_, _>>(),
+            "about": "paged.specialCharacters: paged's special characters by name, as the text \
+                      paged stores (content reads and writes it); paged.breaks: a break is a \
+                      paragraph break whose new paragraph takes that paragraphStartParagraph. \
+                      Offsets count characters, not paragraph marks; an insertion point at a \
+                      paragraph boundary names its paragraph (@4..4#2) (engine ADRs 1345, 1347)."
+        },
         "kinds": kinds,
     })
 }

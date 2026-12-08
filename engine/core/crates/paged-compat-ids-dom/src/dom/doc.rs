@@ -28,7 +28,7 @@ use paged_host_api::VPath;
 use serde_json::Value;
 
 use super::coll::{self, Coll, Source};
-use super::convert::{bounds_in, from_indesign, member_unit, ruler_units, text_value, to_indesign};
+use super::convert::{bounds_in, from_indesign, member_unit, ruler_units, to_indesign};
 use super::{
     class_index, dom_object, dom_ref_of, enum_arg, enum_named, not_run, unsupported, DomRef, Target,
 };
@@ -61,6 +61,10 @@ pub(crate) fn class_of_address(address: &str) -> Option<usize> {
         "spread" => "Spread",
         "story" => "Story",
         "storyRange" => "Paragraph",
+        "table" => "Table",
+        "cell" => "Cell",
+        "row" => "Row",
+        "column" => "Column",
         "textFrame" => "TextFrame",
         "rectangle" => "Rectangle",
         "oval" => "Oval",
@@ -95,6 +99,9 @@ pub(crate) fn schema_of_address(address: &str) -> &'static str {
         "master" => "master",
         "swatch" => "swatch",
         "style" => "style",
+        "table" => "table",
+        "cell" => "cell",
+        "storyRange" => "story",
         _ => "frame",
     }
 }
@@ -156,10 +163,18 @@ pub(crate) fn document(ctx: &mut Context, doc: u32) -> JsResult<JsValue> {
 /// 45 for nothing or a closed document, 30476 for a removed item.
 pub(crate) fn live(ctx: &mut Context, r: &DomRef, member: &str) -> JsResult<(u32, String)> {
     let class = CLASSES[r.class].name;
+    if let Target::Text { .. } = r.target {
+        return super::text::row_address(ctx, r, member);
+    }
     let Target::Doc { doc, address } = &r.target else {
         return Err(throw(ctx, "invalidObject", class, member, ""));
     };
-    match model::state(ctx, *doc, address)? {
+    let state = if super::tables::line_at(address).is_some() {
+        super::tables::line_state(ctx, *doc, address)?
+    } else {
+        model::state(ctx, *doc, address)?
+    };
+    match state {
         State::Valid => Ok((*doc, address.clone())),
         State::Closed => Err(throw(ctx, "invalidObject", class, member, "")),
         State::Gone => Err(throw(ctx, "removedObject", class, member, "")),
@@ -178,6 +193,10 @@ pub(crate) fn is_valid(ctx: &mut Context, r: &DomRef) -> JsResult<bool> {
         Target::Link { .. } | Target::Font { .. } => super::links::is_valid(ctx, &r.target)?,
         Target::Xml(t) => super::xml::is_valid(ctx, t)?,
         Target::Nothing => false,
+        Target::Text { .. } => super::text::is_valid(ctx, r)?,
+        Target::Doc { doc, address } if super::tables::line_at(address).is_some() => {
+            super::tables::line_state(ctx, *doc, address)? == State::Valid
+        }
         Target::Doc { doc, address } => model::state(ctx, *doc, address)? == State::Valid,
     })
 }
@@ -193,10 +212,38 @@ fn text_row(member: &MemberDef) -> bool {
     matches!(
         member.bind,
         Bind::Object {
-            member: "content",
+            member: "content" | "frameText" | "cellText",
             ..
         }
     )
+}
+
+/// The address a member's row is on: a `text` row of a story is its whole
+/// text's (engine ADR 1349).
+fn row_target(
+    ctx: &mut Context,
+    r: &DomRef,
+    member: &MemberDef,
+    doc: u32,
+    address: String,
+) -> JsResult<(u32, String)> {
+    match member.bind {
+        Bind::Object { kind: "text", .. } if !address.starts_with("storyRange:") => {
+            super::text::row_address(ctx, r, member.name)
+        }
+        _ => Ok((doc, address)),
+    }
+}
+
+/// The enumeration value named `AUTO` of a member's type (`Leading.AUTO`):
+/// what an unset row of paged's reads as.
+fn auto_value(member: &MemberDef) -> Option<(usize, usize)> {
+    member.ty.split('|').find_map(|t| {
+        let name = t.strip_prefix("enum:")?;
+        let e = ENUMS.iter().position(|x| x.name == name)?;
+        let v = ENUMS[e].values.iter().position(|v| v.name == "AUTO")?;
+        Some((e, v))
+    })
 }
 
 /// A value of paged's object model as the script reads it.
@@ -205,6 +252,9 @@ fn to_js(ctx: &mut Context, doc: u32, member: &MemberDef, v: Value) -> JsResult<
         Value::Null => {
             if member.ty.split('|').any(|t| t == "null") {
                 return Ok(JsValue::null());
+            }
+            if let Some((e, v)) = auto_value(member) {
+                return Ok(super::enum_object(ctx, e, v).into());
             }
             if member.ty.split('|').any(|t| t == "enum:NothingEnum") {
                 if let Some(nothing) = enum_named(ctx, "NothingEnum", "NOTHING") {
@@ -297,6 +347,7 @@ pub(crate) fn get(
     member: &'static MemberDef,
 ) -> JsResult<JsValue> {
     let (doc, address) = live(ctx, r, member.name)?;
+    let (doc, address) = row_target(ctx, r, member, doc, address)?;
     // A collection of paged's model (`doc.pages`) or a selector's matches.
     let model_coll = match member.bind {
         Bind::Object { kind, member: name } => {
@@ -368,7 +419,12 @@ pub(crate) fn get(
 
 /// The object of class `class` named `name` in document `doc`: its paged
 /// address (a swatch, a layer, a style, a master by its name).
-fn named(ctx: &mut Context, doc: u32, class: &str, name: &str) -> JsResult<Option<String>> {
+pub(crate) fn named(
+    ctx: &mut Context,
+    doc: u32,
+    class: &str,
+    name: &str,
+) -> JsResult<Option<String>> {
     let kind = match class {
         "Swatch" | "Color" => "swatch",
         "Layer" => "layer",
@@ -459,6 +515,10 @@ fn from_js(
             if e == "NothingEnum" && enum_arg(value, e).is_some() {
                 return Ok(Value::Null);
             }
+            // `AUTO` is paged's unset row.
+            if enum_arg(value, e) == Some("AUTO") {
+                return Ok(Value::Null);
+            }
             // An enumeration row takes IDML's spelling.
             if let Some(name) = enum_arg(value, e) {
                 let idml = ENUMS
@@ -518,21 +578,7 @@ pub(crate) fn set(
     value: &JsValue,
 ) -> JsResult<()> {
     let (doc, address) = live(ctx, r, member.name)?;
-    match member.bind {
-        Bind::Native {
-            resolver: "frame-contents",
-        } => return set_frame_contents(ctx, doc, &address, class, member, value),
-        Bind::Native {
-            resolver: "paragraph-contents",
-        } => {
-            let text = text_value(ctx, class.name, member.name, value)?;
-            let text = text.strip_suffix('\r').unwrap_or(&text);
-            let v = Value::String(from_indesign(text));
-            return model::set(ctx, doc, &address, "content", &v, None)
-                .map_err(|e| invalid(ctx, &e, class, member));
-        }
-        _ => {}
-    }
+    let (doc, address) = row_target(ctx, r, member, doc, address)?;
     let Some((path, on_doc)) = row_of(member) else {
         return Err(not_run(ctx, class, member, member.bind));
     };
@@ -551,96 +597,6 @@ pub(crate) fn invalid(
 ) -> JsError {
     let message = model::message(e, ctx);
     throw(ctx, "invalidValue", class.name, member.name, &message)
-}
-
-/// `TextFrame.contents =`: the frame's share of its story replaced, as
-/// InDesign replaces it — an overset frame's hidden text and the other
-/// frames' of a thread stay. The share is located from paged's reads (the
-/// story's text, each frame's text, the paragraphs' ranges) and written as
-/// the story range's `content`: the adapter maps InDesign's offsets, the
-/// write is paged's.
-fn set_frame_contents(
-    ctx: &mut Context,
-    doc: u32,
-    frame: &str,
-    class: &ClassDef,
-    member: &MemberDef,
-    value: &JsValue,
-) -> JsResult<()> {
-    let text = text_value(ctx, class.name, member.name, value)?;
-    let story = model::get(ctx, doc, frame, "story", None)
-        .ok()
-        .and_then(|v| model::address_of(&v));
-    let Some(story) = story else {
-        return Err(unsupported(
-            ctx,
-            class.name,
-            member.name,
-            "frame-contents-kind",
-            "only a text frame holds text",
-        ));
-    };
-    let range = frame_range(ctx, doc, &story, frame)
-        .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
-    let v = Value::String(from_indesign(&text));
-    model::set(ctx, doc, &range, "content", &v, None).map_err(|e| invalid(ctx, &e, class, member))
-}
-
-/// The story range (`storyRange:<id>@a..b`) a text frame's text is: where
-/// its text starts in the story's (after the frames before it in the
-/// thread, a paragraph break between two frames skipped), in the range
-/// offsets paged counts (no mark between two of its paragraphs that are
-/// one style range's; one between two that are not).
-fn frame_range(ctx: &mut Context, doc: u32, story: &str, frame: &str) -> JsResult<String> {
-    let text_of = |ctx: &mut Context, at: &str, path: &str| -> JsResult<Vec<char>> {
-        let v = model::get(ctx, doc, at, path, None)?;
-        Ok(v.as_str().unwrap_or("").chars().collect())
-    };
-    let all = text_of(ctx, story, "content")?;
-    let thread = model::strings(&model::get(ctx, doc, story, "frames", None)?);
-    let mut at = 0usize;
-    let mut span = (0usize, 0usize);
-    for f in &thread {
-        let own = text_of(ctx, f, "frameText")?;
-        let starts = |p: usize| all.get(p..p + own.len()) == Some(own.as_slice());
-        if !starts(at) && all.get(at) == Some(&'\n') && starts(at + 1) {
-            at += 1;
-        }
-        span = (at, at + own.len());
-        if f == frame {
-            break;
-        }
-        at = span.1;
-    }
-    // The story's text is its paragraphs joined by "\n"; a range counts
-    // each paragraph's characters, and the "\n" between two paragraphs of
-    // one style range, not the one between two style ranges.
-    let mut offsets = Vec::new();
-    for p in model::items(ctx, doc, story, "paragraphs")? {
-        let (_, bounds) = p.rsplit_once('@').unwrap_or(("", "0..0"));
-        let (a, b) = bounds.split_once("..").unwrap_or(("0", "0"));
-        offsets.push((
-            a.parse::<usize>().unwrap_or(0),
-            b.parse::<usize>().unwrap_or(0),
-        ));
-    }
-    let to_offset = |pos: usize| -> usize {
-        let mut cursor = 0usize;
-        for (a, b) in &offsets {
-            let len = b - a;
-            if pos <= cursor + len {
-                return a + (pos - cursor);
-            }
-            cursor += len + 1;
-        }
-        offsets.last().map_or(0, |(_, b)| *b)
-    };
-    let id = story.strip_prefix("story:").unwrap_or(story);
-    Ok(format!(
-        "storyRange:{id}@{}..{}",
-        to_offset(span.0),
-        to_offset(span.1)
-    ))
 }
 
 /// The position of `address` in `list`.
@@ -691,28 +647,17 @@ pub(crate) fn native(
         "parent"
             if matches!(
                 class.name,
-                "MarginPreference" | "ViewPreference" | "DocumentPreference"
+                "MarginPreference"
+                    | "ViewPreference"
+                    | "DocumentPreference"
+                    | "TextFramePreference"
+                    | "TextWrapPreference"
+                    | "AnchoredObjectSetting"
             ) =>
         {
             reference(ctx, doc, &address)
         }
         "parent" => parent(ctx, doc, &address),
-        "frame-contents" => {
-            let v = model::get(ctx, doc, &address, "frameText", None)
-                .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
-            Ok(JsString::from(to_indesign(v.as_str().unwrap_or(""))).into())
-        }
-        "paragraph-contents" => {
-            let v = model::get(ctx, doc, &address, "content", None)
-                .map_err(|e| host_error(ctx, &e, class.name, member.name))?;
-            let mut text = to_indesign(v.as_str().unwrap_or(""));
-            let story = story_of_range(&address);
-            let paragraphs = model::items(ctx, doc, &story, "paragraphs")?;
-            if paragraphs.last().map(String::as_str) != Some(address.as_str()) {
-                text.push('\r');
-            }
-            Ok(JsString::from(text).into())
-        }
         _ => super::items::get(ctx, r, class, member, resolver, doc, &address),
     }
 }
@@ -856,6 +801,15 @@ pub(crate) fn file_object(ctx: &mut Context, p: &VPath) -> JsResult<JsValue> {
     )
 }
 
+/// A `Folder` of the sandbox path `p`, as ExtendScript makes it.
+fn folder_object(ctx: &mut Context, p: &str) -> JsResult<JsValue> {
+    let folder = ctx.global_object().get(js_string!("Folder"), ctx)?;
+    let f = folder
+        .as_callable()
+        .ok_or_else(|| boa_engine::JsNativeError::typ().with_message("Folder is a class"))?;
+    f.call(&JsValue::undefined(), &[JsString::from(p).into()], ctx)
+}
+
 /// A document session property.
 pub(crate) fn session_get(
     ctx: &mut Context,
@@ -885,6 +839,15 @@ pub(crate) fn session_get(
                 "document-path" => match info["path"].as_str().and_then(|p| VPath::parse(p).ok()) {
                     Some(p) => file_object(ctx, &p),
                     None => Err(throw(ctx, "unsavedFullName", class.name, member.name, "")),
+                },
+                // The folder the document was saved in.
+                "document-folder" => match info["path"].as_str().and_then(|p| VPath::parse(p).ok())
+                {
+                    Some(p) => {
+                        let folder = p.as_str().rsplit_once('/').map_or("/", |(f, _)| f);
+                        folder_object(ctx, if folder.is_empty() { "/" } else { folder })
+                    }
+                    None => Err(throw(ctx, "unsavedPath", class.name, member.name, "")),
                 },
                 _ => Err(not_run(ctx, class, member, member.bind)),
             }

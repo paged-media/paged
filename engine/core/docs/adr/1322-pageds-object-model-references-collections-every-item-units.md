@@ -1,6 +1,10 @@
 # ADR 1322 — paged's object model: references, collections, every item, units, generated from the catalog
 
-- **Status:** Accepted 2026-12-06; amendment 1 2026-12-06 (`paged.object`, plug-ins hold the
+- **Status:** Accepted 2026-12-06; amended 2026-12-07 by
+  [ADR 1345](1345-text-in-pageds-object-model-units-ranges-insertion-points.md) (the `text` kind,
+  text in units, a frame's text written) and
+  [ADR 1348](1348-tables-footnotes-and-anchored-frames-in-pageds-object-model.md) (tables, cells,
+  footnotes, anchored frames); amendment 1 2026-12-06 (`paged.object`, plug-ins hold the
   model). Amended 2026-12-07 by [ADR 1327](1327-indesign-documents-are-pageds-own-objects.md):
   positions go through the item's transform (an IDML frame stores its bounds in its own
   coordinates; a rotated or skewed item's bounds are refused on write), and `paged.paragraphs`

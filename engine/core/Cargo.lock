@@ -4343,6 +4343,7 @@ dependencies = [
  "paged-script",
  "paged-test-resources",
  "paged-wire",
+ "regress",
  "serde",
  "serde_json",
  "sha2",

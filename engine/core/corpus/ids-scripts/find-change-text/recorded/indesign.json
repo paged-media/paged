@@ -1,0 +1,245 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "find-change-text",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "8760efddd98c73b49909b7819f2e5af6438eb96eccdda88dcb0afd6625151ef6",
+  "result": [
+    [
+      "",
+      false,
+      false,
+      ""
+    ],
+    [
+      [
+        0,
+        "Beta",
+        "Word"
+      ],
+      [
+        5,
+        "beta",
+        "Word"
+      ],
+      [
+        10,
+        "BETA",
+        "Word"
+      ],
+      [
+        15,
+        "beta",
+        "Text"
+      ],
+      [
+        33,
+        "beta",
+        "Word"
+      ]
+    ],
+    3,
+    2,
+    4,
+    1,
+    4,
+    4,
+    4,
+    [
+      [
+        30,
+        "12",
+        "Word"
+      ],
+      [
+        53,
+        "34",
+        "Text"
+      ]
+    ],
+    [
+      [
+        44,
+        "\t",
+        "Character"
+      ]
+    ],
+    [
+      [
+        33,
+        "beta.\r",
+        "Text"
+      ]
+    ],
+    [
+      [
+        15,
+        "betamax",
+        "Word"
+      ],
+      [
+        45,
+        "epsilon",
+        "Word"
+      ]
+    ],
+    [
+      [
+        3,
+        "a ",
+        "Text"
+      ],
+      [
+        8,
+        "a ",
+        "Text"
+      ],
+      [
+        13,
+        "A ",
+        "Text"
+      ],
+      [
+        18,
+        "am",
+        "Text"
+      ],
+      [
+        20,
+        "ax",
+        "Text"
+      ],
+      [
+        24,
+        "Al",
+        "Text"
+      ],
+      [
+        28,
+        "a ",
+        "Text"
+      ],
+      [
+        36,
+        "a.",
+        "Text"
+      ],
+      [
+        43,
+        "a\t",
+        "Text"
+      ]
+    ],
+    [
+      [
+        23,
+        "\r",
+        "Character"
+      ],
+      [
+        38,
+        "\r",
+        "Character"
+      ]
+    ],
+    [
+      [
+        33,
+        "beta",
+        "Word"
+      ]
+    ],
+    [
+      [
+        0,
+        "Gamma",
+        "Word"
+      ],
+      [
+        6,
+        "gamma",
+        "Word"
+      ],
+      [
+        12,
+        "Gamma",
+        "Word"
+      ],
+      [
+        36,
+        "gamma",
+        "Word"
+      ]
+    ],
+    "Gamma gamma Gamma betamax.\rAlpha 12 gamma.\rDelta\tepsilon 345.",
+    [
+      [
+        48,
+        " / ",
+        "Text"
+      ]
+    ],
+    "Gamma gamma Gamma betamax.\rAlpha 12 gamma.\rDelta / epsilon 345.",
+    true,
+    false,
+    "Gamma gamma Gamma betamax.\rAlpha 12 gamma.\rDelta / epsilon 345.",
+    0
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "Gamma gamma Gamma betamax.\rAlpha 12 gamma.\rDelta / epsilon 345.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "Gamma gamma Gamma betamax.\rAlpha 12 gamma.\rDelta / epsilon 345.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

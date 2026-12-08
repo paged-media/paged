@@ -3,7 +3,10 @@
 - **Status:** Accepted 2026-12-07. Amended 2026-12-07 by
   [ADR 1344](1344-indesigns-page-items-and-rulers-map-onto-pageds-model.md): the ruler origin,
   `AUTO_VALUE`, ciceros and agates, a group member's bounds, `add` and the page-item kinds of
-  the "left" list are closed.
+  the "left" list are closed. Amended 2026-12-07 by
+  [ADR 1345](1345-text-in-pageds-object-model-units-ranges-insertion-points.md): `frame.frameText`
+  is written in paged's model and `TextFrame.contents` binds to it (the adapter's own locating of
+  a frame's range is gone; closed in the "left" list).
 - **Scope:** Phase 1, adapter track, of
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md): the mapping of
   `paged-compat-ids-dom` (`src/dom/`: `mod.rs`, `doc.rs`, `coll.rs`, `convert.rs`,

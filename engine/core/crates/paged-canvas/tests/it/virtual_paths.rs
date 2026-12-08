@@ -1304,6 +1304,16 @@ fn every_derived_row_reads_what_its_collection_reports() {
                 Some(Value::Text(swatch.kind.clone())),
             ),
             ("table", _) => (table_target.clone(), None),
+            // Engine ADR 1348 — a cell's text and its story.
+            ("cell", _) => (
+                VirtualTarget::Cell {
+                    story_id: t.table.0.clone(),
+                    table_id: t.table.1.clone(),
+                    row: 0,
+                    col: 0,
+                },
+                None,
+            ),
             // A frame that places no PDF reads no page count (ADR 1003;
             // `placed_pdf_page.rs` reads one that does).
             ("frame", "pdfPageCount") => (
@@ -1447,6 +1457,14 @@ fn every_derived_row_reads_what_its_collection_reports() {
             path: row.path.to_string(),
             value: read.clone(),
         };
+        // Engine ADRs 1345 and 1348 — a written derived row (the text a
+        // frame shows, a cell's text) takes its own value back.
+        if !row.schema.read_only {
+            m.apply_mutation(&set)
+                .unwrap_or_else(|e| panic!("{label}: {e:?}"));
+            checked += 1;
+            continue;
+        }
         let refused = m.apply_mutation(&set).expect_err(&label);
         assert!(
             format!("{refused:?}").contains("read-only"),

@@ -29,9 +29,11 @@
 //! - The queue is bounded: a call beyond it is [`CallError::Busy`] at once.
 //! - A panic answers [`CallError::Panicked`]; in a child, a crash (an
 //!   abort, a stack overflow, an out-of-memory abort, an exit) answers
-//!   [`CallError::Crashed`]; a call past the pool's deadline answers
-//!   [`CallError::TimedOut`] and its child is killed. Each rebuilds the
-//!   instance (a new worker, or a new child), and the next call runs on it.
+//!   [`CallError::Crashed`]; a call past the pool's deadline whose child is
+//!   still running answers [`CallError::TimedOut`] and its child is killed
+//!   (one that had ended, or was ending, on its own is a crash). Each
+//!   rebuilds the instance (a new worker, or a new child), and the next
+//!   call runs on it.
 //! - [`Pool::status`] and [`Pool::restart`] serve the admin endpoint.
 
 use std::collections::VecDeque;
@@ -160,11 +162,12 @@ pub enum CallError {
     /// The call panicked. The message is for the server's log; the instance
     /// was rebuilt.
     Panicked(String),
-    /// The instance's process ended during the call (the text says how:
-    /// a signal, an exit status). It was started again.
-    Crashed(String),
-    /// The call ran past the pool's deadline: its child was killed and
+    /// The instance's process ended during the call, or was ending when the
+    /// deadline passed (the text says how: a signal, an exit status). It was
     /// started again.
+    Crashed(String),
+    /// The call ran past the pool's deadline with its child still running:
+    /// the child was killed and started again.
     TimedOut,
     /// The instance a [`Sticky`] binding names was restarted since the
     /// binding was made (or last told): what it held is gone.

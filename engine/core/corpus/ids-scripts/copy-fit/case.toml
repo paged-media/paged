@@ -1,0 +1,19 @@
+# Copy fitting: the type size shrunk, the tracking tightened, until the frames fit.
+description = "copy fitting: pointSize shrunk by 0.5 until a frame no longer overflows, tracking tightened by 5 until another fits"
+covers = ["pointSize", "tracking", "overflows", "Story"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+# The steps each loop takes are decided by line breaking, which paged and
+# InDesign each do their own way in the same face: one step either way is
+# accepted (engine ADR 1349).
+[compare]
+numbers = 1

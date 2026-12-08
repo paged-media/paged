@@ -756,6 +756,13 @@
     }
     if (v === null || v === undefined) return null;
     if (row.ref) return refValue(t.doc, row.ref, v, row.list);
+    // A style's basedOn is a style of its family, "" the root (engine ADR
+    // 1345).
+    if (row.path === "basedOn" && t.kind.name === "style") {
+      if (!v) return null;
+      const family = /^style:[a-z]+\//.exec(t.address);
+      return objectOf(t.doc, (family ? family[0] : "style:") + v, "style");
+    }
     return toScript(t, row, v, opts);
   }
 
@@ -790,6 +797,11 @@
   }
 
   function toPoints(t, row, v, opts) {
+    // A style's basedOn takes a style of its family by id (engine ADR 1345).
+    if (row.path === "basedOn" && t.kind.name === "style") {
+      const a = v && typeof v === "object" && "address" in v ? v.address : v;
+      return typeof a === "string" ? a.replace(/^style:[a-z]+\//, "") : a;
+    }
     if (v && typeof v === "object" && !Array.isArray(v) && "address" in v) {
       // A reference row stores the object's own id (`Layer/u1`,
       // `ObjectStyle/u4`), as a read answers it.
@@ -880,6 +892,17 @@
           return JSON.parse(
             paged[s.name.slice("paged.".length)](idOf(owner.address)),
           );
+        case "objects": {
+          // What stands in the owner's text, or a table's cells (engine
+          // ADR 1348).
+          const raw = paged.textObjects(owner.address, s.name);
+          return raw ? JSON.parse(raw) : [];
+        }
+        case "units": {
+          // The owner's text in a unit (engine ADR 1345).
+          const raw = paged.textUnits(owner.address, s.unit);
+          return raw ? JSON.parse(raw) : [];
+        }
       }
       return [];
     });
@@ -1016,7 +1039,14 @@
         case "characterStyle": {
           const spec = {};
           if ("name" in rest) spec.name = take("name");
-          if ("basedOn" in rest) spec.basedOn = addressOf(take("basedOn"));
+          // The style's id (`ParagraphStyle/Body`), as a reference row
+          // stores it, not its address (`style:paragraph/…`).
+          if ("basedOn" in rest) {
+            spec.basedOn = String(addressOf(take("basedOn"))).replace(
+              /^style:[a-z]+\//,
+              "",
+            );
+          }
           const fn =
             creates === "objectStyle"
               ? paged.createObjectStyle
@@ -1282,6 +1312,35 @@
     }
     return v;
   }
+  // A story range's story, start and end (an insertion point may name
+  // its paragraph: `@4..4#2`).
+  function rangeOf(address) {
+    const r = /^storyRange:(.*)@(\d+)\.\.(\d+)(?:#(\d+))?$/.exec(address);
+    return r
+      ? {
+          story: r[1],
+          start: Number(r[2]),
+          end: Number(r[3]),
+          paragraph: r[4] === undefined ? null : Number(r[4]),
+        }
+      : null;
+  }
+  // An object as a find's scope (engine ADR 1346): the options its story
+  // and range add; a document searches every story, a frame the text it
+  // shows. `null` for an object that holds no text.
+  function scopeOf(t) {
+    if (t.kind.name === "document") return {};
+    if (t.kind.name === "story") return { storyId: idOf(t.address) };
+    let address = t.address;
+    if (t.kind.name === "frame") {
+      const raw = paged.textUnits(address, "texts");
+      const whole = raw ? JSON.parse(raw) : [];
+      if (!whole.length) return null;
+      address = whole[0];
+    }
+    const r = rangeOf(address);
+    return r ? { storyId: r.story, range: [r.start, r.end] } : null;
+  }
   function method(t, m) {
     return function (...args) {
       return within(t.doc, () => {
@@ -1290,10 +1349,33 @@
         else if (m.this === "id") lead = [idOf(t.address)];
         else if (m.this === "addressList") lead = [[t.address]];
         else if (m.this === "range") {
-          const r = /^storyRange:(.*)@(\d+)\.\.(\d+)$/.exec(t.address);
-          lead = r ? [r[1], Number(r[2]), Number(r[3])] : [t.address];
+          const r = rangeOf(t.address);
+          lead = r ? [r.story, r.start, r.end] : [t.address];
+        } else if (m.this === "at") {
+          const r = rangeOf(t.address);
+          lead = r ? [r.story, r.start] : [idOf(t.address), 0];
+        } else if (m.this === "table" || m.this === "cell") {
+          const raw = paged.get(t.address, "story");
+          const v = raw ? JSON.parse(raw) : null;
+          const story = v && typeof v === "object" ? v.value : v;
+          const c = /^cell:(.*)\/(\d+),(\d+)$/.exec(t.address);
+          lead =
+            m.this === "table"
+              ? [story, idOf(t.address)]
+              : [
+                  story,
+                  c ? c[1] : "",
+                  c ? Number(c[2]) : 0,
+                  c ? Number(c[3]) : 0,
+                ];
         }
         const rest = m.args.map((kind, i) => argument(t, kind, args[i]));
+        if (m.this === "scope") {
+          const scope = scopeOf(t);
+          if (scope === null) return [];
+          const last = rest.length - 1;
+          rest[last] = Object.assign({}, rest[last] || {}, scope);
+        }
         const fn = paged[m.calls.slice("paged.".length)];
         const out = fn(...lead, ...rest);
         const r = m.returns;
@@ -1306,6 +1388,19 @@
           return list.map((a) => objectOf(t.doc, a, r.objects.kind));
         }
         if (r.id) return objectOf(t.doc, r.id.prefix + out, r.id.kind);
+        if (r.hits) {
+          // Each hit's characters, as a range of its story.
+          const hits = typeof out === "string" ? JSON.parse(out) : out;
+          return hits.map((h) =>
+            objectOf(
+              t.doc,
+              within(t.doc, () =>
+                paged.textRange(h.storyId, h.charStart, h.charEnd),
+              ),
+              r.hits.kind,
+            ),
+          );
+        }
         return out;
       });
     };
@@ -1342,4 +1437,9 @@
     return objectOf(doc, r.address, r.kind || null);
   };
   paged.Document = Document;
+  // paged's special characters and breaks by name (engine ADR 1347).
+  paged.specialCharacters = Object.freeze(
+    Object.fromEntries(MODEL.specialCharacters),
+  );
+  paged.breaks = Object.freeze(Object.fromEntries(MODEL.breaks));
 }

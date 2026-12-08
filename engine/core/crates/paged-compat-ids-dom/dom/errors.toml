@@ -231,6 +231,21 @@ number = 90938
 message = "Unsaved documents have no full name."
 source = "observed"
 
+# An untitled document's `filePath` (observed, InDesign 20.0.1).
+[[error]]
+code = "unsavedPath"
+number = 90937
+message = "Unsaved documents have no path."
+source = "observed"
+
+# A find with nothing to find: no findWhat and no formatting (engine ADR
+# 1349).
+[[error]]
+code = "noFindText"
+number = 33794
+message = "Object contains no text for find/change."
+source = "observed"
+
 # A host call that failed (a save to a folder that does not exist, an
 # export the engine refused), with the host's sentence.
 [[error]]

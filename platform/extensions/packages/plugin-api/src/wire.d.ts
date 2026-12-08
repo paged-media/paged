@@ -1588,7 +1588,7 @@ export interface CommentSummary {
 /**
  * Engine ADR 1021 — how a find pattern reads.
  */
-export type FindMode = "literal" | "wildcards" | "regex";
+export type FindMode = "literal" | "wildcards" | "regex" | "pattern";
 
 /**
  * Engine ADR 1021 — one find hit.
@@ -1653,6 +1653,11 @@ export interface FindSpec {
      * At most this many hits.
      */
     limit?: number | null;
+    /**
+     * Only hits inside these story characters `[start, end]` of
+     * `story_id` (engine ADR 1346): the text searched is the range\'s.
+     */
+    range?: [number, number];
 }
 
 /**

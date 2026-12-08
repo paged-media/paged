@@ -1,0 +1,13 @@
+# SpecialCharacters written and read back.
+description = "SpecialCharacters written at an insertion point and read back (contents, code, counts); a forced line break and a paragraph mark written as text; a column break"
+covers = ["SpecialCharacters", "contents", "insertionPoints"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

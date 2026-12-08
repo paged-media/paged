@@ -1,32 +1,48 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 43,
+  "cases": 52,
   "dimensions": {
     "console": {
-      "pass": 43
+      "pass": 52
     },
     "error": {
-      "pass": 43
+      "pass": 52
     },
     "exports": {
-      "n/a": 31,
+      "n/a": 40,
       "pass": 12
     },
     "pdf": {
-      "n/a": 39,
+      "n/a": 48,
       "pass": 4
     },
     "result": {
-      "pass": 43
+      "pass": 52
     },
     "state": {
       "fail": 1,
       "n/a": 8,
-      "pass": 34
+      "pass": 43
     }
   },
-  "passing": 42,
+  "passing": 51,
   "results": {
+    "anchored-objects": {
+      "console": "pass",
+      "covers": [
+        "anchoredObjectSettings",
+        "AnchoredObjectSetting",
+        "anchoredPosition",
+        "anchorXoffset",
+        "anchorYoffset",
+        "AnchorPosition"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "bounds-millimeters": {
       "console": "pass",
       "covers": [
@@ -57,6 +73,20 @@
         "contents",
         "label",
         "scriptArgs"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "copy-fit": {
+      "console": "pass",
+      "covers": [
+        "pointSize",
+        "tracking",
+        "overflows",
+        "Story"
       ],
       "error": "pass",
       "exports": "n/a",
@@ -211,6 +241,60 @@
       "pdf": "n/a",
       "result": "pass",
       "state": "n/a"
+    },
+    "find-change-grep": {
+      "console": "pass",
+      "covers": [
+        "findGrep",
+        "changeGrep",
+        "findGrepPreferences",
+        "changeGrepPreferences",
+        "findChangeGrepOptions",
+        "findWhat",
+        "changeTo",
+        "appliedParagraphStyle",
+        "appliedCharacterStyle",
+        "pointSize"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "find-change-text": {
+      "console": "pass",
+      "covers": [
+        "findText",
+        "changeText",
+        "findTextPreferences",
+        "changeTextPreferences",
+        "findChangeTextOptions",
+        "findWhat",
+        "changeTo",
+        "caseSensitive",
+        "wholeWord",
+        "NothingEnum"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "footnotes": {
+      "console": "pass",
+      "covers": [
+        "footnotes",
+        "Footnote",
+        "contents",
+        "footnoteOptions"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
     },
     "groups": {
       "console": "pass",
@@ -531,6 +615,19 @@
       "result": "pass",
       "state": "pass"
     },
+    "special-characters": {
+      "console": "pass",
+      "covers": [
+        "SpecialCharacters",
+        "contents",
+        "insertionPoints"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "swatches": {
       "console": "pass",
       "covers": [
@@ -548,11 +645,82 @@
       "result": "pass",
       "state": "pass"
     },
+    "tables": {
+      "console": "pass",
+      "covers": [
+        "tables",
+        "Table",
+        "Row",
+        "Column",
+        "Cell",
+        "contents",
+        "merge",
+        "unmerge",
+        "bodyRowCount",
+        "columnCount",
+        "remove"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "text-formatting": {
+      "console": "pass",
+      "covers": [
+        "pointSize",
+        "leading",
+        "tracking",
+        "appliedFont",
+        "fontStyle",
+        "capitalization",
+        "position",
+        "underline",
+        "fillColor",
+        "justification",
+        "firstLineIndent",
+        "spaceBefore",
+        "appliedParagraphStyle",
+        "appliedCharacterStyle",
+        "applyParagraphStyle",
+        "applyCharacterStyle",
+        "paragraphStyles.add",
+        "basedOn"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "text-frames": {
       "console": "pass",
       "covers": [
         "text frames",
         "contents"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "text-ranges": {
+      "console": "pass",
+      "covers": [
+        "characters",
+        "words",
+        "lines",
+        "paragraphs",
+        "insertionPoints",
+        "textStyleRanges",
+        "texts",
+        "itemByRange",
+        "contents",
+        "index",
+        "parentTextFrames",
+        "remove"
       ],
       "error": "pass",
       "exports": "n/a",

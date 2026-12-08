@@ -657,7 +657,7 @@ fn insert_anchored_frame() {
     refuses(
         &mut m,
         "paged.insertAnchoredFrame('no-such-story', 4, 40, 20)",
-        "false",
+        "null",
     );
     throws(
         &mut m,
@@ -669,9 +669,10 @@ fn insert_anchored_frame() {
         "paged.insertAnchoredFrame(Symbol('s'), 4, 40, 20)",
         SYMBOL_TO_STRING,
     );
+    // It answers the frame's address (engine ADR 1348).
     writes(
         &mut m,
-        &format!("paged.insertAnchoredFrame({sid:?}, 4, 40, 20)"),
+        &format!("paged.insertAnchoredFrame({sid:?}, 4, 40, 20).startsWith('rectangle:')"),
         "true",
     );
     assert!(serde_json::to_string(&m.scene().stories)

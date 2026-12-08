@@ -1,0 +1,376 @@
+# A range of a story's text (engine ADR 1349): every text class extends it.
+# A text names its story and InDesign's characters [start, end), every
+# paragraph mark one character, resolved when the text is reached.
+name = "Text"
+collection = "Texts"
+address = "storyRange"
+specifier = "text"
+
+# The text: a paragraph mark "\r", a forced line break "\n"; one
+# forced line break, page number or section marker reads as its
+# SpecialCharacters value. Written as a string or a SpecialCharacters
+# value (a column, frame or page break: a paragraph break whose next
+# paragraph starts there, paged's paragraphStartParagraph).
+[[member]]
+name = "contents"
+type = "string|enum:SpecialCharacters"
+access = "rw"
+bind = "native:text-contents"
+
+# The first character's index in the story (every paragraph mark one).
+[[member]]
+name = "index"
+type = "number"
+bind = "native:text-index"
+
+[[member]]
+name = "length"
+type = "number"
+bind = "native:text-length"
+
+# The text's units (engine ADR 1349): characters and insertion points
+# inside it; the words, lines and paragraphs it touches, whole; the style
+# ranges it touches, cut at its start, as InDesign 20.0.1 answers them.
+[[member]]
+name = "characters"
+type = "Characters"
+bind = "native:text-units"
+
+[[member]]
+name = "words"
+type = "Words"
+bind = "native:text-units"
+
+[[member]]
+name = "lines"
+type = "Lines"
+bind = "native:text-units"
+
+[[member]]
+name = "paragraphs"
+type = "Paragraphs"
+bind = "native:text-units"
+
+[[member]]
+name = "insertionPoints"
+type = "InsertionPoints"
+bind = "native:text-units"
+
+[[member]]
+name = "textStyleRanges"
+type = "TextStyleRanges"
+bind = "native:text-units"
+
+[[member]]
+name = "texts"
+type = "Texts"
+bind = "native:text-units"
+
+[[member]]
+name = "parent"
+type = "Story"
+bind = "native:parent"
+
+[[member]]
+name = "parentStory"
+type = "Story"
+bind = "native:parent-story"
+
+# The text frames the text is set in (none for overset text).
+[[member]]
+name = "parentTextFrames"
+type = "array"
+bind = "native:parent-text-frames"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+# A server has no window: nothing is selected (InDesign's 90886).
+[[member]]
+name = "select"
+kind = "method"
+type = "undefined"
+bind = "native:select"
+
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:text-remove"
+
+# applyParagraphStyle(using, clearingOverrides): the style applied
+# (paged's appliedParagraphStyle).
+[[member]]
+name = "applyParagraphStyle"
+kind = "method"
+type = "undefined"
+bind = "native:apply-paragraph-style"
+
+[[member]]
+name = "applyCharacterStyle"
+kind = "method"
+type = "undefined"
+bind = "native:apply-character-style"
+
+[[member]]
+name = "clearOverrides"
+kind = "method"
+type = "undefined"
+bind = "unsupported:clear-overrides"
+needs = "a text method clearOverrides(scope) that removes a range's local character and paragraph formatting"
+
+# Formatting: the story range's rows of paged's text kind (engine ADR 1349).
+# The type size, in points under AUTO_VALUE (InDesign's text size unit).
+[[member]]
+name = "pointSize"
+type = "number"
+units = "typo"
+access = "rw"
+bind = "object:text.characterFontSize"
+
+# The leading; Leading.AUTO when paged's row is unset (auto leading).
+[[member]]
+name = "leading"
+type = "number|enum:Leading"
+units = "typo"
+access = "rw"
+bind = "object:text.characterLeading"
+
+[[member]]
+name = "tracking"
+type = "number"
+access = "rw"
+bind = "object:text.characterTracking"
+
+[[member]]
+name = "baselineShift"
+type = "number"
+units = "typo"
+access = "rw"
+bind = "object:text.characterBaselineShift"
+
+[[member]]
+name = "horizontalScale"
+type = "number"
+access = "rw"
+bind = "object:text.characterHorizontalScale"
+
+[[member]]
+name = "verticalScale"
+type = "number"
+access = "rw"
+bind = "object:text.characterVerticalScale"
+
+[[member]]
+name = "skew"
+type = "number"
+access = "rw"
+bind = "object:text.characterSkew"
+
+[[member]]
+name = "capitalization"
+type = "enum:Capitalization"
+access = "rw"
+bind = "object:text.characterCase"
+
+[[member]]
+name = "position"
+type = "enum:Position"
+access = "rw"
+bind = "object:text.characterPosition"
+
+[[member]]
+name = "underline"
+type = "bool"
+access = "rw"
+bind = "object:text.characterUnderline"
+
+[[member]]
+name = "strikeThru"
+type = "bool"
+access = "rw"
+bind = "object:text.characterStrikethru"
+
+[[member]]
+name = "noBreak"
+type = "bool"
+access = "rw"
+bind = "object:text.characterNoBreak"
+
+[[member]]
+name = "ligatures"
+type = "bool"
+access = "rw"
+bind = "object:text.characterLigatures"
+
+# A swatch, or its name.
+[[member]]
+name = "fillColor"
+type = "Swatch|string"
+access = "rw"
+bind = "object:text.characterFillColor"
+
+[[member]]
+name = "fontStyle"
+type = "string"
+access = "rw"
+bind = "object:text.characterFontStyle"
+
+# Read as the style; written as a style or its name (local overrides
+# kept, as InDesign keeps them).
+[[member]]
+name = "appliedParagraphStyle"
+type = "ParagraphStyle|string"
+access = "rw"
+bind = "object:text.appliedParagraphStyle"
+
+[[member]]
+name = "appliedCharacterStyle"
+type = "CharacterStyle|string"
+access = "rw"
+bind = "object:text.appliedCharacterStyle"
+
+[[member]]
+name = "justification"
+type = "enum:Justification"
+access = "rw"
+bind = "object:text.paragraphJustification"
+
+[[member]]
+name = "firstLineIndent"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:text.paragraphFirstLineIndent"
+
+[[member]]
+name = "leftIndent"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:text.paragraphLeftIndent"
+
+[[member]]
+name = "rightIndent"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:text.paragraphRightIndent"
+
+[[member]]
+name = "spaceBefore"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:text.paragraphSpaceBefore"
+
+[[member]]
+name = "spaceAfter"
+type = "number"
+units = "v"
+access = "rw"
+bind = "object:text.paragraphSpaceAfter"
+
+[[member]]
+name = "hyphenation"
+type = "bool"
+access = "rw"
+bind = "object:text.paragraphHyphenation"
+
+[[member]]
+name = "autoLeading"
+type = "number"
+access = "rw"
+bind = "object:text.paragraphAutoLeading"
+
+[[member]]
+name = "keepLinesTogether"
+type = "bool"
+access = "rw"
+bind = "object:text.paragraphKeepLinesTogether"
+
+[[member]]
+name = "dropCapCharacters"
+type = "number"
+access = "rw"
+bind = "object:text.paragraphDropCapCharacters"
+
+[[member]]
+name = "dropCapLines"
+type = "number"
+access = "rw"
+bind = "object:text.paragraphDropCapLines"
+
+# The document's Font whose family and style are paged's
+# characterFontFamily and characterFontStyle; a font document.fonts does
+# not list is its name, family and style joined by a tab. Written as a
+# Font, that name, or the family alone.
+[[member]]
+name = "appliedFont"
+type = "Font|string"
+access = "rw"
+bind = "native:applied-font"
+
+# findGrep(reverseOrder): the text app.findGrepPreferences finds, through
+# the GREP dialect's translation and paged's `find` in pattern mode.
+[[member]]
+name = "findGrep"
+kind = "method"
+type = "array"
+bind = "native:find-grep"
+
+# changeGrep(reverseOrder): paged's `findChange`; answers the changed text.
+[[member]]
+name = "changeGrep"
+kind = "method"
+type = "array"
+bind = "native:change-grep"
+
+# findText / changeText: InDesign's text-search metacharacters translated.
+[[member]]
+name = "findText"
+kind = "method"
+type = "array"
+bind = "native:find-text"
+
+[[member]]
+name = "changeText"
+kind = "method"
+type = "array"
+bind = "native:change-text"
+
+# The tables standing in the text; `insertionPoints[-1].tables.add` puts one
+# at the story's end (paged's insertTable).
+[[member]]
+name = "tables"
+type = "Tables"
+bind = "object:story.tables"
+
+# The rectangles anchored in the text; `insertionPoints[i].rectangles.add`
+# anchors one there, inline, sized by its geometricBounds (paged's
+# insertAnchoredFrame).
+[[member]]
+name = "rectangles"
+type = "Rectangles"
+bind = "object:story.anchoredFrames"
+
+# The footnotes whose references stand in the text; `footnotes.add()` at an
+# insertion point puts one in (paged's insertFootnote).
+[[member]]
+name = "footnotes"
+type = "Footnotes"
+bind = "object:story.footnotes"

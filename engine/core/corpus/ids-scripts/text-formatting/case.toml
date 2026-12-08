@@ -1,0 +1,13 @@
+# Text formatting read and written; styles created and applied.
+description = "type size, leading, tracking, font, case, position, underline, colour, alignment and indents read and written on text; paragraph and character styles created (basedOn), applied by property and by method, local overrides kept"
+covers = ["pointSize", "leading", "tracking", "appliedFont", "fontStyle", "capitalization", "position", "underline", "fillColor", "justification", "firstLineIndent", "spaceBefore", "appliedParagraphStyle", "appliedCharacterStyle", "applyParagraphStyle", "applyCharacterStyle", "paragraphStyles.add", "basedOn"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

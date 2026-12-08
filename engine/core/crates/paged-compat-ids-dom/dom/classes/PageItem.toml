@@ -230,6 +230,25 @@ kind = "method"
 type = "undefined"
 bind = "native:arrange"
 
+# What the item holds (engine ADR 1349): a text frame text, a frame with a
+# picture graphics, another nothing yet. Written, the item's own kind is
+# kept; another is a conversion paged does not make yet (counted).
+[[member]]
+name = "contentType"
+type = "enum:ContentType"
+access = "rw"
+bind = "native:content-type"
+
+[[member]]
+name = "anchoredObjectSettings"
+type = "AnchoredObjectSetting"
+bind = "native:anchored-object-settings"
+
+[[member]]
+name = "textWrapPreferences"
+type = "TextWrapPreference"
+bind = "native:text-wrap-preferences"
+
 [[member]]
 name = "parent"
 type = "any"

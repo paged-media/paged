@@ -769,6 +769,79 @@ fn find_replace() {
 }
 
 #[test]
+fn find_change() {
+    covers!("script:paged.findChange");
+    let (mut m, _, _, story) = with_story("The cat sat on the cat mat.");
+    refuses(&mut m, "paged.findChange('zebra', 'x')", "[]");
+    writes(
+        &mut m,
+        "JSON.parse(paged.findChange('c(a)t', 'd$1wg', {mode: 'pattern'})).length",
+        "2",
+    );
+    assert!(story_text(&mut m, &story).contains("The dawg sat on the dawg mat."));
+    throws(
+        &mut m,
+        "paged.findChange(Symbol('x'), 'y')",
+        SYMBOL_TO_STRING,
+    );
+}
+
+#[test]
+fn text_units() {
+    covers!("script:paged.textUnits");
+    let (mut m, _, _, story) = with_story("One two\nThree");
+    let out = reads(
+        &mut m,
+        &format!("paged.textUnits('story:{story}', 'words')"),
+    );
+    assert_eq!(json_of(last_line(&out)).as_array().map(Vec::len), Some(3));
+    let out = reads(
+        &mut m,
+        &format!("paged.textUnits('story:{story}', 'insertionPoints')"),
+    );
+    assert_eq!(json_of(last_line(&out)).as_array().map(Vec::len), Some(14));
+    let out = reads(
+        &mut m,
+        &format!("paged.textUnits('story:{story}', 'nonsense')"),
+    );
+    assert_eq!(last_line(&out), "null");
+}
+
+#[test]
+fn text_range() {
+    covers!("script:paged.textRange");
+    let (mut m, _, _, story) = with_story("One two");
+    let out = reads(&mut m, &format!("paged.textRange({story:?}, 2, 40)"));
+    assert_eq!(last_line(&out), format!("storyRange:{story}@2..7"));
+    let out = reads(&mut m, "paged.textRange('no-such-story', 0, 1)");
+    assert_eq!(last_line(&out), "null");
+}
+
+#[test]
+fn text_objects() {
+    covers!("script:paged.textObjects");
+    let (mut m, _, _, story) = with_story("One two");
+    ok(
+        &mut m,
+        &format!("paged.insertTable({story:?}, {{rows: 1, cols: 2}})"),
+    );
+    let out = reads(
+        &mut m,
+        &format!("paged.textObjects('story:{story}', 'tables')"),
+    );
+    let tables = json_of(last_line(&out));
+    assert_eq!(tables.as_array().map(Vec::len), Some(1));
+    let table = tables[0].as_str().unwrap_or_default().to_string();
+    let out = reads(&mut m, &format!("paged.textObjects({table:?}, 'cells')"));
+    assert_eq!(json_of(last_line(&out)).as_array().map(Vec::len), Some(2));
+    let out = reads(
+        &mut m,
+        &format!("paged.textObjects('story:{story}', 'nonsense')"),
+    );
+    assert_eq!(last_line(&out), "null");
+}
+
+#[test]
 fn set_list_level() {
     covers!("script:paged.setListLevel");
     let (mut m, _, _, story) = with_story("One\nTwo");

@@ -19,3 +19,20 @@ name = "ASK"
 fourcc = "ask "
 value = 1634954016
 source = "public-doc"
+
+# The lower-case aliases scripts write (`SaveOptions.no`): the same values.
+
+[[value]]
+name = "no"
+value = 1852776480
+source = "observed"
+
+[[value]]
+name = "yes"
+value = 2036691744
+source = "observed"
+
+[[value]]
+name = "ask"
+value = 1634954016
+source = "observed"
