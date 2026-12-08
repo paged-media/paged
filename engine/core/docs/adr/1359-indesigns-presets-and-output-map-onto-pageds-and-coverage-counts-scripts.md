@@ -153,11 +153,26 @@ selection, the active window), which no server script can use.
   media box's edge, so the margin is the offset plus 15 pt whichever marks are on (paged's
   marks were 18 pt long with 6 pt more; measured on InDesign 20.0.1's PDFs at offsets of 6 pt,
   6 mm and 12 mm, with page information, registration marks and colour bars).
-- **Conformance:** 44 public cases; this phase's eleven were recorded with InDesign 20.0.1.
-  The known difference the ratchet records is the U+FEFF markers InDesign keeps around tagged
-  text (`xml-import`'s state). InDesign's PDF of
+- **Conformance:** 43 public cases, 42 passing in every dimension; this phase's ten were
+  recorded with InDesign 20.0.1. The one difference the ratchet records is the U+FEFF markers
+  InDesign keeps around tagged text (`xml-import`'s state). InDesign's PDF of
   `pdf-export-preferences` embeds its CMYK working profile and is compared by existence until
   paged takes a profile inclusion policy (`includeICCProfiles`).
+- **The UXP case waits.** `uxp-require` is in `corpus/ids-scripts-pending/`, out of the public
+  set, until InDesign can record it; the adapter's own tests hold `require("uxp").storage` and
+  `require("os")` meanwhile. The recorder's UXP lane (`run-script.sh` with a `.idjs`) starts a
+  generated wrapper by `app.doScript(File, ScriptLanguage.UXPSCRIPT)` from ExtendScript, then
+  waits for the file the wrapper writes through `localFileSystem`. With InDesign 20.0.1 the
+  call returns but the file never comes: on two fresh launches, with the wrapper in the
+  temporary folder and then under the home folder, with and without `withArguments`, with and
+  without a Proxy around `require("uxp").script`. One plain UXP script started the same way
+  did write its file once; after a UXP script set `app.scriptArgs` while an ExtendScript call
+  was running, the two blocked each other and no UXP script ran again until InDesign was
+  restarted. To reproduce: `bash tooling/oracle/indesign/scripting/run-script.sh
+  <file>.idjs`, which answers "the UXP script wrote no result" after `--timeout`.
+- **The recorder waits for InDesign to finish launching.** An ExtendScript call sent while
+  InDesign was still starting made it quit (-609, the connection invalid); `run-script.sh` now
+  asks `get version` until it answers twice in a row before it sends a script.
 - **Coverage, merged with Phase 5:** `weightedMembers` 69.0 % (from 67.1 %),
   `weightedMembersServer` 80.1 %; `scriptsCovered` 27.3 % (218 of 798 scripts) and
   `scriptsCoveredServer` 45.1 % (160 of 355). The phase aimed at 70 %. The members that keep

@@ -106,11 +106,19 @@ SHIM="$WORK/shim.jsx"
 case "$SCRIPT$WORK" in
     *\"* | *\\*) die 2 "paths may not contain a double quote or a backslash" ;;
 esac
-# A `.idjs` file is a UXP script: the UXP lane below.
+# A `.idjs` file is a UXP script: the UXP lane below. Its wrapper and the
+# file it answers in live in a folder under the home directory (UXP reads
+# and writes there; the temporary directory it may not).
 UXP=0
-case "$SCRIPT" in *.idjs) UXP=1 ;; esac
-UXPWRAP="$WORK/uxp.idjs"
-UXPRESULT="$WORK/uxp-result.txt"
+UXPDIR="$WORK"
+case "$SCRIPT" in *.idjs)
+    UXP=1
+    UXPDIR="$(mktemp -d "${PAGED_UXP_HOME:-$HOME}/.paged-uxp-run.XXXXXX")"
+    case "$UXPDIR" in *\"* | *\\*) die 2 "paths may not contain a double quote or a backslash" ;; esac
+    ;;
+esac
+UXPWRAP="$UXPDIR/uxp.idjs"
+UXPRESULT="$UXPDIR/uxp-result.txt"
 SAVED="$WORK/saved.txt"
 
 # Every argument crosses into the shim percent-encoded byte by byte, so a
@@ -235,19 +243,16 @@ function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
         }
     }
     if (MODE === "uxp-start") {
-        // Keep what the finish step restores, then start the UXP script,
-        // its arguments as name=value strings: doScript returns at the
-        // script's first await, and the shell waits for the rest.
+        // Keep what the finish step restores, then start the UXP script
+        // (its arguments are app.scriptArgs, set above; doScript is given
+        // none): doScript returns at the script's first await, and the
+        // shell waits for the rest.
         var names = [];
         for (var n = 0; n < before.length; n++) names.push(str(before[n]));
         write(SAVED, '{"saved":{"level":' + Number(saved.level) + ',"unit":' + Number(saved.unit) +
             ',"redraw":' + (saved.redraw ? "true" : "false") + '},"before":[' + names.join(",") + "]}");
-        var pairs = [];
-        for (var p = 0; p < ARGS.length; p++) {
-            pairs.push(decodeURIComponent(ARGS[p][0]) + "=" + decodeURIComponent(ARGS[p][1]));
-        }
         try {
-            app.doScript(File(UXPWRAP), ScriptLanguage.UXPSCRIPT, pairs);
+            app.doScript(File(UXPWRAP), ScriptLanguage.UXPSCRIPT);
         } catch (e) {
             // A script that does not compile throws here, before it runs.
             write(UXPRESULT, 'null\\n"undefined"\\n""\\n' + errorOf(e));
@@ -328,63 +333,69 @@ JSX
 # lines to a file the shell waits for, while InDesign is free to run it.
 if [ "$UXP" = 1 ]; then
     {
-        printf '// The run-script.sh UXP wrapper (generated).\nconst pagedDir = "%s";\n' "$WORK"
+        printf '// The run-script.sh UXP wrapper (generated).\n(async (pagedDir) => {\n'
         cat <<'UXPHEAD'
-const pagedUxp = require("uxp");
 const pagedRun = { result: undefined, console: "", error: null };
-const pagedScript = new Proxy(pagedUxp.script, {
-    get: (t, k) => (k === "setResult" ? (v) => { pagedRun.result = v; } : Reflect.get(t, k)),
-});
-const pagedModule = new Proxy(pagedUxp, {
-    get: (t, k) => (k === "script" ? pagedScript : Reflect.get(t, k)),
-});
-const pagedRequire = (name) => (name === "uxp" ? pagedModule : require(name));
-const pagedWrite = (...a) => { pagedRun.console += a.map(String).join(" ") + "\n"; };
-const pagedConsole = { log: pagedWrite, info: pagedWrite, warn: pagedWrite, error: pagedWrite };
-const pagedType = (v) => v === null ? "null" : typeof v !== "object" ? typeof v
-    : Array.isArray(v) ? "Array" : (v.constructor && v.constructor.name) || "object";
-const pagedJson = (v) => v === undefined ? "null" : JSON.stringify(v, (k, x) =>
-    x && typeof x === "object" && typeof x.toSpecifier === "function" ? x.toSpecifier() : x);
-const pagedError = (e) => ({
-    number: e && typeof e.number === "number" ? e.number : null,
-    message: String(e && e.message !== undefined ? e.message : e),
-    line: e && typeof e.line === "number" ? e.line : null,
-    name: e && e.name !== undefined ? String(e.name) : null,
-    fileName: null,
-});
-(async () => {
+let pagedUxp = null;
+const pagedAnswer = async () => {
+    const type = (v) => v === null ? "null" : typeof v !== "object" ? typeof v
+        : Array.isArray(v) ? "Array" : (v.constructor && v.constructor.name) || "object";
+    let result = "null";
     try {
-        await (async (require, console) => {
+        result = pagedRun.result === undefined ? "null" : JSON.stringify(pagedRun.result, (k, x) =>
+            x && typeof x === "object" && typeof x.toSpecifier === "function" ? x.toSpecifier() : x);
+    } catch (e) {}
+    const lines = [result, JSON.stringify(type(pagedRun.result)), JSON.stringify(pagedRun.console),
+        JSON.stringify(pagedRun.error)].join("\n");
+    const fs = (pagedUxp || require("uxp")).storage.localFileSystem;
+    for (const url of ["file://" + pagedDir, "file:" + pagedDir]) {
+        try {
+            const folder = await fs.getEntryWithUrl(url);
+            const file = await folder.createFile("uxp-result.txt", { overwrite: true });
+            await file.write(lines);
+            return;
+        } catch (e) {}
+    }
+};
+try {
+    pagedUxp = require("uxp");
+    const script = { setResult: (v) => { pagedRun.result = v; } };
+    const module = { script };
+    for (const k of ["storage", "shell", "host", "versions", "entrypoints", "dialog", "os"]) {
+        try {
+            if (pagedUxp[k] !== undefined) module[k] = pagedUxp[k];
+        } catch (e) {}
+    }
+    const write = (...a) => { pagedRun.console += a.map(String).join(" ") + "\n"; };
+    const console = { log: write, info: write, warn: write, error: write };
+    const required = (name) => (name === "uxp" ? module : require(name));
+    await (async (require, console) => {
 UXPHEAD
         cat "$SCRIPT"
         cat <<'UXPTAIL'
 
-        })(pagedRequire, pagedConsole);
-    } catch (e) {
-        pagedRun.error = pagedError(e);
-    }
-    try {
-        const lines = [
-            pagedJson(pagedRun.result),
-            JSON.stringify(pagedType(pagedRun.result)),
-            JSON.stringify(pagedRun.console),
-            JSON.stringify(pagedRun.error),
-        ];
-        const folder = await pagedUxp.storage.localFileSystem.getEntryWithUrl("file://" + pagedDir);
-        const file = await folder.createFile("uxp-result.txt", { overwrite: true });
-        await file.write(lines.join("\n"));
-    } catch (e) {}
-})();
+    })(required, console);
+} catch (e) {
+    pagedRun.error = {
+        number: e && typeof e.number === "number" ? e.number : null,
+        message: String(e && e.message !== undefined ? e.message : e),
+        line: e && typeof e.line === "number" ? e.line : null,
+        name: e && e.name !== undefined ? String(e.name) : null,
+        fileName: null,
+    };
+}
+await pagedAnswer();
 UXPTAIL
+        printf '})("%s").catch(() => {});\n' "$UXPDIR"
     } >"$UXPWRAP"
 fi
 
 # The shared lock: one InDesign, several sessions.
 if [ "${PAGED_INDESIGN_LOCK_HELD:-}" != "1" ]; then
     until mkdir /tmp/paged-indesign.lock 2>/dev/null; do sleep 15; done
-    trap 'rmdir /tmp/paged-indesign.lock; rm -rf "$WORK"' EXIT
+    trap 'rmdir /tmp/paged-indesign.lock; rm -rf "$WORK" "$UXPDIR"' EXIT
 else
-    trap 'rm -rf "$WORK"' EXIT
+    trap 'rm -rf "$WORK" "$UXPDIR"' EXIT
 fi
 
 # `do script` is spelled by its raw event code and the reply timeout lifted
@@ -403,6 +414,23 @@ OSA
         die 3 "InDesign did not answer (osascript exit $rc); a modal dialog may be open"
     fi
 }
+# InDesign must have finished launching: a script sent while it still was
+# made it quit (-609). Two answers to `get version` in a row, each within
+# ten seconds.
+answers=0
+waited=0
+until [ "$answers" -ge 2 ]; do
+    if osascript -e "with timeout of 10 seconds" -e "tell application \"$APP\" to get version" \
+        -e "end timeout" >/dev/null 2>&1; then
+        answers=$((answers + 1))
+    else
+        answers=0
+    fi
+    [ "$answers" -ge 2 ] && break
+    waited=$((waited + 2))
+    [ "$waited" -ge "$TIMEOUT" ] && die 3 "InDesign did not answer get version twice in a row"
+    sleep 2
+done
 if [ "$UXP" = 1 ]; then
     write_shim uxp-start "$WORK/start.jsx"
     write_shim uxp-finish "$WORK/finish.jsx"

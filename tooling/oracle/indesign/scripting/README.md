@@ -85,12 +85,19 @@ did not answer (most often a modal dialog), `4` no result was written.
 A `.idjs` file is a UXP script (a case of `kind = "uxp"`). `doScript(file, UXPSCRIPT)` returns
 at the script's first `await`, and an error that escapes a UXP script opens a modal alert, so
 the run has two steps. The first keeps the preferences and the open documents, then starts a
-generated wrapper: the script is the body of an async function whose `require` and `console`
-are the wrapper's, so a throw or a rejection is caught and `require("uxp").script.setResult`
-is kept. The wrapper writes the result, its type, the console and the error as four JSON lines
-to a file; the shell waits for it with InDesign free to run the script, and the second step
-reads it, dumps the state, closes the documents and restores the preferences. `result` is
-what the script passed to `setResult`.
+generated wrapper in a folder under the home directory (its arguments are `app.scriptArgs`;
+`doScript` is given none): the script is the body of an async function whose `require` and
+`console` are the wrapper's, so a throw or a rejection is caught and
+`require("uxp").script.setResult` is kept. The wrapper writes the result, its type, the console
+and the error as four JSON lines to a file; the shell waits for it with InDesign free to run
+the script (no ExtendScript runs meanwhile), and the second step reads it, dumps the state,
+closes the documents and restores the preferences. `result` is what the script passed to
+`setResult`. With InDesign 20.0.1 the wrapper's file never comes yet, so the lane answers "the
+UXP script wrote no result" (engine ADR 1359 records what was tried); the UXP case waits in
+`engine/core/corpus/ids-scripts-pending/`.
+
+Before its first script, `run-script.sh` waits until `get version` answers twice in a row: a
+script sent while InDesign was still launching made it quit.
 
 ## Re-record the semantics probe
 

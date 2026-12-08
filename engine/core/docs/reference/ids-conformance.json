@@ -1,30 +1,31 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 33,
+  "cases": 43,
   "dimensions": {
     "console": {
-      "pass": 33
+      "pass": 43
     },
     "error": {
-      "pass": 33
+      "pass": 43
     },
     "exports": {
-      "n/a": 27,
-      "pass": 6
+      "n/a": 31,
+      "pass": 12
     },
     "pdf": {
-      "n/a": 31,
-      "pass": 2
+      "n/a": 39,
+      "pass": 4
     },
     "result": {
-      "pass": 33
+      "pass": 43
     },
     "state": {
-      "n/a": 6,
-      "pass": 27
+      "fail": 1,
+      "n/a": 8,
+      "pass": 34
     }
   },
-  "passing": 33,
+  "passing": 42,
   "results": {
     "bounds-millimeters": {
       "console": "pass",
@@ -96,6 +97,30 @@
       "result": "pass",
       "state": "pass"
     },
+    "do-script": {
+      "console": "pass",
+      "covers": [
+        "doScript"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "document-presets": {
+      "console": "pass",
+      "covers": [
+        "documentPresets",
+        "documents.add",
+        "documentPreferences"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
     "dollar-console": {
       "console": "pass",
       "covers": [
@@ -136,6 +161,18 @@
       "result": "pass",
       "state": "pass"
     },
+    "export-jpeg": {
+      "console": "pass",
+      "covers": [
+        "exportFile",
+        "jpegExportPreferences"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "export-pdf": {
       "console": "pass",
       "covers": [
@@ -146,6 +183,19 @@
       "error": "pass",
       "exports": "pass",
       "pdf": "pass",
+      "result": "pass",
+      "state": "pass"
+    },
+    "export-png": {
+      "console": "pass",
+      "covers": [
+        "exportFile",
+        "pngExportPreferences",
+        "exportingSpread"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
       "result": "pass",
       "state": "pass"
     },
@@ -191,6 +241,25 @@
       "pdf": "n/a",
       "result": "pass",
       "state": "n/a"
+    },
+    "joboptions": {
+      "console": "pass",
+      "covers": [
+        "importFile",
+        "pdfExportPresets",
+        "remove",
+        "acrobatCompatibility",
+        "colorBitmapSamplingDPI",
+        "colorBitmapQuality",
+        "cropMarks",
+        "includeStructure",
+        "exportFile"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "pass",
+      "result": "pass",
+      "state": "pass"
     },
     "label": {
       "console": "pass",
@@ -327,6 +396,71 @@
       "error": "pass",
       "exports": "n/a",
       "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "pdf-export-preferences": {
+      "console": "pass",
+      "covers": [
+        "exportFile",
+        "pdfExportPreferences",
+        "cropMarks",
+        "pageMarksOffset",
+        "useDocumentBleedWithPDF",
+        "bleedTop",
+        "bleedBottom",
+        "bleedInside",
+        "bleedOutside",
+        "standardsCompliance",
+        "pdfColorSpace",
+        "acrobatCompatibility",
+        "measurementUnit"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "pdf-presets": {
+      "console": "pass",
+      "covers": [
+        "pdfExportPresets",
+        "acrobatCompatibility",
+        "standardsCompliance",
+        "pdfColorSpace",
+        "colorBitmapSampling",
+        "colorBitmapSamplingDPI",
+        "thresholdToCompressColor",
+        "colorBitmapCompression",
+        "colorBitmapQuality",
+        "grayscaleBitmapSamplingDPI",
+        "monochromeBitmapSamplingDPI",
+        "monochromeBitmapCompression",
+        "subsetFontsBelow",
+        "cropMarks",
+        "pageMarksOffset",
+        "useDocumentBleedWithPDF",
+        "includeStructure",
+        "outputCondition",
+        "measurementUnit"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "pdf-presets-export": {
+      "console": "pass",
+      "covers": [
+        "exportFile",
+        "pdfExportPresets",
+        "pdfExportPreferences"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "pass",
       "result": "pass",
       "state": "pass"
     },
@@ -508,6 +642,54 @@
       "pdf": "n/a",
       "result": "pass",
       "state": "pass"
+    },
+    "xml-elements": {
+      "console": "pass",
+      "covers": [
+        "XMLElements.add",
+        "XMLElement.contents",
+        "XMLElement.markupTag",
+        "XMLElement.xmlAttributes",
+        "XMLAttributes.add",
+        "XMLAttribute.value",
+        "XMLAttribute.remove",
+        "XMLElement.placeXML",
+        "XMLElement.untag",
+        "XMLElement.remove",
+        "XMLElement.parent",
+        "XMLElement.index",
+        "XMLTags.add",
+        "Document.importXML"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "xml-import": {
+      "console": "pass",
+      "covers": [
+        "Document.importXML",
+        "Document.xmlElements",
+        "Document.xmlTags",
+        "XMLTags.add",
+        "XMLTag.tagColor",
+        "XMLElements.add",
+        "PageItem.markup",
+        "XMLElement.contents",
+        "XMLElement.markupTag",
+        "XMLElement.xmlContent",
+        "XMLElement.evaluateXPathExpression",
+        "exportFile"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": {
+        "fail": "state.documents[0].stories[1]: InDesign \"Dear ﻿Grace﻿, now only ﻿5.00﻿!\", paged \"Dear Grace, now only 5.00!\""
+      }
     }
   },
   "runner": "adapter",
