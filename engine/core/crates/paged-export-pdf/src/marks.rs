@@ -36,7 +36,9 @@ pub struct MarkGeometry {
     pub bleed: [f32; 4],
 }
 
-const MARK_LEN: f32 = 18.0;
+/// A crop mark's length: InDesign's 15 pt, from the offset to the media
+/// box's edge (engine ADR 1359, measured on InDesign 20.0.1's PDFs).
+const MARK_LEN: f32 = 15.0;
 
 /// Emit crop + registration marks, colour bars and page info.
 pub fn emit_marks(
@@ -180,7 +182,8 @@ pub(crate) fn media_layout(
         } else {
             6.0
         };
-        offset + 18.0 + 6.0
+        // InDesign's margin, whichever marks are on.
+        offset + MARK_LEN
     } else {
         0.0
     };

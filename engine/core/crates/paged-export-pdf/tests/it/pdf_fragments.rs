@@ -140,8 +140,8 @@ fn page_boxes_honor_bleed_and_marks_margins() {
     // CropBox mirrors the MediaBox (viewer-visible area).
     assert_eq!(box_of(page, b"CropBox"), media);
 
-    // Same bleed + crop marks: the marks margin (offset 6 + mark 18 +
-    // slack 6 = 30 pt) wraps AROUND the bleed on every side.
+    // Same bleed + crop marks: the marks margin (offset 6 + mark 15 = 21 pt,
+    // InDesign's) wraps AROUND the bleed on every side.
     let bytes = export_with(
         &built,
         ExportOptions {
@@ -162,13 +162,13 @@ fn page_boxes_honor_bleed_and_marks_margins() {
     let bleedb = box_of(page, b"BleedBox");
     let trim = box_of(page, b"TrimBox");
     for i in 0..2 {
-        assert!(approx(bleedb[i] - media[i], 30.0), "marks margin");
-        assert!(approx(media[i + 2] - bleedb[i + 2], 30.0));
+        assert!(approx(bleedb[i] - media[i], 21.0), "marks margin");
+        assert!(approx(media[i + 2] - bleedb[i + 2], 21.0));
         assert!(approx(trim[i] - bleedb[i], 9.0), "trim still inset 9");
         assert!(approx(bleedb[i + 2] - trim[i + 2], 9.0));
     }
-    assert!(approx(media[2] - media[0], trim_w + 18.0 + 60.0));
-    assert!(approx(media[3] - media[1], trim_h + 18.0 + 60.0));
+    assert!(approx(media[2] - media[0], trim_w + 18.0 + 42.0));
+    assert!(approx(media[3] - media[1], trim_h + 18.0 + 42.0));
 }
 
 // --------------------------------------------------------------- marks

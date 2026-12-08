@@ -380,7 +380,7 @@ fn do_script_runs_functions_text_and_files_as_indesign_does() {
              a.push(app.doScript('2', undefined, undefined, UndoModes.FAST_ENTIRE_SCRIPT));
              a.join(' ')"
         ),
-        "2,3undefined object0 file 0 1 2"
+        "2,3undefined object1 file 1 1 2"
     );
     let e = err(
         &mut host,

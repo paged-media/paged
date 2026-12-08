@@ -149,11 +149,13 @@ selection, the active window), which no server script can use.
   CMYK profile as an output intent (`Custom`) where InDesign's has none, and paged's automatic
   compression keeps some pictures lossless that InDesign writes as JPEG.
 - PDF/X-4 now also names itself in the Info dictionary (`GTS_PDFXVersion`), as InDesign's do.
+- A printer's marks take InDesign's margin: crop marks 15 pt long, from the offset to the
+  media box's edge, so the margin is the offset plus 15 pt whichever marks are on (paged's
+  marks were 18 pt long with 6 pt more; measured on InDesign 20.0.1's PDFs at offsets of 6 pt,
+  6 mm and 12 mm, with page information, registration marks and colour bars).
 - **Conformance:** 44 public cases; this phase's eleven were recorded with InDesign 20.0.1.
-  Known differences the ratchet records: a crop-marked page's media box (paged's marks take
-  the offset plus 24 pt, InDesign's the offset plus 15 pt: `joboptions`' PDF is 18 pt larger
-  each way) and the U+FEFF markers InDesign keeps around tagged text (`xml-import`'s state);
-  every other dimension of the eleven passes. InDesign's PDF of
+  The known difference the ratchet records is the U+FEFF markers InDesign keeps around tagged
+  text (`xml-import`'s state). InDesign's PDF of
   `pdf-export-preferences` embeds its CMYK working profile and is compared by existence until
   paged takes a profile inclusion policy (`includeICCProfiles`).
 - **Coverage, merged with Phase 5:** `weightedMembers` 69.0 % (from 67.1 %),
