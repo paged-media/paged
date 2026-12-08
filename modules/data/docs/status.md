@@ -444,9 +444,12 @@ query, expr }` (an expression property binding, which `apply` writes with the se
   hold. A re-lower replaces the frames and the pages it added. A record's height is still its
   field count times a line height, not a measured layout
   ([ADR 554](adr/554-record-flow-pagination.md)).
-- **Data Merge** (`src/merge.ts`; `docs/design/oracles.md` §2). The merge reads the
-  `<<field>>` text frames (and the chosen image rectangles) of a page and merges every record,
-  Single or Multiple Records, matching InDesign on all 8 recorded fixtures. The limits:
+- **Data Merge** (the engine's `paged-merge`, engine ADR 1350; `src/merge.ts` hands it the
+  records and the session's choices, [ADR 567](adr/567-the-merge-is-the-engines.md);
+  `docs/design/oracles.md` §2). The merge reads the `<<field>>` text frames (and the chosen
+  image rectangles, and InDesign's own image placeholders) of a page and merges every record,
+  Single or Multiple Records, matching InDesign on all 8 recorded fixtures — the same merge
+  `paged data merge`, scripts and the servers run. The limits:
   - It merges into the current document, keeping the template page or consuming it.
     "Merge to a new document" (`destination: "newDocument"`) copies the document through
     the host's documents door (contract 0.2.41 and later), opens the copy (the host asks

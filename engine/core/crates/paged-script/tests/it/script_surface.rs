@@ -239,16 +239,21 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         out.insert(format!("{prefix}.{name}"));
         let _ = chunk;
     }
-    // `documents::install` adds the links and fonts functions (engine ADRs
-    // 1330, 1331) and `xml::install` the XML structure's (engine ADRs 1002,
-    // 1358), each from its own table: `("name", function, length)`.
-    for (module, docs) in [
-        ("documents", include_str!("../../src/documents.rs")),
-        ("xml", include_str!("../../src/xml.rs")),
+    // `documents::install_jobs` adds the data, preflight and snippet
+    // functions (engine ADRs 1350-1352), `documents::install` the links and
+    // fonts functions (engine ADRs 1330, 1331) and `xml::install` the XML
+    // structure's (engine ADRs 1002, 1358), each from its own table:
+    // `("name", function, length)`.
+    let documents = include_str!("../../src/documents.rs");
+    let xml = include_str!("../../src/xml.rs");
+    for (docs, anchor) in [
+        (documents, "pub(crate) fn install_jobs("),
+        (documents, "pub(crate) fn install("),
+        (xml, "pub(crate) fn install("),
     ] {
         let at = docs
-            .find("pub(crate) fn install")
-            .unwrap_or_else(|| panic!("{module}::install moved or was renamed"));
+            .find(anchor)
+            .unwrap_or_else(|| panic!("{anchor} moved or was renamed"));
         let table = &docs[at..at + docs[at..].find("\n}\n").expect("install has no end")];
         for line in table.lines() {
             if let Some(name) = line

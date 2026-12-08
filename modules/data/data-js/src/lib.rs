@@ -439,17 +439,16 @@ mod wasm {
             to_js(&runs)
         }
 
-        /// Plan an InDesign-style Data Merge (`spec` is `MergeSpec`) over a
-        /// query's result in delivered order: `MergePlan` — the grid, the page
-        /// of every record and each record's frames with their merged text or
-        /// image reference. The bundle's merge writer turns it into mutations.
-        pub fn plan_merge(&self, query: &str, spec: JsValue) -> Result<JsValue, JsValue> {
-            let spec: data_lower::merge::MergeSpec = from_js(spec)?;
-            let plan = self
+        /// The records a data merge of `query` takes (engine ADR 1350): its
+        /// result as delivered, a record set the engine's merge reads
+        /// (`doc.dataMerge({ records })`). The engine lays the merge out and
+        /// writes it; nothing of it is computed here.
+        pub fn merge_records(&self, query: &str) -> Result<JsValue, JsValue> {
+            let records = self
                 .session
-                .plan_merge(&QueryId::from(query), &spec)
+                .merge_records(&QueryId::from(query))
                 .map_err(map_err)?;
-            to_js(&plan)
+            to_js(records)
         }
 
         /// ADR 560 — plan a catalogue of `query`'s records through a
@@ -472,23 +471,6 @@ mod wasm {
         /// replaces.
         pub fn placeholder_spans(&self, text: &str) -> Result<JsValue, JsValue> {
             to_js(&data_lower::merge::placeholder_spans(text))
-        }
-
-        /// The distinct words of a merge plan's texts per template frame
-        /// (`string[][]`, the space included) — what the writer measures
-        /// against the host's fonts before asking [`merge_overset`].
-        pub fn merge_words(&self, plan: JsValue, frames: usize) -> Result<JsValue, JsValue> {
-            let plan: data_lower::merge::MergePlan = from_js(plan)?;
-            to_js(&data_lower::merge::merge_words(&plan, frames))
-        }
-
-        /// Per record, per frame: is the merged text overset (DM-7)?
-        /// `metrics` is `FrameMetrics[]` (`{ leadingPt, advances }` per
-        /// template frame); answers `boolean[][]`.
-        pub fn merge_overset(&self, plan: JsValue, metrics: JsValue) -> Result<JsValue, JsValue> {
-            let plan: data_lower::merge::MergePlan = from_js(plan)?;
-            let metrics: Vec<data_lower::merge::FrameMetrics> = from_js(metrics)?;
-            to_js(&data_lower::merge::merge_overset(&plan, &metrics))
         }
 
         /// The distinct words of one text (`string[]`, the space included),

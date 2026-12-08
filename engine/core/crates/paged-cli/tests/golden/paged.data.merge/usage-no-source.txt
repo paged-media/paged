@@ -1,0 +1,12 @@
+$ paged data merge template.idml
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --source <SOURCE>
+  --out <OUT>
+
+Usage: paged data merge --source <SOURCE> --out <OUT> <DOC>
+
+For more information, try '--help'.

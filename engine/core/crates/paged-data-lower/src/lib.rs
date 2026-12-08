@@ -37,6 +37,7 @@
 //! ONLY on `data-core` — `data-js` bridges `data-bind`'s resolved output here.
 
 pub mod merge;
+pub mod merge_source;
 
 use serde::{Deserialize, Serialize};
 

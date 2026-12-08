@@ -115,6 +115,8 @@ import type {
 import { ClientCore, detachedCore } from "./client-impl/core";
 import {
   GESTURE_WAIT_MS,
+  HISTORY_WAIT_MS,
+  MOVES_THE_HISTORY,
   WAITS_FOR_GESTURE,
   SVG_IMPORT_MAX_BYTES,
   svgTooLarge,
@@ -205,6 +207,12 @@ export class CanvasClient {
     if (this.gestureActive && WAITS_FOR_GESTURE.has(kind.kind)) {
       await this.whenGestureIdle({ timeoutMs: GESTURE_WAIT_MS });
     }
+    // An undo or a redo waits for the writes that hold the history, so it
+    // moves the history past them, not under them (holdHistory). Without a
+    // hold it goes at once, in the order it was sent.
+    if (MOVES_THE_HISTORY.has(kind.kind) && this.core.historyHolds.size > 0) {
+      await historyImpl.historyReleased(this.core, HISTORY_WAIT_MS);
+    }
     const group = this.core.undoGroup;
     if (group) {
       if (kind.kind === "mutate") {
@@ -282,6 +290,21 @@ export class CanvasClient {
   /** Is an undo group open? */
   get undoGroupOpen(): boolean {
     return this.core.undoGroup !== null;
+  }
+
+  /**
+   * Run `work`, a write that can be read before it is an undo step, while it
+   * holds the history: an undo, a redo, an `undoTo` or a `redoTo` this client
+   * sends meanwhile waits for it to settle (10 s at most, then goes as it
+   * came), so it takes the write back instead of the step before it. An
+   * object-model write is one (sheet ADR 534, amendment 2): its planner
+   * applies it to the plugin's model at once, its commit lands after the
+   * plugin's parts are written, and its page refresh joins that step after.
+   * `work` must not itself wait for an undo or a redo of this client. Resolves
+   * and rejects as `work` does.
+   */
+  holdHistory<T>(work: () => Promise<T>): Promise<T> {
+    return historyImpl.holdHistory(this.core, work);
   }
 
   /**

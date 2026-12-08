@@ -16,6 +16,6 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Run by do-script/script.jsx through doScript: a script's text gets an
-// empty `arguments`, whatever withArguments holds.
+// Run by do-script/script.jsx through doScript: a script's text gets
+// withArguments as the one item of `arguments`.
 "file " + arguments.length;

@@ -41,9 +41,38 @@ import { insertWebFrameWith } from "./journey/plugins/web-kit";
 import { FRAME } from "./journey/plugins/image-helpers";
 import { importAndLower } from "./journey/plugins/sheet-kit";
 import { bindToData, objGet, objQuery, undoOnce } from "./e2e/harness/objects";
+import { clearChaos, delayReply } from "./e2e/harness/chaos";
 
 const panel = (page: Page, id: string) =>
   page.locator(`[data-schema-panel="${id}"]`);
+
+/** The sheet placed frame `frame`'s binding names (the sheet plugin's label
+ *  on the frame); null when the frame carries none, or is gone. */
+const boundSheetOf = (page: Page, frame: { kind: string; id: string }) =>
+  page.evaluate(async (target) => {
+    const c = (
+      globalThis as unknown as {
+        __canvas: {
+          client: {
+            elementProperties(id: unknown): Promise<{
+              entries: { value?: { type: string; value?: unknown } }[];
+            } | null>;
+          };
+        };
+      }
+    ).__canvas;
+    const props = await c.client.elementProperties(target);
+    const label = props?.entries.find(
+      (x) =>
+        x.value?.type === "pluginMetadata" &&
+        (x.value.value as { key?: string }).key === "x-paged:media.paged.sheet",
+    )?.value?.value as { value?: string } | undefined;
+    if (!label?.value) return null;
+    return (
+      (JSON.parse(label.value) as { data?: { sheet?: string } }).data?.sheet ??
+      null
+    );
+  }, frame);
 const pluginField = (page: Page, panelId: string, path: string, nth = 0) =>
   panel(page, panelId)
     .locator(`[data-plugin-property-field="${path}"]`)
@@ -460,32 +489,7 @@ test.describe("ADR 323 — plugin object properties through PropertyField", () =
 
     /** The sheet the placed frame's binding names (the sheet plugin's label
      *  on the frame, re-stamped by the page refresh after a rename). */
-    const boundSheet = (page: Page) =>
-      page.evaluate(async (target) => {
-        const c = (
-          globalThis as unknown as {
-            __canvas: {
-              client: {
-                elementProperties(id: unknown): Promise<{
-                  entries: { value?: { type: string; value?: unknown } }[];
-                } | null>;
-              };
-            };
-          }
-        ).__canvas;
-        const props = await c.client.elementProperties(target);
-        const label = props?.entries.find(
-          (x) =>
-            x.value?.type === "pluginMetadata" &&
-            (x.value.value as { key?: string }).key ===
-              "x-paged:media.paged.sheet",
-        )?.value?.value as { value?: string } | undefined;
-        if (!label?.value) return null;
-        return (
-          (JSON.parse(label.value) as { data?: { sheet?: string } }).data
-            ?.sheet ?? null
-        );
-      }, frame);
+    const boundSheet = (page: Page) => boundSheetOf(page, frame);
 
     // The Sheet section's `name` row (the Workbook and Named range sections
     // carry a `name` row too).
@@ -569,6 +573,64 @@ test.describe("ADR 323 — plugin object properties through PropertyField", () =
       const { selector } = await bindToData(page, field, "name");
       expect(selector.length).toBeGreaterThan(0);
       expect(await objQuery(page, selector)).toEqual([sheetAddress]);
+    });
+  });
+
+  // Sheet ADR 534, amendment 2 — PP-SHEET-1 with the worker slow to answer
+  // the document read the rename's commit waits on (the registry reads the
+  // label before it commits it). The rename reads back long before it is an
+  // undo step, which is where PP-SHEET-1's undo once landed: it took back
+  // the placement before the rename, and the rename stayed. The undo waits
+  // for the write instead.
+  test.describe("paged.sheet, the worker slow", () => {
+    const PANEL = "media.paged.sheet.panel.properties";
+    const SHEET_KIND = "plugin:media.paged.sheet/sheet";
+    let sheetAddress = "";
+    let frame: { kind: string; id: string } = { kind: "", id: "" };
+    const sheetName = (page: Page) =>
+      panel(page, PANEL)
+        .locator(
+          '[data-schema-section="Sheet"] [data-plugin-property-field="name"]',
+        )
+        .first();
+
+    test.beforeEach(async ({ page }) => {
+      const designer = new Designer(page);
+      await designer.open({ search: "?debug=chaos" });
+      await designer.newDocument();
+      frame = await importAndLower(page, "A1:B3");
+      await expect
+        .poll(async () => (await objQuery(page, SHEET_KIND)).length, {
+          timeout: 15_000,
+        })
+        .toBeGreaterThan(0);
+      sheetAddress = (await objQuery(page, SHEET_KIND))[0]!;
+      await openPanel(page, PANEL);
+      await expect(
+        sheetName(page).locator('[data-property-field="name"]'),
+      ).toHaveAttribute("data-value-type", "text");
+    });
+    test.afterEach(async ({ page }) => {
+      await clearChaos(page);
+    });
+
+    test("PP-SHEET-4 — one undo right after a rename takes the rename back, not the placement before it, while the rename's commit is still on its way @feat:sheet.edit.undo @feat:round-tripping.undo-redo @level:edge", async ({
+      page,
+    }) => {
+      const before = await objGet(page, sheetAddress, "name");
+      expect(typeof before).toBe("string");
+      await expect.poll(() => boundSheetOf(page, frame)).toBe(before);
+      await delayReply(page, "requestDocumentMeta", 1_500);
+      const input = sheetName(page).locator("input").first();
+      await input.fill("Renamed");
+      await input.press("Enter");
+      const renamed = `${SHEET_KIND}/Renamed`;
+      await expect.poll(() => objGet(page, renamed, "name")).toBe("Renamed");
+      await undoOnce(page);
+      await expect.poll(() => objGet(page, sheetAddress, "name")).toBe(before);
+      // The placed frame is still there and its binding names the old name:
+      // the undo took the rename back, page and all.
+      await expect.poll(() => boundSheetOf(page, frame)).toBe(before);
     });
   });
 });

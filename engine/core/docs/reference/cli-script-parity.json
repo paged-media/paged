@@ -58,6 +58,34 @@
       "function": "paged.fillTemplate"
     },
     {
+      "command": "data merge",
+      "function": "paged.dataMerge"
+    },
+    {
+      "command": "preflight",
+      "function": "paged.preflight"
+    },
+    {
+      "command": "snippet export",
+      "function": "paged.exportSnippet"
+    },
+    {
+      "command": "snippet place",
+      "function": "paged.placeSnippet"
+    },
+    {
+      "command": "data bindings",
+      "function": "paged.dataBindings"
+    },
+    {
+      "command": "data apply",
+      "function": "paged.dataApply"
+    },
+    {
+      "command": "data batch",
+      "function": "paged.dataBatch"
+    },
+    {
       "command": "export",
       "function": "paged.exportProfiles"
     },
@@ -492,22 +520,84 @@
     {
       "command": "data batch",
       "counterpart": {
-        "kind": "pending",
-        "reason": "paged.data's batch runner lives in paged-cli's data session; it moves into the host with the Rust data merge (PM-0022 Phase 5)"
+        "conformance": "data_batch",
+        "kind": "script",
+        "members": [
+          "paged.dataBatch"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "preflight",
+      "counterpart": {
+        "conformance": "preflight",
+        "kind": "script",
+        "members": [
+          "document.preflight",
+          "paged.preflight"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "snippet export",
+      "counterpart": {
+        "conformance": "snippets",
+        "kind": "script",
+        "members": [
+          "document.exportSnippet",
+          "paged.exportSnippet"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "snippet place",
+      "counterpart": {
+        "conformance": "snippets",
+        "kind": "script",
+        "members": [
+          "document.placeSnippet",
+          "paged.placeSnippet"
+        ],
+        "note": ""
       }
     },
     {
       "command": "data bindings",
       "counterpart": {
-        "kind": "pending",
-        "reason": "the bindings a document's labels carry are read by paged-cli's data session; a script reads its data as paged.data.* (paged script --source), the bindings themselves move into the host with the Rust data merge (PM-0022 Phase 5)"
+        "conformance": "data_bindings",
+        "kind": "script",
+        "members": [
+          "document.dataBindings",
+          "paged.dataBindings"
+        ],
+        "note": ""
       }
     },
     {
       "command": "data apply",
       "counterpart": {
-        "kind": "pending",
-        "reason": "applying the bindings at a record runs in paged-cli's data session (fetching, lowering, swatches); it moves into the host, and so to scripts, with the Rust data merge (PM-0022 Phase 5)"
+        "conformance": "data_apply",
+        "kind": "script",
+        "members": [
+          "document.dataApply",
+          "paged.dataApply"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "data merge",
+      "counterpart": {
+        "conformance": "data_merge",
+        "kind": "script",
+        "members": [
+          "document.dataMerge",
+          "paged.dataMerge"
+        ],
+        "note": ""
       }
     },
     {
@@ -1152,6 +1242,36 @@
             "noPaged"
           ],
           "flag": "no-paged"
+        },
+        {
+          "fields": [
+            "noIdml"
+          ],
+          "flag": "no-idml"
+        },
+        {
+          "fields": [
+            "noLinks"
+          ],
+          "flag": "no-links"
+        },
+        {
+          "fields": [
+            "noFonts"
+          ],
+          "flag": "no-fonts"
+        },
+        {
+          "fields": [
+            "noReport"
+          ],
+          "flag": "no-report"
+        },
+        {
+          "fields": [
+            "pdf"
+          ],
+          "flag": "pdf"
         }
       ],
       "flags": "package",
@@ -1299,6 +1419,219 @@
       "fields": [
         {
           "fields": [
+            "page"
+          ],
+          "flag": "page"
+        },
+        {
+          "fields": [
+            "at"
+          ],
+          "flag": "at"
+        }
+      ],
+      "flags": "snippet place",
+      "hostType": "PlaceSnippetOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "snippet",
+          "reason": "the .idms placed: the call's source"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "profile"
+          ],
+          "flag": "profile"
+        }
+      ],
+      "flags": "preflight",
+      "hostType": "PreflightOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "sources"
+          ],
+          "flag": "source"
+        },
+        {
+          "fields": [
+            "record"
+          ],
+          "flag": "record"
+        },
+        {
+          "fields": [
+            "allowOrigins"
+          ],
+          "flag": "allow-origin"
+        }
+      ],
+      "flags": "data apply",
+      "hostType": "DataApplyOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "recordsPerPage"
+          ],
+          "flag": "per-page"
+        },
+        {
+          "fields": [
+            "arrange"
+          ],
+          "flag": "arrange"
+        },
+        {
+          "fields": [
+            "rowSpacing"
+          ],
+          "flag": "row-spacing"
+        },
+        {
+          "fields": [
+            "columnSpacing"
+          ],
+          "flag": "column-spacing"
+        },
+        {
+          "fields": [
+            "removeBlankLines"
+          ],
+          "flag": "remove-blank-lines"
+        },
+        {
+          "fields": [
+            "records"
+          ],
+          "flag": "records"
+        },
+        {
+          "fields": [
+            "template"
+          ],
+          "flag": "keep-template"
+        },
+        {
+          "fields": [
+            "page"
+          ],
+          "flag": "page"
+        },
+        {
+          "fields": [
+            "fit"
+          ],
+          "flag": "fit"
+        },
+        {
+          "fields": [
+            "imageFields"
+          ],
+          "flag": "image-field"
+        },
+        {
+          "fields": [
+            "delimiter"
+          ],
+          "flag": "delimiter"
+        },
+        {
+          "fields": [
+            "encoding"
+          ],
+          "flag": "encoding"
+        }
+      ],
+      "flags": "data merge",
+      "hostType": "DataMergeOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "source",
+          "reason": "the data source: the call's input path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": [
+        {
+          "field": "frames",
+          "reason": "a caller that re-merges into a live document (paged.data in the editor) names the template frames it read; a command merges every merge frame of the page"
+        },
+        {
+          "field": "label",
+          "reason": "the label paged.data finds its earlier merge by; a command writes a new document and replaces nothing"
+        },
+        {
+          "field": "storedTemplate",
+          "reason": "the template an earlier merge in the same live document consumed; a command opens its template afresh"
+        },
+        {
+          "field": "clear",
+          "reason": "the mutations that take an earlier merge in the same live document out; a command has no earlier merge"
+        },
+        {
+          "field": "imageBase",
+          "reason": "where a records merge's image references resolve; a command's data source is a file, and its images are read beside it"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "profile"
           ],
           "flag": "profile"
@@ -1383,11 +1716,11 @@
     }
   ],
   "summary": {
-    "capabilities": 23,
-    "capabilitiesWithACommand": 17,
-    "commands": 66,
-    "pairs": 45,
-    "pending": 5,
+    "capabilities": 30,
+    "capabilitiesWithACommand": 24,
+    "commands": 70,
+    "pairs": 52,
+    "pending": 2,
     "process": 16
   }
 }

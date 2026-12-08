@@ -3,8 +3,8 @@
   "measuredAt": "06d6066dc",
   "artifacts": {
     "engine/core/packages/canvas-wasm/paged_canvas_wasm_bg.wasm": {
-      "measured": 48991168,
-      "max": 49481000
+      "measured": 49711209,
+      "max": 50208000
     },
     "engine/core/packages/canvas-wasm/introspect/paged_introspect_wasm_bg.wasm": {
       "measured": 24012337,

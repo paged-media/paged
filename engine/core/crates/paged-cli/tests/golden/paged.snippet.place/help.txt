@@ -1,0 +1,156 @@
+$ paged snippet place --help
+--- exit: 0
+--- stdout
+Place an IDML snippet into a document (InDesign's or paged's) and write the result
+
+Usage: paged snippet place [OPTIONS] --out <OUT> <DOC> <SNIPPET>
+
+Arguments:
+  <DOC>
+          IDML or `.paged` document
+
+  <SNIPPET>
+          The `.idms`
+
+Options:
+      --page <PAGE>
+          The page: its id or 1-based number (default the first)
+
+      --at <X,Y>
+          The snippet's top-left on the page, `X,Y` in points (default: the items keep their place relative to the page)
+
+  -o, --out <OUT>
+          Write the result here; the extension names the format
+
+      --profile <PROFILE>
+          A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value
+
+      --standard <STANDARD>
+          "pdf17" (default), "pdfx4", "pdfx1a" or "pdfx3". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve
+          
+          [default: pdf17]
+
+      --output-intent <OUTPUT_INTENT>
+          Output-intent profile NAME, resolved against what this run registered. Defaults to the working space
+
+      --output-condition <OUTPUT_CONDITION>
+          Human-readable output condition for the OutputIntent dict
+
+      --marks
+          Crop marks, registration marks, colour bars, page info
+
+      --crop-marks
+          Crop marks alone (engine ADR 1355)
+
+      --registration-marks
+          Registration marks alone
+
+      --color-bars
+          Colour bars alone
+
+      --page-info
+          Page information alone
+
+      --marks-offset <PT>
+          The marks' distance from the trim, in points (default 6)
+
+      --pages <FROM-TO>
+          0-based inclusive page range, e.g. `0-9`
+
+      --bookmarks
+          Write the document's bookmarks as the PDF outline
+
+      --tagged
+          Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's "Create Tagged PDF" writes it
+
+      --comments
+          Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them
+
+      --bleed <T,I,B,O>
+          The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's
+
+      --downsample-ppi <PPI>
+          Resample pictures above this effective resolution, in pixels per inch
+
+      --downsample-above-ppi <PPI>
+          The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)
+
+      --gray-downsample-ppi <PPI>
+          Greyscale pictures' target (default: --downsample-ppi's)
+
+      --gray-downsample-above-ppi <PPI>
+          The resolution above which a greyscale picture is resampled
+
+      --mono-downsample-ppi <PPI>
+          Monochrome (1-bit) pictures' target (default: never resampled)
+
+      --mono-downsample-above-ppi <PPI>
+          The resolution above which a monochrome picture is resampled
+
+      --image-compression <KIND>
+          How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)
+
+      --jpeg-quality <N>
+          JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded
+
+      --font-subset-below <PERCENT>
+          Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)
+
+      --pdf-version <VERSION>
+          A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own
+
+      --no-hyperlinks
+          No Link annotations for the document's hyperlinks
+
+      --include-slug
+          The document's slug area inside the media box
+
+      --color-policy <POLICY>
+          `preserveNumbers` (the default) or `convertToDestination`
+
+      --flattener <KIND>
+          How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused
+
+      --flattener-preset <PRESET>
+          The flattener's resolutions: `high` (the default), `medium` or `low`
+
+      --flatten-text <POLICY>
+          Text on a flattened page: `live` (the default) or `outlines`
+
+      --fonts <DIR|FILE>
+          Font file or directory to make available, repeatable.
+          
+          A directory is read one level deep and each face is asked for its own family name, so a corpus directory needs no mapping.
+
+      --font-family <NAME[/STYLE]=PATH>
+          Bind one family (and optionally a style) to a file, repeatable: `--font-family "Fraunces/Italic=/path/Fraunces-Italic.ttf"`.
+          
+          Wins over `--fonts` for the same family and style — a scan is a convenience, this is the instrument.
+
+      --font <FILE>
+          Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in
+
+      --no-default-font
+          No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)
+
+      --cmyk-profile <NAME|FILE>
+          CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
+          
+          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+
+      --font-folder <DIR>
+          Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts
+
+      --no-system-fonts
+          Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve
+
+      --link-folder <DIR>
+          Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name
+
+      --link-map <FROM=TO>
+          Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map "S:/Jobs=/srv/jobs"`
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

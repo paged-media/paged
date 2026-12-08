@@ -183,7 +183,8 @@ fn row(ctx: &mut Context, doc: u32, id: Option<&str>) -> JsResult<Option<Value>>
 
 /// The document's tags, `Root` first (InDesign's first tag, there before
 /// paged makes it), then in paged's order, each with its colour as InDesign
-/// shows it: its own, else the one InDesign gives the tag of its position.
+/// shows it: its own, else the one InDesign gives the tag of its position
+/// among the tags made after `Root` (the first of them is light blue too).
 fn tag_rows(ctx: &mut Context, doc: u32) -> JsResult<Vec<(String, String)>> {
     let rows = run(ctx, doc, "xmlTags", Vec::new())?;
     let rows = rows.as_array().cloned().unwrap_or_default();
@@ -196,7 +197,7 @@ fn tag_rows(ctx: &mut Context, doc: u32) -> JsResult<Vec<(String, String)>> {
         .map(|(i, t)| {
             let color = match t["color"].as_str() {
                 Some(c) => ui_color(c),
-                None => TAG_COLORS[i % TAG_COLORS.len()].to_string(),
+                None => TAG_COLORS[i.saturating_sub(1) % TAG_COLORS.len()].to_string(),
             };
             (named(&t), color)
         })
@@ -849,7 +850,9 @@ pub(crate) fn add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> JsResult<JsV
                     o.get(JsString::from("markupTag"), ctx)?,
                     o.get(JsString::from("contents"), ctx)?,
                 ),
-                _ => (a0.clone(), a1),
+                // The second argument is `xmlContent`, the text or item to
+                // tag: InDesign 20.0.1 gives a string there no contents.
+                _ => (a0.clone(), JsValue::undefined()),
             };
             let name = tag_name(ctx, &tag_v)?;
             let parent_v = parent

@@ -29,6 +29,7 @@ the code as it stood, for decisions made earlier; their status says so.
 | [564](564-data-issues.md) | Data issues: what may be wrong with the placed content, named where it is | Accepted 2026-10-24 |
 | [565](565-graph-data-stays-carried.md) | Illustrator graph data stays carried: no chart item in the engine to bind to, an opaque payload, no charts in doc yet | Accepted 2026-11-08 |
 | [566](566-the-variable-data-workflow-is-legible.md) | The variable-data workflow is legible: six steps, a record scrubber, an outlier finder (missing, long, odd picture ratios, overflow when rendered), the binding badges as an editing aid; F-46 wording | Accepted 2026-11-14 (amended 2026-11-18: the merge leaves none of the template's stories; plural counts) |
+| [567](567-the-merge-is-the-engines.md) | The merge is the engine's: the module hands `doc.dataMerge` (engine ADR 1350) the query's records and its choices and reads the report; the TypeScript writer leaves | Accepted 2026-12-07 |
 
 Reserved by [PM-0015](../../../../docs/adr/PM-0015-data-and-actions-are-platform-layers.md)
 (2026-10-24), each written when its code lands: **562** (transforms) and **563** (asset

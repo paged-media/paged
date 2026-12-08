@@ -24,13 +24,6 @@
       {
         "saved": false,
         "name": null,
-        "pages": 3,
-        "textFrames": [],
-        "stories": []
-      },
-      {
-        "saved": false,
-        "name": null,
         "pages": 2,
         "textFrames": [
           {
@@ -79,12 +72,12 @@
     {
       "path": "output/press.pdf",
       "bytes": 23529,
-      "sha256": "eb1369290508f2a978f8a54d66ab7b8b4f13fe81dd0506539c3da92380e3ae4b"
+      "sha256": "42d85ba87086a59337f86feff66242f66cd0decaa95ae3e2d48e01657625a9cc"
     },
     {
       "path": "output/small.pdf",
       "bytes": 26324,
-      "sha256": "79353cd2ccce5d536ab9f70f08e8135b06cbb0edab98bc51bb462df3b313e04c"
+      "sha256": "c3cee13d2196ada7788e9c27f6986f9b71f8ab34e41b89bc95e62cbad664c820"
     }
   ]
 }

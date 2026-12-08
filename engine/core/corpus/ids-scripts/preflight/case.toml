@@ -1,0 +1,15 @@
+# Phase 5 (engine ADRs 1352, 1354): InDesign's preflight with its [Basic]
+# profile onto paged's profile `basic`: the template preflights clean, and
+# with page 2's frame overset it finds the error.
+description = "preflight a document with the first profile, clean and with overset text"
+covers = ["preflightProfiles", "preflightProcesses", "waitForProcess", "processResults", "aggregatedResults"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

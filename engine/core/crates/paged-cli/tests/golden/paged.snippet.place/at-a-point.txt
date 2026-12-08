@@ -1,0 +1,6 @@
+$ paged snippet place blank.paged one.idms --at 36,36 -o placed.paged
+--- exit: 0
+--- stdout
+placed.paged — paged, <N> bytes: 1 item(s) placed
+--- stderr
+(empty)

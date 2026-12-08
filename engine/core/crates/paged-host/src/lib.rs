@@ -71,6 +71,7 @@
 
 pub mod app;
 pub mod assets;
+pub mod data;
 mod error;
 pub mod export;
 pub mod fonts;

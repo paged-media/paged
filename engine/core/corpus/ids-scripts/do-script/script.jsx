@@ -18,7 +18,8 @@
 
 // Conformance case (engine ADR 1359): doScript calls a function with
 // withArguments as its one argument (the array), runs source text and a
-// file with an empty `arguments`, takes every undo mode, and answers an
+// file with withArguments as the one item of `arguments`, takes every undo
+// mode, and answers an
 // undo mode or a language that is no enumerator, and a missing file, with
 // InDesign's errors.
 var work = app.scriptArgs.getValue("work");

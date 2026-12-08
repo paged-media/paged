@@ -122,11 +122,10 @@ pub struct ScriptResult {
     /// the JSON for ordinary results.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub budget_kind: Option<ScriptBudgetKind>,
-    /// v0.71.13 — how many writes the run committed to the document itself
-    /// (each a step the engine logged). `0` for a read-only script. The
-    /// writes a host made answering a suspended script are its own
-    /// replies' to report, not counted here. `None` only where no run
-    /// happened. Additive: absent in the JSON when `None`.
+    /// v0.71.13 — how many writes the run committed to the document itself (each a step the engine
+    /// logged). `0` for a read-only script. The writes a host made answering a suspended script are
+    /// its own replies' to report, not counted here. `None` only where no run happened. Additive:
+    /// absent in the JSON when `None`.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub writes: Option<u32>,
     /// v0.71.13 — the pages the run's writes changed, in document order, as
@@ -1284,6 +1283,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             0,
         )
         .build();
+    documents::install_jobs(&paged, guarded, budget::guarded, ctx)?;
     // Core ADR 1015 — `paged.actions.*`: the action registry.
     let actions = actions::object(ctx, budget::guarded);
     paged.set(js_string!("actions"), actions, false, ctx)?;

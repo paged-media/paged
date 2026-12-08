@@ -16,7 +16,7 @@ export const MODEL_KINDS: Readonly<Record<string, ModelKindRow>> = {
   "master": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write"} },
   "story": { collections: {"paragraphs":"paragraph","frames":"frame"}, methods: {"insertText":"write","deleteRange":"write","insertTable":"write"} },
   "paragraph": { collections: {}, methods: {"applyStyle":"write"} },
-  "frame": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write","duplicate":"write","place":"write","reorder":"write","link":"write","unlink":"write","ungroup":"write","inspect":"read","transform":"write","fit":"write"} },
+  "frame": { collections: {"frames":"frame","allFrames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write","duplicate":"write","place":"write","markup":"write","reorder":"write","link":"write","unlink":"write","ungroup":"write","inspect":"read","transform":"write","fit":"write"} },
   "layer": { collections: {"frames":"frame","textFrames":"frame","rectangles":"frame","ovals":"frame","polygons":"frame","graphicLines":"frame","groups":"frame"}, methods: {"delete":"write"} },
   "swatch": { collections: {}, methods: {"delete":"write"} },
   "style": { collections: {}, methods: {} },
@@ -42,4 +42,4 @@ export const MODEL_DEFAULTS = {"units":"pt","origin":"page","dpi":72} as const;
 
 /** The members the description lists for every object, collection and
  *  document, and the documents API's functions. */
-export const MODEL_MEMBERS: Readonly<Record<string, readonly string[]>> = {"object":["document","kind","address","isValid","properties","get","set"],"collection":["length","item","itemByName","itemById","itemByRange","where","everyItem","toArray","add"],"document":["handle","name","path","modified","pageCount","isValid","links","fonts","save","saveCopy","close","export","render","package","fillTemplate","activate","within"],"documents":["paged.open","paged.create","paged.documents","paged.activeDocument"]};
+export const MODEL_MEMBERS: Readonly<Record<string, readonly string[]>> = {"object":["document","kind","address","isValid","properties","get","set"],"collection":["length","item","itemByName","itemById","itemByRange","where","everyItem","toArray","add"],"document":["handle","name","path","modified","pageCount","isValid","links","fonts","xmlTags","xmlRoot","xmlElements","save","saveCopy","close","export","render","package","fillTemplate","dataMerge","dataBindings","dataApply","preflight","exportSnippet","placeSnippet","importXml","exportXml","evaluateXPath","activate","within"],"documents":["paged.open","paged.create","paged.documents","paged.activeDocument"]};

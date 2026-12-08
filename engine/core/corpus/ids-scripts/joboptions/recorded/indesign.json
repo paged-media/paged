@@ -30,13 +30,6 @@
       {
         "saved": false,
         "name": null,
-        "pages": 3,
-        "textFrames": [],
-        "stories": []
-      },
-      {
-        "saved": false,
-        "name": null,
         "pages": 2,
         "textFrames": [
           {
@@ -84,8 +77,8 @@
   "exports": [
     {
       "path": "output/preset.pdf",
-      "bytes": 25678,
-      "sha256": "83fd002664a50d9566354e56322b33be87baf9417e6da226a997733087c300db"
+      "bytes": 25681,
+      "sha256": "9768229cc230e50f01c185c4dd723d7ff42d089d1fcb1c95cfeeeb437d5e391d"
     }
   ]
 }

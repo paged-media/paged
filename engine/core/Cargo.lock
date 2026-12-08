@@ -4269,13 +4269,16 @@ dependencies = [
  "paged-host-api",
  "paged-introspect",
  "paged-mcp",
+ "paged-merge",
  "paged-model",
  "paged-mutate",
  "paged-pdf-annots",
+ "paged-preflight",
  "paged-raster",
  "paged-repo",
  "paged-script",
  "paged-serve",
+ "paged-snippet",
  "paged-template",
  "paged-test-resources",
  "paged-wire",
@@ -4670,8 +4673,13 @@ dependencies = [
  "paged-canvas-wasm",
  "paged-color",
  "paged-compose",
+ "paged-data-core",
+ "paged-data-session",
+ "paged-data-store",
  "paged-gen",
  "paged-host-api",
+ "paged-introspect",
+ "paged-merge",
  "paged-model",
  "paged-mutate",
  "paged-raster",
@@ -4683,6 +4691,7 @@ dependencies = [
  "roxmltree",
  "serde",
  "serde_json",
+ "sha2",
  "tempfile",
  "ttf-parser",
 ]
@@ -4692,6 +4701,7 @@ name = "paged-host-api"
 version = "0.0.0"
 dependencies = [
  "paged-canvas",
+ "paged-merge",
  "serde",
  "serde_json",
  "tempfile",
@@ -4786,6 +4796,21 @@ dependencies = [
 name = "paged-mcp"
 version = "0.0.0"
 dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "paged-merge"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "paged-data-core",
+ "paged-data-lower",
+ "paged-introspect",
+ "paged-model",
+ "paged-mutate",
+ "paged-wire",
  "serde",
  "serde_json",
 ]
@@ -4897,6 +4922,19 @@ dependencies = [
 [[package]]
 name = "paged-pixel"
 version = "0.0.0"
+
+[[package]]
+name = "paged-preflight"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "paged-gen",
+ "paged-host-api",
+ "paged-renderer",
+ "paged-template",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "paged-preset-geom"
@@ -5098,9 +5136,12 @@ dependencies = [
  "paged-gen",
  "paged-host-api",
  "paged-introspect",
+ "paged-merge",
  "paged-model",
  "paged-mutate",
+ "paged-preflight",
  "paged-scene",
+ "paged-snippet",
  "paged-template",
  "paged-wire",
  "serde",
@@ -5145,6 +5186,21 @@ dependencies = [
 [[package]]
 name = "paged-sniff"
 version = "0.0.0"
+
+[[package]]
+name = "paged-snippet"
+version = "0.0.0"
+dependencies = [
+ "paged-canvas",
+ "paged-gen",
+ "paged-mutate",
+ "paged-ocf",
+ "paged-wire",
+ "quick-xml 0.41.0",
+ "serde",
+ "serde_json",
+ "zip",
+]
 
 [[package]]
 name = "paged-store"

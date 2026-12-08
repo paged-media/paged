@@ -194,13 +194,12 @@ fn flags_of(source: &str) -> BTreeSet<String> {
     if let Some(flags) = group(source) {
         return flags;
     }
-    // A nested command (`xml import`) is found word by word.
-    let mut cmd = &paged_cli::cli::Cli::command();
-    for word in source.split(' ') {
-        cmd = cmd
-            .find_subcommand(word)
-            .unwrap_or_else(|| panic!("no command {source}"));
-    }
+    let cli = paged_cli::cli::Cli::command();
+    // `data merge`: a subcommand's subcommand.
+    let cmd = source.split(' ').fold(&cli, |cmd, name| {
+        cmd.find_subcommand(name)
+            .unwrap_or_else(|| panic!("no command {source}"))
+    });
     // A group the command flattens: all its flags are the command's.
     let mut own = names(cmd);
     for name in ["DocumentOptions", "PdfOptions"] {
@@ -223,6 +222,12 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         "NewDocument" => serde_json::to_value(paged_host_api::NewDocument::default()),
         "XmlImportOptions" => serde_json::to_value(paged_host_api::XmlImportOptions::default()),
         "XmlExportOptions" => serde_json::to_value(paged_host_api::XmlExportOptions::default()),
+        "PlaceSnippetOptions" => {
+            serde_json::to_value(paged_snippet::PlaceSnippetOptions::default())
+        }
+        "PreflightOptions" => serde_json::to_value(paged_host_api::PreflightOptions::default()),
+        "DataApplyOptions" => serde_json::to_value(paged_host_api::DataApplyOptions::default()),
+        "DataMergeOptions" => serde_json::to_value(paged_host_api::DataMergeOptions::default()),
         other => panic!("no host type {other}"),
     }
     .unwrap();

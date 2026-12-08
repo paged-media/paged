@@ -935,8 +935,153 @@ fn data_apply() {
     .golden("paged data apply", "record-1");
 }
 
+#[test]
+fn snippet() {
+    covers!("cli:paged snippet");
+    covers!("cli:paged snippet export");
+    covers!("cli:paged snippet place");
+    let fx = Fx::new("snippet");
+    fx.seeded("doc.paged");
+    fx.blank("blank.paged");
+    fx.help("paged snippet");
+    fx.help("paged snippet export");
+    fx.help("paged snippet place");
+    fx.run(&["snippet"])
+        .code(2)
+        .golden("paged snippet", "usage-no-subcommand");
+    fx.run(&["snippet", "export", "doc.paged", "-o", "x.idms"])
+        .code(2)
+        .golden("paged snippet export", "usage-no-items");
+    fx.run(&[
+        "snippet",
+        "export",
+        "doc.paged",
+        "--items",
+        "page:1",
+        "-o",
+        "x.idms",
+    ])
+    .code(1)
+    .golden("paged snippet export", "input-not-an-item");
+    fx.run(&[
+        "snippet",
+        "export",
+        "doc.paged",
+        "--items",
+        "textFrame:u1",
+        "-o",
+        "one.idms",
+    ])
+    .code(0)
+    .golden("paged snippet export", "one-frame");
+    fx.run(&["snippet", "place", "blank.paged"])
+        .code(2)
+        .golden("paged snippet place", "usage-no-snippet");
+    fx.write("bad.idms", "<Document/>");
+    fx.run(&[
+        "snippet",
+        "place",
+        "blank.paged",
+        "bad.idms",
+        "-o",
+        "x.paged",
+    ])
+    .code(1)
+    .golden("paged snippet place", "input-no-items");
+    fx.run(&[
+        "snippet",
+        "place",
+        "blank.paged",
+        "one.idms",
+        "--at",
+        "36,36",
+        "-o",
+        "placed.paged",
+    ])
+    .code(0)
+    .golden("paged snippet place", "at-a-point");
+}
+
+#[test]
+fn preflight() {
+    covers!("cli:paged preflight");
+    let fx = Fx::new("preflight");
+    fx.blank("blank.paged");
+    fx.help("paged preflight");
+    fx.run(&["preflight"])
+        .code(2)
+        .golden("paged preflight", "usage-no-document");
+    fx.run(&["preflight", "missing.paged"])
+        .code(1)
+        .golden("paged preflight", "input-missing-file");
+    fx.run(&["preflight", "blank.paged", "--profile", "press"])
+        .code(1)
+        .golden("paged preflight", "input-unknown-profile");
+    fx.run(&["preflight", "blank.paged"])
+        .code(0)
+        .golden("paged preflight", "blank");
+}
+
+#[test]
+fn data_merge() {
+    covers!("cli:paged data merge");
+    let fx = Fx::new("data-merge");
+    let lane = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/indesign-merge");
+    let copy = |from: &str, to: &str| {
+        fx.write(to, std::fs::read(lane.join(from)).expect("the merge lane"));
+    };
+    copy("templates/multi-record-grid.idml", "template.idml");
+    copy("csv/multi-record-grid.csv", "data.csv");
+    // The template declares InDesign's CMYK profile by name: a machine that
+    // has it installed converts with it, another says it does not (a
+    // notice on stderr). What the merge prints is the same on both.
+    let installed = |s: &str| -> String {
+        s.lines()
+            .filter(|l| !l.starts_with("colour: no installed profile matches"))
+            .map(|l| format!("{l}\n"))
+            .collect()
+    };
+    fx.help("paged data merge");
+    fx.run(&["data", "merge", "template.idml"])
+        .code(2)
+        .golden("paged data merge", "usage-no-source");
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "--records",
+        "99",
+        "-o",
+        "merged.paged",
+    ])
+    .code(1)
+    .map_stderr(installed)
+    .golden("paged data merge", "input-no-such-record");
+    fx.run(&[
+        "data",
+        "merge",
+        "template.idml",
+        "--source",
+        "data.csv",
+        "--per-page",
+        "multiple",
+        "--row-spacing",
+        "12",
+        "--column-spacing",
+        "18",
+        "-o",
+        "merged.paged",
+    ])
+    .code(0)
+    .map_stderr(installed)
+    .golden("paged data merge", "multiple");
+}
+
 /// A small batch job: two regions, one record-flow binding, a two-frame chain.
-const BATCH_JOB: &str = r#"{
+pub const BATCH_JOB: &str = r#"{
   "today": 0,
   "locale": "de",
   "payload": {

@@ -153,6 +153,42 @@ pub enum Command {
         /// content IDML cannot carry).
         #[arg(long)]
         no_paged: bool,
+        /// Leave out `<name>.idml`.
+        #[arg(long)]
+        no_idml: bool,
+        /// Do not copy the linked files into `Links/`.
+        #[arg(long)]
+        no_links: bool,
+        /// Do not copy the fonts into `Document fonts/`.
+        #[arg(long)]
+        no_fonts: bool,
+        /// Do not write `<name> Report.txt`.
+        #[arg(long)]
+        no_report: bool,
+        /// Also write `<name>.pdf`, exported with the PDF flags (`--profile`,
+        /// `--standard`, `--flattener`, …) as `paged export` takes them.
+        #[arg(long)]
+        pdf: bool,
+        /// Print the report as JSON instead of text.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        export: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Preflight the document (engine ADR 1352): check it against a
+    /// profile — `basic`, InDesign's [Basic] checks (missing and modified
+    /// links, missing fonts, overset text, unresolved variables) and the
+    /// engine's own render findings and a template's findings — and print
+    /// the findings. A rule this document cannot be checked by is listed
+    /// as unavailable, with why.
+    Preflight {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The profile (default `basic`).
+        #[arg(long)]
+        profile: Option<String>,
         /// Print the report as JSON instead of text.
         #[arg(long)]
         json: bool,
@@ -338,6 +374,13 @@ pub enum Command {
         /// Emit JSON (`[{op, invokable, reason?}]`) instead of one per line.
         #[arg(long)]
         json: bool,
+    },
+    /// IDML snippets (engine ADR 1351): page items written as an `.idms`,
+    /// the single-file form InDesign writes and places, and an `.idms`
+    /// placed into a document.
+    Snippet {
+        #[command(subcommand)]
+        what: SnippetCommand,
     },
     /// The bindings a document carries (paged.data), read and applied by
     /// the engine (core ADR 1014).
@@ -690,6 +733,83 @@ pub enum DataCommand {
         /// Answer JSON.
         #[arg(long)]
         json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Data merge (engine ADR 1350): fill the document's record template —
+    /// a page whose text frames hold `<<field>>` placeholders and whose
+    /// image placeholders an `@field` — once per record of a data source,
+    /// and write the merged document.
+    ///
+    /// The data source is read by InDesign's Data Merge rules: a CSV
+    /// (comma) or a TXT (tab), the first record naming the fields, `@name`
+    /// fields holding image references (read beside the data source),
+    /// every value merged verbatim. One record per page by default, or with
+    /// `--per-page multiple` as many as the template page's margin box
+    /// holds. The template page holds the first output page unless
+    /// `--keep-template`. The report names the output pages, every
+    /// record's frames and the overset ones.
+    Merge {
+        /// The template: IDML or `.paged`.
+        doc: PathBuf,
+        /// The data source (`.csv` comma-, `.txt` tab-delimited).
+        #[arg(long)]
+        source: PathBuf,
+        /// Write the merged document here; the extension names the format
+        /// (.paged, .idml, .pdf).
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        merge: crate::data_merge::MergeFlags,
+        /// Answer the merge's report as JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+}
+
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, clap::Subcommand)]
+pub enum SnippetCommand {
+    /// Write page items as an IDML snippet: the items, their stories and
+    /// the styles and swatches they name.
+    Export {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The page items, by address (`textFrame:u12,rectangle:u20`), all
+        /// of one spread.
+        #[arg(long, value_delimiter = ',', required = true)]
+        items: Vec<String>,
+        /// The `.idms` written.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Place an IDML snippet into a document (InDesign's or paged's) and
+    /// write the result.
+    Place {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The `.idms`.
+        snippet: PathBuf,
+        /// The page: its id or 1-based number (default the first).
+        #[arg(long)]
+        page: Option<String>,
+        /// The snippet's top-left on the page, `X,Y` in points (default:
+        /// the items keep their place relative to the page).
+        #[arg(long, value_name = "X,Y")]
+        at: Option<String>,
+        /// Write the result here; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
         #[command(flatten)]
         pdf: crate::export::PdfOptions,
         #[command(flatten)]

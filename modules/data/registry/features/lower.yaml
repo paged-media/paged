@@ -36,7 +36,7 @@
 
 - id: data.lower.merge-plan
   title: Data Merge planner — InDesign's Single / Multiple Record layout over a template (Wave 5)
-  spec: plugin-data data-lower/src/merge.rs + data-js DataSession::plan_merge (docs/design/oracles.md §2)
+  spec: plugin-data data-lower/src/merge.rs + DataSession::plan_merge (docs/design/oracles.md §2)
   status: implemented
   provenance: ["the closed-form rule that reproduces all 8 InDesign 2025 recordings: Single Record (DM-1), Multiple Records rows x columns from frame box + spacing (DM-3), rows/columns first (DM-4), source order (DM-2), Remove Blank Lines (DM-5), image fields (DM-6); overset (DM-7) is measured by the host writer"]
   tests:
@@ -47,10 +47,10 @@
       ]
 
 - id: data.lower.merge-writer
-  title: Data Merge writer — template read off a page, merged into the document, overset measured (Wave 5)
-  spec: plugin-data packages/data-bundle/src/merge.ts (docs/design/oracles.md §2)
+  title: Data Merge writer — template read off a page, merged into the document, overset measured (Wave 5; the engine's since engine ADR 1350)
+  spec: engine paged-merge (engine ADR 1350, data ADR 567); plugin-data packages/data-bundle/src/merge.ts hands it the records (docs/design/oracles.md §2)
   status: implemented
-  provenance: ["frames minted at the planned bounds with text, story formatting and label in ONE batch via bindCreated/$h handles; pages first when needed (2 undo steps: a page minted in a batch cannot be named); overset measured through host.text.measureString + data-lower merge_overset (DM-7); merge INTO the current document (no plugin door creates a document); real-core replay of all 8 InDesign recordings"]
+  provenance: ["the engine's paged-merge writes the merge (engine ADR 1350): pages and frames with text, story formatting and label in ONE batch via bindCreated/$h handles, one undo step; overset measured by the engine's text measure + data-lower merge_overset (DM-7); the bundle hands the query's records to doc.dataMerge (host.model) and keeps the UI; merge INTO the current document; the 8 InDesign recordings replayed in paged-merge's tests and on real core"]
   tests:
     vitest:
       [

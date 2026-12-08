@@ -1,0 +1,17 @@
+# Phase 5 (engine ADRs 1353, 1354): InDesign's Package for Print onto
+# paged's package: fonts and links copied, an IDML included, a report. The
+# folders differ (InDesign also writes its own document, its font list and
+# instructions named in its language); the result says what both hold, and
+# the script removes the folder after reading it.
+description = "packageForPrint: a package folder with an IDML and the document's fonts"
+covers = ["packageForPrint"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

@@ -1,0 +1,114 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "data-merge",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-07",
+  "inputs": "d8eb5d954fea5ef6983da685d79587c8ad867265b017f090161e1821a1d92c1e",
+  "result": [
+    1,
+    1,
+    "0:Card 2/Code: G-2|0:Card 3/Code: G-3|0:Card 4/Code: G-4|0:Card 5/Code: G-5|0:Card 6/Code: G-6"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 1,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              36,
+              36,
+              96,
+              276
+            ],
+            "contents": "Card 2\rCode: G-2",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              36,
+              294,
+              96,
+              534
+            ],
+            "contents": "Card 3\rCode: G-3",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              108,
+              36,
+              168,
+              276
+            ],
+            "contents": "Card 4\rCode: G-4",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              108,
+              294,
+              168,
+              534
+            ],
+            "contents": "Card 5\rCode: G-5",
+            "label": ""
+          },
+          {
+            "page": 0,
+            "bounds": [
+              180,
+              36,
+              240,
+              276
+            ],
+            "contents": "Card 6\rCode: G-6",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "Card 2\rCode: G-2",
+          "Card 3\rCode: G-3",
+          "Card 4\rCode: G-4",
+          "Card 5\rCode: G-5",
+          "Card 6\rCode: G-6"
+        ]
+      },
+      {
+        "saved": false,
+        "name": null,
+        "pages": 1,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              36,
+              36,
+              96,
+              276
+            ],
+            "contents": "<<name>>\rCode: <<sku>>",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "<<name>>\rCode: <<sku>>"
+        ]
+      }
+    ]
+  },
+  "exports": []
+}

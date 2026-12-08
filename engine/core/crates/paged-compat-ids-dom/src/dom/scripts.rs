@@ -22,8 +22,8 @@
 //!
 //! - A function is called with `withArguments` as its one argument (the
 //!   array itself, as InDesign passes it).
-//! - Source runs with an empty `arguments`: InDesign gives a script's text
-//!   no arguments, whatever `withArguments` holds.
+//! - Source runs with `arguments` holding `withArguments` as its one item
+//!   (the array itself, as a function gets it), or none without one.
 //! - Every undo mode is taken. The run is one undo step per document it
 //!   writes, whatever the mode; paged's undo steps carry no name, so
 //!   `undoName` names none.
@@ -114,21 +114,26 @@ pub(crate) fn do_script(
             }
         }
     };
-    evaluate(ctx, &source)
+    evaluate(ctx, &source, with)
 }
 
-/// Evaluate `source` with an empty `arguments`, as InDesign gives a
-/// script's text; a global `arguments` of the script's own stays.
-fn evaluate(ctx: &mut Context, source: &str) -> JsResult<JsValue> {
+/// Evaluate `source` with `arguments` holding `with` as its one item (none
+/// when it is undefined), as InDesign gives a script's text; a global
+/// `arguments` of the script's own stays.
+fn evaluate(ctx: &mut Context, source: &str, with: &JsValue) -> JsResult<JsValue> {
     let global = ctx.global_object();
     let key = js_string!("arguments");
     let own = global.has_own_property(key.clone(), ctx)?;
     if !own {
-        let empty = JsArray::new(ctx)?;
+        let given = if with.is_undefined() {
+            JsArray::new(ctx)?
+        } else {
+            JsArray::from_iter([with.clone()], ctx)
+        };
         global.define_property_or_throw(
             key.clone(),
             boa_engine::property::PropertyDescriptor::builder()
-                .value(empty)
+                .value(given)
                 .writable(true)
                 .enumerable(false)
                 .configurable(true),

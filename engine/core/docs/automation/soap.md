@@ -103,7 +103,7 @@ instance's sandbox: `localFileSystem` (`getEntryWithUrl`, `createEntryWithUrl` f
 raises InDesign's `Module not found` error.
 
 `app.doScript` runs a function (called with `withArguments` as its one argument, the array, as
-InDesign passes it) or JavaScript source, text or a file (with an empty `arguments`, as
+InDesign passes it) or JavaScript source, text or a file (with `withArguments` as the one item of `arguments`, as
 InDesign gives it), in the run's engine; every `UndoModes` value is taken and the run stays one
 undo step per document (paged's undo steps carry no name). AppleScript, Visual Basic and UXP
 script through `doScript` are refused; a value that is no `ScriptLanguage` or `UndoModes`

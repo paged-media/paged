@@ -104,16 +104,31 @@ fn an_idml_opens_untitled_and_a_window_makes_it_active() {
     let e = err(&mut host, "app.activeDocument");
     assert_eq!((e.number, e.paged_code.as_str()), (90884, "noDocuments"));
     assert_eq!(err(&mut host, "app.selection").number, 90886);
-    // Opened with a window (the default), it is active; the documents list
-    // in the order they were opened, as InDesign lists windowless ones.
+    // Opened with a window (the default), it is active, and the documents
+    // list newest first; one opened without a window joins the end (as
+    // InDesign 20.0.1 lists them).
     assert_eq!(
         ok(
             &mut host,
             "var b = app.open(File('/in/basic.idml'));
-             [app.documents.length, app.activeDocument.id === b.id, app.documents[1].id === b.id,
-              app.documents[0].id < b.id, app.documents.item(1).index].join(' ')"
+             [app.documents.length, app.activeDocument.id === b.id, app.documents[0].id === b.id,
+              app.documents[1].id < b.id, app.documents.item(0).index].join(' ')"
         ),
-        "2 true true true 1"
+        "2 true true true 0"
+    );
+    assert_eq!(
+        ok(
+            &mut host,
+            "var c = app.open(File('/in/basic.idml'), false);
+             var d = app.documents.add();
+             var e = app.documents.add(false);
+             var ids = [];
+             for (var i = 0; i < app.documents.length; i++) ids.push(app.documents[i].id);
+             var first = [ids[0] === d.id, ids[1] === c.id, ids[4] === e.id];
+             e.close(SaveOptions.NO); d.close(SaveOptions.NO); c.close(SaveOptions.NO);
+             first.join(' ')"
+        ),
+        "true true true"
     );
     // Closed, a reference is invalid: InDesign's 45.
     let e = err(

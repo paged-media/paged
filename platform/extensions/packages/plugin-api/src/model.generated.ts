@@ -50,6 +50,7 @@ export interface ModelDocumentProperties {
   documentHorizontalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
   documentVerticalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
   documentZeroPoint: Array<number> | null;
+  documentOverprintBlack: boolean;
   defaultFillColor: string | null;
   defaultStrokeColor: string | null;
   defaultStrokeWeight: number | null;
@@ -99,6 +100,7 @@ export interface ModelDocumentWrites {
   documentHorizontalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
   documentVerticalUnits: "Points" | "Picas" | "Inches" | "InchesDecimal" | "Millimeters" | "Centimeters" | "Ciceros" | "Agates" | "Pixels" | null;
   documentZeroPoint: ReadonlyArray<number | string> | null;
+  documentOverprintBlack: boolean;
   defaultFillColor: string | null;
   defaultStrokeColor: string | null;
   defaultStrokeWeight: number | string | null;
@@ -928,6 +930,8 @@ export interface ModelFrame extends ModelObjectBase<"frame"> {
   duplicate(dx: number, dy: number): Promise<Array<ModelFrame>>;
   /** Place a file of the sandbox in the frame (PlaceOptions). (`paged.placeFile`) */
   place(path: unknown, options?: unknown): Promise<unknown>;
+  /** Tag the frame with an XML element (its id): a text frame's story keeps its text, which becomes the element's (engine ADR 1358). (`paged.markupItem`) */
+  markup(elementId: unknown): Promise<unknown>;
   /** Raise or lower the item: front, back, forward, backward or { index }. (`paged.reorderElement`) */
   reorder(target: unknown): Promise<unknown>;
   /** Thread this text frame's overflow into an empty text frame. (`paged.linkFrames`) */
@@ -1496,7 +1500,7 @@ export interface ModelKindMap {
     object: ModelFrame;
     properties: ModelFrameProperties;
     writes: ModelFrameWrites;
-    methods: "delete" | "duplicate" | "place" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit";
+    methods: "delete" | "duplicate" | "place" | "markup" | "reorder" | "link" | "unlink" | "ungroup" | "inspect" | "transform" | "fit";
   };
   layer: {
     object: ModelLayer;

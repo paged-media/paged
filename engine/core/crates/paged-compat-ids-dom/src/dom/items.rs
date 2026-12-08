@@ -73,6 +73,9 @@ pub(crate) fn get(
     doc: u32,
     address: &str,
 ) -> JsResult<JsValue> {
+    if let Some(answer) = super::jobs::get(ctx, r, resolver, doc) {
+        return answer;
+    }
     match resolver {
         // InDesign counts degrees counter-clockwise; paged's row clockwise
         // (y points down).
@@ -420,6 +423,14 @@ pub(crate) fn call(
             Ok(JsValue::undefined())
         }
         "place" => {
+            // An IDML snippet onto a page (engine ADR 1354).
+            let snippet = super::doc::path_of(ctx, args.get_or_undefined(0))?.is_some_and(|p| {
+                p.extension()
+                    .is_some_and(|e| e.eq_ignore_ascii_case("idms"))
+            });
+            if snippet && address.starts_with("page:") {
+                return super::jobs::place_snippet(ctx, class, member, doc, &address, args);
+            }
             if address.starts_with("page:") {
                 return Err(unsupported(
                     ctx,
@@ -602,6 +613,9 @@ pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> J
         CollSource::Documents => return super::setup::add_document(ctx, args),
         CollSource::DocPresets => return super::setup::add_preset(ctx, args),
         _ => {}
+    }
+    if let CollSource::PreflightProcesses = c.source {
+        return super::jobs::add_process(ctx, args);
     }
     let CollSource::Model { doc, address, name } = &c.source else {
         return Err(unsupported(

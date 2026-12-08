@@ -36,12 +36,15 @@ mod export;
 mod images;
 mod items;
 mod joboptions;
+mod jobs;
 mod links;
 pub(crate) mod presets;
 mod scripts;
 mod server;
 pub(crate) mod setup;
 mod xml;
+
+pub(crate) use jobs::Preflight;
 
 use std::collections::BTreeMap;
 
@@ -114,6 +117,10 @@ pub(crate) enum Target {
     Every(Box<Coll>),
     /// An error of the instance's error list, by its position.
     ListError(usize),
+    /// A preflight profile, by its index in [`jobs::PROFILES`].
+    Profile(usize),
+    /// A preflight process of the run, by its index.
+    Process(usize),
     /// A link of document `doc`, by paged's link id (its frame's address;
     /// engine ADR 1333).
     Link { doc: u32, id: String },
@@ -136,6 +143,8 @@ impl Target {
             Target::Preset(i) => format!("preset:{i}"),
             Target::Every(c) => format!("every:{}", c.specifier),
             Target::ListError(i) => format!("error:{i}"),
+            Target::Profile(i) => format!("profile:{i}"),
+            Target::Process(i) => format!("process:{i}"),
             Target::Link { doc, id } => format!("link:{doc}:{id}"),
             Target::Font { doc, index } => format!("font:{doc}:{index}"),
             Target::DocPreset(id) => format!("document-preset:{id}"),
@@ -760,6 +769,13 @@ fn get_property(
             }
             "preset-value" => export::preset_value(ctx, r, member),
             "pdf-export-presets" => coll::collection(ctx, export::presets()),
+            "preflight-profiles" => coll::collection(ctx, jobs::profiles()),
+            "preflight-processes" => coll::collection(ctx, jobs::processes()),
+            "preflight-profile-name"
+            | "preflight-results"
+            | "preflight-aggregated"
+            | "preflight-profile"
+            | "preflight-target" => jobs::preflight_get(ctx, r, class, member, resolver),
             "server-settings" => own_object(ctx, "ServerSetting"),
             "server-setting" => Ok(server::setting(ctx, member.name)),
             "error-list" => coll::collection(ctx, server::list()),
@@ -852,13 +868,21 @@ pub(crate) fn call(
         Bind::Native {
             resolver: "preset-remove",
         } => presets::remove(ctx, r, class, member),
+        Bind::Native { resolver }
+            if resolver == "preflight-wait" || resolver == "preflight-remove" =>
+        {
+            jobs::preflight_call(ctx, r, class, member, resolver)
+        }
         Bind::Native { resolver } if resolver.starts_with("link-") => {
             links::link_call(ctx, r, class, member, args)
         }
         Bind::Native { resolver } if resolver.starts_with("xml-") => {
             xml::call(ctx, r, class, member, resolver, args)
         }
-        Bind::Native { resolver } => items::call(ctx, r, class, member, resolver, args),
+        Bind::Native { resolver } => match jobs::call(ctx, r, class, member, resolver, args) {
+            Some(answer) => answer,
+            None => items::call(ctx, r, class, member, resolver, args),
+        },
         bind => Err(not_run(ctx, class, member, bind)),
     }
 }

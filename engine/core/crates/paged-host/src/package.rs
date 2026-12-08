@@ -102,6 +102,7 @@ pub fn into_folder(
     opts: &OpenOptions,
     out: &Path,
     pkg: &PackageOptions,
+    profiles: &[crate::profiles::NamedProfile],
 ) -> Result<Packaged> {
     check_folder(out)?;
     let existed = out.exists();
@@ -110,7 +111,7 @@ pub fn into_folder(
     let result = out
         .canonicalize()
         .io_context(|| format!("resolve {}", out.display()))
-        .and_then(|resolved| build(session, doc, opts, &resolved, pkg));
+        .and_then(|resolved| build(session, doc, opts, &resolved, pkg, profiles));
     if result.is_err() {
         // The folder was new or empty, so all it holds is this run's.
         if existed {
@@ -132,13 +133,15 @@ pub fn into_folder(
 }
 
 /// The package of the document `doc`, open in `session` with `opts`,
-/// into the folder `out` (made, empty, resolved).
+/// into the folder `out` (made, empty, resolved). A `pdf` profile names one
+/// of paged's or of `profiles` (the operator's).
 pub fn build(
     session: &mut DocSession,
     doc: &Path,
     opts: &OpenOptions,
     out: &Path,
     pkg: &PackageOptions,
+    profiles: &[crate::profiles::NamedProfile],
 ) -> Result<Packaged> {
     let name = doc
         .file_stem()
@@ -156,9 +159,22 @@ pub fn build(
     // opened.
     let links_dir = out.join(LINKS_DIR);
     let idml = export_idml(session, Some(links_dir.to_string_lossy().into_owned()))?;
-    let idml_path = out.join(format!("{name}.idml"));
-    std::fs::write(&idml_path, idml.bytes.as_slice())
-        .io_context(|| format!("write {}", idml_path.display()))?;
+    let idml_path = (!pkg.no_idml).then(|| out.join(format!("{name}.idml")));
+    if let Some(path) = &idml_path {
+        std::fs::write(path, idml.bytes.as_slice())
+            .io_context(|| format!("write {}", path.display()))?;
+    }
+    // The PDF, with the export options the package names.
+    let pdf_path = match &pkg.pdf {
+        Some(pdf) => {
+            let options = crate::profiles::resolve_pdf_with(pdf, profiles)?;
+            let bytes = crate::export::export(session, crate::ExportFormat::Pdf, &options)?;
+            let path = out.join(format!("{name}.pdf"));
+            std::fs::write(&path, &bytes).io_context(|| format!("write {}", path.display()))?;
+            Some(path)
+        }
+        None => None,
+    };
 
     // The whole document, module content and all (see the module doc).
     let paged_path = if pkg.no_paged {
@@ -188,7 +204,9 @@ pub fn build(
         // joined onto a directory and written.
         let file_name = safe_link_name(&link.file_name);
         let target = links_dir.join(&file_name);
-        let (status, from) = if link.has_bytes {
+        let (status, from) = if pkg.no_links {
+            ("notCollected", None)
+        } else if link.has_bytes {
             std::fs::write(&target, link.bytes.as_slice())
                 .io_context(|| format!("write {}", target.display()))?;
             ("written", None)
@@ -223,8 +241,14 @@ pub fn build(
     let mut copied_any = false;
     let available = font_sources(opts)?;
     for family in &families {
-        let files: Vec<&paged_canvas::FontFile> =
-            available.iter().filter(|f| &f.family == family).collect();
+        let files: Vec<&paged_canvas::FontFile> = available
+            .iter()
+            .filter(|f| &f.family == family && !pkg.no_fonts)
+            .collect();
+        if pkg.no_fonts {
+            font_rows.push(json!({ "family": family, "status": "notCollected", "files": [] }));
+            continue;
+        }
         if files.is_empty() {
             font_rows.push(json!({ "family": family, "status": "missing", "files": [] }));
             continue;
@@ -264,8 +288,12 @@ pub fn build(
     }
 
     let inks = collection(session, CollectionName::Inks)?;
+    if pkg.no_links {
+        let _ = std::fs::remove_dir(&links_dir);
+    }
     let report = json!({
-        "document": idml_path.display().to_string(),
+        "document": idml_path.as_ref().map(|p| p.display().to_string()),
+        "pdf": pdf_path.as_ref().map(|p| p.display().to_string()),
         "links": link_rows,
         "fonts": font_rows,
         "inks": inks,
@@ -284,10 +312,12 @@ pub fn build(
              in paged.\n",
         ),
     )?;
-    std::fs::write(
-        out.join(format!("{name} Report.txt")),
-        report_text(&name, &report),
-    )?;
+    if !pkg.no_report {
+        std::fs::write(
+            out.join(format!("{name} Report.txt")),
+            report_text(&name, &report),
+        )?;
+    }
     Ok(Packaged { name, report })
 }
 

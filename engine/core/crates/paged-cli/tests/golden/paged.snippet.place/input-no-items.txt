@@ -1,0 +1,6 @@
+$ paged snippet place blank.paged bad.idms -o x.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: the snippet holds no page items (no <Spread>)

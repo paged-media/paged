@@ -6,7 +6,7 @@
     "locale": "GERMAN_LOCALE"
   },
   "date": "2026-12-08",
-  "inputs": "8dc418288dec2c5afbaba2e5648007cb56f1a2de5d1e367e2ce7e9ced2c1222a",
+  "inputs": "d70b7865c719dadaf0c33843f93ae34c45ab3b1638cf8d727046c1f2bcea4dc2",
   "result": [
     [
       true,
@@ -22,13 +22,6 @@
   "state": {
     "schema": "paged.ids-state/1",
     "documents": [
-      {
-        "saved": false,
-        "name": null,
-        "pages": 3,
-        "textFrames": [],
-        "stories": []
-      },
       {
         "saved": false,
         "name": null,
@@ -79,8 +72,8 @@
   "exports": [
     {
       "path": "output/marks.pdf",
-      "bytes": 515296,
-      "sha256": "44c9dc97386e8a70aa93599818357899d2820ba06090b3fc4b0f30e58c0c4011"
+      "bytes": 22088,
+      "sha256": "7f3b3fab0945ade88e53eb1e25d74b3eac9fa16818d272d39eca2c4bdb143b48"
     }
   ]
 }

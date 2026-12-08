@@ -1,0 +1,7 @@
+$ paged preflight blank.paged
+--- exit: 0
+--- stdout
+preflight basic: 0 error(s), 0 warning(s)
+unchecked	variables.unresolved	paged sets no caption or metadata variables a link could leave unresolved
+--- stderr
+(empty)

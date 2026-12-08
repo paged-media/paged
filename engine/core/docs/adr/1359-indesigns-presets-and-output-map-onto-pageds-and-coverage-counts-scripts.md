@@ -99,7 +99,7 @@ selection, the active window), which no server script can use.
    Refused: a web or mobile intent, a primary text frame, margins in `withProperties`, the
    removal of the built-in preset.
 8. **`doScript`.** A function receives `withArguments` as its one argument; source text and
-   files get an empty `arguments`. All four undo modes are accepted (the run stays one undo
+   files get `arguments` holding `withArguments` as its one item. All four undo modes are accepted (the run stays one undo
    step per document; paged's steps carry no name, so `undoName` is dropped). AppleScript,
    Visual Basic and UXP script languages are refused; a value that is no enumerator raises
    30477, a missing file 48.

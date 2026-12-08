@@ -1,0 +1,24 @@
+[package]
+name = "paged-snippet"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Snippets (engine ADR 1351): page items exported as an IDML snippet (.idms, InDesign's single-file form) and an .idms placed into a document, round-tripping paged's own model through the IDML reader and writer and the engine's copy and paste. Wasm-clean."
+
+[lints]
+workspace = true
+
+[dependencies]
+paged-canvas = { path = "../paged-canvas" }
+paged-wire = { path = "../paged-wire" }
+paged-mutate = { path = "../paged-mutate" }
+paged-ocf = { path = "../paged-ocf" }
+quick-xml = { workspace = true }
+zip = { workspace = true }
+serde = { workspace = true }
+serde_json = "1"
+
+[dev-dependencies]
+paged-gen = { path = "../paged-gen" }

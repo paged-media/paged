@@ -134,7 +134,7 @@ fn page_span(
 
 /// The options a preset argument exports with (engine ADR 1359): a preset
 /// object or a name; `undefined`, `app.pdfExportPreferences`.
-fn options_of(
+pub(crate) fn options_of(
     ctx: &mut Context,
     class: &ClassDef,
     member: &MemberDef,

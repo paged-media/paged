@@ -148,15 +148,7 @@
   "error": null,
   "state": {
     "schema": "paged.ids-state/1",
-    "documents": [
-      {
-        "saved": false,
-        "name": null,
-        "pages": 3,
-        "textFrames": [],
-        "stories": []
-      }
-    ]
+    "documents": []
   },
   "exports": []
 }

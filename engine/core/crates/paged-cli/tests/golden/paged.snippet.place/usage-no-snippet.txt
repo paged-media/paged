@@ -1,0 +1,12 @@
+$ paged snippet place blank.paged
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --out <OUT>
+  <SNIPPET>
+
+Usage: paged snippet place --out <OUT> <DOC> <SNIPPET>
+
+For more information, try '--help'.

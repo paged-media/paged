@@ -892,7 +892,7 @@ pub(crate) fn add_document(ctx: &mut Context, args: &[JsValue]) -> JsResult<JsVa
         .map_err(|e| host_error(ctx, &e, "Documents", "add"))?;
     let handle = handle.as_number().unwrap_or(0.0) as u32;
     if args.first().and_then(JsValue::as_boolean) != Some(false) {
-        with_state(ctx, |s| s.session.active = Some(handle));
+        super::coll::windowed(ctx, handle)?;
     }
     let document = doc::document(ctx, handle)?;
     let Some(d) = document.as_object() else {

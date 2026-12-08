@@ -168,6 +168,9 @@ pub fn run(
         console: ConsoleSink::Keep,
         profiles: Vec::new(),
     });
+    // A script's `doc.dataApply({ allowOrigins })` fetches as `paged data
+    // apply --allow-origin` does.
+    app.set_fetch(Some(crate::data::fetch_factory));
     let given = match doc {
         Some(doc) => Some(app.open_file(doc, &OpenOptions::default())?),
         None => None,
@@ -203,7 +206,7 @@ pub fn run(
     // `paged.data` calls say no data is attached.
     let budget = paged_script::ScriptBudget::from_wire(Some(&budget(opts)?));
     let data = match given {
-        Some(doc) => crate::data::script_data(app.session(doc)?, &opts.sources)?,
+        Some(doc) => paged_host::data::script_data(app.session(doc)?, &opts.sources)?,
         None => None,
     };
     let result = match data {

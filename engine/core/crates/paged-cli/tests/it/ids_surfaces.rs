@@ -620,7 +620,7 @@ set;
 const JOB_JS: &str = r#"const doc = paged.open("/in/basic.idml", { copy: true });
 const head = doc.frames.toArray().find((f) => f.label === "headline");
 head.story.content = "Quarterly Report 2026";
-doc.export("/out/script.pdf", { profile: "standard", pageFrom: 0, pageTo: 0 });
+doc.export("/out/script.pdf", { profile: "proof", pageFrom: 0, pageTo: 0 });
 console.log(head.story.content);
 doc.close();
 "#;
@@ -653,7 +653,8 @@ fn free_port() -> u16 {
 }
 
 /// `paged serve`'s `/run`: the template, the headline set by a paged
-/// script, page 1 exported as PDF with paged's standard profile's options.
+/// script, page 1 exported as PDF with paged's `proof` profile, the one
+/// InDesign's `[High Quality Print]` maps onto (engine ADR 1359).
 fn over_paged_serve(dir: &Path) -> (Value, Vec<u8>) {
     let port = free_port();
     let mut child = Command::new(env!("CARGO_BIN_EXE_paged"))
@@ -675,7 +676,14 @@ fn over_paged_serve(dir: &Path) -> (Value, Vec<u8>) {
     let body = json!({
         "file": b64.encode(std::fs::read(dir.join("in/basic.idml")).unwrap()),
         "script": script,
-        "export": { "format": "pdf", "pdf": { "standard": "pdf17", "pageFrom": 0, "pageTo": 0 } },
+        // The wire takes options, not profiles: `proof`'s, spelled out.
+        "export": { "format": "pdf", "pdf": {
+            "pageFrom": 0, "pageTo": 0, "pdfVersion": "1.4", "tagged": true,
+            "downsamplePpi": 300.0, "downsampleAbovePpi": 450.0,
+            "grayDownsamplePpi": 300.0, "grayDownsampleAbovePpi": 450.0,
+            "monoDownsamplePpi": 1200.0, "monoDownsampleAbovePpi": 1800.0,
+            "imageCompression": "auto", "jpegQuality": 95,
+        } },
     })
     .to_string();
     let mut s = TcpStream::connect(("127.0.0.1", port)).unwrap();

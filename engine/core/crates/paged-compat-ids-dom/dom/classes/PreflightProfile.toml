@@ -1,0 +1,22 @@
+# A preflight profile of the application (engine ADR 1354): InDesign's
+# [Basic], onto paged's own profile `basic` (engine ADR 1352). An adapter
+# object.
+name = "PreflightProfile"
+collection = "PreflightProfiles"
+specifier = "preflight-profile"
+
+[[member]]
+name = "name"
+type = "string"
+bind = "native:preflight-profile-name"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

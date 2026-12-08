@@ -551,3 +551,61 @@ fn a_call_fills_template_fields_as_a_filler() {
     assert_eq!(refused["problems"][0]["name"], "headline", "{refused}");
     assert!(refused.get("file").is_none());
 }
+
+/// Production jobs over the HTTP API (engine ADRs 1350, 1352, 1353): a
+/// data source and its pictures as `files`, merged into the template, the
+/// merged document preflighted and packaged — what `paged data merge`,
+/// `paged preflight` and `paged package` do.
+#[test]
+fn a_call_merges_data_preflights_and_packages() {
+    let s = serve("jobs", &[]);
+    let b64 = base64::engine::general_purpose::STANDARD;
+    let lane = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/indesign-merge");
+    let read = |p: &str| b64.encode(std::fs::read(lane.join(p)).unwrap());
+    let (status, out) = call(
+        s.port,
+        &json!({
+            "file": read("templates/image-field.idml"),
+            "files": {
+                "data/source.csv": read("csv/image-field.csv"),
+                "data/red.png": read("images/red.png"),
+                "data/green.png": read("images/green.png"),
+                "data/blue.png": read("images/blue.png"),
+            },
+            "dataMerge": { "source": "data/source.csv", "options": { "records": "1-2" } },
+            "preflight": true,
+            "package": { "noPaged": true, "noReport": true },
+            "export": "pdf",
+        }),
+    );
+    assert_eq!(status, 200, "{out}");
+    assert_eq!(out["dataMerge"]["ok"], true, "{out}");
+    assert_eq!(out["dataMerge"]["pages"].as_array().unwrap().len(), 2);
+    assert_eq!(out["preflight"]["profile"], "basic");
+    assert!(
+        !out["preflight"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["rule"] == "links.missing"),
+        "the pictures are embedded: {}",
+        out["preflight"]
+    );
+    let names: Vec<&str> = out["package"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|f| f["path"].as_str().unwrap())
+        .collect();
+    assert!(names.contains(&"Instructions.txt"), "{names:?}");
+    assert!(names.iter().any(|n| n.ends_with(".idml")), "{names:?}");
+    assert!(out["file"].is_string());
+
+    // A file that would leave the sandbox is refused.
+    let (status, out) = call(
+        s.port,
+        &json!({ "file": s.file, "files": { "../x.csv": "" } }),
+    );
+    assert_eq!(status, 400, "{out}");
+}

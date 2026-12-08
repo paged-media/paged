@@ -1,0 +1,6 @@
+$ paged data merge template.idml --source data.csv --records 99 -o merged.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: the data merge failed: record selection "99": there is no record 99 (the data source has 7)

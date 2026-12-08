@@ -87,5 +87,8 @@ and the overprint preview showed the knockout.
   overprints too (InDesign knocks such a colour out); tints of black, rich black, gradients,
   pictures and effects do not overprint. The pages composed through the edit path's deltas do
   not record placed paths yet; placed art there is checked by its paint alone.
+- Rasters do not change: the fidelity gates, image exports and snapshots draw the list as
+  built, so no gate threshold moves. The Overprint Preview and the separations show `[Black]`
+  overprinting.
 - The InDesign comparison of paged's PDF/X-1a ([ADR 1336](1336-the-raster-flattener.md)) was
   re-recorded: MEASUREMENTS.

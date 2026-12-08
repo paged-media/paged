@@ -135,3 +135,15 @@ name = "doScript"
 kind = "method"
 type = "any"
 bind = "native:do-script"
+
+# Preflight (engine ADR 1354): InDesign's [Basic] onto paged's profile
+# `basic` (engine ADR 1352).
+[[member]]
+name = "preflightProfiles"
+type = "PreflightProfiles"
+bind = "native:preflight-profiles"
+
+[[member]]
+name = "preflightProcesses"
+type = "PreflightProcesses"
+bind = "native:preflight-processes"

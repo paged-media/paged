@@ -1,0 +1,51 @@
+# `doc.dataMergeOptions`: how merged images fit and blank lines go (engine
+# ADR 1354). Kept for the session; `mergeRecords` reads them. Defaults as
+# InDesign 20.0.1 reads them on an opened document.
+name = "DataMergeOption"
+address = "doc"
+specifier = "data-merge-option"
+
+[[member]]
+name = "fittingOption"
+type = "enum:Fitting"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "Fitting.PROPORTIONAL"
+
+# paged centres a proportionally fitted image in its frame.
+[[member]]
+name = "centerImage"
+type = "bool"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "false"
+
+# paged embeds a merged image under its reference's spelling.
+[[member]]
+name = "linkImages"
+type = "bool"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "true"
+
+[[member]]
+name = "removeBlankLines"
+type = "bool"
+access = "rw"
+bind = "noop:kept for the merge"
+default = "false"
+
+# mergeRecords always makes a new document, as InDesign's default says.
+[[member]]
+name = "createNewDocument"
+type = "bool"
+access = "rw"
+bind = "noop:mergeRecords makes a new document"
+default = "true"
+
+[[member]]
+name = "documentSize"
+type = "number"
+access = "rw"
+bind = "noop:a merged document is one document"
+default = "50"

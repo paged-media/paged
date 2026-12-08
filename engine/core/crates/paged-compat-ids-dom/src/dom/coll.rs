@@ -79,6 +79,10 @@ pub(crate) enum Source {
     DocPresets,
     /// The instance's error list.
     ErrorList,
+    /// InDesign's preflight profiles paged maps (engine ADR 1354).
+    PreflightProfiles,
+    /// The run's preflight processes.
+    PreflightProcesses,
     /// A document's links and fonts (engine ADR 1333).
     Links(u32),
     Fonts(u32),
@@ -144,8 +148,31 @@ pub(crate) fn documents() -> Coll {
 
 /// The open documents as InDesign lists those it opened without a window:
 /// in the order they were opened.
+/// `app.documents` in InDesign's order (InDesign 20.0.1): a document
+/// opened or made with a window lists every open document newest first;
+/// one opened without a window joins the end of the list.
 pub(crate) fn document_order(ctx: &mut Context) -> JsResult<Vec<u32>> {
-    model::documents(ctx)
+    let open = model::documents(ctx)?;
+    let order = crate::with_state(ctx, |s| s.session.order.clone());
+    let mut listed: Vec<u32> = order.into_iter().filter(|d| open.contains(d)).collect();
+    listed.extend(
+        open.into_iter()
+            .filter(|d| !listed.contains(d))
+            .collect::<Vec<_>>(),
+    );
+    Ok(listed)
+}
+
+/// Document `doc` opened or made with a window: it is active, and the
+/// documents list newest first.
+pub(crate) fn windowed(ctx: &mut Context, doc: u32) -> JsResult<()> {
+    let mut open = model::documents(ctx)?;
+    open.sort_unstable_by(|a, b| b.cmp(a));
+    crate::with_state(ctx, |s| {
+        s.session.active = Some(doc);
+        s.session.order = open;
+    });
+    Ok(())
 }
 
 /// What `selector` matches in document `doc`, page items in InDesign's
@@ -215,6 +242,9 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
         Source::ErrorList => (0..super::server::entries(ctx).len())
             .map(Target::ListError)
             .collect(),
+        Source::PreflightProfiles | Source::PreflightProcesses => {
+            super::jobs::list(ctx, &c.source).unwrap_or_default()
+        }
         Source::Links(doc) => super::links::link_targets(ctx, *doc)?,
         Source::Fonts(doc) => super::links::font_targets(ctx, *doc)?,
         Source::Xml(s) => super::xml::targets(ctx, s)?,
@@ -319,6 +349,7 @@ pub(crate) fn name_of(ctx: &mut Context, t: &Target, class: &str) -> JsResult<Op
         Target::Preset(i) => super::presets::name(ctx, *i),
         Target::DocPreset(id) => super::setup::name(ctx, *id),
         Target::Xml(x) => super::xml::name_of(ctx, x)?,
+        Target::Profile(i) => Some(super::jobs::PROFILES[*i].0.to_string()),
         _ => None,
     })
 }
@@ -332,6 +363,10 @@ fn by_name(ctx: &mut Context, c: &Coll, name: &str) -> JsResult<JsValue> {
     }
     if let Source::DocPresets = c.source {
         let target = super::setup::named(ctx, name).map_or(Target::Nothing, Target::DocPreset);
+        return item_object(ctx, c, &how, target);
+    }
+    if let Source::PreflightProfiles = c.source {
+        let target = super::jobs::profile_named(name).map_or(Target::Nothing, Target::Profile);
         return item_object(ctx, c, &how, target);
     }
     for t in list(ctx, c)? {

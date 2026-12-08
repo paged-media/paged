@@ -29,6 +29,7 @@
 pub mod cli;
 pub mod comments;
 pub mod data;
+pub mod data_merge;
 pub mod diff;
 pub mod engine;
 pub mod export;
@@ -48,12 +49,14 @@ pub mod package;
 pub mod parity;
 pub mod parts;
 pub mod place;
+pub mod preflight;
 pub mod query;
 pub mod read;
 pub mod render;
 pub mod script;
 pub mod serve;
 pub mod session;
+pub mod snippet;
 pub mod template;
 pub mod xml;
 

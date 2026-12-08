@@ -19,7 +19,8 @@
 //! Runners: what runs a case in paged and observes it. Every runner
 //! answers the same [`Observation`], in the shape InDesign's recording has,
 //! so the comparison does not know which surface ran the script. The first
-//! is [`AdapterRunner`] (`paged_compat_ids_dom::run` on the test host);
+//! is [`AdapterRunner`] (`paged_compat_ids_dom::run` on the application
+//! host, `paged-host`'s `App`, as `paged ids serve` gives an instance);
 //! the CLI's `paged ids run`, the SOAP service and `paged serve` join as
 //! further runners of the same trait.
 
@@ -123,8 +124,9 @@ pub fn shim_error(e: &IdsError) -> Value {
 
 /// The adapter on paged's application host: a fresh host per case, the
 /// job's folder at `/ids-work` of its sandbox, fonts from `corpus/fonts`.
-/// The application host reads links and fonts from disk (engine ADR 1333),
-/// as every surface's does.
+/// The host every server instance is, so a case replays the package, the
+/// data merge, the links and fonts read from disk (engine ADR 1333) and
+/// every other host function a production run reaches.
 pub struct AdapterRunner {
     /// `engine/core/corpus/fonts`.
     pub fonts: PathBuf,

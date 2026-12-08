@@ -43,6 +43,7 @@ pub mod layer_style;
 pub mod live_shape;
 pub mod media;
 pub mod mesh;
+mod order;
 pub mod pattern;
 pub mod preferences;
 pub use preferences::{TransparencyPreference, ViewPreference};
@@ -10253,19 +10254,17 @@ pub struct Spread {
     /// as an extra target; the overlay renders them as cyan lines.
     #[serde(default)]
     pub guides: Vec<RulerGuide>,
-    /// Placed-image colour space + resolution InDesign baked onto each
-    /// `<Image>` element, keyed by the HOST frame's `Self` id
-    /// (Rectangle / Oval / Polygon). Kept as a side map rather than a
-    /// field on the frame structs so the metadata rides along without
-    /// expanding every frame literal (panels.md gaps 2-3). Empty when
-    /// no placed image carried `Space` / `ActualPpi` / `EffectivePpi`.
-    #[serde(default)]
+    /// Placed-image colour space + resolution InDesign baked onto each `<Image>` element, keyed
+    /// by the HOST frame's `Self` id (Rectangle / Oval / Polygon). Kept as a side map rather than
+    /// a field on the frame structs so the metadata rides along without expanding every frame
+    /// literal (panels.md gaps 2-3). Empty when no placed image carried `Space` / `ActualPpi` /
+    /// `EffectivePpi`.
+    #[serde(default, serialize_with = "order::sorted")]
     pub image_metadata: std::collections::HashMap<String, ImageMetadata>,
-    /// `<MarginPreference>` per `<Page>`, keyed by the page's `Self`
-    /// id (panels.md gap 10). Side map for the same reason as
-    /// [`Spread::image_metadata`] — keeps `Page` literals untouched.
+    /// `<MarginPreference>` per `<Page>`, keyed by the page's `Self` id (panels.md gap 10). Side
+    /// map for the same reason as [`Spread::image_metadata`] — keeps `Page` literals untouched.
     /// Empty when no page declared margins.
-    #[serde(default)]
+    #[serde(default, serialize_with = "order::sorted")]
     pub page_margins: std::collections::HashMap<String, MarginPreference>,
     /// The `Self` ids of this spread's text frames that are
     /// `<EndnoteTextFrame>`s, the frame InDesign hosts the endnote story in
@@ -10279,7 +10278,7 @@ pub struct Spread {
     /// Side map like [`Spread::image_metadata`] so the frame literals
     /// stay untouched. The inner Vec preserves XML order; one entry
     /// per `Key`.
-    #[serde(default)]
+    #[serde(default, serialize_with = "order::sorted")]
     pub labels: std::collections::HashMap<String, Vec<(String, String)>>,
     /// The IDML `Name` of each page item that carries one, keyed by the
     /// item's `Self` id — all six kinds, groups included. InDesign's
@@ -10288,7 +10287,8 @@ pub struct Spread {
     /// stable handle a stored selector (`frame[name="price"]`, ADR 131)
     /// points at. Side map like [`Spread::labels`] so the frame literals
     /// stay untouched; absent from the native encoding when empty.
-    #[serde(default, skip_serializing_if = "std::collections::HashMap::is_empty")]
+    #[serde(default, skip_serializing_if = "order::empty")]
+    #[serde(serialize_with = "order::sorted")]
     pub item_names: std::collections::HashMap<String, String>,
     /// B-18 nested content (InDesign **paste-into**). Child page
     /// items keyed by the HOST container's `Self` id (Rectangle /
@@ -10304,7 +10304,7 @@ pub struct Spread {
     /// XML / paste order (bottom-most first). Side map like
     /// [`Spread::image_metadata`] so the frame literals stay
     /// untouched.
-    #[serde(default)]
+    #[serde(default, serialize_with = "order::sorted")]
     pub nested_children: std::collections::HashMap<String, Vec<FrameRef>>,
     /// C-28 opacity masks — keyed by the MASKED page item's `Self` id.
     /// Side map like [`Spread::nested_children`], and structurally its
@@ -10344,7 +10344,7 @@ pub struct Spread {
     /// itself would meanwhile render the mask artwork as an opaque
     /// object sitting on top of the design. A wrong-looking document
     /// that silently "round-trips" is worse than an honest loss.
-    #[serde(default)]
+    #[serde(default, serialize_with = "order::sorted")]
     pub opacity_masks: std::collections::HashMap<String, OpacityMask>,
     /// Engine ADR 1039 — the spread's symbol instances, listed in
     /// [`Spread::frames_in_order`] (or a group's `members`) as
