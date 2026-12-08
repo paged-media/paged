@@ -33,7 +33,7 @@
     "modules/doc/docx-conformance/src/lib.rs": 3256,
     "engine/core/crates/paged-mutate/src/apply/layer.rs": 3195,
     "engine/core/crates/paged-wire/src/lib.rs": 3172,
-    "engine/core/crates/paged-scene/src/lib.rs": 3164,
+    "engine/core/crates/paged-scene/src/lib.rs": 3083,
     "modules/slide/pptx-export/src/slide.rs": 3068,
     "modules/slide/slide-native/src/lib.rs": 2988,
     "engine/core/crates/paged-canvas-wasm/src/dispatch.rs": 2815,
