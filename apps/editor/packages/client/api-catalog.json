@@ -3,7 +3,7 @@
   "package": "@paged-media/client",
   "protocol": 86,
   "counts": {
-    "clientMembers": 121,
+    "clientMembers": 122,
     "wireKinds": 76,
     "exports": 103
   },
@@ -139,6 +139,12 @@
           "kind": "property",
           "signature": "get undoGroupOpen(): boolean",
           "summary": "Is an undo group open?"
+        },
+        {
+          "name": "CanvasClient.holdHistory",
+          "kind": "method",
+          "signature": "holdHistory<T>(work: ()",
+          "summary": "Run `work`, a write that can be read before it is an undo step, while it holds the history: an undo, a redo, an `undoTo` or a `redoTo` this client sends meanwhile waits for it to settle (10 s at most, then goes as it came), so it takes the write back instead of the step before it."
         },
         {
           "name": "CanvasClient.gestureActive",
