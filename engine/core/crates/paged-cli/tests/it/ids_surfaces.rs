@@ -221,6 +221,22 @@ impl DocumentHost for Console {
     ) -> Result<Vec<paged_host_api::DocumentFont>, HostError> {
         self.app.document_fonts(doc)
     }
+    fn import_xml(
+        &mut self,
+        doc: DocHandle,
+        source: &paged_host_api::XmlSource,
+        options: &paged_host_api::XmlImportOptions,
+    ) -> Result<Value, HostError> {
+        self.app.import_xml(doc, source, options)
+    }
+    fn evaluate_xpath(
+        &mut self,
+        doc: DocHandle,
+        expression: &str,
+        context: Option<&str>,
+    ) -> Result<Vec<paged_host_api::XPathHit>, HostError> {
+        self.app.evaluate_xpath(doc, expression, context)
+    }
 }
 
 // ---------------------------------------------------------------- SOAP
