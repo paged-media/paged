@@ -49,11 +49,11 @@ pub(crate) fn export_page(
     state: &mut DocState,
     input: &ExportInput<'_>,
     page: &paged_renderer::BuiltPage,
+    list: &paged_compose::DisplayList,
     page_index: usize,
     plan: Option<&crate::flatten::FlattenPlan>,
     diagnostics: &mut Vec<ExportDiagnostic>,
 ) -> Result<(), ExportError> {
-    let list = &page.list;
     let trim_w = page.width_pt;
     let trim_h = page.height_pt;
 
@@ -779,6 +779,7 @@ impl<'a, 'b> Walker<'a, 'b> {
             // this z-position.
             if let Some(entries) = self.glyph_by_cmd.get(&(i as u32)) {
                 let entry = entries[0];
+                let overprint = self.overprints(i);
                 // `face_id`, not `font_id`. The first resolves to face
                 // BYTES; the second is the glyph-outline cache key with
                 // the wght mixed in. Asking with the second missed
@@ -819,7 +820,9 @@ impl<'a, 'b> Walker<'a, 'b> {
                                 if es.iter().all(|e| {
                                     e.font_id == entry.font_id
                                         && (e.font_size - entry.font_size).abs() < 1e-3
-                                        && paint_key(&e.paint) == paint_key(&entry.paint)
+                                        && crate::text::paint_key(&e.paint)
+                                            == crate::text::paint_key(&entry.paint)
+                                        && self.overprints(j) == overprint
                                         && !e.is_stroke
                                         && (!self.tagged || e.structure == entry.structure)
                                 }) =>
@@ -884,6 +887,11 @@ impl<'a, 'b> Walker<'a, 'b> {
                                 .identify(id);
                         }
                         content.save_state();
+                        // Engine ADR 1357 — overprinting text keeps it.
+                        if overprint && crate::paint_is_cmyk(&entry.paint) {
+                            let (state, res) = (&mut *self.state, &mut self.resources);
+                            crate::transparency::apply_gs(content, state, res, None, None, true);
+                        }
                         crate::color::set_fill_paint(
                             content,
                             self.state,
@@ -1549,6 +1557,14 @@ impl<'a, 'b> Walker<'a, 'b> {
         Some(name)
     }
 
+    /// Whether the command at `i` overprints (a glyph's fill included).
+    fn overprints(&self, i: usize) -> bool {
+        matches!(
+            self.list.commands.get(i),
+            Some(DisplayCommand::FillPathOverprint { .. })
+        )
+    }
+
     fn emit_fill(
         &mut self,
         content: &mut Content,
@@ -2008,36 +2024,10 @@ pub(crate) fn path_bbox(path: &paged_compose::PathData) -> paged_compose::Rect {
     }
 }
 
-fn paint_key(p: &Paint) -> u64 {
-    // Cheap grouping key for consecutive text runs.
-    match p {
-        Paint::Solid(c) => {
-            let r = (c.r * 1000.0) as u64;
-            let g = (c.g * 1000.0) as u64;
-            let b = (c.b * 1000.0) as u64;
-            let a = (c.a * 1000.0) as u64;
-            1 << 60 | r << 40 | g << 24 | b << 8 | a & 0xFF
-        }
-        Paint::Cmyk {
-            c, m, y, k, spot, ..
-        } => {
-            let cc = (*c * 255.0) as u64;
-            let mm = (*m * 255.0) as u64;
-            let yy = (*y * 255.0) as u64;
-            let kk = (*k * 255.0) as u64;
-            let s = spot.map(|s| s.0 as u64 + 1).unwrap_or(0);
-            2 << 60 | cc << 44 | mm << 32 | yy << 20 | kk << 8 | s & 0xFF
-        }
-        Paint::LinearGradient(id) => 3 << 60 | id.0 as u64,
-        Paint::RadialGradient(id) => 4 << 60 | id.0 as u64,
-        Paint::SweepGradient(id) => 5 << 60 | id.0 as u64,
-        Paint::Pattern(id) => 6 << 60 | id.0 as u64,
-    }
-}
-
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::text::paint_key;
     use paged_compose::{BlendMode, PathData, PathSegment, Rect};
 
     fn ident() -> Transform {

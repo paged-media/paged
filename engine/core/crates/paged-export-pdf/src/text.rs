@@ -444,6 +444,33 @@ fn subset_tag(gids: &[u16]) -> String {
     tag
 }
 
+/// A cheap grouping key for consecutive text runs of one paint.
+pub(crate) fn paint_key(p: &paged_compose::Paint) -> u64 {
+    match p {
+        paged_compose::Paint::Solid(c) => {
+            let r = (c.r * 1000.0) as u64;
+            let g = (c.g * 1000.0) as u64;
+            let b = (c.b * 1000.0) as u64;
+            let a = (c.a * 1000.0) as u64;
+            1 << 60 | r << 40 | g << 24 | b << 8 | a & 0xFF
+        }
+        paged_compose::Paint::Cmyk {
+            c, m, y, k, spot, ..
+        } => {
+            let cc = (*c * 255.0) as u64;
+            let mm = (*m * 255.0) as u64;
+            let yy = (*y * 255.0) as u64;
+            let kk = (*k * 255.0) as u64;
+            let s = spot.map(|s| s.0 as u64 + 1).unwrap_or(0);
+            2 << 60 | cc << 44 | mm << 32 | yy << 20 | kk << 8 | s & 0xFF
+        }
+        paged_compose::Paint::LinearGradient(id) => 3 << 60 | id.0 as u64,
+        paged_compose::Paint::RadialGradient(id) => 4 << 60 | id.0 as u64,
+        paged_compose::Paint::SweepGradient(id) => 5 << 60 | id.0 as u64,
+        paged_compose::Paint::Pattern(id) => 6 << 60 | id.0 as u64,
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -170,6 +170,64 @@ fn ink_paint(p: &Paint, ink: usize, device: &DeviceCmyk) -> Paint {
     }
 }
 
+/// Engine ADR 1357 — an overprinting process colour on ink `ink`: where it
+/// carries none of the ink it leaves what lies under it, under any blend
+/// mode (PDF's overprint mode 1, ISO 32000-1, 11.7.4.3); else it paints
+/// the ink as any fill does. `None` for a paint that is not process CMYK.
+fn overprint_ink(p: &Paint, ink: usize) -> Option<Paint> {
+    let Paint::Cmyk {
+        c,
+        m,
+        y,
+        k,
+        rgb,
+        spot: None,
+    } = p
+    else {
+        return None;
+    };
+    let v = [*c, *m, *y, *k][ink];
+    Some(Paint::Solid(if v > 0.0 {
+        grey(1.0 - v, rgb.a)
+    } else {
+        Color::rgba(1.0, 1.0, 1.0, 0.0)
+    }))
+}
+
+/// The inks of the list's process paints by their RGB. An effect's colour
+/// is its swatch's RGB (the renderer resolves both through one paint), so
+/// a shadow of `[Black]` separates as black alone, as InDesign's does,
+/// not as the profile's rich black of that RGB.
+fn process_inks(list: &DisplayList) -> HashMap<[u32; 3], [f32; 4]> {
+    let mut out = HashMap::new();
+    for cmd in &list.commands {
+        let paint = match cmd {
+            C::FillPath { paint, .. }
+            | C::FillPathBlend { paint, .. }
+            | C::FillPathOverprint { paint, .. }
+            | C::StrokePath { paint, .. }
+            | C::StrokePathOverprint { paint, .. } => paint,
+            _ => continue,
+        };
+        if let Paint::Cmyk {
+            c,
+            m,
+            y,
+            k,
+            rgb,
+            spot: None,
+        } = paint
+        {
+            out.insert(rgb_key(*rgb), [*c, *m, *y, *k]);
+        }
+    }
+    out
+}
+
+fn rgb_key(c: Color) -> [u32; 3] {
+    [c.r, c.g, c.b].map(f32::to_bits)
+}
+
 /// `list` with every colour replaced by the grey of ink `ink`.
 fn ink_list(
     list: &DisplayList,
@@ -179,23 +237,52 @@ fn ink_list(
 ) -> DisplayList {
     let mut out = list.clone();
     let colour = |c: &mut Color| *c = ink_color(*c, ink, device);
+    let process = process_inks(list);
+    let effect = |c: &mut Color| match process.get(&rgb_key(*c)) {
+        Some(inks) => *c = grey(1.0 - inks[ink], c.a),
+        None => colour(c),
+    };
     for cmd in out.commands.iter_mut() {
         match cmd {
+            C::FillPathOverprint {
+                path_id,
+                paint,
+                transform,
+            } if overprint_ink(paint, ink).is_some() => {
+                *cmd = C::FillPath {
+                    path_id: *path_id,
+                    paint: overprint_ink(paint, ink).unwrap_or(*paint),
+                    transform: *transform,
+                };
+            }
+            C::StrokePathOverprint {
+                path_id,
+                paint,
+                stroke,
+                transform,
+            } if overprint_ink(paint, ink).is_some() => {
+                *cmd = C::StrokePath {
+                    path_id: *path_id,
+                    paint: overprint_ink(paint, ink).unwrap_or(*paint),
+                    stroke: *stroke,
+                    transform: *transform,
+                };
+            }
             C::FillPath { paint, .. }
             | C::FillPathBlend { paint, .. }
             | C::FillPathOverprint { paint, .. }
             | C::StrokePath { paint, .. }
             | C::StrokePathOverprint { paint, .. } => *paint = ink_paint(paint, ink, device),
             C::DropShadow { shadow, .. } | C::PathShadow { shadow, .. } => {
-                colour(&mut shadow.color)
+                effect(&mut shadow.color)
             }
-            C::InnerShadow { params, .. } => colour(&mut params.color),
-            C::OuterGlow { params, .. } => colour(&mut params.color),
-            C::InnerGlow { params, .. } => colour(&mut params.color),
-            C::Satin { params, .. } => colour(&mut params.color),
+            C::InnerShadow { params, .. } => effect(&mut params.color),
+            C::OuterGlow { params, .. } => effect(&mut params.color),
+            C::InnerGlow { params, .. } => effect(&mut params.color),
+            C::Satin { params, .. } => effect(&mut params.color),
             C::BevelEmboss { params, .. } => {
-                colour(&mut params.highlight_color);
-                colour(&mut params.shadow_color);
+                effect(&mut params.highlight_color);
+                effect(&mut params.shadow_color);
             }
             _ => {}
         }
@@ -305,4 +392,50 @@ fn picture_inks(
     });
     pictures.by_source.insert(key, greys.clone());
     Some(greys)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use paged_compose::{PathId, Transform};
+
+    fn black() -> Paint {
+        Paint::Cmyk {
+            c: 0.0,
+            m: 0.0,
+            y: 0.0,
+            k: 1.0,
+            rgb: Color::rgba(0.02, 0.02, 0.02, 1.0),
+            spot: None,
+        }
+    }
+
+    #[test]
+    fn an_overprint_paints_only_its_own_inks() {
+        // Black over magenta, any blend mode: magenta's plane keeps the
+        // backdrop (a fill that paints nothing), black's is painted.
+        let Some(Paint::Solid(m)) = overprint_ink(&black(), 1) else {
+            panic!("process paint")
+        };
+        assert_eq!(m.a, 0.0);
+        let Some(Paint::Solid(k)) = overprint_ink(&black(), 3) else {
+            panic!("process paint")
+        };
+        assert_eq!((k.r, k.a), (0.0, 1.0));
+        assert!(overprint_ink(&Paint::Solid(Color::BLACK), 3).is_none());
+    }
+
+    #[test]
+    fn an_effect_of_a_process_swatch_keeps_its_inks() {
+        let mut list = DisplayList::default();
+        list.commands.push(C::FillPath {
+            path_id: PathId(0),
+            paint: black(),
+            transform: Transform::IDENTITY,
+        });
+        let inks = process_inks(&list);
+        // A 75 % shadow of that swatch is black alone, whatever its alpha.
+        let shadow = Color::rgba(0.02, 0.02, 0.02, 0.75);
+        assert_eq!(inks.get(&rgb_key(shadow)), Some(&[0.0, 0.0, 0.0, 1.0]));
+    }
 }

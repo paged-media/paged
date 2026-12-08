@@ -61,7 +61,7 @@ impl ViewMode {
         match self {
             ViewMode::Preview | ViewMode::PixelPreview => RasterView::Knockout,
             ViewMode::Outline => RasterView::Outline,
-            ViewMode::OverprintPreview => RasterView::Composite,
+            ViewMode::OverprintPreview => RasterView::Overprint,
         }
     }
 
@@ -187,7 +187,7 @@ mod tests {
         assert_eq!(ViewMode::Outline.raster_view(), RasterView::Outline);
         assert_eq!(
             ViewMode::OverprintPreview.raster_view(),
-            RasterView::Composite
+            RasterView::Overprint
         );
         assert_eq!(ViewMode::PixelPreview.raster_view(), RasterView::Knockout);
         assert!(ViewMode::PixelPreview.pixel_preview());

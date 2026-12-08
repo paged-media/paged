@@ -844,13 +844,16 @@ impl ExportSession {
             return Err(ExportError::SessionState("no pages remaining"));
         };
         let page = &input.doc.pages[page_index];
+        // Engine ADR 1357 — the page as output draws it: `[Black]` overprints
+        // where the document says so.
+        let list = paged_compose::overprint_black(&page.list);
         // Engine ADR 1336 — a level that forbids transparency draws the
         // page through its flattening plan: what stays vector, what is
         // replaced by opaque pieces or by an image of the page.
         let plan = if input.options.standard.forbids_transparency() {
             Some(flatten::plan_page(
                 input,
-                &page.list,
+                &list,
                 page_index,
                 self.state.device_cmyk.as_deref(),
                 &mut self.pictures,
@@ -863,6 +866,7 @@ impl ExportSession {
             &mut self.state,
             input,
             page,
+            &list,
             page_index,
             plan.as_ref(),
             &mut self.diagnostics,
