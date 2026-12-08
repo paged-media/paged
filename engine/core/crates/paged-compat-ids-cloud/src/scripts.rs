@@ -150,7 +150,10 @@ pub fn read_bundle(zip: &[u8]) -> Result<(Manifest, EntryPoint, Vec<(String, Vec
         if entry.is_dir() {
             continue;
         }
-        let name = entry.name().replace('\\', "/");
+        let name = entry
+            .name()
+            .map_err(|e| format!("the bundle's entry {i}: {e}"))?
+            .replace('\\', "/");
         if !paged_jobs::spec::plain_relative(&name) {
             return Err(format!(
                 "the bundle's entry {name:?} is not a plain relative path"
