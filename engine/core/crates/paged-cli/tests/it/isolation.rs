@@ -244,6 +244,8 @@ fn ids_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
         assert_eq!(status, 500, "{fault}: {answer}");
         assert!(answer.contains("SOAP-ENV:Server"), "{answer}");
         assert!(answer.contains("restarted"), "{answer}");
+        // A time-out is a fault too: a crash must not read as one.
+        assert!(!answer.contains("time limit"), "{fault}: {answer}");
         // A fresh instance: what the last one held is gone, and it answers.
         let (status, answer) = soap(
             addr,
