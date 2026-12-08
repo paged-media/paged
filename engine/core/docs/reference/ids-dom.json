@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 350,
-      "bound": 350,
+      "members": 352,
+      "bound": 352,
       "unsupported": 0,
-      "runnable": 350
+      "runnable": 352
     },
     "percent": 100.0,
     "byClass": {
@@ -178,10 +178,10 @@
         "runnable": 0
       },
       "ScriptArg": {
-        "members": 4,
-        "bound": 4,
+        "members": 6,
+        "bound": 6,
         "unsupported": 0,
-        "runnable": 4
+        "runnable": 6
       },
       "ScriptPreference": {
         "members": 3,
@@ -3027,6 +3027,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:script-args.clear"
+        },
+        {
+          "name": "get",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.get-value"
+        },
+        {
+          "name": "set",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.set-value"
         }
       ]
     },

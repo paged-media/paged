@@ -32,7 +32,7 @@
 mod coll;
 mod convert;
 mod doc;
-mod export;
+pub(crate) mod export;
 mod items;
 mod jobs;
 mod links;

@@ -180,6 +180,20 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
 /// it describes against this version).
 pub const COMPAT_VERSION: &str = "20.0";
 
+/// paged's export profile for the PDF preset InDesign names `name`
+/// (`High Quality Print`, with or without its brackets, in any recorded
+/// spelling): the one table a script's `pdfExportPresets` reads, for the
+/// cloud adapter's `pdfPreset` (engine ADR 1363). `None` for a preset the
+/// table does not map yet.
+pub fn pdf_preset_profile(name: &str) -> Option<&'static str> {
+    let bracketed = if name.starts_with('[') {
+        name.to_string()
+    } else {
+        format!("[{name}]")
+    };
+    dom::export::preset_named(&bracketed).map(|i| dom::export::PRESETS[i].profile)
+}
+
 /// Whether this runtime executes a binding (the rest throws `notYetBound`).
 /// Members of paged's object model, catalog paths and selectors run through
 /// paged's own object model (engine ADR 1327).
