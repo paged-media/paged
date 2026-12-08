@@ -314,9 +314,10 @@ fn errors_answer_the_documented_shape() {
     // An origin the server does not fetch from: refused when submitted.
     let r = s.post(
         "/v3/create-rendition",
-        &fixture("create-rendition-jpeg.json"),
+        &fixture("create-rendition-pdf.json"),
     );
     assert_eq!((r.status, error_code(&r)), (400, "invalid_request".into()));
+    assert!(json(&r)["message"].as_str().unwrap().contains("not listed"));
     // Past the description's payload limit.
     let big = vec![b' '; 1024 * 1024 + 1];
     let r = s.call("POST", "/v3/create-rendition", &big, &[]);

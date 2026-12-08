@@ -865,7 +865,7 @@ mod client {
         match e {
             ureq::Error::BodyExceedsLimit(_) => FetchError::new(
                 FetchErrorKind::TooLarge,
-                format!("{url}: the body is larger than the {cap}-byte limit; aborted"),
+                format!("{url}: the body is larger than the {cap}-byte cap; aborted"),
             ),
             ureq::Error::Timeout(_) => timed_out(timeout),
             ureq::Error::Io(io) if io.kind() == std::io::ErrorKind::PermissionDenied => {

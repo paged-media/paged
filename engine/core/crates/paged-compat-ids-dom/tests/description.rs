@@ -42,15 +42,34 @@ fn the_description_passes_its_checks() {
 fn the_generated_files_are_current() {
     let d = description();
     let mut stale = Vec::new();
+    let mut partings = Vec::new();
     for (rel, content) in outputs(&d) {
         let path = crate_dir().join(&rel);
-        if std::fs::read_to_string(&path).unwrap_or_default() != content {
+        let committed = std::fs::read_to_string(&path).unwrap_or_default();
+        if committed != content {
             stale.push(rel.display().to_string());
+            // Where the committed file first parts from the generated one.
+            let (a, b): (Vec<&str>, Vec<&str>) =
+                (committed.lines().collect(), content.lines().collect());
+            let at = a
+                .iter()
+                .zip(&b)
+                .position(|(x, y)| x != y)
+                .unwrap_or(a.len().min(b.len()));
+            let window = |l: &[&str]| l[at.saturating_sub(3)..(at + 4).min(l.len())].join("\n");
+            partings.push(format!(
+                "{}: line {}\n--- committed\n{}\n--- generated\n{}",
+                rel.display(),
+                at + 1,
+                window(&a),
+                window(&b)
+            ));
         }
     }
     assert!(
         stale.is_empty(),
-        "stale: {stale:?} — run `cargo run -p paged-compat-ids-dom --bin dom-gen`"
+        "stale: {stale:?} — run `cargo run -p paged-compat-ids-dom --bin dom-gen`\n{}",
+        partings.join("\n")
     );
     // And the runtime's tables are the description.
     assert_eq!(CLASSES, d.classes.as_slice());
