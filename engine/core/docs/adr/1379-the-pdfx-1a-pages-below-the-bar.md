@@ -32,8 +32,7 @@ InDesign's file.
 1. **A ramp written in device CMYK follows the drawn ramp.** `device_cmyk_stops` cuts a segment
    whose ends lie far apart in sRGB into pieces of at most 1/16 of the channel range, the stops
    between interpolated in sRGB, before the stops convert. The shading keeps paged's stitching
-   function; sixteen pieces bring the converted ramp to within one 8-bit level of the sampled
-   one. A ramp the renderer already cut (a CMYK swatch ramp, sixteen sub-stops a segment) is
+   function rather than sampling as InDesign does. A ramp the renderer already cut (a CMYK swatch ramp, sixteen sub-stops a segment) is
    left as it is. Only PDF/X-1a writes shadings in device CMYK.
 2. **A spot described in Lab is a spot ink.** The renderer interns it on the display list like a
    spot with a CMYK alternate, with `SpotInk::lab` holding its Lab. It shows as its Lab, as
@@ -47,4 +46,24 @@ InDesign's file.
 
 ## Consequences
 
-X1A_CONSEQUENCES
+The lane, re-recorded with both decisions (110 pages): 100 meet the bar, 5 are as good as
+paged's own live PDF, 3 are below, 2 have no InDesign reference; the ratchet falls from 5 to 3.
+`gradients` 4 meets (mean ΔE 0.059, p99 0.694, SSIM 0.9994; the live PDF's p99 is 0) and
+`swatches` 2 meets (mean 0.164, p99 0.286, SSIM 1.0); the Lab spot keeps its plate
+(`a_spot_described_in_lab_keeps_its_plate`).
+
+The three still below, each read against InDesign's file and drawn at 288 ppi:
+
+- **`transparency-targets` 2 and 3** (mean ΔE 0.589 and 0.526, p99 19.7 and 15.4). Fills and
+  edges agree to a quarter point; the difference is on the edges. paged's vector flattener
+  draws a transparent group that holds a placed picture (objects at 50 % opacity over the
+  picture, a stroke's transparency, a picture's content transparency) as one image of the
+  group's region, not aligned to the page's pixels, so its edges are soft. InDesign cuts the
+  same groups into vector pieces, paths in the output intent's CMYK, and rasterises only the
+  picture's tiles. Splitting such a group at the picture's bounds is the flattener's next step;
+  it is not done here.
+- **`feather-strokes` 1** (mean ΔE 0.947, p99 24.9, SSIM 0.964): a feather on stroked frames.
+  paged's feather spreads wider and softer than InDesign's, whose stroke stays a distinct dark
+  band inside a narrow fade. paged's own live PDF is further from InDesign's live export (p99
+  30.6), so this is paged's feather of a stroke, which the PDF/X-1a page inherits, not the
+  flattening; the page is below by SSIM alone (0.964 against the live page's 0.98).

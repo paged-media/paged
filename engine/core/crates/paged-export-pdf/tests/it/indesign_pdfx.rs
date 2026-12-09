@@ -159,8 +159,8 @@ const AS_LIVE_P99_DE: f64 = 3.0;
 const AS_LIVE_SSIM: f64 = 0.01;
 
 /// How many recorded pages are below both bars. A ratchet: it only
-/// falls (engine ADR 1336 names them and why).
-const BELOW: usize = 5;
+/// falls (engine ADRs 1336 and 1379 name them and why).
+const BELOW: usize = 3;
 
 /// A page's standing against InDesign: `meets` paged-fidelity's §13.2
 /// criteria; `as-live`, it does not, but reads no worse than paged's live

@@ -3,12 +3,13 @@
     {
       "idml_sha256": "e4c9dddf6f6679ca01955eb72919b386425485f834df309d67875020a163467a",
       "indesign_pdf_sha256": "65cd6a98eeeaa9c72027d0d538f59289f62f43d06c3e44bed8614e40e93ca0b1",
+      "links_sha256": {},
       "name": "text",
       "paged_pdf_sha256": "1e135281804eefe4786cc2e68119ad6c518b4ca66a27f1f61227f134b13ef26d",
       "pages": [
         {
           "live": {
-            "mean_de": 0.016,
+            "mean_de": 0.008,
             "p99_de": 0.0,
             "ssim": 0.9998
           },
@@ -22,7 +23,7 @@
         },
         {
           "live": {
-            "mean_de": 0.006,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -36,9 +37,9 @@
         },
         {
           "live": {
-            "mean_de": 0.006,
+            "mean_de": 0.003,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 3,
           "standing": "meets",
@@ -50,9 +51,9 @@
         },
         {
           "live": {
-            "mean_de": 0.007,
+            "mean_de": 0.003,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 4,
           "standing": "meets",
@@ -78,8 +79,8 @@
         },
         {
           "live": {
-            "mean_de": 0.298,
-            "p99_de": 1.865,
+            "mean_de": 0.288,
+            "p99_de": 0.198,
             "ssim": 0.9797
           },
           "page": 6,
@@ -92,7 +93,7 @@
         },
         {
           "live": {
-            "mean_de": 0.016,
+            "mean_de": 0.008,
             "p99_de": 0.0,
             "ssim": 0.9998
           },
@@ -106,7 +107,7 @@
         },
         {
           "live": {
-            "mean_de": 0.007,
+            "mean_de": 0.002,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -120,7 +121,7 @@
         },
         {
           "live": {
-            "mean_de": 0.002,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -134,7 +135,7 @@
         },
         {
           "live": {
-            "mean_de": 0.007,
+            "mean_de": 0.004,
             "p99_de": 0.0,
             "ssim": 0.9999
           },
@@ -148,7 +149,7 @@
         },
         {
           "live": {
-            "mean_de": 0.046,
+            "mean_de": 0.043,
             "p99_de": 0.0,
             "ssim": 0.9985
           },
@@ -176,7 +177,7 @@
         },
         {
           "live": {
-            "mean_de": 0.089,
+            "mean_de": 0.087,
             "p99_de": 0.0,
             "ssim": 0.9959
           },
@@ -190,7 +191,7 @@
         },
         {
           "live": {
-            "mean_de": 0.01,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -204,7 +205,7 @@
         },
         {
           "live": {
-            "mean_de": 0.013,
+            "mean_de": 0.008,
             "p99_de": 0.0,
             "ssim": 0.9999
           },
@@ -218,7 +219,7 @@
         },
         {
           "live": {
-            "mean_de": 0.008,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -232,7 +233,7 @@
         },
         {
           "live": {
-            "mean_de": 0.011,
+            "mean_de": 0.005,
             "p99_de": 0.0,
             "ssim": 0.9999
           },
@@ -246,8 +247,8 @@
         },
         {
           "live": {
-            "mean_de": 0.018,
-            "p99_de": 0.548,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 18,
@@ -260,7 +261,7 @@
         },
         {
           "live": {
-            "mean_de": 0.007,
+            "mean_de": 0.003,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -277,12 +278,13 @@
     {
       "idml_sha256": "dc48e58a637a4f413ee8383253a8e7f4e464d1b4ec2a2e14a4e93ab6595c6d5a",
       "indesign_pdf_sha256": "0b269c5e8fd150e24c2e2cdc0c75dec922b3eabe06b7b2b8a780547ddc10dbde",
+      "links_sha256": {},
       "name": "strokes-fills",
       "paged_pdf_sha256": "9fac5637c2ce62f52ec42b861c6b93922100bf938cb285a491019da871672e18",
       "pages": [
         {
           "live": {
-            "mean_de": 0.018,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -296,7 +298,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -310,7 +312,7 @@
         },
         {
           "live": {
-            "mean_de": 0.019,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -324,7 +326,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -338,7 +340,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -352,7 +354,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -366,7 +368,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -380,7 +382,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -394,7 +396,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -408,7 +410,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -422,7 +424,7 @@
         },
         {
           "live": {
-            "mean_de": 0.009,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -436,7 +438,7 @@
         },
         {
           "live": {
-            "mean_de": 0.017,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -450,7 +452,7 @@
         },
         {
           "live": {
-            "mean_de": 0.013,
+            "mean_de": 0.008,
             "p99_de": 0.0,
             "ssim": 0.9996
           },
@@ -464,7 +466,7 @@
         },
         {
           "live": {
-            "mean_de": 0.019,
+            "mean_de": 0.012,
             "p99_de": 0.0,
             "ssim": 0.9993
           },
@@ -478,9 +480,9 @@
         },
         {
           "live": {
-            "mean_de": 0.032,
-            "p99_de": 2.152,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 15,
           "standing": "meets",
@@ -492,9 +494,9 @@
         },
         {
           "live": {
-            "mean_de": 0.095,
-            "p99_de": 2.152,
-            "ssim": 0.999
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 16,
           "standing": "meets",
@@ -506,7 +508,7 @@
         },
         {
           "live": {
-            "mean_de": 0.016,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -520,9 +522,9 @@
         },
         {
           "live": {
-            "mean_de": 0.165,
-            "p99_de": 4.102,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 18,
           "standing": "meets",
@@ -534,8 +536,8 @@
         },
         {
           "live": {
-            "mean_de": 0.099,
-            "p99_de": 2.262,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 19,
@@ -548,9 +550,9 @@
         },
         {
           "live": {
-            "mean_de": 0.031,
-            "p99_de": 2.152,
-            "ssim": 0.9999
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 20,
           "standing": "meets",
@@ -562,7 +564,7 @@
         },
         {
           "live": {
-            "mean_de": 0.042,
+            "mean_de": 0.037,
             "p99_de": 0.0,
             "ssim": 0.9992
           },
@@ -576,7 +578,7 @@
         },
         {
           "live": {
-            "mean_de": 0.014,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -590,8 +592,8 @@
         },
         {
           "live": {
-            "mean_de": 0.022,
-            "p99_de": 1.188,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 23,
@@ -604,9 +606,9 @@
         },
         {
           "live": {
-            "mean_de": 0.068,
-            "p99_de": 2.152,
-            "ssim": 0.9991
+            "mean_de": 0.026,
+            "p99_de": 0.0,
+            "ssim": 0.9993
           },
           "page": 24,
           "standing": "meets",
@@ -618,9 +620,9 @@
         },
         {
           "live": {
-            "mean_de": 0.037,
-            "p99_de": 2.152,
-            "ssim": 0.9997
+            "mean_de": 0.004,
+            "p99_de": 0.0,
+            "ssim": 0.9999
           },
           "page": 25,
           "standing": "meets",
@@ -635,12 +637,13 @@
     {
       "idml_sha256": "89c3d6cbbf43d002cfca6d907fb422afd605ff647d93193cbb155afd35e68b20",
       "indesign_pdf_sha256": "b2c014292ea7a296e95e34174fdfbb8025a039f925f463903235f3e7aeb29969",
+      "links_sha256": {},
       "name": "gradients",
-      "paged_pdf_sha256": "bbc4416d2c27ae306968fc1336db0449ee01be334ddcbe446d89b4ef2901bc87",
+      "paged_pdf_sha256": "124eeea9ce17e2b6ad5b2aea170c71ee4e61617329732b479aac5bbbd870ae53",
       "pages": [
         {
           "live": {
-            "mean_de": 0.14,
+            "mean_de": 0.138,
             "p99_de": 1.013,
             "ssim": 0.9923
           },
@@ -648,79 +651,82 @@
           "standing": "meets",
           "x1a": {
             "mean_de": 0.162,
-            "p99_de": 1.655,
+            "p99_de": 1.645,
             "ssim": 0.9996
           }
         },
         {
           "live": {
-            "mean_de": 0.091,
+            "mean_de": 0.09,
             "p99_de": 0.431,
             "ssim": 0.9935
           },
           "page": 2,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.069,
-            "p99_de": 0.966,
-            "ssim": 0.9983
+            "mean_de": 0.068,
+            "p99_de": 0.969,
+            "ssim": 0.9987
           }
         },
         {
           "live": {
-            "mean_de": 1.135,
+            "mean_de": 1.133,
             "p99_de": 17.305,
             "ssim": 0.986
           },
           "page": 3,
           "standing": "as-live",
           "x1a": {
-            "mean_de": 1.088,
+            "mean_de": 1.087,
             "p99_de": 17.032,
             "ssim": 0.9922
           }
         },
         {
           "live": {
-            "mean_de": 0.087,
+            "mean_de": 0.085,
             "p99_de": 0.0,
             "ssim": 0.9927
           },
           "page": 4,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.026,
-            "p99_de": 11.571,
-            "ssim": 0.9971
+            "mean_de": 0.059,
+            "p99_de": 0.694,
+            "ssim": 0.9994
           }
         },
         {
           "live": {
-            "mean_de": 0.086,
+            "mean_de": 0.085,
             "p99_de": 0.594,
             "ssim": 0.9945
           },
           "page": 5,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.081,
-            "p99_de": 1.183,
-            "ssim": 0.9984
+            "mean_de": 0.079,
+            "p99_de": 1.151,
+            "ssim": 0.9987
           }
         }
       ]
     },
     {
-      "idml_sha256": "c10358d253986553537c2f3fdd80bc067a5044e52a79a65581c0c9834aaf5440",
-      "indesign_pdf_sha256": "8e4954bf20d67d0240e9fa7eef95bc4611b0f1afce9287fae35f1b1fa42270a5",
+      "idml_sha256": "2821889b37458e6b4dcb95e17742a6c86a52f7df3902228ea4fd118259996ddf",
+      "indesign_pdf_sha256": "fce9bc05e2410586ccfe609483ce40844f837c9dfb9e4146431aa18deaf92782",
+      "links_sha256": {
+        "photo.webp": "cd9f69cb27099660df930c5884f36536f3fc45abc3d95bc309f6d49f64d44434"
+      },
       "name": "images",
-      "paged_pdf_sha256": "294c7e78dea0cb59c696730d82d3c9c21defb4b2f2d431bca67600c6590e4175",
+      "paged_pdf_sha256": "30dedd02eb346d216b0183c1ed95d42d2c9b79f7e69cb5994239ca7c1e8898fc",
       "pages": [
         {
           "live": {
-            "mean_de": 1.308,
+            "mean_de": 1.304,
             "p99_de": 48.631,
-            "ssim": 0.9707
+            "ssim": 0.9706
           },
           "page": 1,
           "standing": "meets",
@@ -732,7 +738,7 @@
         },
         {
           "live": {
-            "mean_de": 1.34,
+            "mean_de": 1.335,
             "p99_de": 48.631,
             "ssim": 0.9685
           },
@@ -746,7 +752,7 @@
         },
         {
           "live": {
-            "mean_de": 1.337,
+            "mean_de": 1.332,
             "p99_de": 48.631,
             "ssim": 0.9684
           },
@@ -760,7 +766,7 @@
         },
         {
           "live": {
-            "mean_de": 1.329,
+            "mean_de": 1.324,
             "p99_de": 48.631,
             "ssim": 0.9691
           },
@@ -774,7 +780,7 @@
         },
         {
           "live": {
-            "mean_de": 1.341,
+            "mean_de": 1.337,
             "p99_de": 48.631,
             "ssim": 0.9645
           },
@@ -789,91 +795,91 @@
         {
           "live": null,
           "page": 6,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.038,
+            "p99_de": 1.003,
+            "ssim": 0.9998
           }
         },
         {
           "live": null,
           "page": 7,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.011,
+            "p99_de": 0.524,
+            "ssim": 1.0
           }
         },
         {
           "live": null,
           "page": 8,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.043,
+            "p99_de": 0.939,
+            "ssim": 0.9998
           }
         },
         {
           "live": null,
           "page": 9,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.341,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.034,
+            "p99_de": 0.926,
+            "ssim": 0.9991
           }
         },
         {
           "live": null,
           "page": 10,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.341,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.023,
+            "p99_de": 0.833,
+            "ssim": 0.9999
           }
         },
         {
           "live": null,
           "page": 11,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.035,
+            "p99_de": 0.944,
+            "ssim": 0.9994
           }
         },
         {
           "live": null,
           "page": 12,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.057,
+            "p99_de": 0.978,
+            "ssim": 0.9985
           }
         },
         {
           "live": null,
           "page": 13,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.341,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.028,
+            "p99_de": 0.821,
+            "ssim": 0.9992
           }
         },
         {
           "live": null,
           "page": 14,
-          "standing": "unreferenced",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.038,
+            "p99_de": 1.003,
+            "ssim": 0.9998
           }
         }
       ]
@@ -881,12 +887,13 @@
     {
       "idml_sha256": "7af66b55ff4c4d02e703c8ebedd54872ae4c33de9d054f5e7b5bccd697f990f0",
       "indesign_pdf_sha256": "7cd6aa4f736477fa8cb520ce3e4d3ad178d9041b358fee5137a68e8025fc1648",
+      "links_sha256": {},
       "name": "placed-pdf",
       "paged_pdf_sha256": "b3a116ddf088ec57ab60c0c20691786695cf972538b38cd16ac251a48590e689",
       "pages": [
         {
           "live": {
-            "mean_de": 0.584,
+            "mean_de": 0.582,
             "p99_de": 30.014,
             "ssim": 0.9904
           },
@@ -903,8 +910,9 @@
     {
       "idml_sha256": "2851e1831937deb5cfcbb63e9168e6c84606b638bf498745ed658b97d500c061",
       "indesign_pdf_sha256": "a391ca123953ed672039fc74904720734ca40b5fb49b96ebdc007243c18979f6",
+      "links_sha256": {},
       "name": "swatches",
-      "paged_pdf_sha256": "7309229d83bca1f6d1ab28090a1c00bd57bc87bd39a7ed475b07ebdd4c37a77c",
+      "paged_pdf_sha256": "055fb711c2eb130f5b3a694ece7530320652a680d94ce3e2c7cd4d1f5be273a5",
       "pages": [
         {
           "live": {
@@ -915,9 +923,9 @@
           "page": 1,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.256,
-            "p99_de": 0.447,
-            "ssim": 0.9999
+            "mean_de": 0.24,
+            "p99_de": 0.419,
+            "ssim": 1.0
           }
         },
         {
@@ -927,10 +935,10 @@
             "ssim": 1.0
           },
           "page": 2,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 1.992,
-            "p99_de": 3.471,
+            "mean_de": 0.164,
+            "p99_de": 0.286,
             "ssim": 1.0
           }
         },
@@ -943,9 +951,9 @@
           "page": 3,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.256,
-            "p99_de": 0.447,
-            "ssim": 0.9999
+            "mean_de": 0.24,
+            "p99_de": 0.419,
+            "ssim": 1.0
           }
         }
       ]
@@ -953,14 +961,15 @@
     {
       "idml_sha256": "489522652496f27368e9fb32e2b4703bb28de78f1eb5179c3ae35215e0b4b4fc",
       "indesign_pdf_sha256": "ba946610fc8dfcd7758735fdc7e5ce897aaf4b930221c56b9c8613ce2cc591e5",
+      "links_sha256": {},
       "name": "tints",
-      "paged_pdf_sha256": "9b46dfe0b62ed773a2dfc97849f9881a16fc5feb3862f3f55b6874b051637ca1",
+      "paged_pdf_sha256": "501c17f8230f96579917220674240f43e1472824191743a9034785e5049d3d7f",
       "pages": [
         {
           "live": {
-            "mean_de": 0.645,
-            "p99_de": 6.455,
-            "ssim": 0.9984
+            "mean_de": 0.008,
+            "p99_de": 0.314,
+            "ssim": 0.9999
           },
           "page": 1,
           "standing": "meets",
@@ -972,9 +981,9 @@
         },
         {
           "live": {
-            "mean_de": 0.23,
-            "p99_de": 5.147,
-            "ssim": 0.9971
+            "mean_de": 0.138,
+            "p99_de": 0.55,
+            "ssim": 0.9965
           },
           "page": 2,
           "standing": "meets",
@@ -989,14 +998,15 @@
     {
       "idml_sha256": "6e31fd89a760a07638d947ee7a7584e0695ebe58b6bfa9c2b999baeeb677bd42",
       "indesign_pdf_sha256": "5a55bfeba6af346109de4699aaaf5a0745f48e110bc02234b27cb85686f4eaf9",
+      "links_sha256": {},
       "name": "transparency",
       "paged_pdf_sha256": "3b46e88161ff5d14f0657f3003e6840ddbe0cd9ad8c75b6302a21c1a4ca89b2c",
       "pages": [
         {
           "live": {
-            "mean_de": 0.067,
-            "p99_de": 2.152,
-            "ssim": 0.9993
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets",
@@ -1008,8 +1018,8 @@
         },
         {
           "live": {
-            "mean_de": 0.07,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 2,
@@ -1022,8 +1032,8 @@
         },
         {
           "live": {
-            "mean_de": 0.067,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 3,
@@ -1036,9 +1046,9 @@
         },
         {
           "live": {
-            "mean_de": 0.126,
-            "p99_de": 2.847,
-            "ssim": 0.9994
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 4,
           "standing": "meets",
@@ -1050,9 +1060,9 @@
         },
         {
           "live": {
-            "mean_de": 0.09,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 5,
           "standing": "meets",
@@ -1064,9 +1074,9 @@
         },
         {
           "live": {
-            "mean_de": 0.17,
-            "p99_de": 2.478,
-            "ssim": 0.9997
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 6,
           "standing": "meets",
@@ -1078,9 +1088,9 @@
         },
         {
           "live": {
-            "mean_de": 0.216,
-            "p99_de": 3.579,
-            "ssim": 0.9998
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
           "standing": "meets",
@@ -1092,9 +1102,9 @@
         },
         {
           "live": {
-            "mean_de": 0.1,
-            "p99_de": 4.102,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 8,
           "standing": "meets",
@@ -1106,9 +1116,9 @@
         },
         {
           "live": {
-            "mean_de": 0.087,
-            "p99_de": 2.152,
-            "ssim": 0.999
+            "mean_de": 0.021,
+            "p99_de": 0.0,
+            "ssim": 0.9996
           },
           "page": 9,
           "standing": "meets",
@@ -1120,9 +1130,9 @@
         },
         {
           "live": {
-            "mean_de": 0.074,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.008,
+            "p99_de": 0.0,
+            "ssim": 0.9998
           },
           "page": 10,
           "standing": "meets",
@@ -1134,9 +1144,9 @@
         },
         {
           "live": {
-            "mean_de": 0.072,
-            "p99_de": 1.13,
-            "ssim": 0.9999
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 11,
           "standing": "meets",
@@ -1148,8 +1158,8 @@
         },
         {
           "live": {
-            "mean_de": 0.041,
-            "p99_de": 1.04,
+            "mean_de": 0.008,
+            "p99_de": 0.0,
             "ssim": 0.9998
           },
           "page": 12,
@@ -1165,14 +1175,15 @@
     {
       "idml_sha256": "484a9c1e20e902eb1a99b82ecabed70bd6fd50279507aa9f3a7b5824704e1ce5",
       "indesign_pdf_sha256": "f3a5aa8c8796bb9d4356286d86ec0da7688d208829cad2761757dd5e37a943f0",
+      "links_sha256": {},
       "name": "effects",
       "paged_pdf_sha256": "006aa3baa5231865e77738911a0dfb3d8b3d19b1cd18cdfd6ae49ae6ada76c14",
       "pages": [
         {
           "live": {
-            "mean_de": 0.19,
-            "p99_de": 2.152,
-            "ssim": 0.9943
+            "mean_de": 0.045,
+            "p99_de": 0.0,
+            "ssim": 0.9958
           },
           "page": 1,
           "standing": "meets",
@@ -1184,9 +1195,9 @@
         },
         {
           "live": {
-            "mean_de": 0.139,
-            "p99_de": 1.929,
-            "ssim": 0.9958
+            "mean_de": 0.04,
+            "p99_de": 0.0,
+            "ssim": 0.9959
           },
           "page": 2,
           "standing": "meets",
@@ -1198,8 +1209,8 @@
         },
         {
           "live": {
-            "mean_de": 0.113,
-            "p99_de": 1.058,
+            "mean_de": 0.041,
+            "p99_de": 0.0,
             "ssim": 0.996
           },
           "page": 3,
@@ -1212,8 +1223,8 @@
         },
         {
           "live": {
-            "mean_de": 0.082,
-            "p99_de": 0.752,
+            "mean_de": 0.041,
+            "p99_de": 0.0,
             "ssim": 0.996
           },
           "page": 4,
@@ -1226,9 +1237,9 @@
         },
         {
           "live": {
-            "mean_de": 0.74,
-            "p99_de": 11.049,
-            "ssim": 0.9943
+            "mean_de": 0.054,
+            "p99_de": 0.0,
+            "ssim": 0.9955
           },
           "page": 5,
           "standing": "meets",
@@ -1240,9 +1251,9 @@
         },
         {
           "live": {
-            "mean_de": 0.45,
-            "p99_de": 8.171,
-            "ssim": 0.9957
+            "mean_de": 0.048,
+            "p99_de": 0.0,
+            "ssim": 0.9961
           },
           "page": 6,
           "standing": "meets",
@@ -1254,9 +1265,9 @@
         },
         {
           "live": {
-            "mean_de": 0.493,
-            "p99_de": 8.171,
-            "ssim": 0.9945
+            "mean_de": 0.05,
+            "p99_de": 0.0,
+            "ssim": 0.9957
           },
           "page": 7,
           "standing": "meets",
@@ -1268,9 +1279,9 @@
         },
         {
           "live": {
-            "mean_de": 0.909,
-            "p99_de": 14.693,
-            "ssim": 0.9944
+            "mean_de": 0.051,
+            "p99_de": 0.0,
+            "ssim": 0.9959
           },
           "page": 8,
           "standing": "meets",
@@ -1282,9 +1293,9 @@
         },
         {
           "live": {
-            "mean_de": 0.25,
-            "p99_de": 8.171,
-            "ssim": 0.9952
+            "mean_de": 0.051,
+            "p99_de": 0.0,
+            "ssim": 0.996
           },
           "page": 9,
           "standing": "meets",
@@ -1296,7 +1307,7 @@
         },
         {
           "live": {
-            "mean_de": 0.093,
+            "mean_de": 0.091,
             "p99_de": 0.733,
             "ssim": 0.9939
           },
@@ -1310,7 +1321,7 @@
         },
         {
           "live": {
-            "mean_de": 0.106,
+            "mean_de": 0.104,
             "p99_de": 1.031,
             "ssim": 0.993
           },
@@ -1324,7 +1335,7 @@
         },
         {
           "live": {
-            "mean_de": 0.09,
+            "mean_de": 0.088,
             "p99_de": 0.575,
             "ssim": 0.9934
           },
@@ -1439,16 +1450,17 @@
       ]
     },
     {
-      "idml_sha256": "5763e12fe03f10a06dbe639f181248631ebde5f19689f3f46106184a4d202961",
+      "idml_sha256": "9a399741d6ba66437062e21cfe1c7f61b2a0e4160b3fda7695f014d316d32ce2",
       "indesign_pdf_sha256": "fe5ef95ae09f26f20978b7537d60327151a7e58e37dd3f0472267a3d070cd300",
+      "links_sha256": {},
       "name": "transparency-targets",
       "paged_pdf_sha256": "89e7501e0c69f2c4a635224bcfa8c14244c9f99eaccbedfc0a9aff6fc4570a71",
       "pages": [
         {
           "live": {
-            "mean_de": 0.966,
-            "p99_de": 4.629,
-            "ssim": 0.997
+            "mean_de": 0.003,
+            "p99_de": 0.0,
+            "ssim": 0.9999
           },
           "page": 1,
           "standing": "as-live",
@@ -1460,9 +1472,9 @@
         },
         {
           "live": {
-            "mean_de": 1.009,
-            "p99_de": 3.579,
-            "ssim": 0.9838
+            "mean_de": 0.21,
+            "p99_de": 0.0,
+            "ssim": 0.9848
           },
           "page": 2,
           "standing": "below",
@@ -1474,9 +1486,9 @@
         },
         {
           "live": {
-            "mean_de": 0.952,
-            "p99_de": 5.099,
-            "ssim": 0.9858
+            "mean_de": 0.253,
+            "p99_de": 4.974,
+            "ssim": 0.9882
           },
           "page": 3,
           "standing": "below",
@@ -1488,9 +1500,9 @@
         },
         {
           "live": {
-            "mean_de": 0.35,
-            "p99_de": 3.579,
-            "ssim": 0.9996
+            "mean_de": 0.003,
+            "p99_de": 0.0,
+            "ssim": 0.9999
           },
           "page": 4,
           "standing": "meets",
@@ -1505,14 +1517,15 @@
     {
       "idml_sha256": "bd669a1fb6c8bfd58910518f91589d6cdbb735f5bd851a77b46eb1a5d178f3c2",
       "indesign_pdf_sha256": "f3164446855a5017e5a564bfdd36972983fe72afe706a48a45f9e42723ec6156",
+      "links_sha256": {},
       "name": "feather-strokes",
       "paged_pdf_sha256": "9b7a7eebcd9b87d9c3f0cd3114f56b3a031103940fa0fd0825f0d9f3956eb14c",
       "pages": [
         {
           "live": {
-            "mean_de": 1.503,
-            "p99_de": 32.034,
-            "ssim": 0.9787
+            "mean_de": 1.058,
+            "p99_de": 30.641,
+            "ssim": 0.98
           },
           "page": 1,
           "standing": "below",
@@ -1527,14 +1540,15 @@
     {
       "idml_sha256": "3c83c3ced5aed2b4897e7455cdf547ecd79e26ba9c2392e90833584a1b95afcb",
       "indesign_pdf_sha256": "f1b85f4fa0bf48cd5b5a5f91f577d64b3b394bb7ecd5aa674a4656048ff7175f",
+      "links_sha256": {},
       "name": "rect-shadows",
       "paged_pdf_sha256": "4f868fbd144283f036a9c857cad0a42134f3f7f7caa86eb9fe5b14821b6b3838",
       "pages": [
         {
           "live": {
-            "mean_de": 0.714,
+            "mean_de": 0.269,
             "p99_de": 7.015,
-            "ssim": 0.9918
+            "ssim": 0.9923
           },
           "page": 1,
           "standing": "as-live",
@@ -1549,14 +1563,15 @@
     {
       "idml_sha256": "8ccc9ae8f76ccae0921cd1c3c37a38afa373a9711e8677c25e0ba4083d12d937",
       "indesign_pdf_sha256": "1d6fd3e51a700c796f16f528aeda9110aef77ce6bd0969ae860d196fa6125970",
+      "links_sha256": {},
       "name": "line-shadows",
       "paged_pdf_sha256": "6f84c9353e99f9809eeff3f1b302acc7882fc080c9780db9b6d9bba7c7e98579",
       "pages": [
         {
           "live": {
-            "mean_de": 0.193,
-            "p99_de": 3.381,
-            "ssim": 0.9987
+            "mean_de": 0.068,
+            "p99_de": 2.232,
+            "ssim": 0.9988
           },
           "page": 1,
           "standing": "meets",
