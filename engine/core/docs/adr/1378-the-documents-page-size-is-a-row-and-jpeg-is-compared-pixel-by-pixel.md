@@ -40,4 +40,17 @@ had never been compared with it pixel by pixel.
 
 ## Consequences
 
-JPEG_RESULTS
+The first recording (InDesign 20.0.1; 84 images: every page of the three documents at 72, 150
+and 300 ppi): 54 meet the bar, 30 do not, and the lane's ratchet is 30. `basic` and `images`
+meet at every resolution (the pictures' worst p99 ΔE 1.491); mean ΔE is 0.183 at 72 ppi and
+0.14 at 150 and 300. The 30 are the ten `transparency` pages that paint 100 % black (pages 1–6
+and 9–12) at each resolution, for two causes in paged's image export that the PDF lanes do not
+show:
+
+- InDesign draws 100 % black ink as RGB black in a JPEG as in an RGB PDF; paged's image exports
+  do not offer ADR 1377's `richBlack` yet. The black rectangles and the captions: p99 4.35 to
+  6.60 where nothing is blended.
+- InDesign composites a page's transparency in the document's blending space (CMYK) and then
+  converts; paged's raster blends in RGB. Lighten of process magenta over black is white in
+  CMYK and magenta in RGB (page 6, p99 45.5); opacity 50 % and multiply over black follow (pages
+  2 and 4, p99 11.6 and 13.0).

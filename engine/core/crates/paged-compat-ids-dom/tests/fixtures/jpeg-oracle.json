@@ -1,0 +1,1467 @@
+{
+  "images": [
+    {
+      "document": "basic",
+      "indesign_sha256": "2986361e94ab19d5f5fcd75055ceea0cfab52fd6788745f86e68a7c48c8273aa",
+      "metrics": {
+        "mean_de": 0.055,
+        "p99_de": 0.0,
+        "ssim": 0.9983
+      },
+      "page": 1,
+      "paged_sha256": "81f6a4868467be14402539326be04dc6883855eeb4548b9a829f1606145a4acb",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "basic",
+      "indesign_sha256": "dfd93d367a32e485d6ff8cb9bc6f236a7afbb80c7f3fd2a7f51e2a8fa96f3c96",
+      "metrics": {
+        "mean_de": 0.01,
+        "p99_de": 0.0,
+        "ssim": 0.9997
+      },
+      "page": 2,
+      "paged_sha256": "3d93a2979a125568e71db8d76a0f679e432500ed20dea1255e4c54e50202db58",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "basic",
+      "indesign_sha256": "c6c379c58bc529b8ecfb0a93fb91b6b547110373e16413479854289a7cfa08c4",
+      "metrics": {
+        "mean_de": 0.045,
+        "p99_de": 0.0,
+        "ssim": 0.9992
+      },
+      "page": 1,
+      "paged_sha256": "da1a6cdecd33a9d67eb202f37b34a85d19f8eceadc8bcbe80ab1ee5dfe001beb",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "basic",
+      "indesign_sha256": "2472e4653f0e9c0c0087a2acb5fe1235dc05b66052d1261b62e6ec1f318552c1",
+      "metrics": {
+        "mean_de": 0.007,
+        "p99_de": 0.0,
+        "ssim": 0.9998
+      },
+      "page": 2,
+      "paged_sha256": "dc20dd64a62de3d4dd4658419cb518bb8026b3183fa57a4168576b2261e5bef4",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "basic",
+      "indesign_sha256": "f8bf74ee84ae2d763ac942432677b1386c9ae4f5b8495289a91fa7acb9fe2645",
+      "metrics": {
+        "mean_de": 0.036,
+        "p99_de": 0.0,
+        "ssim": 0.9992
+      },
+      "page": 1,
+      "paged_sha256": "6fbb56d541611ec7b83bffdb1f047de554eb30ec0619ecec8285736d214bf52d",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "basic",
+      "indesign_sha256": "4112b9a9a28683ba738b65d2fc374fe2390c07074ed1ba66ec2c5b882a6bef77",
+      "metrics": {
+        "mean_de": 0.007,
+        "p99_de": 0.0,
+        "ssim": 0.9998
+      },
+      "page": 2,
+      "paged_sha256": "f7904cbf704124ea2f51a630e18dd48f7d85176548bada26d5e5e54993d129af",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "25ad921bce74c5d01c87ee9bcfec6274c8a8f6e4acbc1e60d55e73b8af678ed2",
+      "metrics": {
+        "mean_de": 0.161,
+        "p99_de": 0.834,
+        "ssim": 0.9943
+      },
+      "page": 1,
+      "paged_sha256": "b9c2991a6629b44ba1b91f3d67d5071e0600fbe59d00b177741e95e3a24660a9",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "b2e4a43214f331ea379480c5cb0d66bc2fce4fbdde7e9786be2e9ad721696fb3",
+      "metrics": {
+        "mean_de": 0.171,
+        "p99_de": 1.028,
+        "ssim": 0.9941
+      },
+      "page": 2,
+      "paged_sha256": "9b2735bfa8364a9b22b921087f0e27b1c3f0fc3e3d967a6c9f04a4f83a31d969",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "b1aedd87d4596b8ea62d9dad7f2bf17eb559d0f5df2aee95e50ac291313d6317",
+      "metrics": {
+        "mean_de": 0.168,
+        "p99_de": 1.011,
+        "ssim": 0.9941
+      },
+      "page": 3,
+      "paged_sha256": "92c8f3a85549f5d407dca28e247b3e656dd79f9f69cb261d636975c40ec7b138",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "eed48bdad94601fd643581dad42ae6064dcb73e59335a88c6bf578db814bf180",
+      "metrics": {
+        "mean_de": 0.167,
+        "p99_de": 0.957,
+        "ssim": 0.9941
+      },
+      "page": 4,
+      "paged_sha256": "cd9d3e5022342a55f44867d03a484c6fcd6df11f00aa08910cc8b4a65ede9834",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "26aa33f5632a6a6b3e124413b83b07eeaeeafff0b6a1e181772de8123715724c",
+      "metrics": {
+        "mean_de": 0.056,
+        "p99_de": 0.973,
+        "ssim": 0.999
+      },
+      "page": 5,
+      "paged_sha256": "b4a62b26b9be33387c9a770de803ed1f88a2bbd2d5b6700ef479e4bbd8403329",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "f74315a22e0b8acd08928d8aa88e7b1ab0a0aa5f25fe39127757db9801de8735",
+      "metrics": {
+        "mean_de": 0.121,
+        "p99_de": 1.199,
+        "ssim": 0.9947
+      },
+      "page": 6,
+      "paged_sha256": "ced42caef1e0577279105b55e75430ea2caabbc448cf742989f50a7736e54cc8",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "3d4cd11b9ecf75c395347046c784eeaf3ad2f1e2bdb16bffaf0ee0f296e9ac1e",
+      "metrics": {
+        "mean_de": 0.122,
+        "p99_de": 0.774,
+        "ssim": 0.9943
+      },
+      "page": 7,
+      "paged_sha256": "e39eba01df6889f18fe86c23e62047c8d081b3bb5f951fc4fccd31d154f286a6",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "392af57fc84a4f76a6cfc712a0c9dc8c36b0617dde51a6577b1c4718784b53c0",
+      "metrics": {
+        "mean_de": 0.129,
+        "p99_de": 1.491,
+        "ssim": 0.9955
+      },
+      "page": 8,
+      "paged_sha256": "a49b8fbf87ab2543a16513dc3d5d79a0f7d984bc9367b91a899552f5c01ac095",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "7672deccf5300d5dcba8f9310a728813b3beb6d6e72a0c45556e21614f787861",
+      "metrics": {
+        "mean_de": 0.139,
+        "p99_de": 1.452,
+        "ssim": 0.994
+      },
+      "page": 9,
+      "paged_sha256": "1fcf3c304c5cd2638f42b399d4f1f5eb1198ebb33a17449f786ea268d395cd33",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "548afc6fe3f3b0912a8cf8faff4a6e73fe0730b19094412fea59939d6e085f76",
+      "metrics": {
+        "mean_de": 0.127,
+        "p99_de": 1.034,
+        "ssim": 0.9943
+      },
+      "page": 10,
+      "paged_sha256": "c200884d33e2da268aec3972337673fa9480f2dedcd47dcf8db1c5d42238b405",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "f05b1d4a0c06909e5fd0e61a4bbd8699711cd82222607eebdb3014aa53a6fdd2",
+      "metrics": {
+        "mean_de": 0.137,
+        "p99_de": 1.155,
+        "ssim": 0.9943
+      },
+      "page": 11,
+      "paged_sha256": "3e313ae1eed6a05da38e5d1d5857d52ab18454da2483d196502de8291522de89",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "d2e5bca42b407dfdff6e2a146517d6b1391318b38138504432f671ee9019014a",
+      "metrics": {
+        "mean_de": 0.119,
+        "p99_de": 1.061,
+        "ssim": 0.9945
+      },
+      "page": 12,
+      "paged_sha256": "e10d38d36025598ed0e2dc5904728dfee00a282f89cc47b54f73f18e7e0f9946",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "1a9a17663a131086db954122a65bfe1854644bcde9a9c274a25f6e510ef078dd",
+      "metrics": {
+        "mean_de": 0.141,
+        "p99_de": 1.093,
+        "ssim": 0.9937
+      },
+      "page": 13,
+      "paged_sha256": "c7ddc8fbbbd3a0d3a39b0b3a4995b4935de54261ea43c49d6be36723e3c799c0",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "a07360bf0655319a2d4cf52e63d55d9a2ead8f87d1b5f4c0cbd6a25eb04cd37b",
+      "metrics": {
+        "mean_de": 0.129,
+        "p99_de": 1.245,
+        "ssim": 0.9945
+      },
+      "page": 14,
+      "paged_sha256": "35f1cdb3ea324fe74fe6bc7046aa08933a796f75ceeba04d784730483f20374c",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "00190e02ddc57c78a4060b3734365e7eb689cd99d785303bf7b4c13c4e8735e2",
+      "metrics": {
+        "mean_de": 0.063,
+        "p99_de": 0.198,
+        "ssim": 0.9988
+      },
+      "page": 1,
+      "paged_sha256": "179d39cced7e99e01eac972ac8722987407e06d19b84b2f4111398808563cd8f",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "8614cd3779265f4b3414c611719541260703fb2fc4e285ab765c553272b16ae9",
+      "metrics": {
+        "mean_de": 0.069,
+        "p99_de": 0.29,
+        "ssim": 0.9987
+      },
+      "page": 2,
+      "paged_sha256": "cf4edae46ca75bdb476510c3eda343c8ac56f69f8317d72539955bfd1d919bfb",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "fcbf1dc7dd4213e49761c2187aecf9a581a629b508d1acf33f5e6788fb408292",
+      "metrics": {
+        "mean_de": 0.067,
+        "p99_de": 0.289,
+        "ssim": 0.9987
+      },
+      "page": 3,
+      "paged_sha256": "e42ac341252a08be9e4c7b60a10bbffd3e1e99751a8b37ec57c9d801f2174ba6",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "598cf4059a458be79cabc1cb4e4b010e4b22355b7d9a1bb1775fa616d2822746",
+      "metrics": {
+        "mean_de": 0.067,
+        "p99_de": 0.209,
+        "ssim": 0.9987
+      },
+      "page": 4,
+      "paged_sha256": "86c77fce356062cbe624682d77467d41fd867f989bed66666b26e5f9e025ee85",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "3833b077f053ba4ab4eb6561f320f6a3ad23d117620c7aefe7b37e9a17522e9e",
+      "metrics": {
+        "mean_de": 0.063,
+        "p99_de": 0.834,
+        "ssim": 0.999
+      },
+      "page": 5,
+      "paged_sha256": "135105035ece724620034b3aeb4af4fcea364fbb486c4379fea00561b1ccd35c",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "62445487a66ded83de5271faadc228063f3282a94e45adfbe8e2ed0953afe38a",
+      "metrics": {
+        "mean_de": 0.043,
+        "p99_de": 0.883,
+        "ssim": 0.9995
+      },
+      "page": 6,
+      "paged_sha256": "c3e25bcb3043203028aaeaac69a2297ebaf3bf51422db2a00e07b4692e941e2f",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "fdc77130cd7491bca67923d1ca507b22eb33bec61572e42a37f3d39f29d0a5e9",
+      "metrics": {
+        "mean_de": 0.034,
+        "p99_de": 0.0,
+        "ssim": 0.9995
+      },
+      "page": 7,
+      "paged_sha256": "80386af3480ab8c7790f15876de06bf815e74ef22e8a6193f84c99d2ef1bf1d8",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "5ddfa29acb53aa7c74905ee3095539a69806ae5ca499ce6a85d826078e34021a",
+      "metrics": {
+        "mean_de": 0.052,
+        "p99_de": 1.156,
+        "ssim": 0.9995
+      },
+      "page": 8,
+      "paged_sha256": "1b713b651a8f5efcbe7bda1534252c903e7209d8bf94a59fe5ad0726978beb76",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "dff554c3e72a70fe24e68134ef6988b96561998b2222b119a956a24fa31fa325",
+      "metrics": {
+        "mean_de": 0.049,
+        "p99_de": 0.818,
+        "ssim": 0.9993
+      },
+      "page": 9,
+      "paged_sha256": "16738adc0fb08963d9b998e7df1898e5fd258453d306cd9ea569603335c92a71",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "9943adf3dc252288b9458a197140520fbc67c717509f1bce45824cd059fc0210",
+      "metrics": {
+        "mean_de": 0.045,
+        "p99_de": 0.576,
+        "ssim": 0.9994
+      },
+      "page": 10,
+      "paged_sha256": "f92481d9ae4bb16432b8ed7494cc3351c2148eb7682574cefdb572c20e090f72",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "940397ff29540f829503a45df0d1ceff4c9e0406823c1569a914a50e764e9967",
+      "metrics": {
+        "mean_de": 0.045,
+        "p99_de": 0.789,
+        "ssim": 0.9993
+      },
+      "page": 11,
+      "paged_sha256": "2becefbba5f1ac750380b8d23dc8e8a9a3afb5469d5bfc7b1f89d876fa15505a",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "f34fff50c167992f5e2b12a5ab9a8f32a68c369d8d61b2167adff456bffafabb",
+      "metrics": {
+        "mean_de": 0.042,
+        "p99_de": 0.675,
+        "ssim": 0.9994
+      },
+      "page": 12,
+      "paged_sha256": "b8d2170892257355d59d9a3f5a692a195ece3b33d1aede7633061dff6f3bd327",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "9bda0a9d8532fb9c6f5e0f554c4dab03122590355986314938822b7f268988a4",
+      "metrics": {
+        "mean_de": 0.049,
+        "p99_de": 0.755,
+        "ssim": 0.9992
+      },
+      "page": 13,
+      "paged_sha256": "2d95fd5fd276f7f0dc5479ab4f1b6f017f4037a6f7ca526f19789a1b0925611d",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "8fa4cfd3067cbac1edff2d03f3648b97ca45217254b7788fc50d57c22a39bad4",
+      "metrics": {
+        "mean_de": 0.049,
+        "p99_de": 0.921,
+        "ssim": 0.9994
+      },
+      "page": 14,
+      "paged_sha256": "783477592a2fac06d4922c3950c05969a2776027580a473e62778cda6d220dfc",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "f0f6137f887214051511ff44f742dfbad9be2f4081b0ac723e68448f60e203e1",
+      "metrics": {
+        "mean_de": 0.077,
+        "p99_de": 0.0,
+        "ssim": 0.997
+      },
+      "page": 1,
+      "paged_sha256": "e046e18224b2225a0652d4b01e3d0c29c08297c6d0fa5d951f83c90a6038fda9",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "45f9665c3b9b81bc890eb7a6ad109b2ade7089a06537080a18d96a97a67ba266",
+      "metrics": {
+        "mean_de": 0.084,
+        "p99_de": 0.0,
+        "ssim": 0.9967
+      },
+      "page": 2,
+      "paged_sha256": "22b512a61893ffd8ed4d3992b0788d1ac642db6151dc566de7af38e4114788dc",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "c5e20e3feef1ed51f505100d95298691a69336e534344cfaa7f4be0da3108dd4",
+      "metrics": {
+        "mean_de": 0.083,
+        "p99_de": 0.0,
+        "ssim": 0.9968
+      },
+      "page": 3,
+      "paged_sha256": "49d090189723d04250d9dff6754a5bc9da30fc6e65a30c6e7d73342212f1949e",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "a12c8850d1aa2cb7d371b73a1bf02f40690770314c73050df6ef605f3e32105c",
+      "metrics": {
+        "mean_de": 0.082,
+        "p99_de": 0.0,
+        "ssim": 0.9968
+      },
+      "page": 4,
+      "paged_sha256": "d8f71e37ecb8637f9b4c4bfafa69a8ac4835e9eccc8085d82074ac3ce0563dbb",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "bb7d4837b6c5b0acd16359fd086132dd84f6813d7e228c0e632f89f763a262d1",
+      "metrics": {
+        "mean_de": 0.071,
+        "p99_de": 0.49,
+        "ssim": 0.9975
+      },
+      "page": 5,
+      "paged_sha256": "1805d58449cbabe818ca225a2f46c936cbbd909a8bb840688a6ab1d47df07e1c",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "05e6c9f31f235dde5f458d9babd2525b6950d651d2526cf722e1c360d86ea00f",
+      "metrics": {
+        "mean_de": 0.044,
+        "p99_de": 0.645,
+        "ssim": 0.9987
+      },
+      "page": 6,
+      "paged_sha256": "328cc3c116565eb42f35f4c278990641b8d59e41e3450237740d9bef25cca2fa",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "6347caa32e008288e26816caad4f218bef5f7f9f882610b05f25a3ce393e4912",
+      "metrics": {
+        "mean_de": 0.036,
+        "p99_de": 0.0,
+        "ssim": 0.9986
+      },
+      "page": 7,
+      "paged_sha256": "d0b9ecd1c7d96fe029ae83811528bda81929660c3b3d26615b92c353ce35fcd5",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "3fb0cab99fd06647225de50f2ea9ddadcf8a8c0235eeb80699d21a00474e9ca4",
+      "metrics": {
+        "mean_de": 0.043,
+        "p99_de": 0.574,
+        "ssim": 0.9987
+      },
+      "page": 8,
+      "paged_sha256": "954ab4124334d8732b7ce2daedbe9b5952aedf21c404503c871a606affc77c0c",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "f9b3eda0e4fe84fbf36a1dce569a0c23b367220380aae062aa656516dd228ad1",
+      "metrics": {
+        "mean_de": 0.048,
+        "p99_de": 0.393,
+        "ssim": 0.9985
+      },
+      "page": 9,
+      "paged_sha256": "8c0daa0f7d8de9ae0a5fe49f2597a84314bb2302a6cebdd396966ebde5b18f0b",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "4a0e8e643ba6f8cffebb1dfedb8f57836e153a885f9e63871ea84943aeeb72c9",
+      "metrics": {
+        "mean_de": 0.044,
+        "p99_de": 0.0,
+        "ssim": 0.9983
+      },
+      "page": 10,
+      "paged_sha256": "b009a50019fe18fa94eddd99b8e376df158ed4e9f53e516a5f3f98429ed76e90",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "9daee265421ef88798c5eeacf9061b99a3089006f9fd20d55c6853b6ea64ea37",
+      "metrics": {
+        "mean_de": 0.047,
+        "p99_de": 0.56,
+        "ssim": 0.9984
+      },
+      "page": 11,
+      "paged_sha256": "ce7a546497e9a07c1dcc4662c7bd6a617bde9242b7b1236bd164b58341904eda",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "ae4309ffbf9e2dac23c8e681dfc01fe5b18c824eb928c7f4daf58ab5696033b4",
+      "metrics": {
+        "mean_de": 0.045,
+        "p99_de": 0.508,
+        "ssim": 0.9986
+      },
+      "page": 12,
+      "paged_sha256": "c1b4f2ce461bee4d94bf22afd027b938f62ab4104d8303be1b2faa524792bdfe",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "b6e11bd20961ec78505bcac9aefbd873d38a04951085541fb96df8d651adb28e",
+      "metrics": {
+        "mean_de": 0.05,
+        "p99_de": 0.363,
+        "ssim": 0.9983
+      },
+      "page": 13,
+      "paged_sha256": "ffbe37348bf7da7e4f02e7de855de713ea1a9e7c50e11c3743d8f645a78afc39",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "images",
+      "indesign_sha256": "b06414f99c701b1bf5ab0eccfff7b34f928d92e5368019a45365eb16b53933d7",
+      "metrics": {
+        "mean_de": 0.049,
+        "p99_de": 0.703,
+        "ssim": 0.9985
+      },
+      "page": 14,
+      "paged_sha256": "97fbbaaa9b121166e9ac5773bde02c5e558e74f7f951e3cd2bba255291541a96",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "ececb80624ed5f33637d58e2e944d0e170d84df00669a59df1c1799695679c4f",
+      "metrics": {
+        "mean_de": 0.214,
+        "p99_de": 6.595,
+        "ssim": 0.972
+      },
+      "page": 1,
+      "paged_sha256": "199e3e22739e37074c7e57e20f42f9e27c4a12bf7047961b1bfd51d25e1cd152",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "b2c854f3a7099cf545ede4b561d40f69b025a0f4e53cfb96fe8b7de9947fb075",
+      "metrics": {
+        "mean_de": 0.299,
+        "p99_de": 11.605,
+        "ssim": 0.9951
+      },
+      "page": 2,
+      "paged_sha256": "f2a38b28bf28eaf1ee6648019b21ea082956cc28f11d2417b26eb680621863ca",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "8a2d9c6af6cbe77d4ef29646a7382af9277d529b0022e44325033852516f6761",
+      "metrics": {
+        "mean_de": 0.127,
+        "p99_de": 4.352,
+        "ssim": 0.9979
+      },
+      "page": 3,
+      "paged_sha256": "597c25b2bb3c35b8bc0578d12befb6f4024eb32b53437108f833a073d3c6fe3d",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "c9c810defe3d13c870a4cf0bf56e136a738f5a626d51c72493a2529b9ecac34d",
+      "metrics": {
+        "mean_de": 0.341,
+        "p99_de": 13.033,
+        "ssim": 0.9718
+      },
+      "page": 4,
+      "paged_sha256": "69263768f284fea0685fed5cfbd7cc6ff15f2d7102718f0f6a178e351e769be7",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "8509b5b3d631a941d07f7456227107ddc541fc593ea93ac44cfa26e179b1f754",
+      "metrics": {
+        "mean_de": 0.293,
+        "p99_de": 6.595,
+        "ssim": 0.9648
+      },
+      "page": 5,
+      "paged_sha256": "b0e4440c17890101779fe67b070d379aa9fbb70b3a9b5ff4930bdefcb78790e9",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "43e0915252e8883cd93c28dd0c99e0d3caa99012c8996db4b801ce856fa296e3",
+      "metrics": {
+        "mean_de": 0.95,
+        "p99_de": 45.483,
+        "ssim": 0.9806
+      },
+      "page": 6,
+      "paged_sha256": "60e04344bf9e33e19153e2125c5ca8679bccd4d1bfc31386e153dd5bd210ad9b",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "deef65866afbab8bbd25b3e76308bd5f8498f1be7f4ca38725819d8ee365aaa1",
+      "metrics": {
+        "mean_de": 0.023,
+        "p99_de": 0.0,
+        "ssim": 0.9994
+      },
+      "page": 7,
+      "paged_sha256": "aa529f5e876210ecf1f94a2ecb7c5fbb50542844a94a8e0208a97438c25720b9",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "4424adef6d708a6006ee96cfd5b4119dac00a64c8716213a593b0c71cd76c589",
+      "metrics": {
+        "mean_de": 0.042,
+        "p99_de": 0.996,
+        "ssim": 0.9994
+      },
+      "page": 8,
+      "paged_sha256": "abac5ad1df42d5ff3281e420072e99f26d8794233947cb7f80ff652837793bae",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "f6d86859c9d66e69967d5e4e13772cb69387bdf64f4e4b86a7d5a537c3d82b03",
+      "metrics": {
+        "mean_de": 0.24,
+        "p99_de": 6.595,
+        "ssim": 0.9712
+      },
+      "page": 9,
+      "paged_sha256": "05bbcdfe885da2776643d63d8435ca63cef505f5dbaa9092a93a96c4cc714b21",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "90d2b542bb8ebe0819a0467422b19baa0f79f69e6c7800086bdc2170a5a22e4c",
+      "metrics": {
+        "mean_de": 0.258,
+        "p99_de": 6.595,
+        "ssim": 0.9715
+      },
+      "page": 10,
+      "paged_sha256": "5259d1946bb425fd2587da2aa1636ac226a4f8d4ead8e9881a97818ed95b3c0b",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "38bfef357b34de70662898310df2acc70b3d1347b1491461b1b74a80cc492d13",
+      "metrics": {
+        "mean_de": 0.173,
+        "p99_de": 5.505,
+        "ssim": 0.9968
+      },
+      "page": 11,
+      "paged_sha256": "c14d9e147c5a87b3340beffacfffa3c5b6a300bd767a5fad2f54e3da2c8bc8a0",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "86303f73752b017fb2e8e8ec8545941c19209dbe0878629b28ca55c0398e32a6",
+      "metrics": {
+        "mean_de": 0.206,
+        "p99_de": 5.505,
+        "ssim": 0.999
+      },
+      "page": 12,
+      "paged_sha256": "cd6bfba525152f3c9c57ec23997c6820abaaed374f32685cbc1b4195d06c8e9a",
+      "ppi": 72,
+      "size": [
+        595,
+        842
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "ccf17330c4ddf51414a61f215050edf131c76076a6b4a26c50898a2b55b25d3d",
+      "metrics": {
+        "mean_de": 0.216,
+        "p99_de": 6.595,
+        "ssim": 0.9717
+      },
+      "page": 1,
+      "paged_sha256": "24a6ffdc20a2a616c7db85e0587e99876ffd341efeee3ae78fbe894541ebb044",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "5a0cfb6268a797db5b09356f9f7353c966bc79364e540ca4bc7a1042e7830fae",
+      "metrics": {
+        "mean_de": 0.299,
+        "p99_de": 11.605,
+        "ssim": 0.9972
+      },
+      "page": 2,
+      "paged_sha256": "370065c3770b058b384b69bd5d77f4d404fb6e653816704d2d3769f2ddc897e7",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "39f26770416b5afe3e8112bf530b6276775766cbf4c1dfe2294be912dab7eb3d",
+      "metrics": {
+        "mean_de": 0.126,
+        "p99_de": 4.352,
+        "ssim": 0.9987
+      },
+      "page": 3,
+      "paged_sha256": "c8e04bca89542ad9d67c9808d01a69ec72c2b975fee85b7d4348ce81106e40f1",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "200cc7c7c897d89aba9ccf8a07ec4bfe2cff218da19dbe9fe7a24a26ca9644f7",
+      "metrics": {
+        "mean_de": 0.345,
+        "p99_de": 13.033,
+        "ssim": 0.9715
+      },
+      "page": 4,
+      "paged_sha256": "e2f400d0558775065e850027d0c573ecacfd9df9d9a79cd43932647db7304cd6",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "c224eb4c8064de0ba6dbd8f980e40197d342daf6c517243b9ddf264e9dab4d3b",
+      "metrics": {
+        "mean_de": 0.292,
+        "p99_de": 6.595,
+        "ssim": 0.9603
+      },
+      "page": 5,
+      "paged_sha256": "70dd19929644d36eaf66544b4d122a9d907180a35ad133d355b5f912aff49772",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "a559eb4468701e214c1def7315412f4db07e82113e176d2e024cdc393257abcc",
+      "metrics": {
+        "mean_de": 0.954,
+        "p99_de": 45.483,
+        "ssim": 0.9816
+      },
+      "page": 6,
+      "paged_sha256": "33dc14f3f1ecaa49280efcd10a14d72ffe20b48d8097f671cdc308f1b20c2e2d",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "4e8e68b18a80ff1be690ab38f62eb1695de58f4b2be3c9279227fea003a99b47",
+      "metrics": {
+        "mean_de": 0.021,
+        "p99_de": 0.0,
+        "ssim": 0.999
+      },
+      "page": 7,
+      "paged_sha256": "61ee4db72df40f77b11e91cddd0b9b9dea711679428b02b5fa69bc918f53a0f2",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "72408c2c1069021f85f4444f604fe247d27fc9884538d3cb1a4edce8abd3f5f5",
+      "metrics": {
+        "mean_de": 0.042,
+        "p99_de": 0.996,
+        "ssim": 0.9994
+      },
+      "page": 8,
+      "paged_sha256": "d1a78e19d81c2b1a0198883c8950f7761d46cd6414754d0c114acb5bf0ee69c6",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "f262df5d0f28279490c6aa29ba62150d3bdc267f69af6e77fbf2e6043a788da9",
+      "metrics": {
+        "mean_de": 0.224,
+        "p99_de": 6.595,
+        "ssim": 0.9713
+      },
+      "page": 9,
+      "paged_sha256": "623351fb3d93d7d893e59bd7068eaf53b83a529bdbb9567442050a309934143d",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "ef12a44057dbdb64d96f81731506eb68f5b3be710eb3f37ed7d8253d5a937c0d",
+      "metrics": {
+        "mean_de": 0.25,
+        "p99_de": 6.595,
+        "ssim": 0.9714
+      },
+      "page": 10,
+      "paged_sha256": "2585549eb582ab75e3a847c822742e56577db2b9790097ff1d4587c210112be3",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "1a5df83afe11b1032fcf1923c4d74616b191c4550506f8a86525cac7c77953cb",
+      "metrics": {
+        "mean_de": 0.172,
+        "p99_de": 5.505,
+        "ssim": 0.9983
+      },
+      "page": 11,
+      "paged_sha256": "14d2bce2ecb2fa4fb3e89c9492e2925e7e6aed4b00ac8d192b5f7b84ac0a5d61",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "f1ccd2be3044d868a1b923806ef29ce6b143995854d47a9decfae335356f60ee",
+      "metrics": {
+        "mean_de": 0.198,
+        "p99_de": 5.505,
+        "ssim": 0.9993
+      },
+      "page": 12,
+      "paged_sha256": "488da199fb193e85b86df6a543a5d534bda3d3aff85eae1c49ab58533f8576a8",
+      "ppi": 150,
+      "size": [
+        1240,
+        1754
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "d0b31ee7b5b00a56f9198f1db3ad83ab77266709cc525ad0442920c0cfab0036",
+      "metrics": {
+        "mean_de": 0.211,
+        "p99_de": 6.595,
+        "ssim": 0.9709
+      },
+      "page": 1,
+      "paged_sha256": "69b11711bfe4068d8e9cad967c99f4eb0372f26442e24258a164ec43a4df625c",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "4adb2fe73039bd86666c21611e20dedce4785debedf954ea6c8283c451cf2be4",
+      "metrics": {
+        "mean_de": 0.294,
+        "p99_de": 11.605,
+        "ssim": 0.9981
+      },
+      "page": 2,
+      "paged_sha256": "55f5f5b9e08c1d28396fbd7c89f8e30d693bcc7385e8d63e6ed7a6189f979c15",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "d72739257d5f4af0c926cb3e312361f4ecf0c5bec065102ab51b8ac034545e07",
+      "metrics": {
+        "mean_de": 0.123,
+        "p99_de": 4.352,
+        "ssim": 0.9989
+      },
+      "page": 3,
+      "paged_sha256": "4085c655aad2c514f0ce1d0598acdf9e97033b796584c0c68da0e53db6f5e9a3",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "1cfa3d21b9d6558654520e6cd78f1fb2fe2e37330c0a7c8012f4ad8e90f9bed4",
+      "metrics": {
+        "mean_de": 0.336,
+        "p99_de": 13.033,
+        "ssim": 0.9707
+      },
+      "page": 4,
+      "paged_sha256": "36ea1247580892f74f62f8a386a2d648c61177a119530546e83e412d40542246",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "d73bd815ed5ee1454242ea8df0ac32d42c45bef466730a50f2df957f16878565",
+      "metrics": {
+        "mean_de": 0.291,
+        "p99_de": 6.595,
+        "ssim": 0.9597
+      },
+      "page": 5,
+      "paged_sha256": "525d5a69ff8d9e55a9f5ca4dd8da2725eeea98bece3526226b71d13f18e78ba0",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "197c83962183104836f754b2333378104f079b3e9924c3cf5cff48a758005978",
+      "metrics": {
+        "mean_de": 0.947,
+        "p99_de": 45.483,
+        "ssim": 0.9823
+      },
+      "page": 6,
+      "paged_sha256": "9229d1ec1638841f01a63209c6b5f5403bcc5e83c6320b8234bb53edf23199ef",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "3a40298fd1b9ef2ed21c92904b363e860b011794b0f8d962c1a14ca2739a00ea",
+      "metrics": {
+        "mean_de": 0.019,
+        "p99_de": 0.0,
+        "ssim": 0.9993
+      },
+      "page": 7,
+      "paged_sha256": "7ec1711907350994e0707d1fc4958cc90124b919efb29703f811ba5a2681225a",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "efcbaeeed3891d592f8e7d61e03ddfe133a9d143cb05c7f49667086788793bfa",
+      "metrics": {
+        "mean_de": 0.038,
+        "p99_de": 0.996,
+        "ssim": 0.9993
+      },
+      "page": 8,
+      "paged_sha256": "4445afd073354b4b34c99bcd54c4078a36c797ff5639e135ea95822d80cdc089",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "meets"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "9a85484eaae044d8e88f8ea8d6efdc8b617c98d06d0eb6a6a30e1171bd1e07b3",
+      "metrics": {
+        "mean_de": 0.217,
+        "p99_de": 6.595,
+        "ssim": 0.9706
+      },
+      "page": 9,
+      "paged_sha256": "fde9a8545f998b6b1a6ea019f7428f247b1da8471a37a3d8671cc9f108cf0e14",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "5005bb44bbc797d9ad76629dac1f559955af5bdd1eaaee1726c1ee0c4547d5ec",
+      "metrics": {
+        "mean_de": 0.243,
+        "p99_de": 6.595,
+        "ssim": 0.9706
+      },
+      "page": 10,
+      "paged_sha256": "0dea0683729bced11f468f049df2d645ce4ee856bb7b09fb6dd09ad90ef2f21a",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "b4b0271113dbee83dc9e1deb907da79a0c543eed54a1bb94cc7ec933758e8c41",
+      "metrics": {
+        "mean_de": 0.167,
+        "p99_de": 5.505,
+        "ssim": 0.9985
+      },
+      "page": 11,
+      "paged_sha256": "da9eb61a68582c707d9e5eb444116ac4bbef556684e109e7e7fe7b3ab398e720",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    },
+    {
+      "document": "transparency",
+      "indesign_sha256": "f8d03911990000789a8cf385b49c04f2ee1a7b805574aac5003ae80f65271530",
+      "metrics": {
+        "mean_de": 0.196,
+        "p99_de": 5.505,
+        "ssim": 0.9992
+      },
+      "page": 12,
+      "paged_sha256": "0fe7b20c8334e4165705e6fb2279b54d05546bc22a41b819f931bfc0c9254835",
+      "ppi": 300,
+      "size": [
+        2480,
+        3508
+      ],
+      "standing": "below"
+    }
+  ],
+  "inputs": {
+    "basic": "66d0036958177a4d3e2bb96021705a755df80c97804988dda60ef1c12e7ef137",
+    "images": "2821889b37458e6b4dcb95e17742a6c86a52f7df3902228ea4fd118259996ddf",
+    "images/photo.webp": "cd9f69cb27099660df930c5884f36536f3fc45abc3d95bc309f6d49f64d44434",
+    "transparency": "6e31fd89a760a07638d947ee7a7584e0695ebe58b6bfa9c2b999baeeb677bd42"
+  },
+  "produced_by": {
+    "ppis": [
+      72,
+      150,
+      300
+    ],
+    "runner": "tooling/oracle/indesign/pdfx/run-jpeg.sh",
+    "script": "tooling/oracle/indesign/pdfx/export-jpeg.jsx"
+  },
+  "summary": {
+    "150": {
+      "images": 28,
+      "max_p99_de": 45.483,
+      "mean_de": 0.14,
+      "meets": 18
+    },
+    "300": {
+      "images": 28,
+      "max_p99_de": 45.483,
+      "mean_de": 0.14,
+      "meets": 18
+    },
+    "72": {
+      "images": 28,
+      "max_p99_de": 45.483,
+      "mean_de": 0.183,
+      "meets": 18
+    }
+  }
+}

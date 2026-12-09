@@ -26,7 +26,7 @@
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 2,
         "pdfx": null,
         "tagged": true,
@@ -36,11 +36,11 @@
         ],
         "version": "1.4"
       },
-      "paged_pdf_sha256": "39279e734eb0934ab85724f49182bce0a66d0371826eb2c5ead977b6363edf80",
+      "paged_pdf_sha256": "21c389b44eef4b284720450fe564e8d3ef3bbbba735f2674bcfcef9e810374df",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.006,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -49,7 +49,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.001,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -85,7 +85,7 @@
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 2,
         "pdfx": null,
         "tagged": false,
@@ -95,11 +95,11 @@
         ],
         "version": "1.4"
       },
-      "paged_pdf_sha256": "324a79e7e427c8940f00e3e9ab002249a4ebf9e12291f4f47f6f2ec62bafbb8e",
+      "paged_pdf_sha256": "2e5fb3ce87a8927bc94876ba3989b9d85173780dcd7f67d48a8c7f4357f5d110",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.006,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -108,7 +108,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.001,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -144,7 +144,7 @@
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 2,
         "pdfx": null,
         "tagged": false,
@@ -154,20 +154,20 @@
         ],
         "version": "1.5"
       },
-      "paged_pdf_sha256": "7176ca55ffb27f147cbed671f29570ef4b324649972619bc6e639f10706c1e16",
+      "paged_pdf_sha256": "62d6040cffca2933d7e09a60a1dfd0a9cd4c0de61d7dda92ed3151b24810e5e3",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.016,
+            "mean_de": 0.001,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.003,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -272,11 +272,11 @@
         ],
         "version": "1.3"
       },
-      "paged_pdf_sha256": "d002bf12dd07df64168e32716c5d9235c7edf2f772ea76d91dd593ca095b30ce",
+      "paged_pdf_sha256": "d072b70be9c01e2e990e203a2cc276d7c305bfb1434ae1d845092d41e66421b3",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.006,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -285,7 +285,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.001,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -331,11 +331,11 @@
         ],
         "version": "1.6"
       },
-      "paged_pdf_sha256": "2c347b792b6bb8a3e7f38973318720eebf0206a2c9feca1a7c518c5437983400",
+      "paged_pdf_sha256": "ad8b113e80c8f7963f9bcd9a795cfd90a52d71922941a0f39d543874f8d8501e",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.006,
+            "mean_de": 0.001,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -344,7 +344,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.001,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -378,14 +378,14 @@
       "name": "[Qualitativ hochwertiger Druck]",
       "paged": {
         "image_filters": [
-          "FlateDecode",
+          "DCTDecode",
           "none"
         ],
         "media_box": [
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 12,
         "pdfx": null,
         "tagged": true,
@@ -395,21 +395,21 @@
         ],
         "version": "1.4"
       },
-      "paged_pdf_sha256": "a9afa08716df0728d71b4d8c00adbb0180f1de21757322feb0d58bace1049855",
+      "paged_pdf_sha256": "c8414d5badf32f7edbc731093591d96e73e3785ccd948b06143786f111387b33",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 2.152,
-            "ssim": 0.9993
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.07,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 2,
@@ -417,8 +417,8 @@
         },
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 3,
@@ -426,81 +426,81 @@
         },
         {
           "metrics": {
-            "mean_de": 0.126,
-            "p99_de": 2.847,
-            "ssim": 0.9994
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 4,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.09,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 5,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.17,
-            "p99_de": 2.478,
-            "ssim": 0.9997
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 6,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.216,
-            "p99_de": 3.579,
-            "ssim": 0.9998
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.1,
-            "p99_de": 4.102,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.087,
-            "p99_de": 2.152,
-            "ssim": 0.999
+            "mean_de": 0.023,
+            "p99_de": 0.0,
+            "ssim": 0.9996
           },
           "page": 9,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.074,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.007,
+            "p99_de": 0.198,
+            "ssim": 0.9999
           },
           "page": 10,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.072,
-            "p99_de": 1.13,
-            "ssim": 0.9999
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 11,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.041,
-            "p99_de": 1.04,
-            "ssim": 0.9998
+            "mean_de": 0.007,
+            "p99_de": 0.0,
+            "ssim": 0.9999
           },
           "page": 12,
           "standing": "meets"
@@ -532,14 +532,14 @@
       "name": "[Druckausgabequalität]",
       "paged": {
         "image_filters": [
-          "FlateDecode",
+          "DCTDecode",
           "none"
         ],
         "media_box": [
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 12,
         "pdfx": null,
         "tagged": false,
@@ -549,21 +549,21 @@
         ],
         "version": "1.4"
       },
-      "paged_pdf_sha256": "919b7ffa39dcd8de8f3f82b1392dd7b9fe91e3e5bb36f0201c4caa0723b1a255",
+      "paged_pdf_sha256": "61ea6983712ea3e18765a2dc6dc55325ae460491e7136b278fc63e655a08a5a6",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 2.152,
-            "ssim": 0.9993
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.07,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 2,
@@ -571,8 +571,8 @@
         },
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 3,
@@ -580,81 +580,81 @@
         },
         {
           "metrics": {
-            "mean_de": 0.126,
-            "p99_de": 2.847,
-            "ssim": 0.9994
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 4,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.09,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 5,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.17,
-            "p99_de": 2.478,
-            "ssim": 0.9997
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 6,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.216,
-            "p99_de": 3.579,
-            "ssim": 0.9998
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.1,
-            "p99_de": 4.102,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.087,
-            "p99_de": 2.152,
-            "ssim": 0.999
+            "mean_de": 0.023,
+            "p99_de": 0.0,
+            "ssim": 0.9996
           },
           "page": 9,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.074,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.007,
+            "p99_de": 0.198,
+            "ssim": 0.9999
           },
           "page": 10,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.072,
-            "p99_de": 1.13,
-            "ssim": 0.9999
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 11,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.041,
-            "p99_de": 1.04,
-            "ssim": 0.9998
+            "mean_de": 0.007,
+            "p99_de": 0.0,
+            "ssim": 0.9999
           },
           "page": 12,
           "standing": "meets"
@@ -686,14 +686,14 @@
       "name": "[Kleinste Dateigröße]",
       "paged": {
         "image_filters": [
-          "FlateDecode",
+          "DCTDecode",
           "none"
         ],
         "media_box": [
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 12,
         "pdfx": null,
         "tagged": false,
@@ -703,115 +703,115 @@
         ],
         "version": "1.5"
       },
-      "paged_pdf_sha256": "759effbef880badf1ac0f63221ae1d4f9b8243d4fbfe5a305495e5b3787ba82b",
+      "paged_pdf_sha256": "b4f391853e00bd6fe7d85438172b446785d8ea41181ec7032c3a22980c556666",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.146,
-            "p99_de": 4.715,
-            "ssim": 0.9724
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 1,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.193,
-            "p99_de": 4.96,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 2,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.114,
-            "p99_de": 2.443,
-            "ssim": 0.9999
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 3,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.277,
-            "p99_de": 9.224,
-            "ssim": 0.9725
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 4,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.199,
-            "p99_de": 4.715,
-            "ssim": 0.9657
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 5,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.216,
-            "p99_de": 4.715,
-            "ssim": 0.9893
+            "mean_de": 0.016,
+            "p99_de": 0.256,
+            "ssim": 1.0
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.22,
-            "p99_de": 3.579,
-            "ssim": 0.9998
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.104,
-            "p99_de": 4.221,
-            "ssim": 0.9998
+            "mean_de": 0.011,
+            "p99_de": 0.939,
+            "ssim": 1.0
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.164,
-            "p99_de": 4.715,
-            "ssim": 0.972
+            "mean_de": 0.015,
+            "p99_de": 0.0,
+            "ssim": 0.9997
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.177,
-            "p99_de": 4.715,
-            "ssim": 0.9721
-          },
-          "page": 10,
-          "standing": "below"
-        },
-        {
-          "metrics": {
-            "mean_de": 0.192,
-            "p99_de": 4.706,
+            "mean_de": 0.032,
+            "p99_de": 0.204,
             "ssim": 0.9998
           },
-          "page": 11,
-          "standing": "below"
+          "page": 10,
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.151,
-            "p99_de": 4.404,
-            "ssim": 0.9996
+            "mean_de": 0.002,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 11,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.011,
+            "p99_de": 0.0,
+            "ssim": 0.9998
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "small"
@@ -1009,84 +1009,84 @@
         ],
         "version": "1.3"
       },
-      "paged_pdf_sha256": "8b349d7e4164f24c99eb268462983a99fa083b82426116f6eb2d1ff688b349ce",
+      "paged_pdf_sha256": "127c9e1ff9cc2c7e817442015e52363776eafbf45fc9cfca1aedacc341a90713",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 2.152,
-            "ssim": 0.9993
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.526,
-            "p99_de": 15.892,
-            "ssim": 0.9966
+            "mean_de": 0.019,
+            "p99_de": 0.344,
+            "ssim": 0.9987
           },
           "page": 2,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.288,
-            "p99_de": 7.769,
-            "ssim": 0.9978
+            "mean_de": 0.017,
+            "p99_de": 0.263,
+            "ssim": 0.9989
           },
           "page": 3,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.376,
-            "p99_de": 13.791,
-            "ssim": 0.9811
+            "mean_de": 0.016,
+            "p99_de": 0.527,
+            "ssim": 0.9984
           },
           "page": 4,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.103,
-            "p99_de": 2.152,
-            "ssim": 0.9989
+            "mean_de": 0.004,
+            "p99_de": 0.198,
+            "ssim": 0.9999
           },
           "page": 5,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.222,
-            "p99_de": 5.949,
-            "ssim": 0.9914
+            "mean_de": 0.024,
+            "p99_de": 0.256,
+            "ssim": 0.9974
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.218,
-            "p99_de": 3.579,
-            "ssim": 0.9998
+            "mean_de": 0.002,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.118,
-            "p99_de": 4.102,
-            "ssim": 0.9993
+            "mean_de": 0.003,
+            "p99_de": 0.0,
+            "ssim": 0.9995
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.147,
-            "p99_de": 2.152,
+            "mean_de": 0.099,
+            "p99_de": 0.0,
             "ssim": 0.9979
           },
           "page": 9,
@@ -1094,30 +1094,30 @@
         },
         {
           "metrics": {
-            "mean_de": 0.137,
-            "p99_de": 2.152,
-            "ssim": 0.9988
+            "mean_de": 0.007,
+            "p99_de": 0.198,
+            "ssim": 0.9999
           },
           "page": 10,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.537,
-            "p99_de": 16.188,
-            "ssim": 0.9966
+            "mean_de": 0.02,
+            "p99_de": 0.344,
+            "ssim": 0.9987
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.548,
-            "p99_de": 16.314,
-            "ssim": 0.9948
+            "mean_de": 0.025,
+            "p99_de": 0.314,
+            "ssim": 0.9975
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "x3"
@@ -1146,7 +1146,7 @@
       "name": "[PDF/X-4:2008]",
       "paged": {
         "image_filters": [
-          "FlateDecode",
+          "DCTDecode",
           "none"
         ],
         "media_box": [
@@ -1163,21 +1163,21 @@
         ],
         "version": "1.6"
       },
-      "paged_pdf_sha256": "541429ef917a17bf3ff62eec9d5bf4d6f65bf8031c6895b719143a132f86d2fb",
+      "paged_pdf_sha256": "7259605fc56acbc01c39b92fdf2fac64cfec426f0f0abd7fd64cce0a77a346a5",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 2.152,
-            "ssim": 0.9993
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.07,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 2,
@@ -1185,8 +1185,8 @@
         },
         {
           "metrics": {
-            "mean_de": 0.067,
-            "p99_de": 1.13,
+            "mean_de": 0.0,
+            "p99_de": 0.0,
             "ssim": 1.0
           },
           "page": 3,
@@ -1194,81 +1194,81 @@
         },
         {
           "metrics": {
-            "mean_de": 0.126,
-            "p99_de": 2.847,
-            "ssim": 0.9994
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 4,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.09,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 5,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.17,
-            "p99_de": 2.478,
-            "ssim": 0.9997
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 6,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.216,
-            "p99_de": 3.579,
-            "ssim": 0.9998
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.1,
-            "p99_de": 4.102,
-            "ssim": 0.9998
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.09,
-            "p99_de": 2.152,
-            "ssim": 0.9991
+            "mean_de": 0.02,
+            "p99_de": 0.0,
+            "ssim": 0.9998
           },
           "page": 9,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.077,
-            "p99_de": 2.152,
-            "ssim": 0.9992
+            "mean_de": 0.013,
+            "p99_de": 0.201,
+            "ssim": 0.9998
           },
           "page": 10,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.072,
-            "p99_de": 1.13,
-            "ssim": 0.9999
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 11,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.042,
-            "p99_de": 1.04,
-            "ssim": 0.9998
+            "mean_de": 0.007,
+            "p99_de": 0.0,
+            "ssim": 0.9999
           },
           "page": 12,
           "standing": "meets"
@@ -1280,6 +1280,7 @@
       "document": "images",
       "indesign": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -1296,17 +1297,18 @@
         ],
         "version": "1.4"
       },
-      "indesign_pdf_sha256": "148064367ee45b2a23793b35883a3ebbb518ed7a3b3adc86c616c48a7feeb5a0",
+      "indesign_pdf_sha256": "cf2f11670289d46e407cbf6e2f5119816db72484d92eadd12766623267b0956a",
       "name": "[Qualitativ hochwertiger Druck]",
       "paged": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 14,
         "pdfx": null,
         "tagged": true,
@@ -1316,11 +1318,11 @@
         ],
         "version": "1.4"
       },
-      "paged_pdf_sha256": "ff44f693c4bc95797e119e44c85f8f63f94b5d641cffc8f53c4443f2429e1d4a",
+      "paged_pdf_sha256": "5aa7308126344c42e666cb4b6b46fa4232d9daf22b5c1d0eb3952eb6d83ef4c1",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.004,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -1329,7 +1331,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.005,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -1338,7 +1340,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.005,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -1347,7 +1349,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.005,
+            "mean_de": 0.0,
             "p99_de": 0.0,
             "ssim": 1.0
           },
@@ -1356,7 +1358,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.008,
+            "mean_de": 0.004,
             "p99_de": 0.0,
             "ssim": 0.9997
           },
@@ -1365,84 +1367,84 @@
         },
         {
           "metrics": {
-            "mean_de": 1.349,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.023,
+            "p99_de": 0.754,
+            "ssim": 0.9998
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.349,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.005,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.349,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.022,
+            "p99_de": 0.756,
+            "ssim": 0.9999
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.35,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.022,
+            "p99_de": 0.638,
+            "ssim": 0.9991
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.35,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.015,
+            "p99_de": 0.507,
+            "ssim": 0.9999
           },
           "page": 10,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.35,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.024,
+            "p99_de": 0.692,
+            "ssim": 0.9994
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.349,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.046,
+            "p99_de": 0.751,
+            "ssim": 0.9984
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.35,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.02,
+            "p99_de": 0.54,
+            "ssim": 0.9992
           },
           "page": 13,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.35,
-            "p99_de": 15.15,
-            "ssim": 0.9843
+            "mean_de": 0.023,
+            "p99_de": 0.754,
+            "ssim": 0.9998
           },
           "page": 14,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "hqp"
@@ -1451,6 +1453,7 @@
       "document": "images",
       "indesign": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -1467,17 +1470,18 @@
         ],
         "version": "1.4"
       },
-      "indesign_pdf_sha256": "87e1d1ac9f86e8d2e7fb83ce5048eaabb3eeca64fe8f115287a4c240927e179e",
+      "indesign_pdf_sha256": "e414f8dd70f45d336f5f641637d3b67695fbcabd19b1d8923d2d0ecc8ce49b71",
       "name": "[Druckausgabequalität]",
       "paged": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 14,
         "pdfx": null,
         "tagged": false,
@@ -1487,11 +1491,11 @@
         ],
         "version": "1.4"
       },
-      "paged_pdf_sha256": "da73f42f4dba62f83b5d4d08894c6a3431bf6697c1d57b671a33d801d02c067f",
+      "paged_pdf_sha256": "935759f44bbbcbb4d16b9f8b1ffb83f6f3770d16fec155599368cb9418941a96",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.025,
             "p99_de": 1.154,
             "ssim": 0.9998
           },
@@ -1500,7 +1504,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.025,
             "p99_de": 1.154,
             "ssim": 0.9998
           },
@@ -1509,7 +1513,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.031,
+            "mean_de": 0.026,
             "p99_de": 1.154,
             "ssim": 0.9998
           },
@@ -1518,7 +1522,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.025,
             "p99_de": 1.154,
             "ssim": 0.9998
           },
@@ -1527,7 +1531,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.033,
+            "mean_de": 0.029,
             "p99_de": 1.154,
             "ssim": 0.9996
           },
@@ -1536,84 +1540,84 @@
         },
         {
           "metrics": {
-            "mean_de": 1.589,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.029,
+            "p99_de": 0.797,
+            "ssim": 0.9998
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.589,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.007,
+            "p99_de": 0.314,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.589,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.035,
+            "p99_de": 0.764,
+            "ssim": 0.9998
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.59,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.027,
+            "p99_de": 0.726,
+            "ssim": 0.9991
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.59,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.019,
+            "p99_de": 0.672,
+            "ssim": 0.9999
           },
           "page": 10,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.59,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 0.775,
+            "ssim": 0.9993
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.589,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.051,
+            "p99_de": 0.802,
+            "ssim": 0.9984
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.59,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.024,
+            "p99_de": 0.67,
+            "ssim": 0.9992
           },
           "page": 13,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.59,
-            "p99_de": 18.322,
-            "ssim": 0.9827
+            "mean_de": 0.029,
+            "p99_de": 0.798,
+            "ssim": 0.9998
           },
           "page": 14,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "press"
@@ -1622,6 +1626,7 @@
       "document": "images",
       "indesign": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -1638,17 +1643,18 @@
         ],
         "version": "1.5"
       },
-      "indesign_pdf_sha256": "1ca05a3df1b29c4c42681f05cda44defdcfeb105ef68fa203a497d268d210174",
+      "indesign_pdf_sha256": "190bf316eb082599f84479736d7dff602f89183fee7de96cc68fb623af377947",
       "name": "[Kleinste Dateigröße]",
       "paged": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
           595.3,
           841.9
         ],
-        "output_condition": "Custom",
+        "output_condition": null,
         "pages": 14,
         "pdfx": null,
         "tagged": false,
@@ -1658,133 +1664,133 @@
         ],
         "version": "1.5"
       },
-      "paged_pdf_sha256": "80e84b7f64e410cb5f7796fb26043f0a810073b3d7f67851f9477287ac98de01",
+      "paged_pdf_sha256": "6d068e4e1e4a4e4470ae7a4b982b70de7c258882f19229f4a1442f60dd82f21a",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.011,
+            "mean_de": 0.0,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 1,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.013,
+            "mean_de": 0.0,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 2,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.013,
+            "mean_de": 0.0,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 3,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.012,
+            "mean_de": 0.0,
             "p99_de": 0.0,
-            "ssim": 0.9999
+            "ssim": 1.0
           },
           "page": 4,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 0.017,
+            "mean_de": 0.004,
             "p99_de": 0.0,
-            "ssim": 0.9996
+            "ssim": 0.9997
           },
           "page": 5,
           "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.356,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.084,
+            "p99_de": 2.305,
+            "ssim": 0.9994
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.356,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.027,
+            "p99_de": 1.04,
+            "ssim": 0.9998
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.356,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.107,
+            "p99_de": 2.305,
+            "ssim": 0.9993
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.358,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.069,
+            "p99_de": 2.111,
+            "ssim": 0.9988
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.359,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.044,
+            "p99_de": 1.535,
+            "ssim": 0.9997
           },
           "page": 10,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.357,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.074,
+            "p99_de": 2.191,
+            "ssim": 0.999
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.356,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.102,
+            "p99_de": 2.305,
+            "ssim": 0.9981
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.359,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.065,
+            "p99_de": 2.144,
+            "ssim": 0.9989
           },
           "page": 13,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.358,
-            "p99_de": 15.15,
-            "ssim": 0.9841
+            "mean_de": 0.084,
+            "p99_de": 2.305,
+            "ssim": 0.9994
           },
           "page": 14,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "small"
@@ -1793,6 +1799,7 @@
       "document": "images",
       "indesign": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -1809,7 +1816,7 @@
         ],
         "version": "1.3"
       },
-      "indesign_pdf_sha256": "5a9b891ad8a31b5dda224ef9e3962f44695e20201a9c84e0f7722ac4c3dcdb85",
+      "indesign_pdf_sha256": "dbd944ed78b9c1a1df82a07937b03f2903a2f28b06595410c959ba5da3c9e923",
       "name": "[PDF/X-1a:2001]",
       "paged": {
         "image_filters": [
@@ -1829,7 +1836,7 @@
         ],
         "version": "1.3"
       },
-      "paged_pdf_sha256": "42a35d11691e79932e83a5f4d9080f1fd17f0d87ce197efa164c9f8a36a88aeb",
+      "paged_pdf_sha256": "61bc75edf6c84afd1542573f452e7eefd8f542f2d825f7caf3761fc5bbaaef71",
       "pages": [
         {
           "metrics": {
@@ -1878,84 +1885,84 @@
         },
         {
           "metrics": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.034,
+            "p99_de": 0.944,
+            "ssim": 0.9998
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.009,
+            "p99_de": 0.426,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.043,
+            "p99_de": 0.939,
+            "ssim": 0.9998
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.341,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.031,
+            "p99_de": 0.835,
+            "ssim": 0.9991
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.341,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.023,
+            "p99_de": 0.807,
+            "ssim": 0.9999
           },
           "page": 10,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.033,
+            "p99_de": 0.902,
+            "ssim": 0.9994
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.056,
+            "p99_de": 0.955,
+            "ssim": 0.9984
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.341,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.027,
+            "p99_de": 0.799,
+            "ssim": 0.9992
           },
           "page": 13,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.34,
-            "p99_de": 15.094,
-            "ssim": 0.9843
+            "mean_de": 0.034,
+            "p99_de": 0.944,
+            "ssim": 0.9998
           },
           "page": 14,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "x1a"
@@ -1964,6 +1971,7 @@
       "document": "images",
       "indesign": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -1980,10 +1988,11 @@
         ],
         "version": "1.3"
       },
-      "indesign_pdf_sha256": "d275c56e198ca2edfafd092f559a80e749df63e49a3911a8dbda2bb827a13405",
+      "indesign_pdf_sha256": "06d110270b5932b4035b06a40cd15bff6c88124fac76801843336a3643e84e90",
       "name": "[PDF/X-3:2002]",
       "paged": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -2000,11 +2009,11 @@
         ],
         "version": "1.3"
       },
-      "paged_pdf_sha256": "a355cd3155b21be740d2a5557a5ff19e5b98c4c3d91e0b4fe1dc0d8ba069e5a7",
+      "paged_pdf_sha256": "42ee9a2fb282183292c406b086eedd5aa15cf21ab88b75eb8508b641faf2bbdf",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.029,
+            "mean_de": 0.024,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2013,7 +2022,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.024,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2022,7 +2031,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.025,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2031,7 +2040,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.029,
+            "mean_de": 0.024,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2040,7 +2049,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.026,
             "p99_de": 0.275,
             "ssim": 0.9995
           },
@@ -2049,84 +2058,84 @@
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 1.008,
+            "ssim": 0.9997
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.007,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 1.032,
+            "ssim": 0.9998
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.028,
+            "p99_de": 0.821,
+            "ssim": 0.999
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.018,
+            "p99_de": 0.623,
+            "ssim": 0.9999
           },
           "page": 10,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 0.882,
+            "ssim": 0.9993
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.055,
+            "p99_de": 1.001,
+            "ssim": 0.9982
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.024,
+            "p99_de": 0.709,
+            "ssim": 0.9992
           },
           "page": 13,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 1.008,
+            "ssim": 0.9997
           },
           "page": 14,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "x3"
@@ -2135,6 +2144,7 @@
       "document": "images",
       "indesign": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -2151,10 +2161,11 @@
         ],
         "version": "1.6"
       },
-      "indesign_pdf_sha256": "e933f52235eaf702e572343b11326a8bd635f075430a724c3ee860b4f79a5dae",
+      "indesign_pdf_sha256": "3ee9a88951e83491cc81753ab3eec7df3c7fe71bfd905622aeb2bea8c947c7c7",
       "name": "[PDF/X-4:2008]",
       "paged": {
         "image_filters": [
+          "DCTDecode",
           "FlateDecode"
         ],
         "media_box": [
@@ -2171,11 +2182,11 @@
         ],
         "version": "1.6"
       },
-      "paged_pdf_sha256": "62a93eaf3364be34c4ba2cb7ad3fe50942ba8556baa3a61a67ef4549f17e99e8",
+      "paged_pdf_sha256": "154bdc83ddf022a16c59610dae0ce1ab77d37821e297c442160a53ad3da5585d",
       "pages": [
         {
           "metrics": {
-            "mean_de": 0.029,
+            "mean_de": 0.024,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2184,7 +2195,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.024,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2193,7 +2204,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.025,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2202,7 +2213,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.029,
+            "mean_de": 0.024,
             "p99_de": 0.275,
             "ssim": 0.9997
           },
@@ -2211,7 +2222,7 @@
         },
         {
           "metrics": {
-            "mean_de": 0.03,
+            "mean_de": 0.026,
             "p99_de": 0.275,
             "ssim": 0.9995
           },
@@ -2220,84 +2231,84 @@
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 1.008,
+            "ssim": 0.9997
           },
           "page": 6,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.007,
+            "p99_de": 0.0,
+            "ssim": 1.0
           },
           "page": 7,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 1.032,
+            "ssim": 0.9998
           },
           "page": 8,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.028,
+            "p99_de": 0.821,
+            "ssim": 0.999
           },
           "page": 9,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.018,
+            "p99_de": 0.623,
+            "ssim": 0.9999
           },
           "page": 10,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 0.882,
+            "ssim": 0.9993
           },
           "page": 11,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.582,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.055,
+            "p99_de": 1.001,
+            "ssim": 0.9982
           },
           "page": 12,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.024,
+            "p99_de": 0.709,
+            "ssim": 0.9992
           },
           "page": 13,
-          "standing": "below"
+          "standing": "meets"
         },
         {
           "metrics": {
-            "mean_de": 1.583,
-            "p99_de": 18.227,
-            "ssim": 0.9827
+            "mean_de": 0.03,
+            "p99_de": 1.008,
+            "ssim": 0.9997
           },
           "page": 14,
-          "standing": "below"
+          "standing": "meets"
         }
       ],
       "preset": "x4"
@@ -2305,7 +2316,8 @@
   ],
   "inputs": {
     "basic": "66d0036958177a4d3e2bb96021705a755df80c97804988dda60ef1c12e7ef137",
-    "images": "c10358d253986553537c2f3fdd80bc067a5044e52a79a65581c0c9834aaf5440",
+    "images": "2821889b37458e6b4dcb95e17742a6c86a52f7df3902228ea4fd118259996ddf",
+    "images/photo.webp": "cd9f69cb27099660df930c5884f36536f3fc45abc3d95bc309f6d49f64d44434",
     "transparency": "6e31fd89a760a07638d947ee7a7584e0695ebe58b6bfa9c2b999baeeb677bd42"
   },
   "produced_by": {

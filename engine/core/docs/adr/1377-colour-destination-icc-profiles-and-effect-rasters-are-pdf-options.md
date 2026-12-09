@@ -77,4 +77,21 @@ The presets lane (ADR 1359) left these differences from InDesign 20.0.1's six pr
 
 ## Consequences
 
-PRESETS_RESULTS
+The presets lane, re-recorded against InDesign 20.0.1's exports with this decision, the
+pictures of ADR 1375 and the blending space of ADR 1376: all 168 pages of the six presets meet
+the bar, where 82 did not; the lane's ratchet is 0. By the groups that were below:
+
+| Pages                                                              | Pages | Max mean ΔE | Max p99 ΔE | Min SSIM |
+| ------------------------------------------------------------------ | ----: | ----------: | ---------: | -------: |
+| The pictures (`images` 6–14 under every preset)                    |    54 |       0.107 |      2.305 |   0.9981 |
+| Smallest File Size, `transparency`                                 |    12 |       0.032 |      0.939 |   0.9997 |
+| PDF/X-3, every document                                            |    28 |       0.099 |      1.032 |   0.9974 |
+| `transparency` 4, 7, 8 under High Quality Print, Press, PDF/X-4    |     9 |       0.001 |          0 |        1 |
+
+The last group was the viewer, not paged's compositing: macOS Quartz (PDFKit), a second
+renderer, drew the old export with `ICCBased` CMYK below the bar too (p99 10.658, 3.220 and
+6.698 on pages 4, 7 and 8), and the same export with device CMYK meeting it on pages 7 and 8
+(page 4: mean 0.062, p99 2.815), as poppler draws it on all three.
+
+Not done: the profile InDesign's presets convert to (`pdfDestinationProfile`) is always sRGB
+here, and the image exports do not offer `richBlack` (ADR 1378).

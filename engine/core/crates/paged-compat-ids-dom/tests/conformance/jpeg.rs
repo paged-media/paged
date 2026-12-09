@@ -44,9 +44,10 @@ use crate::presets::{host_with_inputs, input_digests, metrics, sha256, DOCUMENTS
 /// The resolutions, ppi (run-jpeg.sh names the same).
 const PPIS: &[u32] = &[72, 150, 300];
 
-/// How many recorded images miss paged-fidelity's bar. A ratchet: it only
-/// falls (engine ADR 1378 names them and why).
-const BELOW: usize = 0;
+/// How many recorded images miss paged-fidelity's bar, of 84: the first
+/// recording's count. A ratchet: it only falls (engine ADR 1378 names them
+/// and why).
+const BELOW: usize = 30;
 
 fn recording_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/jpeg-oracle.json")

@@ -63,8 +63,8 @@ pub(crate) const DOCUMENTS: &[&str] = &["basic", "transparency", "images"];
 const DPI: u32 = 72;
 
 /// How many recorded pages miss paged-fidelity's bar, of 168. A ratchet:
-/// it only falls (engine ADR 1359 names them and why).
-const BELOW: usize = 82;
+/// it only falls (engine ADRs 1359 and 1377 name them and why).
+const BELOW: usize = 0;
 
 /// The metadata fields a preset sets, which paged's PDF must share with
 /// InDesign's.
