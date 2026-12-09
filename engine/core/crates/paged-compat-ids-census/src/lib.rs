@@ -90,6 +90,10 @@ pub struct ScriptReport {
     pub usage: Usage,
     /// Why the parser refused the script, when it did.
     pub parse_error: Option<String>,
+    /// The files its `#include` directives name and the folders its
+    /// `#includepath` ones do, as written (engine ADR 1370).
+    pub include_files: Vec<String>,
+    pub include_dirs: Vec<String>,
 }
 
 /// Parses with Boa, treating a parser panic as a refusal.
@@ -144,6 +148,8 @@ pub fn analyse(extension: &str, bytes: &[u8]) -> ScriptReport {
         host: d.host,
         usage,
         parse_error,
+        include_files: d.include_files.clone(),
+        include_dirs: d.include_dirs.clone(),
     }
 }
 

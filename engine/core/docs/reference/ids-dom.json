@@ -501,202 +501,202 @@
     }
   },
   "census": {
-    "weightedMembers": 79.6,
-    "servedUsage": 13469,
-    "totalUsage": 16915,
-    "members": 854,
-    "served": 479,
+    "weightedMembers": 66.2,
+    "servedUsage": 22481,
+    "totalUsage": 33944,
+    "members": 1018,
+    "served": 503,
     "bySource": {
-      "collections": 738,
-      "enumerations": 1137,
-      "language": 3980,
-      "objectModel": 7614
+      "collections": 921,
+      "enumerations": 1693,
+      "language": 9458,
+      "objectModel": 10409
     },
     "unserved": [
       [
         "show",
-        154
+        194
       ],
       [
         "text",
-        123
-      ],
-      [
-        "onClick",
-        82
-      ],
-      [
-        "alignChildren",
-        61
-      ],
-      [
-        "enabled",
-        61
+        164
       ],
       [
         "preferredSize",
-        60
+        110
       ],
       [
         "orientation",
-        59
+        109
+      ],
+      [
+        "enabled",
+        108
       ],
       [
         "addEventListener",
-        52
+        107
       ],
       [
         "activeWindow",
-        47
-      ],
-      [
-        "layoutWindows",
-        46
-      ],
-      [
-        "unload",
-        46
-      ],
-      [
-        "setup",
-        45
+        94
       ],
       [
         "margins",
-        43
+        93
       ],
       [
-        "target",
-        38
+        "layoutWindows",
+        92
       ],
       [
-        "alignment",
-        37
+        "setup",
+        92
+      ],
+      [
+        "onClick",
+        87
       ],
       [
         "active",
-        35
-      ],
-      [
-        "marginBottom",
-        32
-      ],
-      [
-        "marginLeft",
-        32
-      ],
-      [
-        "marginRight",
-        32
-      ],
-      [
-        "marginTop",
-        32
-      ],
-      [
-        "spacing",
-        32
-      ],
-      [
-        "helpTip",
-        31
+        83
       ],
       [
         "children",
-        30
+        81
       ],
       [
-        "onChange",
-        28
+        "spacing",
+        80
+      ],
+      [
+        "helpTip",
+        79
       ],
       [
         "center",
-        27
+        78
       ],
       [
         "items",
-        26
-      ],
-      [
-        "window",
-        25
-      ],
-      [
-        "activePage",
-        24
+        75
       ],
       [
         "minimumSize",
-        24
-      ],
-      [
-        "transformReferencePoint",
-        22
-      ],
-      [
-        "onChanging",
-        21
-      ],
-      [
-        "x",
-        21
-      ],
-      [
-        "y",
-        21
+        74
       ],
       [
         "init",
-        20
+        70
       ],
       [
         "layout",
-        20
+        69
       ],
       [
-        "data",
-        18
+        "x",
+        69
       ],
       [
-        "doc",
-        18
+        "y",
+        69
       ],
       [
         "hide",
-        18
+        67
+      ],
+      [
+        "ok",
+        67
       ],
       [
         "removeAll",
-        18
+        67
       ],
       [
-        "run",
-        18
+        "window",
+        66
+      ],
+      [
+        "data",
+        65
+      ],
+      [
+        "alignChildren",
+        64
+      ],
+      [
+        "__class__",
+        59
+      ],
+      [
+        "Log",
+        58
+      ],
+      [
+        "send",
+        58
+      ],
+      [
+        "translateKeyString",
+        57
+      ],
+      [
+        "LINE",
+        56
+      ],
+      [
+        "measureString",
+        56
+      ],
+      [
+        "prefix",
+        56
+      ],
+      [
+        "toHexa",
+        56
+      ],
+      [
+        "toXMLString",
+        55
+      ],
+      [
+        "DQ",
+        54
+      ],
+      [
+        "LINEs",
+        54
+      ],
+      [
+        "X1",
+        54
       ]
     ],
-    "weightedMembersServer": 89.9,
-    "serverServedUsage": 11707,
-    "serverTotalUsage": 13019,
-    "desktopMembers": 387,
-    "desktopUsage": 3896,
-    "scriptsCovered": 48.0,
-    "scriptsCoveredServer": 73.8,
+    "weightedMembersServer": 78.7,
+    "serverServedUsage": 19406,
+    "serverTotalUsage": 24663,
+    "desktopMembers": 480,
+    "desktopUsage": 9281,
+    "scriptsCovered": 41.5,
+    "scriptsCoveredServer": 68.3,
     "scripts": {
       "rule": "A script is a desktop script when it uses ScriptUI (Window, ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, selection, active document or window, dialog object, copy or paste: Adobe's public documentation, cited there); compiled scripts count apart. A member is left out of the server's weighted coverage when it is listed, or when every census script that uses it is a desktop script.",
       "total": 798,
-      "covered": 383,
-      "server": 355,
-      "serverCovered": 262,
-      "desktopOnly": 440,
+      "covered": 331,
+      "server": 319,
+      "serverCovered": 218,
+      "desktopOnly": 476,
       "compiled": 3,
       "blocking": [
         [
-          "layer",
-          11
+          "addEventListener",
+          13
         ],
         [
-          "addEventListener",
-          10
+          "layer",
+          11
         ],
         [
           "units",
@@ -707,12 +707,12 @@
           8
         ],
         [
-          "text",
+          "target",
           8
         ],
         [
-          "target",
-          6
+          "text",
+          8
         ],
         [
           "w",
@@ -727,7 +727,15 @@
           6
         ],
         [
-          "Log",
+          "DQ",
+          5
+        ],
+        [
+          "LINEs",
+          5
+        ],
+        [
+          "body",
           5
         ],
         [
@@ -747,7 +755,27 @@
           5
         ],
         [
+          "CRLF",
+          4
+        ],
+        [
+          "Log",
+          4
+        ],
+        [
+          "__class__",
+          4
+        ],
+        [
+          "children",
+          4
+        ],
+        [
           "classList",
+          4
+        ],
+        [
+          "out",
           4
         ],
         [
@@ -771,23 +799,31 @@
           4
         ],
         [
-          "ui",
-          4
+          "BK",
+          3
+        ],
+        [
+          "BKBK",
+          3
+        ],
+        [
+          "BKSL",
+          3
+        ],
+        [
+          "BKuZ",
+          3
         ],
         [
           "CLOSE_UPDATE_SAFELY",
           3
         ],
         [
-          "CRLF",
+          "LF",
           3
         ],
         [
-          "DQ",
-          3
-        ],
-        [
-          "LINEs",
+          "LINE",
           3
         ],
         [
@@ -795,60 +831,24 @@
           3
         ],
         [
-          "body",
+          "SLs",
           3
         ],
         [
-          "canPutXMP",
+          "SPCE",
           3
         ],
         [
-          "checked",
+          "SQ",
           3
         ],
         [
-          "closeFile",
+          "X1",
           3
         ],
         [
-          "directory",
+          "_BK",
           3
-        ],
-        [
-          "eventType",
-          3
-        ],
-        [
-          "getXMP",
-          3
-        ],
-        [
-          "items",
-          3
-        ],
-        [
-          "presets",
-          3
-        ],
-        [
-          "putXMP",
-          3
-        ],
-        [
-          "textFont",
-          3
-        ],
-        [
-          "toggle",
-          3
-        ],
-        [
-          "writeFile",
-          3
-        ],
-        [
-          "BK",
-          2
         ]
       ]
     }

@@ -11,8 +11,8 @@
   `alias`; `src/uxp/mod.rs`, `UXP_MEMBERS`; `src/dom/scripts.rs`, `app.activeScript`;
   `src/es/prelude.js`, an error's `description`; `dom/errors.toml`), the conformance cases
   `enum-aliases`, `active-script` and `uxp-require`, `docs/reference/ids-dom.json`,
-  `ids-conformance.json`; `paged-compat-ids-census` (`.jsxlib` libraries, `sources.toml`,
-  `docs/reference/ids-census.json`); the recorder's UXP lane
+  `ids-conformance.json`; `paged-compat-ids-census` (`.jsxlib` libraries, the `#include`s
+  followed, `sources.toml`, `docs/reference/ids-census.json`); the recorder's UXP lane
   (`tooling/oracle/indesign/scripting/run-script.sh`).
 
 ## Context
@@ -65,16 +65,44 @@ ExtendScript's `$`, but the census did not know them.
    definitions in `.jsxlib` files, which the census did not read, so its own API
    (`$$.unload()`, the first entry of the queue, in 14 server scripts) counted as InDesign
    members. A `.jsxlib` file is now read for the names it defines, as a library: it is no
-   script, has no row and counts no member use (`Census::define`; the default globs and
-   IdExtenso's `include` name it). IdExtenso's libraries are not JavaScript Boa parses, so the
-   lexical scan records the same two definitions the parser's walk does: a function as an
-   object literal's key (`{ unload: function`) and a function assigned to a member
-   (`.name = function`); the 29 scripts scanned lexically gain them too. The members' counts are
-   unchanged; only the rows lose the names their source defines. `scriptsCoveredServer` goes
-   from 245 to 262 of 355 by this correction alone, `scriptsCovered` from 359 to 383 of 798;
-   `weightedMembers` does not move. The census says nothing of whether IdExtenso's framework
-   runs under paged, and the members its libraries use are not counted, as before.
-6. **The recorder's UXP lane answers.** ADR 1359 left `uxp-require` pending because the lane's
+   script and has no row (`Census::define`; the default globs and IdExtenso's `include` name
+   it). IdExtenso's libraries are not JavaScript Boa parses, so the lexical scan records the
+   same two definitions the parser's walk does: a function as an object literal's key
+   (`{ unload: function`) and a function assigned to a member (`.name = function`); the 29
+   scripts scanned lexically gain them too. By itself this took
+   `$$.unload()` out of the server scripts' rows: `scriptsCoveredServer` 245 → 262 of 355. That
+   overstated them, since the members the libraries themselves use were counted nowhere: a
+   script whose framework touches a member paged does not serve does not run. Item 6 closes it.
+6. **A script takes in what it includes, transitively.** A script's row holds the members of
+   every file it `#include`s (or `//@include`s), and of what those include, as its own uses:
+   IdExtenso's scripts `#include '../$$.jsxinc'`, which includes `core/$$.Root.jsxlib`,
+   `$$.Env.jsxlib`, `$$.JSON.jsxlib` and the rest; their InDesign members (`$$.Env.jsxlib`
+   reads `app.activeWindow`, `layoutWindows` and `activeDocument`) are now the script's. An
+   include is looked for beside the including file, then in each `#includepath` folder, the
+   file name's case ignored (the Mac's file system ignores it); a library (`.jsxlib`) is parsed,
+   or scanned lexically, for its uses as well as its definitions, and is still no script.
+   IdExtenso's own loader is `#include`; every `$.evalFile` the census sees computes its path,
+   so none is followed. Of the census's includes 294 are followed and 111 name no file of their
+   source (examples in comments, `path/to/$$.jsxinc`, and `.jsxres` resources the census does
+   not read); `totals` publishes both. **Weighting:** ADR 1344 weighs a member by the scripts
+   that use it, so an included file's members count once for each script that includes it, in
+   the rows and in `members`. ADR 1359's definitions still leave a row; a value assigned to a
+   member (`String.CRLF = String.CR + String.LF`) is a use, not a definition, as it was.
+   The rule moved the four numbers once, recorded with `dom-gen --allow-fall`; they rise from
+   this baseline again:
+
+   | | before (item 5) | after (transitive) |
+   |---|---|---|
+   | `scriptsCovered` | 383 of 798 (48.0 %) | 331 of 798 (41.5 %) |
+   | `scriptsCoveredServer` | 262 of 355 (73.8 %) | 218 of 319 (68.3 %) |
+   | `weightedMembers` | 79.6 % | 66.2 % |
+   | `weightedMembersServer` | 89.9 % | 78.7 % |
+
+   Member uses go from 16 915 to 33 944. 36 scripts leave the server's count, desktop scripts
+   by ADR 1359's rule now that their framework's `activeWindow` and `layoutWindows` are theirs;
+   IdExtenso's constants (`DQ`, `LINEs`, `CRLF`, `__class__`, its Random module's `out`)
+   block others. This is the measure of whether a script runs.
+7. **The recorder's UXP lane answers.** ADR 1359 left `uxp-require` pending because the lane's
    wrapper never wrote its result. InDesign 20.0.1 runs a UXP script after the `doScript` that
    starts it returns, and keeps the script's context only while its top-level promise is
    pending: the wrapper started its work as a floating async function, which never resumed. The
@@ -88,9 +116,12 @@ ExtendScript's `$`, but the census did not know them.
 
 ## Consequences
 
-- **Coverage.** `weightedMembers` 78.0 % (from 76.8 %), `weightedMembersServer` 88.0 % (from
-  86.8 %), `scriptsCovered` 39.5 % (from 35.0 %), `scriptsCoveredServer` 61.4 % (218 of 355,
-  from 198), moved by the aliases, the UXP names, `activeScript` and `description`.
+- **Coverage.** The aliases, the UXP names, `activeScript` and `description` took
+  `weightedMembers` to 78.0 % (from 76.8 %), `weightedMembersServer` to 88.0 % (from 86.8 %),
+  `scriptsCovered` to 39.5 % (from 35.0 %) and `scriptsCoveredServer` to 61.4 % (218 of 355,
+  from 198); ADRs 1371–1374 and item 5 to 79.6 %, 89.9 %, 48.0 % and 73.8 % (262 of 355).
+  Item 6 sets the baseline the ratchet rises from: 66.2 %, 78.7 %, 41.5 % and 68.3 % (218 of
+  319).
 - **Conformance.** 54 cases, 53 passing in every dimension; `xml-import` keeps its one
   recorded difference (ADR 1359).
 - **`xml-import` keeps its U+FEFF difference.** InDesign's `contents` of a story with tagged

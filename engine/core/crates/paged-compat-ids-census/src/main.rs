@@ -180,6 +180,11 @@ fn summary(c: &Census, rules: Rules) {
     eprintln!("lexical         {}", pct(c.method_count(Method::Lexical)));
     eprintln!("jsxbin          {}", pct(c.method_count(Method::Jsxbin)));
     eprintln!("uxp             {}", pct(c.language_count(Language::Uxp)));
+    let includes = c.includes();
+    eprintln!(
+        "includes        {} followed, {} not found in their source",
+        includes.followed, includes.unresolved
+    );
     for f in Feature::ALL {
         eprintln!("  {:<18} {}", f.name(), pct(c.feature_count(f)));
     }
