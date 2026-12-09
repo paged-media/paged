@@ -22,7 +22,8 @@
 //! The jobs are counted after a warm-up of [`WARM_UP`] jobs of the same
 //! mix, which nothing measures: an instance's caches fill and its
 //! allocator settles over its first few hundred jobs. After each round,
-//! with nothing running, both servers' process trees are sampled: resident
+//! with nothing running, both servers' process trees are sampled at rest
+//! (once a server's idle call threads have left, [`AT_REST`]): resident
 //! memory, open files, threads, processes, and the files in their
 //! temporary folders and the job store.
 //!
@@ -71,6 +72,12 @@ const CLIENTS: usize = 4;
 const MAX_JOBS: usize = 64;
 /// Resident memory after the last round, against after the first.
 const STABLE_MEMORY: f64 = 1.05;
+/// How long a round's end is waited out before the sample: a server's
+/// call threads come and go with its clients, and an idle one leaves after
+/// [`paged_serve::CALL_THREAD_KEEP_ALIVE`]; once it has, a server holds
+/// only its fixed threads, and one thread more is one that never left.
+const AT_REST: Duration =
+    Duration::from_secs(1).saturating_add(paged_serve::CALL_THREAD_KEEP_ALIVE);
 
 /// The operations, in the order the jobs take them.
 const OPS: [&str; 7] = [
@@ -88,11 +95,11 @@ const OPS: [&str; 7] = [
 const TARGETS: [(&str, f64, f64); 7] = [
     ("jobs:export", 30_000.0, 1_000.0),
     ("jobs:merge", 30_000.0, 1_000.0),
-    ("jobs:script", 20_000.0, 500.0),
-    ("jobs:fail", 20_000.0, 500.0),
-    ("soap:script", 20_000.0, 250.0),
-    ("soap:export", 30_000.0, 1_000.0),
-    ("soap:fail", 20_000.0, 250.0),
+    ("jobs:script", 20_000.0, 1_000.0),
+    ("jobs:fail", 20_000.0, 1_250.0),
+    ("soap:script", 20_000.0, 500.0),
+    ("soap:export", 30_000.0, 750.0),
+    ("soap:fail", 20_000.0, 500.0),
 ];
 
 /// A server started by the `paged` binary, killed when dropped.
@@ -583,6 +590,7 @@ fn the_servers_hold_steady_over_a_soak() {
     for round in 0..ROUNDS {
         let end = ((round + 1) * per_round).min(jobs);
         run(WARM_UP + round * per_round, WARM_UP + end, true);
+        std::thread::sleep(AT_REST);
         samples.push([sample(&job_server), sample(&soap_server)]);
         eprintln!(
             "soak: {end} jobs in {:.0} s; jobs {:?}; soap {:?}",

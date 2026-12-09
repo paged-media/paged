@@ -42,6 +42,12 @@ use crate::{
     ConnId, ConnectionCtx, HttpVersion, Log, Rejection, Request, RequestLog, Response, Service,
 };
 
+/// How long a call thread, the one a service call runs on, outlives its
+/// last call. Calls come and go with the clients, so the threads do too:
+/// a server at rest holds only its fixed threads once this has passed
+/// since its last call (the soak counts them then, engine ADR 1365).
+pub const CALL_THREAD_KEEP_ALIVE: Duration = Duration::from_secs(2);
+
 /// The server's timeouts, its limits and its log (engine ADR 1366: every
 /// listener is bounded in the connections it holds, the size of a request's
 /// head, the time a client may take; a service bounds its bodies).
@@ -231,7 +237,8 @@ impl Server {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_io()
             .enable_time()
-            .thread_name("paged-serve")
+            .thread_name("paged-serve-call")
+            .thread_keep_alive(CALL_THREAD_KEEP_ALIVE)
             .build()?;
         let addrs = self.listeners.iter().map(|(_, a, _)| *a).collect();
         let (stop, stopping) = watch::channel(false);

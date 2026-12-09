@@ -86,8 +86,8 @@ pub use pool::{
     InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory, WARM_ENV,
 };
 pub use server::{
-    Commands, Config, Routes, Server, ServerHandle, Stopper, DEFAULT_MAX_CONNECTIONS,
-    DEFAULT_MAX_HEAD,
+    Commands, Config, Routes, Server, ServerHandle, Stopper, CALL_THREAD_KEEP_ALIVE,
+    DEFAULT_MAX_CONNECTIONS, DEFAULT_MAX_HEAD,
 };
 pub use types::{ConnId, ConnectionCtx, HttpVersion, Rejection, Request, Response};
 
