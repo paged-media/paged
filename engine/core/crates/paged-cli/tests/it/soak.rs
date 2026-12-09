@@ -93,17 +93,18 @@ const OPS: [&str; 7] = [
 /// Each operation's p95 target in milliseconds: on the debug build the
 /// tests run (a CI runner), and on a release build (the 10 000-job soak).
 /// Each is about 1.5 times the worst p95 measured, rounded up to the next
-/// 250 ms (engine ADR 1365): the release column over three runs on a
-/// machine other work kept at a load of 10 to 18 on 16 cores, so the
-/// tail is mostly that load's; the p50 is the operation's own cost.
+/// 250 ms (engine ADR 1365): the debug column from core-ci's 300-job runs,
+/// the release column over three runs on a machine other work kept at a
+/// load of 10 to 18 on 16 cores, so its tail is mostly that load's; the
+/// p50 is the operation's own cost.
 const TARGETS: [(&str, f64, f64); 7] = [
-    ("jobs:export", 30_000.0, 1_250.0),
-    ("jobs:merge", 30_000.0, 1_250.0),
-    ("jobs:script", 20_000.0, 1_250.0),
-    ("jobs:fail", 20_000.0, 1_250.0),
-    ("soap:script", 20_000.0, 500.0),
-    ("soap:export", 30_000.0, 750.0),
-    ("soap:fail", 20_000.0, 750.0),
+    ("jobs:export", 250.0, 1_250.0),
+    ("jobs:merge", 250.0, 1_250.0),
+    ("jobs:script", 500.0, 1_250.0),
+    ("jobs:fail", 250.0, 1_250.0),
+    ("soap:script", 500.0, 500.0),
+    ("soap:export", 500.0, 750.0),
+    ("soap:fail", 500.0, 750.0),
 ];
 
 /// A server started by the `paged` binary, killed when dropped.
