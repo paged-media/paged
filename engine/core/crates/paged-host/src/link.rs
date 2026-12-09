@@ -756,7 +756,7 @@ mod tests {
             map: vec![("/mnt/share".into(), outside.clone())],
             roots: None,
         };
-        let confined = open.clone().confined_to(&[root.clone()]);
+        let confined = open.clone().confined_to(std::slice::from_ref(&root));
         let ways_out = [
             secret.to_string_lossy().into_owned(),
             format!("file://{}", secret.display()),
