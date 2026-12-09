@@ -510,8 +510,15 @@ properties_child = true
 # table of byte-string keys.
 [[export]]
 file = "crates/idml-export/src/preferences.rs"
-item = "patch_transparency_preference"
+item = "patch_global_light"
 attributes = ["GlobalLightAngle", "GlobalLightAltitude"]
+elements = ["TransparencyPreference"]
+
+# Engine ADR 1376 — the blending space, patched onto the same element.
+[[export]]
+file = "crates/idml-export/src/preferences.rs"
+item = "patch_transparency_preference"
+attributes = ["BlendingSpace"]
 elements = ["TransparencyPreference"]
 
 # Typed <Properties> children.

@@ -16,16 +16,16 @@
     "documents": 305
   },
   "counts": {
-    "rows": 1714,
+    "rows": 1715,
     "elements": 144,
-    "attributes": 770,
-    "imported": 1483,
-    "exported": 1227,
-    "importedAndExported": 996,
+    "attributes": 771,
+    "imported": 1484,
+    "exported": 1228,
+    "importedAndExported": 997,
     "importOnly": 487,
     "exportOnly": 231,
     "propertiesChild": 61,
-    "importerReadSites": 1106,
+    "importerReadSites": 1107,
     "exporterWriteSites": 1202,
     "unresolved": 0,
     "partRows": 4150,
@@ -34,19 +34,19 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 135581,
+      "covered": 135852,
       "total": 633952,
-      "value": 0.213866
+      "value": 0.214294
     },
     "impactImport": {
-      "covered": 26913,
+      "covered": 26915,
       "total": 54667,
-      "value": 0.492308
+      "value": 0.492345
     },
     "weightedExport": {
-      "covered": 99501,
+      "covered": 99772,
       "total": 633952,
-      "value": 0.156954
+      "value": 0.157381
     },
     "misplacedReads": 30,
     "unseenReads": 438,
@@ -1332,7 +1332,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": null
     },
@@ -1350,7 +1350,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": null
     },
@@ -2984,7 +2984,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 921
+        "line": 924
       },
       "exportSource": null
     },
@@ -3027,7 +3027,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -3050,7 +3050,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7496,7 +7496,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7519,7 +7519,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7717,7 +7717,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -7740,7 +7740,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -10376,7 +10376,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -10399,7 +10399,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -13202,7 +13202,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 793
+        "line": 796
       },
       "exportSource": null
     },
@@ -13221,7 +13221,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 790
+        "line": 793
       },
       "exportSource": null
     },
@@ -13240,7 +13240,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 792
+        "line": 795
       },
       "exportSource": null
     },
@@ -13259,7 +13259,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 791
+        "line": 794
       },
       "exportSource": null
     },
@@ -13278,7 +13278,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 789
+        "line": 792
       },
       "exportSource": null
     },
@@ -13297,7 +13297,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 794
+        "line": 797
       },
       "exportSource": null
     },
@@ -13316,7 +13316,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 795
+        "line": 798
       },
       "exportSource": null
     },
@@ -17452,7 +17452,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17475,7 +17475,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17608,7 +17608,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -17631,7 +17631,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -20272,7 +20272,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -20295,7 +20295,7 @@
       ],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": {
         "file": "crates/idml-export/src/text_variables.rs",
@@ -37343,7 +37343,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 950
+        "line": 953
       },
       "exportSource": null
     },
@@ -37361,7 +37361,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 949
+        "line": 952
       },
       "exportSource": null
     },
@@ -37900,6 +37900,30 @@
     },
     {
       "element": "TransparencyPreference",
+      "attribute": "BlendingSpace",
+      "kind": "attr",
+      "importerField": "TransparencyPreference.blending_space",
+      "coarseType": "enum",
+      "imported": true,
+      "exported": true,
+      "importParts": [
+        "Resources/Preferences",
+        "designmap"
+      ],
+      "exportParts": [
+        "Resources/Preferences"
+      ],
+      "source": {
+        "file": "crates/idml-import/src/designmap.rs",
+        "line": 771
+      },
+      "exportSource": {
+        "file": "crates/idml-export/src/preferences.rs",
+        "line": 535
+      }
+    },
+    {
+      "element": "TransparencyPreference",
       "attribute": "GlobalLightAltitude",
       "kind": "attr",
       "importerField": "TransparencyPreference.global_light_altitude",
@@ -37919,7 +37943,7 @@
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
-        "line": 530
+        "line": 545
       }
     },
     {
@@ -37943,7 +37967,7 @@
       },
       "exportSource": {
         "file": "crates/idml-export/src/preferences.rs",
-        "line": 529
+        "line": 544
       }
     },
     {
@@ -38045,7 +38069,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 776
+        "line": 779
       },
       "exportSource": null
     },
@@ -38064,7 +38088,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 778
+        "line": 781
       },
       "exportSource": null
     },
@@ -38083,7 +38107,7 @@
       "exportParts": [],
       "source": {
         "file": "crates/idml-import/src/designmap.rs",
-        "line": 777
+        "line": 780
       },
       "exportSource": null
     },
@@ -45720,7 +45744,7 @@
     {"part":"Resources/Styles","element":"TransformAttributeOption","attribute":"TransformAttrLeftReference","kind":"attr","docCount":84,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Styles","element":"TransformAttributeOption","attribute":"TransformAttrRefAnchorPoint","kind":"attr","docCount":84,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
     {"part":"Resources/Styles","element":"TransformAttributeOption","attribute":"TransformAttrTopReference","kind":"attr","docCount":84,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},
-    {"part":"Resources/Preferences","element":"TransparencyPreference","attribute":"BlendingSpace","kind":"attr","docCount":271,"nonModalDocs":2,"imported":false,"exported":false,"readElsewhere":false},
+    {"part":"Resources/Preferences","element":"TransparencyPreference","attribute":"BlendingSpace","kind":"attr","docCount":271,"nonModalDocs":2,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"TransparencyPreference","attribute":"GlobalLightAltitude","kind":"attr","docCount":271,"nonModalDocs":0,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Preferences","element":"TransparencyPreference","attribute":"GlobalLightAngle","kind":"attr","docCount":271,"nonModalDocs":0,"imported":true,"exported":true,"readElsewhere":false},
     {"part":"Resources/Styles","element":"TrapPreset","attribute":"BlackColorThreshold","kind":"attr","docCount":271,"nonModalDocs":0,"imported":false,"exported":false,"readElsewhere":false},

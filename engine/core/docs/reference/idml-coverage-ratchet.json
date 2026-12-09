@@ -8,19 +8,19 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 135581,
+      "covered": 135852,
       "total": 633952,
-      "value": 0.213866
+      "value": 0.214294
     },
     "impactImport": {
-      "covered": 26913,
+      "covered": 26915,
       "total": 54667,
-      "value": 0.492308
+      "value": 0.492345
     },
     "weightedExport": {
-      "covered": 99501,
+      "covered": 99772,
       "total": 633952,
-      "value": 0.156954
+      "value": 0.157381
     },
     "misplacedReads": 30,
     "unseenReads": 438,
@@ -301,6 +301,7 @@
     "Resources/Preferences|IndexOptions@SectionHeadingStyle|attr",
     "Resources/Preferences|IndexOptions@TitleStyle|attr",
     "Resources/Preferences|IndexOptions@Title|attr",
+    "Resources/Preferences|TransparencyPreference@BlendingSpace|attr",
     "Resources/Preferences|TransparencyPreference@GlobalLightAltitude|attr",
     "Resources/Preferences|TransparencyPreference@GlobalLightAngle|attr",
     "Resources/Preferences|ViewPreference@HorizontalMeasurementUnits|attr",
@@ -1526,6 +1527,7 @@
     "Resources/Preferences|TextDefault@FontStyle|attr",
     "Resources/Preferences|TextDefault@PointSize|attr",
     "Resources/Preferences|TextPreference@UseOpticalSize|attr",
+    "Resources/Preferences|TransparencyPreference@BlendingSpace|attr",
     "Resources/Preferences|TransparencyPreference@GlobalLightAltitude|attr",
     "Resources/Preferences|TransparencyPreference@GlobalLightAngle|attr",
     "Resources/Styles|CellStyle@BottomEdgeStrokeColor|attr",
