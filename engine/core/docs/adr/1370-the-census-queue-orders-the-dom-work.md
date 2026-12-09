@@ -156,12 +156,24 @@ ExtendScript's `$`, but the census did not know them.
   ScriptUI's as much as a guide's or a page's).
 - **Conformance.** 65 cases, 61 passing in every dimension. `xml-import` keeps its one
   recorded difference (below). `corner-options`, `paths` and `transparency` (ADRs 1371, 1372,
-  1374) pass every dimension but the PDF's: on CI's Linux runners the rendered page's p99 ΔE
-  is 4.76 for the corners against a bar of 2.5 (mean ΔE 0.71, SSIM 0.995), and the other two
-  are above the bar as well. `corner-options` passes on macOS, so the rasteriser's version is
-  part of the difference; the cause is not found yet. Their text is in Open Sans, the face the
-  cases bring (the template's Minion Pro was a first suspect and is ruled out). They are
-  recorded as fails rather than met by loosening the bar.
+  1374) pass every dimension but the PDF's: on CI the rendered page's p99 ΔE is 4.76 for the
+  corners against a bar of 2.5 (mean ΔE 0.71, SSIM 0.995), and the other two are above the bar
+  as well. They are recorded as fails rather than met by loosening the bar. The cause is
+  paged's, and it is not the rasteriser: paged's PDFs are byte-identical on CI's Linux and
+  macOS runners (the corners' SHA-256 begins `9bf6525930d82d32`), both runners fail them (poppler
+  26.01.0 and 26.11.0), and poppler 26.08.0 on a workstation measures CI's bytes to the same
+  digits. The shapes match (in `transparency` every area covers the same pixels); the colours
+  do not. InDesign writes the tints as DeviceCMYK (`0 0 0 0.3 k`) under the document's press
+  profile. paged writes them converted to RGB, through the declared profile (Coated FOGRA39)
+  when the host has it installed (`paged-color`'s `profiles::resolve_by_name` looks in Adobe's
+  profile directory) and through its fallback when not: on CI 30 % black becomes grey 171
+  against the 189 InDesign's file renders to, and 100 % black becomes 0 against 35/31/32. A
+  workstation with InDesign installed has the profile, which is why the cases passed there.
+  paged's PDF therefore depends, silently, on a resource the host may lack: core work for the
+  PDF export (keep DeviceCMYK where the preset does not convert colour, as InDesign does, and
+  report a missing declared profile rather than fall back unnoticed). The Open Sans text rules
+  out the template's Minion Pro, the first suspect. A smaller difference stands beside it:
+  paged sets the corner case's "Rounded" 9 pt left of InDesign's.
 - **`xml-import` keeps its U+FEFF difference.** InDesign's `contents` of a story with tagged
   text carries a U+FEFF marker at each end of every tagged range, and InDesign counts the
   markers as characters: `characters`, `insertionPoints`, `index` and find results all step
