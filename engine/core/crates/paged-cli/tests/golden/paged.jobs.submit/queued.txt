@@ -1,0 +1,6 @@
+$ paged jobs submit slow.json --server http://127.0.0.1:<PORT>
+--- exit: 0
+--- stdout
+<ID2> queued info
+--- stderr
+(empty)

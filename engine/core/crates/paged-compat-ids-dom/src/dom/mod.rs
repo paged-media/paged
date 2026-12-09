@@ -32,7 +32,7 @@
 mod coll;
 mod convert;
 mod doc;
-mod export;
+pub(crate) mod export;
 mod find;
 mod footnotes;
 mod grep;

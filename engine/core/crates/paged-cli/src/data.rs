@@ -25,31 +25,18 @@
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
-use paged_host::data::{ApplyRun, Fetch, Fetched};
+use paged_host::data::{ApplyRun, Fetch};
+use paged_jobs::FetchPolicy;
 use serde_json::Value;
 
 use crate::engine::Session;
 use crate::export::PdfOptions;
-use crate::fetch::FetchPolicy;
 use crate::options::DocumentOptions;
 
-impl Fetch for FetchPolicy {
-    fn fetch(&self, uri: &str) -> Fetched {
-        match crate::fetch::fetch(self, uri) {
-            crate::fetch::Fetched::Bytes(b) => Fetched::Bytes(b),
-            crate::fetch::Fetched::NotListed(origin) => Fetched::NotListed(origin.to_string()),
-            crate::fetch::Fetched::NoClient => Fetched::NoClient,
-            crate::fetch::Fetched::Failed(why) => Fetched::Failed(why),
-        }
-    }
-}
-
-/// The host's fetch for a run's consented origins: the command line's
-/// policy and client (`crate::fetch`).
+/// The host's fetch for a run's consented origins: the one fetch policy
+/// and its client (`paged_jobs::fetch`, engine ADR 1361).
 pub fn fetch_factory(origins: &[String]) -> std::result::Result<Box<dyn Fetch>, String> {
-    FetchPolicy::from_flags(origins)
-        .map(|p| Box::new(p) as Box<dyn Fetch>)
-        .map_err(|e| format!("{e:#}"))
+    FetchPolicy::from_flags(origins).map(|p| Box::new(p) as Box<dyn Fetch>)
 }
 
 /// `paged data batch JOB` (`-` is stdin): the per-document lowered IR.
@@ -172,7 +159,7 @@ pub fn apply(
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
-    let origins = FetchPolicy::from_flags(allow_origins)?;
+    let origins = FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
     let (given, dirs) = read_sources(sources)?;

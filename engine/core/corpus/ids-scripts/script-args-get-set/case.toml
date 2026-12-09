@@ -1,0 +1,13 @@
+# app.scriptArgs' get and set, the names a cloud capability script reads its
+# `parameters` with (engine ADR 1364), beside getValue and setValue.
+description = "scriptArgs get and set answer as getValue and setValue do"
+covers = ["scriptArgs.get", "scriptArgs.set"]
+kind = "extendscript"
+script = "script.jsx"
+
+[args]
+parameters = "{\"assets\":[{\"path\":\"a.idml\"}],\"params\":{\"n\":2},\"jobID\":\"j1\",\"workingFolder\":\"/\"}"
+
+# The case opens no document: the state dump has nothing to compare.
+[compare]
+state = false

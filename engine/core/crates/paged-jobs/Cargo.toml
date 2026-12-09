@@ -1,0 +1,47 @@
+[package]
+name = "paged-jobs"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "paged's asynchronous job API (engine ADRs 1360-1362, PM-0022): submit a job (an operation, its inputs, where its outputs go), its status, its outputs, cancel, list; a job store with retention and limits; jobs run on paged-serve's instances through the functions the command line calls; inputs fetched and outputs uploaded under the one fetch policy (an origin allow-list, no private addresses, size and time limits, redirects re-checked); signed temporary output URLs; API keys. A service of paged-serve, never a server of its own. Native only."
+
+[lints]
+workspace = true
+
+[dependencies]
+# The one HTTP server: the job API is a service of it, and a job runs on one
+# of its instances (the pool, its isolation, time limits and restarts).
+paged-serve = { path = "../paged-serve" }
+# The application host a job's operation runs on, and the options it takes
+# (the types the command line's flags and a script's option objects fill).
+paged-host = { path = "../paged-host" }
+paged-host-api = { path = "../paged-host-api" }
+paged-preflight = { path = "../paged-preflight" }
+# The record template a data merge reads, and its placeholders, for a
+# job's report of a template's merge fields.
+paged-merge = { path = "../paged-merge" }
+paged-data-lower = { path = "../paged-data-lower" }
+paged-script = { path = "../paged-script" }
+serde = { workspace = true }
+serde_json = "1"
+base64 = { workspace = true }
+# HMAC-SHA256 of the signed output URLs, SHA-256 of the outputs and the
+# job ids' randomness: the crate rustls already brings (no new crate in the
+# tree).
+ring = "0.17"
+# The one fetch policy's client (engine ADR 1361; it was `paged-cli`'s,
+# core ADR 1014 amendment 5): a blocking client on rustls with the `ring`
+# provider and the platform's trust store. Without the `client` feature the
+# policy is compiled and nothing is fetched.
+ureq = { version = "3.4", default-features = false, features = ["rustls-no-provider"], optional = true }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std", "tls12"], optional = true }
+rustls-native-certs = { version = "0.8", optional = true }
+
+[features]
+default = ["client"]
+client = ["dep:ureq", "dep:rustls", "dep:rustls-native-certs"]
+
+[dev-dependencies]
+tempfile = "3"

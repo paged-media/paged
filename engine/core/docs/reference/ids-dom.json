@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 902,
-      "bound": 897,
+      "members": 904,
+      "bound": 899,
       "unsupported": 5,
-      "runnable": 897
+      "runnable": 899
     },
     "percent": 99.4,
     "byClass": {
@@ -292,10 +292,10 @@
         "runnable": 7
       },
       "ScriptArg": {
-        "members": 4,
-        "bound": 4,
+        "members": 6,
+        "bound": 6,
         "unsupported": 0,
-        "runnable": 4
+        "runnable": 6
       },
       "ScriptPreference": {
         "members": 3,
@@ -409,7 +409,7 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 592,
+      "native": 594,
       "noop": 48,
       "object": 237,
       "session": 12,
@@ -418,15 +418,15 @@
   },
   "census": {
     "weightedMembers": 76.8,
-    "servedUsage": 12986,
+    "servedUsage": 12992,
     "totalUsage": 16915,
     "members": 854,
-    "served": 427,
+    "served": 428,
     "bySource": {
       "collections": 738,
       "enumerations": 1041,
       "language": 3831,
-      "objectModel": 7376
+      "objectModel": 7382
     },
     "unserved": [
       [
@@ -590,8 +590,8 @@
         20
       ]
     ],
-    "weightedMembersServer": 86.8,
-    "serverServedUsage": 11409,
+    "weightedMembersServer": 86.9,
+    "serverServedUsage": 11415,
     "serverTotalUsage": 13142,
     "desktopMembers": 373,
     "desktopUsage": 3773,
@@ -6655,6 +6655,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:script-args.clear"
+        },
+        {
+          "name": "get",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.get-value"
+        },
+        {
+          "name": "set",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.set-value"
         }
       ]
     },

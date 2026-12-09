@@ -1,0 +1,11 @@
+$ paged jobs cancel
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <ID>
+
+Usage: paged jobs cancel <ID>
+
+For more information, try '--help'.

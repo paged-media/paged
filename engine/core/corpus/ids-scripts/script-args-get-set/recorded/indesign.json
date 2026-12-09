@@ -1,0 +1,19 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "script-args-get-set",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "3ccbb6567fa9b08f25eab9a3687e20bdd53e0a408c430e25e1635002c16d1e20",
+  "result": "true|80|true|done|done|true|again",
+  "resultType": "string",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

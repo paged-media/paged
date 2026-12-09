@@ -1,0 +1,6 @@
+$ paged jobs result <ID> --out got --server http://127.0.0.1:<PORT>
+--- exit: 0
+--- stdout
+(empty)
+--- stderr
+basic.pdf (<N> bytes)

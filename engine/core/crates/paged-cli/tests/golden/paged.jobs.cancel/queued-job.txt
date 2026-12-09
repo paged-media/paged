@@ -1,0 +1,6 @@
+$ paged jobs cancel <ID3> --server http://127.0.0.1:<PORT>
+--- exit: 0
+--- stdout
+<ID3> cancelled export
+--- stderr
+(empty)

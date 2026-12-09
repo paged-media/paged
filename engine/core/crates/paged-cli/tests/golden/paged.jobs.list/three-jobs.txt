@@ -1,0 +1,8 @@
+$ paged jobs list --server http://127.0.0.1:<PORT>
+--- exit: 0
+--- stdout
+<ID3> cancelled export
+<ID2> cancelled info
+<ID> succeeded export
+--- stderr
+(empty)

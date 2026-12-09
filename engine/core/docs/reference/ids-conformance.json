@@ -1,31 +1,31 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 52,
+  "cases": 53,
   "dimensions": {
     "console": {
-      "pass": 52
+      "pass": 53
     },
     "error": {
-      "pass": 52
+      "pass": 53
     },
     "exports": {
-      "n/a": 40,
+      "n/a": 41,
       "pass": 12
     },
     "pdf": {
-      "n/a": 48,
+      "n/a": 49,
       "pass": 4
     },
     "result": {
-      "pass": 52
+      "pass": 53
     },
     "state": {
       "fail": 1,
-      "n/a": 8,
+      "n/a": 9,
       "pass": 43
     }
   },
-  "passing": 51,
+  "passing": 52,
   "results": {
     "anchored-objects": {
       "console": "pass",
@@ -595,6 +595,18 @@
       "covers": [
         "scriptArgs",
         "completion value"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "script-args-get-set": {
+      "console": "pass",
+      "covers": [
+        "scriptArgs.get",
+        "scriptArgs.set"
       ],
       "error": "pass",
       "exports": "n/a",

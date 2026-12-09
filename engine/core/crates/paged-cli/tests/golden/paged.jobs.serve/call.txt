@@ -1,0 +1,16 @@
+$ paged jobs serve --port <PORT> --instances 1 --ids-cloud --store store --allow-origin http://127.0.0.1:<STUB> --allow-private-addresses
+--- stderr (first lines)
+paged jobs on 127.0.0.1:<PORT>
+1 instance(s) (process), keys off (loopback), fetches from http://127.0.0.1:<STUB>, the InDesign cloud routes at /v3 and /v4
+--- GET /healthz
+200
+"ok"
+--- POST /jobs
+400
+{"error":{"code":"origin-not-allowed","message":"the input \"a.idml\": the origin https://169.254.169.254 is not listed (allow it with --allow-origin); nothing was fetched from it"}}
+--- GET /jobs/00000000-0000-4000-8000-000000000000
+404
+{"error":{"code":"not-found","message":"no such job"}}
+--- GET /v3/app-versions
+200
+[{"product":"indesign","majorAppVersion":"20","minorAppVersion":"0","status":"active"}]

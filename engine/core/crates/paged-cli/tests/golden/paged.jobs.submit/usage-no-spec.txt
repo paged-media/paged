@@ -1,0 +1,11 @@
+$ paged jobs submit
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  <SPEC>
+
+Usage: paged jobs submit <SPEC>
+
+For more information, try '--help'.

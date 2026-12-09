@@ -1,0 +1,6 @@
+$ paged jobs cancel <ID3> --server http://127.0.0.1:<PORT>
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: the job server answered 409 (ended): the job has ended (cancelled)

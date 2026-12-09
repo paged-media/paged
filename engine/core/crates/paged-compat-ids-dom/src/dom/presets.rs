@@ -418,6 +418,24 @@ pub(crate) fn preset_options(ctx: &Context, i: usize) -> Result<Map<String, Valu
     Ok(o)
 }
 
+/// The options of the built-in preset `name` (any recorded spelling), every
+/// setting explicit over the profile of its PDF/X level: resolved, what
+/// [`preset_options`] exports with (the profile it starts from is the one
+/// that equals the preset), and a field a caller sets afterwards wins (a
+/// `tagged` false would not over a profile's true). The cloud adapter's
+/// `pdfPreset` (engine ADR 1363).
+pub(crate) fn builtin_options(name: &str) -> Option<Result<Map<String, Value>, Refusal>> {
+    let p = PRESETS
+        .iter()
+        .find(|p| p.name == name || p.spellings.contains(&name))?;
+    Some(options(&|m| {
+        p.values
+            .iter()
+            .find(|(n, _)| *n == m)
+            .map(|(_, v)| PV::parse(v))
+    }))
+}
+
 /// The options `app.pdfExportPreferences` export with.
 pub(crate) fn preference_options(
     ctx: &mut Context,

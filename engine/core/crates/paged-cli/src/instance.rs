@@ -20,8 +20,9 @@
 //! child process of its own (engine ADR 1328). The server's supervisor
 //! starts the running `paged` again with this hidden command and the
 //! instance's settings as JSON; the child connects back, builds the worker
-//! `paged serve` (`serve`) or `paged ids serve` (`ids`) runs on a thread
-//! otherwise, and answers calls until the supervisor goes.
+//! `paged serve` (`serve`), `paged ids serve` (`ids`) or `paged jobs serve`
+//! (`jobs`) runs on a thread otherwise, and answers calls until the
+//! supervisor goes.
 
 use anyhow::{Context as _, Result};
 use paged_serve::{ChildCommand, InstanceInfo};
@@ -61,8 +62,15 @@ pub fn run(kind: &str, settings: &str) -> i32 {
                 2
             }
         },
+        "jobs" => match serde_json::from_str::<paged_jobs::WorkerSettings>(settings) {
+            Ok(s) => paged_serve::serve_child(&|_: &InstanceInfo| crate::jobs::instance_worker(&s)),
+            Err(e) => {
+                eprintln!("paged internal-instance jobs: the settings do not parse: {e}");
+                2
+            }
+        },
         other => {
-            eprintln!("paged internal-instance: no server `{other}` (serve, ids)");
+            eprintln!("paged internal-instance: no server `{other}` (serve, ids, jobs)");
             2
         }
     }

@@ -26,3 +26,17 @@ name = "clear"
 kind = "method"
 type = "undefined"
 bind = "native:script-args.clear"
+
+# `get` and `set`: the same calls under InDesign's shorter names, which
+# custom script bundles use (`app.scriptArgs.get("parameters")`).
+[[member]]
+name = "get"
+kind = "method"
+type = "string"
+bind = "native:script-args.get-value"
+
+[[member]]
+name = "set"
+kind = "method"
+type = "undefined"
+bind = "native:script-args.set-value"
