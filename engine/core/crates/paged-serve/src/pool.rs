@@ -50,7 +50,18 @@ use crate::events::{now_ms, Event, EventLog};
 /// be `Send`: a document host is not.
 pub trait Worker {
     fn call(&mut self, request: &[u8]) -> Vec<u8>;
+
+    /// Get ready for the first call before the instance says it is ready
+    /// (engine ADR 1365): pay now what the first call would pay once (the
+    /// system's fonts indexed, the scripting runtime's first context), so
+    /// the first call on a warm instance costs no start-up. Runs once, as
+    /// the worker is built; the default does nothing.
+    fn warm(&mut self) {}
 }
+
+/// The environment variable that turns the warm-up off (`0`), to measure
+/// what a cold instance's first call costs (engine ADR 1365).
+pub const WARM_ENV: &str = "PAGED_SERVE_WARM";
 
 /// Who an instance is, given to the factory that builds its worker.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -473,8 +484,24 @@ pub(crate) fn panic_text(payload: &(dyn std::any::Any + Send)) -> String {
 
 /// `factory(info)`, with a panic in it as an error.
 pub(crate) fn build(factory: &BuildWorker, info: &InstanceInfo) -> Result<Box<dyn Worker>, String> {
-    catch_unwind(AssertUnwindSafe(|| factory(info)))
-        .unwrap_or_else(|p| Err(format!("panicked: {}", panic_text(p.as_ref()))))
+    build_warm(factory, info).map(|(worker, _)| worker)
+}
+
+/// Build the worker and warm it (unless [`WARM_ENV`] is `0`): the worker
+/// and the warm-up's time in milliseconds.
+pub(crate) fn build_warm(
+    factory: &BuildWorker,
+    info: &InstanceInfo,
+) -> Result<(Box<dyn Worker>, f64), String> {
+    catch_unwind(AssertUnwindSafe(|| {
+        let mut worker = factory(info)?;
+        let t0 = Instant::now();
+        if std::env::var(WARM_ENV).map_or(true, |v| v != "0") {
+            worker.warm();
+        }
+        Ok((worker, t0.elapsed().as_secs_f64() * 1000.0))
+    }))
+    .unwrap_or_else(|p| Err(format!("panicked: {}", panic_text(p.as_ref()))))
 }
 
 impl Pool {

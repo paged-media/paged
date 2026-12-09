@@ -83,10 +83,11 @@ pub use home::Home;
 pub use log::{Log, RequestLog};
 pub use pool::{
     kill_after, Affinity, BuildWorker, CallError, ChildCommand, InstanceInfo, InstanceState,
-    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory,
+    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory, WARM_ENV,
 };
 pub use server::{
-    Commands, Config, Routes, Server, ServerHandle, Stopper, DEFAULT_MAX_CONNECTIONS, DEFAULT_MAX_HEAD,
+    Commands, Config, Routes, Server, ServerHandle, Stopper, DEFAULT_MAX_CONNECTIONS,
+    DEFAULT_MAX_HEAD,
 };
 pub use types::{ConnId, ConnectionCtx, HttpVersion, Rejection, Request, Response};
 

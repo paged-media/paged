@@ -366,7 +366,10 @@ fn the_admin_endpoint_is_loopback_or_keyed() {
         keys: Keys::open(),
     };
     let err = refused.check().unwrap_err();
-    assert!(err.contains("the admin endpoint on 0.0.0.0 needs keys"), "{err}");
+    assert!(
+        err.contains("the admin endpoint on 0.0.0.0 needs keys"),
+        "{err}"
+    );
     assert!(Server::new(Config::default())
         .admin(&refused, 0, serde_json::json!({}), Vec::new())
         .is_err());
@@ -382,7 +385,12 @@ fn the_admin_endpoint_is_loopback_or_keyed() {
         log: Log::Off,
         ..Config::default()
     })
-    .admin(&keyed, 0, serde_json::json!({ "command": "test" }), vec![pool])
+    .admin(
+        &keyed,
+        0,
+        serde_json::json!({ "command": "test" }),
+        vec![pool],
+    )
     .unwrap();
     let server = server.start().unwrap();
     admin.stop_with(server.stopper());
@@ -391,7 +399,8 @@ fn the_admin_endpoint_is_loopback_or_keyed() {
     let status = |auth: &str| {
         raw(
             addr,
-            format!("GET /status HTTP/1.1\r\nhost: x\r\n{auth}connection: close\r\n\r\n").as_bytes(),
+            format!("GET /status HTTP/1.1\r\nhost: x\r\n{auth}connection: close\r\n\r\n")
+                .as_bytes(),
         )
     };
     assert!(status("").starts_with("HTTP/1.1 401"), "no key");

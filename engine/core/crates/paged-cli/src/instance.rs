@@ -28,6 +28,26 @@ use anyhow::{Context as _, Result};
 use paged_serve::{ChildCommand, InstanceInfo};
 use serde::Serialize;
 
+/// What a server says of its exposure as it starts (engine ADR 1366): a
+/// server without keys (`keyed` false) on an address other than loopback
+/// answers anyone who reaches it; instances on threads are for
+/// development, production runs them as processes.
+pub fn say_exposure(what: &str, bind: &str, keyed: bool, threads: bool) {
+    if !keyed && !paged_serve::is_loopback(bind) {
+        eprintln!(
+            "warning: {what} on {bind} answers anyone who reaches it: it has no keys \
+             (keep it on a private network or behind a proxy that authenticates)"
+        );
+    }
+    if threads {
+        eprintln!(
+            "note: --isolation thread runs every instance in the server's own process, \
+             for development and tests: a crash ends the server, a call past its limit \
+             runs on; production runs `process` (the default)"
+        );
+    }
+}
+
 /// The command that starts an instance of `kind` with `settings`.
 pub fn child_command(kind: &str, settings: &impl Serialize) -> Result<ChildCommand> {
     Ok(ChildCommand {

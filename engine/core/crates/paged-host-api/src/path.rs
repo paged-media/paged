@@ -24,7 +24,9 @@ use crate::types::{HostError, HostErrorKind};
 
 /// A path in a host's sandboxed file system: absolute, `/`-separated, with
 /// no `.` or `..` segment and no empty one, so it can never name anything
-/// above the sandbox's root. How a host maps it onto storage (a directory,
+/// above the sandbox's root. No segment holds a backslash or a colon
+/// (engine ADR 1366): on Windows either would make a segment a separator,
+/// a drive (`C:`) or a stream, and so a way out of a folder. How a host maps it onto storage (a directory,
 /// memory, an object store) and how an adapter maps another product's path
 /// spellings onto it is theirs to say.
 #[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord, Hash, Serialize, Deserialize)]
@@ -38,7 +40,8 @@ impl VPath {
     }
 
     /// Normalise `s`: it must start with `/`; `.` segments and empty ones
-    /// drop, `..` removes the segment before it and is refused at the root.
+    /// drop, `..` removes the segment before it and is refused at the root;
+    /// a segment with a backslash or a colon is refused.
     pub fn parse(s: &str) -> Result<VPath, HostError> {
         if !s.starts_with('/') {
             return Err(HostError::new(
@@ -72,6 +75,15 @@ impl VPath {
                             format!("{rel:?} leaves the sandbox"),
                         ));
                     }
+                }
+                s if s.contains(['\\', ':']) => {
+                    return Err(HostError::new(
+                        HostErrorKind::Denied,
+                        format!(
+                            "{rel:?} names no sandbox path: a segment holds a backslash \
+                             or a colon (a drive, a stream or a separator)"
+                        ),
+                    ));
                 }
                 s => segments.push(s),
             }
@@ -180,5 +192,42 @@ mod tests {
         assert_eq!(VPath::root().parent(), None);
         assert_eq!(VPath::parse("/.hidden").unwrap().extension(), None);
         assert_eq!(VPath::parse("/a").unwrap().parent().unwrap(), VPath::root());
+    }
+
+    /// Engine ADR 1366: no spelling of a segment is a way out, on any
+    /// platform: not `..` past the root, nor a Windows separator, drive or
+    /// stream hidden in one.
+    #[test]
+    fn no_segment_is_a_separator_a_drive_or_a_stream() {
+        for escape in [
+            "/a/..\\..\\etc",
+            "/a\\b",
+            "/C:/Windows",
+            "/C:",
+            "/a/C:x",
+            "/file.txt:stream",
+            "/..\\x",
+        ] {
+            assert_eq!(
+                VPath::parse(escape).unwrap_err().kind,
+                HostErrorKind::Denied,
+                "{escape}"
+            );
+        }
+        let base = VPath::parse("/in").unwrap();
+        assert_eq!(
+            base.join("..\\..\\x").unwrap_err().kind,
+            HostErrorKind::Denied
+        );
+        assert_eq!(base.join("D:\\x").unwrap_err().kind, HostErrorKind::Denied);
+        assert_eq!(
+            base.join("/../../x").unwrap_err().kind,
+            HostErrorKind::Denied
+        );
+        assert_eq!(
+            base.join("a/../../..").unwrap_err().kind,
+            HostErrorKind::Denied
+        );
+        assert_eq!(base.join("a b/c.idml").unwrap().as_str(), "/in/a b/c.idml");
     }
 }

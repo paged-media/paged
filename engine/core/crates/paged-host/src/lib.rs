@@ -84,6 +84,7 @@ pub mod reads;
 pub mod render;
 mod session;
 pub mod template;
+pub mod warm;
 pub mod xml;
 
 pub use app::{App, AppOptions, ConsoleSink, Mount, MountFs};
@@ -94,6 +95,7 @@ pub use open::{check_cmyk_icc, FontBinding, OpenOptions, OpenOptionsExt, BUNDLED
 pub use package::PackageOptions;
 pub use render::RenderOptions;
 pub use session::{DocSession, Notice, NoticeSink};
+pub use warm::warm;
 
 /// What [`expect_reply!`] names, so a caller needs neither crate itself.
 #[doc(hidden)]

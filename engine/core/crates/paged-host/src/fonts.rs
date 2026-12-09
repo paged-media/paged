@@ -36,22 +36,33 @@
 //! The faces the open's options register (`fonts`, `fontFamily`, `font`)
 //! stay registered eagerly, as before; their bytes go through the same
 //! shared buffers ([`FontRegistry::intern`]).
+//!
+//! **Kept between processes** (engine ADR 1365). The system's index is
+//! written to a cache file ([`default_index_cache`]) keyed by each font
+//! file's path, modification time and size. A process that starts walks
+//! the system's folders (names and file metadata only) and reads the
+//! naming tables of only the files that are new or changed since; a file
+//! gone is gone from the index. The faces, and their order, are those a
+//! scan without the cache finds, so what a document reports missing does
+//! not change. A cache that does not read is ignored and written anew.
 
 use std::collections::HashMap;
 use std::io::{Read, Seek, SeekFrom};
 use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, Mutex, OnceLock};
-use std::time::SystemTime;
+use std::time::{SystemTime, UNIX_EPOCH};
 
 use bytes::Bytes;
 pub use paged_host_api::{DocumentFont, FontOrigin, FontStatus};
+use serde::{Deserialize, Serialize};
 
 /// The folder beside a document whose faces serve that document alone, as
 /// a package writes it ([`crate::package::FONTS_DIR`]).
 pub const DOCUMENT_FONTS: &str = crate::package::FONTS_DIR;
 
 /// One face of a font file, as the index knows it.
-#[derive(Debug, Clone, PartialEq)]
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 pub struct IndexedFace {
     pub path: PathBuf,
     /// The face's index in a collection (`0` in a single-face file).
@@ -163,6 +174,97 @@ pub fn system_font_folders() -> Vec<PathBuf> {
     out
 }
 
+/// The environment variable that names the system index's cache file;
+/// `off` keeps no cache.
+pub const FONT_INDEX_CACHE_ENV: &str = "PAGED_FONT_INDEX_CACHE";
+
+/// Where the system's font index is kept between processes:
+/// `$PAGED_FONT_INDEX_CACHE`, else `paged/font-index-v1.json` in the
+/// platform's cache folder (`~/Library/Caches` on macOS, `%LOCALAPPDATA%`
+/// on Windows, `$XDG_CACHE_HOME` or `~/.cache` elsewhere). None when the
+/// variable says `off` or no cache folder is known.
+pub fn default_index_cache() -> Option<PathBuf> {
+    match std::env::var_os(FONT_INDEX_CACHE_ENV) {
+        Some(v) if v == "off" => return None,
+        Some(v) if !v.is_empty() => return Some(PathBuf::from(v)),
+        _ => {}
+    }
+    let home = std::env::var_os("HOME").map(PathBuf::from);
+    let base = if cfg!(target_os = "macos") {
+        home.map(|h| h.join("Library/Caches"))
+    } else if cfg!(windows) {
+        std::env::var_os("LOCALAPPDATA").map(PathBuf::from)
+    } else {
+        std::env::var_os("XDG_CACHE_HOME")
+            .map(PathBuf::from)
+            .or_else(|| home.map(|h| h.join(".cache")))
+    };
+    base.map(|b| b.join("paged").join("font-index-v1.json"))
+}
+
+/// What the cache file holds: each font file's faces, as of its
+/// modification time and size.
+#[derive(Debug, Default, Serialize, Deserialize)]
+struct IndexCache {
+    version: u32,
+    files: Vec<CachedFile>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+struct CachedFile {
+    path: PathBuf,
+    /// Nanoseconds since the Unix epoch.
+    modified: u128,
+    size: u64,
+    faces: Vec<IndexedFace>,
+}
+
+const INDEX_CACHE_VERSION: u32 = 1;
+
+/// A file's modification time (nanoseconds since the Unix epoch) and size.
+fn file_stamp(path: &Path) -> Option<(u128, u64)> {
+    let meta = std::fs::metadata(path).ok()?;
+    let modified = meta.modified().ok()?.duration_since(UNIX_EPOCH).ok()?;
+    Some((modified.as_nanos(), meta.len()))
+}
+
+fn read_index_cache(path: &Path) -> HashMap<PathBuf, CachedFile> {
+    let Ok(bytes) = std::fs::read(path) else {
+        return HashMap::new();
+    };
+    match serde_json::from_slice::<IndexCache>(&bytes) {
+        Ok(cache) if cache.version == INDEX_CACHE_VERSION => cache
+            .files
+            .into_iter()
+            .map(|f| (f.path.clone(), f))
+            .collect(),
+        _ => HashMap::new(),
+    }
+}
+
+/// Write the cache whole, through a file of this process's own that is
+/// renamed over it: a reader sees the old cache or the new, never half.
+fn write_index_cache(path: &Path, files: Vec<CachedFile>) {
+    let cache = IndexCache {
+        version: INDEX_CACHE_VERSION,
+        files,
+    };
+    let Ok(json) = serde_json::to_vec(&cache) else {
+        return;
+    };
+    if let Some(dir) = path.parent() {
+        if std::fs::create_dir_all(dir).is_err() {
+            return;
+        }
+    }
+    let mut tmp = path.as_os_str().to_owned();
+    tmp.push(format!(".{}.tmp", std::process::id()));
+    let tmp = PathBuf::from(tmp);
+    if std::fs::write(&tmp, json).is_ok() && std::fs::rename(&tmp, path).is_err() {
+        let _ = std::fs::remove_file(&tmp);
+    }
+}
+
 /// Where one document's faces come from, in the order they are asked.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct FontSources {
@@ -218,13 +320,20 @@ pub struct FontRegistry {
     system: OnceLock<Arc<Vec<IndexedFace>>>,
     /// The system's folders, when not the platform's (a test's).
     system_folders: Option<Vec<PathBuf>>,
+    /// Where the system's index is kept between processes.
+    index_cache: Option<PathBuf>,
+    /// Font files whose naming tables this registry has read.
+    files_read: AtomicUsize,
     faces: Mutex<HashMap<PathBuf, (Option<SystemTime>, Bytes)>>,
 }
 
 /// The registry every document of this process reads its faces through.
 pub fn shared() -> &'static FontRegistry {
     static SHARED: OnceLock<FontRegistry> = OnceLock::new();
-    SHARED.get_or_init(FontRegistry::default)
+    SHARED.get_or_init(|| FontRegistry {
+        index_cache: default_index_cache(),
+        ..FontRegistry::default()
+    })
 }
 
 fn modified(path: &Path) -> Option<SystemTime> {
@@ -241,6 +350,24 @@ impl FontRegistry {
         }
     }
 
+    /// The registry, its system index kept in the cache file `path`.
+    pub fn with_index_cache(self, path: PathBuf) -> FontRegistry {
+        FontRegistry {
+            index_cache: Some(path),
+            ..self
+        }
+    }
+
+    /// How many font files' naming tables this registry has read.
+    pub fn files_read(&self) -> usize {
+        self.files_read.load(Ordering::Relaxed)
+    }
+
+    fn index_counted(&self, path: &Path) -> Vec<IndexedFace> {
+        self.files_read.fetch_add(1, Ordering::Relaxed);
+        index_file(path)
+    }
+
     /// The faces of the folder `dir` (one level deep), indexed now or
     /// earlier while the folder has not changed since.
     pub fn folder(&self, dir: &Path) -> Arc<Vec<IndexedFace>> {
@@ -251,7 +378,12 @@ impl FontRegistry {
                 return index.faces.clone();
             }
         }
-        let faces = Arc::new(index_folder(dir, 1));
+        let faces: Arc<Vec<IndexedFace>> = Arc::new(
+            font_files(dir, 1)
+                .iter()
+                .flat_map(|f| self.index_counted(f))
+                .collect(),
+        );
         folders.insert(
             dir.to_path_buf(),
             FolderIndex {
@@ -263,7 +395,7 @@ impl FontRegistry {
     }
 
     /// The faces of the system's font folders (their subfolders included),
-    /// indexed once.
+    /// indexed once a process, through the cache file when there is one.
     pub fn system(&self) -> Arc<Vec<IndexedFace>> {
         self.system
             .get_or_init(|| {
@@ -271,14 +403,51 @@ impl FontRegistry {
                     .system_folders
                     .clone()
                     .unwrap_or_else(system_font_folders);
-                Arc::new(
-                    folders
-                        .iter()
-                        .flat_map(|dir| index_folder(dir, 4))
-                        .collect(),
-                )
+                let files: Vec<PathBuf> =
+                    folders.iter().flat_map(|dir| font_files(dir, 4)).collect();
+                Arc::new(self.index_system(&files))
             })
             .clone()
+    }
+
+    /// The faces of `files`, in order: a file the cache holds at its
+    /// modification time and size from the cache, any other read now; the
+    /// cache is written again when it changed.
+    fn index_system(&self, files: &[PathBuf]) -> Vec<IndexedFace> {
+        let Some(cache) = &self.index_cache else {
+            return files.iter().flat_map(|f| self.index_counted(f)).collect();
+        };
+        let mut held = read_index_cache(cache);
+        let before = held.len();
+        let mut kept = Vec::with_capacity(files.len());
+        let mut out = Vec::new();
+        let mut changed = false;
+        for path in files {
+            let stamp = file_stamp(path);
+            let entry = match (held.remove(path), stamp) {
+                (Some(c), Some((modified, size))) if c.modified == modified && c.size == size => c,
+                _ => {
+                    changed = true;
+                    let (modified, size) = stamp.unwrap_or_default();
+                    CachedFile {
+                        path: path.clone(),
+                        modified,
+                        size,
+                        faces: self.index_counted(path),
+                    }
+                }
+            };
+            // A face's file is the one walked, whatever the cache says.
+            out.extend(entry.faces.iter().cloned().map(|mut f| {
+                f.path = path.clone();
+                f
+            }));
+            kept.push(entry);
+        }
+        if changed || kept.len() != before {
+            write_index_cache(cache, kept);
+        }
+        out
     }
 
     /// The face that sets `(family, style)` from `sources`, in their order.
@@ -356,7 +525,17 @@ impl FontRegistry {
 
 /// Every face of the font files under `dir`, `depth` levels deep, in name
 /// order.
+#[cfg(test)]
 fn index_folder(dir: &Path, depth: u32) -> Vec<IndexedFace> {
+    font_files(dir, depth)
+        .iter()
+        .flat_map(|f| index_file(f))
+        .collect()
+}
+
+/// The font files under `dir`, `depth` levels deep, in name order: the
+/// order the index lists their faces in.
+fn font_files(dir: &Path, depth: u32) -> Vec<PathBuf> {
     let Ok(read) = std::fs::read_dir(dir) else {
         return Vec::new();
     };
@@ -366,10 +545,10 @@ fn index_folder(dir: &Path, depth: u32) -> Vec<IndexedFace> {
     for path in entries {
         if path.is_dir() {
             if depth > 1 {
-                out.extend(index_folder(&path, depth - 1));
+                out.extend(font_files(&path, depth - 1));
             }
         } else if is_font_file(&path) {
-            out.extend(index_file(&path));
+            out.push(path);
         }
     }
     out
@@ -560,6 +739,75 @@ mod tests {
             Some("Roboto-Bold.ttf")
         );
         assert_eq!(face("No Such Family", None), None);
+    }
+
+    /// Engine ADR 1365: the system's index kept in a cache file is the
+    /// index a scan finds, face for face and in order; a second process
+    /// reads no naming table; a changed, added or removed file is found as
+    /// such; a cache that does not read is written anew.
+    #[test]
+    fn the_system_index_is_kept_between_processes_and_stays_true() {
+        let system = tempfile::tempdir().unwrap();
+        let nested = system.path().join("Supplemental");
+        std::fs::create_dir(&nested).unwrap();
+        for (from, to) in [
+            (
+                "Roboto-Regular.ttf",
+                system.path().join("Roboto-Regular.ttf"),
+            ),
+            ("Roboto-Bold.ttf", system.path().join("Roboto-Bold.ttf")),
+            ("Lora.ttf", nested.join("Lora.ttf")),
+        ] {
+            std::fs::copy(corpus_fonts().join(from), to).unwrap();
+        }
+        let cache_dir = tempfile::tempdir().unwrap();
+        let cache = cache_dir.path().join("paged/font-index-v1.json");
+        let fresh = || {
+            FontRegistry::with_system_folders(vec![system.path().to_path_buf()])
+                .with_index_cache(cache.clone())
+        };
+        let scan = FontRegistry::with_system_folders(vec![system.path().to_path_buf()]);
+        let truth = scan.system();
+        assert_eq!(truth.len(), 3);
+
+        let first = fresh();
+        assert_eq!(*first.system(), *truth, "the first process scans");
+        assert_eq!(first.files_read(), 3);
+        assert!(cache.is_file(), "and keeps the index");
+
+        let second = fresh();
+        assert_eq!(*second.system(), *truth, "the second reads it back");
+        assert_eq!(second.files_read(), 0, "no naming table read");
+
+        // A file changed (its size), one added, one removed.
+        std::fs::copy(
+            corpus_fonts().join("Roboto-Italic.ttf"),
+            system.path().join("Roboto-Bold.ttf"),
+        )
+        .unwrap();
+        std::fs::copy(corpus_fonts().join("Inter.ttf"), nested.join("Inter.ttf")).unwrap();
+        std::fs::remove_file(system.path().join("Roboto-Regular.ttf")).unwrap();
+        let third = fresh();
+        let now = FontRegistry::with_system_folders(vec![system.path().to_path_buf()]).system();
+        assert_eq!(*third.system(), *now, "what a scan finds now");
+        assert_eq!(third.files_read(), 2, "the changed file and the new one");
+        assert!(third
+            .system()
+            .iter()
+            .all(|f| !f.path.ends_with("Roboto-Regular.ttf")));
+        assert!(third
+            .system()
+            .iter()
+            .any(|f| f.italic && f.is_family("Roboto")));
+
+        // A cache that does not read is ignored, then written anew.
+        std::fs::write(&cache, b"{ not json").unwrap();
+        let fourth = fresh();
+        assert_eq!(*fourth.system(), *now);
+        assert_eq!(fourth.files_read(), 3);
+        let fifth = fresh();
+        assert_eq!(*fifth.system(), *now);
+        assert_eq!(fifth.files_read(), 0);
     }
 
     #[test]

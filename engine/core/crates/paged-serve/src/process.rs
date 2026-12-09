@@ -53,8 +53,8 @@ use std::sync::mpsc::{
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
-use crate::child::{ENV_ADDR, ENV_GENERATION, ENV_INDEX, ENV_POOL, ENV_TOKEN};
 use crate::auth::{random_hex, same_secret};
+use crate::child::{ENV_ADDR, ENV_GENERATION, ENV_INDEX, ENV_POOL, ENV_TOKEN};
 use crate::frame::{self, read_frame, read_frame_within, write_frame};
 use crate::pool::{CallError, ChildCommand, Next, Shared};
 
@@ -430,12 +430,20 @@ fn spawn(
         });
     let left = deadline.saturating_duration_since(Instant::now());
     match frames.recv_timeout(left) {
-        Ok((frame::READY, _)) => Ok(Running {
-            process,
-            pid,
-            stream,
-            frames,
-        }),
+        Ok((frame::READY, warm)) => {
+            let warm_ms = std::str::from_utf8(&warm)
+                .ok()
+                .and_then(|w| w.parse::<f64>().ok());
+            if let Some(ms) = warm_ms {
+                shared.event(index, "warmed", Some(ms), None);
+            }
+            Ok(Running {
+                process,
+                pid,
+                stream,
+                frames,
+            })
+        }
         Ok((frame::START_FAILED, why)) => {
             let why = String::from_utf8_lossy(&why).into_owned();
             fail(why)
@@ -577,7 +585,9 @@ impl Spares {
                         }
                     }
                 }
-                Ok(Err(why)) => self.shared.event(self.index, "spare-failed", None, Some(why)),
+                Ok(Err(why)) => self
+                    .shared
+                    .event(self.index, "spare-failed", None, Some(why)),
                 Err(_) => {}
             }
         }

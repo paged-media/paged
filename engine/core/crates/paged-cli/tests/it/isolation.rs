@@ -24,6 +24,12 @@
 //! runs. The crashes are injected (`PAGED_SERVE_FAULTS=1`, a marker in the
 //! call). Sessions stay on their instance across processes; the admin
 //! endpoint answers `ping` and `kill`.
+//!
+//! No assertion here races a clock (engine ADRs 228, 1365): a crash is the
+//! end of the child's connection, so the crash servers run without a
+//! deadline, and the one that has one (the hang) is read back from the
+//! admin endpoint, its fresh instance polled for, not timed by a call
+//! that would race the deadline on a loaded machine.
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::{SocketAddr, TcpStream};
@@ -142,23 +148,51 @@ fn run_call(addr: SocketAddr, doc: &str, script: &str) -> (u16, Value) {
     )
 }
 
+/// The instances of the admin endpoint at `admin` once `ready` holds of
+/// them, polled (the supervisor restarts on its own thread); a panic after
+/// two minutes.
+fn instances_when(admin: SocketAddr, ready: impl Fn(&[Value]) -> bool) -> Vec<Value> {
+    let deadline = Instant::now() + Duration::from_secs(120);
+    loop {
+        let (status, body) = http(admin, "GET", "/instances", "text/plain", "");
+        assert_eq!(status, 200, "{body}");
+        let pools: Value = serde_json::from_str(&body).unwrap();
+        let instances = pools[0]["instances"]
+            .as_array()
+            .cloned()
+            .unwrap_or_default();
+        if ready(&instances) {
+            return instances;
+        }
+        assert!(
+            Instant::now() < deadline,
+            "the instances never got there: {body}"
+        );
+        std::thread::sleep(Duration::from_millis(25));
+    }
+}
+
+/// The `ms` of the instance events `what` a server has logged so far.
+fn event_ms(server: &mut Running, what: &str) -> Vec<f64> {
+    while let Ok(l) = server.lines.try_recv() {
+        server.seen.push(l);
+    }
+    server
+        .seen
+        .iter()
+        .filter_map(|l| serde_json::from_str::<Value>(l).ok())
+        .filter(|e| e["what"] == what)
+        .filter_map(|e| e["ms"].as_f64())
+        .collect()
+}
+
 #[test]
 fn paged_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
     let fx = Fx::new("isolation-serve");
     fx.blank("blank.paged");
     let doc = base64::engine::general_purpose::STANDARD.encode(fx.read("blank.paged"));
-    let mut server = Running::start(
-        &fx,
-        &[
-            "serve",
-            "--port",
-            "0",
-            "--instances",
-            "1",
-            "--script-timeout",
-            "1",
-        ],
-    );
+    // No `--script-timeout`: nothing here has a deadline to race.
+    let mut server = Running::start(&fx, &["serve", "--port", "0", "--instances", "1"]);
     let addr = server.addr("paged engine on ");
     assert!(server.line("instance(s)").contains("(process)"));
     let ok = "console.log('pages', JSON.parse(paged.pages()).length)";
@@ -177,8 +211,9 @@ fn paged_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
         assert_eq!(status, 200, "after {fault}: {body}");
         assert_eq!(body["output"], json!(["[log] pages 1"]), "{body}");
     }
-    // A script past the limit is stopped by its own budget: an error of
-    // the call's script, the instance untouched.
+    // A script past the limit is stopped by its own budget (the engine's
+    // default, with no supervisor deadline behind it): an error of the
+    // call's script, the instance untouched.
     let (status, body) = run_call(addr, &doc, "while (true) {}");
     assert_eq!(status, 200, "{body}");
     assert!(
@@ -187,12 +222,44 @@ fn paged_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
             .is_some_and(|e| e.contains("wall-clock")),
         "{body}"
     );
-    // An instance that does not answer at all is killed: 504, then a fresh one.
+    // Each crash restarted the instance, and the restart is measured.
+    let restarts = event_ms(&mut server, "restarted");
+    assert_eq!(restarts.len(), 3, "{:?}", server.seen);
+    eprintln!("paged serve restarts (ms): {restarts:?}");
+}
+
+/// An instance that does not answer at all is killed at its deadline: 504,
+/// and a fresh instance takes its place.
+#[test]
+fn paged_serve_kills_an_instance_past_its_deadline() {
+    let fx = Fx::new("isolation-serve-hang");
+    fx.blank("blank.paged");
+    let doc = base64::engine::general_purpose::STANDARD.encode(fx.read("blank.paged"));
+    let mut server = Running::start(
+        &fx,
+        &[
+            "serve",
+            "--port",
+            "0",
+            "--instances",
+            "1",
+            "--script-timeout",
+            "1",
+            "--admin-port",
+            "0",
+        ],
+    );
+    let addr = server.addr("paged engine on ");
+    let admin = server.addr("admin endpoint on ");
     let t0 = Instant::now();
     let (status, body) = run_call(addr, &doc, "// paged-fault:hang\n1");
     assert_eq!(status, 504, "{body}");
     assert!(t0.elapsed() < Duration::from_secs(60));
-    assert_eq!(run_call(addr, &doc, ok).0, 200);
+    let instances = instances_when(admin, |i| {
+        i[0]["generation"] == 2 && i[0]["state"] == "idle"
+    });
+    assert_eq!(instances[0]["timeouts"], 1, "{instances:?}");
+    assert_eq!(instances[0]["crashes"], 0, "{instances:?}");
 }
 
 // ── paged ids serve ─────────────────────────────────────────────────
@@ -227,10 +294,8 @@ fn data(answer: &str) -> String {
 #[test]
 fn ids_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
     let fx = Fx::new("isolation-ids");
-    let mut server = Running::start(
-        &fx,
-        &["ids", "serve", "-port", "0", "--script-timeout", "1"],
-    );
+    // No `--script-timeout`: nothing here has a deadline to race.
+    let mut server = Running::start(&fx, &["ids", "serve", "-port", "0"]);
     let addr = server.addr("paged ids serve on ");
     assert!(server.line("instance(s)").contains("(process)"));
     let (_, a) = soap(
@@ -255,11 +320,39 @@ fn ids_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
         assert_eq!(status, 200, "after {fault}: {answer}");
         assert_eq!(data(&answer), "null 2", "after {fault}");
     }
+    let restarts = event_ms(&mut server, "restarted");
+    assert_eq!(restarts.len(), 3, "{:?}", server.seen);
+    eprintln!("ids serve restarts (ms): {restarts:?}");
+}
+
+/// A script that never answers is a time-out, not a crash, and its instance
+/// is replaced.
+#[test]
+fn ids_serve_kills_an_instance_past_its_deadline() {
+    let fx = Fx::new("isolation-ids-hang");
+    let mut server = Running::start(
+        &fx,
+        &[
+            "ids",
+            "serve",
+            "-port",
+            "0",
+            "--script-timeout",
+            "1",
+            "-adminport",
+            "0",
+        ],
+    );
+    let addr = server.addr("paged ids serve on ");
+    let admin = server.addr("admin endpoint on ");
     let (status, answer) = soap(addr, None, &script("// paged-fault:hang\n1"));
     assert_eq!(status, 500, "{answer}");
     assert!(answer.contains("time limit"), "{answer}");
-    let (_, answer) = soap(addr, None, &script("3 * 3"));
-    assert_eq!(data(&answer), "9");
+    let instances = instances_when(admin, |i| {
+        i[0]["generation"] == 2 && i[0]["state"] == "idle"
+    });
+    assert_eq!(instances[0]["timeouts"], 1, "{instances:?}");
+    assert_eq!(instances[0]["crashes"], 0, "{instances:?}");
 }
 
 /// A kept-alive SOAP connection.

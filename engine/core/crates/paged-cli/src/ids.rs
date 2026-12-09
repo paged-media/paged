@@ -123,14 +123,43 @@ pub fn instance_worker(cfg: &IdsInstance, _: &InstanceInfo) -> Result<Box<dyn Wo
         None => Vec::new(),
     };
     let scripts = startup_scripts(cfg)?;
-    let host = instance_host(&cfg.root, cfg.echo, cfg.assets.clone(), profiles);
-    Ok(paged_compat_ids_soap::worker::worker(
-        host,
-        cfg.settings.clone(),
-        &scripts,
-        cfg.budget,
-        &mut |line| eprintln!("{line}"),
-    ))
+    // A server's documents read links inside its sandbox only (engine ADR
+    // 1366); `paged ids run` on the operator's machine reads them anywhere.
+    let assets = OpenOptions {
+        link_roots: Some(Vec::new()),
+        ..cfg.assets.clone()
+    };
+    let host = instance_host(&cfg.root, cfg.echo, assets, profiles);
+    Ok(Box::new(Warmed {
+        worker: paged_compat_ids_soap::worker::worker(
+            host,
+            cfg.settings.clone(),
+            &scripts,
+            cfg.budget,
+            &mut |line| eprintln!("{line}"),
+        ),
+        assets: cfg.assets.clone(),
+    }))
+}
+
+/// An instance's worker warmed by paged's own host before its first call
+/// (engine ADR 1365): the adapter's worker answers every call.
+struct Warmed {
+    worker: Box<dyn Worker>,
+    assets: OpenOptions,
+}
+
+impl Worker for Warmed {
+    fn call(&mut self, request: &[u8]) -> Vec<u8> {
+        self.worker.call(request)
+    }
+
+    fn warm(&mut self) {
+        if let Err(e) = paged_host::warm(&self.assets) {
+            eprintln!("the instance's warm-up: {e}");
+        }
+        self.worker.warm();
+    }
 }
 
 /// `paged ids serve <InDesign Server's flags>`.
@@ -146,6 +175,13 @@ pub fn serve(args: &[String]) -> Result<()> {
             std::process::exit(2);
         }
     };
+    // SOAP carries no key, as InDesign Server's does not (engine ADR 1366).
+    crate::instance::say_exposure(
+        "paged ids serve",
+        &flags.bind,
+        false,
+        flags.isolation == IsolationKind::Thread,
+    );
     let root = std::env::current_dir().context("the working directory")?;
     let home = flags
         .home_dir()

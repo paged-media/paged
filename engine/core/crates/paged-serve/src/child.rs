@@ -24,7 +24,7 @@ use std::net::TcpStream;
 use std::panic::{catch_unwind, AssertUnwindSafe};
 
 use crate::frame::{self, read_frame, write_frame};
-use crate::pool::{build, panic_text, BuildWorker, InstanceInfo};
+use crate::pool::{build_warm, panic_text, BuildWorker, InstanceInfo};
 
 /// The supervisor's address the child connects to.
 pub const ENV_ADDR: &str = "PAGED_SERVE_CHILD";
@@ -79,14 +79,16 @@ pub fn serve_child(factory: &BuildWorker<'_>) -> i32 {
     if write_frame(&mut stream, frame::HELLO, token.as_bytes()).is_err() {
         return 1;
     }
-    let mut worker = match build(factory, &info) {
+    let (mut worker, warm_ms) = match build_warm(factory, &info) {
         Ok(w) => w,
         Err(e) => {
             let _ = write_frame(&mut stream, frame::START_FAILED, e.as_bytes());
             return 1;
         }
     };
-    if write_frame(&mut stream, frame::READY, b"").is_err() {
+    // READY carries the warm-up's time, for the instance's log.
+    let warm = format!("{warm_ms:.1}");
+    if write_frame(&mut stream, frame::READY, warm.as_bytes()).is_err() {
         return 1;
     }
     loop {

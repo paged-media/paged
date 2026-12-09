@@ -135,6 +135,79 @@ fn documents_open_save_and_close_through_the_sandbox() {
     assert_eq!(app.info(b).unwrap_err().kind, HostErrorKind::Invalid);
 }
 
+/// Engine ADR 1366: a script's colour profile is a file of the sandbox, a
+/// relative one from its root, never one of the process's working folder;
+/// a way out of the sandbox is refused, not read.
+#[test]
+fn a_scripts_colour_profile_is_a_file_of_the_sandbox() {
+    let dir = tempfile::tempdir().unwrap();
+    let mut app = host(dir.path());
+    std::fs::write(dir.path().join("outside.icc"), b"not a profile").unwrap();
+    let with = |profile: &str| OpenOptions {
+        cmyk_profile: Some(profile.to_string()),
+        ..OpenOptions::default()
+    };
+    for (profile, kind) in [
+        ("../outside.icc", HostErrorKind::Denied),
+        ("in/../../outside.icc", HostErrorKind::Denied),
+        ("outside.icc", HostErrorKind::NotFound),
+        ("/etc/hosts", HostErrorKind::NotFound),
+    ] {
+        let err = app
+            .open(&p("/in/a.idml"), &with(profile))
+            .expect_err(profile);
+        assert_eq!(err.kind, kind, "{profile}: {err}");
+    }
+}
+
+/// Engine ADR 1366: a confined host (a server's) reads a document's links
+/// below its mounts only; one spelled as a path of the machine is missing.
+#[test]
+fn a_confined_host_reads_no_link_outside_its_mounts() {
+    let dir = tempfile::tempdir().unwrap();
+    let outside = dir.path().join("outside.png");
+    std::fs::write(&outside, b"\x89PNG").unwrap();
+    let mut app = App::new(AppOptions {
+        mounts: vec![Mount {
+            at: VPath::root(),
+            dir: dir.path().join("root"),
+            writable: true,
+        }],
+        assets: OpenOptions {
+            link_roots: Some(Vec::new()),
+            no_system_fonts: true,
+            ..OpenOptions::default()
+        },
+        notices: NoticeSink::Keep,
+        console: ConsoleSink::Keep,
+        profiles: Vec::new(),
+    });
+    std::fs::create_dir_all(dir.path().join("root")).unwrap();
+    let source = format!(
+        r#"
+        const doc = paged.create({{ size: "300x300" }});
+        const frame = doc.pages.item(0).insertFrame([10, 10, 100, 100]);
+        paged.placeImage(frame.address, {uri:?});
+        doc.save("/doc.paged");
+        "#,
+        uri = format!("file:{}", outside.display()),
+    );
+    run(&mut app, &source);
+    let doc = app.open(&p("/doc.paged"), &OpenOptions::default()).unwrap();
+    let rows = paged_host::links::list(app.session(doc).unwrap()).unwrap();
+    assert_eq!(rows.len(), 1, "{rows:?}");
+    assert_eq!(
+        rows[0].status,
+        paged_host::links::LinkStatus::Missing,
+        "{rows:?}"
+    );
+    // Nor does a package copy it.
+    let out = dir.path().join("root/package");
+    app.package_folder(doc, &out, &paged_host_api::PackageOptions::default())
+        .unwrap();
+    assert!(!out.join("Links/outside.png").exists());
+}
+
 #[test]
 fn exports_go_through_the_command_line_s_functions() {
     let dir = tempfile::tempdir().unwrap();

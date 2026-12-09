@@ -217,14 +217,12 @@ impl Server {
         let routes = Routes::new()
             .fallback(admin.clone())
             .commands(admin.clone());
-        let server = self
-            .listen((access.bind(), port), routes)
-            .map_err(|e| {
-                std::io::Error::new(
-                    e.kind(),
-                    format!("binding the admin port {}:{port}: {e}", access.bind()),
-                )
-            })?;
+        let server = self.listen((access.bind(), port), routes).map_err(|e| {
+            std::io::Error::new(
+                e.kind(),
+                format!("binding the admin port {}:{port}: {e}", access.bind()),
+            )
+        })?;
         Ok((server, admin))
     }
 

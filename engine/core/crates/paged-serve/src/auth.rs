@@ -161,8 +161,9 @@ impl Keys {
             return Keys::from_file(file);
         }
         match std::env::var(env) {
-            Ok(v) if !v.trim().is_empty() => Keys::with_keys(v.split(',').map(str::to_string))
-                .map_err(|e| format!("{env}: {e}")),
+            Ok(v) if !v.trim().is_empty() => {
+                Keys::with_keys(v.split(',').map(str::to_string)).map_err(|e| format!("{env}: {e}"))
+            }
             _ => Ok(Keys::open()),
         }
     }
