@@ -25,6 +25,8 @@ paged-data-core = { path = "../paged-data-core" }
 paged-data-store = { path = "../paged-data-store" }
 paged-data-session = { path = "../paged-data-session" }
 paged-introspect = { path = "../paged-introspect", default-features = false }
+# XML escaping has one owner (engine ADR 1358's writer uses it).
+paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"
 # Template fill (engine ADR 1001): the filler role, the field kinds.
 paged-template = { path = "../paged-template" }

@@ -4677,6 +4677,7 @@ dependencies = [
  "paged-data-core",
  "paged-data-session",
  "paged-data-store",
+ "paged-fmt",
  "paged-gen",
  "paged-host-api",
  "paged-introspect",

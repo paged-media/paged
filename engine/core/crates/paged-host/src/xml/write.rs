@@ -85,20 +85,26 @@ fn attribute(out: &mut String, name: &str, value: &str, options: &XmlExportOptio
     out.push('"');
 }
 
+/// `text` escaped by the one owner of XML escaping (`paged_fmt::xml`): an
+/// attribute keeps its line breaks as references; InDesign's marker of an
+/// element's place in the text is dropped; with `characterReferences`, every
+/// character past ASCII is written as a reference.
 fn escape(out: &mut String, text: &str, attribute: bool, options: &XmlExportOptions) {
-    for c in text.chars() {
-        match c {
-            '&' => out.push_str("&amp;"),
-            '<' => out.push_str("&lt;"),
-            '>' => out.push_str("&gt;"),
-            '"' if attribute => out.push_str("&quot;"),
-            '\n' if attribute => out.push_str("&#xA;"),
-            // InDesign's marker of an element's place in the text.
-            '\u{FEFF}' => {}
-            c if options.character_references && !c.is_ascii() => {
-                out.push_str(&format!("&#x{:X};", c as u32));
-            }
-            c => out.push(c),
+    let text: String = text.chars().filter(|c| *c != '\u{FEFF}').collect();
+    let escaped = if attribute {
+        let e = paged_fmt::xml::AttrEscape {
+            whitespace_refs: true,
+            ..Default::default()
+        };
+        paged_fmt::xml::escape_attr_with(&text, e).into_owned()
+    } else {
+        paged_fmt::xml::escape_text(&text)
+    };
+    for c in escaped.chars() {
+        if options.character_references && !c.is_ascii() {
+            out.push_str(&format!("&#x{:X};", c as u32));
+        } else {
+            out.push(c);
         }
     }
 }
