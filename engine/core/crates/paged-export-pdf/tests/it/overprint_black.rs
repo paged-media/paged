@@ -146,7 +146,7 @@ fn full_black_is_rgb_black_where_the_srgb_export_asks() {
     let content = |doc: &lopdf::Document| -> String {
         doc.get_pages()
             .values()
-            .map(|id| String::from_utf8_lossy(&doc.get_page_content(*id).unwrap()).into_owned())
+            .map(|id| String::from_utf8_lossy(&doc.get_page_content(*id)).into_owned())
             .collect()
     };
     let rich = content(&exported_with(Some(false), srgb(true)).0);
