@@ -1408,7 +1408,7 @@ export async function createHeadlessHost(
     version: "0.0.0",
     apiVersion: API_GENERATION_RANGE,
     capabilities: {
-      document: { read: "broad", write: "broad" },
+      document: { read: "broad", write: "broad", labels: true },
       rendering: ["overlay", "hitTest", "sceneLayer"],
       keybindings: true,
       storage: { blob: true },

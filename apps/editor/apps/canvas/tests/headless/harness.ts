@@ -703,13 +703,14 @@ const KEY_NAMES: Record<string, string> = {
 };
 
 /** The driver host's manifest: a test drives every document door, so it
- *  declares broad read and write (pass `capabilities` to narrow it). */
+ *  declares broad read and write and plain labels (pass `capabilities` to
+ *  narrow it). */
 const DEFAULT_MANIFEST: PluginManifest = {
   id: "test.headless",
   name: "Headless test host",
   version: "0.0.0",
   apiVersion: "^0.2.0",
-  capabilities: { document: { read: "broad", write: "broad" } },
+  capabilities: { document: { read: "broad", write: "broad", labels: true } },
 } as PluginManifest;
 
 let live: HeadlessEditor | null = null;

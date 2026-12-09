@@ -36,7 +36,11 @@ const bundle: PagedBundle = {
     name: "Object model user",
     version: "0.0.0",
     apiVersion: "^0.2.0",
-    capabilities: { document: { read: "broad", write: "broad" } },
+    // It writes the frames' own `label`, a plain label (engine ADR 1343,
+    // amendment 1).
+    capabilities: {
+      document: { read: "broad", write: "broad", labels: true },
+    },
     contributes: {
       objectModel: {
         kinds: [],
