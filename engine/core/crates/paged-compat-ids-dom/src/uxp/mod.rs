@@ -40,6 +40,88 @@
 mod script;
 mod storage;
 
+/// Engine ADR 1370 — the member names the UXP layer answers: `console`'s,
+/// and those of the modules `require` gives (`uxp`, its `script` and
+/// `storage` with `localFileSystem`, the entries and the constants, `os`).
+/// The census counts a use of one as served (`es::runtime_member_names`);
+/// a test holds the list to what [`UXP_LISTING`] lists in a UXP run.
+pub const UXP_MEMBERS: &[&str] = &[
+    "EOL",
+    "Entry",
+    "File",
+    "Folder",
+    "arch",
+    "args",
+    "binary",
+    "copyTo",
+    "createEntry",
+    "createEntryWithUrl",
+    "createFile",
+    "createFolder",
+    "delete",
+    "error",
+    "file",
+    "folder",
+    "formats",
+    "getDataFolder",
+    "getEntries",
+    "getEntry",
+    "getEntryWithUrl",
+    "getFileForOpening",
+    "getFileForSaving",
+    "getFolder",
+    "getFsUrl",
+    "getMetadata",
+    "getNativePath",
+    "getTemporaryFolder",
+    "homedir",
+    "info",
+    "isEntry",
+    "isFile",
+    "isFolder",
+    "localFileSystem",
+    "log",
+    "mode",
+    "modes",
+    "moveTo",
+    "name",
+    "nativePath",
+    "platform",
+    "read",
+    "readOnly",
+    "readWrite",
+    "renameEntry",
+    "script",
+    "setResult",
+    "storage",
+    "tmpdir",
+    "toString",
+    "types",
+    "url",
+    "utf8",
+    "warn",
+    "write",
+];
+
+/// The UXP source that lists the names [`UXP_MEMBERS`] holds, one per line:
+/// every own name of `console`, the modules and their objects, and of the
+/// entries' prototypes (not `Object.prototype`'s).
+pub const UXP_LISTING: &str = r#"(function () {
+    var seen = {};
+    function add(o) {
+        while (o && o !== Object.prototype && o !== Function.prototype) {
+            Object.getOwnPropertyNames(o).forEach(function (n) { seen[n] = true; });
+            o = Object.getPrototypeOf(o);
+        }
+    }
+    var uxp = require("uxp");
+    var s = uxp.storage;
+    [console, uxp, uxp.script, s, s.localFileSystem, s.formats, s.types, s.modes,
+        s.Entry.prototype, s.File.prototype, s.Folder.prototype, require("os")].forEach(add);
+    delete seen.constructor;
+    return Object.keys(seen).sort().join("\n");
+})()"#;
+
 use boa_engine::builtins::promise::PromiseState;
 use boa_engine::object::builtins::JsPromise;
 use boa_engine::object::ObjectInitializer;

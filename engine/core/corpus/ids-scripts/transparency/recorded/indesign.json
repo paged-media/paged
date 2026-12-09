@@ -1,0 +1,41 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "transparency",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "b60e79a96e2a15378e480a650e7d9d556f8ef4acc877bea85b29810e87ccc5fc",
+  "result": [
+    "NORMAL 100 | NORMAL 100 | NORMAL 100 | NORMAL 100",
+    "MULTIPLY 60 | DARKEN 45 | NORMAL 33.5",
+    "SCREEN 25",
+    "DARKEN",
+    "NORMAL 50",
+    "FillTransparencySetting BlendingSetting FillTransparencySetting Rectangle true /@fill-transparency-settings/@blending-settings",
+    30477,
+    30477,
+    30477,
+    30474,
+    "MULTIPLY 60",
+    false,
+    "true false number /@general-preferences",
+    30477,
+    true
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "output/transparency.pdf",
+      "bytes": 23247,
+      "sha256": "f7c5cdd5c125dc345777e5b3c4ea3c035f891f0ce5b01e8e55fe0a814d21c4af"
+    }
+  ]
+}

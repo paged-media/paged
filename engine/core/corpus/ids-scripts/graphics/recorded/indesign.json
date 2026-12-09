@@ -1,0 +1,38 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "graphics",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "9fe35aa98ea5fad375bcf8cc70322ff30d505723eb99f0fdde8d79cd8e08f916",
+  "result": [
+    "8 Image:gone.png:PNG:Rectangle,PDF:art.pdf:Adobe PDF:Rectangle,PDF:art.ai:Adobe PDF:Rectangle,EPS:art.eps:EPS:Rectangle,Image:photo.psd:Photoshop:Rectangle,Image:photo.tif:TIFF:Rectangle,Image:photo.jpg:JPEG:Rectangle,Image:photo.png:PNG:Rectangle",
+    "art.ai:PDF,art.eps:EPS,art.pdf:PDF,gone.png:Image,photo.jpg:Image,photo.png:Image,photo.psd:Image,photo.tif:Image",
+    "1 1 Graphic Image true",
+    "8 8 0 false",
+    "Image true true true number",
+    "1,1",
+    "0 0",
+    "1 Image true pattern.png PNG 1",
+    "1 2",
+    30474,
+    1,
+    9
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "input/Document fonts/AdobeFnt24.lst",
+      "bytes": 832,
+      "sha256": "0979a8b992476645e12793d85854869235025c24c5b843a12a548808b9aa68f4"
+    }
+  ]
+}

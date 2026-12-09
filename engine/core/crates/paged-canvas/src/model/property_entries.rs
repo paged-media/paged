@@ -343,11 +343,21 @@ pub(super) fn visible_locked_entries(
 }
 
 /// The whole-path row (`FramePath`), in the shape its setter takes: the
-/// anchors and the subpath starts. A box-drawn item has no anchors.
+/// anchors, the subpath starts and, per contour, whether it is open
+/// (engine ADR 1372; a contour the table has no entry for is closed). A
+/// box-drawn item has no anchors.
 pub(super) fn frame_path_entry(
     anchors: &[paged_model::PathAnchor],
     subpath_starts: &[usize],
+    subpath_open: &[bool],
+    // A contour the model leaves unstated is closed, a line's open: as the
+    // renderer draws them (engine ADR 1372).
+    open_by_default: bool,
 ) -> crate::channel::PropertyEntry {
+    let contours = subpath_starts.len().max(1);
+    let open = (0..contours)
+        .map(|i| subpath_open.get(i).copied().unwrap_or(open_by_default))
+        .collect();
     crate::channel::PropertyEntry {
         path: paged_mutate::PropertyPath::FramePath,
         value: Some(paged_mutate::Value::FramePath {
@@ -356,6 +366,7 @@ pub(super) fn frame_path_entry(
                 .map(paged_mutate::operation::PathAnchorSpec::from_parse)
                 .collect(),
             subpath_starts: subpath_starts.to_vec(),
+            subpath_open: Some(open),
         }),
     }
 }

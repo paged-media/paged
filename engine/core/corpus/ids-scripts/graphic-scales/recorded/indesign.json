@@ -1,0 +1,82 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "graphic-scales",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "3d216f5cc112879599cbe3670cc28c2d04f1f901eceb6857aa3c1ad6c3f0c617",
+  "result": [
+    "100 100 | 150 150 150 150",
+    "50 150 50 150",
+    "50 120 50 120",
+    "100 80 100 80",
+    "100 100 | 150 100 150 100",
+    "100 100 100 100",
+    30477,
+    11268,
+    "100 100 100 100",
+    true
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/scaled.pdf",
+      "bytes": 23275,
+      "sha256": "98873102f7ce573e7b377c57219c409f510fa8622c957f2a1d23ccd2248cefd1"
+    }
+  ]
+}

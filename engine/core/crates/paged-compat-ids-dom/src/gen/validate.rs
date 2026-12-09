@@ -166,7 +166,10 @@ fn class_shape(d: &Description, class: &ClassDef, catalog: &Catalog, problems: &
                     "{name}: address {kind:?} is not an address kind of the catalog"
                 ));
             }
-            if !element_name(class.specifier) {
+            // A property object of an item (`@transparency-settings`) is
+            // named with InDesign's `@`.
+            let element = class.specifier.strip_prefix('@').unwrap_or(class.specifier);
+            if !element_name(element) {
                 problems.push(format!(
                     "{name}: an addressed class names the element of its specifiers \
                      (kebab-case, `text-frame`), not {:?}",
@@ -445,13 +448,19 @@ fn enums(d: &Description, problems: &mut Vec<String>) {
             if !names.insert(v.name) {
                 problems.push(format!("{}.{} is described twice", e.name, v.name));
             }
-            // A lower-case name (`nothing`) is InDesign's alias of the
-            // upper-case value with its number (engine ADR 1349).
-            let alias = v.name.chars().any(|c| c.is_ascii_lowercase());
-            if !values.insert(v.value) && !alias {
+            if !values.insert(v.value) {
                 problems.push(format!(
                     "{}.{}: the value {} is taken",
                     e.name, v.name, v.value
+                ));
+            }
+        }
+        // Engine ADR 1370 — a value's script alias names no other value.
+        for v in e.values {
+            if v.alias != v.name && !names.insert(v.alias) {
+                problems.push(format!(
+                    "{}.{}: the alias {} names another value",
+                    e.name, v.name, v.alias
                 ));
             }
         }

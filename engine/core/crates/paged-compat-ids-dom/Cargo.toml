@@ -28,8 +28,12 @@ boa_engine = { version = "0.22", default-features = false, features = ["annex-b"
 paged-action = { path = "../paged-action" }
 # The set planner and the error formatting of paged's own scripts.
 paged-script = { path = "../paged-script" }
-# The generic document host the adapter reaches documents through.
-paged-host-api = { path = "../paged-host-api" }
+# The generic document host the adapter reaches documents through, and its
+# XML reader and XPath subset for ExtendScript's XML objects (engine ADR 1371).
+paged-host-api = { path = "../paged-host-api", features = ["xml"] }
+# The transform decomposition paged's own scale rows use (engine ADR 1370);
+# already in the tree through paged-script.
+paged-mutate = { path = "../paged-mutate" }
 # The catalog the description's bindings are checked against.
 paged-introspect = { path = "../paged-introspect" }
 # PostScript's syntax, for `.joboptions` files (engine ADR 1359).

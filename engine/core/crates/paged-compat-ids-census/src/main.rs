@@ -105,11 +105,16 @@ fn public(out: Option<PathBuf>) -> Result<(), String> {
         let mut exclude = file.census.exclude.clone();
         exclude.extend(s.exclude.iter().cloned());
         for (rel, path) in sources::files(&dir, &s.includes(), &exclude) {
-            let Some(ext) = paged_compat_ids_census::is_script(&rel) else {
+            let script = paged_compat_ids_census::is_script(&rel);
+            let library = paged_compat_ids_census::is_library(&rel);
+            if script.is_none() && !library {
                 continue;
-            };
+            }
             let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            c.add(&rel, &ext, &bytes);
+            match script {
+                Some(ext) => c.add(&rel, &ext, &bytes),
+                None => c.define(&rel, &bytes),
+            }
         }
     }
     let json = c.to_json(Rules::PUBLIC, SOURCES, &sha);
@@ -175,6 +180,11 @@ fn summary(c: &Census, rules: Rules) {
     eprintln!("lexical         {}", pct(c.method_count(Method::Lexical)));
     eprintln!("jsxbin          {}", pct(c.method_count(Method::Jsxbin)));
     eprintln!("uxp             {}", pct(c.language_count(Language::Uxp)));
+    let includes = c.includes();
+    eprintln!(
+        "includes        {} followed, {} not found in their source",
+        includes.followed, includes.unresolved
+    );
     for f in Feature::ALL {
         eprintln!("  {:<18} {}", f.name(), pct(c.feature_count(f)));
     }

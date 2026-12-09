@@ -282,6 +282,7 @@ fn a_locked_paths_points_are_not_moved() {
             Value::FramePath {
                 anchors,
                 subpath_starts: vec![0],
+                subpath_open: None,
             },
         ),
         &p,

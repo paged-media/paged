@@ -324,16 +324,19 @@ function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
 JSX
 }
 
-# The UXP lane. A UXP script runs on after `doScript` returns (at its first
-# await), and an error that escapes it opens a modal alert, which blocks
-# InDesign until someone clicks it away. So the script runs as the body of
-# an async function whose `require` and `console` are the wrapper's: a throw
-# or a rejection is caught, `require("uxp").script.setResult` is kept, and
+# The UXP lane. A UXP script runs after `doScript` returns, and an error
+# that escapes it opens a modal alert, which blocks InDesign until someone
+# clicks it away. So the script runs as the body of an async function whose
+# `require` and `console` are the wrapper's: a throw or a rejection is
+# caught, `require("uxp").script.setResult` is kept (`args` passed on), and
 # the result, its type, the console and the error are written as four JSON
 # lines to a file the shell waits for, while InDesign is free to run it.
+# The wrapper awaits that function at its top level: InDesign 20.0.1 keeps
+# a UXP script's context only while its top-level promise is pending, and a
+# promise left floating never resumes (engine ADR 1370).
 if [ "$UXP" = 1 ]; then
     {
-        printf '// The run-script.sh UXP wrapper (generated).\n(async (pagedDir) => {\n'
+        printf '// The run-script.sh UXP wrapper (generated).\nawait (async (pagedDir) => {\n'
         cat <<'UXPHEAD'
 const pagedRun = { result: undefined, console: "", error: null };
 let pagedUxp = null;
@@ -359,7 +362,7 @@ const pagedAnswer = async () => {
 };
 try {
     pagedUxp = require("uxp");
-    const script = { setResult: (v) => { pagedRun.result = v; } };
+    const script = { args: pagedUxp.script.args, setResult: (v) => { pagedRun.result = v; } };
     const module = { script };
     for (const k of ["storage", "shell", "host", "versions", "entrypoints", "dialog", "os"]) {
         try {

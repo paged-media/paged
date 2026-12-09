@@ -1,0 +1,12 @@
+# `app.pdfPlacePreferences` (engine ADR 1373): kept for the session, like
+# every preference. `place` reads the page: a PDF placed shows it (paged's
+# `framePdfPage`). Default as InDesign 20.0.1 answers it.
+name = "PDFPlacePreference"
+specifier = "/pdf-place-preference"
+
+[[member]]
+name = "pageNumber"
+type = "number"
+access = "rw"
+bind = "noop:read by place (framePdfPage)"
+default = "1"

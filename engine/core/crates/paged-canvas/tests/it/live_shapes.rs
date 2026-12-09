@@ -242,6 +242,7 @@ fn a_point_edit_ends_the_live_polygon__feat__plugin_draw_live_shapes() {
         value: Value::FramePath {
             anchors: moved,
             subpath_starts: vec![0],
+            subpath_open: None,
         },
     })
     .expect("point edit");

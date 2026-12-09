@@ -39,6 +39,12 @@ name = "id"
 type = "number"
 bind = "native:link-member"
 
+# The graphic the link places, of its file's class (engine ADR 1373).
+[[member]]
+name = "parent"
+type = "Image|PDF|EPS"
+bind = "native:link-member"
+
 # Point the link at another file: `relink(File)`.
 [[member]]
 name = "relink"

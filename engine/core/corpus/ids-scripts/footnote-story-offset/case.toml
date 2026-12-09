@@ -1,0 +1,13 @@
+# Engine ADR 1370: a footnote's storyOffset.
+description = "a footnote's storyOffset is the insertion point before its reference, in its story; a footnote added before it moves it"
+covers = ["storyOffset", "Footnote"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

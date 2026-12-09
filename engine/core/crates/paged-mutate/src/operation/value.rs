@@ -132,9 +132,17 @@ pub enum Value {
     ///
     /// The inverse `Value::FramePath` carries the prior anchors +
     /// starts so undo round-trips bytewise.
+    ///
+    /// `subpath_open` (engine ADR 1372) — per contour, whether it is open,
+    /// parallel to `subpath_starts`. A read carries it; a write that leaves
+    /// it out keeps the contours' openness as it was (a missing entry is a
+    /// closed contour). The inverse of a write that set it carries the
+    /// prior one.
     FramePath {
         anchors: Vec<PathAnchorSpec>,
         subpath_starts: Vec<usize>,
+        #[serde(default)]
+        subpath_open: Option<Vec<bool>>,
     },
     /// Editor-ops (Scissors) — cut the path at the anchor at flat
     /// `index`. On a CLOSED subpath the contour opens there: the cut

@@ -91,6 +91,9 @@ pub(crate) fn get(
         "text-frame-preferences" => own_view(ctx, r, "TextFramePreference", doc, address),
         "text-wrap-preferences" => own_view(ctx, r, "TextWrapPreference", doc, address),
         "anchored-object-settings" => own_view(ctx, r, "AnchoredObjectSetting", doc, address),
+        // Engine ADR 1374: the item's, its fill's, stroke's or content's.
+        "transparency-settings" => own_view(ctx, r, member.ty, doc, address),
+        "blending-settings" => own_view(ctx, r, "BlendingSetting", doc, address),
         "content-type" => {
             let name = content_type(ctx, doc, address)?;
             Ok(enum_named(ctx, "ContentType", name).map_or(JsValue::undefined(), JsValue::from))
@@ -208,10 +211,45 @@ fn set_properties(ctx: &mut Context, r: &DomRef, value: &JsValue) -> JsResult<()
         ));
     };
     let obj = dom_object(ctx, r.clone())?;
-    let keys = src.own_property_keys(ctx)?;
-    for k in keys {
+    write_record(ctx, r.class, &obj, &src)
+}
+
+/// A record's properties written through `obj`'s members, in order. A
+/// record given for an object member InDesign keeps read only
+/// (`transparencySettings: {blendingSettings: {opacity: 40}}`) writes that
+/// object's properties, as InDesign does inside a record; written on its
+/// own, the member stays read only (engine ADR 1374).
+pub(crate) fn write_record(
+    ctx: &mut Context,
+    class: usize,
+    obj: &boa_engine::JsObject,
+    record: &boa_engine::JsObject,
+) -> JsResult<()> {
+    for k in record.own_property_keys(ctx)? {
         let name = JsValue::from(k.clone()).to_string(ctx)?;
-        let v = src.get(k, ctx)?;
+        let v = record.get(k, ctx)?;
+        let nested = find_member(class, &name.to_std_string_escaped()).filter(|m| {
+            m.access == crate::description::Access::R
+                && m.kind == crate::description::MemberKind::Property
+                && CLASSES.iter().any(|c| c.name == m.ty)
+        });
+        if let (Some(_), Some(inner)) = (nested, v.as_object()) {
+            if !inner.is_array() && dom_ref_of(&v, ctx).is_none() {
+                let sub = obj.get(name.clone(), ctx)?;
+                if let Some(sub_ref) = dom_ref_of(&sub, ctx) {
+                    let sub_obj = dom_object(ctx, sub_ref.clone())?;
+                    write_record(ctx, sub_ref.class, &sub_obj, &inner)?;
+                    continue;
+                }
+                return Err(throw(
+                    ctx,
+                    "readOnly",
+                    CLASSES[class].name,
+                    &name.to_std_string_escaped(),
+                    "",
+                ));
+            }
+        }
         obj.set(name, v, true, ctx)?;
     }
     Ok(())
@@ -513,10 +551,16 @@ pub(crate) fn call(
                 None,
             )
             .map_err(|e| fail(ctx, &e))?;
-            // InDesign answers the placed graphics; paged's picture is the
-            // frame's own content: the frame stands for it.
-            let frame = reference(ctx, doc, &address)?;
-            Ok(JsArray::from_iter([frame], ctx).into())
+            // A PDF shows the page `app.pdfPlacePreferences` names; the
+            // answer is the graphic placed (engine ADR 1373).
+            super::graphics::apply_place_preferences(ctx, class, member, doc, &address)?;
+            let placed = super::graphics::object(ctx, doc, &address)?;
+            let placed = if placed.is_null() {
+                reference(ctx, doc, &address)?
+            } else {
+                placed
+            };
+            Ok(JsArray::from_iter([placed], ctx).into())
         }
         "arrange" => {
             let target = match member.name {
@@ -1003,13 +1047,9 @@ fn finish(
     props: Option<boa_engine::JsObject>,
 ) -> JsResult<JsValue> {
     let obj = reference(ctx, doc, made)?;
-    if let (Some(p), Some(o)) = (props, obj.as_object()) {
-        let keys = p.own_property_keys(ctx)?;
-        for k in keys {
-            let name = JsValue::from(k.clone()).to_string(ctx)?;
-            let v = p.get(k, ctx)?;
-            o.set(name, v, true, ctx)?;
-        }
+    if let (Some(p), Some(r)) = (props, dom_ref_of(&obj, ctx)) {
+        let o = dom_object(ctx, r.clone())?;
+        write_record(ctx, r.class, &o, &p)?;
     }
     Ok(obj)
 }

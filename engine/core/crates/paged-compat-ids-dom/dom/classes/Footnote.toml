@@ -13,6 +13,13 @@ type = "string"
 access = "rw"
 bind = "native:footnote-contents"
 
+# The insertion point of its reference character in the story (engine
+# ADR 1370).
+[[member]]
+name = "storyOffset"
+type = "InsertionPoint"
+bind = "native:footnote-story-offset"
+
 [[member]]
 name = "isValid"
 type = "bool"

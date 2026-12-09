@@ -175,7 +175,21 @@ pub fn place(
         Placed::Svg(place_svg(session, frame, bytes)?)
     } else {
         let n = bytes.len();
-        place_bytes(session, frame, bytes, opts.fit.as_deref(), opts.transform)?;
+        // The picture keeps the file as its link source, its bytes in the
+        // document: what `paged links embed` leaves, so the link is named
+        // by its file as InDesign's place names it (engine ADR 1373).
+        let source = image
+            .canonicalize()
+            .ok()
+            .map(|p| crate::links::file_uri(&p));
+        place_picture(
+            session,
+            frame,
+            bytes,
+            source,
+            opts.fit.as_deref(),
+            opts.transform,
+        )?;
         Placed::Raster { bytes: n }
     })
 }
@@ -411,11 +425,33 @@ pub fn place_bytes(
     fit: Option<&str>,
     transform: Option<[f32; 6]>,
 ) -> Result<()> {
+    place_picture(session, frame, bytes, None, fit, transform)
+}
+
+/// [`place_bytes`], the picture's link source set to `source` when given
+/// (a relink with the bytes, engine ADR 1308), else kept as the frame has
+/// it.
+fn place_picture(
+    session: &mut DocSession,
+    frame: &str,
+    bytes: Vec<u8>,
+    source: Option<String>,
+    fit: Option<&str>,
+    transform: Option<[f32; 6]>,
+) -> Result<()> {
     let element_id = frame_address(frame)?;
-    let reply = session.send(MainToWorkerKind::Mutate(Mutation::ReplaceImageBytes {
-        element_id: frame.to_string(),
-        bytes: Some(bytes.clone().into()),
-    }))?;
+    let picture = match source {
+        Some(uri) => Mutation::RelinkImage {
+            element_id: frame.to_string(),
+            uri,
+            bytes: Some(bytes.clone().into()),
+        },
+        None => Mutation::ReplaceImageBytes {
+            element_id: frame.to_string(),
+            bytes: Some(bytes.clone().into()),
+        },
+    };
+    let reply = session.send(MainToWorkerKind::Mutate(picture))?;
     applied(reply, "place the image")?;
     // Fit and transform are ordinary properties; they ride the same
     // `SetElementProperty` a script would use.

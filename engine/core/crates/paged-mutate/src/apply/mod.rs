@@ -1302,6 +1302,7 @@ fn apply_pathfinder(
         value: Value::FramePath {
             anchors: result_spec_anchors,
             subpath_starts: result_starts,
+            subpath_open: None,
         },
     });
     for other in others {

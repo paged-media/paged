@@ -159,6 +159,7 @@ pub(super) fn apply_polygon_shape(
         value: Value::FramePath {
             anchors: prev_anchors,
             subpath_starts: prev_starts,
+            subpath_open: None,
         },
     });
     ops.push(Operation::SetProperty {

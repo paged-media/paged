@@ -7,9 +7,9 @@ $ paged package doc.paged -o pkg2 --json --instructions 'Print on matte.'
   "inks": [],
   "links": [
     {
-      "fileName": "u5.png",
+      "fileName": "placed-image.png",
       "from": null,
-      "sourceUri": "",
+      "sourceUri": "file:<TMP>/placed-image.png",
       "status": "written"
     }
   ],

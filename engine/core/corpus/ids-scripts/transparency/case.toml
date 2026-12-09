@@ -1,0 +1,19 @@
+# Engine ADR 1374: a page item's transparency and its fill's, stroke's and
+# content's, read and written; the general preferences; the page as PDF.
+description = "transparency settings and blending settings read, written and refused; the general preferences"
+covers = ["transparencySettings", "fillTransparencySettings", "strokeTransparencySettings", "contentTransparencySettings", "blendingSettings", "blendMode", "opacity", "BlendMode", "generalPreferences", "ungroupRemembersLayers", "uiBrightnessPreference"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"
+
+[[export]]
+path = "output/transparency.pdf"
+compare = "pdf"

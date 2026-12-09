@@ -8,7 +8,7 @@ $ paged read placed-asset doc.paged rectangle:u5
     "encoded": [],
     "found": true,
     "height": 792,
-    "uri": "inline:u5",
+    "uri": "file:<TMP>/placed-image.png",
     "width": 612
   }
 }

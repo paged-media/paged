@@ -103,6 +103,18 @@ pub(crate) enum Source {
     },
     /// Objects chosen once (a range of text, a document's style groups).
     Targets(Vec<Target>),
+    /// A page item's paths, or the points of its path `path` (engine ADR
+    /// 1372).
+    Paths {
+        doc: u32,
+        item: String,
+        path: Option<usize>,
+    },
+    /// The graphic a frame shows, or none (engine ADR 1373).
+    Graphics {
+        doc: u32,
+        item: String,
+    },
 }
 
 /// Whether a class is a page item's (its own or a base's name is
@@ -259,6 +271,8 @@ pub(crate) fn list(ctx: &mut Context, c: &Coll) -> JsResult<Vec<Target>> {
         Source::Links(doc) => super::links::link_targets(ctx, *doc)?,
         Source::Fonts(doc) => super::links::font_targets(ctx, *doc)?,
         Source::Xml(s) => super::xml::targets(ctx, s)?,
+        Source::Paths { doc, item, path } => super::paths::targets(ctx, *doc, item, *path)?,
+        Source::Graphics { doc, item } => super::graphics::targets(ctx, *doc, item)?,
     })
 }
 
@@ -578,6 +592,10 @@ fn coll_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValu
         "add" => coll_method(ctx, c, "add", |ctx, c, args| match c.source {
             // Engine ADR 1358 — an element, a tag, an attribute.
             Source::Xml(_) => super::xml::add(ctx, c, args),
+            // Engine ADR 1372 — a contour or a point.
+            Source::Paths { .. } => super::paths::add(ctx, c, args),
+            // A graphic is placed, not added (engine ADR 1373).
+            Source::Graphics { .. } => Err(throw(ctx, "unknownMember", "Graphics", "add", "")),
             _ => super::items::collection_add(ctx, c, args),
         }),
         "itemByRange" => coll_method(ctx, c, "itemByRange", |ctx, c, args| {

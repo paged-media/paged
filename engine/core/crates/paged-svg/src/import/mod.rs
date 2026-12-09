@@ -942,6 +942,7 @@ impl<'a> Lower<'a> {
                 Value::FramePath {
                     anchors,
                     subpath_starts: starts,
+                    subpath_open: None,
                 },
             ));
             if let Some([t, l, b, r]) = geom::bounds(contours) {

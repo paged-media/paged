@@ -9,8 +9,9 @@
 # Every entry: `name` (owner/repository), `url`, `commit` (40 hex digits),
 # `license` (an OSI-approved SPDX identifier, as the repository declares it),
 # and optional `include` / `exclude` globs (default: every .jsx, .jsxinc, .js,
-# .idjs and .jsxbin file). A script whose `#target` names another application
-# is left out, so a repository that mixes applications needs no glob for it.
+# .idjs and .jsxbin file, and the .jsxlib libraries, read for the names they
+# define only). A script whose `#target` names another application is left
+# out, so a repository that mixes applications needs no glob for it.
 #
 # Changing this file changes its sha256, which the committed census records:
 # regenerate the census in the same commit.
@@ -36,7 +37,7 @@ name = "indiscripts/IdExtenso"
 url = "https://github.com/indiscripts/IdExtenso"
 commit = "0c2f70f4afa25aff691ebdc72575103965a66aee"
 license = "MIT"
-include = ["**/*.jsx", "**/*.jsxinc"]
+include = ["**/*.jsx", "**/*.jsxinc", "**/*.jsxlib"]
 
 [[source]]
 name = "indiscripts/IdGoodies"

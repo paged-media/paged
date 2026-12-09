@@ -1,0 +1,46 @@
+# The effect at an item's corner (paged's `frameCornerOption*`, IDML's
+# spelling; engine ADR 1371). Numbers observed in InDesign 20.0.1.
+name = "CornerOptions"
+catalog = "frame.frameCornerOptionTopLeft"
+
+[[value]]
+name = "NONE"
+fourcc = "none"
+value = 1852796517
+idml = "None"
+source = "observed"
+
+[[value]]
+name = "ROUNDED_CORNER"
+fourcc = "cerd"
+value = 1667592804
+idml = "RoundedCorner"
+source = "observed"
+
+[[value]]
+name = "INVERSE_ROUNDED_CORNER"
+fourcc = "cenv"
+value = 1667591798
+idml = "InverseRoundedCorner"
+source = "observed"
+
+[[value]]
+name = "INSET_CORNER"
+fourcc = "cens"
+value = 1667591795
+idml = "InsetCorner"
+source = "observed"
+
+[[value]]
+name = "BEVEL_CORNER"
+fourcc = "cebv"
+value = 1667588726
+idml = "BeveledCorner"
+source = "observed"
+
+[[value]]
+name = "FANCY_CORNER"
+fourcc = "cefn"
+value = 1667589742
+idml = "FancyCorner"
+source = "observed"

@@ -146,11 +146,11 @@ fn every_case_is_well_formed() {
     let cases = case::load_cases(&public_cases()).expect("the cases load");
     assert_eq!(
         cases.len(),
-        53,
+        65,
         "the Phase 1 slice has 15 cases, Phase 2B's eleven more, Phase 3A's two of links and \
          fonts, Phase 4's four of PDF presets, two of XML and four of images, document presets \
-         and doScript (its UXP case waits in ids-scripts-pending for a working UXP lane), \
-         Phase 5's five, Phase 3B's text nine, Phase 6's one"
+         and doScript, Phase 5's five, Phase 3B's text nine, Phase 6's one, the census queue's \
+         (engine ADRs 1370 to 1374) eleven, and the UXP case (engine ADR 1370)"
     );
     for c in &cases {
         // The script is the case's own file, or a file it mounts there.

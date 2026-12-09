@@ -16,7 +16,8 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Engine ADR 1358 — an XML file read for import: its root element, its
+//! Engine ADR 1358 — an XML file read for import, and the text of an
+//! ExtendScript `XML` object (engine ADR 1371): its root element, its
 //! elements, attributes and text in order. Names lose their namespace
 //! prefix; comments, processing instructions and the DOCTYPE are not kept
 //! (entities it declares are expanded); CDATA is text.

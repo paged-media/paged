@@ -1,0 +1,48 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "xml-objects",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "94af70203c24c1ddb12140b185e9102157a6e825aa406dcd0c34bccf6ac752d2",
+  "result": [
+    "true Query Query Query element 1",
+    "a+",
+    "Bold",
+    "2 one true true",
+    "1 true 0 true",
+    "2 12 attribute 3 onetwotail text",
+    "2 one 2 true 12",
+    "3 3 2 2",
+    "true 0 true 0",
+    "Two & three <4>",
+    "<Note>Two &amp; three &lt;4&gt;</Note>",
+    "1 Two & three <4>",
+    "<FindFormatSettings>\n  <TextAttribute type=\"pstyle\" value=\"Body\"/>\n  <TextAttribute type=\"cstyle\" value=\"Bold\"/>\n</FindFormatSettings>",
+    "<Item id=\"1\">one</Item>\n<Item id=\"2\" kind=\"x\">\n  two\n  <b>x</b>\n  tail\n</Item>",
+    "<Item id=\"1\">one</Item>\n<Item id=\"2\" kind=\"x\">\n  two\n  <b>x</b>\n  tail\n</Item>",
+    "<Item id=\"2\" kind=\"x\">\n  two\n  <b>x</b>\n  tail\n</Item>",
+    "2 3 false true true false",
+    "1 1 true true true 11",
+    "true Query 2 true",
+    "<a>\n  <b>t</b>\n  <c/>\n</a>",
+    "<a>\n  <b>t</b>\n  <c/>\n</a>",
+    "text plain plain text true 1",
+    "8 1 <r>\n  <a>spaced</a>\n</r>",
+    "62 SyntaxError",
+    "true 2 true true",
+    "<FindFormatSettings>\n    <TextAttribute type=\"pstyle\" value=\"Body\"/>\n    <TextAttribute type=\"cstyle\" value=\"Bold\"/>\n</FindFormatSettings>",
+    "<FindFormatSettings><TextAttribute type=\"pstyle\" value=\"Body\"/><TextAttribute type=\"cstyle\" value=\"Bold\"/></FindFormatSettings>",
+    "true <Item id=\"1\">one</Item> 2"
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

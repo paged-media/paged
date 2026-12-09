@@ -254,6 +254,21 @@ number = 1
 message = "{detail}"
 source = "paged"
 
+# Engine ADR 1370 — a scale of 0 % (InDesign 20.0.1).
+[[error]]
+code = "scaleValue"
+number = 11268
+message = "The requested value is not a valid scale value."
+source = "observed"
+
+# Engine ADR 1371 — an ExtendScript XML object's text that is not
+# well-formed: a SyntaxError numbered 62 (InDesign 20.0.1).
+[[error]]
+code = "xmlSyntax"
+number = 62
+message = "{detail}"
+source = "observed"
+
 # Engine ADR 1358 — XML. An imported file that is not well-formed, with
 # where (the desktop application words the parser's complaint in its own
 # language; paged's sentence is the parser's).
@@ -286,4 +301,19 @@ source = "observed"
 code = "xpathExpression"
 number = 103219
 message = "XPath expression error"
+source = "observed"
+
+# `app.activeScript` while script text runs (observed, InDesign 20.0.1).
+[[error]]
+code = "noActiveScriptFile"
+number = 30490
+message = "The current active script is not associated with a file."
+source = "observed"
+
+# A UnitValue asked for a unit it does not know (observed, InDesign 20.0.1;
+# engine ADR 1371).
+[[error]]
+code = "cannotConvert"
+number = 44
+message = "Cannot convert"
 source = "observed"

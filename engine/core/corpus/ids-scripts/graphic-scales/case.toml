@@ -1,0 +1,28 @@
+# Engine ADR 1370: a graphic's and a page item's scales.
+description = "a placed picture's absolute and relative scales read and written, a frame's read, the errors of a scale that is not one; the page as PDF"
+covers = ["absoluteHorizontalScale", "absoluteVerticalScale", "horizontalScale", "verticalScale"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+[[mount]]
+from = "../place-fit/input/pattern.png"
+to = "input/pattern.png"
+
+[[export]]
+path = "output/scaled.pdf"
+compare = "pdf"
+
+# As in place-fit: InDesign's PDF writes each picture cropped to what its
+# frame shows, paged the whole picture under the frame's clip.
+[pdf]
+max_p99_de = 10.0
+min_ssim = 0.98

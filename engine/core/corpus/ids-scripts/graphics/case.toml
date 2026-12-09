@@ -1,0 +1,25 @@
+# Engine ADR 1373: placed graphics, their links and a PDF's page.
+description = "allGraphics, graphics, itemLink, a link's graphic, place's answer, a placed PDF's page, pdfPlacePreferences"
+covers = ["allGraphics", "graphics", "itemLink", "imageTypeName", "Link.parent", "place", "pdfPlacePreferences", "pdfAttributes", "pageNumber"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/links-fonts/links-fonts.idml"
+to = "input/links-fonts.idml"
+
+[[mount]]
+from = "../templates/links-fonts/Links"
+to = "input/Links"
+
+[[mount]]
+from = "../place-fit/input/pattern.png"
+to = "input/pattern.png"
+
+[[mount]]
+from = "../../fonts/Lora.ttf"
+to = "input/Document fonts/Lora.ttf"

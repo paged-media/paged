@@ -26,6 +26,8 @@
 //! - `$` ([`dollar`]), member by member, nothing silent;
 //! - `File` and `Folder` over the sandbox (`file.rs` and `prelude.js`),
 //!   with ExtendScript's path spellings ([`path`]) and encodings;
+//! - `XML` and `XMLList` ([`xml`], `xml.js`) over the engine's XML reader
+//!   and XPath subset (engine ADR 1371);
 //! - the engine's errors shaped as ExtendScript's ([`errors`]): its numbers,
 //!   class names and messages, `line`, `fileName`, `source`, `start`.
 //!
@@ -41,6 +43,7 @@ pub(crate) mod file;
 pub(crate) mod lex;
 pub mod path;
 pub mod pre;
+pub(crate) mod xml;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -90,6 +93,12 @@ pub(crate) struct EsState {
     pub engine_name: String,
     /// The `$` members a script sets and reads back (`level`, `locale`).
     pub kept: BTreeMap<&'static str, JsValue>,
+    /// The scripts `doScript` runs, innermost last: a file's path, or
+    /// `None` for text (`app.activeScript`, engine ADR 1370).
+    pub do_scripts: Vec<Option<VPath>>,
+    /// The index in `units` of the run's own script (a kept engine's
+    /// earlier runs come before it).
+    pub main: usize,
 }
 
 impl EsState {
@@ -101,6 +110,7 @@ impl EsState {
         self.hires_last = None;
         self.eval_depth = 0;
         self.last_error = None;
+        self.do_scripts.clear();
     }
 
     pub fn new(folders: path::Folders, current: VPath, started_ms: f64) -> EsState {
@@ -116,6 +126,8 @@ impl EsState {
             started_ms,
             engine_name: "main".to_string(),
             kept: BTreeMap::new(),
+            do_scripts: Vec::new(),
+            main: 0,
         }
     }
 }
@@ -190,9 +202,26 @@ pub(crate) fn directive_error(ctx: &mut Context, e: &IdsError) -> JsError {
 /// The member names the scripting runtime answers itself (engine ADR
 /// 1344): ECMAScript's built-ins (their constructors, prototypes and the
 /// global object's) and ExtendScript's `$`, `File` and `Folder`, as a fresh
-/// context of the run's kind lists them. The census's coverage counts a
-/// script's use of one of these as served.
+/// context of the run's kind lists them, and the UXP layer's (engine ADR
+/// 1370: `console`, `require` and the members of the modules it answers,
+/// [`crate::UXP_MEMBERS`], which a UXP run's own listing holds). The
+/// census's coverage counts a script's use of one of these as served, and
+/// so an error's own members as a script catches it ([`ERROR_MEMBERS`],
+/// engine ADR 1371).
 pub fn runtime_member_names() -> Vec<String> {
+    let mut names = extendscript_member_names();
+    names.extend(crate::UXP_MEMBERS.iter().map(|s| s.to_string()));
+    names.extend(ERROR_MEMBERS.iter().map(|s| s.to_string()));
+    names.sort();
+    names.dedup();
+    names
+}
+
+/// The members an error a script catches has of its own (`errors.rs` gives
+/// every caught error them; a test holds the list to a caught error).
+pub const ERROR_MEMBERS: &[&str] = &["number", "line", "fileName", "source"];
+
+fn extendscript_member_names() -> Vec<String> {
     let sandbox = paged_action::js::Sandbox {
         budget: paged_action::js::JsBudget::default(),
         stack_size: None,
@@ -204,8 +233,10 @@ pub fn runtime_member_names() -> Vec<String> {
     if install(&mut ctx).is_err() {
         return Vec::new();
     }
+    // `seen` has no prototype: an inherited accessor (`reflect`) would
+    // swallow the assignment of its name.
     let listing = r#"(function () {
-        var seen = {};
+        var seen = Object.create(null);
         function add(o) {
             while (o) {
                 var names = Object.getOwnPropertyNames(o);
@@ -217,7 +248,9 @@ pub fn runtime_member_names() -> Vec<String> {
             RegExp, Error, globalThis, $, File, Folder, Object.prototype, Function.prototype,
             Array.prototype, String.prototype, Number.prototype, Boolean.prototype,
             Date.prototype, RegExp.prototype, Error.prototype, File.prototype,
-            Folder.prototype];
+            Folder.prototype, UnitValue, UnitValue.prototype, XML, XMLList,
+            XMLList.prototype, QName, QName.prototype, ({}).reflect,
+            ({}).reflect.properties[0]];
         for (var r = 0; r < roots.length; r++) add(roots[r]);
         return Object.keys(seen).join("\n");
     })()"#;
@@ -258,5 +291,5 @@ pub(crate) fn install(ctx: &mut Context) -> JsResult<()> {
         boa_engine::JsNativeError::typ().with_message("the prelude is a function")
     })?;
     f.call(&JsValue::undefined(), &[natives.into(), global.into()], ctx)?;
-    Ok(())
+    xml::install(ctx)
 }

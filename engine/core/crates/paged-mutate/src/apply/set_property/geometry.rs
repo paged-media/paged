@@ -270,11 +270,16 @@ pub(super) fn apply(
             | NodeId::GraphicLine(_),
             PropertyPath::FramePath,
         ) => {
-            let (new_anchors, new_subpath_starts) = match value {
+            let (new_anchors, new_subpath_starts, new_open) = match value {
                 Value::FramePath {
                     anchors,
                     subpath_starts,
-                } => (anchors.clone(), subpath_starts.clone()),
+                    subpath_open,
+                } => (
+                    anchors.clone(),
+                    subpath_starts.clone(),
+                    subpath_open.clone(),
+                ),
                 _ => {
                     return Err(OperationError::TypeMismatch {
                         path,
@@ -282,7 +287,7 @@ pub(super) fn apply(
                     })
                 }
             };
-            let (anchors, starts, _open) = find_path_anchors_mut(doc, node)
+            let (anchors, starts, open) = find_path_anchors_mut(doc, node)
                 .ok_or_else(|| OperationError::NodeNotFound(node.clone()))?;
             let prev_anchors: Vec<crate::operation::PathAnchorSpec> = anchors
                 .iter()
@@ -291,10 +296,18 @@ pub(super) fn apply(
             let prev_starts: Vec<usize> = starts.clone();
             *anchors = new_anchors.iter().map(|a| a.to_parse()).collect();
             *starts = new_subpath_starts;
+            // Engine ADR 1372 — the contours' openness, when the write
+            // carries it; the inverse then restores the prior table.
+            let prev_open = new_open.map(|mut o| {
+                let contours = starts.len().max(1);
+                o.resize(contours, false);
+                std::mem::replace(open, o)
+            });
             (
                 Value::FramePath {
                     anchors: prev_anchors,
                     subpath_starts: prev_starts,
+                    subpath_open: prev_open,
                 },
                 InvalidationHint {
                     frame_geometry: vec![node.clone()],

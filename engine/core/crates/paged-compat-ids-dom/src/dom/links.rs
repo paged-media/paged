@@ -166,6 +166,8 @@ pub(crate) fn link_member(
         "linkType" => text(&link_type(row["format"].as_str().unwrap_or_default())),
         "size" => JsValue::from(row["size"].as_f64().unwrap_or(0.0)),
         "id" => JsValue::from(super::doc::object_id(ctx, doc, &id) as f64),
+        // The graphic it places: its frame's (engine ADR 1373).
+        "parent" => super::graphics::object(ctx, doc, &id)?,
         _ => JsValue::undefined(),
     })
 }

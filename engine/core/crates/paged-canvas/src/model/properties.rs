@@ -513,7 +513,12 @@ impl CanvasModel {
         // Engine ADR 1096 — a Word shape's outline (its own box) and its
         // live preset, its handles and its adjust values.
         if !frame.anchors.is_empty() {
-            entries.push(frame_path_entry(&frame.anchors, &frame.subpath_starts));
+            entries.push(frame_path_entry(
+                &frame.anchors,
+                &frame.subpath_starts,
+                &frame.subpath_open,
+                false,
+            ));
         }
         if frame.preset.is_some() {
             let live = frame.preset.as_ref().filter(|p| {

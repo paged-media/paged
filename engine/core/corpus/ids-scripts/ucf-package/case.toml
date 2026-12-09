@@ -1,0 +1,15 @@
+# Engine ADR 1370: UCF containers packed and unpacked.
+description = "app.packageUCF packs a folder with its mimetype first; app.unpackageUCF unpacks it, and an IDML, into folders; a missing package's error"
+covers = ["packageUCF", "unpackageUCF"]
+kind = "extendscript"
+script = "script.jsx"
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+[compare]
+state = false
