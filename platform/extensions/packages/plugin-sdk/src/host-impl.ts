@@ -217,6 +217,7 @@ import { documentChangeOf } from "./document-change.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
 import { mediaExtension, sha256Name } from "./media-names.js";
 import { bundleHostModel } from "./model.js";
+import { actsFor, foreignLabelKey } from "./labels.js";
 import { FALLBACK_WIDGETS } from "./widgets-fallback.js";
 import { makeSchemaPanelComponent } from "./schema-panel.js";
 import { mapBacking } from "./testing.js";
@@ -3142,29 +3143,13 @@ export function createBundleHost(
   };
 
   // ------------------------------------------------------ document
-  /** The namespace rule at the WRITE chokepoint: a raw mutate may
-   *  carry setPluginMetadata (incl. nested in batches — e.g. the
-   *  v34 batch-created-sentinel insert flow), but only for THIS
-   *  plugin's derived key. Returns the offending key, or null. */
-  const foreignMetadataKey = (m: MutationInput): string | null => {
-    // Protocol 69: the document-scoped label is gated exactly like the
-    // page-item one — a bundle writes only its own `x-paged:<id>` key. A
-    // page carrier, should one land, takes the same key.
-    if (
-      m.op === "setPluginMetadata" ||
-      m.op === "setDocumentMetadata" ||
-      m.op === "setPageMetadata"
-    ) {
-      return m.args.key === metadataKey(manifest) ? null : m.args.key;
-    }
-    if (m.op === "batch") {
-      for (const child of m.args.ops) {
-        const bad = foreignMetadataKey(child);
-        if (bad !== null) return bad;
-      }
-    }
-    return null;
-  };
+  /** The namespace rule at the WRITE chokepoint: a raw mutate's label
+   *  writes (batches included — e.g. the v34 batch-created-sentinel
+   *  insert flow) are THIS plugin's own key, or a plain label with
+   *  `capabilities.document.labels` (labels.ts). The offending key, or
+   *  null. */
+  const foreignMetadataKey = (m: MutationInput): string | null =>
+    foreignLabelKey(m, manifest);
   /** Read doors require `capabilities.document.read`. Like the
    *  contribution gate, an undeclared read throws in 'enforce' (it is a
    *  manifest bug, surfaced loudly) and logs+proceeds in 'warn'. */
@@ -6902,7 +6887,7 @@ export function createBundleHost(
   if (options?.objects) featureSet.add("objects.shared@1");
 
   // ADR 1112 — the model, gated like the doors it stands beside.
-  const model = bundleHostModel(manifest.id, getEditor, objects, {
+  const model = bundleHostModel(actsFor(manifest), getEditor, objects, {
     read: requireDocRead,
     write(door) {
       const denied = deniedWrite(door);

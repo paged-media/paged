@@ -48,6 +48,10 @@
             "openNative": {
               "type": "boolean",
               "description": "Authorizes replacing the active document by loading a plugin-produced native/importable package (host.nativeDocument.open)."
+            },
+            "labels": {
+              "type": "boolean",
+              "description": "Authorizes writing the document's plain labels (any key outside the plug-ins' x-paged: namespace) through host.mutate and host.model, with write. Without it a plug-in writes only its own x-paged:<id> label (engine ADR 1343, amendment 1)."
             }
           }
         },

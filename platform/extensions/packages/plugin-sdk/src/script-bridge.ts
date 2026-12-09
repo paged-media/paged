@@ -233,21 +233,28 @@ function sdkOp(op: unknown): ObjectOp {
   return { op: "invoke", command: String(o.id ?? ""), args };
 }
 
+/** Who a run acts for (engine ADR 1343, amendment 1): the plug-in, and
+ *  whether it holds `capabilities.document.labels`. */
+export interface ActsFor {
+  plugin: string;
+  labels: boolean;
+}
+
 /** Run a script whose `plugin:` calls are answered by `objects`.
- *  `actsFor`: the plug-in the run acts for (engine ADR 1343, amendment 1):
- *  the engine holds every label the run writes to that plug-in's own
- *  `x-paged:<id>` namespace, from the run's first statement on. */
+ *  `actsFor`: the plug-in the run acts for, from its first statement on:
+ *  the engine holds a label the run writes in the plug-ins' namespace to
+ *  its own `x-paged:<id>`, and writes a plain label only with `labels`. */
 export async function runScriptWithObjects(
   send: ScriptSend,
   objects: ObjectsSurface | null,
   source: string,
-  options: { budget?: unknown; actsFor?: string } = {},
+  options: { budget?: unknown; actsFor?: ActsFor } = {},
 ): Promise<ScriptRunResult> {
   // On the script's first line, so its line numbers stay the script's.
-  const run =
-    options.actsFor !== undefined
-      ? `paged.runAs(${JSON.stringify(options.actsFor)}); ${source}`
-      : source;
+  const as = options.actsFor;
+  const run = as
+    ? `paged.runAs(${JSON.stringify(as.plugin)}${as.labels ? ", { labels: true }" : ""}); ${source}`
+    : source;
   let reply = await send({
     kind: "executeScript",
     payload: {

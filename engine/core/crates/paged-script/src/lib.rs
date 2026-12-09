@@ -262,7 +262,7 @@ pub struct ScriptSession {
     changed_pages: std::collections::BTreeSet<paged_canvas::PageId>,
     rounds: u32,
     /// The plug-in the run acts for (`paged.runAs`), kept while it waits.
-    caller: Option<String>,
+    caller: Option<paged_canvas::ScriptCaller>,
     // Last: everything above may hold GC handles of this context.
     ctx: Context,
 }
@@ -542,11 +542,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(
             guarded(paged_insert_item_hyperlink),
             js_string!("insertItemHyperlink"),
-            3,
-        )
-        .function(
-            guarded(labels::paged_set_page_metadata),
-            js_string!("setPageMetadata"),
             3,
         )
         // frames & groups
@@ -851,22 +846,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             1,
         )
         // plugin metadata & batch
-        .function(
-            guarded(labels::paged_set_plugin_metadata),
-            js_string!("setPluginMetadata"),
-            4,
-        )
-        .function(
-            guarded(labels::paged_set_document_metadata),
-            js_string!("setDocumentMetadata"),
-            3,
-        )
-        // Before a document is open too: it names who the run acts for.
-        .function(
-            budget::guarded(labels::paged_run_as),
-            js_string!("runAs"),
-            1,
-        )
         .function(
             guarded(paged_create_text_variable),
             js_string!("createTextVariable"),
@@ -1317,6 +1296,8 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
     documents::install(&paged, ctx)?;
     // Engine ADRs 1002, 1358 — the XML structure.
     xml::install(&paged, ctx)?;
+    // Engine ADR 1343 and its amendment 1 — labels, and who a run acts for.
+    labels::install(&paged, ctx)?;
     ctx.register_global_property(js_string!("paged"), paged, Attribute::all())?;
 
     let console = ObjectInitializer::new(ctx)

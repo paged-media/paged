@@ -81,37 +81,44 @@ impl CanvasModel {
         }
     }
 
-    /// Refuses the writes that never become an `Operation` when the
-    /// session may not make them: text insertion and deletion, and the
-    /// document settings (engine ADR 1000). Everything else is checked
-    /// where it applies (`apply_operation`).
     /// Engine ADR 1343, amendment 1 — the plug-in a script run acts for,
     /// or none; answers the one it replaces. The script runtime sets it
     /// around each call of a run into the model and puts the previous one
     /// back.
-    pub fn set_script_caller(&mut self, caller: Option<String>) -> Option<String> {
+    pub fn set_script_caller(
+        &mut self,
+        caller: Option<crate::ScriptCaller>,
+    ) -> Option<crate::ScriptCaller> {
         std::mem::replace(&mut self.script_caller, caller)
     }
 
-    /// A label write in the plug-ins' namespace by a run that acts for a
-    /// plug-in, held to that plug-in's own key by the label gate itself
-    /// ([`paged_mutate::apply::label_gate`]), batch children included; the
-    /// mutation's own caller is not asked. A plain label is the document's
-    /// content, which the plug-in writes as any other. A `Set` reaches here
-    /// as the write it resolves to.
+    /// A label write by a run that acts for a plug-in, batch children
+    /// included, whatever the mutation names as its caller: in the
+    /// plug-ins' namespace it is held to the plug-in's own key by the label
+    /// gate itself ([`paged_mutate::apply::label_gate`]); a plain label is
+    /// written only with the permission the plug-in's host stated for it.
+    /// A `Set` reaches here as the write it resolves to.
     fn refuse_foreign_label(&self, mutation: &Mutation) -> Result<(), crate::channel::WorkerError> {
-        let Some(caller) = self.script_caller.as_deref() else {
+        let Some(caller) = self.script_caller.as_ref() else {
             return Ok(());
         };
         let gate = |key: &str, value: Option<&str>| {
-            if !key.starts_with("x-paged:") {
-                return Ok(());
-            }
-            paged_mutate::apply::label_gate(key, value, Some(caller)).map_err(|reason| {
-                crate::channel::WorkerError::NotImplemented {
+            let refused = if key.starts_with("x-paged:") {
+                paged_mutate::apply::label_gate(key, value, Some(&caller.plugin)).err()
+            } else if caller.plain_labels {
+                None
+            } else {
+                Some(format!(
+                    "plug-in \"{}\" was granted no plain label, so not \"{key}\"",
+                    caller.plugin
+                ))
+            };
+            match refused {
+                None => Ok(()),
+                Some(reason) => Err(crate::channel::WorkerError::NotImplemented {
                     what: format!("frame mutation failed: label write refused: {reason}"),
-                }
-            })
+                }),
+            }
         };
         match mutation {
             Mutation::SetPluginMetadata { key, value, .. }
@@ -126,6 +133,10 @@ impl CanvasModel {
         }
     }
 
+    /// Refuses the writes that never become an `Operation` when the
+    /// session may not make them: text insertion and deletion, and the
+    /// document settings (engine ADR 1000). Everything else is checked
+    /// where it applies (`apply_operation`).
     pub(super) fn refuse_unpermitted(
         &self,
         mutation: &Mutation,

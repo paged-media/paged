@@ -83,6 +83,12 @@ export interface PluginCapabilities {
      *  (`host.nativeDocument.open` — an importer's door). Gates that write;
      *  an absent field denies it. */
     openNative?: boolean;
+    /** Authorizes writing the document's plain labels (any key outside the
+     *  plug-ins' `x-paged:` namespace, the script label `Label` among them)
+     *  through `host.mutate` and `host.model`, with `write`. Without it a
+     *  plug-in writes only its own `x-paged:<id>` label (engine ADR 1343,
+     *  amendment 1). */
+    labels?: boolean;
   };
   /** Render-pipeline surfaces the bundle uses. `overlay` means the
    *  shared TS overlay signals (tool previews) AND `contribute.overlay`;

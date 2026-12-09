@@ -1108,10 +1108,10 @@
     },
     {
       "name": "paged.runAs",
-      "params": "(plugin)",
+      "params": "(plugin, options?)",
       "returns": "undefined",
       "kind": "author",
-      "summary": "Act for the plug-in `plugin` to the run's end: a label the run writes in the plug-ins' x-paged: namespace must be its own x-paged:<plugin> (engine ADR 1343, amendment 1). Once a run."
+      "summary": "Act for the plug-in `plugin` to the run's end: a label the run writes in the plug-ins' x-paged: namespace must be its own x-paged:<plugin>, and a plain label is written only with `{ labels: true }`, the permission the plug-in's host states (engine ADR 1343, amendment 1). Once a run."
     },
     {
       "name": "paged.batch",

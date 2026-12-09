@@ -550,6 +550,9 @@ function validateManifest(manifest, manifestDir) {
             typeof doc.openNative !== "boolean"
           )
             err(`"capabilities.document.openNative" must be a boolean`);
+          // Engine ADR 1343, amendment 1: the document's plain labels.
+          if (doc.labels !== undefined && typeof doc.labels !== "boolean")
+            err(`"capabilities.document.labels" must be a boolean`);
         }
       }
       if (caps.rendering !== undefined) {

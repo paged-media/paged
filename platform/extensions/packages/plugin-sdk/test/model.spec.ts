@@ -68,8 +68,9 @@ const manifest = (
 
 /** A headless host on a blank Letter page and a plug-in host with `caps`. */
 async function setup(
+  // `labels`: the steps write an item's label (engine ADR 1343, amendment 1).
   capabilities: PluginManifest["capabilities"] = {
-    document: { read: "broad", write: "broad" },
+    document: { read: "broad", write: "broad", labels: true },
   },
 ): Promise<{ h: HeadlessHost; host: BundleHost }> {
   const h = (live = await createHeadlessHost({ console: silent }));
@@ -298,6 +299,22 @@ describe("host.model on the real engine", () => {
     await expect(doc.save("/x.paged")).rejects.toThrow(/documents\.export/);
   });
 
+  it("writes a plain label only with capabilities.document.labels (engine ADR 1343, amendment 1)", async () => {
+    const { host } = await setup({
+      document: { read: "broad", write: "broad" },
+    });
+    const doc = (await host.model.activeDocument())!;
+    const page = (await doc.pages.item(0))! as ModelObject & {
+      insertFrame(b: readonly number[]): Promise<ModelFrame>;
+    };
+    const frame = await page.insertFrame([0, 0, 10, 10]);
+    await expect(frame.set("label", "x")).rejects.toThrow(/plain label/);
+    await expect(
+      frame.set("labels[x-paged:someone.else]", '{"v":1,"data":{}}'),
+    ).rejects.toThrow(/label write refused/);
+    expect(await frame.get("label")).not.toBe("x");
+  });
+
   it("refuses a read without capabilities.document.read", async () => {
     const { host } = await setup({});
     await expect(host.model.activeDocument()).rejects.toThrow(/document\.read/);
@@ -322,7 +339,7 @@ describe("host.model's runs", () => {
       },
     };
     const model = bundleHostModel(
-      "com.example.brand",
+      { plugin: "com.example.brand", labels: false },
       () => ({ client: client as never }),
       {} as ObjectsSurface,
       { read() {}, write() {}, documents() {} },
@@ -337,5 +354,20 @@ describe("host.model's runs", () => {
     const source = String(sent[0]!.payload["source"]);
     expect(source.startsWith('paged.runAs("com.example.brand"); ')).toBe(true);
     expect(source.split("\n")[0]).toContain("paged.runAs");
+
+    // With `capabilities.document.labels`, the run says so.
+    sent.length = 0;
+    const labelled = bundleHostModel(
+      { plugin: "com.example.brand", labels: true },
+      () => ({ client: client as never }),
+      {} as ObjectsSurface,
+      { read() {}, write() {}, documents() {} },
+    );
+    await labelled.activeDocument();
+    expect(
+      String(sent[0]!.payload["source"]).startsWith(
+        'paged.runAs("com.example.brand", { labels: true }); ',
+      ),
+    ).toBe(true);
   });
 });

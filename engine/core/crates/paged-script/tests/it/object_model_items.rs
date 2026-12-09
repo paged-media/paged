@@ -327,7 +327,8 @@ fn labels_take_any_key_and_survive_an_idml_round_trip() {
 
 /// Engine ADR 1343, amendment 1 — a run that acts for a plug-in (its
 /// host's `host.model`) writes no other plug-in's label through the object
-/// model either; its own and the document's plain labels it writes.
+/// model either; its own it writes, the document's plain labels only with
+/// the stated permission.
 #[test]
 fn a_run_for_a_plug_in_writes_its_own_labels_only() {
     let (mut host, _dir) = host();
@@ -339,18 +340,37 @@ fn a_run_for_a_plug_in_writes_its_own_labels_only() {
         const f = d.textFrames[0];
         const env = JSON.stringify({ v: 1, data: { a: 1 } });
         f.set("labels[x-paged:brand]", env);
-        f.set("labels[job]", "4711");
-        f.label = "head";
         const tries = [
           () => f.set("labels[x-paged:other]", env),
           () => d.set("labels[x-paged:other]", env),
           () => d.pages[0].set("labels[x-paged:other]", env),
+          () => f.set("labels[job]", "4711"),
+          () => { f.label = "head"; },
         ];
         console.log(tries.map((t) => { try { t(); return "wrote"; } catch (e) { return "refused"; } }).join(" "));
-        console.log(f.get("labels[x-paged:brand]") === env, f.get("labels[job]"), f.label, f.get("labels[x-paged:other]"), d.get("labels[x-paged:other]"));
+        console.log(f.get("labels[x-paged:brand]") === env, f.get("labels[x-paged:other]"), d.get("labels[x-paged:other]"), f.get("labels[job]"));
         "#,
     );
-    assert_eq!(out, ["refused refused refused", "true 4711 head null null"]);
+    assert_eq!(
+        out,
+        [
+            "refused refused refused refused refused",
+            "true null null null"
+        ]
+    );
+    // With the permission its host states, the document's plain labels.
+    let out = lines(
+        &mut host,
+        r#"
+        paged.runAs("brand", { labels: true });
+        const d = paged.open("/basic.idml");
+        const f = d.textFrames[0];
+        f.set("labels[job]", "4711");
+        f.label = "head";
+        console.log(f.get("labels[job]"), f.label);
+        "#,
+    );
+    assert_eq!(out, ["4711 head"]);
 }
 
 #[test]

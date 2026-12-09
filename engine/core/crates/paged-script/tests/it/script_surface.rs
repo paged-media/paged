@@ -67,8 +67,9 @@ const BATCH_ONLY_COUNT: usize = 1;
 /// so the variant appearing there IS the evidence a fn reaches it.
 fn ops_the_bridge_names() -> BTreeSet<String> {
     // The bridge's source: lib.rs, the modules it keeps the path
-    // operations and the XML structure in (engine ADR 1358), and the set
-    // planner `paged.set` plans through (engine ADR 1319).
+    // operations, the XML structure (engine ADR 1358) and the labels
+    // (engine ADR 1343) in, and the set planner `paged.set` plans through
+    // (engine ADR 1319).
     let src = [
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
@@ -76,6 +77,7 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
         include_str!("../../src/text_ops.rs"),
         include_str!("../../src/plan.rs"),
         include_str!("../../src/xml.rs"),
+        include_str!("../../src/labels.rs"),
     ]
     .concat();
     let src = src.as_str();
@@ -242,15 +244,18 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
     }
     // `documents::install_jobs` adds the data, preflight and snippet
     // functions (engine ADRs 1350-1352), `documents::install` the links and
-    // fonts functions (engine ADRs 1330, 1331) and `xml::install` the XML
-    // structure's (engine ADRs 1002, 1358), each from its own table:
-    // `("name", function, length)`.
+    // fonts functions (engine ADRs 1330, 1331), `xml::install` the XML
+    // structure's (engine ADRs 1002, 1358) and `labels::install` the
+    // labels' (engine ADR 1343), each from its own table:
+    // `("name", function, length, …)`.
     let documents = include_str!("../../src/documents.rs");
     let xml = include_str!("../../src/xml.rs");
+    let labels = include_str!("../../src/labels.rs");
     for (docs, anchor) in [
         (documents, "pub(crate) fn install_jobs("),
         (documents, "pub(crate) fn install("),
         (xml, "pub(crate) fn install("),
+        (labels, "pub(super) fn install("),
     ] {
         let at = docs
             .find(anchor)

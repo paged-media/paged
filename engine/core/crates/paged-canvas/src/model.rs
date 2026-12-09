@@ -555,6 +555,16 @@ impl From<&pipeline::PipelineStats> for DocumentStats {
 /// recent `BuiltDocument`. Tomorrow (Phase 3) the `BuiltDocument`
 /// becomes a salsa-tracked derived value and incremental Tier 2
 /// runs against checkpoints stored alongside `scene`.
+/// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
+/// (`paged.runAs`): a label it writes in the plug-ins' namespace is its own
+/// `x-paged:<plugin>`, and a plain label only with `plain_labels` (the
+/// permission its host states for it).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptCaller {
+    pub plugin: String,
+    pub plain_labels: bool,
+}
+
 pub struct CanvasModel {
     doc_id: String,
     pub(crate) scene: Document,
@@ -889,9 +899,9 @@ pub struct CanvasModel {
     pub(crate) session_policy: paged_template::SessionPolicy,
     /// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
     /// (`paged.runAs`), set by the script runtime around each of its calls
-    /// into the model: every label write is held to that plug-in's own
-    /// namespace, whatever the mutation names as its caller.
-    pub(crate) script_caller: Option<String>,
+    /// into the model: its label writes are held to its own namespace,
+    /// whatever the mutation names as its caller.
+    pub(crate) script_caller: Option<ScriptCaller>,
     /// v67 — every page's snap targets for one build, rebuilt lazily when
     /// `build_generation` moves on (and held still for a whole gesture,
     /// whose preview rebuilds on every tick).

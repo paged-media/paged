@@ -431,7 +431,11 @@ describe("a paged.* script and host.model are one object model", () => {
         name: "parity",
         version: "0.0.0",
         apiVersion: "^0.2.0",
-        capabilities: { document: { read: "broad", write: "broad" } },
+        // The steps write a plain label (`labels[job]`): the permission
+        // a plug-in states for it (engine ADR 1343, amendment 1).
+        capabilities: {
+          document: { read: "broad", write: "broad", labels: true },
+        },
       },
       activate(given) {
         host = given;

@@ -283,19 +283,37 @@ fn run_as() {
     ] {
         refuses(&mut m, &format!("paged.runAs('brand'); {foreign}"), "false");
     }
-    writes(
+    // A plain label only with the permission the host states for it.
+    let plain = [
+        "paged.setDocumentMetadata('job', '4711')".to_string(),
+        format!("paged.setPluginMetadata({oval:?}, 'Label', 'head')"),
+        format!("paged.setPageMetadata({pid:?}, 'note', 'first')"),
+    ];
+    for write in &plain {
+        refuses(&mut m, &format!("paged.runAs('brand'); {write}"), "false");
+    }
+    for write in &plain {
+        writes(
+            &mut m,
+            &format!("paged.runAs('brand', {{ labels: true }}); {write}"),
+            "true",
+        );
+    }
+    refuses(
         &mut m,
-        "paged.runAs('brand'); paged.setDocumentMetadata('job', '4711')",
-        "true",
-    );
-    writes(
-        &mut m,
-        &format!("paged.runAs('brand'); paged.setPluginMetadata({oval:?}, 'Label', 'head')"),
-        "true",
+        &format!(
+            "paged.runAs('brand', {{ labels: true }}); paged.setDocumentMetadata('x-paged:other', {ENVELOPE})"
+        ),
+        "false",
     );
     throws(
         &mut m,
         "paged.runAs('brand'); paged.runAs('other')",
+        "acts for \"brand\"",
+    );
+    throws(
+        &mut m,
+        "paged.runAs('brand'); paged.runAs('brand', { labels: true })",
         "acts for \"brand\"",
     );
     throws(&mut m, "paged.runAs('')", "not a plug-in id");

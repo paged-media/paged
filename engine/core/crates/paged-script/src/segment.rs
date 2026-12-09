@@ -21,7 +21,7 @@
 
 use std::cell::RefCell;
 
-use paged_canvas::CanvasModel;
+use paged_canvas::{CanvasModel, ScriptCaller};
 
 use crate::budget::{self, Clock, ScriptBudget};
 use crate::{host, MODEL_PTR, OUTPUT};
@@ -29,16 +29,16 @@ use crate::{host, MODEL_PTR, OUTPUT};
 thread_local! {
     /// Engine ADR 1343, amendment 1 — the plug-in the running script acts
     /// for (`paged.runAs`), until the run ends.
-    static RUN_CALLER: RefCell<Option<String>> = const { RefCell::new(None) };
+    static RUN_CALLER: RefCell<Option<ScriptCaller>> = const { RefCell::new(None) };
 }
 
 /// The plug-in the running script acts for.
-pub(crate) fn run_caller() -> Option<String> {
+pub(crate) fn run_caller() -> Option<ScriptCaller> {
     RUN_CALLER.with(|c| c.borrow().clone())
 }
 
 /// Act for `caller` from here on; a session restores what it saved.
-pub(crate) fn set_run_caller(caller: Option<String>) {
+pub(crate) fn set_run_caller(caller: Option<ScriptCaller>) {
     let _ = RUN_CALLER.try_with(|c| *c.borrow_mut() = caller);
 }
 

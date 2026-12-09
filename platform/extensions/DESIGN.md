@@ -187,6 +187,13 @@ draw B-02). The headless harness records both
   keeps it as a `Properties/Label` entry on the designmap's `Document`.
   Static flag `document.documentMetadata@1`. A raw `mutate` naming another
   plugin's document (or page) key is refused like a foreign element key.
+- The document's PLAIN labels (any key outside `x-paged:`, the script
+  label `Label` among them) a bundle writes only when its manifest states
+  `capabilities.document.labels`; never another plugin's key (engine ADR
+  1343, amendment 1). One rule on both write doors: the raw `mutate` checks
+  it (`labels.ts`), and every `host.model` run carries it to the engine as
+  `paged.runAs(<id>, { labels })`, which holds the run to it whatever a call
+  names as its caller.
 
 Capability note: this is the "read-broad / write-scoped" default. v0
 enforces namespace only; write-_scoping_ (subtree restriction) attaches

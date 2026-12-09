@@ -20,12 +20,38 @@
 //! `paged.setPageMetadata`, `paged.setDocumentMetadata` (engine ADR 1343)
 //! and `paged.runAs`, which makes a run act for a plug-in (its amendment 1).
 
-use boa_engine::{Context, JsArgs, JsNativeError, JsResult, JsValue};
+use boa_engine::{js_string, Context, JsArgs, JsNativeError, JsResult, JsValue};
 use paged_canvas::channel::Mutation;
-use paged_canvas::{CanvasModel, PageId};
+use paged_canvas::{CanvasModel, PageId, ScriptCaller};
 
 use crate::segment;
 use crate::{apply_bool, opt_string, parse_element_id};
+
+type Native = fn(&JsValue, &[JsValue], &mut Context) -> JsResult<JsValue>;
+
+/// The label functions on `paged`: the writes need a document, `runAs`
+/// does not (a run names who it acts for before it opens one).
+pub(super) fn install(paged: &boa_engine::JsObject, ctx: &mut Context) -> JsResult<()> {
+    let functions: [(&str, Native, usize, bool); 4] = [
+        ("setPageMetadata", paged_set_page_metadata, 3, true),
+        ("setPluginMetadata", paged_set_plugin_metadata, 4, true),
+        ("setDocumentMetadata", paged_set_document_metadata, 3, true),
+        ("runAs", paged_run_as, 1, false),
+    ];
+    for (name, f, length, needs_document) in functions {
+        let native = if needs_document {
+            crate::host::guarded(f)
+        } else {
+            crate::budget::guarded(f)
+        };
+        let function = boa_engine::object::FunctionObjectBuilder::new(ctx.realm(), native)
+            .name(js_string!(name))
+            .length(length)
+            .build();
+        paged.set(js_string!(name), function, false, ctx)?;
+    }
+    Ok(())
+}
 
 /// `f` on the model with the plug-in the run acts for as the model's
 /// caller, for this call only, never between a run's calls (engine ADR
@@ -45,7 +71,7 @@ pub(super) fn acting<R>(m: &mut CanvasModel, f: impl FnOnce(&mut CanvasModel) ->
 /// `paged.setPageMetadata(pageId, key, value?)` — set (or, with
 /// `value` omitted/null, delete) one plugin-metadata entry on a page
 /// (`Mutation::SetPageMetadata`; the value is the JSON envelope string).
-pub(super) fn paged_set_page_metadata(
+fn paged_set_page_metadata(
     _this: &JsValue,
     args: &[JsValue],
     ctx: &mut Context,
@@ -70,7 +96,7 @@ pub(super) fn paged_set_page_metadata(
 /// `paged.setPluginMetadata(elemId, key, value?, caller?)` — write one
 /// `Label` key/value pair on a leaf page item (`value` null deletes;
 /// `Mutation::SetPluginMetadata`).
-pub(super) fn paged_set_plugin_metadata(
+fn paged_set_plugin_metadata(
     _this: &JsValue,
     args: &[JsValue],
     ctx: &mut Context,
@@ -99,7 +125,7 @@ pub(super) fn paged_set_plugin_metadata(
 /// `paged.setDocumentMetadata(key, value?, caller?)` — write one
 /// document-scoped `Label` key/value pair (`value` null deletes;
 /// `Mutation::SetDocumentMetadata`, v69).
-pub(super) fn paged_set_document_metadata(
+fn paged_set_document_metadata(
     _this: &JsValue,
     args: &[JsValue],
     ctx: &mut Context,
@@ -117,17 +143,15 @@ pub(super) fn paged_set_document_metadata(
     }))
 }
 
-/// `paged.runAs(plugin)` — engine ADR 1343, amendment 1: from here to the
-/// run's end the script acts for the plug-in `plugin`: a label it writes in
-/// the plug-ins' namespace must be that plug-in's own (`x-paged:<plugin>`),
-/// whatever a call names as its caller (a plain label is the document's).
-/// A plug-in's host runs its model calls so. Once a run: acting for another
-/// plug-in later throws; nothing undoes it but the run's end.
-pub(super) fn paged_run_as(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
+/// `paged.runAs(plugin, { labels }?)` — engine ADR 1343, amendment 1: from
+/// here to the run's end the script acts for the plug-in `plugin`: a label
+/// it writes in the plug-ins' namespace must be that plug-in's own
+/// (`x-paged:<plugin>`), and a plain label is written only with `labels:
+/// true` (the permission the plug-in's host states for it), whatever a
+/// call names as its caller. A plug-in's host runs its model calls so.
+/// Once a run: acting otherwise later throws; nothing undoes it but the
+/// run's end.
+fn paged_run_as(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let plugin = args
         .get_or_undefined(0)
         .to_string(ctx)?
@@ -137,14 +161,23 @@ pub(super) fn paged_run_as(
             .with_message(format!("paged.runAs: {plugin:?} is not a plug-in id"))
             .into());
     }
+    let plain_labels = match args.get_or_undefined(1).as_object() {
+        Some(options) => options.get(js_string!("labels"), ctx)?.to_boolean(),
+        None => false,
+    };
+    let caller = ScriptCaller {
+        plugin,
+        plain_labels,
+    };
     match segment::run_caller() {
-        Some(already) if already != plugin => Err(JsNativeError::typ()
+        Some(already) if already != caller => Err(JsNativeError::typ()
             .with_message(format!(
-                "paged.runAs: this run acts for {already:?}; it cannot act for {plugin:?}"
+                "paged.runAs: this run acts for {:?} (plain labels: {}); it cannot act otherwise",
+                already.plugin, already.plain_labels
             ))
             .into()),
         _ => {
-            segment::set_run_caller(Some(plugin));
+            segment::set_run_caller(Some(caller));
             Ok(JsValue::undefined())
         }
     }
