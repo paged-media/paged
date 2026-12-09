@@ -8,9 +8,9 @@
   },
   "metrics": {
     "weightedImport": {
-      "covered": 135310,
+      "covered": 135581,
       "total": 633952,
-      "value": 0.213439
+      "value": 0.213866
     },
     "impactImport": {
       "covered": 26913,
@@ -18,9 +18,9 @@
       "value": 0.492308
     },
     "weightedExport": {
-      "covered": 99230,
+      "covered": 99501,
       "total": 633952,
-      "value": 0.156526
+      "value": 0.156954
     },
     "misplacedReads": 30,
     "unseenReads": 438,
@@ -245,6 +245,7 @@
     "Resources/Preferences|DocumentPreference@DocumentBleedOutsideOrRightOffset|attr",
     "Resources/Preferences|DocumentPreference@DocumentBleedTopOffset|attr",
     "Resources/Preferences|DocumentPreference@FacingPages|attr",
+    "Resources/Preferences|DocumentPreference@OverprintBlack|attr",
     "Resources/Preferences|DocumentPreference@PageBinding|attr",
     "Resources/Preferences|DocumentPreference@PageHeight|attr",
     "Resources/Preferences|DocumentPreference@PageWidth|attr",
@@ -1502,6 +1503,7 @@
     "Resources/Preferences|DocumentPreference@DocumentBleedUniformSize|attr",
     "Resources/Preferences|DocumentPreference@DocumentSlugUniformSize|attr",
     "Resources/Preferences|DocumentPreference@FacingPages|attr",
+    "Resources/Preferences|DocumentPreference@OverprintBlack|attr",
     "Resources/Preferences|DocumentPreference@PageBinding|attr",
     "Resources/Preferences|DocumentPreference@PageHeight|attr",
     "Resources/Preferences|DocumentPreference@PageWidth|attr",
