@@ -371,6 +371,7 @@ impl CanvasModel {
             snap_settings: Default::default(),
             view_settings: Default::default(),
             session_policy: Default::default(),
+            script_caller: None,
             snap_index: None,
             emission_prints: Default::default(),
             pending_dirty_scope: DirtyScope::Unset,

@@ -157,6 +157,17 @@ thread_local! {
 }
 
 fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
+    // Engine ADR 1343, amendment 1: the plug-in a run acts for is the
+    // model's caller for this call only, never between a run's calls.
+    let f = |m: &mut CanvasModel| match segment::run_caller() {
+        None => f(m),
+        Some(caller) => {
+            let before = m.set_script_caller(Some(caller));
+            let out = f(m);
+            m.set_script_caller(before);
+            out
+        }
+    };
     if host::armed() {
         return host::with_model(f);
     }
@@ -259,6 +270,8 @@ pub struct ScriptSession {
     writes: u64,
     changed_pages: std::collections::BTreeSet<paged_canvas::PageId>,
     rounds: u32,
+    /// The plug-in the run acts for (`paged.runAs`), kept while it waits.
+    caller: Option<String>,
     // Last: everything above may hold GC handles of this context.
     ctx: Context,
 }
@@ -308,6 +321,7 @@ pub fn start_script(
         writes: 0,
         changed_pages: std::collections::BTreeSet::new(),
         rounds: 0,
+        caller: None,
         ctx,
     };
     session.drive(model)
@@ -335,6 +349,7 @@ impl ScriptSession {
         self.segment_start = model.last_applied_seq();
         model.begin_page_change_tracking();
         let _segment = enter_segment(model, &self.budget, clock);
+        segment::set_run_caller(self.caller.take());
         host_bridge::open_queue(true);
         for (i, queued) in std::mem::take(&mut self.pending).into_iter().enumerate() {
             host_bridge::settle(queued, answers.get(i), &mut self.ctx, &mut self.rejected);
@@ -370,6 +385,7 @@ impl ScriptSession {
                 self.rounds += 1;
                 let calls = host_bridge::calls_of(&queued);
                 self.pending = queued;
+                self.caller = segment::run_caller();
                 self.output.extend(leave_segment());
                 return (ScriptStep::Suspended { calls }, Some(self));
             }
@@ -854,6 +870,7 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             js_string!("setDocumentMetadata"),
             3,
         )
+        .function(guarded(paged_run_as), js_string!("runAs"), 1)
         .function(
             guarded(paged_create_text_variable),
             js_string!("createTextVariable"),
@@ -5405,6 +5422,35 @@ fn paged_set_document_metadata(
         value,
         caller,
     }))
+}
+
+/// `paged.runAs(plugin)` — engine ADR 1343, amendment 1: from here to the
+/// run's end the script acts for the plug-in `plugin`: a label it writes in
+/// the plug-ins' namespace must be that plug-in's own (`x-paged:<plugin>`),
+/// whatever a call names as its caller (a plain label is the document's).
+/// A plug-in's host runs its model calls so. Once a run: acting for another
+/// plug-in later throws; nothing undoes it but the run's end.
+fn paged_run_as(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let plugin = args
+        .get_or_undefined(0)
+        .to_string(ctx)?
+        .to_std_string_escaped();
+    if plugin.is_empty() || plugin.contains(char::is_whitespace) {
+        return Err(JsNativeError::typ()
+            .with_message(format!("paged.runAs: {plugin:?} is not a plug-in id"))
+            .into());
+    }
+    match segment::run_caller() {
+        Some(already) if already != plugin => Err(JsNativeError::typ()
+            .with_message(format!(
+                "paged.runAs: this run acts for {already:?}; it cannot act for {plugin:?}"
+            ))
+            .into()),
+        _ => {
+            segment::set_run_caller(Some(plugin));
+            Ok(JsValue::undefined())
+        }
+    }
 }
 
 /// `paged.createTextVariable(name, contents?, textBefore?, textAfter?)` —

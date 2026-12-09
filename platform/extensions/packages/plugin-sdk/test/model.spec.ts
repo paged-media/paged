@@ -321,15 +321,25 @@ describe("host.model's runs", () => {
         };
       },
     };
-    const model = bundleHostModel(() => client as never, {} as ObjectsSurface, {
-      read() {},
-      write() {},
-      documents() {},
-    });
+    const model = bundleHostModel(
+      () => client as never,
+      {} as ObjectsSurface,
+      {
+        read() {},
+        write() {},
+        documents() {},
+      },
+      "com.example.brand",
+    );
     expect(await model.activeDocument()).toBeNull();
     expect(sent).toHaveLength(1);
     expect(sent[0]!.kind).toBe("executeScript");
     expect(sent[0]!.payload["budget"]).toEqual({ wallClockMs: 0 });
     expect(sent[0]!.payload["hostObjects"]).toBe(true);
+    // Engine ADR 1343, amendment 1: the run acts for the bundle, from its
+    // first statement, on the script's first line.
+    const source = String(sent[0]!.payload["source"]);
+    expect(source.startsWith('paged.runAs("com.example.brand"); ')).toBe(true);
+    expect(source.split("\n")[0]).toContain("paged.runAs");
   });
 });

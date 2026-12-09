@@ -1531,7 +1531,7 @@ mod hyperlink_edit;
 mod insert_node;
 mod layer;
 mod metadata_gate;
-pub use metadata_gate::ITEM_LABEL_KEY;
+pub use metadata_gate::{label_gate, ITEM_LABEL_KEY};
 mod layer_ops;
 mod list_ops;
 mod live_shape;

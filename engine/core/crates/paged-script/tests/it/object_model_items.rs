@@ -325,6 +325,34 @@ fn labels_take_any_key_and_survive_an_idml_round_trip() {
     assert_eq!(out, ["4711 first ACME null"]);
 }
 
+/// Engine ADR 1343, amendment 1 — a run that acts for a plug-in (its
+/// host's `host.model`) writes no other plug-in's label through the object
+/// model either; its own and the document's plain labels it writes.
+#[test]
+fn a_run_for_a_plug_in_writes_its_own_labels_only() {
+    let (mut host, _dir) = host();
+    let out = lines(
+        &mut host,
+        r#"
+        paged.runAs("brand");
+        const d = paged.open("/basic.idml");
+        const f = d.textFrames[0];
+        const env = JSON.stringify({ v: 1, data: { a: 1 } });
+        f.set("labels[x-paged:brand]", env);
+        f.set("labels[job]", "4711");
+        f.label = "head";
+        const tries = [
+          () => f.set("labels[x-paged:other]", env),
+          () => d.set("labels[x-paged:other]", env),
+          () => d.pages[0].set("labels[x-paged:other]", env),
+        ];
+        console.log(tries.map((t) => { try { t(); return "wrote"; } catch (e) { return "refused"; } }).join(" "));
+        console.log(f.get("labels[x-paged:brand]") === env, f.get("labels[job]"), f.label, f.get("labels[x-paged:other]"), d.get("labels[x-paged:other]"));
+        "#,
+    );
+    assert_eq!(out, ["refused refused refused", "true 4711 head null null"]);
+}
+
 #[test]
 fn units_and_origins_follow_the_document_s_rulers() {
     let (mut host, _dir) = host();

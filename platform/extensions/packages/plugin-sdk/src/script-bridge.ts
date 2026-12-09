@@ -233,17 +233,25 @@ function sdkOp(op: unknown): ObjectOp {
   return { op: "invoke", command: String(o.id ?? ""), args };
 }
 
-/** Run a script whose `plugin:` calls are answered by `objects`. */
+/** Run a script whose `plugin:` calls are answered by `objects`.
+ *  `actsFor`: the plug-in the run acts for (engine ADR 1343, amendment 1):
+ *  the engine holds every label the run writes to that plug-in's own
+ *  `x-paged:<id>` namespace, from the run's first statement on. */
 export async function runScriptWithObjects(
   send: ScriptSend,
   objects: ObjectsSurface | null,
   source: string,
-  options: { budget?: unknown } = {},
+  options: { budget?: unknown; actsFor?: string } = {},
 ): Promise<ScriptRunResult> {
+  // On the script's first line, so its line numbers stay the script's.
+  const run =
+    options.actsFor !== undefined
+      ? `paged.runAs(${JSON.stringify(options.actsFor)}); ${source}`
+      : source;
   let reply = await send({
     kind: "executeScript",
     payload: {
-      source,
+      source: run,
       ...(options.budget !== undefined ? { budget: options.budget } : {}),
       ...(objects ? { hostObjects: true } : {}),
     },

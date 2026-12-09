@@ -39,11 +39,7 @@ const PLUGIN_PREFIX: &str = "x-paged:";
 /// `insertLabel(key, value)` writes them — taking any text up to the cap,
 /// written by no plugin in particular (a `caller` is refused: a plugin keeps
 /// its state under its own `x-paged:` key).
-pub(super) fn label_gate(
-    key: &str,
-    new_value: Option<&str>,
-    caller: Option<&str>,
-) -> Result<(), String> {
+pub fn label_gate(key: &str, new_value: Option<&str>, caller: Option<&str>) -> Result<(), String> {
     if key.starts_with(PLUGIN_PREFIX) {
         return plugin_metadata_gate(key, new_value, caller);
     }

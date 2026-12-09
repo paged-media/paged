@@ -85,10 +85,52 @@ impl CanvasModel {
     /// session may not make them: text insertion and deletion, and the
     /// document settings (engine ADR 1000). Everything else is checked
     /// where it applies (`apply_operation`).
+    /// Engine ADR 1343, amendment 1 — the plug-in a script run acts for,
+    /// or none; answers the one it replaces. The script runtime sets it
+    /// around each call of a run into the model and puts the previous one
+    /// back.
+    pub fn set_script_caller(&mut self, caller: Option<String>) -> Option<String> {
+        std::mem::replace(&mut self.script_caller, caller)
+    }
+
+    /// A label write in the plug-ins' namespace by a run that acts for a
+    /// plug-in, held to that plug-in's own key by the label gate itself
+    /// ([`paged_mutate::apply::label_gate`]), batch children included; the
+    /// mutation's own caller is not asked. A plain label is the document's
+    /// content, which the plug-in writes as any other. A `Set` reaches here
+    /// as the write it resolves to.
+    fn refuse_foreign_label(&self, mutation: &Mutation) -> Result<(), crate::channel::WorkerError> {
+        let Some(caller) = self.script_caller.as_deref() else {
+            return Ok(());
+        };
+        let gate = |key: &str, value: Option<&str>| {
+            if !key.starts_with("x-paged:") {
+                return Ok(());
+            }
+            paged_mutate::apply::label_gate(key, value, Some(caller)).map_err(|reason| {
+                crate::channel::WorkerError::NotImplemented {
+                    what: format!("frame mutation failed: label write refused: {reason}"),
+                }
+            })
+        };
+        match mutation {
+            Mutation::SetPluginMetadata { key, value, .. }
+            | Mutation::SetPageMetadata { key, value, .. }
+            | Mutation::SetDocumentMetadata { key, value, .. } => gate(key, value.as_deref()),
+            Mutation::SetElementProperty {
+                value: paged_mutate::Value::PluginMetadata { key, value, .. },
+                ..
+            } => gate(key, value.as_deref()),
+            Mutation::Batch { ops } => ops.iter().try_for_each(|m| self.refuse_foreign_label(m)),
+            _ => Ok(()),
+        }
+    }
+
     pub(super) fn refuse_unpermitted(
         &self,
         mutation: &Mutation,
     ) -> Result<(), crate::channel::WorkerError> {
+        self.refuse_foreign_label(mutation)?;
         use paged_mutate::apply::permit::{check_requirements, Requirement};
         use paged_template::Permission as P;
         let requirements = match mutation {

@@ -6902,15 +6902,24 @@ export function createBundleHost(
   if (options?.objects) featureSet.add("objects.shared@1");
 
   // ADR 1112 — the model, gated like the doors it stands beside.
-  const model = bundleHostModel(() => getEditor().client, objects, {
-    read: requireDocRead,
-    write(door) {
-      const denied = deniedWrite(door);
-      if (denied) throw new Error(`denied: ${denied.reason}`);
+  const model = bundleHostModel(
+    () => getEditor().client,
+    objects,
+    {
+      read: requireDocRead,
+      write(door) {
+        const denied = deniedWrite(door);
+        if (denied) throw new Error(`denied: ${denied.reason}`);
+      },
+      documents: (dir, door) =>
+        requireDeclared(
+          hasDocuments(dir),
+          door,
+          `capabilities.documents.${dir}`,
+        ),
     },
-    documents: (dir, door) =>
-      requireDeclared(hasDocuments(dir), door, `capabilities.documents.${dir}`),
-  });
+    manifest.id,
+  );
   if (options?.strings) featureSet.add("strings@1");
   const strings = stringsSurface(
     manifest,

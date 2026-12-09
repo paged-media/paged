@@ -887,6 +887,11 @@ pub struct CanvasModel {
     /// v75 — the session's role and overrides; the document's template
     /// policy applies through them (engine ADR 1000). Session state.
     pub(crate) session_policy: paged_template::SessionPolicy,
+    /// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
+    /// (`paged.runAs`), set by the script runtime around each of its calls
+    /// into the model: every label write is held to that plug-in's own
+    /// namespace, whatever the mutation names as its caller.
+    pub(crate) script_caller: Option<String>,
     /// v67 — every page's snap targets for one build, rebuilt lazily when
     /// `build_generation` moves on (and held still for a whole gesture,
     /// whose preview rebuilds on every tick).
