@@ -62,8 +62,9 @@ pub(crate) const DOCUMENTS: &[&str] = &["basic", "transparency", "images"];
 
 const DPI: u32 = 72;
 
-/// How many recorded pages miss paged-fidelity's bar, of 168. A ratchet:
-/// it only falls (engine ADRs 1359 and 1377 name them and why).
+/// How many recorded pages miss paged-fidelity's bar, of 168: none since
+/// engine ADR 1377 (ADR 1359 named the ones that did). A ratchet at its
+/// floor.
 const BELOW: usize = 0;
 
 /// The metadata fields a preset sets, which paged's PDF must share with
@@ -457,8 +458,8 @@ fn the_presets_recording_is_current() {
         .map(|(_, n)| n)
         .sum();
     println!("pages against InDesign's presets: {tally:?}");
-    assert!(
-        below <= BELOW,
-        "{below} pages miss the bar (the ratchet allows {BELOW}): {tally:?}"
+    assert_eq!(
+        below, BELOW,
+        "pages that miss the bar (the ratchet is at {BELOW}, where it stays): {tally:?}"
     );
 }
