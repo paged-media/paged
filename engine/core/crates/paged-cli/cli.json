@@ -13218,7 +13218,7 @@
         },
         {
           "defaults": [],
-          "help": "Serve the admin endpoint (status, instances, restart, shutdown; the line commands `ping` and `kill`) on this port",
+          "help": "Serve the admin endpoint (status, instances, restart, shutdown; the line commands `ping` and `kill`) on this port, on loopback unless `--admin-bind` says otherwise",
           "long": "admin-port",
           "name": "admin_port",
           "positional": false,
@@ -13228,6 +13228,50 @@
           "takesValues": true,
           "valueNames": [
             "PORT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The admin endpoint's address. Default: `127.0.0.1`, whatever `--bind` says; any other address needs a key",
+          "long": "admin-bind",
+          "name": "admin_bind",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ADDR"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The admin endpoint's keys, one a line (else `$PAGED_ADMIN_KEY`): every request then sends one as `Authorization: Bearer <key>`, and the line commands are refused",
+          "long": "admin-key-file",
+          "name": "admin_key_file",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FILE"
+          ]
+        },
+        {
+          "defaults": [
+            "1"
+          ],
+          "help": "Warm spares per instance (process isolation): children started ahead and ready, so a restart costs the next call no start-up. Each is a process of its own",
+          "long": "spares",
+          "name": "spares",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
           ]
         },
         {
@@ -18334,7 +18378,7 @@
             },
             {
               "defaults": [],
-              "help": "Serve the admin endpoint (status, instances, restart, shutdown) on this port",
+              "help": "Serve the admin endpoint (status, instances, restart, shutdown) on this port, on loopback unless `--admin-bind` says otherwise",
               "long": "admin-port",
               "name": "admin_port",
               "positional": false,
@@ -18344,6 +18388,50 @@
               "takesValues": true,
               "valueNames": [
                 "PORT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The admin endpoint's address. Default: `127.0.0.1`, whatever `--bind` says; any other address needs a key",
+              "long": "admin-bind",
+              "name": "admin_bind",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ADDR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The admin endpoint's keys, one a line (else `$PAGED_ADMIN_KEY`): every request then sends one as `Authorization: Bearer <key>`, and the line commands are refused",
+              "long": "admin-key-file",
+              "name": "admin_key_file",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [
+                "1"
+              ],
+              "help": "Warm spares per instance (process isolation): children started ahead and ready, so a restart costs the next call no start-up. Each is a process of its own",
+              "long": "spares",
+              "name": "spares",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
               ]
             },
             {

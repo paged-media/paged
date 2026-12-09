@@ -153,8 +153,9 @@ impl EventLog {
             // printed (a script's `-console` lines), and the calls are left
             // to the request log; the files keep every event.
             match (event.what.as_str(), &event.detail) {
-                // The first start and each call are quiet here.
-                ("call" | "started", _) => {}
+                // The first start, every warm-up (one an instance and a
+                // spare, engine ADR 1365) and each call are quiet here.
+                ("call" | "started" | "warmed", _) => {}
                 ("output", Some(line)) => eprintln!("[{}-{}] {line}", event.pool, event.instance),
                 _ => eprintln!("{}", event.to_json()),
             }
