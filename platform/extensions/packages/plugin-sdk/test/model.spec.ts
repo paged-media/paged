@@ -260,6 +260,28 @@ describe("host.model on the real engine", () => {
     expect(open!.code).toBe("noDocumentHost");
   });
 
+  it("reads the XML structure as the engine's elements read; importing needs a document host (engine ADR 1358)", async () => {
+    const { host } = await setup({
+      document: { read: "broad", write: "broad" },
+    });
+    const doc = (await host.model.activeDocument())!;
+    const tags = await doc.xmlTags;
+    const root = await doc.xmlRoot;
+    expect(Array.isArray(tags)).toBe(true);
+    for (const t of tags)
+      expect(Object.keys(t).sort()).toEqual(["color", "name"]);
+    expect(await doc.xmlElements).toEqual(root === null ? [] : [root]);
+    if (root !== null) {
+      expect(root.parent).toBeNull();
+      expect(tags.map((t) => t.name)).toContain(root.tag);
+    }
+    const imported = await doc.importXml("<Root/>").then(
+      () => null,
+      (e: unknown) => e as ModelError,
+    );
+    expect(imported).toBeInstanceOf(ModelError);
+  });
+
   it("is gated like the other doors", async () => {
     const { host } = await setup({ document: { read: "broad" } });
     const doc = (await host.model.activeDocument())!;

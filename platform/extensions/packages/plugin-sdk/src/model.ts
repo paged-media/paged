@@ -405,6 +405,44 @@ export function createModelSurface(deps: {
       get fonts() {
         return info("fonts")();
       },
+      // Engine ADR 1358: the XML structure. An element is no kind of the
+      // table, so it answers as the engine's element reads it (its row).
+      get xmlTags() {
+        return info("xmlTags")();
+      },
+      get xmlRoot() {
+        return (async () => {
+          gate.read("model.document.xmlRoot");
+          return evaluate(
+            `((e) => e === null ? null : e.read())(${self}.xmlRoot)`,
+          );
+        })();
+      },
+      get xmlElements() {
+        return (async () => {
+          gate.read("model.document.xmlElements");
+          return evaluate(`${self}.xmlElements.map((e) => e.read())`);
+        })();
+      },
+      async importXml(source: string, options?: unknown) {
+        gate.write("model.document.importXml");
+        return evaluate(
+          `${self}.importXml(${encode(source)}, ${encode(options)})`,
+        );
+      },
+      async exportXml(path: string, options?: unknown) {
+        gate.documents("export", "model.document.exportXml");
+        return evaluate(
+          `${self}.exportXml(${encode(path)}, ${encode(options)})`,
+        );
+      },
+      async evaluateXPath(expression: string) {
+        gate.read("model.document.evaluateXPath");
+        return evaluate(
+          `${self}.evaluateXPath(${encode(String(expression))})` +
+            `.map((h) => typeof h === "object" && h !== null ? h.read() : h)`,
+        );
+      },
       async save(path?: string) {
         gate.documents("export", "model.document.save");
         return evaluate(`${self}.save(${encode(path)})`);
