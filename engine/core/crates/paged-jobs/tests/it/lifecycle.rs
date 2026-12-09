@@ -526,3 +526,50 @@ fn every_operation_runs() {
         }
     }
 }
+
+/// A spread an image (engine ADR 1356): the facing template's pages 2 and
+/// 3 share a spread, so its three pages give two images, each named by its
+/// spread's first page, the second twice as wide.
+#[test]
+fn a_spreads_export_writes_one_image_a_spread() {
+    let s = server(1, settings(), Auth::open(), |_| {});
+    let template = std::path::Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../corpus/ids-scripts/templates/rulers.idml");
+    let job = spec(json!({
+        "operation": "export",
+        "inputs": [{ "path": "rulers.idml", "data": b64(&std::fs::read(template).unwrap()) }],
+        "params": {
+            "document": "rulers.idml",
+            "format": "png",
+            "dpi": 9,
+            "to": "s.png",
+            "render": { "spreads": true },
+        },
+    }));
+    let done = wait(&s.jobs, &s.jobs.submit(job).unwrap().id);
+    succeeded(&done);
+    assert_eq!(
+        done.result["files"],
+        json!([
+            { "spread": 1, "page": 1, "path": "s.png" },
+            { "spread": 2, "page": 2, "path": "s-2.png" },
+        ]),
+        "{}",
+        done.result
+    );
+    let work = s.store().join("jobs").join(&done.id).join("work");
+    let width = |name: &str| {
+        let png = std::fs::read(work.join("out").join(name)).unwrap();
+        u32::from_be_bytes(png[16..20].try_into().unwrap())
+    };
+    let (page, spread) = (width("s.png"), width("s-2.png"));
+    assert!(
+        spread > page * 3 / 2,
+        "the spread is {spread} px wide, a page {page} px"
+    );
+    // The scratch folder is gone.
+    for entry in std::fs::read_dir(&work).unwrap() {
+        let name = entry.unwrap().file_name();
+        assert!(!name.to_string_lossy().starts_with(".spreads"), "{name:?}");
+    }
+}

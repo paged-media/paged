@@ -687,6 +687,54 @@ fn series_name(to: &str, k: usize, n: u32, numbering: Numbering) -> String {
     }
 }
 
+/// A spread an image (engine ADR 1356): the host groups the chosen pages
+/// by spread and writes one file each into a scratch folder of the job;
+/// the files move to the series' names, numbered by each spread's first
+/// page.
+fn spread_files(
+    cx: &mut OpContext<'_>,
+    doc: DocHandle,
+    mut base: Map<String, Value>,
+    pages: &[u32],
+    to: &str,
+    numbering: Numbering,
+) -> Result<Vec<Value>, JobError> {
+    // The scratch file's extension follows the job's format (`render.format`
+    // is set for a JPEG), so the host encodes what the job asked for.
+    let ext = if base.get("format") == Some(&json!("jpeg")) {
+        "jpg"
+    } else {
+        "png"
+    };
+    let list: Vec<String> = pages.iter().map(u32::to_string).collect();
+    base.insert("pages".into(), json!(list.join(",")));
+    base.insert("all".into(), json!(false));
+    let options = render_options(&Value::Object(base))?;
+    // A folder no input or earlier step holds: removed whole afterwards.
+    let scratch = (0u32..)
+        .map(|i| cx.dir.join(format!(".spreads{i}")))
+        .find(|p| !p.exists())
+        .expect("a free name");
+    std::fs::create_dir_all(&scratch)
+        .map_err(|e| JobError::new("io", format!("{}: {e}", scratch.display())))?;
+    let mut written = Vec::new();
+    cx.app
+        .render_file(doc, &scratch.join(format!("spread.{ext}")), &options, |r| {
+            written.push((r.path.clone(), r.index))
+        })
+        .map_err(app_error)?;
+    let mut files = Vec::new();
+    for (k, (path, index)) in written.into_iter().enumerate() {
+        let first = index as u32 + 1;
+        let name = series_name(to, k, first, numbering);
+        let native = cx.out_file(&name)?;
+        std::fs::rename(&path, &native).map_err(|e| JobError::new("io", format!("{name}: {e}")))?;
+        files.push(json!({ "spread": k + 1, "page": first, "path": name }));
+    }
+    let _ = std::fs::remove_dir_all(&scratch);
+    Ok(files)
+}
+
 /// Write the document out as `w` says.
 fn write_out(
     cx: &mut OpContext<'_>,
@@ -727,7 +775,25 @@ fn write_out(
         if let Some(dpi) = w.dpi {
             base.insert("dpi".into(), json!(dpi));
         }
+        if base.get("item").is_some_and(|v| !v.is_null()) {
+            // An item's image is the item alone: one file, no pages.
+            if w.pages.is_some() {
+                return Err(invalid(
+                    "`pages` and `render.item`: an item's image is the item alone",
+                ));
+            }
+            let options = render_options(&Value::Object(base))?;
+            let native = cx.out_file(&to)?;
+            cx.app
+                .render_file(doc, &native, &options, |_| {})
+                .map_err(app_error)?;
+            return Ok(json!({ "format": format, "files": [{ "path": to }], "pages": count }));
+        }
         let pages = page_list(w.pages.as_deref(), count)?;
+        if base.get("spreads").and_then(Value::as_bool) == Some(true) {
+            let files = spread_files(cx, doc, base, &pages, &to, w.numbering)?;
+            return Ok(json!({ "format": format, "files": files, "pages": count }));
+        }
         let mut files = Vec::new();
         for (k, n) in pages.iter().enumerate() {
             let mut o = base.clone();
