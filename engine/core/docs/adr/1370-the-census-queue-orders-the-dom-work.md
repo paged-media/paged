@@ -154,11 +154,14 @@ ExtendScript's `$`, but the census did not know them.
   `addEventListener` 107, `activeWindow` 94, `margins` 93, `setup` 92, `layoutWindows` 92,
   `onClick` 87, `helpTip` 79 (the census counts by name, so `orientation` and `margins` are
   ScriptUI's as much as a guide's or a page's).
-- **Conformance.** 65 cases, 62 passing in every dimension. `xml-import` keeps its one
-  recorded difference (below); `paths` and `transparency` (ADRs 1372 and 1374) pass every
-  dimension but the PDF's, where the rendered page's p99 ΔE is 3.94 and 2.77 against a bar of
-  2.5 (mean ΔE 0.13 and 0.30, SSIM 0.997 and 0.999): edge pixels of the curves and of the
-  blended shadows, recorded as fails rather than met by loosening the bar.
+- **Conformance.** 65 cases, 61 passing in every dimension. `xml-import` keeps its one
+  recorded difference (below). `corner-options`, `paths` and `transparency` (ADRs 1371, 1372,
+  1374) pass every dimension but the PDF's: on CI's Linux runners the rendered page's p99 ΔE
+  is 4.76 for the corners against a bar of 2.5 (mean ΔE 0.71, SSIM 0.995), and the other two
+  are above the bar as well. `corner-options` passes on macOS, so the rasteriser's version is
+  part of the difference; the cause is not found yet. Their text is in Open Sans, the face the
+  cases bring (the template's Minion Pro was a first suspect and is ruled out). They are
+  recorded as fails rather than met by loosening the bar.
 - **`xml-import` keeps its U+FEFF difference.** InDesign's `contents` of a story with tagged
   text carries a U+FEFF marker at each end of every tagged range, and InDesign counts the
   markers as characters: `characters`, `insertionPoints`, `index` and find results all step

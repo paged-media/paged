@@ -26,7 +26,7 @@
       "pass": 49
     }
   },
-  "passing": 62,
+  "passing": 61,
   "results": {
     "active-script": {
       "console": "pass",
@@ -122,7 +122,9 @@
       ],
       "error": "pass",
       "exports": "pass",
-      "pdf": "pass",
+      "pdf": {
+        "fail": "output/corners.pdf: page 1: mean ΔE 0.71 (≤ 1), p99 ΔE 4.76 (≤ 2.5), SSIM 0.9947 (≥ 0.99)"
+      },
       "result": "pass",
       "state": "pass"
     },
