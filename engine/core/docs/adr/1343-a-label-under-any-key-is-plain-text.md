@@ -35,3 +35,29 @@ writes it in paged's object model; it round-trips through IDML as InDesign's.
 
 - Labels a document carries from elsewhere (a vendor's keys) can now be changed by a script,
   not only read.
+
+## Amendment 1 (2026-12-09): a plug-in's model run writes no other plug-in's label
+
+**Context.** The gate holds a write in the plug-ins' namespace to its caller's own key, but the
+caller is what the call says it is. A plug-in's `host.model` call runs as a script with no
+identity, so `labels[x-paged:<other>]` through the object model, or `setPluginMetadata` without
+a caller, wrote another plug-in's state (the security review's S18,
+[docs/automation/security.md](../automation/security.md)).
+
+**Decision.** `paged.runAs(plugin)` makes the rest of a run act for `plugin`: every label write
+the run makes in the plug-ins' namespace (`SetPluginMetadata`, `SetPageMetadata`,
+`SetDocumentMetadata`, the object model's `labels[...]`, a batch's children) must be the plug-in's
+own `x-paged:<plugin>` key, whatever caller the call names; another is refused and nothing of it
+is written. Once a run: acting for another plug-in later throws, and nothing but the run's end
+undoes it (a run that waits on the host keeps it). plugin-sdk's host runs every model call of a
+plug-in so (`runScriptWithObjects`' `actsFor`, the manifest's id), so the identity is the host's,
+not the plug-in's word. A plain label is the document's content: a plug-in with
+`capabilities.document.write` writes it as any other content, through the model, with no caller
+(the owner's decision O4; a call that names a caller for a plain key is still refused).
+
+**Evidence.** `crates/paged-script/tests/it/host_functions/document.rs` `run_as` (its own key
+written; another plug-in's refused through `setDocumentMetadata` with and without a caller,
+`setPluginMetadata`, `setPageMetadata` and a batch; a plain label and an item's `Label` written; a second
+`runAs` and an empty id throw; the next run acts for none); `object_model_items.rs`
+`a_run_for_a_plug_in_writes_its_own_labels_only`; plugin-sdk `test/model.spec.ts` (the run's
+source starts with the manifest's `paged.runAs`).
