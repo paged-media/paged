@@ -353,8 +353,7 @@ pub(crate) fn pdf_comments(
                 .or_else(|| {
                     let frame = model
                         .scene()
-                        .frame_for_story
-                        .get(root.story_id.as_str())
+                        .frame_for(root.story_id.as_str())
                         .and_then(|f| f.self_id.clone())?;
                     let g = model
                         .element_geometry(&[crate::element_selection::ElementId::TextFrame(frame)])

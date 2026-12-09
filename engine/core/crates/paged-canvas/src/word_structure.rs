@@ -502,8 +502,7 @@ impl super::CanvasModel {
                 // The measure: the story's frame's width inside its insets.
                 let tab = tab_position.unwrap_or_else(|| {
                     self.scene
-                        .frame_for_story
-                        .get(story_id)
+                        .frame_for(story_id)
                         .map(|f| {
                             let inset = f.inset_spacing.unwrap_or([0.0; 4]);
                             (f.bounds.right - f.bounds.left - inset[1] - inset[3]).max(1.0)

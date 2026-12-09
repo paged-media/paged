@@ -1,6 +1,6 @@
 # ADR 1112 — Plug-ins hold paged's object model (`host.model`), answered by the engine's own
 
-- **Status:** Accepted 2026-12-06.
+- **Status:** Accepted 2026-12-06; amended 2026-12-08 (a call is a host operation, its run without a wall clock).
 - **Scope:** `packages/plugin-api/src/model.ts` (the shapes every kind shares: `ModelSurface`,
   `ModelObjectBase`, `ModelCollection`, `ModelEveryItem`, `ModelDocumentLifecycle`,
   `ModelReference`, `ModelValueOptions`, and `ModelDoor`, the `BundleHost` member `model` that
@@ -154,6 +154,27 @@ counts as a write, so the run saves.
 - An engine built before `paged.object` refuses every call with a message that names it.
 - `host.objects` stays: plug-in kinds (`plugin:` addresses) and typed commands are its; the model
   covers the engine's kinds.
+
+## Amendment — 2026-12-08: a call is a host operation, with no wall clock
+
+A call's run named no budget, so the engine gave it a user script's: the editor console's 2 s
+wall clock. The deadline is read between slices and at a host function's entry, never inside
+one, so it could not stop the engine's work in a call; it could only report a call whose write
+had committed as failed. The data module's merge (`doc.dataMerge`, data ADR 567) did exactly that
+on a loaded runner: `merge: runtime budget exceeded` after its one undo step had landed (engine
+[ADR 1350](../../../../engine/core/docs/adr/1350-data-merge-is-one-implementation-in-the-engine.md),
+amendment 1).
+
+A call of `host.model` is a host operation, not a user script: its run is the SDK's own
+expression around one member of the engine's model, and a predicate runs in the plug-in's realm.
+`bundleHostModel` sends every run with `budget: { wallClockMs: 0 }`: no wall clock; the engine's
+loop, recursion and stack guards stand, so a runaway in the model's own script still stops. A
+script keeps its own budget (`host.runScript`, the editor's console, `paged script`), and so does
+a plug-in command a script invokes: its model calls run while the script waits on the host. The
+contract moves to plugin-sdk 0.74.3-canary.128, `API_VERSION` 0.2.573.
+
+Evidence: `test/model.spec.ts`, "host.model's runs are host operations" (the run's
+`executeScript` carries `{ wallClockMs: 0 }`).
 
 ## Related
 

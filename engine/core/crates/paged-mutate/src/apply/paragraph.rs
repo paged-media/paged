@@ -182,7 +182,7 @@ pub(super) fn apply_paragraph_property_in(
         });
     }
 
-    let invalidation = match doc.frame_for_story.get(story_id) {
+    let invalidation = match doc.frame_for(story_id) {
         Some(frame) => {
             if let Some(self_id) = &frame.self_id {
                 InvalidationHint {
@@ -256,11 +256,7 @@ pub(super) fn apply_paragraph_style_at(
     let Value::Text(prev) = prev else {
         unreachable!("the applied paragraph style is text");
     };
-    let invalidation = match doc
-        .frame_for_story
-        .get(story_id)
-        .and_then(|f| f.self_id.clone())
-    {
+    let invalidation = match doc.frame_for(story_id).and_then(|f| f.self_id.clone()) {
         Some(frame) => InvalidationHint {
             text_reflow: vec![NodeId::TextFrame(frame)],
             ..Default::default()
