@@ -150,26 +150,55 @@ fn session_exports_page_by_page() {
     let bytes = done.pdf_bytes;
     assert!(bytes.starts_with(b"%PDF-1.7"), "plain export is PDF 1.7");
     assert!(bytes.windows(5).rev().take(64).any(|w| w == b"%%EOF"));
+    // Engine ADR 1380 — the fixture declares a CMYK profile no one
+    // registered: the export says so, and says nothing else.
+    let codes: Vec<&str> = done.findings.iter().map(|f| f.code.as_str()).collect();
+    assert_eq!(codes, ["cmyk_profile_unavailable"], "{:?}", done.findings);
     assert!(
-        done.diagnostics.is_empty(),
-        "unexpected diagnostics: {:?}",
-        done.diagnostics
+        done.findings[0].message.contains("\"Test CMYK Profile\""),
+        "{:?}",
+        done.findings[0]
     );
-    assert!(
-        done.findings.is_empty(),
-        "unexpected findings: {:?}",
-        done.findings
-    );
+    assert_eq!(done.diagnostics, [done.findings[0].message.clone()]);
 
-    // Without a CMYK working profile the pipeline collapses swatches
-    // to RGB solids (Stage A/B display behaviour) — no Separation to
-    // assert here; the profile-gated X-4 test below covers the spot
-    // plate. Just pin that the pages actually painted.
+    // Without the profile the swatches are still their inks: the process
+    // cyan is written as the document's numbers, the spot on its plate.
+    let content = page_contents(&bytes);
+    assert!(content.contains("1 0 0 0 k"), "{content}");
+    assert!(!content.contains(" rg"), "no colour went RGB: {content}");
     assert!(
-        bytes.len() > 900,
-        "suspiciously empty export: {} bytes",
-        bytes.len()
+        String::from_utf8_lossy(&bytes).contains("/Separation"),
+        "the spot keeps its plate"
     );
+}
+
+/// Every Flate stream of `pdf`, inflated and joined: the page contents
+/// and whatever else is compressed, which holds no paint operators.
+fn page_contents(pdf: &[u8]) -> String {
+    use std::io::Read;
+    let mut out = String::new();
+    let mut rest = pdf;
+    while let Some(at) = rest.windows(6).position(|w| w == b"stream") {
+        let after = &rest[at + 6..];
+        let body = after
+            .strip_prefix(b"\r\n")
+            .or_else(|| after.strip_prefix(b"\n"))
+            .unwrap_or(after);
+        let end = body
+            .windows(9)
+            .position(|w| w == b"endstream")
+            .unwrap_or(body.len());
+        let mut text = String::new();
+        if flate2::read::ZlibDecoder::new(&body[..end])
+            .read_to_string(&mut text)
+            .is_ok()
+        {
+            out.push_str(&text);
+            out.push('\n');
+        }
+        rest = body.get(end + 9..).unwrap_or(&[]);
+    }
+    out
 }
 
 #[test]

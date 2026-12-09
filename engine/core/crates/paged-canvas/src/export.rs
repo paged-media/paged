@@ -75,6 +75,9 @@ pub struct CanvasExportSession {
     options: ExportOptions,
     doc_bleed: [f32; 4],
     doc_slug: [f32; 4],
+    /// Engine ADR 1380 — the CMYK profile the document declares when the
+    /// host has none to work in: the export says so.
+    profile_unavailable: Option<String>,
     session: ExportSession,
 }
 
@@ -143,6 +146,18 @@ impl CanvasExportSession {
         // to the working space (the common "export to the working
         // condition" case).
         let cmyk_working = model.active_cmyk_profile().map(|b| b.to_vec());
+        // Engine ADR 1380 — a declared profile the host lacks is reported,
+        // never replaced unnoticed.
+        let profile_unavailable = if cmyk_working.is_none() {
+            let declared = &model.scene().designmap.color_settings.cmyk_profile;
+            declared
+                .as_deref()
+                .map(str::trim)
+                .filter(|n| !n.is_empty())
+                .map(str::to_owned)
+        } else {
+            None
+        };
         let output_intent = match &wire.output_intent_profile {
             Some(name) => match model.registered_profile(name) {
                 Some(bytes) => Some(bytes.to_vec()),
@@ -231,6 +246,7 @@ impl CanvasExportSession {
                 options,
                 doc_bleed,
                 doc_slug,
+                profile_unavailable,
                 session,
             },
             pages,
@@ -292,24 +308,53 @@ impl CanvasExportSession {
             doc_slug: self.doc_slug,
         };
         let result = self.session.finish(&input).map_err(|e| e.to_string())?;
-        // Human-readable summary lines (the dialog's status line).
-        let diagnostics = result.findings.iter().map(|f| f.message.clone()).collect();
-        // panels.md gap 20 — structured findings for the grouped list.
-        let findings = result
-            .findings
-            .iter()
-            .map(|f| crate::channel::PreflightFinding {
-                code: f.code.to_string(),
-                severity: f.severity.as_str().to_string(),
-                message: f.message.clone(),
-                page_index: f.page_index.map(|p| p as u32),
-            })
+        // panels.md gap 20 — structured findings for the grouped list,
+        // led by the document-level colour finding (engine ADR 1380).
+        let findings: Vec<_> = self
+            .profile_unavailable
+            .as_deref()
+            .map(profile_unavailable_finding)
+            .into_iter()
+            .chain(
+                result
+                    .findings
+                    .iter()
+                    .map(|f| crate::channel::PreflightFinding {
+                        code: f.code.to_string(),
+                        severity: f.severity.as_str().to_string(),
+                        message: f.message.clone(),
+                        page_index: f.page_index.map(|p| p as u32),
+                    }),
+            )
             .collect();
+        // Human-readable summary lines (the dialog's status line).
+        let diagnostics = findings.iter().map(|f| f.message.clone()).collect();
         Ok(FinishedExport {
             pdf_bytes: result.bytes,
             diagnostics,
             findings,
         })
+    }
+}
+
+/// Engine ADR 1380 — the finding for a declared CMYK profile the host does
+/// not have: the export went on, its CMYK written as the numbers the
+/// document states, untagged, and every conversion through the naive
+/// formula, which is not what the document asked for.
+pub(crate) fn profile_unavailable_finding(declared: &str) -> crate::channel::PreflightFinding {
+    let profile = if declared == "$ID/" {
+        "the default CMYK profile".to_string()
+    } else {
+        format!("the document's CMYK profile {declared:?}")
+    };
+    crate::channel::PreflightFinding {
+        code: "cmyk_profile_unavailable".to_string(),
+        severity: "warning".to_string(),
+        message: format!(
+            "{profile} is not available: CMYK is written as the document's numbers without \
+             a profile, and colours convert with the naive formula"
+        ),
+        page_index: None,
     }
 }
 

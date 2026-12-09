@@ -35,7 +35,7 @@ use super::*;
 pub struct ColorCtx<'a> {
     /// CMYK → linear-RGB display transform, built from the document's
     /// working profile. `None` on hosts with no profile loaded, where
-    /// CMYK collapses to the naive RGB `graphic::to_linear_rgb` produces.
+    /// CMYK shows the naive RGB `graphic::to_linear_rgb` produces.
     pub icc: Option<&'a paged_color::IccTransform>,
     /// Ink Manager — "Use Standard Lab Values for Spots". A spot swatch
     /// whose PRIMARY space is Lab carries measured, device-independent
@@ -211,10 +211,9 @@ pub fn resolve_rect_stroke(rect: &Rectangle, palette: &Graphic) -> Option<Paint>
 /// the channels separately.
 ///
 /// When `color_ctx.icc` is `None` (wasm32 fallback, hosts without an
-/// ICC profile loaded) CMYK swatches collapse to the naive RGB the
-/// `graphic::to_linear_rgb` helper produces, matching the prior
-/// behaviour — the CMYK path is gated on having a usable ICC transform
-/// downstream.
+/// ICC profile loaded) CMYK swatches keep their channels and show the
+/// naive RGB the `graphic::to_linear_rgb` helper produces (engine
+/// ADR 1380).
 /// Short-term fallback for gradient-painted glyphs (P-11): when a run's
 /// `FillColor` resolves to a gradient swatch but the glyph emit path
 /// only consumes solid paints, evaluate the gradient at its midpoint
@@ -327,11 +326,25 @@ pub fn color_entry_to_paint(
             });
         }
     }
-    // No ICC transform: the CMYK alternate would collapse to naive RGB
-    // below, so a Lab-primary spot under standard-Lab is better served
-    // by its own measured values, which need no profile at all.
+    // No ICC transform: a Lab-primary spot under standard-Lab shows its
+    // own measured values, which need no profile at all.
     if let Some(rgb) = lab_display {
         return Some(Paint::Solid(rgb));
+    }
+    // Engine ADR 1380 — without a profile a CMYK colour is still its
+    // inks: the channels ride along for whatever writes or composites
+    // ink (an export writes the numbers the document states, overprint
+    // composites them), and the naive conversion stands in for the
+    // profile in the colour it shows.
+    if let (Some([c, m, y, k]), Some([r, g, b])) = (entry.effective_cmyk(), to_linear_rgb(entry)) {
+        return Some(Paint::Cmyk {
+            c: (c / 100.0).clamp(0.0, 1.0),
+            m: (m / 100.0).clamp(0.0, 1.0),
+            y: (y / 100.0).clamp(0.0, 1.0),
+            k: (k / 100.0).clamp(0.0, 1.0),
+            rgb: Color::rgba(r, g, b, 1.0),
+            spot: None,
+        });
     }
     if let Some([r, g, b]) = to_linear_rgb(entry) {
         return Some(Paint::Solid(Color::rgba(r, g, b, 1.0)));
@@ -1346,10 +1359,11 @@ pub(crate) fn apply_fill_tint(paint: Paint, tint_pct: Option<f32>) -> Paint {
 /// linear RGB — a different curve from the profile's, and visibly too
 /// light in the mid tints under FOGRA39.
 ///
-/// Without a transform (`color_ctx.icc == None`) CMYK swatches resolve
-/// to [`Paint::Solid`] in the first place, and a stray
-/// [`Paint::Cmyk`] keeps the display-colour blend: there is no
-/// profile to send the scaled inks through.
+/// Without a transform (`color_ctx.icc == None`) the naive conversion
+/// stands in for the profile: the scaled inks show through it (engine
+/// ADR 1380), so an object's tint and a `<Tint>` swatch of the same
+/// value show alike there too. A spot keeps tinting in Lab, as a spot
+/// described in Lab must.
 pub(crate) fn apply_fill_tint_ctx(
     paint: Paint,
     tint_pct: Option<f32>,
@@ -1408,15 +1422,17 @@ pub(crate) fn apply_fill_tint_ctx(
                     Color::rgba(r, g, b, rgb.a)
                 }
                 Some(_) => lab_tint(rgb, t),
-                // Without a profile a CMYK swatch paints as RGB, so the one
-                // spot paint here is a spot described in Lab.
+                // Without a profile a spot tints in Lab, as it did when
+                // it painted as RGB (a spot described in Lab must).
                 None if spot.is_some() => lab_tint(rgb, t),
-                None => Color::rgba(
-                    (1.0 + (rgb.r - 1.0) * t).clamp(0.0, 1.0),
-                    (1.0 + (rgb.g - 1.0) * t).clamp(0.0, 1.0),
-                    (1.0 + (rgb.b - 1.0) * t).clamp(0.0, 1.0),
-                    rgb.a,
-                ),
+                // Process inks, scaled, through the naive conversion.
+                None => {
+                    let ink = |v: f32| (v * t).clamp(0.0, 1.0);
+                    let [r, g, b] =
+                        paged_color::math::naive_cmyk_to_srgb(ink(c), ink(m), ink(y), ink(k))
+                            .map(paged_color::math::srgb_to_linear);
+                    Color::rgba(r, g, b, rgb.a)
+                }
             };
             Paint::Cmyk {
                 c: (c * t).clamp(0.0, 1.0),
