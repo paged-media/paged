@@ -115,7 +115,10 @@ default-filter = """
 
 # The soak (engine ADR 1365) runs two servers, their child instances and four
 # clients, and holds their latency to targets: it takes four test threads, so
-# the rest of the suite does not share its cores. Every profile.
+# the rest of the suite does not share its cores. Its samples and percentiles
+# print when it passes too: they are the evidence its targets are set from.
+# Every profile.
 [[profile.default.overrides]]
 filter = "binary_id(paged-cli::it) & test(/^soak::/)"
 threads-required = 4
+success-output = "final"
