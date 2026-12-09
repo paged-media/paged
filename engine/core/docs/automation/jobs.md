@@ -28,7 +28,7 @@ paged jobs serve --ids-cloud                            # also the InDesign clou
   behind it, so a restart costs the next job no start-up (engine ADR 1365).
 - **Store.** `--store DIR` (default `paged-jobs` in the temporary folder), made the server's own
   (mode 0700; a link, or a folder another user made, is refused). An ended job and its
-  outputs are kept `--retention` hours (24); at most `--max-jobs` jobs (1000; the oldest ended one
+  outputs are kept `--retention` hours (24); at most `--max-jobs` jobs (1000; the one that ended first
   makes room), `--max-queued` waiting (256; one more is 429), `--max-input-bytes` of inputs a job
   (1 GiB). Records live in memory: a restart forgets them and removes their folders. An output is
   a plain file the job wrote below its `out/`; a link there is not served.

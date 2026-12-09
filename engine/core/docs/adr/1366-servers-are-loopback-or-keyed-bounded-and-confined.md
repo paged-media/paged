@@ -52,7 +52,9 @@ symbolic link, a Windows spelling, a document's link) and secrets in job errors.
 6. **The job store and outputs.** The store is made the server's own (mode 0700); a store that is
    a link, or that another user made, is refused with a message naming `--store`. An output is a
    plain file below the job's `out/`, reached through no link. `paged serve`'s scratch folder for a
-   call is new, random and 0700.
+   call is new, random and 0700. A full store makes room with the job that ended first (its
+   retention runs from its end), no longer the first submitted, which may have ended a moment
+   before its caller polls.
 7. **Fetches.** An error shows each URL without its query and fragment (a presigned URL's
    signature is a secret, and a job's error is read by every key holder). 6to4, Teredo, local-use
    NAT64, the benchmarking and the discard-only IPv6 ranges are not public addresses.
@@ -72,7 +74,7 @@ symbolic link, a Windows spelling, a document's link) and secrets in job errors.
   confined); `tests/it/app.rs` `a_confined_host_reads_no_link_outside_its_mounts` (drawn missing,
   not packaged) and `a_scripts_colour_profile_is_a_file_of_the_sandbox`.
 - `crates/paged-jobs`: `jobs::tests::an_output_is_a_plain_file_of_the_jobs_own`,
-  `the_store_is_the_servers_own`, `fetch::tests::an_error_shows_a_url_without_its_query`,
+  `the_store_is_the_servers_own`, `a_full_store_removes_the_job_that_ended_first`, `fetch::tests::an_error_shows_a_url_without_its_query`,
   `addresses_that_are_not_public_are_named`.
 - `fuzz/seeds/ids_soap/`: deep nesting, an external entity, undefined and out-of-range
   references (the parser already refused each; its unit tests say so).

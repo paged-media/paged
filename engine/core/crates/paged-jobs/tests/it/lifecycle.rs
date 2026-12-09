@@ -317,8 +317,10 @@ fn ended_jobs_go_when_their_retention_is_over() {
         .id;
     succeeded(&wait(&s.jobs, &id));
     let folder = s.store().join("jobs").join(&id);
+    // The janitor drops the record, then removes the folder outside the
+    // store's lock: wait for both (ADR 228: no race on which is seen).
     for _ in 0..100 {
-        if s.jobs.status(&id).is_none() {
+        if s.jobs.status(&id).is_none() && !folder.exists() {
             break;
         }
         std::thread::sleep(Duration::from_millis(50));

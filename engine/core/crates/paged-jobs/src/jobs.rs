@@ -258,13 +258,14 @@ impl Jobs {
                 return Err(SubmitError::Stopping);
             }
             if state.jobs.len() >= self.inner.config.max_jobs {
-                // The oldest ended job makes room, before its retention
-                // is over.
-                let oldest = state
-                    .order
-                    .iter()
-                    .find(|id| state.jobs.get(*id).is_some_and(|j| j.finished_ms.is_some()))
-                    .cloned();
+                // The job that ended first makes room, before its
+                // retention is over.
+                let oldest = first_ended(
+                    state
+                        .order
+                        .iter()
+                        .filter_map(|id| Some((id, state.jobs.get(id)?.finished_ms?))),
+                );
                 if let Some(old) = oldest {
                     state.jobs.remove(&old);
                     state.order.retain(|id| *id != old);
@@ -931,9 +932,35 @@ fn sweep(inner: &Arc<Inner>) {
     }
 }
 
+/// The job a full store removes to make room: the one that ended first,
+/// as its retention runs from its end (engine ADR 1366), so a long job that
+/// ended a moment ago stays for its caller to read. `ended` is in
+/// submission order, which breaks a tie.
+fn first_ended<'a>(ended: impl Iterator<Item = (&'a String, u64)>) -> Option<String> {
+    let mut first: Option<(&String, u64)> = None;
+    for (id, at) in ended {
+        if first.is_none_or(|(_, f)| at < f) {
+            first = Some((id, at));
+        }
+    }
+    first.map(|(id, _)| id.clone())
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    /// Engine ADR 1366: a full store makes room with the job that ended
+    /// first, not the one submitted first, which may have ended just now.
+    #[test]
+    fn a_full_store_removes_the_job_that_ended_first() {
+        let ids: Vec<String> = ["long", "quick", "next"].map(String::from).into();
+        let ended = [(&ids[0], 900), (&ids[1], 100), (&ids[2], 500)];
+        assert_eq!(first_ended(ended.into_iter()).as_deref(), Some("quick"));
+        let tie = [(&ids[0], 100), (&ids[1], 100)];
+        assert_eq!(first_ended(tie.into_iter()).as_deref(), Some("long"));
+        assert_eq!(first_ended(std::iter::empty()), None);
+    }
 
     /// Engine ADR 1366: an output is a plain file of the job's own; a link
     /// to anything else is no output.
