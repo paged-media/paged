@@ -80,7 +80,7 @@ of such elements was lost on import.
    an attribute that carries a field's metadata (`label`, `maxLength`, `required`,
    `allowedStyles`, `breaks`). Any other attribute, and the structure an import or an element
    edit writes whole, needs `document.metadata`, which an editor has: importing data is editing a
-   document, not authoring its template.
+   document, not authoring its template. The owner confirmed this split (2026-12-09).
 9. **InDesign's names in the adapter.** `paged-compat-ids-dom` maps `Document.xmlElements` (the
    root, which InDesign always has: paged makes it on the first write), `xmlTags` (by name, case
    ignored; a tag with no colour shows the `UIColors` InDesign gives the tag of its position),

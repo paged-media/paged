@@ -8,7 +8,7 @@ plug-ins' label namespace. The decisions are [ADR 1366](../adr/1366-servers-are-
 and [ADR 1343, amendment 1](../adr/1343-a-label-under-any-key-is-plain-text.md); the runtime's
 warm instances and the soak are [ADR 1365](../adr/1365-instances-start-warm-and-a-soak-holds-the-servers-steady.md).
 
-Every finding is fixed, with a test, or recorded as a decision for the owner with a safe default.
+Every finding is fixed, with a test, or settled by a decision of the owner, who kept each safe default (2026-12-09).
 
 ## What a server trusts
 
@@ -45,18 +45,20 @@ Every finding is fixed, with a test, or recorded as a decision for the owner wit
 | S18 | A plug-in's `host.model` call ran as a script with no identity, so `labels[x-paged:<other>]` (or `setPluginMetadata` with no caller) wrote another plug-in's namespace past the B-16 gate.                             | Fixed (ADR 1343, amendment 1). Every model run of a plug-in acts for it (`paged.runAs`), and the canvas holds each label write in the plug-ins' namespace to its own key, whatever a call says its caller is; `host.mutate` already held its label ops to the plug-in's own key. Plain labels stay under `capabilities.document.write` (O4). | `paged-script` `host_functions::document::run_as`, `object_model_items::a_run_for_a_plug_in_writes_no_other_plug_ins_label`; plugin-sdk `model.spec.ts`, `protocol-69-doors.spec.ts` |
 | S19 | Phase 4's XML writes by a plug-in.                                                                                                                                                                                     | Holds, and agrees with the labels: an XML attribute and a restored structure need the template's `document.metadata`, as a label does; a field's metadata attribute and tagging need `template.author`, as the template's own label does; a plug-in reaches them under `capabilities.document.write`.                                        | `paged-mutate` `apply/permit.rs` (engine ADR 1358)                                                                                                                                   |
 | S20 | Process isolation.                                                                                                                                                                                                     | Holds: every server runs its instances as supervised child processes by default; `--isolation thread` (development) now says at start that a crash takes the server down.                                                                                                                                                                    | `isolation.rs`                                                                                                                                                                       |
-| S21 | `paged serve` and SOAP have no authentication (InDesign Server's has none).                                                                                                                                            | Owner decision O2. Default: they bind to loopback; on another address they start and say on standard error that anyone who reaches the port runs scripts.                                                                                                                                                                                    | `instance::say_exposure`                                                                                                                                                             |
-| S22 | Every API key sees every job.                                                                                                                                                                                          | Owner decision O3. Default: keys are one tenant (a key is a credential, not an account); jobs are not listed by key.                                                                                                                                                                                                                         | —                                                                                                                                                                                    |
+| S21 | `paged serve` and SOAP have no authentication (InDesign Server's has none).                                                                                                                                            | Owner decision O2, decided as its default: they bind to loopback; on another address they start and say on standard error that anyone who reaches the port runs scripts.                                                                                                                                                                     | `instance::say_exposure`                                                                                                                                                             |
+| S22 | Every API key sees every job.                                                                                                                                                                                          | Owner decision O3, decided as its default: keys are one tenant (a key is a credential, not an account); jobs are not listed by key.                                                                                                                                                                                                          | —                                                                                                                                                                                    |
 
-## Decisions for the owner
+## Decisions
+
+The owner decided each on 2026-12-09, keeping its safe default.
 
 - **O1 — SOAP's header timeout.** 300 s, so a client's kept-alive session connection is not cut
-  between calls; a slow client holds a connection that long. Safe default: as is, with the
+  between calls; a slow client holds a connection that long. Decided: as is, with the
   connection cap (S2) bounding what that costs.
-- **O2 — no authentication on `paged serve` and SOAP.** Safe default: loopback; any other bind is
-  said at start. The alternative is to require a key file there too, which InDesign Server's
+- **O2 — no authentication on `paged serve` and SOAP.** Decided: loopback; any other bind is
+  said at start. Not adopted: requiring a key file there too, which InDesign Server's
   clients cannot send.
-- **O3 — keys are not tenants.** Safe default: one tenant a server. The alternative is to scope
+- **O3 — keys are not tenants.** Decided: one tenant a server. Not adopted: scoping
   `GET /jobs` and a job's status to the key that submitted it.
 - **O4 — a permission of its own for a plug-in's plain labels: considered, not adopted.** A plug-in
   writes the document's plain labels (InDesign's `Label` and keyed labels) under
@@ -67,11 +69,11 @@ Every finding is fixed, with a test, or recorded as a decision for the owner wit
   writing another plug-in's `x-paged:` state, is closed (S18).
 - **O5 — the confined link roots.** A server's documents read links below its mounts and the
   operator's `--link-folder`s (`paged serve`, `paged jobs serve`); on `paged ids serve`, whose
-  flags are InDesign Server's, below the server's working folder, its sandbox. Safe default: as
+  flags are InDesign Server's, below the server's working folder, its sandbox. Decided: as
   is. A deployment whose documents link a shared file server names it with `--link-folder` or a
   mount, or starts `paged ids serve` in a folder above it.
 - **The Phase 6 defaults**, restated from ADR 1362: keys off only on loopback; 24 hours'
-  retention; signed URLs for an hour, a random signing key per start; records in memory.
+  retention; signed URLs for an hour, a random signing key per start; records in memory. Decided: as they are.
 
 ## Running a server in production
 

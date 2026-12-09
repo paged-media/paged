@@ -58,7 +58,7 @@ common case (a developer's server on their own machine).
 
 ## Consequences
 
-- The defaults are the owner's to confirm: keys off only on loopback; 24 hours' retention;
+- The owner kept these defaults (2026-12-09): keys off only on loopback; 24 hours' retention;
   signed URLs for an hour; a random signing key per start; records in memory.
 - The tests hold each bound: a full queue answered 429 and a full store making room from its
   oldest ended job; inputs past the limit failing; an operation past its time failing; an expired,
