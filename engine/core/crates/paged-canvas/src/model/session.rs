@@ -81,6 +81,50 @@ impl CanvasModel {
         }
     }
 
+    /// Engine ADR 1343, amendment 1 — the plug-in a script run acts for,
+    /// or none; answers the one it replaces. The script runtime sets it
+    /// around each call of a run into the model and puts the previous one
+    /// back.
+    pub fn set_script_caller(
+        &mut self,
+        caller: Option<crate::ScriptCaller>,
+    ) -> Option<crate::ScriptCaller> {
+        std::mem::replace(&mut self.script_caller, caller)
+    }
+
+    /// A label write by a run that acts for a plug-in, batch children
+    /// included, whatever the mutation names as its caller: in the
+    /// plug-ins' namespace it is held to the plug-in's own key by the label
+    /// gate itself ([`paged_mutate::apply::label_gate`]); a plain label is
+    /// the document's, written as any script writes it. A `Set` reaches
+    /// here as the write it resolves to.
+    fn refuse_foreign_label(&self, mutation: &Mutation) -> Result<(), crate::channel::WorkerError> {
+        let Some(caller) = self.script_caller.as_ref() else {
+            return Ok(());
+        };
+        let gate = |key: &str, value: Option<&str>| {
+            if !key.starts_with("x-paged:") {
+                return Ok(());
+            }
+            paged_mutate::apply::label_gate(key, value, Some(&caller.plugin)).map_err(|reason| {
+                crate::channel::WorkerError::NotImplemented {
+                    what: format!("frame mutation failed: label write refused: {reason}"),
+                }
+            })
+        };
+        match mutation {
+            Mutation::SetPluginMetadata { key, value, .. }
+            | Mutation::SetPageMetadata { key, value, .. }
+            | Mutation::SetDocumentMetadata { key, value, .. } => gate(key, value.as_deref()),
+            Mutation::SetElementProperty {
+                value: paged_mutate::Value::PluginMetadata { key, value, .. },
+                ..
+            } => gate(key, value.as_deref()),
+            Mutation::Batch { ops } => ops.iter().try_for_each(|m| self.refuse_foreign_label(m)),
+            _ => Ok(()),
+        }
+    }
+
     /// Refuses the writes that never become an `Operation` when the
     /// session may not make them: text insertion and deletion, and the
     /// document settings (engine ADR 1000). Everything else is checked
@@ -89,6 +133,7 @@ impl CanvasModel {
         &self,
         mutation: &Mutation,
     ) -> Result<(), crate::channel::WorkerError> {
+        self.refuse_foreign_label(mutation)?;
         use paged_mutate::apply::permit::{check_requirements, Requirement};
         use paged_template::Permission as P;
         let requirements = match mutation {

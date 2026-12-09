@@ -238,6 +238,27 @@ mod tests {
         assert!(r("../../x").starts_with("error"));
     }
 
+    /// Engine ADR 1366: a spelling that hides a way out in its encoding is
+    /// refused: `..` encoded, a backslash or a drive's colon decoded inside
+    /// a segment (on Windows a separator or a drive), a slash decoded into
+    /// `..` segments past the root.
+    #[test]
+    fn encoded_spellings_are_no_way_out() {
+        for escape in [
+            "%2E%2E/%2E%2E/x",
+            "/%2E%2E/etc/passwd",
+            "a%5C..%5C..%5C..%5Cx",
+            "C%3A%5CWindows%5Cwin.ini",
+            "/c/C%3Ax",
+            "file:///..%2F..%2Fetc%2Fpasswd",
+            "x.txt%3Astream",
+        ] {
+            assert!(r(escape).starts_with("error"), "{escape}: {}", r(escape));
+        }
+        // Encoded, but inside the sandbox: still a path.
+        assert_eq!(r("a%2F..%2Fb.txt"), "/jobs/b.txt");
+    }
+
     #[test]
     fn names_are_encoded_or_decoded_as_extendscript_gives_them() {
         let f = Folders::default();

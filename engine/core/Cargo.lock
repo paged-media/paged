@@ -5220,6 +5220,7 @@ dependencies = [
  "http-body-util",
  "hyper",
  "hyper-util",
+ "ring",
  "serde_json",
  "tempfile",
  "tokio",

@@ -24,10 +24,16 @@ paged jobs serve --ids-cloud                            # also the InDesign clou
 
 - **Instances.** One a CPU by default (`--instances N`): N jobs run at once, each in a supervised
   child process (`--isolation thread` for development), restarted after a crash or a time limit.
-- **Store.** `--store DIR` (default `paged-jobs` in the temporary folder). An ended job and its
-  outputs are kept `--retention` hours (24); at most `--max-jobs` jobs (1000; the oldest ended one
+  Each starts warm (its fonts indexed, its engine run once) with `--spares` (1) children ready
+  behind it, so a restart costs the next job no start-up (engine ADR 1365).
+- **Store.** `--store DIR` (default `paged-jobs` in the temporary folder), made the server's own
+  (mode 0700; a link, or a folder another user made, is refused). An ended job and its
+  outputs are kept `--retention` hours (24); at most `--max-jobs` jobs (1000; the one that ended first
   makes room), `--max-queued` waiting (256; one more is 429), `--max-input-bytes` of inputs a job
-  (1 GiB). Records live in memory: a restart forgets them and removes their folders.
+  (1 GiB). Records live in memory: a restart forgets them and removes their folders. An output is
+  a plain file the job wrote below its `out/`; a link there is not served.
+- **Links.** A job's documents read their links below the mounts and `--link-folder`s only; a link
+  elsewhere is missing (engine ADR 1366).
 - **Fetching.** Nothing is fetched until `--allow-origin` lists an origin (exact, `https://*.domain`
   or `*`); never from a loopback, private or link-local address unless
   `--allow-private-addresses` (a local test server only). `--fetch-timeout` (120 s) bounds each
@@ -38,8 +44,10 @@ paged jobs serve --ids-cloud                            # also the InDesign clou
   loopback.
 - **Signed URLs.** Outputs are served at URLs signed for `--url-ttl` seconds (3600), with a random
   key each start unless `--signing-key-file` (32 bytes or more) keeps them valid across restarts.
-- `--home`, `--admin-port` and the document options (`--fonts`, `--font-family`, …) are
-  `paged serve`'s.
+- **Admin endpoint.** `--admin-port` on loopback (`--admin-bind` for another address, which needs
+  `--admin-key-file` or `$PAGED_ADMIN_KEY`).
+- `--home`, `--spares` and the document options (`--fonts`, `--font-family`, `--link-folder`, …)
+  are `paged serve`'s. The servers' security review is [security.md](security.md).
 
 ## A job
 

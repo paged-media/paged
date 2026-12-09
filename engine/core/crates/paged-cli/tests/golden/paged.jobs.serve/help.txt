@@ -91,7 +91,18 @@ Options:
           Serve the cloud REST routes of InDesign's server-side APIs too (`/v3/create-rendition`, `/v3/merge-data`, … and `/v3/status`), mapped onto the job API (PM-0022)
 
       --admin-port <PORT>
-          Serve the admin endpoint (status, instances, restart, shutdown) on this port
+          Serve the admin endpoint (status, instances, restart, shutdown) on this port, on loopback unless `--admin-bind` says otherwise
+
+      --admin-bind <ADDR>
+          The admin endpoint's address. Default: `127.0.0.1`, whatever `--bind` says; any other address needs a key
+
+      --admin-key-file <FILE>
+          The admin endpoint's keys, one a line (else `$PAGED_ADMIN_KEY`): every request then sends one as `Authorization: Bearer <key>`, and the line commands are refused
+
+      --spares <N>
+          Warm spares per instance (process isolation): children started ahead and ready, so a restart costs the next call no start-up. Each is a process of its own
+          
+          [default: 1]
 
       --home <DIR>
           A configuration home: `fonts/` every document opens with, `profiles/` (export profiles), `logs/` (made when missing)

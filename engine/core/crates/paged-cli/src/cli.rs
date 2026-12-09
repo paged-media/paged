@@ -491,9 +491,12 @@ pub enum Command {
         #[arg(long)]
         port_per_instance: bool,
         /// Serve the admin endpoint (status, instances, restart, shutdown;
-        /// the line commands `ping` and `kill`) on this port.
+        /// the line commands `ping` and `kill`) on this port, on loopback
+        /// unless `--admin-bind` says otherwise.
         #[arg(long, value_name = "PORT")]
         admin_port: Option<u16>,
+        #[command(flatten)]
+        runtime: RuntimeArgs,
         /// A configuration home: `fonts/` every document opens with,
         /// `profiles/` (export profiles), `logs/` (made when missing).
         #[arg(long, value_name = "DIR")]
@@ -575,6 +578,45 @@ pub enum Command {
         /// The instance's settings, as JSON.
         config: String,
     },
+}
+
+/// What a server's runtime takes beside the server's own flags: the admin
+/// endpoint's address and keys (engine ADR 1366), the warm spares (engine
+/// ADR 1365).
+#[derive(Debug, Clone, PartialEq, Eq, clap::Args)]
+pub struct RuntimeArgs {
+    /// The admin endpoint's address. Default: `127.0.0.1`, whatever
+    /// `--bind` says; any other address needs a key.
+    #[arg(long, value_name = "ADDR")]
+    pub admin_bind: Option<String>,
+    /// The admin endpoint's keys, one a line (else `$PAGED_ADMIN_KEY`):
+    /// every request then sends one as `Authorization: Bearer <key>`, and
+    /// the line commands are refused.
+    #[arg(long, value_name = "FILE")]
+    pub admin_key_file: Option<PathBuf>,
+    /// Warm spares per instance (process isolation): children started
+    /// ahead and ready, so a restart costs the next call no start-up. Each
+    /// is a process of its own.
+    #[arg(long, value_name = "N", default_value_t = 1)]
+    pub spares: usize,
+}
+
+impl Default for RuntimeArgs {
+    fn default() -> Self {
+        RuntimeArgs {
+            admin_bind: None,
+            admin_key_file: None,
+            spares: 1,
+        }
+    }
+}
+
+impl RuntimeArgs {
+    /// The admin endpoint's access; an address off loopback without a key
+    /// is refused.
+    pub fn admin_access(&self) -> Result<paged_serve::AdminAccess, String> {
+        paged_serve::AdminAccess::new(self.admin_bind.clone(), self.admin_key_file.as_deref())
+    }
 }
 
 /// Where a server's instances run.
@@ -683,9 +725,11 @@ pub enum JobsCommand {
         #[arg(long)]
         ids_cloud: bool,
         /// Serve the admin endpoint (status, instances, restart, shutdown)
-        /// on this port.
+        /// on this port, on loopback unless `--admin-bind` says otherwise.
         #[arg(long, value_name = "PORT")]
         admin_port: Option<u16>,
+        #[command(flatten)]
+        runtime: RuntimeArgs,
         /// A configuration home: `fonts/` every document opens with,
         /// `profiles/` (export profiles), `logs/` (made when missing).
         #[arg(long, value_name = "DIR")]

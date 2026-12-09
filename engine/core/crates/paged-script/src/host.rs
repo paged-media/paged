@@ -164,6 +164,7 @@ pub(crate) struct HostGuard;
 
 impl Drop for HostGuard {
     fn drop(&mut self) {
+        crate::segment::set_run_caller(None);
         let _ = HOST.try_with(|h| h.set(None));
         let _ = SELECTED.try_with(|s| s.set(None));
         let _ = TOUCHED.try_with(|t| t.borrow_mut().clear());

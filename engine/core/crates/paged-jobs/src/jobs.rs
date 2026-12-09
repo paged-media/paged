@@ -165,6 +165,7 @@ fn fail(code: &str, message: impl Into<String>) -> SubmitError {
 impl Jobs {
     /// Start the runners, one per instance of `pool`, and the janitor.
     pub fn start(config: JobsConfig, pool: Pool) -> Result<Jobs, String> {
+        private_store(&config.store)?;
         let root = config.store.join("jobs");
         std::fs::create_dir_all(&root)
             .map_err(|e| format!("the job store {}: {e}", root.display()))?;
@@ -257,13 +258,14 @@ impl Jobs {
                 return Err(SubmitError::Stopping);
             }
             if state.jobs.len() >= self.inner.config.max_jobs {
-                // The oldest ended job makes room, before its retention
-                // is over.
-                let oldest = state
-                    .order
-                    .iter()
-                    .find(|id| state.jobs.get(*id).is_some_and(|j| j.finished_ms.is_some()))
-                    .cloned();
+                // The job that ended first makes room, before its
+                // retention is over.
+                let oldest = first_ended(
+                    state
+                        .order
+                        .iter()
+                        .filter_map(|id| Some((id, state.jobs.get(id)?.finished_ms?))),
+                );
                 if let Some(old) = oldest {
                     state.jobs.remove(&old);
                     state.order.retain(|id| *id != old);
@@ -510,8 +512,9 @@ impl Jobs {
         let state = self.inner.lock();
         let job = state.jobs.get(id)?;
         job.status.outputs.iter().find(|o| o.path == path)?;
-        let file = self.inner.work(id).join(OUT).join(path);
-        file.is_file().then_some(file)
+        let out = self.inner.work(id).join(OUT);
+        let file = out.join(path);
+        plain_file_below(&out, &file).then_some(file)
     }
 }
 
@@ -791,10 +794,44 @@ fn stage(
     std::fs::copy(&from, to).map_err(|e| JobError::new("io", format!("{local}: {e}")))
 }
 
+/// The job store, made the server's own (engine ADR 1366): a folder, not
+/// a link to one, that only the server's user may enter. A store another
+/// user made (the shared temporary folder's `paged-jobs`, say) is refused:
+/// its permissions cannot be set by anyone but its owner.
+fn private_store(store: &Path) -> Result<(), String> {
+    let refuse = |why: String| format!("the job store {}: {why}", store.display());
+    std::fs::create_dir_all(store).map_err(|e| refuse(e.to_string()))?;
+    let meta = std::fs::symlink_metadata(store).map_err(|e| refuse(e.to_string()))?;
+    if !meta.file_type().is_dir() {
+        return Err(refuse("is a link or not a folder".into()));
+    }
+    #[cfg(unix)]
+    {
+        use std::os::unix::fs::PermissionsExt;
+        std::fs::set_permissions(store, std::fs::Permissions::from_mode(0o700)).map_err(|e| {
+            refuse(format!(
+                "cannot be made the server's own ({e}); name a store of this user's with --store"
+            ))
+        })?;
+    }
+    Ok(())
+}
+
+/// Whether `file` is a plain file below `dir`: not a link, and not reached
+/// through one (engine ADR 1366).
+fn plain_file_below(dir: &Path, file: &Path) -> bool {
+    let plain = std::fs::symlink_metadata(file).is_ok_and(|m| m.file_type().is_file());
+    plain
+        && match (dir.canonicalize(), file.canonicalize()) {
+            (Ok(dir), Ok(file)) => file.starts_with(dir),
+            _ => false,
+        }
+}
+
 /// Send one output where it goes; where that was, as the status says it.
 fn send(inner: &Inner, out: &Path, output: &crate::spec::Output) -> Result<String, JobError> {
     let file = out.join(&output.path);
-    if !file.is_file() {
+    if !plain_file_below(out, &file) {
         return Err(JobError::new(
             "output-missing",
             "the operation wrote no such output",
@@ -892,5 +929,69 @@ fn sweep(inner: &Arc<Inner>) {
         for id in gone {
             let _ = std::fs::remove_dir_all(inner.folder(&id));
         }
+    }
+}
+
+/// The job a full store removes to make room: the one that ended first,
+/// as its retention runs from its end (engine ADR 1366), so a long job that
+/// ended a moment ago stays for its caller to read. `ended` is in
+/// submission order, which breaks a tie.
+fn first_ended<'a>(ended: impl Iterator<Item = (&'a String, u64)>) -> Option<String> {
+    let mut first: Option<(&String, u64)> = None;
+    for (id, at) in ended {
+        if first.is_none_or(|(_, f)| at < f) {
+            first = Some((id, at));
+        }
+    }
+    first.map(|(id, _)| id.clone())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    /// Engine ADR 1366: a full store makes room with the job that ended
+    /// first, not the one submitted first, which may have ended just now.
+    #[test]
+    fn a_full_store_removes_the_job_that_ended_first() {
+        let ids: Vec<String> = ["long", "quick", "next"].map(String::from).into();
+        let ended = [(&ids[0], 900), (&ids[1], 100), (&ids[2], 500)];
+        assert_eq!(first_ended(ended.into_iter()).as_deref(), Some("quick"));
+        let tie = [(&ids[0], 100), (&ids[1], 100)];
+        assert_eq!(first_ended(tie.into_iter()).as_deref(), Some("long"));
+        assert_eq!(first_ended(std::iter::empty()), None);
+    }
+
+    /// Engine ADR 1366: an output is a plain file of the job's own; a link
+    /// to anything else is no output.
+    #[cfg(unix)]
+    #[test]
+    fn an_output_is_a_plain_file_of_the_jobs_own() {
+        let out = tempfile::tempdir().unwrap();
+        let elsewhere = tempfile::tempdir().unwrap();
+        std::fs::write(out.path().join("a.pdf"), b"%PDF").unwrap();
+        std::fs::write(elsewhere.path().join("secret"), b"s").unwrap();
+        std::os::unix::fs::symlink(elsewhere.path().join("secret"), out.path().join("b.pdf"))
+            .unwrap();
+        std::os::unix::fs::symlink(elsewhere.path(), out.path().join("d")).unwrap();
+        assert!(plain_file_below(out.path(), &out.path().join("a.pdf")));
+        assert!(!plain_file_below(out.path(), &out.path().join("b.pdf")));
+        assert!(!plain_file_below(out.path(), &out.path().join("d/secret")));
+        assert!(!plain_file_below(out.path(), &out.path().join("none.pdf")));
+    }
+
+    /// The store is the server's own: made private; a link is refused.
+    #[cfg(unix)]
+    #[test]
+    fn the_store_is_the_servers_own() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let store = dir.path().join("store");
+        private_store(&store).unwrap();
+        let mode = std::fs::metadata(&store).unwrap().permissions().mode();
+        assert_eq!(mode & 0o777, 0o700);
+        let link = dir.path().join("link");
+        std::os::unix::fs::symlink(&store, &link).unwrap();
+        assert!(private_store(&link).unwrap_err().contains("is a link"));
     }
 }

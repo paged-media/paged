@@ -1107,6 +1107,13 @@
       "summary": "Write one document-scoped Label key/value pair (value null deletes); undoable."
     },
     {
+      "name": "paged.runAs",
+      "params": "(plugin)",
+      "returns": "undefined",
+      "kind": "author",
+      "summary": "Act for the plug-in `plugin` to the run's end: a label the run writes in the plug-ins' x-paged: namespace must be its own x-paged:<plugin>, whatever a call names as its caller; plain labels it writes as any script (engine ADR 1343, amendment 1). Once a run."
+    },
+    {
       "name": "paged.batch",
       "params": "([mutations] | [objectOps])",
       "returns": "bool | per-op results JSON",

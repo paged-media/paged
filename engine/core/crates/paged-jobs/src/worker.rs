@@ -46,6 +46,10 @@ pub struct WorkerSettings {
     pub profiles: Option<PathBuf>,
     /// A script's wall clock, in milliseconds (`--job-timeout`).
     pub budget_ms: Option<u64>,
+    /// The operator's mounted folders: beside the job's own folder, the
+    /// only places a job's documents read links from (engine ADR 1366).
+    #[serde(default)]
+    pub link_roots: Vec<PathBuf>,
 }
 
 /// One job's operation, as the runner sends it to an instance.
@@ -84,7 +88,12 @@ impl JobWorker {
                 dir: call.dir.clone(),
                 writable: true,
             }],
-            assets: self.settings.assets.clone(),
+            // A job's documents read links in its folder and the operator's
+            // mounts only (engine ADR 1366).
+            assets: OpenOptions {
+                link_roots: Some(self.settings.link_roots.clone()),
+                ..self.settings.assets.clone()
+            },
             notices: NoticeSink::Stderr,
             console: ConsoleSink::Discard,
             profiles: self.profiles.clone(),
@@ -101,6 +110,12 @@ impl JobWorker {
 }
 
 impl Worker for JobWorker {
+    fn warm(&mut self) {
+        if let Err(e) = paged_host::warm(&self.settings.assets) {
+            eprintln!("the instance's warm-up: {e}");
+        }
+    }
+
     fn call(&mut self, request: &[u8]) -> Vec<u8> {
         let reply = match serde_json::from_slice::<WorkerCall>(request) {
             Ok(call) => match self.run(&call) {

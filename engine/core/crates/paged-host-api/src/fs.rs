@@ -212,9 +212,10 @@ impl SandboxFs for MemFs {
 }
 
 /// A sandbox over a directory of the native file system: a [`VPath`] names
-/// the file at the same relative path below the root. Symbolic links below
-/// the root are followed, so the directory must hold only what the sandbox
-/// may reach.
+/// the file at the same relative path below the root. A symbolic link below
+/// the root is followed only while it stays below the root (engine ADR
+/// 1366): a path that reaches outside through one, or through a link that
+/// leads nowhere, is refused ([`DirFs::confined`]).
 #[cfg(feature = "dir-fs")]
 #[derive(Debug, Clone)]
 pub struct DirFs {
@@ -227,13 +228,46 @@ impl DirFs {
         DirFs { root: root.into() }
     }
 
-    /// The native path of `path`.
+    /// The native path of `path`, as spelled (no link followed).
     pub fn native(&self, path: &VPath) -> std::path::PathBuf {
         let mut out = self.root.clone();
         for segment in path.segments() {
             out.push(segment);
         }
         out
+    }
+
+    /// The native path of `path` when what it reaches is below the root:
+    /// its deepest part that exists, every link in it followed, is below
+    /// the root's own real path. A link out of the root, or one that leads
+    /// nowhere (a write would create its target, wherever it points), is
+    /// refused. A link swapped between this check and the use is outside
+    /// what it sees: the folder's owner is trusted with its links.
+    pub fn confined(&self, path: &VPath) -> Result<std::path::PathBuf, HostError> {
+        let native = self.native(path);
+        let root = self
+            .root
+            .canonicalize()
+            .unwrap_or_else(|_| self.root.clone());
+        let mut existing = native.as_path();
+        while std::fs::symlink_metadata(existing).is_err() {
+            match existing.parent() {
+                Some(parent) => existing = parent,
+                None => return Ok(native),
+            }
+        }
+        let denied = || {
+            HostError::new(
+                HostErrorKind::Denied,
+                format!("{path} leads out of the sandbox's folder through a link"),
+            )
+        };
+        let real = existing.canonicalize().map_err(|_| denied())?;
+        if real.starts_with(&root) {
+            Ok(native)
+        } else {
+            Err(denied())
+        }
     }
 
     fn io(path: &VPath, e: std::io::Error) -> HostError {
@@ -249,11 +283,11 @@ impl DirFs {
 #[cfg(feature = "dir-fs")]
 impl SandboxFs for DirFs {
     fn read(&self, path: &VPath) -> Result<Vec<u8>, HostError> {
-        std::fs::read(self.native(path)).map_err(|e| DirFs::io(path, e))
+        std::fs::read(self.confined(path)?).map_err(|e| DirFs::io(path, e))
     }
 
     fn write(&mut self, path: &VPath, bytes: &[u8]) -> Result<(), HostError> {
-        let native = self.native(path);
+        let native = self.confined(path)?;
         if let Some(parent) = native.parent() {
             std::fs::create_dir_all(parent).map_err(|e| DirFs::io(path, e))?;
         }
@@ -262,7 +296,7 @@ impl SandboxFs for DirFs {
 
     fn list(&self, dir: &VPath) -> Result<Vec<DirEntry>, HostError> {
         let mut out = Vec::new();
-        for entry in std::fs::read_dir(self.native(dir)).map_err(|e| DirFs::io(dir, e))? {
+        for entry in std::fs::read_dir(self.confined(dir)?).map_err(|e| DirFs::io(dir, e))? {
             let entry = entry.map_err(|e| DirFs::io(dir, e))?;
             let kind = if entry.file_type().map_err(|e| DirFs::io(dir, e))?.is_dir() {
                 EntryKind::Dir
@@ -279,11 +313,11 @@ impl SandboxFs for DirFs {
     }
 
     fn exists(&self, path: &VPath) -> bool {
-        self.native(path).exists()
+        self.confined(path).is_ok_and(|n| n.exists())
     }
 
     fn remove(&mut self, path: &VPath) -> Result<(), HostError> {
-        let native = self.native(path);
+        let native = self.confined(path)?;
         if native.is_dir() {
             std::fs::remove_dir(native)
         } else {
@@ -293,19 +327,19 @@ impl SandboxFs for DirFs {
     }
 
     fn rename(&mut self, from: &VPath, to: &VPath) -> Result<(), HostError> {
-        let target = self.native(to);
+        let target = self.confined(to)?;
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|e| DirFs::io(to, e))?;
         }
-        std::fs::rename(self.native(from), target).map_err(|e| DirFs::io(from, e))
+        std::fs::rename(self.confined(from)?, target).map_err(|e| DirFs::io(from, e))
     }
 
     fn mkdir(&mut self, path: &VPath) -> Result<(), HostError> {
-        std::fs::create_dir_all(self.native(path)).map_err(|e| DirFs::io(path, e))
+        std::fs::create_dir_all(self.confined(path)?).map_err(|e| DirFs::io(path, e))
     }
 
     fn stat(&self, path: &VPath) -> Result<FileStat, HostError> {
-        let meta = std::fs::metadata(self.native(path)).map_err(|e| DirFs::io(path, e))?;
+        let meta = std::fs::metadata(self.confined(path)?).map_err(|e| DirFs::io(path, e))?;
         let modified_ms = meta
             .modified()
             .ok()
@@ -383,5 +417,56 @@ mod tests {
     fn directory_file_system() {
         let dir = tempfile::tempdir().unwrap();
         exercise(&mut DirFs::new(dir.path()));
+    }
+
+    /// Engine ADR 1366: a link below the root is followed while it stays
+    /// below it; one that leads out (to a file, to a folder, or nowhere) is
+    /// refused for every operation.
+    #[cfg(all(feature = "dir-fs", unix))]
+    #[test]
+    fn a_link_out_of_the_folder_is_refused() {
+        use std::os::unix::fs::symlink;
+        let root = tempfile::tempdir().unwrap();
+        let outside = tempfile::tempdir().unwrap();
+        std::fs::write(outside.path().join("secret.txt"), b"secret").unwrap();
+        std::fs::write(root.path().join("inside.txt"), b"inside").unwrap();
+        symlink(
+            outside.path().join("secret.txt"),
+            root.path().join("to-file"),
+        )
+        .unwrap();
+        symlink(outside.path(), root.path().join("to-dir")).unwrap();
+        symlink(
+            outside.path().join("not-yet.txt"),
+            root.path().join("dangling"),
+        )
+        .unwrap();
+        symlink(root.path().join("inside.txt"), root.path().join("in-link")).unwrap();
+        let mut fs = DirFs::new(root.path());
+        let denied = |r: Result<(), HostError>| {
+            assert_eq!(r.unwrap_err().kind, HostErrorKind::Denied);
+        };
+        assert_eq!(fs.read(&p("/in-link")).unwrap(), b"inside", "a link inside");
+        denied(fs.read(&p("/to-file")).map(|_| ()));
+        denied(fs.read(&p("/to-dir/secret.txt")).map(|_| ()));
+        denied(fs.list(&p("/to-dir")).map(|_| ()));
+        denied(fs.stat(&p("/to-dir/secret.txt")).map(|_| ()));
+        denied(fs.write(&p("/to-dir/new.txt"), b"x"));
+        denied(fs.write(&p("/dangling"), b"x"));
+        denied(fs.mkdir(&p("/to-dir/sub")));
+        denied(fs.remove(&p("/to-dir/secret.txt")));
+        denied(fs.rename(&p("/inside.txt"), &p("/to-dir/moved.txt")));
+        assert!(!fs.exists(&p("/to-dir/secret.txt")));
+        assert!(!outside.path().join("not-yet.txt").exists());
+        assert!(!outside.path().join("new.txt").exists());
+        assert_eq!(
+            std::fs::read(outside.path().join("secret.txt")).unwrap(),
+            b"secret"
+        );
+        // A root that is itself reached through a link is still the root.
+        let linked_root = outside.path().join("root-link");
+        symlink(root.path(), &linked_root).unwrap();
+        let fs = DirFs::new(&linked_root);
+        assert_eq!(fs.read(&p("/inside.txt")).unwrap(), b"inside");
     }
 }

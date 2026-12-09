@@ -317,8 +317,10 @@ fn ended_jobs_go_when_their_retention_is_over() {
         .id;
     succeeded(&wait(&s.jobs, &id));
     let folder = s.store().join("jobs").join(&id);
+    // The janitor drops the record, then removes the folder outside the
+    // store's lock: wait for both (ADR 228: no race on which is seen).
     for _ in 0..100 {
-        if s.jobs.status(&id).is_none() {
+        if s.jobs.status(&id).is_none() && !folder.exists() {
             break;
         }
         std::thread::sleep(Duration::from_millis(50));
@@ -408,8 +410,8 @@ fn keys_are_asked_for_except_on_a_signed_url() {
     );
     assert_eq!(r.status, 200);
     assert_eq!(json(&r)["jobs"][0]["id"], id.as_str());
-    assert!(Auth::open().check_exposure("0.0.0.0").is_err());
-    assert!(Auth::open().check_exposure("127.0.0.1").is_ok());
+    assert!(paged_jobs::auth::check_exposure(&Auth::open(), "0.0.0.0").is_err());
+    assert!(paged_jobs::auth::check_exposure(&Auth::open(), "127.0.0.1").is_ok());
 }
 
 #[test]

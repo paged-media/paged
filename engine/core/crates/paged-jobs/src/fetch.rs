@@ -441,7 +441,7 @@ pub fn non_public(ip: IpAddr) -> Option<&'static str> {
                 Some("site-local")
             } else if s[0] == 0x2001 && s[1] == 0x0db8 {
                 Some("documentation")
-            } else if s[0] == 0x0064 && s[1] == 0xff9b {
+            } else if s[0] == 0x0064 && s[1] == 0xff9b && s[2..6] == [0, 0, 0, 0] {
                 // NAT64: the IPv4 address it carries decides.
                 let v4 = std::net::Ipv4Addr::new(
                     (s[6] >> 8) as u8,
@@ -450,6 +450,19 @@ pub fn non_public(ip: IpAddr) -> Option<&'static str> {
                     s[7] as u8,
                 );
                 non_public(IpAddr::V4(v4))
+            } else if s[0] == 0x0064 && s[1] == 0xff9b {
+                // Engine ADR 1366: a network's own translator (64:ff9b:1::/48).
+                Some("local-use NAT64")
+            } else if s[0] == 0x2002 {
+                // 6to4 carries an IPv4 address a relay reaches (RFC 7526
+                // retired it): which one is the relay's to say.
+                Some("6to4")
+            } else if s[0] == 0x2001 && s[1] == 0x0000 {
+                Some("Teredo")
+            } else if s[0] == 0x2001 && s[1] == 0x0002 && s[2] == 0 {
+                Some("benchmarking")
+            } else if s[0] == 0x0100 && s[1..4] == [0, 0, 0] {
+                Some("discard-only")
             } else if s[0..6] == [0, 0, 0, 0, 0, 0] {
                 Some("reserved (IPv4-compatible)")
             } else {
@@ -499,12 +512,49 @@ pub struct FetchError {
 }
 
 impl FetchError {
+    /// An error of `kind`; every URL in `message` is shown without its
+    /// query ([`redact_urls`]).
     pub fn new(kind: FetchErrorKind, message: impl Into<String>) -> FetchError {
         FetchError {
             kind,
-            message: message.into(),
+            message: redact_urls(&message.into()),
         }
     }
+}
+
+/// `text` with every `http:` or `https:` URL in it cut before its query
+/// and fragment (engine ADR 1366): a presigned URL's signature, a token in
+/// a query, is a secret, and an error reaches the job's status, which any
+/// caller with a key reads, and the logs.
+pub fn redact_urls(text: &str) -> String {
+    let mut out = String::with_capacity(text.len());
+    let mut rest = text;
+    while let Some(at) = ["http://", "https://"]
+        .iter()
+        .filter_map(|s| rest.find(s))
+        .min()
+    {
+        out.push_str(&rest[..at]);
+        let url = &rest[at..];
+        let end = url
+            .find(|c: char| c.is_whitespace() || matches!(c, '"' | '\'' | '<' | '>' | '`'))
+            .unwrap_or(url.len());
+        let (token, after) = url.split_at(end);
+        match token.find(['?', '#']) {
+            Some(cut) => {
+                out.push_str(&token[..cut]);
+                out.push_str("?…");
+                // The colon a message puts after the URL stays.
+                if token.ends_with(':') {
+                    out.push(':');
+                }
+            }
+            None => out.push_str(token),
+        }
+        rest = after;
+    }
+    out.push_str(rest);
+    out
 }
 
 impl fmt::Display for FetchError {
@@ -999,6 +1049,26 @@ mod tests {
         }
     }
 
+    /// Engine ADR 1366: a presigned URL's query is a secret; no error
+    /// carries it.
+    #[test]
+    fn an_error_shows_a_url_without_its_query() {
+        let e = FetchError::new(
+            FetchErrorKind::Failed,
+            "https://bucket.example.com/out/a.pdf?X-Amz-Signature=abc&X-Amz-Credential=k: \
+             the upload was answered HTTP 403",
+        );
+        assert_eq!(
+            e.message,
+            "https://bucket.example.com/out/a.pdf?…: the upload was answered HTTP 403"
+        );
+        assert_eq!(
+            redact_urls("fetching \"http://h/x?token=t#f\" and https://h/y failed"),
+            "fetching \"http://h/x?…\" and https://h/y failed"
+        );
+        assert_eq!(redact_urls("no url here"), "no url here");
+    }
+
     #[test]
     fn addresses_that_are_not_public_are_named() {
         let cases = [
@@ -1020,6 +1090,15 @@ mod tests {
             ("::ffff:169.254.169.254", Some("link-local")),
             ("64:ff9b::a00:1", Some("private")),
             ("2001:db8::1", Some("documentation")),
+            // Engine ADR 1366: the tunnels and translators that carry an
+            // IPv4 address the check would not see.
+            ("2002:7f00:1::1", Some("6to4")),
+            ("2002:5db8:d70e::1", Some("6to4")),
+            ("2001:0:4136:e378::1", Some("Teredo")),
+            ("64:ff9b:1::a00:1", Some("local-use NAT64")),
+            ("64:ff9b::5db8:d70e", None),
+            ("2001:2::1", Some("benchmarking")),
+            ("100::1", Some("discard-only")),
             ("93.184.215.14", None),
             ("2606:4700::1111", None),
         ];

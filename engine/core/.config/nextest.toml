@@ -112,3 +112,13 @@ default-filter = """
   | (binary_id(idml-export::it) & test(=package_diff_probe::unmutated_export_of_the_named_package_is_entry_identical))
   | (binary_id(paged-export-pdf::it) & test(=indesign_pdfx::indesign_pdfx_x1a_against_indesigns_own))
 """
+
+# The soak (engine ADR 1365) runs two servers, their child instances and four
+# clients, and holds their latency to targets: it takes four test threads, so
+# the rest of the suite does not share its cores. Its samples and percentiles
+# print when it passes too: they are the evidence its targets are set from.
+# Every profile.
+[[profile.default.overrides]]
+filter = "binary_id(paged-cli::it) & test(/^soak::/)"
+threads-required = 4
+success-output = "final"

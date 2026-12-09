@@ -42,7 +42,15 @@ use crate::{
     ConnId, ConnectionCtx, HttpVersion, Log, Rejection, Request, RequestLog, Response, Service,
 };
 
-/// The server's timeouts and its log.
+/// How long a call thread, the one a service call runs on, outlives its
+/// last call. Calls come and go with the clients, so the threads do too:
+/// a server at rest holds only its fixed threads once this has passed
+/// since its last call (the soak counts them then, engine ADR 1365).
+pub const CALL_THREAD_KEEP_ALIVE: Duration = Duration::from_secs(2);
+
+/// The server's timeouts, its limits and its log (engine ADR 1366: every
+/// listener is bounded in the connections it holds, the size of a request's
+/// head, the time a client may take; a service bounds its bodies).
 #[derive(Debug, Clone)]
 pub struct Config {
     /// How long a client may take to send a request's head, counted from
@@ -53,8 +61,22 @@ pub struct Config {
     pub body_timeout: Duration,
     /// How long a shutdown waits for the requests in flight.
     pub shutdown_grace: Duration,
+    /// The connections one listener holds open at once. One more is
+    /// answered `503` and closed at once, so a client that holds
+    /// connections without sending cannot make the next caller wait.
+    pub max_connections: usize,
+    /// The largest request head (request line and headers) read, in bytes;
+    /// a larger one is answered `431`.
+    pub max_head: usize,
+    /// The most header fields a request may carry.
+    pub max_headers: usize,
     pub log: Log,
 }
+
+/// [`Config::max_connections`]' default.
+pub const DEFAULT_MAX_CONNECTIONS: usize = 512;
+/// [`Config::max_head`]'s default.
+pub const DEFAULT_MAX_HEAD: usize = 64 * 1024;
 
 impl Default for Config {
     fn default() -> Self {
@@ -62,6 +84,9 @@ impl Default for Config {
             header_timeout: Duration::from_secs(300),
             body_timeout: Duration::from_secs(60),
             shutdown_grace: Duration::from_secs(10),
+            max_connections: DEFAULT_MAX_CONNECTIONS,
+            max_head: DEFAULT_MAX_HEAD,
+            max_headers: 100,
             log: Log::Stderr,
         }
     }
@@ -179,12 +204,41 @@ impl Server {
         Ok(self)
     }
 
+    /// Bind the admin endpoint ([`crate::Admin`], engine ADR 1366) on
+    /// `port` as `access` says: its address (loopback unless told), its
+    /// keys. The one way a server of paged serves it: an address off
+    /// loopback without a key is refused here, a keyed endpoint asks every
+    /// request for its key and refuses the line commands. Answers the
+    /// server and the endpoint (to [`crate::Admin::stop_with`] once it
+    /// runs).
+    pub fn admin(
+        self,
+        access: &crate::AdminAccess,
+        port: u16,
+        about: serde_json::Value,
+        pools: Vec<crate::Pool>,
+    ) -> std::io::Result<(Server, Arc<crate::Admin>)> {
+        access.check().map_err(std::io::Error::other)?;
+        let admin = Arc::new(crate::Admin::new(about, pools).with_keys(access.keys.clone()));
+        let routes = Routes::new()
+            .fallback(admin.clone())
+            .commands(admin.clone());
+        let server = self.listen((access.bind(), port), routes).map_err(|e| {
+            std::io::Error::new(
+                e.kind(),
+                format!("binding the admin port {}:{port}: {e}", access.bind()),
+            )
+        })?;
+        Ok((server, admin))
+    }
+
     /// Start serving on a thread of the server's own.
     pub fn start(self) -> std::io::Result<ServerHandle> {
         let runtime = tokio::runtime::Builder::new_current_thread()
             .enable_io()
             .enable_time()
-            .thread_name("paged-serve")
+            .thread_name("paged-serve-call")
+            .thread_keep_alive(CALL_THREAD_KEEP_ALIVE)
             .build()?;
         let addrs = self.listeners.iter().map(|(_, a, _)| *a).collect();
         let (stop, stopping) = watch::channel(false);
@@ -322,6 +376,9 @@ async fn accept(
     live: Arc<Live>,
     next: Arc<AtomicU64>,
 ) {
+    // This listener's connections, apart from the server's (`live`), so a
+    // listener held full leaves the others (the admin port) reachable.
+    let mine = Arc::new(AtomicUsize::new(0));
     loop {
         let (stream, peer) = match first(listener.accept(), stopped(stop.clone())).await {
             Either::Right(()) => return,
@@ -334,19 +391,34 @@ async fn accept(
             }
         };
         let _ = stream.set_nodelay(true);
+        if mine.load(Ordering::SeqCst) >= config.max_connections {
+            tokio::spawn(refuse_busy(stream));
+            continue;
+        }
         let id = ConnId(next.fetch_add(1, Ordering::Relaxed));
         live.count.fetch_add(1, Ordering::SeqCst);
-        tokio::spawn(connection(
-            stream,
-            id,
-            peer,
-            local,
-            routes.clone(),
-            config.clone(),
-            stop.clone(),
-            live.clone(),
-        ));
+        mine.fetch_add(1, Ordering::SeqCst);
+        let mine = mine.clone();
+        let (routes, config, stop, live) =
+            (routes.clone(), config.clone(), stop.clone(), live.clone());
+        tokio::spawn(async move {
+            connection(stream, id, peer, local, routes, config, stop, live).await;
+            mine.fetch_sub(1, Ordering::SeqCst);
+        });
     }
+}
+
+/// A connection past the listener's limit: `503`, closed, nothing read.
+async fn refuse_busy(mut stream: tokio::net::TcpStream) {
+    use tokio::io::AsyncWriteExt;
+    let answer = b"HTTP/1.1 503 Service Unavailable\r\nconnection: close\r\n\
+        retry-after: 1\r\ncontent-type: text/plain; charset=utf-8\r\n\
+        content-length: 37\r\n\r\nthe server holds too many connections";
+    let _ = tokio::time::timeout(Duration::from_secs(5), async {
+        let _ = stream.write_all(answer).await;
+        let _ = stream.shutdown().await;
+    })
+    .await;
 }
 
 #[allow(clippy::too_many_arguments)]
@@ -386,6 +458,8 @@ async fn connection(
         builder
             .timer(TokioTimer::new())
             .header_read_timeout(config.header_timeout)
+            .max_buf_size(config.max_head.max(8192))
+            .max_headers(config.max_headers)
             .keep_alive(true);
         let conn = builder.serve_connection(TokioIo::new(stream), svc);
         let mut conn = pin!(conn);

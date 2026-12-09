@@ -38,4 +38,5 @@ mod repo_digest;
 mod script_conformance;
 mod session_compat;
 mod session_subcommand;
+mod soak;
 mod template;

@@ -3,4 +3,4 @@ $ paged jobs serve --bind 0.0.0.0 --port 1
 --- stdout
 (empty)
 --- stderr
-Error: the job API on 0.0.0.0 needs API keys (--api-key-file, or PAGED_API_KEYS): only a server on a loopback address may answer without them
+Error: the job API on 0.0.0.0 needs keys (--api-key-file, or PAGED_API_KEYS): only a server on a loopback address may answer without them

@@ -109,16 +109,18 @@ impl MountFs {
         Ok((fs, below))
     }
 
-    /// The native path of `path`, to read.
+    /// The native path of `path`, to read: refused when a link takes it
+    /// out of its mount's folder (engine ADR 1366).
     pub fn native(&self, path: &VPath) -> Result<PathBuf, HostError> {
         let (_, fs, below) = self.serve(path).ok_or_else(|| MountFs::no_mount(path))?;
-        Ok(fs.native(&below))
+        fs.confined(&below)
     }
 
-    /// The native path of `path`, to write: refused below a read-only mount.
+    /// The native path of `path`, to write: refused below a read-only mount,
+    /// and when a link takes it out of its mount's folder.
     pub fn native_writable(&self, path: &VPath) -> Result<PathBuf, HostError> {
         let (fs, below) = self.writable_serve(path)?;
-        Ok(fs.native(&below))
+        fs.confined(&below)
     }
 
     /// The sandbox path of a native one, when a mount holds it.

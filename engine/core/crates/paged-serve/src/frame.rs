@@ -52,10 +52,16 @@ pub(crate) fn write_frame(w: &mut impl Write, kind: u8, payload: &[u8]) -> io::R
 }
 
 pub(crate) fn read_frame(r: &mut impl Read) -> io::Result<(u8, Vec<u8>)> {
+    read_frame_within(r, MAX_FRAME)
+}
+
+/// A frame of at most `max` bytes: what a connection that has not proved
+/// itself yet may send (nothing is allocated past it).
+pub(crate) fn read_frame_within(r: &mut impl Read, max: u32) -> io::Result<(u8, Vec<u8>)> {
     let mut len = [0u8; 4];
     r.read_exact(&mut len)?;
     let len = u32::from_be_bytes(len);
-    if len == 0 || len > MAX_FRAME {
+    if len == 0 || len > max.min(MAX_FRAME) {
         return Err(io::Error::new(
             io::ErrorKind::InvalidData,
             format!("a frame of {len} bytes"),
@@ -81,6 +87,13 @@ mod tests {
         assert_eq!(read_frame(&mut r).unwrap(), (CALL, b"abc".to_vec()));
         assert_eq!(read_frame(&mut r).unwrap(), (READY, Vec::new()));
         assert!(read_frame(&mut r).is_err(), "the end of the stream");
+        let mut big = Vec::new();
+        write_frame(&mut big, HELLO, &[7u8; 300]).unwrap();
+        assert_eq!(
+            read_frame_within(&mut &big[..], 256).unwrap_err().kind(),
+            io::ErrorKind::InvalidData,
+            "a greeting larger than a token is refused before it is read"
+        );
         let mut zero = &[0u8, 0, 0, 0][..];
         assert_eq!(
             read_frame(&mut zero).unwrap_err().kind(),

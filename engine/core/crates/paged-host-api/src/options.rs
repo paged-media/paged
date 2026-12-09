@@ -86,6 +86,13 @@ pub struct OpenOptions {
     /// from: its name, and where saving it in place writes (engine ADR
     /// 1332). Absent, the document is the file it was read from.
     pub save_to: Option<PathBuf>,
+    /// When set, the only folders a document's links are read from (engine
+    /// ADR 1366): a link found anywhere else is missing. A server's host
+    /// sets it (an application host adds its mounts and the operator's
+    /// link folders); a script's options never carry it. Absent, a link is
+    /// read wherever it is, as on the operator's own machine.
+    #[serde(skip)]
+    pub link_roots: Option<Vec<PathBuf>>,
 }
 
 /// One `FROM=TO` entry of [`OpenOptions::link_map`]: `None` without the

@@ -93,6 +93,7 @@ pub use data::{with_data, ScriptData};
 mod host_bridge;
 pub use host_bridge::MAX_HOST_ROUNDS;
 mod item_ops;
+mod labels;
 mod text_ops;
 use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
 mod path_ops;
@@ -157,6 +158,7 @@ thread_local! {
 }
 
 fn with_model<R>(f: impl FnOnce(&mut CanvasModel) -> R) -> R {
+    let f = |m: &mut CanvasModel| labels::acting(m, f);
     if host::armed() {
         return host::with_model(f);
     }
@@ -259,6 +261,8 @@ pub struct ScriptSession {
     writes: u64,
     changed_pages: std::collections::BTreeSet<paged_canvas::PageId>,
     rounds: u32,
+    /// The plug-in the run acts for (`paged.runAs`), kept while it waits.
+    caller: Option<paged_canvas::ScriptCaller>,
     // Last: everything above may hold GC handles of this context.
     ctx: Context,
 }
@@ -308,6 +312,7 @@ pub fn start_script(
         writes: 0,
         changed_pages: std::collections::BTreeSet::new(),
         rounds: 0,
+        caller: None,
         ctx,
     };
     session.drive(model)
@@ -335,6 +340,7 @@ impl ScriptSession {
         self.segment_start = model.last_applied_seq();
         model.begin_page_change_tracking();
         let _segment = enter_segment(model, &self.budget, clock);
+        segment::set_run_caller(self.caller.take());
         host_bridge::open_queue(true);
         for (i, queued) in std::mem::take(&mut self.pending).into_iter().enumerate() {
             host_bridge::settle(queued, answers.get(i), &mut self.ctx, &mut self.rejected);
@@ -370,6 +376,7 @@ impl ScriptSession {
                 self.rounds += 1;
                 let calls = host_bridge::calls_of(&queued);
                 self.pending = queued;
+                self.caller = segment::run_caller();
                 self.output.extend(leave_segment());
                 return (ScriptStep::Suspended { calls }, Some(self));
             }
@@ -535,11 +542,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
         .function(
             guarded(paged_insert_item_hyperlink),
             js_string!("insertItemHyperlink"),
-            3,
-        )
-        .function(
-            guarded(paged_set_page_metadata),
-            js_string!("setPageMetadata"),
             3,
         )
         // frames & groups
@@ -844,16 +846,6 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
             1,
         )
         // plugin metadata & batch
-        .function(
-            guarded(paged_set_plugin_metadata),
-            js_string!("setPluginMetadata"),
-            4,
-        )
-        .function(
-            guarded(paged_set_document_metadata),
-            js_string!("setDocumentMetadata"),
-            3,
-        )
         .function(
             guarded(paged_create_text_variable),
             js_string!("createTextVariable"),
@@ -1304,6 +1296,8 @@ pub(crate) fn install_bridge(ctx: &mut Context) -> JsResult<()> {
     documents::install(&paged, ctx)?;
     // Engine ADRs 1002, 1358 — the XML structure.
     xml::install(&paged, ctx)?;
+    // Engine ADR 1343 and its amendment 1 — labels, and who a run acts for.
+    labels::install(&paged, ctx)?;
     ctx.register_global_property(js_string!("paged"), paged, Attribute::all())?;
 
     let console = ObjectInitializer::new(ctx)
@@ -2393,31 +2387,6 @@ fn paged_on_master(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsRe
     Ok(apply_bool(&Mutation::OnMaster {
         master,
         mutation: Box::new(mutation),
-    }))
-}
-
-/// `paged.setPageMetadata(pageId, key, value?)` — set (or, with
-/// `value` omitted/null, delete) one plugin-metadata entry on a page
-/// (`Mutation::SetPageMetadata`; the value is the JSON envelope string).
-fn paged_set_page_metadata(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
-    let page = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let key = args
-        .get_or_undefined(1)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let value = opt_string(args.get_or_undefined(2), ctx);
-    Ok(apply_bool(&Mutation::SetPageMetadata {
-        page: PageId(page),
-        key,
-        value,
-        caller: None,
     }))
 }
 
@@ -5355,57 +5324,7 @@ fn paged_delete_color_group(
     Ok(apply_bool(&Mutation::DeleteColorGroup { group_id }))
 }
 
-// ---------------------------------------------------- plugin metadata & batch
-
-/// `paged.setPluginMetadata(elemId, key, value?, caller?)` — write one
-/// `Label` key/value pair on a leaf page item (`value` null deletes;
-/// `Mutation::SetPluginMetadata`).
-fn paged_set_plugin_metadata(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
-    let id = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let Some(element_id) = parse_element_id(&id) else {
-        return Ok(JsValue::from(false));
-    };
-    let key = args
-        .get_or_undefined(1)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let value = opt_string(args.get_or_undefined(2), ctx);
-    let caller = opt_string(args.get_or_undefined(3), ctx);
-    Ok(apply_bool(&Mutation::SetPluginMetadata {
-        element_id,
-        key,
-        value,
-        caller,
-    }))
-}
-
-/// `paged.setDocumentMetadata(key, value?, caller?)` — write one
-/// document-scoped `Label` key/value pair (`value` null deletes;
-/// `Mutation::SetDocumentMetadata`, v69).
-fn paged_set_document_metadata(
-    _this: &JsValue,
-    args: &[JsValue],
-    ctx: &mut Context,
-) -> JsResult<JsValue> {
-    let key = args
-        .get_or_undefined(0)
-        .to_string(ctx)?
-        .to_std_string_escaped();
-    let value = opt_string(args.get_or_undefined(1), ctx);
-    let caller = opt_string(args.get_or_undefined(2), ctx);
-    Ok(apply_bool(&Mutation::SetDocumentMetadata {
-        key,
-        value,
-        caller,
-    }))
-}
+// ---------------------------------------------------- text variables & batch
 
 /// `paged.createTextVariable(name, contents?, textBefore?, textAfter?)` —
 /// define a custom text variable (`Mutation::CreateTextVariable`, v71).

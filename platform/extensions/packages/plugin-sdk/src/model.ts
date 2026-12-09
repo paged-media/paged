@@ -816,20 +816,23 @@ const MODEL_RUN_BUDGET = { wallClockMs: 0 } as const;
 
 /** A bundle host's `host.model`: every call one run of the host-object loop
  *  over the editor's client, a `plugin:` address the run names answered by
- *  the bundle's own (gated) `objects`, under {@link MODEL_RUN_BUDGET}. */
+ *  the bundle's own (gated) `objects`, under {@link MODEL_RUN_BUDGET}. Each
+ *  run acts for the bundle `actsFor`, its id (engine ADR 1343, amendment 1). */
 export function bundleHostModel(
-  client: () => PagedClient,
+  actsFor: string,
+  editor: () => { readonly client: PagedClient },
   objects: ObjectsSurface,
   gate: ModelGate,
 ): ModelSurface {
   const send: ScriptSend = (message) =>
-    client().send(
+    editor().client.send(
       message as Parameters<PagedClient["send"]>[0],
     ) as ReturnType<ScriptSend>;
   return createModelSurface({
     run: (source) =>
       runScriptWithObjects(send, objects, source, {
         budget: MODEL_RUN_BUDGET,
+        actsFor,
       }),
     gate,
   });

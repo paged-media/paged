@@ -63,6 +63,7 @@
 //! on an instance.
 
 mod admin;
+mod auth;
 mod child;
 mod events;
 pub mod faults;
@@ -74,16 +75,20 @@ mod process;
 mod server;
 mod types;
 
-pub use admin::{timestamp, Admin};
+pub use admin::{timestamp, Admin, AdminAccess, ADMIN_KEY_ENV};
+pub use auth::{is_loopback, random_hex, same_secret, AuthError, Keys};
 pub use child::{child_info, serve_child, EXIT_PANICKED};
 pub use events::{line_file, now_ms, Event, EventLog, LineSink};
 pub use home::Home;
 pub use log::{Log, RequestLog};
 pub use pool::{
     kill_after, Affinity, BuildWorker, CallError, ChildCommand, InstanceInfo, InstanceState,
-    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory,
+    InstanceStatus, Isolation, Pool, PoolConfig, Sticky, Worker, WorkerFactory, WARM_ENV,
 };
-pub use server::{Commands, Config, Routes, Server, ServerHandle, Stopper};
+pub use server::{
+    Commands, Config, Routes, Server, ServerHandle, Stopper, CALL_THREAD_KEEP_ALIVE,
+    DEFAULT_MAX_CONNECTIONS, DEFAULT_MAX_HEAD,
+};
 pub use types::{ConnId, ConnectionCtx, HttpVersion, Rejection, Request, Response};
 
 /// A protocol on the server: what answers the requests routed to it.

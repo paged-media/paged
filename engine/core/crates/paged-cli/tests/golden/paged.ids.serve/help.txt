@@ -32,9 +32,12 @@ engine/core/docs/automation/ids-flags.md says what each one maps onto.
   -noblockdialogs                     paged shows no dialogs, so none can block [accepted, not acted on]
   -noblockss                          BeginSession never waits in paged [accepted, not acted on]
   --bind <ADDR>                       the address to listen on (default 127.0.0.1)
+  --admin-bind <ADDR>                 the admin endpoint's address (default 127.0.0.1, whatever --bind says); any other needs a key
+  --admin-key-file <PATH>             the admin endpoint's keys, one a line (else $PAGED_ADMIN_KEY): every request then sends one as a bearer token, and no line command is served
   --instances <N>                     how many instances (default 1)
   --port-per-instance                 instance k listens alone on port+k; without it the instances share the port, a session staying on its instance
   --isolation <MODE>                  `process` (the default: each instance a supervised child process) or `thread`
+  --spares <N>                        warm spares per instance (default 1; process isolation): children started ahead and ready, so a restart costs the next call no start-up
   --script-timeout <SECONDS>          a call's time limit: the script's wall-clock budget, and the supervisor kills an instance that does not answer (default: none)
   --queue <N>                         calls that wait for an instance; one more is busy (default 64)
   --home <DIR>                        the configuration home (startup/, fonts/, profiles/, logs/)

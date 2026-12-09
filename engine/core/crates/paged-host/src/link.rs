@@ -205,6 +205,11 @@ pub struct LinkResolution {
     /// with `TO` in its place (another machine's folder, a drive letter, a
     /// sandbox path).
     pub map: Vec<(String, PathBuf)>,
+    /// When set, the folders (their real paths) a found file must be below,
+    /// every link followed (engine ADR 1366): a server's documents read no
+    /// file of the machine outside its sandbox, however a link spells it
+    /// (an absolute path, `..`, a map, a symbolic link).
+    pub roots: Option<Vec<PathBuf>>,
 }
 
 impl LinkResolution {
@@ -212,6 +217,26 @@ impl LinkResolution {
         Self {
             bases,
             map: Vec::new(),
+            roots: None,
+        }
+    }
+
+    /// Links found below `roots` only.
+    pub fn confined_to(mut self, roots: &[PathBuf]) -> Self {
+        self.roots = Some(roots.iter().filter_map(|r| r.canonicalize().ok()).collect());
+        self
+    }
+
+    /// Whether `path` is a file a link may be read from.
+    fn admits(&self, path: &Path) -> bool {
+        if !path.is_file() {
+            return false;
+        }
+        match &self.roots {
+            None => true,
+            Some(roots) => path
+                .canonicalize()
+                .is_ok_and(|real| roots.iter().any(|r| real.starts_with(r))),
         }
     }
 
@@ -237,7 +262,15 @@ impl LinkResolution {
                 })
             })
             .collect::<Result<_>>()?;
-        Ok(Self { bases, map })
+        let resolution = Self {
+            bases,
+            map,
+            roots: None,
+        };
+        Ok(match &opts.link_roots {
+            Some(roots) => resolution.confined_to(roots),
+            None => resolution,
+        })
     }
 
     /// The folders `files` stand in (an empty parent is the working
@@ -263,7 +296,7 @@ impl LinkResolution {
     /// exists.
     pub fn resolve(&self, uri: &str) -> Option<PathBuf> {
         let path = link_path(uri)?;
-        if path.is_absolute() && path.is_file() {
+        if path.is_absolute() && self.admits(&path) {
             return Some(path);
         }
         // A path of another machine keeps its own separators: `C:\Links\a.jpg`.
@@ -278,7 +311,7 @@ impl LinkResolution {
                 continue;
             }
             let candidate = to.join(rest.trim_start_matches('/'));
-            if candidate.is_file() {
+            if self.admits(&candidate) {
                 return Some(candidate);
             }
         }
@@ -288,7 +321,7 @@ impl LinkResolution {
                 .bases
                 .iter()
                 .map(|b| b.join(&path))
-                .find(|p| p.is_file())
+                .find(|p| self.admits(p))
             {
                 return Some(p);
             }
@@ -297,7 +330,7 @@ impl LinkResolution {
         self.bases
             .iter()
             .flat_map(|b| [b.join(crate::package::LINKS_DIR).join(name), b.join(name)])
-            .find(|p| p.is_file())
+            .find(|p| self.admits(p))
     }
 }
 
@@ -738,6 +771,49 @@ mod tests {
         // A `%` before a multi-byte character is not an escape, and
         // reading it as one must not split the character.
         assert_eq!(link_path("%aé.png"), Some(PathBuf::from("%aé.png")));
+    }
+
+    /// Engine ADR 1366: a confined resolution (a server's) reads no file
+    /// outside its roots, however the link spells the way out: an absolute
+    /// path, `..`, a map, a symbolic link inside the roots.
+    #[test]
+    fn a_confined_link_is_found_inside_its_roots_only() {
+        let parent = tempfile::tempdir().unwrap();
+        let root = parent.path().join("root");
+        let outside = parent.path().join("outside");
+        std::fs::create_dir_all(root.join("docs")).unwrap();
+        std::fs::create_dir_all(root.join("Links")).unwrap();
+        std::fs::create_dir_all(&outside).unwrap();
+        std::fs::write(root.join("Links/in.png"), b"x").unwrap();
+        let secret = outside.join("secret.png");
+        std::fs::write(&secret, b"s").unwrap();
+        let open = LinkResolution {
+            bases: vec![root.join("docs"), root.clone()],
+            map: vec![("/mnt/share".into(), outside.clone())],
+            roots: None,
+        };
+        let confined = open.clone().confined_to(std::slice::from_ref(&root));
+        let ways_out = [
+            secret.to_string_lossy().into_owned(),
+            format!("file://{}", secret.display()),
+            "../../outside/secret.png".to_string(),
+            "/mnt/share/secret.png".to_string(),
+        ];
+        for uri in &ways_out {
+            assert!(open.resolve(uri).is_some(), "{uri} is found when open");
+            assert_eq!(confined.resolve(uri), None, "{uri} stays outside");
+        }
+        assert_eq!(
+            confined.resolve("Links/in.png"),
+            Some(root.join("Links/in.png"))
+        );
+        #[cfg(unix)]
+        {
+            std::os::unix::fs::symlink(&secret, root.join("Links/out.png")).unwrap();
+            assert!(open.resolve("Links/out.png").is_some());
+            assert_eq!(confined.resolve("Links/out.png"), None);
+            assert_eq!(confined.resolve("file:Links/out.png"), None);
+        }
     }
 
     #[test]

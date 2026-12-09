@@ -109,6 +109,7 @@ impl DocumentOptions {
             no_system_fonts: self.no_system_fonts,
             link_folders: self.link_folders.clone(),
             link_map: self.link_map.clone(),
+            link_roots: None,
         }
     }
 

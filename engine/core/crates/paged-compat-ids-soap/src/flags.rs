@@ -132,9 +132,12 @@ pub const FLAGS: &[FlagDef] = &[
     flag("-noblockdialogs", None, Unconfirmed, Notice, "paged shows no dialogs, so none can block"),
     flag("-noblockss", None, Documented, Notice, "BeginSession never waits in paged"),
     flag("--bind", Some("ADDR"), Paged, Acts, "the address to listen on (default 127.0.0.1)"),
+    flag("--admin-bind", Some("ADDR"), Paged, Acts, "the admin endpoint's address (default 127.0.0.1, whatever --bind says); any other needs a key"),
+    flag("--admin-key-file", Some("PATH"), Paged, Acts, "the admin endpoint's keys, one a line (else $PAGED_ADMIN_KEY): every request then sends one as a bearer token, and no line command is served"),
     flag("--instances", Some("N"), Paged, Acts, "how many instances (default 1)"),
     flag("--port-per-instance", None, Paged, Acts, "instance k listens alone on port+k; without it the instances share the port, a session staying on its instance"),
     flag("--isolation", Some("MODE"), Paged, Acts, "`process` (the default: each instance a supervised child process) or `thread`"),
+    flag("--spares", Some("N"), Paged, Acts, "warm spares per instance (default 1; process isolation): children started ahead and ready, so a restart costs the next call no start-up"),
     flag("--script-timeout", Some("SECONDS"), Paged, Acts, "a call's time limit: the script's wall-clock budget, and the supervisor kills an instance that does not answer (default: none)"),
     flag("--queue", Some("N"), Paged, Acts, "calls that wait for an instance; one more is busy (default 64)"),
     flag("--home", Some("DIR"), Paged, Acts, "the configuration home (startup/, fonts/, profiles/, logs/)"),
@@ -171,6 +174,13 @@ pub struct Flags {
     pub notices: Vec<String>,
     /// `--bind ADDR`, paged's own flag: the address to listen on.
     pub bind: String,
+    /// `--admin-bind ADDR`: the admin endpoint's address (loopback when
+    /// none).
+    pub admin_bind: Option<String>,
+    /// `--admin-key-file PATH`: the admin endpoint's keys.
+    pub admin_key_file: Option<PathBuf>,
+    /// `--spares N`: warm spares per instance.
+    pub spares: usize,
     /// `--instances N`.
     pub instances: usize,
     /// `--port-per-instance`.
@@ -201,6 +211,9 @@ impl Flags {
             on_startup: Vec::new(),
             notices: Vec::new(),
             bind: "127.0.0.1".into(),
+            admin_bind: None,
+            admin_key_file: None,
+            spares: 1,
             instances: 1,
             port_per_instance: false,
             isolation: IsolationKind::Process,
@@ -332,6 +345,9 @@ pub fn parse(args: &[String]) -> Result<Parsed, String> {
                 number::<f64>(arg, &v, "a number of seconds")?;
             }
             "--bind" => flags.bind = v,
+            "--admin-bind" => flags.admin_bind = Some(v),
+            "--admin-key-file" => flags.admin_key_file = Some(PathBuf::from(v)),
+            "--spares" => flags.spares = number::<usize>(arg, &v, "a number")?,
             "--instances" => {
                 flags.instances = number::<usize>(arg, &v, "a number")?;
                 if flags.instances == 0 {

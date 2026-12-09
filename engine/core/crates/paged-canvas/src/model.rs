@@ -548,6 +548,14 @@ impl From<&pipeline::PipelineStats> for DocumentStats {
     }
 }
 
+/// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
+/// (`paged.runAs`): a label it writes in the plug-ins' namespace is its own
+/// `x-paged:<plugin>`, never another plug-in's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptCaller {
+    pub plugin: String,
+}
+
 /// The worker's view of a single loaded document plus all derived
 /// canvas state.
 ///
@@ -887,6 +895,11 @@ pub struct CanvasModel {
     /// v75 — the session's role and overrides; the document's template
     /// policy applies through them (engine ADR 1000). Session state.
     pub(crate) session_policy: paged_template::SessionPolicy,
+    /// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
+    /// (`paged.runAs`), set by the script runtime around each of its calls
+    /// into the model: its label writes are held to its own namespace,
+    /// whatever the mutation names as its caller.
+    pub(crate) script_caller: Option<ScriptCaller>,
     /// v67 — every page's snap targets for one build, rebuilt lazily when
     /// `build_generation` moves on (and held still for a whole gesture,
     /// whose preview rebuilds on every tick).

@@ -36,10 +36,10 @@ use paged_jobs::{
     Auth, FetchLimits, FetchPolicy, Jobs, JobsConfig, JobsService, ScriptRunners, Signer,
     WorkerSettings,
 };
-use paged_serve::{Admin, Config, Home, Isolation, Pool, PoolConfig, Routes, Server};
+use paged_serve::{Config, Home, Isolation, Pool, PoolConfig, Routes, Server};
 use serde_json::{json, Value};
 
-use crate::cli::IsolationArg;
+use crate::cli::{IsolationArg, RuntimeArgs};
 use crate::options::DocumentOptions;
 use crate::serve::{event_log, request_log};
 
@@ -92,6 +92,7 @@ pub struct ServeArgs {
     pub public_url: Option<String>,
     pub ids_cloud: bool,
     pub admin_port: Option<u16>,
+    pub runtime: RuntimeArgs,
     pub home: Option<PathBuf>,
     pub assets: DocumentOptions,
 }
@@ -124,14 +125,7 @@ fn mount(flag: &str, value: &str, writable: bool) -> Result<Mount> {
 /// The keys: `--api-key-file`, else `$PAGED_API_KEYS` (comma-separated),
 /// else none.
 fn auth(file: Option<&Path>) -> Result<Auth> {
-    if let Some(file) = file {
-        return Auth::from_file(file).map_err(|e| anyhow!(e));
-    }
-    match std::env::var("PAGED_API_KEYS") {
-        Ok(v) if !v.trim().is_empty() => Auth::with_keys(v.split(',').map(str::to_string))
-            .map_err(|e| anyhow!("PAGED_API_KEYS: {e}")),
-        _ => Ok(Auth::open()),
-    }
+    paged_jobs::auth::keys(file).map_err(|e| anyhow!(e))
 }
 
 fn signer(file: Option<&Path>) -> Result<Signer> {
@@ -158,7 +152,20 @@ pub fn serve(args: ServeArgs) -> Result<()> {
     assets.check_cmyk_profile()?;
     assets.fallback_font()?;
     let auth = auth(args.api_key_file.as_deref())?;
-    auth.check_exposure(&args.bind).map_err(|e| anyhow!(e))?;
+    paged_jobs::auth::check_exposure(&auth, &args.bind).map_err(|e| anyhow!(e))?;
+    // Refused before anything starts: an admin endpoint off loopback
+    // without a key (engine ADR 1366).
+    let access = args
+        .admin_port
+        .map(|_| args.runtime.admin_access())
+        .transpose()
+        .map_err(|e| anyhow!(e))?;
+    crate::instance::say_exposure(
+        "paged jobs serve",
+        &args.bind,
+        auth.required(),
+        args.isolation == IsolationArg::Thread,
+    );
     let home = args
         .home
         .as_deref()
@@ -173,7 +180,18 @@ pub fn serve(args: ServeArgs) -> Result<()> {
         assets,
         profiles: None,
         budget_ms: job_timeout.map(|t| t.as_millis() as u64),
+        link_roots: Vec::new(),
     };
+    let mut mounts = Vec::new();
+    for m in &args.mounts {
+        mounts.push(mount("--mount", m, false)?);
+    }
+    for m in &args.mounts_writable {
+        mounts.push(mount("--mount-writable", m, true)?);
+    }
+    // A job's documents read links in its folder and these only (engine
+    // ADR 1366).
+    settings.link_roots = mounts.iter().map(|m| m.dir.clone()).collect();
     if let Some(home) = &home {
         settings.assets.font_folders.push(home.fonts());
         paged_host::profiles::load_profiles(&home.profiles())?;
@@ -195,6 +213,7 @@ pub fn serve(args: ServeArgs) -> Result<()> {
             instances,
             queue: instances,
             call_timeout: job_timeout.map(paged_serve::kill_after),
+            spares: args.runtime.spares,
             events: event_log(home.as_ref())?,
             ..PoolConfig::default()
         },
@@ -224,12 +243,7 @@ pub fn serve(args: ServeArgs) -> Result<()> {
         },
     )
     .map_err(|e| anyhow!("--allow-origin {e}"))?;
-    for m in &args.mounts {
-        config.mounts.push(mount("--mount", m, false)?);
-    }
-    for m in &args.mounts_writable {
-        config.mounts.push(mount("--mount-writable", m, true)?);
-    }
+    config.mounts = mounts;
     config.signer = signer(args.signing_key_file.as_deref())?;
     if let Some(url) = &args.public_url {
         config.public_url = url.clone();
@@ -262,27 +276,18 @@ pub fn serve(args: ServeArgs) -> Result<()> {
     })
     .listen((args.bind.as_str(), args.port), routes)
     .with_context(|| format!("binding {}:{}", args.bind, args.port))?;
-    let admin = args.admin_port.map(|_| {
-        Arc::new(Admin::new(
-            json!({
-                "command": "paged jobs serve",
-                "port": args.port,
-                "idsCloud": args.ids_cloud,
-                "home": home.as_ref().map(|h| h.root().to_path_buf()),
-                "jobTimeout": job_timeout.map(|t| t.as_secs_f64()),
-            }),
-            vec![pool.clone()],
-        ))
-    });
-    if let (Some(port), Some(admin)) = (args.admin_port, &admin) {
-        server = server
-            .listen(
-                (args.bind.as_str(), port),
-                Routes::new()
-                    .fallback(admin.clone())
-                    .commands(admin.clone()),
-            )
-            .with_context(|| format!("binding the admin port {}:{port}", args.bind))?;
+    let mut admin = None;
+    if let (Some(port), Some(access)) = (args.admin_port, &access) {
+        let about = json!({
+            "command": "paged jobs serve",
+            "port": args.port,
+            "idsCloud": args.ids_cloud,
+            "home": home.as_ref().map(|h| h.root().to_path_buf()),
+            "jobTimeout": job_timeout.map(|t| t.as_secs_f64()),
+        });
+        let (with_admin, endpoint) = server.admin(access, port, about, vec![pool.clone()])?;
+        server = with_admin;
+        admin = Some(endpoint);
     }
     let server = server.start()?;
     if let Some(admin) = &admin {

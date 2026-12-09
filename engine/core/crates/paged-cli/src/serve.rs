@@ -102,9 +102,8 @@ use std::time::Duration;
 use anyhow::{anyhow, Context as _, Result};
 use base64::Engine as _;
 use paged_serve::{
-    Admin, Affinity, CallError, Config, ConnectionCtx, EventLog, Home, InstanceInfo, Isolation,
-    Log, Pool, PoolConfig, Rejection, Request, RequestLog, Response, Routes, Server, Service,
-    Worker,
+    Affinity, CallError, Config, ConnectionCtx, EventLog, Home, InstanceInfo, Isolation, Log, Pool,
+    PoolConfig, Rejection, Request, RequestLog, Response, Routes, Server, Service, Worker,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -120,7 +119,7 @@ use paged_host::{
 use paged_host_api::VPath;
 use paged_script::ScriptBudget;
 
-use crate::cli::IsolationArg;
+use crate::cli::{IsolationArg, RuntimeArgs};
 use crate::options::DocumentOptions;
 
 /// Calls carry whole documents; anything larger is refused.
@@ -223,11 +222,19 @@ fn call_cmyk_profile(icc: &str) -> Result<Vec<u8>> {
 pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
     let assets = &ctx.assets;
     let scratch = std::env::temp_dir().join(format!(
-        "paged-engine-{}-{}",
+        "paged-engine-{}-{}-{}",
         std::process::id(),
-        call_suffix()
+        call_suffix(),
+        paged_serve::random_hex(8)
     ));
-    std::fs::create_dir_all(&scratch)?;
+    // A new folder only the server's user enters, never one that was there
+    // (another user's, or a link to elsewhere; engine ADR 1366).
+    let mut folder = std::fs::DirBuilder::new();
+    #[cfg(unix)]
+    std::os::unix::fs::DirBuilderExt::mode(&mut folder, 0o700);
+    folder
+        .create(&scratch)
+        .with_context(|| format!("the call's scratch folder {}", scratch.display()))?;
     // Removed when the call ends, also when the engine panics in it.
     struct Scratch(std::path::PathBuf);
     impl Drop for Scratch {
@@ -275,7 +282,12 @@ pub fn run_call(ctx: &CallContext, call: &Value) -> Result<Value> {
                 dir: scratch.clone(),
                 writable: true,
             }],
-            assets: call_assets,
+            // The call's documents read links in its folder only (engine
+            // ADR 1366).
+            assets: OpenOptions {
+                link_roots: Some(Vec::new()),
+                ..call_assets
+            },
             notices: NoticeSink::Stderr,
             console: ConsoleSink::Discard,
             profiles: ctx.profiles.clone(),
@@ -539,15 +551,26 @@ impl CallSettings {
 pub struct Concurrency {
     pub workers: usize,
     pub queue: usize,
+    /// Warm spares per instance (engine ADR 1365).
+    pub spares: usize,
 }
 
 impl Concurrency {
-    /// `workers` absent: one per core the machine reports.
+    /// `workers` absent: one per core the machine reports; no spares.
     pub fn new(workers: Option<usize>, queue: usize) -> Concurrency {
         let workers = workers
             .unwrap_or_else(|| std::thread::available_parallelism().map_or(1, |n| n.get()))
             .max(1);
-        Concurrency { workers, queue }
+        Concurrency {
+            workers,
+            queue,
+            spares: 0,
+        }
+    }
+
+    /// With `spares` warm spares per instance.
+    pub fn with_spares(self, spares: usize) -> Concurrency {
+        Concurrency { spares, ..self }
     }
 }
 
@@ -590,6 +613,12 @@ impl Worker for RunWorker {
         json!({ "status": status, "body": body })
             .to_string()
             .into_bytes()
+    }
+
+    fn warm(&mut self) {
+        if let Err(e) = paged_host::warm(&self.ctx.assets) {
+            eprintln!("the instance's warm-up: {e}");
+        }
     }
 }
 
@@ -634,6 +663,7 @@ impl RunService {
                 instances: conc.workers,
                 queue: conc.queue,
                 call_timeout,
+                spares: conc.spares,
                 events,
                 ..PoolConfig::default()
             },
@@ -756,6 +786,7 @@ pub struct ServeArgs {
     pub script_timeout: Option<f64>,
     pub port_per_instance: bool,
     pub admin_port: Option<u16>,
+    pub runtime: RuntimeArgs,
     pub home: Option<PathBuf>,
 }
 
@@ -796,6 +827,19 @@ pub fn run(args: ServeArgs) -> Result<()> {
     let assets = args.assets.host();
     assets.check_cmyk_profile()?;
     assets.fallback_font()?;
+    // Refused before anything starts: an admin endpoint off loopback
+    // without a key (engine ADR 1366).
+    let access = args
+        .admin_port
+        .map(|_| args.runtime.admin_access())
+        .transpose()
+        .map_err(|e| anyhow!(e))?;
+    crate::instance::say_exposure(
+        "paged serve",
+        &args.bind,
+        false,
+        args.isolation == IsolationArg::Thread,
+    );
     let home = args
         .home
         .as_deref()
@@ -828,7 +872,7 @@ pub fn run(args: ServeArgs) -> Result<()> {
         }
     };
     let service = RunService::start(
-        args.conc,
+        args.conc.with_spares(args.runtime.spares),
         isolation,
         timeout.map(paged_serve::kill_after),
         event_log(home.as_ref())?,
@@ -863,27 +907,18 @@ pub fn run(args: ServeArgs) -> Result<()> {
             )
             .with_context(|| format!("binding {}:{}", args.bind, args.port))?;
     }
-    let admin = args.admin_port.map(|_| {
-        Arc::new(Admin::new(
-            json!({
-                "command": "paged serve",
-                "port": args.port,
-                "portPerInstance": args.port_per_instance,
-                "home": home.as_ref().map(|h| h.root().to_path_buf()),
-                "scriptTimeout": timeout.map(|t| t.as_secs_f64()),
-            }),
-            vec![pool.clone()],
-        ))
-    });
-    if let (Some(port), Some(admin)) = (args.admin_port, &admin) {
-        server = server
-            .listen(
-                (args.bind.as_str(), port),
-                Routes::new()
-                    .fallback(admin.clone())
-                    .commands(admin.clone()),
-            )
-            .with_context(|| format!("binding the admin port {}:{port}", args.bind))?;
+    let mut admin = None;
+    if let (Some(port), Some(access)) = (args.admin_port, &access) {
+        let about = json!({
+            "command": "paged serve",
+            "port": args.port,
+            "portPerInstance": args.port_per_instance,
+            "home": home.as_ref().map(|h| h.root().to_path_buf()),
+            "scriptTimeout": timeout.map(|t| t.as_secs_f64()),
+        });
+        let (with_admin, endpoint) = server.admin(access, port, about, vec![pool.clone()])?;
+        server = with_admin;
+        admin = Some(endpoint);
     }
     let server = server.start()?;
     if let Some(admin) = &admin {
@@ -891,6 +926,12 @@ pub fn run(args: ServeArgs) -> Result<()> {
     }
     // The address bound: `--port 0` names the free port taken.
     eprintln!("paged engine on {}", server.local_addrs()[0]);
+    if admin.is_some() {
+        // The admin endpoint listens last.
+        if let Some(addr) = server.local_addrs().last() {
+            eprintln!("admin endpoint on {addr}");
+        }
+    }
     eprintln!(
         "{} instance(s) ({}), queue {}",
         args.conc.workers,

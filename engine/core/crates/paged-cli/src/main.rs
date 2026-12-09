@@ -309,6 +309,7 @@ fn main() -> Result<()> {
             script_timeout,
             port_per_instance,
             admin_port,
+            runtime,
             home,
             assets,
         } => paged_cli::serve::run(paged_cli::serve::ServeArgs {
@@ -320,6 +321,7 @@ fn main() -> Result<()> {
             script_timeout,
             port_per_instance,
             admin_port,
+            runtime,
             home,
         }),
         Command::InternalInstance { kind, config } => {
@@ -381,6 +383,7 @@ fn main() -> Result<()> {
                     public_url,
                     ids_cloud,
                     admin_port,
+                    runtime,
                     home,
                     assets,
                 } => jobs::serve(jobs::ServeArgs {
@@ -405,6 +408,7 @@ fn main() -> Result<()> {
                     public_url,
                     ids_cloud,
                     admin_port,
+                    runtime,
                     home,
                     assets,
                 }),

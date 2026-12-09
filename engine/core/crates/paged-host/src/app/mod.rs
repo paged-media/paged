@@ -226,6 +226,16 @@ impl App {
                 .cmyk_profile
                 .clone()
                 .or_else(|| base.cmyk_profile.clone()),
+            // A confined host's documents read links below its mounts and
+            // the operator's link folders only (engine ADR 1366).
+            link_roots: base.link_roots.as_ref().map(|extra| {
+                extra
+                    .iter()
+                    .cloned()
+                    .chain(self.fs.mounts().map(|m| m.dir.clone()))
+                    .chain(base.link_folders.iter().cloned())
+                    .collect()
+            }),
         }
     }
 
@@ -538,9 +548,18 @@ impl App {
                 self.fs.native(&VPath::root().join(&p.to_string_lossy())?)
             })
             .transpose()?;
+        // The name of an installed profile stays a name; anything else is a
+        // file of the sandbox, a relative one from its root, never one of
+        // the process's working folder (engine ADR 1366).
         if let Some(profile) = &options.cmyk_profile {
-            if profile.starts_with('/') {
-                let v = VPath::parse(profile)?;
+            let named = !profile.contains(['/', '\\'])
+                && paged_color::profiles::resolve_by_name(profile).is_some();
+            if !named {
+                let v = if profile.starts_with('/') {
+                    VPath::parse(profile)?
+                } else {
+                    VPath::root().join(profile)?
+                };
                 out.cmyk_profile = Some(self.readable(&v)?.to_string_lossy().into_owned());
             }
         }

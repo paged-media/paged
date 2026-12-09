@@ -196,7 +196,12 @@ pub fn build(
     .filter(|p| !p.starts_with(CORE_PARTS))
     .collect();
 
-    let beside_doc = LinkResolution::new(vec![doc_dir]);
+    // A confined host's package copies no file from outside its sandbox
+    // (engine ADR 1366): such a link is missing, as when the document drew.
+    let beside_doc = match &opts.link_roots {
+        Some(roots) => LinkResolution::new(vec![doc_dir]).confined_to(roots),
+        None => LinkResolution::new(vec![doc_dir]),
+    };
     let mut link_rows = Vec::new();
     for link in &idml.links {
         // The exporter already hands out one-segment names; the name is

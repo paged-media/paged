@@ -298,6 +298,25 @@ describe("host.model on the real engine", () => {
     await expect(doc.save("/x.paged")).rejects.toThrow(/documents\.export/);
   });
 
+  it("writes plain labels with write, and no other plug-in's label (engine ADR 1343, amendment 1)", async () => {
+    const { host } = await setup({
+      document: { read: "broad", write: "broad" },
+    });
+    const doc = (await host.model.activeDocument())!;
+    const page = (await doc.pages.item(0))! as ModelObject & {
+      insertFrame(b: readonly number[]): Promise<ModelFrame>;
+    };
+    const frame = await page.insertFrame([0, 0, 10, 10]);
+    await frame.set("label", "x");
+    await frame.set("labels[job]", "4711");
+    expect(await frame.get("label")).toBe("x");
+    expect(await frame.get("labels[job]")).toBe("4711");
+    await expect(
+      frame.set("labels[x-paged:someone.else]", '{"v":1,"data":{}}'),
+    ).rejects.toThrow(/label write refused/);
+    expect(await frame.get("labels[x-paged:someone.else]")).toBeNull();
+  });
+
   it("refuses a read without capabilities.document.read", async () => {
     const { host } = await setup({});
     await expect(host.model.activeDocument()).rejects.toThrow(/document\.read/);
@@ -321,15 +340,21 @@ describe("host.model's runs", () => {
         };
       },
     };
-    const model = bundleHostModel(() => client as never, {} as ObjectsSurface, {
-      read() {},
-      write() {},
-      documents() {},
-    });
+    const model = bundleHostModel(
+      "com.example.brand",
+      () => ({ client: client as never }),
+      {} as ObjectsSurface,
+      { read() {}, write() {}, documents() {} },
+    );
     expect(await model.activeDocument()).toBeNull();
     expect(sent).toHaveLength(1);
     expect(sent[0]!.kind).toBe("executeScript");
     expect(sent[0]!.payload["budget"]).toEqual({ wallClockMs: 0 });
     expect(sent[0]!.payload["hostObjects"]).toBe(true);
+    // Engine ADR 1343, amendment 1: the run acts for the bundle, from its
+    // first statement, on the script's first line.
+    const source = String(sent[0]!.payload["source"]);
+    expect(source.startsWith('paged.runAs("com.example.brand"); ')).toBe(true);
+    expect(source.split("\n")[0]).toContain("paged.runAs");
   });
 });
