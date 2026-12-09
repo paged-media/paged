@@ -466,9 +466,7 @@ export async function openSession(
       version: cliVersion(),
       apiVersion: `^${API_VERSION.split(".").slice(0, 2).join(".")}`,
       capabilities: {
-        // The operator's own driver: a `run` module writes plain labels as
-        // a `paged.*` script does (engine ADR 1343, amendment 1).
-        document: { read: "broad", write: "broad", labels: true },
+        document: { read: "broad", write: "broad" },
         rendering: ["hitTest"],
         documents: { export: true, open: true },
       },

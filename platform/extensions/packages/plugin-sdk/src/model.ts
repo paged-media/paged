@@ -41,11 +41,7 @@ import type {
   ModelValueOptions,
 } from "@paged-media/plugin-api";
 
-import {
-  runScriptWithObjects,
-  type ActsFor,
-  type ScriptSend,
-} from "./script-bridge.js";
+import { runScriptWithObjects, type ScriptSend } from "./script-bridge.js";
 import {
   MODEL_ADDRESS_KINDS,
   MODEL_DEFAULTS,
@@ -821,9 +817,9 @@ const MODEL_RUN_BUDGET = { wallClockMs: 0 } as const;
 /** A bundle host's `host.model`: every call one run of the host-object loop
  *  over the editor's client, a `plugin:` address the run names answered by
  *  the bundle's own (gated) `objects`, under {@link MODEL_RUN_BUDGET}. Each
- *  run acts for the bundle (`actsFor`, engine ADR 1343, amendment 1). */
+ *  run acts for the bundle `actsFor`, its id (engine ADR 1343, amendment 1). */
 export function bundleHostModel(
-  actsFor: ActsFor,
+  actsFor: string,
   editor: () => { readonly client: PagedClient },
   objects: ObjectsSurface,
   gate: ModelGate,

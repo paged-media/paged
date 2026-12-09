@@ -217,7 +217,7 @@ import { documentChangeOf } from "./document-change.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
 import { mediaExtension, sha256Name } from "./media-names.js";
 import { bundleHostModel } from "./model.js";
-import { actsFor, foreignLabelKey } from "./labels.js";
+import { foreignLabelKey } from "./labels.js";
 import { FALLBACK_WIDGETS } from "./widgets-fallback.js";
 import { makeSchemaPanelComponent } from "./schema-panel.js";
 import { mapBacking } from "./testing.js";
@@ -3145,9 +3145,8 @@ export function createBundleHost(
   // ------------------------------------------------------ document
   /** The namespace rule at the WRITE chokepoint: a raw mutate's label
    *  writes (batches included — e.g. the v34 batch-created-sentinel
-   *  insert flow) are THIS plugin's own key, or a plain label with
-   *  `capabilities.document.labels` (labels.ts). The offending key, or
-   *  null. */
+   *  insert flow) are THIS plugin's own key (labels.ts). The offending
+   *  key, or null. */
   const foreignMetadataKey = (m: MutationInput): string | null =>
     foreignLabelKey(m, manifest);
   /** Read doors require `capabilities.document.read`. Like the
@@ -6887,7 +6886,7 @@ export function createBundleHost(
   if (options?.objects) featureSet.add("objects.shared@1");
 
   // ADR 1112 — the model, gated like the doors it stands beside.
-  const model = bundleHostModel(actsFor(manifest), getEditor, objects, {
+  const model = bundleHostModel(manifest.id, getEditor, objects, {
     read: requireDocRead,
     write(door) {
       const denied = deniedWrite(door);

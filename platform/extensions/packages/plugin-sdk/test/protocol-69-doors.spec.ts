@@ -40,9 +40,9 @@ const MANIFEST: PluginManifest = {
 };
 const KEY = "x-paged:media.paged.data";
 
-function host(manifest: PluginManifest = MANIFEST) {
+function host() {
   const fake = makeFakeEditor();
-  const { host: h } = createBundleHost(() => fake.editor, manifest, {
+  const { host: h } = createBundleHost(() => fake.editor, MANIFEST, {
     console: silent,
   });
   return { host: h, fake };
@@ -122,37 +122,5 @@ describe("document.documentMetadata (protocol 69)", () => {
     } as never);
     expect(batched.applied).toBe(false);
     expect(fake.mutations).toHaveLength(0);
-  });
-
-  it("a raw plain label needs capabilities.document.labels (engine ADR 1343, amendment 1)", async () => {
-    const plain = {
-      op: "setDocumentMetadata",
-      args: { key: "job", value: "4711" },
-    };
-    const without = host();
-    const refused = await without.host.document.mutate(plain as never);
-    expect(refused.applied).toBe(false);
-    expect(without.fake.mutations).toHaveLength(0);
-
-    const granted: PluginManifest = {
-      ...MANIFEST,
-      capabilities: {
-        document: { read: "broad", write: "broad", labels: true },
-      },
-    };
-    const withLabels = host(granted);
-    const batch = { op: "batch", args: { ops: [plain] } };
-    expect(
-      (await withLabels.host.document.mutate(batch as never)).applied,
-    ).toBe(true);
-    // Never another plug-in's, whatever it was granted.
-    const foreign = {
-      op: "setDocumentMetadata",
-      args: { key: "x-paged:media.paged.web", value: "{}" },
-    };
-    expect(
-      (await withLabels.host.document.mutate(foreign as never)).applied,
-    ).toBe(false);
-    expect(withLabels.fake.mutations).toEqual([batch]);
   });
 });
