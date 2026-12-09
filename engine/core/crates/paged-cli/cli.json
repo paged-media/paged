@@ -1051,6 +1051,20 @@
         },
         {
           "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Font file or directory to make available, repeatable",
           "long": "fonts",
           "name": "fonts",
@@ -1859,6 +1873,20 @@
         },
         {
           "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Font file or directory to make available, repeatable",
           "long": "fonts",
           "name": "fonts",
@@ -2621,6 +2649,20 @@
           "takesValues": true,
           "valueNames": [
             "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
           ]
         },
         {
@@ -7772,6 +7814,20 @@
         },
         {
           "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Font file or directory to make available, repeatable",
           "long": "fonts",
           "name": "fonts",
@@ -8464,6 +8520,20 @@
           "takesValues": true,
           "valueNames": [
             "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
           ]
         },
         {
@@ -9526,6 +9596,20 @@
         },
         {
           "defaults": [],
+          "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+          "long": "rich-black",
+          "name": "rich_black",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "RICH_BLACK"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "Font file or directory to make available, repeatable",
           "long": "fonts",
           "name": "fonts",
@@ -10422,6 +10506,20 @@
               "takesValues": true,
               "valueNames": [
                 "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
               ]
             },
             {
@@ -11330,6 +11428,20 @@
             },
             {
               "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Font file or directory to make available, repeatable",
               "long": "fonts",
               "name": "fonts",
@@ -12176,6 +12288,20 @@
               "takesValues": true,
               "valueNames": [
                 "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
               ]
             },
             {
@@ -14586,6 +14712,20 @@
             },
             {
               "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Font file or directory to make available, repeatable",
               "long": "fonts",
               "name": "fonts",
@@ -15614,6 +15754,20 @@
             },
             {
               "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Font file or directory to make available, repeatable",
               "long": "fonts",
               "name": "fonts",
@@ -16278,6 +16432,20 @@
               "takesValues": true,
               "valueNames": [
                 "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
               ]
             },
             {
@@ -17196,6 +17364,20 @@
             },
             {
               "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "Font file or directory to make available, repeatable",
               "long": "fonts",
               "name": "fonts",
@@ -17874,6 +18056,20 @@
               "takesValues": true,
               "valueNames": [
                 "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Under `--color-destination srgb`, 100 % black ink as RGB black",
+              "long": "rich-black",
+              "name": "rich_black",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "RICH_BLACK"
               ]
             },
             {

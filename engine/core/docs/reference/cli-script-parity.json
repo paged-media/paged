@@ -1199,6 +1199,12 @@
             "effectCompression"
           ],
           "flag": "effect-compression"
+        },
+        {
+          "fields": [
+            "richBlack"
+          ],
+          "flag": "rich-black"
         }
       ],
       "flags": "PdfOptions",
