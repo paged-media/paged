@@ -391,7 +391,7 @@ pub(super) fn text_frame_entries(
     // live effect, not just a stored value.
     entries.extend(corner_entries(&f.corners));
     // R1 — written, and read now too.
-    entries.push(frame_path_entry(&f.anchors, &f.subpath_starts));
+    entries.push(frame_path_entry(&f.anchors, &f.subpath_starts, &f.subpath_open, false));
     entries.push(item_name_entry(spread, raw));
     entries
 }
@@ -741,7 +741,7 @@ pub(super) fn rectangle_entries(
             f.text_wrap.and_then(|t| t.invert).unwrap_or(false),
         )),
     });
-    entries.push(frame_path_entry(&f.anchors, &f.subpath_starts));
+    entries.push(frame_path_entry(&f.anchors, &f.subpath_starts, &f.subpath_open, false));
     entries.push(item_name_entry(spread, raw));
     // W0.4 — transparency effects (gap 18).
     entries.extend(effect_property_entries(
@@ -1145,7 +1145,7 @@ pub(super) fn polygon_entries(
     entries.extend(drop_shadow_entries(p.drop_shadow.as_ref()));
     entries.extend(transform_decompose_entries(p.item_transform));
     entries.extend(visible_locked_entries(p.visible, p.locked));
-    entries.push(frame_path_entry(&p.anchors, &p.subpath_starts));
+    entries.push(frame_path_entry(&p.anchors, &p.subpath_starts, &p.subpath_open, false));
     entries.push(item_name_entry(spread, raw));
     // Engine ADR 1047 — a live polygon's star inset
     // (`None` for a path that is not one, which takes
@@ -1315,7 +1315,7 @@ pub(super) fn graphic_line_entries(
     entries.extend(drop_shadow_entries(l.drop_shadow.as_ref()));
     entries.extend(transform_decompose_entries(l.item_transform));
     entries.extend(visible_locked_entries(l.visible, l.locked));
-    entries.push(frame_path_entry(&l.anchors, &l.subpath_starts));
+    entries.push(frame_path_entry(&l.anchors, &l.subpath_starts, &l.subpath_open, true));
     entries.push(item_name_entry(spread, raw));
     entries
 }

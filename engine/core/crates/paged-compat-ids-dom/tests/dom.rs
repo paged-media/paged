@@ -450,3 +450,159 @@ fn a_persistent_engine_keeps_its_objects() {
         "again 2"
     );
 }
+
+/// Engine ADR 1371 — a page item's corner effects: each corner's option and
+/// radius, written one by one and through `properties`, in the script's
+/// unit; a number where an enumerator belongs is refused (as InDesign 20.0.1
+/// answers the `corner-options` case).
+#[test]
+fn corner_options_read_and_write_in_the_script_s_units() {
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            &format!(
+                "{OPEN}app.scriptPreferences.measurementUnit = MeasurementUnits.POINTS;
+                var box = doc.pages[0].rectangles.add({{geometricBounds: [72, 72, 216, 288]}});
+                box.topLeftCornerOption = CornerOptions.ROUNDED_CORNER;
+                box.topLeftCornerRadius = 24;
+                box.properties = {{bottomRightCornerOption: CornerOptions.INVERSE_ROUNDED_CORNER,
+                    bottomRightCornerRadius: 30}};
+                app.scriptPreferences.measurementUnit = MeasurementUnits.MILLIMETERS;
+                box.bottomRightCornerRadius = 5;
+                app.scriptPreferences.measurementUnit = MeasurementUnits.POINTS;
+                [String(box.topLeftCornerOption), box.topLeftCornerRadius,
+                    String(box.bottomRightCornerOption),
+                    Math.round(box.bottomRightCornerRadius * 1000) / 1000,
+                    String(box.topRightCornerOption)].join(' ')"
+            )
+        ),
+        "ROUNDED_CORNER 24 INVERSE_ROUNDED_CORNER 14.173 NONE"
+    );
+    let e = err(
+        &mut host,
+        &format!("{OPEN}doc.pages[0].rectangles.add().topRightCornerOption = 3;"),
+    );
+    assert_eq!((e.number, e.paged_code.as_str()), (30477, "invalidValue"));
+}
+
+/// Engine ADR 1374 — a page item's transparency and its fill's, stroke's and
+/// content's: InDesign's defaults, written directly, through `properties`
+/// and in a new item's record, the errors (as InDesign 20.0.1 answers the
+/// `transparency` case); the general preferences.
+#[test]
+fn transparency_settings_read_and_write_paged_s_blending_rows() {
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            &format!(
+                "{OPEN}function b(s) {{
+                    return String(s.blendingSettings.blendMode) + ' ' + s.blendingSettings.opacity;
+                }}
+                var box = doc.pages[0].rectangles.add({{geometricBounds: [72, 72, 216, 216]}});
+                var before = b(box.contentTransparencySettings);
+                box.transparencySettings.blendingSettings.blendMode = BlendMode.MULTIPLY;
+                box.transparencySettings.blendingSettings.opacity = 60;
+                box.properties = {{fillTransparencySettings:
+                    {{blendingSettings: {{opacity: 45, blendMode: BlendMode.DARKEN}}}}}};
+                box.strokeTransparencySettings.blendingSettings.blendMode = 2020625763;
+                var made = doc.pages[0].rectangles.add({{geometricBounds: [300, 72, 400, 216],
+                    transparencySettings: {{blendingSettings: {{opacity: 25}}}}}});
+                var s = box.fillTransparencySettings.blendingSettings;
+                [before, b(box.transparencySettings), b(box.fillTransparencySettings),
+                    b(box.strokeTransparencySettings), b(made.transparencySettings),
+                    s.parent.constructor.name, s.parent.parent === box,
+                    s.toSpecifier().replace(/^.*\\]/, ''),
+                    app.generalPreferences.ungroupRemembersLayers,
+                    app.generalPreferences.uiBrightnessPreference,
+                    app.generalPreferences.toSpecifier()].join('|')"
+            )
+        ),
+        "NORMAL 100|MULTIPLY 60|DARKEN 45|SCREEN 100|NORMAL 25|FillTransparencySetting|true|\
+         /@fill-transparency-settings/@blending-settings|true|0.5|/@general-preferences"
+    );
+    for (source, number, code) in [
+        ("box.transparencySettings.blendingSettings.opacity = 150;", 30477, "invalidValue"),
+        ("box.transparencySettings.blendingSettings.opacity = '50';", 30477, "invalidValue"),
+        ("box.transparencySettings.blendingSettings.blendMode = 3;", 30477, "invalidValue"),
+        ("box.transparencySettings = {blendingSettings: {opacity: 30}};", 30474, "readOnly"),
+        ("app.generalPreferences.ungroupRemembersLayers = 3;", 30477, "invalidValue"),
+    ] {
+        let e = err(
+            &mut host,
+            &format!("{OPEN}var box = doc.pages[0].rectangles.add();\n{source}"),
+        );
+        assert_eq!((e.number, e.paged_code.as_str()), (number, code), "{source}");
+    }
+    let e = err(
+        &mut host,
+        &format!(
+            "{OPEN}var box = doc.pages[0].rectangles.add();
+            var s = box.transparencySettings.blendingSettings;
+            box.remove();
+            s.opacity;"
+        ),
+    );
+    assert_eq!(e.paged_code, "removedObject");
+}
+
+/// Engine ADR 1372 — a page item's paths and points from the rulers in the
+/// script's unit: a rectangle's box, a polygon's contour written open
+/// through `properties`, a smooth point's other handle turning with the
+/// one written, a path added open, a graphic line drawn by its points in
+/// millimetres (as InDesign 20.0.1 answers the `paths` case).
+#[test]
+fn paths_and_points_read_and_write_from_the_rulers() {
+    let (_dir, mut host) = host();
+    let script = format!(
+        "{OPEN}app.scriptPreferences.measurementUnit = MeasurementUnits.POINTS;
+        doc.viewPreferences.rulerOrigin = RulerOrigin.PAGE_ORIGIN;
+        function r(v) {{
+            if (v instanceof Array) {{
+                var o = [];
+                for (var i = 0; i < v.length; i++) o.push(r(v[i]));
+                return '[' + o.join(',') + ']';
+            }}
+            return String(Math.round(v * 1000) / 1000);
+        }}
+        var out = [];
+        var page = doc.pages[0];
+        var box = page.rectangles.add({{geometricBounds: [100, 100, 200, 300]}});
+        out.push([box.paths.length, String(box.paths[0].pathType), r(box.paths[0].entirePath)].join(' '));
+        var poly = page.polygons.add();
+        poly.paths[0].properties = {{entirePath: [[100, 400], [150, 300], [200, 400]],
+            pathType: PathType.OPEN_PATH}};
+        out.push([String(poly.paths[0].pathType), r(poly.geometricBounds)].join(' '));
+        var p = poly.paths[0].pathPoints[1];
+        p.leftDirection = [130, 300];
+        p.rightDirection = [170, 300];
+        out.push(String(p.pointType));
+        p.rightDirection = [170, 320];
+        out.push(r(p.leftDirection) + ' ' + String(p.pointType));
+        var added = poly.paths.add({{entirePath: [[250, 300], [300, 400]]}});
+        out.push([added.index, String(added.pathType), poly.paths.length].join(' '));
+        added.remove();
+        out.push(poly.paths.length);
+        var line = page.graphicLines.add();
+        line.paths[0].pathPoints[0].anchor = ['20mm', '180mm'];
+        line.paths[0].pathPoints[1].anchor = ['90mm', '200mm'];
+        out.push([String(line.paths[0].pathType), r(line.paths[0].entirePath)].join(' '));
+        out.join('|')"
+    );
+    assert_eq!(
+        ok(&mut host, &script),
+        "1 CLOSED_PATH [[100,100],[100,200],[300,200],[300,100]]\
+         |OPEN_PATH [300,100,400,200]\
+         |SMOOTH\
+         |[135.858,285.858] SMOOTH\
+         |1 OPEN_PATH 2\
+         |1\
+         |OPEN_PATH [[56.693,510.236],[255.118,566.929]]"
+    );
+    let e = err(
+        &mut host,
+        &format!("{OPEN}doc.pages[0].polygons.add().paths[0].entirePath = 5;"),
+    );
+    assert_eq!((e.number, e.paged_code.as_str()), (30477, "invalidValue"));
+}

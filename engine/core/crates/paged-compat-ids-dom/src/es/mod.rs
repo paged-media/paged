@@ -202,14 +202,21 @@ pub(crate) fn directive_error(ctx: &mut Context, e: &IdsError) -> JsError {
 /// context of the run's kind lists them, and the UXP layer's (engine ADR
 /// 1370: `console`, `require` and the members of the modules it answers,
 /// [`crate::UXP_MEMBERS`], which a UXP run's own listing holds). The
-/// census's coverage counts a script's use of one of these as served.
+/// census's coverage counts a script's use of one of these as served, and
+/// so an error's own members as a script catches it ([`ERROR_MEMBERS`],
+/// engine ADR 1371).
 pub fn runtime_member_names() -> Vec<String> {
     let mut names = extendscript_member_names();
     names.extend(crate::UXP_MEMBERS.iter().map(|s| s.to_string()));
+    names.extend(ERROR_MEMBERS.iter().map(|s| s.to_string()));
     names.sort();
     names.dedup();
     names
 }
+
+/// The members an error a script catches has of its own (`errors.rs` gives
+/// every caught error them; a test holds the list to a caught error).
+pub const ERROR_MEMBERS: &[&str] = &["number", "line", "fileName", "source"];
 
 fn extendscript_member_names() -> Vec<String> {
     let sandbox = paged_action::js::Sandbox {
@@ -223,8 +230,10 @@ fn extendscript_member_names() -> Vec<String> {
     if install(&mut ctx).is_err() {
         return Vec::new();
     }
+    // `seen` has no prototype: an inherited accessor (`reflect`) would
+    // swallow the assignment of its name.
     let listing = r#"(function () {
-        var seen = {};
+        var seen = Object.create(null);
         function add(o) {
             while (o) {
                 var names = Object.getOwnPropertyNames(o);
@@ -236,7 +245,8 @@ fn extendscript_member_names() -> Vec<String> {
             RegExp, Error, globalThis, $, File, Folder, Object.prototype, Function.prototype,
             Array.prototype, String.prototype, Number.prototype, Boolean.prototype,
             Date.prototype, RegExp.prototype, Error.prototype, File.prototype,
-            Folder.prototype];
+            Folder.prototype, UnitValue, UnitValue.prototype, ({}).reflect,
+            ({}).reflect.properties[0]];
         for (var r = 0; r < roots.length; r++) add(roots[r]);
         return Object.keys(seen).join("\n");
     })()"#;

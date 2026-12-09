@@ -450,3 +450,85 @@ fn uxp_storage_works_in_the_sandbox_and_promises_settle() {
     );
     assert!(out.error.is_some());
 }
+
+/// Engine ADR 1373 — placed graphics: a document's, front first, each of its
+/// link's kind with its frame; a frame's one graphic (a `Graphic`, its own
+/// class through `getElements`); a link's graphic; `place` answers the
+/// graphic; `app.pdfPlacePreferences`; a PDF's page read only (as InDesign
+/// 20.0.1 answers the `graphics` case).
+#[test]
+fn graphics_are_the_pictures_their_frames_show() {
+    let dir = tempfile::tempdir().unwrap();
+    let cases = engine().join("corpus/ids-scripts");
+    std::fs::create_dir_all(dir.path().join("in/Links")).unwrap();
+    std::fs::copy(
+        cases.join("templates/links-fonts/links-fonts.idml"),
+        dir.path().join("in/links-fonts.idml"),
+    )
+    .unwrap();
+    for f in std::fs::read_dir(cases.join("templates/links-fonts/Links")).unwrap() {
+        let f = f.unwrap();
+        std::fs::copy(f.path(), dir.path().join("in/Links").join(f.file_name())).unwrap();
+    }
+    std::fs::copy(
+        cases.join("place-fit/input/pattern.png"),
+        dir.path().join("in/pattern.png"),
+    )
+    .unwrap();
+    let mut host = paged_host::App::new(paged_host::AppOptions {
+        mounts: vec![paged_host::Mount {
+            at: VPath::root(),
+            dir: dir.path().to_path_buf(),
+            writable: true,
+        }],
+        assets: paged_host::OpenOptions::default(),
+        notices: paged_host::NoticeSink::Keep,
+        console: paged_host::ConsoleSink::Keep,
+        profiles: Vec::new(),
+    });
+    let open = "var doc = app.open(File('/in/links-fonts.idml'), false);\n";
+    assert_eq!(
+        ok(
+            &mut host,
+            &format!(
+                "{open}var all = doc.allGraphics, rows = [];
+                for (var i = 0; i < all.length; i++) {{
+                    var g = all[i];
+                    rows.push([g.constructor.name, g.itemLink.name, g.imageTypeName,
+                        g.parent.constructor.name].join(':'));
+                }}
+                rows.join(',')"
+            )
+        ),
+        "Image:gone.png:PNG:Rectangle,PDF:art.pdf:Adobe PDF:Rectangle,\
+         PDF:art.ai:Adobe PDF:Rectangle,EPS:art.eps:EPS:Rectangle,\
+         Image:photo.psd:Photoshop:Rectangle,Image:photo.tif:TIFF:Rectangle,\
+         Image:photo.jpg:JPEG:Rectangle,Image:photo.png:PNG:Rectangle"
+    );
+    assert_eq!(
+        ok(
+            &mut host,
+            &format!(
+                "{open}var first = doc.allGraphics[0], frame = first.parent;
+                var empty = doc.pages[0].rectangles.add({{geometricBounds: [400, 100, 500, 300]}});
+                var before = [empty.graphics.length, empty.allGraphics.length].join(' ');
+                var placed = empty.place(File('/in/pattern.png'));
+                [frame.graphics.length, frame.graphics[0].constructor.name,
+                    frame.graphics[0].getElements()[0].constructor.name,
+                    first.itemLink.parent === first, first.id !== frame.id,
+                    first.allGraphics.length, doc.pages[0].allGraphics.length, before,
+                    placed[0].constructor.name, placed[0].parent === empty,
+                    placed[0].itemLink.name, app.pdfPlacePreferences.pageNumber,
+                    doc.allGraphics[2].pdfAttributes.pageNumber].join(' ')"
+            )
+        ),
+        "1 Graphic Image true true 0 9 0 0 Image true pattern.png 1 1"
+    );
+    let e = err(
+        &mut host,
+        &format!("{open}doc.allGraphics[1].pdfAttributes.pageNumber = 2;"),
+    );
+    assert_eq!((e.number, e.paged_code.as_str()), (30474, "readOnly"));
+    let e = err(&mut host, &format!("{open}doc.allGraphics[0].parent.graphics.add();"));
+    assert_eq!(e.paged_code, "unknownMember");
+}

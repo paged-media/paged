@@ -1,0 +1,117 @@
+# How an item, its fill, stroke or content blends (paged's
+# `frameBlendMode` and its fill, stroke and content rows, IDML's
+# spelling; engine ADR 1374). Numbers observed in InDesign 20.0.1.
+name = "BlendMode"
+catalog = "frame.frameBlendMode"
+
+[[value]]
+name = "NORMAL"
+fourcc = "norm"
+value = 1852797549
+idml = "Normal"
+source = "observed"
+
+[[value]]
+name = "MULTIPLY"
+fourcc = "xpMb"
+value = 2020625762
+idml = "Multiply"
+source = "observed"
+
+[[value]]
+name = "SCREEN"
+fourcc = "xpMc"
+value = 2020625763
+idml = "Screen"
+source = "observed"
+
+[[value]]
+name = "OVERLAY"
+fourcc = "xpMd"
+value = 2020625764
+idml = "Overlay"
+source = "observed"
+
+[[value]]
+name = "SOFT_LIGHT"
+fourcc = "xpMe"
+value = 2020625765
+idml = "SoftLight"
+source = "observed"
+
+[[value]]
+name = "HARD_LIGHT"
+fourcc = "xpMf"
+value = 2020625766
+idml = "HardLight"
+source = "observed"
+
+[[value]]
+name = "COLOR_DODGE"
+fourcc = "xpMg"
+value = 2020625767
+idml = "ColorDodge"
+source = "observed"
+
+[[value]]
+name = "COLOR_BURN"
+fourcc = "xpMh"
+value = 2020625768
+idml = "ColorBurn"
+source = "observed"
+
+[[value]]
+name = "DARKEN"
+fourcc = "xpMi"
+value = 2020625769
+idml = "Darken"
+source = "observed"
+
+[[value]]
+name = "LIGHTEN"
+fourcc = "xpMj"
+value = 2020625770
+idml = "Lighten"
+source = "observed"
+
+[[value]]
+name = "DIFFERENCE"
+fourcc = "xpMk"
+value = 2020625771
+idml = "Difference"
+source = "observed"
+
+[[value]]
+name = "EXCLUSION"
+fourcc = "xpMl"
+value = 2020625772
+idml = "Exclusion"
+source = "observed"
+
+[[value]]
+name = "HUE"
+fourcc = "xpMm"
+value = 2020625773
+idml = "Hue"
+source = "observed"
+
+[[value]]
+name = "SATURATION"
+fourcc = "RIsa"
+value = 1380545377
+idml = "Saturation"
+source = "observed"
+
+[[value]]
+name = "COLOR"
+fourcc = "colr"
+value = 1668246642
+idml = "Color"
+source = "observed"
+
+[[value]]
+name = "LUMINOSITY"
+fourcc = "xpMp"
+value = 2020625776
+idml = "Luminosity"
+source = "observed"

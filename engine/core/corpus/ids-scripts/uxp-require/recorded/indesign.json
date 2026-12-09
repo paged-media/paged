@@ -1,0 +1,25 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "uxp-require",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "5cb8d85a27b88c124c708ac8a8e13dc685216715a74c712b47ec930dddb3d32c",
+  "result": "true|5|hello world|11|note.txt|true|false|case.toml,note.txt,script.idjs,sub/|note.txt|string|string|string|Module not found: \"fs2\" (Without a leading './' or '../' to indicate a relative path, the module was not searched) .",
+  "resultType": "string",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "note.txt",
+      "bytes": 11,
+      "sha256": "b94d27b9934d3e08a52e52d7da7dabfac484efe37a5380ee9088f7ace2efcde9"
+    }
+  ]
+}

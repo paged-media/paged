@@ -287,6 +287,7 @@ fn a_point_edit_ends_the_preset_and_expand_keeps_the_path() {
         Value::FramePath {
             anchors,
             subpath_starts: vec![0],
+            subpath_open: None,
         },
     )
     .expect("edit");

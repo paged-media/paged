@@ -1,0 +1,41 @@
+# A blend mode and an opacity (engine ADR 1374): the rows of the
+# transparency setting it belongs to (the item's, its fill's, stroke's or
+# content's).
+name = "BlendingSetting"
+address = "frame"
+specifier = "@blending-settings"
+
+[[member]]
+name = "blendMode"
+type = "enum:BlendMode"
+access = "rw"
+bind = "native:blending-setting"
+
+# 0 to 100.
+[[member]]
+name = "opacity"
+type = "number"
+access = "rw"
+bind = "native:blending-setting"
+
+[[member]]
+name = "parent"
+type = "TransparencySetting|FillTransparencySetting|StrokeTransparencySetting|ContentTransparencySetting"
+bind = "native:blending-setting"
+
+[[member]]
+name = "properties"
+type = "object"
+access = "rw"
+bind = "native:properties"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"

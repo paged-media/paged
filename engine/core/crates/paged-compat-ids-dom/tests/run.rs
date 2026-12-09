@@ -542,3 +542,76 @@ fn uxp_scripts_require_the_object_model_and_set_their_result() {
         .starts_with("Module not found: \"fs\""));
     assert_eq!(out.unsupported[0].code, "uxp-module");
 }
+
+/// Engine ADR 1371 — ExtendScript's UnitValue: its units and spellings,
+/// text and value forms, `as`, `convert` and the base unit; an unknown unit
+/// is `?` and cannot convert (44); `type` is read only (46). Values as
+/// InDesign 20.0.1 answers the `unit-value` case.
+#[test]
+fn unit_values_convert_between_extendscript_s_units() {
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            "var mm = UnitValue('3 mm'), inch = UnitValue('1 in');
+            var r = function (n) { return Math.round(n * 1e6) / 1e6; };
+            [mm.type, mm.value, r(mm.as('pt')), r(UnitValue(2, 'traditional pica').as('pt')),
+                UnitValue('abc').type, UnitValue(2, 'bogus').toString(),
+                UnitValue(10, MeasurementUnits.MILLIMETERS).type, inch.convert('mm'), inch.type,
+                r(inch.value), r(UnitValue('50 %').as('pt')), mm instanceof UnitValue,
+                mm > 2, UnitValue('12').type + UnitValue('12').value,
+                UnitValue(5).type + UnitValue(5).value].join(' ')"
+        ),
+        IdsValue::String(
+            "mm 3 8.503937 23.910336 ? UnitValue 2.000000 mm true mm 25.4 0.5 true true ?0 ?0"
+                .into()
+        )
+    );
+    let e = err(&mut host, "UnitValue('1 in').as('bogus')");
+    assert_eq!((e.number, e.message.as_str()), (44, "Cannot convert"));
+    let e = err(&mut host, "var x = UnitValue('1 in'); x.type = 'cm';");
+    assert_eq!((e.number, e.message.as_str()), (46, "type is read only"));
+}
+
+/// Engine ADR 1371 — `reflect` on InDesign's objects (the description's
+/// members) and on the language's; `__count__`; the members a caught error
+/// has of its own, which the census counts as the runtime's.
+#[test]
+fn objects_reflect_and_count_their_members() {
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            "var f = app.scriptPreferences.reflect.find('measurementUnit');
+            var own = [], ps = ({ a: 1, b: 2 }).reflect.properties;
+            for (var i = 0; i < ps.length; i++) own.push(ps[i].name);
+            function F() { this.x = 1; }
+            F.prototype.y = 2;
+            var sparse = [];
+            sparse[5] = 1;
+            [app.reflect.name, UnitValue('1 in').reflect.name, [].reflect.name,
+                f.constructor.name, f.name, f.type, own.join(','),
+                ({ a: 1, b: 2 }).__count__, [1, 2, 3].__count__, sparse.__count__,
+                new F().__count__, 'abc'.__count__, (5).__count__].join(' ')"
+        ),
+        IdsValue::String(
+            "Application UnitValue Array ReflectionInfo measurementUnit readwrite \
+             a,b,__proto__,__count__,__class__,reflect 2 3 1 2 0 0"
+                .into()
+        )
+    );
+    let e = err(&mut host, "var o = { a: 1 }; o.__count__ = 9;");
+    assert_eq!((e.number, e.message.as_str()), (46, "__count__ is read only"));
+    let caught = ok(
+        &mut host,
+        "var names; try { null.x; } catch (e) { names = [typeof e.number, typeof e.line, \
+         typeof e.fileName, typeof e.source].join(' '); } names",
+    );
+    assert_eq!(caught, IdsValue::String("number number string string".into()));
+    for name in paged_compat_ids_dom::es::ERROR_MEMBERS {
+        assert!(
+            paged_compat_ids_dom::es::runtime_member_names().contains(&name.to_string()),
+            "{name}"
+        );
+    }
+}

@@ -54,6 +54,18 @@ name = "pdfExportPreferences"
 type = "PDFExportPreference"
 bind = "native:pdf-export-preferences"
 
+# The general preferences, kept for the session (engine ADR 1374).
+[[member]]
+name = "generalPreferences"
+type = "GeneralPreference"
+bind = "native:general-preferences"
+
+# What a PDF placed shows, kept for the session (engine ADR 1373).
+[[member]]
+name = "pdfPlacePreferences"
+type = "PDFPlacePreference"
+bind = "native:pdf-place-preferences"
+
 # The JPEG and PNG export preferences, kept for the session like every
 # application preference; `exportFile` reads them (engine ADR 1359).
 [[member]]

@@ -1,0 +1,15 @@
+# Whether a contour of a path closes (paged's `framePath.subpathOpen`;
+# engine ADR 1372). Numbers observed in InDesign 20.0.1.
+name = "PathType"
+
+[[value]]
+name = "OPEN_PATH"
+fourcc = "opnp"
+value = 1869639280
+source = "observed"
+
+[[value]]
+name = "CLOSED_PATH"
+fourcc = "clsd"
+value = 1668051812
+source = "observed"

@@ -1,0 +1,76 @@
+# A point of a page item's path (engine ADR 1372): an anchor of paged's
+# `framePath` and its two handles, from the document's rulers in the
+# script's unit. Its type is read from the handles. Written by us from
+# public documentation and observed behaviour (PM-0022 §5).
+name = "PathPoint"
+collection = "PathPoints"
+specifier = "path-point"
+
+[[member]]
+name = "anchor"
+type = "array"
+units = "point"
+access = "rw"
+bind = "native:path-member"
+
+[[member]]
+name = "leftDirection"
+type = "array"
+units = "point"
+access = "rw"
+bind = "native:path-member"
+
+[[member]]
+name = "rightDirection"
+type = "array"
+units = "point"
+access = "rw"
+bind = "native:path-member"
+
+# PLAIN: no handles; SMOOTH: handles on one line; CORNER: handles at an
+# angle. Written PLAIN (handles retracted) or SMOOTH (handles from the
+# neighbours: paged's `curveType`).
+[[member]]
+name = "pointType"
+type = "enum:PointType"
+access = "rw"
+bind = "native:path-member"
+
+[[member]]
+name = "index"
+type = "number"
+bind = "native:path-member"
+
+[[member]]
+name = "parent"
+type = "Path"
+bind = "native:path-member"
+
+[[member]]
+name = "properties"
+type = "object"
+access = "rw"
+bind = "native:path-member"
+
+[[member]]
+name = "remove"
+kind = "method"
+type = "undefined"
+bind = "native:path-remove"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"

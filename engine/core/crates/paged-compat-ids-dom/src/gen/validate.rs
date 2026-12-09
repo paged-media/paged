@@ -166,7 +166,10 @@ fn class_shape(d: &Description, class: &ClassDef, catalog: &Catalog, problems: &
                     "{name}: address {kind:?} is not an address kind of the catalog"
                 ));
             }
-            if !element_name(class.specifier) {
+            // A property object of an item (`@transparency-settings`) is
+            // named with InDesign's `@`.
+            let element = class.specifier.strip_prefix('@').unwrap_or(class.specifier);
+            if !element_name(element) {
                 problems.push(format!(
                     "{name}: an addressed class names the element of its specifiers \
                      (kebab-case, `text-frame`), not {:?}",

@@ -269,4 +269,10 @@ pub static ERRORS: &[ErrorDef] = &[
         message: "The current active script is not associated with a file.",
         source: Source::Observed,
     },
+    ErrorDef {
+        code: "cannotConvert",
+        number: 44,
+        message: "Cannot convert",
+        source: Source::Observed,
+    },
 ];

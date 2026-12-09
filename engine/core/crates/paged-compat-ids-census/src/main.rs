@@ -105,11 +105,16 @@ fn public(out: Option<PathBuf>) -> Result<(), String> {
         let mut exclude = file.census.exclude.clone();
         exclude.extend(s.exclude.iter().cloned());
         for (rel, path) in sources::files(&dir, &s.includes(), &exclude) {
-            let Some(ext) = paged_compat_ids_census::is_script(&rel) else {
+            let script = paged_compat_ids_census::is_script(&rel);
+            let library = paged_compat_ids_census::is_library(&rel);
+            if script.is_none() && !library {
                 continue;
-            };
+            }
             let bytes = std::fs::read(&path).map_err(|e| format!("{}: {e}", path.display()))?;
-            c.add(&rel, &ext, &bytes);
+            match script {
+                Some(ext) => c.add(&rel, &ext, &bytes),
+                None => c.define(&rel, &bytes),
+            }
         }
     }
     let json = c.to_json(Rules::PUBLIC, SOURCES, &sha);

@@ -353,6 +353,7 @@ fn a_resized_rounded_rectangle_stays_a_preset_as_powerpoint_keeps_it() {
         Value::FramePath {
             anchors,
             subpath_starts: poly.subpath_starts.clone(),
+            subpath_open: None,
         },
     );
     let p = live(outline(&doc, 0, &key));

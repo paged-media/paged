@@ -294,3 +294,11 @@ code = "noActiveScriptFile"
 number = 30490
 message = "The current active script is not associated with a file."
 source = "observed"
+
+# A UnitValue asked for a unit it does not know (observed, InDesign 20.0.1;
+# engine ADR 1371).
+[[error]]
+code = "cannotConvert"
+number = 44
+message = "Cannot convert"
+source = "observed"

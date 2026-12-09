@@ -2,12 +2,12 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 901,
-      "bound": 896,
+      "members": 990,
+      "bound": 985,
       "unsupported": 5,
-      "runnable": 896
+      "runnable": 985
     },
-    "percent": 99.4,
+    "percent": 99.5,
     "byClass": {
       "AnchoredObjectSetting": {
         "members": 8,
@@ -16,10 +16,16 @@
         "runnable": 8
       },
       "Application": {
-        "members": 34,
-        "bound": 34,
+        "members": 36,
+        "bound": 36,
         "unsupported": 0,
-        "runnable": 34
+        "runnable": 36
+      },
+      "BlendingSetting": {
+        "members": 6,
+        "bound": 6,
+        "unsupported": 0,
+        "runnable": 6
       },
       "Cell": {
         "members": 18,
@@ -69,6 +75,12 @@
         "unsupported": 0,
         "runnable": 7
       },
+      "ContentTransparencySetting": {
+        "members": 5,
+        "bound": 5,
+        "unsupported": 0,
+        "runnable": 5
+      },
       "DataMerge": {
         "members": 8,
         "bound": 8,
@@ -88,10 +100,10 @@
         "runnable": 11
       },
       "Document": {
-        "members": 57,
-        "bound": 57,
+        "members": 58,
+        "bound": 58,
         "unsupported": 0,
-        "runnable": 57
+        "runnable": 58
       },
       "DocumentPreference": {
         "members": 21,
@@ -105,11 +117,23 @@
         "unsupported": 0,
         "runnable": 29
       },
+      "EPS": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
+      },
       "ErrorListError": {
         "members": 6,
         "bound": 6,
         "unsupported": 0,
         "runnable": 6
+      },
+      "FillTransparencySetting": {
+        "members": 5,
+        "bound": 5,
+        "unsupported": 0,
+        "runnable": 5
       },
       "FindChangeGrepOption": {
         "members": 10,
@@ -147,17 +171,35 @@
         "unsupported": 0,
         "runnable": 3
       },
-      "GraphicLine": {
-        "members": 0,
-        "bound": 0,
+      "GeneralPreference": {
+        "members": 3,
+        "bound": 3,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 3
+      },
+      "Graphic": {
+        "members": 10,
+        "bound": 10,
+        "unsupported": 0,
+        "runnable": 10
+      },
+      "GraphicLine": {
+        "members": 1,
+        "bound": 1,
+        "unsupported": 0,
+        "runnable": 1
       },
       "Group": {
         "members": 8,
         "bound": 8,
         "unsupported": 0,
         "runnable": 8
+      },
+      "Image": {
+        "members": 0,
+        "bound": 0,
+        "unsupported": 0,
+        "runnable": 0
       },
       "InsertionPoint": {
         "members": 0,
@@ -184,10 +226,10 @@
         "runnable": 0
       },
       "Link": {
-        "members": 12,
-        "bound": 12,
+        "members": 13,
+        "bound": 13,
         "unsupported": 0,
-        "runnable": 12
+        "runnable": 13
       },
       "MarginPreference": {
         "members": 9,
@@ -196,10 +238,10 @@
         "runnable": 9
       },
       "MasterSpread": {
-        "members": 17,
-        "bound": 17,
+        "members": 18,
+        "bound": 18,
         "unsupported": 0,
-        "runnable": 17
+        "runnable": 18
       },
       "ObjectStyle": {
         "members": 8,
@@ -208,10 +250,22 @@
         "runnable": 8
       },
       "Oval": {
-        "members": 0,
-        "bound": 0,
+        "members": 1,
+        "bound": 1,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 1
+      },
+      "PDF": {
+        "members": 1,
+        "bound": 1,
+        "unsupported": 0,
+        "runnable": 1
+      },
+      "PDFAttribute": {
+        "members": 1,
+        "bound": 1,
+        "unsupported": 0,
+        "runnable": 1
       },
       "PDFExportPreference": {
         "members": 46,
@@ -225,6 +279,12 @@
         "unsupported": 0,
         "runnable": 47
       },
+      "PDFPlacePreference": {
+        "members": 1,
+        "bound": 1,
+        "unsupported": 0,
+        "runnable": 1
+      },
       "PNGExportPreference": {
         "members": 10,
         "bound": 10,
@@ -232,16 +292,16 @@
         "runnable": 10
       },
       "Page": {
-        "members": 26,
-        "bound": 26,
+        "members": 27,
+        "bound": 27,
         "unsupported": 0,
-        "runnable": 26
+        "runnable": 27
       },
       "PageItem": {
-        "members": 45,
-        "bound": 45,
+        "members": 59,
+        "bound": 59,
         "unsupported": 0,
-        "runnable": 45
+        "runnable": 59
       },
       "Paragraph": {
         "members": 0,
@@ -261,11 +321,23 @@
         "unsupported": 1,
         "runnable": 0
       },
-      "Polygon": {
-        "members": 0,
-        "bound": 0,
+      "Path": {
+        "members": 10,
+        "bound": 10,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 10
+      },
+      "PathPoint": {
+        "members": 11,
+        "bound": 11,
+        "unsupported": 0,
+        "runnable": 11
+      },
+      "Polygon": {
+        "members": 1,
+        "bound": 1,
+        "unsupported": 0,
+        "runnable": 1
       },
       "PreflightProcess": {
         "members": 8,
@@ -280,10 +352,10 @@
         "runnable": 3
       },
       "Rectangle": {
-        "members": 0,
-        "bound": 0,
+        "members": 1,
+        "bound": 1,
         "unsupported": 0,
-        "runnable": 0
+        "runnable": 1
       },
       "Row": {
         "members": 7,
@@ -310,16 +382,22 @@
         "runnable": 8
       },
       "Spread": {
-        "members": 16,
-        "bound": 16,
+        "members": 17,
+        "bound": 17,
         "unsupported": 0,
-        "runnable": 16
+        "runnable": 17
       },
       "Story": {
         "members": 52,
         "bound": 52,
         "unsupported": 0,
         "runnable": 52
+      },
+      "StrokeTransparencySetting": {
+        "members": 5,
+        "bound": 5,
+        "unsupported": 0,
+        "runnable": 5
       },
       "Swatch": {
         "members": 9,
@@ -340,10 +418,10 @@
         "runnable": 56
       },
       "TextFrame": {
-        "members": 21,
-        "bound": 21,
+        "members": 22,
+        "bound": 22,
         "unsupported": 0,
-        "runnable": 21
+        "runnable": 22
       },
       "TextFramePreference": {
         "members": 11,
@@ -358,6 +436,12 @@
         "runnable": 0
       },
       "TextWrapPreference": {
+        "members": 5,
+        "bound": 5,
+        "unsupported": 0,
+        "runnable": 5
+      },
+      "TransparencySetting": {
         "members": 5,
         "bound": 5,
         "unsupported": 0,
@@ -409,24 +493,24 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 591,
-      "noop": 48,
-      "object": 237,
+      "native": 669,
+      "noop": 51,
+      "object": 245,
       "session": 12,
       "unsupported": 5
     }
   },
   "census": {
-    "weightedMembers": 78.0,
-    "servedUsage": 13187,
+    "weightedMembers": 79.6,
+    "servedUsage": 13469,
     "totalUsage": 16915,
     "members": 854,
-    "served": 453,
+    "served": 479,
     "bySource": {
       "collections": 738,
-      "enumerations": 1107,
-      "language": 3949,
-      "objectModel": 7393
+      "enumerations": 1137,
+      "language": 3980,
+      "objectModel": 7614
     },
     "unserved": [
       [
@@ -494,10 +578,6 @@
         35
       ],
       [
-        "generalPreferences",
-        34
-      ],
-      [
         "marginBottom",
         32
       ],
@@ -534,10 +614,6 @@
         27
       ],
       [
-        "graphics",
-        26
-      ],
-      [
         "items",
         26
       ],
@@ -554,19 +630,11 @@
         24
       ],
       [
-        "paths",
-        23
-      ],
-      [
         "transformReferencePoint",
         22
       ],
       [
         "onChanging",
-        21
-      ],
-      [
-        "ungroupRemembersLayers",
         21
       ],
       [
@@ -586,36 +654,44 @@
         20
       ],
       [
-        "as",
+        "data",
+        18
+      ],
+      [
+        "doc",
+        18
+      ],
+      [
+        "hide",
+        18
+      ],
+      [
+        "removeAll",
+        18
+      ],
+      [
+        "run",
         18
       ]
     ],
-    "weightedMembersServer": 88.0,
-    "serverServedUsage": 11571,
-    "serverTotalUsage": 13142,
-    "desktopMembers": 373,
-    "desktopUsage": 3773,
-    "scriptsCovered": 39.5,
-    "scriptsCoveredServer": 61.4,
+    "weightedMembersServer": 89.9,
+    "serverServedUsage": 11707,
+    "serverTotalUsage": 13019,
+    "desktopMembers": 387,
+    "desktopUsage": 3896,
+    "scriptsCovered": 48.0,
+    "scriptsCoveredServer": 73.8,
     "scripts": {
       "rule": "A script is a desktop script when it uses ScriptUI (Window, ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, selection, active document or window, dialog object, copy or paste: Adobe's public documentation, cited there); compiled scripts count apart. A member is left out of the server's weighted coverage when it is listed, or when every census script that uses it is a desktop script.",
       "total": 798,
-      "covered": 315,
+      "covered": 383,
       "server": 355,
-      "serverCovered": 218,
+      "serverCovered": 262,
       "desktopOnly": 440,
       "compiled": 3,
       "blocking": [
         [
-          "unload",
-          24
-        ],
-        [
           "layer",
-          11
-        ],
-        [
-          "paths",
           11
         ],
         [
@@ -633,14 +709,6 @@
         [
           "text",
           8
-        ],
-        [
-          "color",
-          7
-        ],
-        [
-          "pathPoints",
-          6
         ],
         [
           "target",
@@ -663,19 +731,11 @@
           5
         ],
         [
-          "blendMode",
-          5
-        ],
-        [
           "h",
           5
         ],
         [
           "innerHTML",
-          5
-        ],
-        [
-          "itemLink",
           5
         ],
         [
@@ -687,27 +747,7 @@
           5
         ],
         [
-          "OPEN_PATH",
-          4
-        ],
-        [
-          "ROUNDED_CORNER",
-          4
-        ],
-        [
-          "allGraphics",
-          4
-        ],
-        [
           "classList",
-          4
-        ],
-        [
-          "pageNumber",
-          4
-        ],
-        [
-          "pdfPlacePreferences",
           4
         ],
         [
@@ -751,10 +791,6 @@
           3
         ],
         [
-          "MULTIPLY",
-          3
-        ],
-        [
           "OPEN_FOR_UPDATE",
           3
         ],
@@ -765,6 +801,54 @@
         [
           "canPutXMP",
           3
+        ],
+        [
+          "checked",
+          3
+        ],
+        [
+          "closeFile",
+          3
+        ],
+        [
+          "directory",
+          3
+        ],
+        [
+          "eventType",
+          3
+        ],
+        [
+          "getXMP",
+          3
+        ],
+        [
+          "items",
+          3
+        ],
+        [
+          "presets",
+          3
+        ],
+        [
+          "putXMP",
+          3
+        ],
+        [
+          "textFont",
+          3
+        ],
+        [
+          "toggle",
+          3
+        ],
+        [
+          "writeFile",
+          3
+        ],
+        [
+          "BK",
+          2
         ]
       ]
     }
@@ -948,6 +1032,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:pdf-export-preferences"
+        },
+        {
+          "name": "generalPreferences",
+          "kind": "property",
+          "type": "GeneralPreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:general-preferences"
+        },
+        {
+          "name": "pdfPlacePreferences",
+          "kind": "property",
+          "type": "PDFPlacePreference",
+          "units": "none",
+          "access": "r",
+          "bind": "native:pdf-place-preferences"
         },
         {
           "name": "jpegExportPreferences",
@@ -1148,6 +1248,63 @@
           "units": "none",
           "access": "r",
           "bind": "native:active-script"
+        }
+      ]
+    },
+    {
+      "name": "BlendingSetting",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "@blending-settings",
+      "members": [
+        {
+          "name": "blendMode",
+          "kind": "property",
+          "type": "enum:BlendMode",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:blending-setting"
+        },
+        {
+          "name": "opacity",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:blending-setting"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "TransparencySetting|FillTransparencySetting|StrokeTransparencySetting|ContentTransparencySetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:blending-setting"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -1970,6 +2127,55 @@
       ]
     },
     {
+      "name": "ContentTransparencySetting",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "@content-transparency-settings",
+      "members": [
+        {
+          "name": "blendingSettings",
+          "kind": "property",
+          "type": "BlendingSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:blending-settings"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
       "name": "DataMerge",
       "extends": null,
       "collection": null,
@@ -2291,6 +2497,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:doc.frames"
+        },
+        {
+          "name": "allGraphics",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:all-graphics"
         },
         {
           "name": "textFrames",
@@ -3123,6 +3337,14 @@
       ]
     },
     {
+      "name": "EPS",
+      "extends": "Graphic",
+      "collection": "EPSs",
+      "address": null,
+      "specifier": "eps",
+      "members": []
+    },
+    {
       "name": "ErrorListError",
       "extends": null,
       "collection": "ErrorListErrors",
@@ -3160,6 +3382,55 @@
           "units": "none",
           "access": "r",
           "bind": "native:error-list-entry"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "FillTransparencySetting",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "@fill-transparency-settings",
+      "members": [
+        {
+          "name": "blendingSettings",
+          "kind": "property",
+          "type": "BlendingSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:blending-settings"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
         },
         {
           "name": "isValid",
@@ -3862,12 +4133,145 @@
       ]
     },
     {
+      "name": "GeneralPreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/@general-preferences",
+      "members": [
+        {
+          "name": "ungroupRemembersLayers",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:a script's ungroup is the same either way (observed)",
+          "default": "true"
+        },
+        {
+          "name": "uiBrightnessPreference",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:paged has no interface of InDesign's",
+          "default": "0.5"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "Graphic",
+      "extends": null,
+      "collection": "Graphics",
+      "address": null,
+      "specifier": "graphic",
+      "members": [
+        {
+          "name": "itemLink",
+          "kind": "property",
+          "type": "Link",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        },
+        {
+          "name": "id",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        },
+        {
+          "name": "imageTypeName",
+          "kind": "property",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        },
+        {
+          "name": "allGraphics",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        },
+        {
+          "name": "fit",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-fit"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
+    },
+    {
       "name": "GraphicLine",
       "extends": "PageItem",
       "collection": "GraphicLines",
       "address": "frame",
       "specifier": "graphic-line",
-      "members": []
+      "members": [
+        {
+          "name": "paths",
+          "kind": "property",
+          "type": "Paths",
+          "units": "none",
+          "access": "r",
+          "bind": "native:paths"
+        }
+      ]
     },
     {
       "name": "Group",
@@ -3941,6 +4345,14 @@
           "bind": "object:frame.groups"
         }
       ]
+    },
+    {
+      "name": "Image",
+      "extends": "Graphic",
+      "collection": "Images",
+      "address": null,
+      "specifier": "image",
+      "members": []
     },
     {
       "name": "InsertionPoint",
@@ -4283,6 +4695,14 @@
           "bind": "native:link-member"
         },
         {
+          "name": "parent",
+          "kind": "property",
+          "type": "Image|PDF|EPS",
+          "units": "none",
+          "access": "r",
+          "bind": "native:link-member"
+        },
+        {
           "name": "relink",
           "kind": "method",
           "type": "undefined",
@@ -4451,6 +4871,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:master.allFrames"
+        },
+        {
+          "name": "allGraphics",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:all-graphics"
         },
         {
           "name": "textFrames",
@@ -4637,7 +5065,50 @@
       "collection": "Ovals",
       "address": "frame",
       "specifier": "oval",
-      "members": []
+      "members": [
+        {
+          "name": "paths",
+          "kind": "property",
+          "type": "Paths",
+          "units": "none",
+          "access": "r",
+          "bind": "native:paths"
+        }
+      ]
+    },
+    {
+      "name": "PDF",
+      "extends": "Graphic",
+      "collection": "PDFs",
+      "address": null,
+      "specifier": "pdf",
+      "members": [
+        {
+          "name": "pdfAttributes",
+          "kind": "property",
+          "type": "PDFAttribute",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphic-member"
+        }
+      ]
+    },
+    {
+      "name": "PDFAttribute",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/pdf-attribute",
+      "members": [
+        {
+          "name": "pageNumber",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:pdf-attribute"
+        }
+      ]
     },
     {
       "name": "PDFExportPreference",
@@ -5446,6 +5917,24 @@
       ]
     },
     {
+      "name": "PDFPlacePreference",
+      "extends": null,
+      "collection": null,
+      "address": null,
+      "specifier": "/pdf-place-preference",
+      "members": [
+        {
+          "name": "pageNumber",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "noop:read by place (framePdfPage)",
+          "default": "1"
+        }
+      ]
+    },
+    {
       "name": "PNGExportPreference",
       "extends": null,
       "collection": null,
@@ -5590,6 +6079,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:page.allFrames"
+        },
+        {
+          "name": "allGraphics",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:all-graphics"
         },
         {
           "name": "textFrames",
@@ -5889,6 +6386,70 @@
           "bind": "object:frame.frameStrokeAlignment"
         },
         {
+          "name": "topLeftCornerOption",
+          "kind": "property",
+          "type": "enum:CornerOptions",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameCornerOptionTopLeft"
+        },
+        {
+          "name": "topRightCornerOption",
+          "kind": "property",
+          "type": "enum:CornerOptions",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameCornerOptionTopRight"
+        },
+        {
+          "name": "bottomLeftCornerOption",
+          "kind": "property",
+          "type": "enum:CornerOptions",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameCornerOptionBottomLeft"
+        },
+        {
+          "name": "bottomRightCornerOption",
+          "kind": "property",
+          "type": "enum:CornerOptions",
+          "units": "none",
+          "access": "rw",
+          "bind": "object:frame.frameCornerOptionBottomRight"
+        },
+        {
+          "name": "topLeftCornerRadius",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:frame.frameCornerRadiusTopLeft"
+        },
+        {
+          "name": "topRightCornerRadius",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:frame.frameCornerRadiusTopRight"
+        },
+        {
+          "name": "bottomLeftCornerRadius",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:frame.frameCornerRadiusBottomLeft"
+        },
+        {
+          "name": "bottomRightCornerRadius",
+          "kind": "property",
+          "type": "number",
+          "units": "h",
+          "access": "rw",
+          "bind": "object:frame.frameCornerRadiusBottomRight"
+        },
+        {
           "name": "appliedObjectStyle",
           "kind": "property",
           "type": "ObjectStyle",
@@ -5935,6 +6496,54 @@
           "units": "none",
           "access": "r",
           "bind": "object:frame.allFrames"
+        },
+        {
+          "name": "transparencySettings",
+          "kind": "property",
+          "type": "TransparencySetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:transparency-settings"
+        },
+        {
+          "name": "fillTransparencySettings",
+          "kind": "property",
+          "type": "FillTransparencySetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:transparency-settings"
+        },
+        {
+          "name": "strokeTransparencySettings",
+          "kind": "property",
+          "type": "StrokeTransparencySetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:transparency-settings"
+        },
+        {
+          "name": "contentTransparencySettings",
+          "kind": "property",
+          "type": "ContentTransparencySetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:transparency-settings"
+        },
+        {
+          "name": "allGraphics",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:all-graphics"
+        },
+        {
+          "name": "graphics",
+          "kind": "property",
+          "type": "Graphics",
+          "units": "none",
+          "access": "r",
+          "bind": "native:graphics"
         },
         {
           "name": "move",
@@ -6422,12 +7031,207 @@
       ]
     },
     {
+      "name": "Path",
+      "extends": null,
+      "collection": "Paths",
+      "address": null,
+      "specifier": "path",
+      "members": [
+        {
+          "name": "entirePath",
+          "kind": "property",
+          "type": "array",
+          "units": "point",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "pathType",
+          "kind": "property",
+          "type": "enum:PathType",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "pathPoints",
+          "kind": "property",
+          "type": "PathPoints",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
+    },
+    {
+      "name": "PathPoint",
+      "extends": null,
+      "collection": "PathPoints",
+      "address": null,
+      "specifier": "path-point",
+      "members": [
+        {
+          "name": "anchor",
+          "kind": "property",
+          "type": "array",
+          "units": "point",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "leftDirection",
+          "kind": "property",
+          "type": "array",
+          "units": "point",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "rightDirection",
+          "kind": "property",
+          "type": "array",
+          "units": "point",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "pointType",
+          "kind": "property",
+          "type": "enum:PointType",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "index",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "Path",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:path-member"
+        },
+        {
+          "name": "remove",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:path-remove"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        },
+        {
+          "name": "getElements",
+          "kind": "method",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:get-elements"
+        }
+      ]
+    },
+    {
       "name": "Polygon",
       "extends": "PageItem",
       "collection": "Polygons",
       "address": "frame",
       "specifier": "polygon",
-      "members": []
+      "members": [
+        {
+          "name": "paths",
+          "kind": "property",
+          "type": "Paths",
+          "units": "none",
+          "access": "r",
+          "bind": "native:paths"
+        }
+      ]
     },
     {
       "name": "PreflightProcess",
@@ -6541,7 +7345,16 @@
       "collection": "Rectangles",
       "address": "frame",
       "specifier": "rectangle",
-      "members": []
+      "members": [
+        {
+          "name": "paths",
+          "kind": "property",
+          "type": "Paths",
+          "units": "none",
+          "access": "r",
+          "bind": "native:paths"
+        }
+      ]
     },
     {
       "name": "Row",
@@ -6788,6 +7601,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:spread.frames"
+        },
+        {
+          "name": "allGraphics",
+          "kind": "property",
+          "type": "array",
+          "units": "none",
+          "access": "r",
+          "bind": "native:all-graphics"
         },
         {
           "name": "textFrames",
@@ -7317,6 +8138,55 @@
           "units": "none",
           "access": "r",
           "bind": "object:story.footnotes"
+        }
+      ]
+    },
+    {
+      "name": "StrokeTransparencySetting",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "@stroke-transparency-settings",
+      "members": [
+        {
+          "name": "blendingSettings",
+          "kind": "property",
+          "type": "BlendingSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:blending-settings"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
         }
       ]
     },
@@ -8154,6 +9024,14 @@
           "units": "none",
           "access": "r",
           "bind": "object:frame.footnotes"
+        },
+        {
+          "name": "paths",
+          "kind": "property",
+          "type": "Paths",
+          "units": "none",
+          "access": "r",
+          "bind": "native:paths"
         }
       ]
     },
@@ -8294,6 +9172,55 @@
           "units": "none",
           "access": "r",
           "bind": "native:parent"
+        },
+        {
+          "name": "isValid",
+          "kind": "property",
+          "type": "bool",
+          "units": "none",
+          "access": "r",
+          "bind": "native:is-valid"
+        },
+        {
+          "name": "toSpecifier",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:to-specifier"
+        }
+      ]
+    },
+    {
+      "name": "TransparencySetting",
+      "extends": null,
+      "collection": null,
+      "address": "frame",
+      "specifier": "@transparency-settings",
+      "members": [
+        {
+          "name": "blendingSettings",
+          "kind": "property",
+          "type": "BlendingSetting",
+          "units": "none",
+          "access": "r",
+          "bind": "native:blending-settings"
+        },
+        {
+          "name": "parent",
+          "kind": "property",
+          "type": "PageItem",
+          "units": "none",
+          "access": "r",
+          "bind": "native:parent"
+        },
+        {
+          "name": "properties",
+          "kind": "property",
+          "type": "object",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:properties"
         },
         {
           "name": "isValid",
@@ -8846,6 +9773,10 @@
       "item": "DocumentPreset"
     },
     {
+      "name": "EPSs",
+      "item": "EPS"
+    },
+    {
       "name": "ErrorListErrors",
       "item": "ErrorListError"
     },
@@ -8858,12 +9789,20 @@
       "item": "Footnote"
     },
     {
+      "name": "Graphics",
+      "item": "Graphic"
+    },
+    {
       "name": "GraphicLines",
       "item": "GraphicLine"
     },
     {
       "name": "Groups",
       "item": "Group"
+    },
+    {
+      "name": "Images",
+      "item": "Image"
     },
     {
       "name": "InsertionPoints",
@@ -8894,6 +9833,10 @@
       "item": "Oval"
     },
     {
+      "name": "PDFs",
+      "item": "PDF"
+    },
+    {
       "name": "PDFExportPresets",
       "item": "PDFExportPreset"
     },
@@ -8916,6 +9859,14 @@
     {
       "name": "ParagraphStyleGroups",
       "item": "ParagraphStyleGroup"
+    },
+    {
+      "name": "Paths",
+      "item": "Path"
+    },
+    {
+      "name": "PathPoints",
+      "item": "PathPoint"
     },
     {
       "name": "Polygons",
@@ -9311,6 +10262,140 @@
       ]
     },
     {
+      "name": "BlendMode",
+      "catalog": "frame.frameBlendMode",
+      "values": [
+        {
+          "name": "NORMAL",
+          "alias": "normal",
+          "value": 1852797549,
+          "fourcc": "norm",
+          "idml": "Normal",
+          "source": "observed"
+        },
+        {
+          "name": "MULTIPLY",
+          "alias": "multiply",
+          "value": 2020625762,
+          "fourcc": "xpMb",
+          "idml": "Multiply",
+          "source": "observed"
+        },
+        {
+          "name": "SCREEN",
+          "alias": "screen",
+          "value": 2020625763,
+          "fourcc": "xpMc",
+          "idml": "Screen",
+          "source": "observed"
+        },
+        {
+          "name": "OVERLAY",
+          "alias": "overlay",
+          "value": 2020625764,
+          "fourcc": "xpMd",
+          "idml": "Overlay",
+          "source": "observed"
+        },
+        {
+          "name": "SOFT_LIGHT",
+          "alias": "softLight",
+          "value": 2020625765,
+          "fourcc": "xpMe",
+          "idml": "SoftLight",
+          "source": "observed"
+        },
+        {
+          "name": "HARD_LIGHT",
+          "alias": "hardLight",
+          "value": 2020625766,
+          "fourcc": "xpMf",
+          "idml": "HardLight",
+          "source": "observed"
+        },
+        {
+          "name": "COLOR_DODGE",
+          "alias": "colorDodge",
+          "value": 2020625767,
+          "fourcc": "xpMg",
+          "idml": "ColorDodge",
+          "source": "observed"
+        },
+        {
+          "name": "COLOR_BURN",
+          "alias": "colorBurn",
+          "value": 2020625768,
+          "fourcc": "xpMh",
+          "idml": "ColorBurn",
+          "source": "observed"
+        },
+        {
+          "name": "DARKEN",
+          "alias": "darken",
+          "value": 2020625769,
+          "fourcc": "xpMi",
+          "idml": "Darken",
+          "source": "observed"
+        },
+        {
+          "name": "LIGHTEN",
+          "alias": "lighten",
+          "value": 2020625770,
+          "fourcc": "xpMj",
+          "idml": "Lighten",
+          "source": "observed"
+        },
+        {
+          "name": "DIFFERENCE",
+          "alias": "difference",
+          "value": 2020625771,
+          "fourcc": "xpMk",
+          "idml": "Difference",
+          "source": "observed"
+        },
+        {
+          "name": "EXCLUSION",
+          "alias": "exclusion",
+          "value": 2020625772,
+          "fourcc": "xpMl",
+          "idml": "Exclusion",
+          "source": "observed"
+        },
+        {
+          "name": "HUE",
+          "alias": "hue",
+          "value": 2020625773,
+          "fourcc": "xpMm",
+          "idml": "Hue",
+          "source": "observed"
+        },
+        {
+          "name": "SATURATION",
+          "alias": "saturation",
+          "value": 1380545377,
+          "fourcc": "RIsa",
+          "idml": "Saturation",
+          "source": "observed"
+        },
+        {
+          "name": "COLOR",
+          "alias": "color",
+          "value": 1668246642,
+          "fourcc": "colr",
+          "idml": "Color",
+          "source": "observed"
+        },
+        {
+          "name": "LUMINOSITY",
+          "alias": "luminosity",
+          "value": 2020625776,
+          "fourcc": "xpMp",
+          "idml": "Luminosity",
+          "source": "observed"
+        }
+      ]
+    },
+    {
       "name": "BoundingBoxLimits",
       "values": [
         {
@@ -9570,6 +10655,60 @@
           "alias": "spreadCoordinates",
           "value": 2021225328,
           "fourcc": "xysp",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "CornerOptions",
+      "catalog": "frame.frameCornerOptionTopLeft",
+      "values": [
+        {
+          "name": "NONE",
+          "alias": "none",
+          "value": 1852796517,
+          "fourcc": "none",
+          "idml": "None",
+          "source": "observed"
+        },
+        {
+          "name": "ROUNDED_CORNER",
+          "alias": "roundedCorner",
+          "value": 1667592804,
+          "fourcc": "cerd",
+          "idml": "RoundedCorner",
+          "source": "observed"
+        },
+        {
+          "name": "INVERSE_ROUNDED_CORNER",
+          "alias": "inverseRoundedCorner",
+          "value": 1667591798,
+          "fourcc": "cenv",
+          "idml": "InverseRoundedCorner",
+          "source": "observed"
+        },
+        {
+          "name": "INSET_CORNER",
+          "alias": "insetCorner",
+          "value": 1667591795,
+          "fourcc": "cens",
+          "idml": "InsetCorner",
+          "source": "observed"
+        },
+        {
+          "name": "BEVEL_CORNER",
+          "alias": "bevelCorner",
+          "value": 1667588726,
+          "fourcc": "cebv",
+          "idml": "BeveledCorner",
+          "source": "observed"
+        },
+        {
+          "name": "FANCY_CORNER",
+          "alias": "fancyCorner",
+          "value": 1667589742,
+          "fourcc": "cefn",
+          "idml": "FancyCorner",
           "source": "observed"
         }
       ]
@@ -10526,6 +11665,58 @@
           "alias": "singleSided",
           "value": 1970496888,
           "fourcc": "usex",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "PathType",
+      "values": [
+        {
+          "name": "OPEN_PATH",
+          "alias": "openPath",
+          "value": 1869639280,
+          "fourcc": "opnp",
+          "source": "observed"
+        },
+        {
+          "name": "CLOSED_PATH",
+          "alias": "closedPath",
+          "value": 1668051812,
+          "fourcc": "clsd",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "PointType",
+      "values": [
+        {
+          "name": "PLAIN",
+          "alias": "plain",
+          "value": 1886151022,
+          "fourcc": "plan",
+          "source": "observed"
+        },
+        {
+          "name": "SMOOTH",
+          "alias": "smooth",
+          "value": 1936553064,
+          "fourcc": "smth",
+          "source": "observed"
+        },
+        {
+          "name": "CORNER",
+          "alias": "corner",
+          "value": 1668443762,
+          "fourcc": "crnr",
+          "source": "observed"
+        },
+        {
+          "name": "SYMMETRICAL",
+          "alias": "symmetrical",
+          "value": 1937337709,
+          "fourcc": "symm",
           "source": "observed"
         }
       ]
@@ -11935,6 +13126,12 @@
       "code": "noActiveScriptFile",
       "number": 30490,
       "message": "The current active script is not associated with a file.",
+      "source": "observed"
+    },
+    {
+      "code": "cannotConvert",
+      "number": 44,
+      "message": "Cannot convert",
       "source": "observed"
     }
   ]

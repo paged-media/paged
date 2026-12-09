@@ -212,6 +212,7 @@ fn frame_path_replacement_round_trips() {
             value: Value::FramePath {
                 anchors: vec![new_anchor],
                 subpath_starts: vec![0],
+                subpath_open: None,
             },
         })
         .expect("apply");

@@ -43,6 +43,122 @@
   function units(u) {
     return u ? { units: u, origin: "ruler" } : { origin: "ruler" };
   }
+  // A row of paged's as stored, inside the document's `within`.
+  function raw(address, path) {
+    const s = paged.get(address, path);
+    const v = s === null || s === undefined ? null : JSON.parse(s);
+    return v && typeof v === "object" && "value" in v ? v.value : v;
+  }
+  // The map of an item's own coordinates onto the rulers, in points, and
+  // back (engine ADR 1372): its transform, then the rulers' origin.
+  function placed(o, address) {
+    const t = raw(address, "frameTransform");
+    const m = Array.isArray(t) && t.length === 6 ? t : [1, 0, 0, 1, 0, 0];
+    const inner = raw(address, "frameBounds") || [0, 0, 0, 0];
+    const xs = [];
+    const ys = [];
+    for (const [x, y] of [
+      [inner[1], inner[0]],
+      [inner[3], inner[0]],
+      [inner[1], inner[2]],
+      [inner[3], inner[2]],
+    ]) {
+      xs.push(m[0] * x + m[2] * y + m[4]);
+      ys.push(m[1] * x + m[3] * y + m[5]);
+    }
+    const ruler = o.get("frameBounds", { units: "pt", origin: "ruler" });
+    const dx = Math.min(...xs) - ruler[1];
+    const dy = Math.min(...ys) - ruler[0];
+    const det = m[0] * m[3] - m[1] * m[2] || 1;
+    return {
+      out(p) {
+        return [
+          m[0] * p[0] + m[2] * p[1] + m[4] - dx,
+          m[1] * p[0] + m[3] * p[1] + m[5] - dy,
+        ];
+      },
+      in(p) {
+        const x = p[0] + dx - m[4];
+        const y = p[1] + dy - m[5];
+        return [(m[3] * x - m[2] * y) / det, (m[0] * y - m[1] * x) / det];
+      },
+    };
+  }
+  // The box `[top, left, bottom, right]` of a path's curves (its anchors
+  // and each segment's extremes), null without anchors.
+  function pathBounds(anchors, starts, open) {
+    if (anchors.length === 0) return null;
+    const xs = [];
+    const ys = [];
+    const cubic = (a, b, c, d, out) => {
+      // The roots of the derivative of one coordinate's cubic.
+      const qa = -a + 3 * b - 3 * c + d;
+      const qb = 2 * (a - 2 * b + c);
+      const qc = b - a;
+      const ts = [];
+      if (Math.abs(qa) < 1e-12) {
+        if (Math.abs(qb) > 1e-12) ts.push(-qc / qb);
+      } else {
+        const disc = qb * qb - 4 * qa * qc;
+        if (disc >= 0) {
+          const s = Math.sqrt(disc);
+          ts.push((-qb + s) / (2 * qa), (-qb - s) / (2 * qa));
+        }
+      }
+      for (const t of ts) {
+        if (t > 0 && t < 1) {
+          const u = 1 - t;
+          out.push(
+            u * u * u * a +
+              3 * u * u * t * b +
+              3 * u * t * t * c +
+              t * t * t * d,
+          );
+        }
+      }
+    };
+    for (let i = 0; i < starts.length; i++) {
+      const s = starts[i];
+      const e = i + 1 < starts.length ? starts[i + 1] : anchors.length;
+      for (let k = s; k < e; k++) {
+        xs.push(anchors[k].anchor[0]);
+        ys.push(anchors[k].anchor[1]);
+        const last = k + 1 === e;
+        if (last && open[i]) continue;
+        const p = anchors[k];
+        const q = anchors[last ? s : k + 1];
+        cubic(p.anchor[0], p.right[0], q.left[0], q.anchor[0], xs);
+        cubic(p.anchor[1], p.right[1], q.left[1], q.anchor[1], ys);
+      }
+    }
+    return [Math.min(...ys), Math.min(...xs), Math.max(...ys), Math.max(...xs)];
+  }
+  // The anchors of a box drawn without any (its own coordinates): a
+  // rectangle's corners from the top left down and round, as InDesign
+  // lists them, or an ellipse's four smooth points.
+  function boxAnchors(address, b) {
+    const [t, l, bo, r] = b || [0, 0, 0, 0];
+    const plain = (x, y) => ({ anchor: [x, y], left: [x, y], right: [x, y] });
+    // A line without points of its own is its bounds' diagonal, as paged
+    // draws it.
+    if (address.indexOf("graphicLine:") === 0) {
+      return [plain(l, t), plain(r, bo)];
+    }
+    if (address.indexOf("oval:") !== 0) {
+      return [plain(l, t), plain(l, bo), plain(r, bo), plain(r, t)];
+    }
+    const k = 0.5522847498;
+    const cx = (l + r) / 2;
+    const cy = (t + bo) / 2;
+    const hx = ((r - l) / 2) * k;
+    const hy = ((bo - t) / 2) * k;
+    return [
+      { anchor: [cx, bo], left: [cx - hx, bo], right: [cx + hx, bo] },
+      { anchor: [r, cy], left: [r, cy + hy], right: [r, cy - hy] },
+      { anchor: [cx, t], left: [cx + hx, t], right: [cx - hx, t] },
+      { anchor: [l, cy], left: [l, cy - hy], right: [l, cy + hy] },
+    ];
+  }
   // The XML functions the door runs (engine ADR 1358).
   const XML = [
     "xmlTags",
@@ -159,6 +275,80 @@
       return c === null || c === undefined
         ? []
         : c.toArray().map((o) => o.address);
+    },
+    // A page item's path in points from the document's rulers (engine ADR
+    // 1372): paged's `framePath` (the item's own coordinates) through its
+    // `frameTransform`, less the rulers' origin. The origin is what the
+    // frame's bounds read raw and from the rulers differ by. A box drawn
+    // with no anchors answers its box: four corners, or an ellipse's four
+    // smooth points. Contours `[{ open, points: [{ anchor, left, right }] }]`.
+    path(h, address) {
+      const o = object(h, address);
+      return doc(h).within(() => {
+        const at = placed(o, address);
+        const v = raw(address, "framePath") || {};
+        let anchors = v.anchors || [];
+        let starts = v.subpathStarts || [];
+        const open = v.subpathOpen || [];
+        if (anchors.length === 0) {
+          anchors = boxAnchors(address, raw(address, "frameBounds"));
+          starts = [0];
+        }
+        if (starts.length === 0) starts = [0];
+        const out = [];
+        for (let i = 0; i < starts.length; i++) {
+          const end = i + 1 < starts.length ? starts[i + 1] : anchors.length;
+          const points = [];
+          for (let k = starts[i]; k < end; k++) {
+            const a = anchors[k];
+            points.push({
+              anchor: at.out(a.anchor),
+              left: at.out(a.left),
+              right: at.out(a.right),
+            });
+          }
+          out.push({ open: !!open[i], points });
+        }
+        return out;
+      });
+    },
+    // Write a page item's path (`path`'s shape, points from the rulers) as
+    // paged's `framePath`, its contours' openness with it, and its bounds
+    // the path's (as an edit of the path in place does): one step.
+    setPath(h, address, contours) {
+      const o = object(h, address);
+      doc(h).within(() => {
+        const at = placed(o, address);
+        const anchors = [];
+        const starts = [];
+        const open = [];
+        for (const c of contours) {
+          starts.push(anchors.length);
+          open.push(!!c.open);
+          for (const p of c.points) {
+            anchors.push({
+              anchor: at.in(p.anchor),
+              left: at.in(p.left),
+              right: at.in(p.right),
+            });
+          }
+        }
+        const ops = [];
+        const box = pathBounds(anchors, starts, open);
+        if (box) {
+          ops.push({ op: "set", address, path: "frameBounds", value: box });
+        }
+        ops.push({
+          op: "set",
+          address,
+          path: "framePath",
+          value: { anchors, subpathStarts: starts, subpathOpen: open },
+        });
+        const results = JSON.parse(paged.batch(ops));
+        const failed = results.find((r) => !r.ok);
+        if (failed)
+          throw new TypeError(failed.reason || "the path was refused");
+      });
     },
     // The addresses a selector matches in document `h`, in document order.
     query(h, selector) {

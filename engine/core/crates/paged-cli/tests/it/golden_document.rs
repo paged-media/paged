@@ -331,13 +331,13 @@ fn package() {
     for f in [
         "pkg/doc.idml",
         "pkg/doc.paged",
-        "pkg/Links/u5.png",
+        "pkg/Links/placed-image.png",
         "pkg/Instructions.txt",
         "pkg/doc Report.txt",
     ] {
         assert!(fx.exists(f), "{f} is in the package");
     }
-    assert_png(&fx.read("pkg/Links/u5.png"), 612, 792);
+    assert_png(&fx.read("pkg/Links/placed-image.png"), 612, 792);
     let json = fx
         .run(&[
             "package",

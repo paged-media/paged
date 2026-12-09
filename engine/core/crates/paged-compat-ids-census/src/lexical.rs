@@ -271,6 +271,23 @@ pub fn scan(src: &str) -> Usage {
             }
             _ => {}
         }
+        // What the script defines, as the parser's walk records it (engine
+        // ADR 1359): a function as the value of an object literal's key
+        // (`{ name: function`), or assigned to a member (`.name = function`).
+        let function_at = |j: usize| matches!(t.get(j), Some(Tok::Ident(f)) if f == "function");
+        match (&t[i], prev) {
+            (Tok::Ident(name) | Tok::Str(name), Some(Tok::Punct("{" | ",")))
+                if is_punct(t.get(i + 1), ":") && function_at(i + 2) =>
+            {
+                u.defined.insert(name.clone());
+            }
+            (Tok::Ident(name), Some(Tok::Punct(".")))
+                if is_punct(t.get(i + 1), "=") && function_at(i + 2) =>
+            {
+                u.defined.insert(name.clone());
+            }
+            _ => {}
+        }
     }
     u
 }
@@ -293,6 +310,16 @@ mod tests {
         assert!(!u.call.contains("comment") && !u.call.contains("b"));
         assert!(u.flags.contains(&Feature::ActiveDocument) && u.flags.contains(&Feature::Uxp));
         assert!(u.globals.contains("d") && !u.globals.contains("pages"));
+    }
+
+    #[test]
+    fn definitions_are_the_parser_s() {
+        let u = scan(
+            "[PUBLIC]\n({ load: function load_B(){}, 'unload': function(){}, size: 3 });\n\
+             $$.trace = function(m){}; o.x = 1; f = c ? a : function(){};",
+        );
+        let defined: Vec<&str> = u.defined.iter().map(String::as_str).collect();
+        assert_eq!(defined, ["load", "trace", "unload"]);
     }
 
     #[test]

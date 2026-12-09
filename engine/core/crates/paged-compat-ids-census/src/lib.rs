@@ -152,3 +152,11 @@ pub fn is_script(name: &str) -> Option<String> {
     let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
     matches!(ext.as_str(), "jsx" | "jsxinc" | "js" | "idjs" | "jsxbin").then_some(ext)
 }
+
+/// Whether a file is an ExtendScript library a framework's scripts include
+/// (`.jsxlib`, IdExtenso's modules): the census reads it for the names it
+/// defines, and does not count it as a script (engine ADR 1370).
+pub fn is_library(name: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("jsxlib"))
+}

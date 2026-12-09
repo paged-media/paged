@@ -143,6 +143,22 @@ impl Census {
         });
     }
 
+    /// Adds one library file of the current source (engine ADR 1370): the
+    /// names it defines leave the rows of the source's scripts, as a
+    /// script's own definitions do; it is no script of its own.
+    pub fn define(&mut self, rel: &str, bytes: &[u8]) {
+        let digest: [u8; 32] = Sha256::digest(bytes).into();
+        let source = self.sources.last().expect("a source before its files");
+        self.input
+            .push(format!("{}\t{}\t{}\n", source.name, rel, hex(&digest)));
+        let report = analyse("jsx", bytes);
+        let source_index = self.sources.len() - 1;
+        if self.defined.len() <= source_index {
+            self.defined.resize_with(source_index + 1, BTreeSet::new);
+        }
+        self.defined[source_index].extend(report.usage.defined.iter().cloned());
+    }
+
     /// Adds one file of the current source.
     pub fn add(&mut self, rel: &str, extension: &str, bytes: &[u8]) {
         let digest: [u8; 32] = Sha256::digest(bytes).into();
@@ -440,11 +456,13 @@ pub fn add_dir(census: &mut Census, name: &str, dir: &std::path::Path) {
         .map(|s| s.to_string())
         .collect();
     for (rel, path) in crate::sources::files(dir, &globs, &[]) {
-        let Some(ext) = crate::is_script(&rel) else {
+        let Ok(bytes) = std::fs::read(&path) else {
             continue;
         };
-        if let Ok(bytes) = std::fs::read(&path) {
+        if let Some(ext) = crate::is_script(&rel) {
             census.add(&rel, &ext, &bytes);
+        } else if crate::is_library(&rel) {
+            census.define(&rel, &bytes);
         }
     }
 }
@@ -485,6 +503,50 @@ mod tests {
             .count();
         assert_eq!(with_shared, 3);
         assert!(rows.iter().all(|r| r.get("scriptUI").is_none()));
+    }
+
+    /// Engine ADR 1370 — a `.jsxlib` library defines for its source's
+    /// scripts (IdExtenso's `$$.unload` in an object literal) and is no
+    /// script itself.
+    #[test]
+    fn a_library_defines_and_is_no_script() {
+        let mut c = Census::new();
+        c.source("a", None, None);
+        c.define(
+            "core/$$.Root.jsxlib",
+            b"var api = { unload: function unload_b_B() { return 1; } };",
+        );
+        for n in 0..3 {
+            c.add(
+                &format!("{n}.jsx"),
+                "jsx",
+                format!("$$.unload(); app.quit(); // {n}").as_bytes(),
+            );
+        }
+        c.source("b", None, None);
+        c.add("x.jsx", "jsx", b"$$.unload(); app.quit();");
+        let v: serde_json::Value =
+            serde_json::from_str(&c.to_json(Rules::PUBLIC, "-", "-")).unwrap();
+        let rows = v["scripts"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 4, "the library is no script");
+        let members: Vec<&String> = v["members"].as_object().unwrap().keys().collect();
+        let quit = members.iter().position(|m| *m == "quit").unwrap();
+        let unload = members.iter().position(|m| *m == "unload").unwrap();
+        // Source a's scripts use quit only; b, without the library, both.
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r["m"] == serde_json::json!([quit]))
+                .count(),
+            3
+        );
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r["m"].as_array().unwrap().len() == 2
+                    && r["m"].as_array().unwrap().contains(&serde_json::json!(unload)))
+                .count(),
+            1
+        );
+        assert!(crate::is_library("lib/$$.Root.JSXLIB") && !crate::is_library("a.jsxinc"));
     }
 
     #[test]

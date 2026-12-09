@@ -1,0 +1,12 @@
+# A placed PDF (engine ADR 1373); an Illustrator file places as one, as in
+# InDesign.
+name = "PDF"
+extends = "Graphic"
+collection = "PDFs"
+specifier = "pdf"
+
+# Which page it shows (`pageNumber`, paged's `framePdfPage`).
+[[member]]
+name = "pdfAttributes"
+type = "PDFAttribute"
+bind = "native:graphic-member"

@@ -293,13 +293,27 @@ pub(crate) fn json_anchor(
 }
 
 /// A whole path in its script spellings: an anchor array, or
-/// `{ anchors, subpathStarts? }`. `subpathStarts` defaults to `[0]`, one
-/// contour.
+/// `{ anchors, subpathStarts?, subpathOpen? }`. `subpathStarts` defaults to
+/// `[0]`, one contour; `subpathOpen` (engine ADR 1372), whether each contour
+/// is open, keeps the contours' openness when it is left out.
 fn frame_path_from_json(json: &serde_json::Value) -> Option<paged_mutate::Value> {
-    let (anchors, starts) = match json {
-        serde_json::Value::Array(_) => (json, None),
-        serde_json::Value::Object(o) => (o.get("anchors")?, o.get("subpathStarts")),
+    let (anchors, starts, open) = match json {
+        serde_json::Value::Array(_) => (json, None, None),
+        serde_json::Value::Object(o) => (
+            o.get("anchors")?,
+            o.get("subpathStarts"),
+            o.get("subpathOpen"),
+        ),
         _ => return None,
+    };
+    let subpath_open = match open {
+        None | Some(serde_json::Value::Null) => None,
+        Some(s) => Some(
+            s.as_array()?
+                .iter()
+                .map(serde_json::Value::as_bool)
+                .collect::<Option<Vec<bool>>>()?,
+        ),
     };
     let anchors = anchors
         .as_array()?
@@ -317,5 +331,6 @@ fn frame_path_from_json(json: &serde_json::Value) -> Option<paged_mutate::Value>
     Some(paged_mutate::Value::FramePath {
         anchors,
         subpath_starts,
+        subpath_open,
     })
 }

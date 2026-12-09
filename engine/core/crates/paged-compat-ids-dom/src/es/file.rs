@@ -525,9 +525,15 @@ fn read_only(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsVal
     Err(throw(ctx, "readOnlyProperty", "", &name, ""))
 }
 
+/// `cannotConvert()`: ExtendScript's error 44, a UnitValue asked for a unit
+/// it does not know (engine ADR 1371).
+fn cannot_convert(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    Err(throw(ctx, "cannotConvert", "", "", ""))
+}
+
 /// The natives the prelude builds `File` and `Folder` on.
 pub(crate) fn natives(ctx: &mut Context) -> boa_engine::JsObject {
-    let fns: [(&str, boa_engine::native_function::NativeFunctionPointer); 26] = [
+    let fns: [(&str, boa_engine::native_function::NativeFunctionPointer); 27] = [
         ("resolve", resolve),
         ("names", names),
         ("relative", relative),
@@ -554,6 +560,7 @@ pub(crate) fn natives(ctx: &mut Context) -> boa_engine::JsObject {
         ("decode", decode),
         ("unsupported", unsupported),
         ("readOnly", read_only),
+        ("cannotConvert", cannot_convert),
     ];
     let mut init = ObjectInitializer::new(ctx);
     for (name, f) in fns {

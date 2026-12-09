@@ -3075,6 +3075,7 @@ fn build_ops_from_mutation(snap: &NodeSnapshot, mutation: NodeMutation) -> Vec<O
                             .map(paged_mutate::operation::PathAnchorSpec::from_parse)
                             .collect(),
                         subpath_starts: snap.path_starts.clone(),
+                        subpath_open: None,
                     },
                 },
             ];

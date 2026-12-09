@@ -237,6 +237,22 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("preflight-remove", true),
     // Engine ADR 1370 — the census queue.
     ("active-script", true),
+    // Engine ADR 1372 — a page item's paths and their points.
+    ("paths", true),
+    ("path-member", true),
+    ("path-remove", true),
+    // Engine ADR 1373 — placed graphics, their links and a PDF's page.
+    ("graphics", true),
+    ("all-graphics", true),
+    ("graphic-member", true),
+    ("graphic-fit", true),
+    ("pdf-attribute", true),
+    ("pdf-place-preferences", true),
+    // Engine ADR 1374 — transparency and the general preferences.
+    ("transparency-settings", true),
+    ("blending-settings", true),
+    ("blending-setting", true),
+    ("general-preferences", true),
 ];
 
 /// The version of the scripting object model the adapter answers as

@@ -54,6 +54,12 @@ name = "allPageItems"
 type = "array"
 bind = "object:doc.frames"
 
+# Every placed graphic in it, front first (engine ADR 1373).
+[[member]]
+name = "allGraphics"
+type = "array"
+bind = "native:all-graphics"
+
 [[member]]
 name = "textFrames"
 type = "TextFrames"
