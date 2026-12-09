@@ -15,7 +15,7 @@
     "engine/core/crates/paged-gpu/src/vello_rs.rs": 6138,
     "engine/core/crates/idml-import/src/spread.rs": 5868,
     "modules/data/packages/data-bundle/src/session.ts": 5793,
-    "engine/core/crates/paged-canvas/src/channel.rs": 5675,
+    "engine/core/crates/paged-canvas/src/channel.rs": 5666,
     "engine/core/crates/idml-import/src/story.rs": 4741,
     "modules/image/glue/src/engine.ts": 4630,
     "modules/doc/docx-lower/src/lib.rs": 4424,

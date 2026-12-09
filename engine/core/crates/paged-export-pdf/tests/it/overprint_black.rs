@@ -45,8 +45,9 @@ fn exported_with(preference: Option<bool>, options: ExportOptions) -> (lopdf::Do
     let opts = PipelineOptions::default();
     let fonts = FontTable::build(&document, &opts);
     let mut doc = pipeline::build_document(&document, &opts).unwrap();
-    // Without a CMYK profile the build paints RGB; paint the sample's black
-    // as the black ink alone, as a build with one does.
+    // Without a CMYK profile the build shows the black ink as the naive
+    // conversion's black (engine ADR 1380); show it as a build with a
+    // profile does: the profile's grey of black ink alone (11 % in sRGB).
     for cmd in doc
         .pages
         .iter_mut()
@@ -55,21 +56,23 @@ fn exported_with(preference: Option<bool>, options: ExportOptions) -> (lopdf::Do
         if let DisplayCommand::FillPath { paint, .. } | DisplayCommand::StrokePath { paint, .. } =
             cmd
         {
-            if matches!(paint, Paint::Solid(c) if c.r == 0.0 && c.g == 0.0 && c.b == 0.0) {
-                *paint = Paint::Cmyk {
-                    c: 0.0,
-                    m: 0.0,
-                    y: 0.0,
-                    k: 1.0,
-                    // The profile's grey of black ink alone (11 % in sRGB).
-                    rgb: Color {
+            if let Paint::Cmyk {
+                c,
+                m,
+                y,
+                k,
+                rgb,
+                spot: None,
+            } = paint
+            {
+                if (*c, *m, *y, *k) == (0.0, 0.0, 0.0, 1.0) {
+                    *rgb = Color {
                         r: 0.0122,
                         g: 0.0122,
                         b: 0.0122,
-                        a: 1.0,
-                    },
-                    spot: None,
-                };
+                        a: rgb.a,
+                    };
+                }
             }
         }
     }

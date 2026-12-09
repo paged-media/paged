@@ -23,8 +23,9 @@
 //! flattened page against the engine's own raster.
 
 use paged_export_pdf::{
-    export_pdf, ExportError, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles,
-    ExportResult, FlattenText, FlattenerKind, FlattenerPreset, FlattenerSettings, PdfStandard,
+    export_pdf, ColorDestination, ExportColorPolicy, ExportError, ExportInkSettings, ExportInput,
+    ExportOptions, ExportProfiles, ExportResult, FlattenText, FlattenerKind, FlattenerPreset,
+    FlattenerSettings, PdfStandard,
 };
 use paged_renderer::pipeline::{self, FontTable, PipelineOptions};
 use paged_renderer::BytesResolver;
@@ -387,9 +388,14 @@ fn the_checker_catches_live_transparency_and_rgb() {
             "{needle:?} not caught:\n{violations}"
         );
     }
-    let plain = export(&built, PdfStandard::Pdf17, None, &stand_in_cmyk())
-        .unwrap()
-        .bytes;
+    // The sample's colours are CMYK swatches, which keep their inks
+    // (engine ADR 1380); written as sRGB they are the RGB X-1a forbids.
+    let srgb = ExportOptions {
+        color_policy: ExportColorPolicy::ConvertToDestination,
+        destination: ColorDestination::Srgb,
+        ..options(PdfStandard::Pdf17)
+    };
+    let plain = export_with(&built, srgb, &stand_in_cmyk()).unwrap().bytes;
     let violations = check(&plain, Level::X1a2001).join("\n");
     assert!(violations.contains("the RGB operator rg"), "{violations}");
 }
@@ -413,10 +419,34 @@ fn cmyk_fills(ops: &[lopdf::content::Operation]) -> Vec<[f32; 4]> {
 /// Engine ADR 1337 — 50 % black over a yellow box: the vector flattener
 /// draws no image, only opaque pieces: half black over the paper, and
 /// over the yellow the inks the two composite to (CMYK, as InDesign
-/// blends a CMYK document).
+/// blends a CMYK document). The black is `[Black]`, which overprints
+/// inside its group where the document asks (engine ADR 1357, as
+/// InDesign's own export writes it); the pieces are the knockout's, so
+/// the document's preference is off here, and on, the object is
+/// rasterised and reported.
 #[test]
 fn the_vector_flattener_replaces_an_opacity_by_opaque_pieces() {
-    let built = build("transparency");
+    let mut built = build("transparency");
+    let overprinting = export(
+        &built,
+        PdfStandard::PdfX1a,
+        Some(settings(FlattenerKind::Vector)),
+        &stand_in_cmyk(),
+    )
+    .unwrap();
+    assert!(
+        overprinting
+            .findings
+            .iter()
+            .any(|f| f.code == "transparency_rasterized"
+                && f.page_index == Some(1)
+                && f.message.contains("overprinting")),
+        "{:?}",
+        overprinting.findings
+    );
+    for page in &mut built.doc.pages {
+        page.list.overprint_black.on = false;
+    }
     let result = export(
         &built,
         PdfStandard::PdfX1a,

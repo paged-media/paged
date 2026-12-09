@@ -34,7 +34,8 @@ struct Exported {
 }
 
 /// A text frame whose story opens with a filled 60 pt inline frame,
-/// then a word.
+/// then a word. The frame is cyan: `[Black]` at 100 % overprints (engine
+/// ADR 1357), a graphics state of its own that would blur the count.
 fn package() -> Vec<u8> {
     use std::io::Write;
     let mut zip = zip::ZipWriter::new(std::io::Cursor::new(Vec::new()));
@@ -59,6 +60,7 @@ fn package() -> Vec<u8> {
         br#"<?xml version="1.0" encoding="UTF-8"?>
 <idPkg:Graphic xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging">
   <Color Self="Color/Black" Name="Black" Model="Process" Space="CMYK" ColorValue="0 0 0 100"/>
+  <Color Self="Color/Cyan" Name="Cyan" Model="Process" Space="CMYK" ColorValue="100 0 0 0"/>
 </idPkg:Graphic>"#,
     );
     put(
@@ -76,7 +78,7 @@ fn package() -> Vec<u8> {
         br#"<?xml version="1.0" encoding="UTF-8"?>
 <idPkg:Story xmlns:idPkg="http://ns.adobe.com/AdobeInDesign/idml/1.0/packaging">
 <Story Self="st1"><ParagraphStyleRange><CharacterStyleRange AppliedFont="Open Sans" PointSize="12">
-<Rectangle Self="a1" GeometricBounds="0 0 60 60" FillColor="Color/Black" StrokeWeight="0">
+<Rectangle Self="a1" GeometricBounds="0 0 60 60" FillColor="Color/Cyan" StrokeWeight="0">
 <AnchoredObjectSetting AnchoredPosition="InlinePosition"/>
 </Rectangle>
 <Content>x</Content>

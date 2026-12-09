@@ -78,8 +78,19 @@ test.describe("W2.12 — Preflight panel", () => {
     await expect(
       page.locator('[data-status-pill="validation-state"]'),
     ).toBeVisible({ timeout: 60_000 });
-    // This fixture exports cleanly → the "no findings" affordance.
-    await expect(page.locator("[data-preflight-clean]")).toBeVisible();
+    // The fixture declares a CMYK profile no browser host carries: its
+    // colours are written as their inks, and the export says the profile
+    // was missing (engine ADR 1380). That is its one finding, a warning.
+    const findings = page.locator("[data-preflight-finding]");
+    await expect(findings).toHaveCount(1);
+    await expect(findings.first()).toHaveAttribute(
+      "data-finding-code",
+      "cmyk_profile_unavailable",
+    );
+    await expect(findings.first()).toContainText("Coated FOGRA39");
+    await expect(
+      page.locator('[data-status-pill="validation-state"]'),
+    ).toHaveAttribute("data-tone", "warn");
   });
 
   test("AC-PREFLIGHT-2 — findings group by severity and jump to their page @feat:editor-shell.panels.preflight @feat:the-renderer.pdf-export @level:happy", async ({

@@ -96,9 +96,9 @@ fn prepress_idml(rect_fill: &str) -> Vec<u8> {
 /// profile-dependent tests locate one exactly the way
 /// `paged-color/tests/parity.rs` does — `PAGED_CMYK_PROFILE`, then
 /// `corpus/profiles/*.icc` (private corpus), then Adobe's recommended
-/// install. They skip when none is reachable; the *branch* that
-/// matters most (no profile ⇒ no ink lane) is pinned unconditionally
-/// by `ink_coverage_without_a_cmyk_profile_says_so_instead_of_reporting_zero`.
+/// install. They skip when none is reachable; the plates without one
+/// are pinned unconditionally by
+/// `ink_coverage_without_a_cmyk_profile_reads_the_documents_inks`.
 fn cmyk_profile() -> Option<Vec<u8>> {
     // ONE resolver for the whole workspace (env → corpus/profiles →
     // local Adobe install). Three hand-rolled copies used to disagree,
@@ -140,13 +140,10 @@ fn swatch_total_area_coverage_is_exact_and_needs_no_profile() {
 }
 
 #[test]
-fn ink_coverage_without_a_cmyk_profile_says_so_instead_of_reporting_zero() {
-    // The engine's ink lane only exists when a CMYK working profile is
-    // active: without one, `color_id_to_paint` cannot build a
-    // `Paint::Cmyk` and every swatch — including the rich black —
-    // resolves to display RGB. The collection must make that legible,
-    // because "no profile" and "all-RGB artwork" both bottom out at
-    // 0% separated and mean completely different things.
+fn ink_coverage_without_a_cmyk_profile_reads_the_documents_inks() {
+    // Engine ADR 1380 — a CMYK swatch keeps its inks without a profile,
+    // so the plates are the document's numbers on every host: the rich
+    // black separates as it does with a profile.
     let model = CanvasModel::load(
         "doc-1",
         &prepress_idml("Color/richblack"),
@@ -155,12 +152,18 @@ fn ink_coverage_without_a_cmyk_profile_says_so_instead_of_reporting_zero() {
     .expect("load");
     let rows = model.ink_coverage();
     assert_eq!(rows.len(), 1);
+    let row = &rows[0];
+    assert!(row.separation_available);
     assert!(
-        !rows[0].separation_available,
-        "no profile was supplied, so no ink lane exists"
+        (40.0..=60.0).contains(&row.separated_pct),
+        "half-page fill separated_pct = {}",
+        row.separated_pct
     );
-    assert_eq!(rows[0].separated_pixels, 0);
-    assert!(rows[0].total_pixels > 0, "the page still has pixels");
+    assert!(
+        (row.max_tac_pct - 240.0).abs() < 2.0,
+        "rich-black page max TAC = {}",
+        row.max_tac_pct
+    );
 
     // The swatch audit is unaffected — it never needed the profile.
     let rich = model

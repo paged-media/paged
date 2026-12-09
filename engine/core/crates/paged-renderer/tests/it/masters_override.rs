@@ -62,8 +62,10 @@ fn count_fills_at(
         .commands
         .iter()
         .filter(|cmd| match cmd {
+            // The colour shown: a CMYK swatch's paint keeps its inks
+            // (engine ADR 1380) beside it.
             DisplayCommand::FillPath {
-                paint: Paint::Solid(c),
+                paint: Paint::Solid(c) | Paint::Cmyk { rgb: c, .. },
                 transform,
                 ..
             } => {

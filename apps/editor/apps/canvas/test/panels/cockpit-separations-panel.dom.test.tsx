@@ -19,10 +19,10 @@
 
 // Separations & Ink Limit (paged.separations). Two readings: the swatch
 // ink limit (exact palette arithmetic, no profile needed) and the
-// rendered plates per page (the inkCoverage collection, which needs a
-// CMYK working profile). The public repository carries no ICC profile, so
-// the plate rows are asserted in their no-profile state: the panel must
-// say there is no ink lane, never report "no ink".
+// rendered plates per page (the inkCoverage collection, the document's
+// inks, which need no CMYK working profile either since engine ADR 1380).
+// The public repository carries no ICC profile, so the plate rows are
+// asserted without one.
 
 import { afterEach, describe, expect, test } from "bun:test";
 import { covers } from "@paged-media/test-kit";
@@ -128,19 +128,17 @@ describe("Separations: the swatch ink limit", () => {
 });
 
 describe("Separations: plates", () => {
-  test("without a working CMYK profile it says there is no ink lane, not that there is no ink", async () => {
+  test("without a working CMYK profile the plates are still read: the document's inks need none", async () => {
     covers("panel:paged.separations");
     const h = await mount();
     const coverage = (await h.client.collection("inkCoverage")) as Array<{
       separationAvailable: boolean;
     }>;
-    expect(coverage.map((c) => c.separationAvailable)).toEqual([false]);
-    expect(
-      h.root.querySelector("[data-separations-unavailable]")?.textContent,
-    ).toContain("No CMYK working profile is active");
-    expect(h.root.querySelector("[data-separations-no-plates]")).toBeNull();
-    // No page-coverage verdict without a lane to read it from.
-    expect(pill(h.root, "page-limit-state")).toBeNull();
+    // Engine ADR 1380: a CMYK swatch keeps its inks without a profile.
+    expect(coverage.map((c) => c.separationAvailable)).toEqual([true]);
+    expect(h.root.querySelector("[data-separations-unavailable]")).toBeNull();
+    // The page-coverage verdict has a lane to read it from.
+    expect(pill(h.root, "page-limit-state")?.text).toBe("Within limit");
   });
 
   test("no document: asks for one", async () => {

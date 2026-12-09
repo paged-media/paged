@@ -6459,21 +6459,12 @@ export interface InkCoverageSummary {
     pageId: PageId;
     pageIndex: number;
     /**
-     * **Check this first.** `false` means the document has no active
-     * CMYK working profile (none supplied at load, none named by the
-     * designmap that the host had registered, no soft proof), and
-     * therefore the renderer resolved every CMYK and spot swatch
-     * straight to display RGB — there is no ink lane at all and every
-     * figure below is structurally zero.
-     *
-     * That is a completely different condition from \"this page is all
-     * RGB artwork\", and a surface MUST NOT render them the same way:
-     * one says *activate a profile*, the other says *this content
-     * separates at the RIP*. Both produce `separatedPct == 0`.
-     *
-     * `SwatchSummary::totalAreaCoveragePct` is unaffected — it is
-     * palette arithmetic and needs no profile — so the swatch-level
-     * ink-limit audit still works when this is `false`.
+     * Whether the page has an ink lane. Always `true` since engine
+     * ADR 1380: a CMYK or spot swatch keeps its inks with or without a
+     * CMYK working profile, so the figures below are the document\'s
+     * numbers. An engine before it answered `false` without a profile,
+     * every figure then structurally zero, which a surface must not
+     * render as a page of RGB artwork.
      */
     separationAvailable: boolean;
     /**

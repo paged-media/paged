@@ -146,18 +146,6 @@ impl CanvasExportSession {
         // to the working space (the common "export to the working
         // condition" case).
         let cmyk_working = model.active_cmyk_profile().map(|b| b.to_vec());
-        // Engine ADR 1380 — a declared profile the host lacks is reported,
-        // never replaced unnoticed.
-        let profile_unavailable = if cmyk_working.is_none() {
-            let declared = &model.scene().designmap.color_settings.cmyk_profile;
-            declared
-                .as_deref()
-                .map(str::trim)
-                .filter(|n| !n.is_empty())
-                .map(str::to_owned)
-        } else {
-            None
-        };
         let output_intent = match &wire.output_intent_profile {
             Some(name) => match model.registered_profile(name) {
                 Some(bytes) => Some(bytes.to_vec()),
@@ -165,6 +153,19 @@ impl CanvasExportSession {
             },
             None => cmyk_working.clone(),
         };
+        // Engine ADR 1380 — a declared profile the host lacks is reported
+        // where the export would have used it, never replaced unnoticed.
+        let profile_unavailable =
+            if cmyk_working.is_none() && uses_the_cmyk_profile(&options, output_intent.is_some()) {
+                let declared = &model.scene().designmap.color_settings.cmyk_profile;
+                declared
+                    .as_deref()
+                    .map(str::trim)
+                    .filter(|n| !n.is_empty())
+                    .map(str::to_owned)
+            } else {
+                None
+            };
         if options.standard.is_pdfx() && output_intent.is_none() {
             return Err(format!(
                 "{} requires an output intent profile",
@@ -337,10 +338,20 @@ impl CanvasExportSession {
     }
 }
 
+/// Engine ADR 1380 — whether an export with `options` reaches for the
+/// document's CMYK profile: to tag its CMYK, to show CMYK as sRGB, or to
+/// convert into CMYK where no other output intent was given. An export
+/// that does none of these writes the same file with or without it.
+fn uses_the_cmyk_profile(options: &ExportOptions, other_output_intent: bool) -> bool {
+    options.icc_profiles.cmyk_fills()
+        || options.destination == ColorDestination::Srgb
+        || (options.color_policy == ExportColorPolicy::ConvertToDestination && !other_output_intent)
+}
+
 /// Engine ADR 1380 — the finding for a declared CMYK profile the host does
-/// not have: the export went on, its CMYK written as the numbers the
-/// document states, untagged, and every conversion through the naive
-/// formula, which is not what the document asked for.
+/// not have where the export would have used it: the export went on, its
+/// CMYK untagged and its conversions through the naive formula, which is
+/// not what the document asked for.
 pub(crate) fn profile_unavailable_finding(declared: &str) -> crate::channel::PreflightFinding {
     let profile = if declared == "$ID/" {
         "the default CMYK profile".to_string()
@@ -351,8 +362,8 @@ pub(crate) fn profile_unavailable_finding(declared: &str) -> crate::channel::Pre
         code: "cmyk_profile_unavailable".to_string(),
         severity: "warning".to_string(),
         message: format!(
-            "{profile} is not available: CMYK is written as the document's numbers without \
-             a profile, and colours convert with the naive formula"
+            "{profile} is not available: CMYK is written without it, and colours convert \
+             with the naive formula"
         ),
         page_index: None,
     }

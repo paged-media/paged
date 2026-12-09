@@ -725,14 +725,10 @@ impl CanvasModel {
 
     #[cfg(feature = "cpu")]
     fn compute_ink_coverage(&self) -> Vec<crate::channel::InkCoverageSummary> {
-        // The ink lane exists only when the build had a CMYK transform
-        // to resolve swatches through: `color_id_to_paint` needs BOTH
-        // an ICC transform and a CMYK-valued swatch to emit a
-        // `Paint::Cmyk`, and without the transform every CMYK and spot
-        // swatch collapses to `Paint::Solid` — display RGB with no ink
-        // decomposition. Mirror of the `cmyk_icc_profile` selection in
-        // `rebuild_pipeline_options`; keep the two in step.
-        let separation_available = self.proof_state.is_some() || self.icc_bytes.is_some();
+        // Engine ADR 1380 — a CMYK or spot swatch resolves to its inks with
+        // or without a CMYK profile, so the ink lane always exists: the
+        // plates are the document's numbers, which no profile changes.
+        let separation_available = true;
         let mut rows = Vec::with_capacity(self.built.pages.len());
         for (index, page) in self.built.pages.iter().enumerate() {
             let separation = paged_renderer::separate_built_page(page, INK_COVERAGE_DPI);

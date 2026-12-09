@@ -44,9 +44,10 @@
 // how much of the page the raster lane could actually decompose into
 // inks. Images, RGB/Lab swatches and gradients carry no ink
 // decomposition and are excluded — as UNKNOWN, not as blank. And when
-// `separationAvailable` is false there is no ink lane at all, which is
-// a different problem with a different fix. Both bottom out at 0%;
-// they must never render the same way.
+// `separationAvailable` is false (an engine before ADR 1380, without a
+// CMYK profile) there is no ink lane at all, which is a different
+// problem with a different fix. Both bottom out at 0%; they must never
+// render the same way.
 
 import { useMemo, useState } from "react";
 import {

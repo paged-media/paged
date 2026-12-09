@@ -27,15 +27,11 @@
 //    render and no resolution;
 //  * the PLATE lane is the rendered `inkCoverage` collection.
 //
-// One thing was MEASURED here rather than assumed, and it is the
-// opposite of what the panel's own prose leads you to expect: no CMYK
-// profiles ship bundled (see `color-settings-panel.tsx` — the ECI
-// artefacts are licence-gated), yet `separationAvailable` comes back
-// TRUE for the generated fixtures and Black reports real area. A named
-// working profile is what the CHROMATIC plates need; K decomposes
-// without one. So the plate lane IS exercised here (AC-SEP-4) and the
-// no-profile branch is the one this suite cannot reach — it needs a
-// registered .icc, which is a Color Settings fixture, not this file's.
+// No CMYK profiles ship bundled (see `color-settings-panel.tsx` — the
+// ECI artefacts are licence-gated), and none is needed: a CMYK swatch
+// keeps its inks without one (engine ADR 1380), so `separationAvailable`
+// is TRUE for the generated fixtures and every process plate reports
+// real area. The plate lane IS exercised here (AC-SEP-4).
 
 import { test, expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
