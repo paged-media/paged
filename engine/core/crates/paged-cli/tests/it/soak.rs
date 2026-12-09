@@ -91,15 +91,19 @@ const OPS: [&str; 7] = [
 ];
 
 /// Each operation's p95 target in milliseconds: on the debug build the
-/// tests run (a loaded CI runner), and on a release build.
+/// tests run (a CI runner), and on a release build (the 10 000-job soak).
+/// Each is about 1.5 times the worst p95 measured, rounded up to the next
+/// 250 ms (engine ADR 1365): the release column over three runs on a
+/// machine other work kept at a load of 10 to 18 on 16 cores, so the
+/// tail is mostly that load's; the p50 is the operation's own cost.
 const TARGETS: [(&str, f64, f64); 7] = [
-    ("jobs:export", 30_000.0, 1_000.0),
-    ("jobs:merge", 30_000.0, 1_000.0),
-    ("jobs:script", 20_000.0, 1_000.0),
+    ("jobs:export", 30_000.0, 1_250.0),
+    ("jobs:merge", 30_000.0, 1_250.0),
+    ("jobs:script", 20_000.0, 1_250.0),
     ("jobs:fail", 20_000.0, 1_250.0),
     ("soap:script", 20_000.0, 500.0),
     ("soap:export", 30_000.0, 750.0),
-    ("soap:fail", 20_000.0, 500.0),
+    ("soap:fail", 20_000.0, 750.0),
 ];
 
 /// A server started by the `paged` binary, killed when dropped.
@@ -327,10 +331,7 @@ fn run_soap(addr: SocketAddr, op: &str, client: usize) -> Result<(), String> {
     };
     let xml = format!(
         r#"<?xml version="1.0" encoding="UTF-8"?><SOAP-ENV:Envelope xmlns:SOAP-ENV="http://schemas.xmlsoap.org/soap/envelope/" xmlns:IDSP="http://ns.adobe.com/InDesign/soap/"><SOAP-ENV:Body><IDSP:RunScript><runScriptParameters><scriptText>{}</scriptText><scriptLanguage>javascript</scriptLanguage></runScriptParameters></IDSP:RunScript></SOAP-ENV:Body></SOAP-ENV:Envelope>"#,
-        source
-            .replace('&', "&amp;")
-            .replace('<', "&lt;")
-            .replace('>', "&gt;")
+        paged_fmt::xml::escape_text(&source)
     );
     let (status, body) = http(addr, "POST", "/service", "text/xml", xml.as_bytes());
     let answer = String::from_utf8_lossy(&body);
