@@ -213,13 +213,15 @@ fn paged_serve_restarts_a_crashed_instance_and_answers_the_next_call() {
     }
     // A script past the limit is stopped by its own budget (the engine's
     // default, with no supervisor deadline behind it): an error of the
-    // call's script, the instance untouched.
+    // call's script, the instance untouched. Which of the budget's limits
+    // comes first (the wall clock on a debug build, the loop count on a
+    // release one) is the build's speed, not the test's to say.
     let (status, body) = run_call(addr, &doc, "while (true) {}");
     assert_eq!(status, 200, "{body}");
     assert!(
         body["error"]
             .as_str()
-            .is_some_and(|e| e.contains("wall-clock")),
+            .is_some_and(|e| e.starts_with("runtime budget exceeded")),
         "{body}"
     );
     // Each crash restarted the instance, and the restart is measured.

@@ -322,14 +322,10 @@ describe("host.model's runs", () => {
       },
     };
     const model = bundleHostModel(
-      () => client as never,
-      {} as ObjectsSurface,
-      {
-        read() {},
-        write() {},
-        documents() {},
-      },
       "com.example.brand",
+      () => ({ client: client as never }),
+      {} as ObjectsSurface,
+      { read() {}, write() {}, documents() {} },
     );
     expect(await model.activeDocument()).toBeNull();
     expect(sent).toHaveLength(1);

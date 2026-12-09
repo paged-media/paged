@@ -818,15 +818,15 @@ const MODEL_RUN_BUDGET = { wallClockMs: 0 } as const;
  *  over the editor's client, a `plugin:` address the run names answered by
  *  the bundle's own (gated) `objects`, under {@link MODEL_RUN_BUDGET}. Each
  *  run acts for the bundle `pluginId` (engine ADR 1343, amendment 1): a
- *  label it writes is the bundle's own `x-paged:<id>` one, or refused. */
+ *  label it writes in the plug-ins' namespace is its own `x-paged:<id>`. */
 export function bundleHostModel(
-  client: () => PagedClient,
+  pluginId: string,
+  editor: () => { readonly client: PagedClient },
   objects: ObjectsSurface,
   gate: ModelGate,
-  pluginId: string,
 ): ModelSurface {
   const send: ScriptSend = (message) =>
-    client().send(
+    editor().client.send(
       message as Parameters<PagedClient["send"]>[0],
     ) as ReturnType<ScriptSend>;
   return createModelSurface({
