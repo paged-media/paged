@@ -55,7 +55,9 @@ it is written. Once a run: acting otherwise later throws, and nothing but the ru
 runs every model call of a plug-in so, from its manifest (`actsFor`: the id, and `labels` when the
 manifest states `capabilities.document.labels`), so the identity is the host's, not the plug-in's
 word; its raw `host.mutate` door holds the same rule (`labels.ts`). The permission is off unless
-stated (the owner's decision O4).
+stated (the owner's decision O4). The drivers that are the operator's or a test's, not a
+plug-in's, state it: paged-node's own (its `run` modules write plain labels as a `paged.*` script
+does), the SDK harness's neutral host and the editor's headless test driver.
 
 **Evidence.** `crates/paged-script/tests/it/host_functions/document.rs` `run_as` (its own key
 written; another plug-in's refused through `setDocumentMetadata` with and without a caller,

@@ -292,7 +292,12 @@ photo.fit("FrameToContent");
 the script's own on an item, a page or the document — `frame.set("labels[job]",
 "4711")`, `doc.get("labels[client]")` — plain text, kept as IDML keeps
 `insertLabel`'s (engine ADR 1343); `x-paged:<plugin>` keys stay the plug-ins',
-with their JSON envelope.
+with their JSON envelope. A run that acts for a plug-in
+(`paged.runAs(id, { labels })`, the first statement of a plug-in's
+`host.model` run) writes that plug-in's own `x-paged:<id>` key and, only with
+`labels: true` (its manifest's `capabilities.document.labels`), plain labels;
+never another plug-in's, and a later `runAs` cannot change whom it acts for
+(engine ADR 1343, amendment 1).
 
 `everyItem()` operates on every item at once: a read answers an array, a write
 sets every item as one `paged.batch` per document (all or nothing), a method
