@@ -60,6 +60,8 @@ out.push(blend(made.transparencySettings));
 made.transparencySettings.blendingSettings.blendMode = 2020625769;
 out.push(String(made.transparencySettings.blendingSettings.blendMode));
 var text = page.textFrames.add({ geometricBounds: [420, 72, 480, 288], contents: "Half" });
+// In the face the case brings, not the template's default (Minion Pro).
+text.texts[0].appliedFont = "Open Sans\tRegular";
 text.contentTransparencySettings.blendingSettings.opacity = 50;
 out.push(blend(text.contentTransparencySettings));
 var s = box.fillTransparencySettings;

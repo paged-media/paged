@@ -6,7 +6,7 @@
     "locale": "GERMAN_LOCALE"
   },
   "date": "2026-12-09",
-  "inputs": "b741c0d60da087fac4d7fd109e7692fe449e4c9418f0b9c2dfe4e3e309a369b1",
+  "inputs": "b60e79a96e2a15378e480a650e7d9d556f8ef4acc877bea85b29810e87ccc5fc",
   "result": [
     "NORMAL 100 | NORMAL 100 | NORMAL 100 | NORMAL 100",
     "MULTIPLY 60 | DARKEN 45 | NORMAL 33.5",
@@ -34,8 +34,8 @@
   "exports": [
     {
       "path": "output/transparency.pdf",
-      "bytes": 10141,
-      "sha256": "19521bee8bcd097ee676a428f9c9383741823ca4ee57d159cc3674f2e925f712"
+      "bytes": 23247,
+      "sha256": "f7c5cdd5c125dc345777e5b3c4ea3c035f891f0ce5b01e8e55fe0a814d21c4af"
     }
   ]
 }

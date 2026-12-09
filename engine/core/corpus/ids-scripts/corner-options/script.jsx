@@ -47,6 +47,8 @@ box.bottomRightCornerOption = CornerOptions.INVERSE_ROUNDED_CORNER;
 box.bottomRightCornerRadius = 30;
 out.push(corners(box));
 var frame = page.textFrames.add({ geometricBounds: [288, 72, 432, 288], contents: "Rounded" });
+// In the face the case brings, not the template's default (Minion Pro).
+frame.texts[0].appliedFont = "Open Sans\tRegular";
 frame.properties = {
     topLeftCornerOption: CornerOptions.ROUNDED_CORNER,
     topRightCornerOption: CornerOptions.ROUNDED_CORNER,

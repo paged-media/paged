@@ -6,7 +6,7 @@
     "locale": "GERMAN_LOCALE"
   },
   "date": "2026-12-09",
-  "inputs": "031fac7fb06b72cb95941d61b75842c12dd1528ade4800e5e407555e7323fe5c",
+  "inputs": "fa544b0a2f8fd4869c71cf43e5ad90699f8f439c0c7f11f98e93b7276a81976a",
   "result": [
     "1 CLOSED_PATH 4 0 Rectangle",
     "[[100,100],[100,200],[300,200],[300,100]]",
@@ -62,8 +62,8 @@
   "exports": [
     {
       "path": "output/paths.pdf",
-      "bytes": 7586,
-      "sha256": "e7e8bd97c083a81b7d40182c912d76d0d45e3be3bc072e1832a6060e59892b41"
+      "bytes": 20739,
+      "sha256": "7d525f29c2b554cc6e16ce1fac75aabf57275cbc43e2ed1a1cb4800248acea33"
     }
   ]
 }

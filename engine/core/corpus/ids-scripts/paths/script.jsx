@@ -82,6 +82,8 @@ var oval = page.ovals.add({ geometricBounds: [500, 300, 600, 400], strokeWeight:
 var op = oval.paths[0];
 out.push([String(op.pathType), op.pathPoints.length, String(op.pathPoints[0].pointType), r(op.entirePath)].join(" "));
 var tf = page.textFrames.add({ geometricBounds: [600, 100, 650, 250], contents: "Path" });
+// In the face the case brings, not the template's default (Minion Pro).
+tf.texts[0].appliedFont = "Open Sans\tRegular";
 out.push([tf.paths.length, String(tf.paths[0].pathType), tf.paths[0].pathPoints.length].join(" "));
 
 app.scriptPreferences.measurementUnit = MeasurementUnits.MILLIMETERS;

@@ -6,7 +6,7 @@
     "locale": "GERMAN_LOCALE"
   },
   "date": "2026-12-09",
-  "inputs": "3aef3f5a40d8fb5f75e62e68a652316a16cea346c22abdb8fe5e5b75f90a6e1a",
+  "inputs": "cf72fca22301c35a41fcdcc5a100496017d594e7a50986461d888a44bb639b73",
   "result": [
     "ROUNDED_CORNER 24 BEVEL_CORNER 18 INSET_CORNER 12 INVERSE_ROUNDED_CORNER 30",
     "ROUNDED_CORNER 9 ROUNDED_CORNER 9 ROUNDED_CORNER 9 ROUNDED_CORNER 9",
@@ -49,8 +49,8 @@
   "exports": [
     {
       "path": "output/corners.pdf",
-      "bytes": 8502,
-      "sha256": "54545cf391990bc25708cd8dea86209c8171ebb8dab59af6539d8ddc9766bf5f"
+      "bytes": 21576,
+      "sha256": "963597e996c2602b9bf1a18281069ac5028e1319f99d038c0c4b8548b4b7c8c6"
     }
   ]
 }
