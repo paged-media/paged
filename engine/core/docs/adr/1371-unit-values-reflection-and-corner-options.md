@@ -1,16 +1,20 @@
-# ADR 1371 — ExtendScript's UnitValue, reflection and `__count__`; an item's corner options
+# ADR 1371 — ExtendScript's UnitValue, reflection, `__count__` and XML objects; an item's corner options
 
 - **Status:** Accepted 2026-12-09. Amends
   [ADR 1326](1326-extendscript-runs-as-extendscript-and-conformance-is-measured.md) (the ExtendScript layer) and
-  [ADR 1344](1344-indesigns-page-items-and-rulers-map-onto-pageds-model.md) (page items).
+  [ADR 1344](1344-indesigns-page-items-and-rulers-map-onto-pageds-model.md) (page items) and
+  [ADR 1358](1358-xml-import-placement-export-and-xpath.md) (where the XML reader and XPath
+  live).
 - **Scope:** Phase 8, coverage track, of
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md):
   `paged-compat-ids-dom` (`src/es/prelude.js`: `UnitValue`, `Reflection`, `ReflectionInfo`,
   `reflect`, `__count__`; `src/es/file.rs`, the `cannotConvert` native; `src/es/mod.rs`, the
   runtime's listing and `ERROR_MEMBERS`; `src/dom/mod.rs`, a DOM object's `reflect`;
   `dom/errors.toml`, error 44; `dom/enums/CornerOptions.toml`; `dom/classes/PageItem.toml`, the
-  eight corner members), the conformance cases `unit-value` and `corner-options`,
-  `docs/reference/ids-dom.json`, `ids-conformance.json`.
+  eight corner members; `src/es/xml.js`, `src/es/xml.rs`, `src/es/dialect.rs`, the attribute
+  step; `dom/errors.toml`, error 62), `paged-host-api` (`xml_read`, `xpath`, the `xml`
+  feature) and `paged-host` (their re-export), the conformance cases `unit-value`,
+  `corner-options` and `xml-objects`, `docs/reference/ids-dom.json`, `ids-conformance.json`.
 
 ## Context
 
@@ -19,7 +23,10 @@ already has the capability for: ExtendScript's `UnitValue` (`as`, `convert`, `ba
 reflection every ExtendScript object answers (`obj.reflect.properties`), the property count
 `__count__`, the members a caught error has of its own (`e.number`, `e.line`), and a page
 item's corner effects (`topLeftCornerOption`, `topLeftCornerRadius`, …), which paged's model
-holds as `frameCornerOption*` and `frameCornerRadius*`.
+holds as `frameCornerOption*` and `frameCornerRadius*`. After the census became transitive
+(ADR 1370, item 6), E4X's XML objects (`toXMLString`, `xpath`, `children`, `text`) weigh
+most among the members a server script uses that paged has the capability for: XML import
+reads XML and evaluates XPath already.
 
 ## Decision
 
@@ -66,6 +73,30 @@ holds as `frameCornerOption*` and `frameCornerRadius*`.
    InDesign. The `corner-options` case writes a rectangle's corners one by one and a text
    frame's through `properties`, reads them back in points and millimetres, and compares the
    page's PDF.
+7. **ExtendScript's XML objects.** `XML`, `XMLList` and `QName` are E4X's, written in
+   `src/es/xml.js` over two natives (`src/es/xml.rs`): the text is read by the engine's XML
+   reader and queried by its XPath subset, the ones XML import and
+   `evaluateXPathExpression` use (ADR 1358). Both move from `paged-host` into
+   `paged-host-api` (`xml_read`, `xpath`, behind its `xml` feature, which the wasm builds
+   leave off), so the adapter reaches them; `paged-host` re-exports them under their old
+   paths, and `xpath::evaluate_tree` runs the subset over a tree read from text. A script
+   reaches the children by name (`x.Item`, a Proxy), by method (`children`, `child`,
+   `elements`, `descendants`, `text`, `attribute`, `attributes`, `parent`, `childIndex`,
+   `name`, `localName`, `nodeKind`, `length`, `hasSimpleContent`, `hasComplexContent`,
+   `copy`, `appendChild`, `contains`), by E4X's attribute step (`x.@id`, `x.@*`, which the
+   dialect rewrites to the method calls) and by `xpath`; `toXMLString` and `toString` write
+   it back with E4X's pretty printing (`XML.prettyPrinting`, `prettyIndent`). What InDesign
+   20.0.1 answers where E4X says otherwise is followed: an `XMLList` is also an instance of
+   `XML`, `parent()` of a root or a copy is `null`, text that is not well-formed is
+   `SyntaxError` 62 (`xmlSyntax`). Comments and processing instructions are not kept (the
+   reader drops them; `ignoreComments = false` is refused and counted). Not here: XML
+   literals, `for each`, `..`, the filter `.(…)`, writes to a child by name, and namespaces
+   (the reader drops prefixes). Where paged differs and the case leaves it out: `typeof` of an
+   XML object is `"object"` (InDesign's `"xml"`), two reads of one node are `===` (in
+   InDesign only `==`), `elements(name)` answers the children so named (InDesign 20.0.1
+   answers none, for any name), a child whose name is a method's (`x.name`) answers the
+   method, and XPath beyond the subset (`count()`, `starts-with()`) is refused, naming what.
+   The `xml-objects` case reads a find-change query's XML, recorded with InDesign 20.0.1.
 
 ## Consequences
 

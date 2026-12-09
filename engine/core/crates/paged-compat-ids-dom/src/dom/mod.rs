@@ -35,9 +35,9 @@ mod doc;
 pub(crate) mod export;
 mod find;
 mod footnotes;
+mod graphics;
 mod grep;
 mod images;
-mod graphics;
 mod items;
 mod joboptions;
 mod jobs;
@@ -45,12 +45,14 @@ mod layout;
 mod links;
 mod paths;
 pub(crate) mod presets;
+mod scales;
 mod scripts;
 mod server;
 pub(crate) mod setup;
 mod tables;
 mod text;
 mod transparency;
+mod ucf;
 mod xml;
 
 pub(crate) use jobs::Preflight;
@@ -664,6 +666,18 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             Ok(true.into())
         }
         Bind::Native {
+            resolver: "item-scale",
+        } => {
+            scales::item_set(ctx, &r, def, member)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "graphic-scale",
+        } => {
+            scales::graphic_set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
             resolver: "path-member",
         } => {
             paths::set(ctx, &r, def, member, &value)?;
@@ -929,6 +943,7 @@ fn get_property(
             "style-groups" | "inset-spacing" => layout::get(ctx, r, class, member, resolver),
             "table-counts" | "cell-name" => tables::get(ctx, r, class, member, resolver),
             "footnote-contents" => footnotes::get(ctx, r, class, member),
+            "footnote-story-offset" => footnotes::story_offset(ctx, r, class, member),
             "table-lines" | "line-index" | "line-cells" | "line-size" | "line-parent" => {
                 tables::line_get(ctx, r, class, member, resolver)
             }
@@ -968,6 +983,8 @@ fn get_property(
             "graphics" => graphics::graphics(ctx, r),
             "all-graphics" => graphics::all_graphics(ctx, r, class, member),
             "graphic-member" => graphics::get(ctx, r, class, member),
+            "item-scale" => scales::item_get(ctx, r, member),
+            "graphic-scale" => scales::graphic_get(ctx, r, class, member),
             "pdf-attribute" => graphics::pdf_attribute_get(ctx, r, class, member),
             "pdf-place-preferences" => own_object(ctx, "PDFPlacePreference"),
             "blending-setting" => transparency::get(ctx, r, class, member),
@@ -1041,6 +1058,9 @@ pub(crate) fn call(
         Bind::Native {
             resolver: "import-file",
         } => presets::import_file(ctx, class, member, args),
+        Bind::Native {
+            resolver: resolver @ ("package-ucf" | "unpackage-ucf"),
+        } => ucf::call(ctx, class, member, resolver, args),
         Bind::Native {
             resolver: "document-preset-remove",
         } => setup::remove_preset(ctx, r, class, member),

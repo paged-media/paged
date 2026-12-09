@@ -230,3 +230,17 @@ bind = "native:preflight-processes"
 name = "activeScript"
 type = "file"
 bind = "native:active-script"
+
+# A folder packed as a UCF container with a MIME type, and a container
+# unpacked into a folder (engine ADR 1370, the engine's UCF container).
+[[member]]
+name = "packageUCF"
+kind = "method"
+type = "undefined"
+bind = "native:package-ucf"
+
+[[member]]
+name = "unpackageUCF"
+kind = "method"
+type = "undefined"
+bind = "native:unpackage-ucf"

@@ -601,13 +601,19 @@ fn objects_reflect_and_count_their_members() {
         )
     );
     let e = err(&mut host, "var o = { a: 1 }; o.__count__ = 9;");
-    assert_eq!((e.number, e.message.as_str()), (46, "__count__ is read only"));
+    assert_eq!(
+        (e.number, e.message.as_str()),
+        (46, "__count__ is read only")
+    );
     let caught = ok(
         &mut host,
         "var names; try { null.x; } catch (e) { names = [typeof e.number, typeof e.line, \
          typeof e.fileName, typeof e.source].join(' '); } names",
     );
-    assert_eq!(caught, IdsValue::String("number number string string".into()));
+    assert_eq!(
+        caught,
+        IdsValue::String("number number string string".into())
+    );
     for name in paged_compat_ids_dom::es::ERROR_MEMBERS {
         assert!(
             paged_compat_ids_dom::es::runtime_member_names().contains(&name.to_string()),

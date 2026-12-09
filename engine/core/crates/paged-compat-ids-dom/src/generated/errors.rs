@@ -234,6 +234,18 @@ pub static ERRORS: &[ErrorDef] = &[
         source: Source::Paged,
     },
     ErrorDef {
+        code: "scaleValue",
+        number: 11268,
+        message: "The requested value is not a valid scale value.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "xmlSyntax",
+        number: 62,
+        message: "{detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
         code: "xmlMalformed",
         number: 97318,
         message: "{detail}",

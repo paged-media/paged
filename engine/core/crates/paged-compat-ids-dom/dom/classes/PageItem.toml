@@ -186,6 +186,20 @@ type = "number"
 units = "angle"
 bind = "native:rotation-angle"
 
+# The item's scales in percent, its transform's (engine ADR 1370); written,
+# InDesign scales the path and content and reads 100 after: not yet.
+[[member]]
+name = "absoluteHorizontalScale"
+type = "number"
+access = "rw"
+bind = "native:item-scale"
+
+[[member]]
+name = "absoluteVerticalScale"
+type = "number"
+access = "rw"
+bind = "native:item-scale"
+
 [[member]]
 name = "parentPage"
 type = "Page|enum:NothingEnum"

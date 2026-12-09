@@ -523,17 +523,41 @@ fn transparency_settings_read_and_write_paged_s_blending_rows() {
          /@fill-transparency-settings/@blending-settings|true|0.5|/@general-preferences"
     );
     for (source, number, code) in [
-        ("box.transparencySettings.blendingSettings.opacity = 150;", 30477, "invalidValue"),
-        ("box.transparencySettings.blendingSettings.opacity = '50';", 30477, "invalidValue"),
-        ("box.transparencySettings.blendingSettings.blendMode = 3;", 30477, "invalidValue"),
-        ("box.transparencySettings = {blendingSettings: {opacity: 30}};", 30474, "readOnly"),
-        ("app.generalPreferences.ungroupRemembersLayers = 3;", 30477, "invalidValue"),
+        (
+            "box.transparencySettings.blendingSettings.opacity = 150;",
+            30477,
+            "invalidValue",
+        ),
+        (
+            "box.transparencySettings.blendingSettings.opacity = '50';",
+            30477,
+            "invalidValue",
+        ),
+        (
+            "box.transparencySettings.blendingSettings.blendMode = 3;",
+            30477,
+            "invalidValue",
+        ),
+        (
+            "box.transparencySettings = {blendingSettings: {opacity: 30}};",
+            30474,
+            "readOnly",
+        ),
+        (
+            "app.generalPreferences.ungroupRemembersLayers = 3;",
+            30477,
+            "invalidValue",
+        ),
     ] {
         let e = err(
             &mut host,
             &format!("{OPEN}var box = doc.pages[0].rectangles.add();\n{source}"),
         );
-        assert_eq!((e.number, e.paged_code.as_str()), (number, code), "{source}");
+        assert_eq!(
+            (e.number, e.paged_code.as_str()),
+            (number, code),
+            "{source}"
+        );
     }
     let e = err(
         &mut host,

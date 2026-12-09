@@ -52,7 +52,12 @@ mod state;
 #[cfg(feature = "test-host")]
 mod test_host;
 mod types;
+pub mod ucf;
 mod xml;
+#[cfg(feature = "xml")]
+pub mod xml_read;
+#[cfg(feature = "xml")]
+pub mod xpath;
 
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;

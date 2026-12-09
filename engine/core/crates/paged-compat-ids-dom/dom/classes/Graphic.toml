@@ -64,3 +64,30 @@ name = "getElements"
 kind = "method"
 type = "array"
 bind = "native:get-elements"
+
+# The picture's scales in percent (engine ADR 1370): inside its frame, and
+# composed with the frame's; written, the picture scales along that axis
+# about its top-left.
+[[member]]
+name = "absoluteHorizontalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"
+
+[[member]]
+name = "absoluteVerticalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"
+
+[[member]]
+name = "horizontalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"
+
+[[member]]
+name = "verticalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"

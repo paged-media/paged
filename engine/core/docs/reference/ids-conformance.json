@@ -1,32 +1,32 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 61,
+  "cases": 65,
   "dimensions": {
     "console": {
-      "pass": 61
+      "pass": 65
     },
     "error": {
-      "pass": 61
+      "pass": 65
     },
     "exports": {
-      "n/a": 45,
-      "pass": 16
+      "n/a": 47,
+      "pass": 18
     },
     "pdf": {
       "fail": 2,
-      "n/a": 54,
-      "pass": 5
+      "n/a": 57,
+      "pass": 6
     },
     "result": {
-      "pass": 61
+      "pass": 65
     },
     "state": {
       "fail": 1,
-      "n/a": 13,
-      "pass": 47
+      "n/a": 15,
+      "pass": 49
     }
   },
-  "passing": 58,
+  "passing": 62,
   "results": {
     "active-script": {
       "console": "pass",
@@ -326,6 +326,18 @@
       "result": "pass",
       "state": "pass"
     },
+    "footnote-story-offset": {
+      "console": "pass",
+      "covers": [
+        "storyOffset",
+        "Footnote"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "footnotes": {
       "console": "pass",
       "covers": [
@@ -337,6 +349,20 @@
       "error": "pass",
       "exports": "n/a",
       "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "graphic-scales": {
+      "console": "pass",
+      "covers": [
+        "absoluteHorizontalScale",
+        "absoluteVerticalScale",
+        "horizontalScale",
+        "verticalScale"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "pass",
       "result": "pass",
       "state": "pass"
     },
@@ -863,6 +889,18 @@
       "result": "pass",
       "state": "pass"
     },
+    "ucf-package": {
+      "console": "pass",
+      "covers": [
+        "packageUCF",
+        "unpackageUCF"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
     "uncaught-error": {
       "console": "pass",
       "covers": [
@@ -1011,6 +1049,29 @@
       "state": {
         "fail": "state.documents[0].stories[1]: InDesign \"Dear ﻿Grace﻿, now only ﻿5.00﻿!\", paged \"Dear Grace, now only 5.00!\""
       }
+    },
+    "xml-objects": {
+      "console": "pass",
+      "covers": [
+        "XML",
+        "XMLList",
+        "toXMLString",
+        "xpath",
+        "children",
+        "text",
+        "elements",
+        "attribute",
+        "descendants",
+        "appendChild",
+        "copy",
+        "prettyPrinting",
+        "prettyIndent"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
     }
   },
   "runner": "adapter",

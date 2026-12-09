@@ -197,12 +197,12 @@ pub(crate) fn is_valid(ctx: &mut Context, t: &Target) -> JsResult<bool> {
     })
 }
 
+/// A live path's or point's place: the document, the item, the path's
+/// index, the point's, and the item's contours.
+type Place = (u32, String, usize, Option<usize>, Vec<Contour>);
+
 /// The path's or point's place, or InDesign's error for one that is gone.
-fn live(
-    ctx: &mut Context,
-    r: &DomRef,
-    member: &str,
-) -> JsResult<(u32, String, usize, Option<usize>, Vec<Contour>)> {
+fn live(ctx: &mut Context, r: &DomRef, member: &str) -> JsResult<Place> {
     let class = super::CLASSES[r.class].name;
     let Target::Path {
         doc,
@@ -233,10 +233,10 @@ fn path_object(ctx: &mut Context, r: &DomRef, path: usize) -> JsResult<JsValue> 
     let Target::Path { doc, item, .. } = &r.target else {
         return Ok(JsValue::undefined());
     };
-    let spec = r.specifier.rsplit_once("/path-point").map_or(
-        r.specifier.as_str(),
-        |(s, _)| s,
-    );
+    let spec = r
+        .specifier
+        .rsplit_once("/path-point")
+        .map_or(r.specifier.as_str(), |(s, _)| s);
     Ok(dom_object(
         ctx,
         DomRef {
@@ -290,7 +290,11 @@ fn entire_path(ctx: &mut Context, c: &Contour, s: (f64, f64)) -> JsValue {
         if plain(p) {
             out.push(xy(ctx, p.anchor, s));
         } else {
-            let triple = [xy(ctx, p.left, s), xy(ctx, p.anchor, s), xy(ctx, p.right, s)];
+            let triple = [
+                xy(ctx, p.left, s),
+                xy(ctx, p.anchor, s),
+                xy(ctx, p.right, s),
+            ];
             out.push(JsArray::from_iter(triple, ctx).into());
         }
     }
@@ -339,13 +343,28 @@ pub(crate) fn get(
                     .map_or(JsValue::undefined(), Into::into)),
                 "index" => Ok(JsValue::from(k as u32)),
                 "parent" => path_object(ctx, r, path),
-                "properties" => properties(ctx, r, class, &["anchor", "index", "leftDirection", "parent", "pointType", "rightDirection"]),
+                "properties" => properties(
+                    ctx,
+                    r,
+                    class,
+                    &[
+                        "anchor",
+                        "index",
+                        "leftDirection",
+                        "parent",
+                        "pointType",
+                        "rightDirection",
+                    ],
+                ),
                 _ => Err(super::not_run(ctx, class, member, member.bind)),
             }
         }
-        (None, "properties") => {
-            properties(ctx, r, class, &["entirePath", "index", "parent", "pathType"])
-        }
+        (None, "properties") => properties(
+            ctx,
+            r,
+            class,
+            &["entirePath", "index", "parent", "pathType"],
+        ),
         _ => Err(super::not_run(ctx, class, member, member.bind)),
     }
 }
@@ -368,11 +387,7 @@ fn properties(
 }
 
 /// A point a script wrote, in points: `[x, y]`, numbers or measurements.
-fn read_xy(
-    ctx: &mut Context,
-    value: &JsValue,
-    (h, v): (f64, f64),
-) -> JsResult<Option<[f64; 2]>> {
+fn read_xy(ctx: &mut Context, value: &JsValue, (h, v): (f64, f64)) -> JsResult<Option<[f64; 2]>> {
     let Some(obj) = value.as_object().filter(|o| o.is_array()) else {
         return Ok(None);
     };
@@ -405,7 +420,13 @@ fn unit_of(per: f64) -> &'static str {
         .map_or("pt", |(u, _)| u)
 }
 
-fn bad_value(ctx: &mut Context, class: &ClassDef, member: &MemberDef, value: &JsValue, wanted: &str) -> JsError {
+fn bad_value(
+    ctx: &mut Context,
+    class: &ClassDef,
+    member: &MemberDef,
+    value: &JsValue,
+    wanted: &str,
+) -> JsError {
     match received(ctx, value) {
         Ok(got) => throw(
             ctx,
@@ -454,7 +475,11 @@ fn read_entire(
             return Err(bad(ctx));
         }
         let (l, a, r) = (t.get(0, ctx)?, t.get(1, ctx)?, t.get(2, ctx)?);
-        match (read_xy(ctx, &l, s)?, read_xy(ctx, &a, s)?, read_xy(ctx, &r, s)?) {
+        match (
+            read_xy(ctx, &l, s)?,
+            read_xy(ctx, &a, s)?,
+            read_xy(ctx, &r, s)?,
+        ) {
             (Some(left), Some(anchor), Some(right)) => out.push(Point {
                 anchor,
                 left,
@@ -586,7 +611,12 @@ fn smooth(c: &mut Contour, k: usize) {
     p.right = [p.anchor[0] + u[0] * ahead, p.anchor[1] + u[1] * ahead];
 }
 
-fn set_properties(ctx: &mut Context, r: &DomRef, class: &ClassDef, value: &JsValue) -> JsResult<()> {
+fn set_properties(
+    ctx: &mut Context,
+    r: &DomRef,
+    class: &ClassDef,
+    value: &JsValue,
+) -> JsResult<()> {
     let Some(obj) = value.as_object() else {
         return Ok(());
     };

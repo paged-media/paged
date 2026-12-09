@@ -139,6 +139,8 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("extract-label", true),
     ("apply-object-style", true),
     ("rotation-angle", true),
+    ("item-scale", true),
+    ("graphic-scale", true),
     ("move", true),
     ("resize", true),
     ("duplicate", true),
@@ -214,6 +216,7 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("text-wrap-preferences", true),
     ("content-type", true),
     ("footnote-contents", true),
+    ("footnote-story-offset", true),
     ("anchored-object-settings", true),
     // Engine ADR 1354 — data merge, snippets, preflight, package.
     ("data-merge", true),
@@ -237,6 +240,8 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("preflight-remove", true),
     // Engine ADR 1370 — the census queue.
     ("active-script", true),
+    ("package-ucf", true),
+    ("unpackage-ucf", true),
     // Engine ADR 1372 — a page item's paths and their points.
     ("paths", true),
     ("path-member", true),

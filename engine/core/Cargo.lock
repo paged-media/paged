@@ -4355,6 +4355,7 @@ dependencies = [
  "paged-host",
  "paged-host-api",
  "paged-introspect",
+ "paged-mutate",
  "paged-ps",
  "paged-script",
  "paged-test-resources",
@@ -4706,7 +4707,6 @@ dependencies = [
  "paged-svg",
  "paged-template",
  "paged-wire",
- "roxmltree",
  "serde",
  "serde_json",
  "sha2",
@@ -4720,9 +4720,11 @@ version = "0.0.0"
 dependencies = [
  "paged-canvas",
  "paged-merge",
+ "roxmltree",
  "serde",
  "serde_json",
  "tempfile",
+ "zip",
 ]
 
 [[package]]

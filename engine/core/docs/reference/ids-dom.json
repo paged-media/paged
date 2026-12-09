@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 992,
-      "bound": 987,
+      "members": 1001,
+      "bound": 996,
       "unsupported": 5,
-      "runnable": 987
+      "runnable": 996
     },
     "percent": 99.5,
     "byClass": {
@@ -16,10 +16,10 @@
         "runnable": 8
       },
       "Application": {
-        "members": 36,
-        "bound": 36,
+        "members": 38,
+        "bound": 38,
         "unsupported": 0,
-        "runnable": 36
+        "runnable": 38
       },
       "BlendingSetting": {
         "members": 6,
@@ -166,10 +166,10 @@
         "runnable": 9
       },
       "Footnote": {
-        "members": 3,
-        "bound": 3,
+        "members": 4,
+        "bound": 4,
         "unsupported": 0,
-        "runnable": 3
+        "runnable": 4
       },
       "GeneralPreference": {
         "members": 3,
@@ -178,10 +178,10 @@
         "runnable": 3
       },
       "Graphic": {
-        "members": 10,
-        "bound": 10,
+        "members": 14,
+        "bound": 14,
         "unsupported": 0,
-        "runnable": 10
+        "runnable": 14
       },
       "GraphicLine": {
         "members": 1,
@@ -298,10 +298,10 @@
         "runnable": 27
       },
       "PageItem": {
-        "members": 59,
-        "bound": 59,
+        "members": 61,
+        "bound": 61,
         "unsupported": 0,
-        "runnable": 59
+        "runnable": 61
       },
       "Paragraph": {
         "members": 0,
@@ -493,7 +493,7 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 671,
+      "native": 680,
       "noop": 51,
       "object": 245,
       "session": 12,
@@ -501,25 +501,21 @@
     }
   },
   "census": {
-    "weightedMembers": 66.3,
-    "servedUsage": 22496,
+    "weightedMembers": 67.7,
+    "servedUsage": 22984,
     "totalUsage": 33944,
     "members": 1018,
-    "served": 504,
+    "served": 517,
     "bySource": {
       "collections": 921,
       "enumerations": 1693,
-      "language": 9458,
-      "objectModel": 10424
+      "language": 9925,
+      "objectModel": 10445
     },
     "unserved": [
       [
         "show",
         194
-      ],
-      [
-        "text",
-        164
       ],
       [
         "preferredSize",
@@ -560,10 +556,6 @@
       [
         "active",
         83
-      ],
-      [
-        "children",
-        81
       ],
       [
         "spacing",
@@ -658,10 +650,6 @@
         56
       ],
       [
-        "toXMLString",
-        55
-      ],
-      [
         "DQ",
         54
       ],
@@ -672,21 +660,33 @@
       [
         "X1",
         54
+      ],
+      [
+        "activate",
+        54
+      ],
+      [
+        "notify",
+        54
+      ],
+      [
+        "start",
+        54
       ]
     ],
-    "weightedMembersServer": 78.7,
-    "serverServedUsage": 19406,
+    "weightedMembersServer": 80.3,
+    "serverServedUsage": 19793,
     "serverTotalUsage": 24663,
     "desktopMembers": 480,
     "desktopUsage": 9281,
-    "scriptsCovered": 41.5,
-    "scriptsCoveredServer": 68.3,
+    "scriptsCovered": 42.4,
+    "scriptsCoveredServer": 70.5,
     "scripts": {
       "rule": "A script is a desktop script when it uses ScriptUI (Window, ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, selection, active document or window, dialog object, copy or paste: Adobe's public documentation, cited there); compiled scripts count apart. A member is left out of the server's weighted coverage when it is listed, or when every census script that uses it is a desktop script.",
       "total": 798,
-      "covered": 331,
+      "covered": 338,
       "server": 319,
-      "serverCovered": 218,
+      "serverCovered": 225,
       "desktopOnly": 476,
       "compiled": 3,
       "blocking": [
@@ -708,10 +708,6 @@
         ],
         [
           "target",
-          8
-        ],
-        [
-          "text",
           8
         ],
         [
@@ -764,10 +760,6 @@
         ],
         [
           "__class__",
-          4
-        ],
-        [
-          "children",
           4
         ],
         [
@@ -848,6 +840,14 @@
         ],
         [
           "_BK",
+          3
+        ],
+        [
+          "canPutXMP",
+          3
+        ],
+        [
+          "checked",
           3
         ]
       ]
@@ -1248,6 +1248,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:active-script"
+        },
+        {
+          "name": "packageUCF",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:package-ucf"
+        },
+        {
+          "name": "unpackageUCF",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:unpackage-ucf"
         }
       ]
     },
@@ -4115,6 +4131,14 @@
           "bind": "native:footnote-contents"
         },
         {
+          "name": "storyOffset",
+          "kind": "property",
+          "type": "InsertionPoint",
+          "units": "none",
+          "access": "r",
+          "bind": "native:footnote-story-offset"
+        },
+        {
           "name": "isValid",
           "kind": "property",
           "type": "bool",
@@ -4253,6 +4277,38 @@
           "units": "none",
           "access": "r",
           "bind": "native:get-elements"
+        },
+        {
+          "name": "absoluteHorizontalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:graphic-scale"
+        },
+        {
+          "name": "absoluteVerticalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:graphic-scale"
+        },
+        {
+          "name": "horizontalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:graphic-scale"
+        },
+        {
+          "name": "verticalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:graphic-scale"
         }
       ]
     },
@@ -6480,6 +6536,22 @@
           "units": "angle",
           "access": "r",
           "bind": "native:rotation-angle"
+        },
+        {
+          "name": "absoluteHorizontalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:item-scale"
+        },
+        {
+          "name": "absoluteVerticalScale",
+          "kind": "property",
+          "type": "number",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:item-scale"
         },
         {
           "name": "parentPage",
@@ -13107,6 +13179,18 @@
       "number": 1,
       "message": "{detail}",
       "source": "paged"
+    },
+    {
+      "code": "scaleValue",
+      "number": 11268,
+      "message": "The requested value is not a valid scale value.",
+      "source": "observed"
+    },
+    {
+      "code": "xmlSyntax",
+      "number": 62,
+      "message": "{detail}",
+      "source": "observed"
     },
     {
       "code": "xmlMalformed",

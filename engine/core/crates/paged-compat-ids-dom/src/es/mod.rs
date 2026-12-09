@@ -26,6 +26,8 @@
 //! - `$` ([`dollar`]), member by member, nothing silent;
 //! - `File` and `Folder` over the sandbox (`file.rs` and `prelude.js`),
 //!   with ExtendScript's path spellings ([`path`]) and encodings;
+//! - `XML` and `XMLList` ([`xml`], `xml.js`) over the engine's XML reader
+//!   and XPath subset (engine ADR 1371);
 //! - the engine's errors shaped as ExtendScript's ([`errors`]): its numbers,
 //!   class names and messages, `line`, `fileName`, `source`, `start`.
 //!
@@ -41,6 +43,7 @@ pub(crate) mod file;
 pub(crate) mod lex;
 pub mod path;
 pub mod pre;
+pub(crate) mod xml;
 
 use std::collections::BTreeMap;
 use std::rc::Rc;
@@ -245,7 +248,8 @@ fn extendscript_member_names() -> Vec<String> {
             RegExp, Error, globalThis, $, File, Folder, Object.prototype, Function.prototype,
             Array.prototype, String.prototype, Number.prototype, Boolean.prototype,
             Date.prototype, RegExp.prototype, Error.prototype, File.prototype,
-            Folder.prototype, UnitValue, UnitValue.prototype, ({}).reflect,
+            Folder.prototype, UnitValue, UnitValue.prototype, XML, XMLList,
+            XMLList.prototype, QName, QName.prototype, ({}).reflect,
             ({}).reflect.properties[0]];
         for (var r = 0; r < roots.length; r++) add(roots[r]);
         return Object.keys(seen).join("\n");
@@ -287,5 +291,5 @@ pub(crate) fn install(ctx: &mut Context) -> JsResult<()> {
         boa_engine::JsNativeError::typ().with_message("the prelude is a function")
     })?;
     f.call(&JsValue::undefined(), &[natives.into(), global.into()], ctx)?;
-    Ok(())
+    xml::install(ctx)
 }

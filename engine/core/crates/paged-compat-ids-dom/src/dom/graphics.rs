@@ -167,7 +167,7 @@ pub(crate) fn all_graphics(
 }
 
 /// The graphic's frame and link row, or InDesign's error for one removed.
-fn live(ctx: &mut Context, r: &DomRef, member: &str) -> JsResult<(u32, String, Value)> {
+pub(crate) fn live(ctx: &mut Context, r: &DomRef, member: &str) -> JsResult<(u32, String, Value)> {
     let class = CLASSES[r.class].name;
     let Target::Graphic { doc, item } = &r.target else {
         return Err(throw(ctx, "invalidObject", class, member, ""));
@@ -251,16 +251,19 @@ pub(crate) fn fit(
 ) -> JsResult<JsValue> {
     let (doc, item, _) = live(ctx, r, member.name)?;
     let Some(frame_class) = super::doc::class_of_address(&item) else {
-        return Err(throw(ctx, "invalidObject", CLASSES[r.class].name, member.name, ""));
+        return Err(throw(
+            ctx,
+            "invalidObject",
+            CLASSES[r.class].name,
+            member.name,
+            "",
+        ));
     };
     let fit = find_member(frame_class, "fit").expect("a graphic frame fits");
     let frame = DomRef {
         class: frame_class,
         specifier: String::new(),
-        target: Target::Doc {
-            doc,
-            address: item,
-        },
+        target: Target::Doc { doc, address: item },
     };
     super::items::call(ctx, &frame, &CLASSES[frame_class], fit, "fit", args)
 }
@@ -307,7 +310,9 @@ pub(crate) fn apply_place_preferences(
     if page == 1.0 {
         return Ok(());
     }
-    crate::with_state(ctx, |s| s.session.prefs.remove("PDFPlacePreference.pageNumber"));
+    crate::with_state(ctx, |s| {
+        s.session.prefs.remove("PDFPlacePreference.pageNumber")
+    });
     model::set(ctx, doc, item, "framePdfPage", &json!(page), None)
         .map_err(|e| host_error(ctx, &e, class.name, member.name))
 }

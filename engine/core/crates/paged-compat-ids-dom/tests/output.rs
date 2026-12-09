@@ -529,6 +529,9 @@ fn graphics_are_the_pictures_their_frames_show() {
         &format!("{open}doc.allGraphics[1].pdfAttributes.pageNumber = 2;"),
     );
     assert_eq!((e.number, e.paged_code.as_str()), (30474, "readOnly"));
-    let e = err(&mut host, &format!("{open}doc.allGraphics[0].parent.graphics.add();"));
+    let e = err(
+        &mut host,
+        &format!("{open}doc.allGraphics[0].parent.graphics.add();"),
+    );
     assert_eq!(e.paged_code, "unknownMember");
 }

@@ -275,7 +275,11 @@ pub(super) fn apply(
                     anchors,
                     subpath_starts,
                     subpath_open,
-                } => (anchors.clone(), subpath_starts.clone(), subpath_open.clone()),
+                } => (
+                    anchors.clone(),
+                    subpath_starts.clone(),
+                    subpath_open.clone(),
+                ),
                 _ => {
                     return Err(OperationError::TypeMismatch {
                         path,

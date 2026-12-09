@@ -21,7 +21,8 @@
 //! are the note's text (paged's `footnotes` collection), written as the
 //! note removed and put in again at the same reference (paged's
 //! `deleteFootnote`, `insertFootnote`); `footnotes.add()` puts one in at an
-//! insertion point.
+//! insertion point; `storyOffset` is the insertion point before the
+//! reference (engine ADR 1370).
 
 use boa_engine::{Context, JsResult, JsString, JsValue};
 
@@ -107,6 +108,29 @@ pub(crate) fn set(
     }
     insert(ctx, doc, &story, at, &text).map_err(|e| invalid(ctx, &e, class, member))?;
     Ok(())
+}
+
+/// `storyOffset` of a footnote: the insertion point before its reference
+/// character (engine ADR 1370).
+pub(crate) fn story_offset(
+    ctx: &mut Context,
+    r: &DomRef,
+    class: &ClassDef,
+    member: &'static MemberDef,
+) -> JsResult<JsValue> {
+    let (doc, address) = live(ctx, r, member.name)?;
+    let Some((story, at, _, _)) = parse_range(&address) else {
+        return Err(not_run(ctx, class, member, member.bind));
+    };
+    let spec = super::text::story_specifier(ctx, doc, &story);
+    super::text::object(
+        ctx,
+        doc,
+        &story,
+        (at, at),
+        "InsertionPoint",
+        format!("{spec}/insertion-point[{at}]"),
+    )
 }
 
 fn insert(ctx: &mut Context, doc: u32, story: &str, at: u32, text: &str) -> JsResult<()> {

@@ -254,6 +254,21 @@ number = 1
 message = "{detail}"
 source = "paged"
 
+# Engine ADR 1370 — a scale of 0 % (InDesign 20.0.1).
+[[error]]
+code = "scaleValue"
+number = 11268
+message = "The requested value is not a valid scale value."
+source = "observed"
+
+# Engine ADR 1371 — an ExtendScript XML object's text that is not
+# well-formed: a SyntaxError numbered 62 (InDesign 20.0.1).
+[[error]]
+code = "xmlSyntax"
+number = 62
+message = "{detail}"
+source = "observed"
+
 # Engine ADR 1358 — XML. An imported file that is not well-formed, with
 # where (the desktop application words the parser's complaint in its own
 # language; paged's sentence is the parser's).

@@ -30,8 +30,8 @@
 
 use std::collections::HashMap;
 
+use crate::XPathHit;
 use paged_canvas::xml_view::{XmlNode, XmlPart};
-use paged_host_api::XPathHit;
 
 /// Evaluate `expression` from the element `context` (the document when
 /// `None`) over the tree under `root`.
@@ -56,6 +56,78 @@ pub fn evaluate(
     hits.sort_by_key(|n| tree.order(n));
     hits.dedup_by(|a, b| tree.order(a) == tree.order(b));
     Ok(hits.into_iter().filter_map(|n| n.hit()).collect())
+}
+
+/// What [`evaluate_tree`] selected: a node of the tree by its path, the
+/// index of each part from the root element down.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum TreeHit {
+    Element(Vec<usize>),
+    /// The element's attribute, by its index.
+    Attribute(Vec<usize>, usize),
+    /// The element's text part, by its index.
+    Text(Vec<usize>, usize),
+}
+
+/// Engine ADR 1371 — the same subset over a tree [`crate::xml_read::parse`]
+/// read rather than a document's structure (an ExtendScript `XML` object's
+/// `xpath`), from the element at path `context`; `/` is the tree's root.
+pub fn evaluate_tree(
+    root: &crate::xml_read::Element,
+    expression: &str,
+    context: &[usize],
+) -> Result<Vec<TreeHit>, String> {
+    fn node(e: &crate::xml_read::Element, id: String) -> XmlNode {
+        let parts = e
+            .parts
+            .iter()
+            .enumerate()
+            .map(|(i, p)| match p {
+                crate::xml_read::Part::Text(t) => XmlPart::Text(t.clone()),
+                crate::xml_read::Part::Element(c) => XmlPart::Element(node(c, format!("{id}.{i}"))),
+            })
+            .collect();
+        XmlNode {
+            id,
+            tag: e.name.clone(),
+            attributes: e.attributes.clone(),
+            placed: paged_canvas::xml_view::Placed::None,
+            parts,
+        }
+    }
+    let path_of = |id: &str| -> Vec<usize> {
+        id.split('.')
+            .skip(1)
+            .filter_map(|i| i.parse().ok())
+            .collect()
+    };
+    let tree_root = node(root, "r".to_string());
+    let paths = Parser::new(expression)?.union()?;
+    let tree = Tree::new(&tree_root);
+    let at: String = std::iter::once("r".to_string())
+        .chain(context.iter().map(usize::to_string))
+        .collect::<Vec<_>>()
+        .join(".");
+    let start = N::El(
+        tree_root
+            .find(&at)
+            .ok_or_else(|| format!("there is no element at {context:?}"))?,
+    );
+    let mut hits: Vec<N> = Vec::new();
+    for path in &paths {
+        hits.extend(tree.path(path, start.clone()));
+    }
+    hits.sort_by_key(|n| tree.order(n));
+    hits.dedup_by(|a, b| tree.order(a) == tree.order(b));
+    Ok(hits
+        .into_iter()
+        .filter_map(|n| match n {
+            N::Doc => None,
+            N::El(e) => Some(TreeHit::Element(path_of(&e.id))),
+            N::Attr(e, i) => Some(TreeHit::Attribute(path_of(&e.id), i)),
+            N::Text(e, i) => Some(TreeHit::Text(path_of(&e.id), i)),
+        })
+        .collect())
 }
 
 /// Whether `expression` is in the subset: its error when it is not.
@@ -800,5 +872,23 @@ mod tests {
         }
         let err = evaluate(&catalog(), "//item[", None).unwrap_err();
         assert!(err.contains("expected"), "{err}");
+    }
+
+    #[test]
+    fn a_tree_read_from_text_answers_by_path() {
+        let root =
+            crate::xml_read::parse(r#"<q><d><f value="a"/>t<f value="b"/></d></q>"#, true).unwrap();
+        let tree = |expr: &str, at: &[usize]| evaluate_tree(&root, expr, at).unwrap();
+        assert_eq!(
+            tree("/q/d/f/@value", &[0]),
+            vec![
+                TreeHit::Attribute(vec![0, 0], 0),
+                TreeHit::Attribute(vec![0, 2], 0)
+            ]
+        );
+        assert_eq!(tree("f[2]", &[0]), vec![TreeHit::Element(vec![0, 2])]);
+        assert_eq!(tree("d/text()", &[]), vec![TreeHit::Text(vec![0], 1)]);
+        assert_eq!(tree("/q", &[0, 0]), vec![TreeHit::Element(vec![])]);
+        assert!(evaluate_tree(&root, "d", &[5]).is_err());
     }
 }

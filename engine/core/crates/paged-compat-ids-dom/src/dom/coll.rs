@@ -111,7 +111,10 @@ pub(crate) enum Source {
         path: Option<usize>,
     },
     /// The graphic a frame shows, or none (engine ADR 1373).
-    Graphics { doc: u32, item: String },
+    Graphics {
+        doc: u32,
+        item: String,
+    },
 }
 
 /// Whether a class is a page item's (its own or a base's name is

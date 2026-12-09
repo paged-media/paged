@@ -9,8 +9,11 @@
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md):
   `paged-compat-ids-dom` (dom-gen's `--queue` and `--served`; `src/gen/`, the enumerations'
   `alias`; `src/uxp/mod.rs`, `UXP_MEMBERS`; `src/dom/scripts.rs`, `app.activeScript`;
-  `src/es/prelude.js`, an error's `description`; `dom/errors.toml`), the conformance cases
-  `enum-aliases`, `active-script` and `uxp-require`, `docs/reference/ids-dom.json`,
+  `src/es/prelude.js`, an error's `description`; `dom/errors.toml`; `src/dom/footnotes.rs`,
+  `storyOffset`; `src/dom/ucf.rs`; `src/dom/scales.rs`), `paged-host-api` (`ucf`), the
+  conformance cases `enum-aliases`, `active-script`, `uxp-require`, `footnote-story-offset`,
+  `ucf-package` and `graphic-scales`,
+  `docs/reference/ids-dom.json`,
   `ids-conformance.json`; `paged-compat-ids-census` (`.jsxlib` libraries, the `#include`s
   followed, `sources.toml`, `docs/reference/ids-census.json`); the recorder's UXP lane
   (`tooling/oracle/indesign/scripting/run-script.sh`).
@@ -113,6 +116,29 @@ ExtendScript's `$`, but the census did not know them.
    `homedir`, `release`, `cpus`, `totalmem`, `freemem` and `networkInterfaces`, and no `tmpdir`
    or `EOL` (paged's has those two, not the last five). `uxp-require` reads its arguments from
    `script.args`, compares the `os` functions both have, and moves into the public cases.
+8. **The transitive queue's single blockers.** From item 6's baseline the queue's first server
+   scripts wait on one member each. A footnote's **`storyOffset`** is the insertion point
+   before its reference character, in its story (the reference is one character of paged's
+   story, ADR 1349, so a footnote added before it moves it as InDesign's does); a footnote
+   object keeps the offset it was read at, so a script reads it fresh from `story.footnotes`
+   after an edit before it. **`app.packageUCF(folder, file, mimeType)`** and
+   **`app.unpackageUCF(file, folder)`** pack a folder of the sandbox as a UCF container and
+   unpack one into a folder (made with its subfolders). The container is the engine's
+   (`paged_host_api::ucf`: the `mimetype` entry first and stored, the files after it deflated
+   in name order; a path leaving the folder, or more than 1 GiB unpacked, is refused). Both
+   answer `undefined`; a container that is not there is InDesign's error 1 and makes no
+   folder (InDesign 20.0.1). A page item's **`absoluteHorizontalScale`** and
+   **`absoluteVerticalScale`** are its transform's scales in percent; a graphic's are its
+   picture's transform inside the frame composed with the frame's, and its
+   **`horizontalScale`** and **`verticalScale`** the picture's inside the frame alone. Both
+   decompose as paged's own scale rows do (`decompose_transform`), a mirrored axis negative.
+   Writing a graphic's scale scales the picture along that axis of its own, about its
+   top-left, as InDesign keeps it; 0 % is InDesign's error 11268. Not yet, and counted: a
+   negative scale (InDesign mirrors the picture) and writing a page item's scale (InDesign
+   applies it to the path and the content and reads 100 % after). The cases
+   `footnote-story-offset`, `ucf-package` and `graphic-scales`, recorded with InDesign
+   20.0.1, hold them; ExtendScript's XML objects, the other blockers that weigh most, are
+   ADR 1371's item 7.
 
 ## Consequences
 
@@ -121,9 +147,18 @@ ExtendScript's `$`, but the census did not know them.
   `scriptsCovered` to 39.5 % (from 35.0 %) and `scriptsCoveredServer` to 61.4 % (218 of 355,
   from 198); ADRs 1371–1374 and item 5 to 79.6 %, 89.9 %, 48.0 % and 73.8 % (262 of 355).
   Item 6 sets the baseline the ratchet rises from: 66.2 %, 78.7 %, 41.5 % and 68.3 % (218 of
-  319).
-- **Conformance.** 54 cases, 53 passing in every dimension; `xml-import` keeps its one
-  recorded difference (ADR 1359).
+  319). Item 8 and ADR 1371's item 7 take them to 67.7 %, 80.3 %, 42.4 % and 70.5 % (225 of
+  319): the server's two, the ones the programme holds, above 80 % and 70 %. What raw
+  `weightedMembers` lacks (10 960 of 33 944 uses) is mostly ScriptUI's, which a server does not
+  run, and the desktop's: `show` 194, `preferredSize` 110, `orientation` 109, `enabled` 108,
+  `addEventListener` 107, `activeWindow` 94, `margins` 93, `setup` 92, `layoutWindows` 92,
+  `onClick` 87, `helpTip` 79 (the census counts by name, so `orientation` and `margins` are
+  ScriptUI's as much as a guide's or a page's).
+- **Conformance.** 65 cases, 62 passing in every dimension. `xml-import` keeps its one
+  recorded difference (below); `paths` and `transparency` (ADRs 1372 and 1374) pass every
+  dimension but the PDF's, where the rendered page's p99 ΔE is 3.94 and 2.77 against a bar of
+  2.5 (mean ΔE 0.13 and 0.30, SSIM 0.997 and 0.999): edge pixels of the curves and of the
+  blended shadows, recorded as fails rather than met by loosening the bar.
 - **`xml-import` keeps its U+FEFF difference.** InDesign's `contents` of a story with tagged
   text carries a U+FEFF marker at each end of every tagged range, and InDesign counts the
   markers as characters: `characters`, `insertionPoints`, `index` and find results all step
@@ -132,5 +167,16 @@ ExtendScript's `$`, but the census did not know them.
   `contents` and then reaches `characters[i]` would land beside it); matching InDesign means
   the markers as characters of paged's story, with the indices of every text API moved by
   them, which is core work, not the adapter's. The difference stays recorded in the ratchet.
+- **What the queue names next.** Guides first: `guides` on a document, spread and page, and
+  the `Guide` (`orientation`, `location` in the rulers' coordinates, `parent`, `remove`,
+  `isValid`); paged's model and operations have them (the spreads collection's guides,
+  `InsertGuide`, `MoveGuide`, `DeleteGuide`), the adapter has to keep a guide's identity
+  across paged's positional ids. Then a section's `pageNumberStart` and `continueNumbering`
+  (paged's sections need their start), `masterPageItems` and `override` (with the master's
+  page origin of a right-hand page), `linkXmp`, `crossReferenceFormats`,
+  `insertAnchoredObject` (a free frame anchored into text), `createOutlines`, and the scales
+  not yet written (a frame's, a negative one). Many of the queue's single blockers are a
+  framework's own names the census cannot resolve (basil.js's `b.layer`, IdExtenso's `out`
+  and `Log`), not InDesign's.
 - **The queue is a reading aid, not a gate.** It changes whenever the census or the served
   names do; nothing commits its output. The coverage ratchet in `ids-dom.json` is the gate.
