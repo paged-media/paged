@@ -699,7 +699,11 @@ mod tests {
         assert_eq!(wire.effect_compression.as_deref(), Some("jpeg"));
         let none = PdfExportOptions::default().wire_options();
         assert_eq!(
-            (none.color_destination, none.icc_profiles, none.effect_compression),
+            (
+                none.color_destination,
+                none.icc_profiles,
+                none.effect_compression
+            ),
             (None, None, None)
         );
     }

@@ -143,7 +143,10 @@ pub(super) fn apply(
             (Value::Length(Some(prev)), InvalidationHint::default())
         }
         // ---- engine ADR 1378 — the document's page size -------------
-        (NodeId::Document(_), PropertyPath::DocumentPageWidth | PropertyPath::DocumentPageHeight) => {
+        (
+            NodeId::Document(_),
+            PropertyPath::DocumentPageWidth | PropertyPath::DocumentPageHeight,
+        ) => {
             let Some(new_val) = expect_length(path, value)? else {
                 return Err(OperationError::InvalidValue {
                     node: node.clone(),

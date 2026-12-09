@@ -61,7 +61,7 @@ pub struct NamedProfile {
 /// What a [`NamedProfile`] sets.
 #[derive(Debug, Clone, PartialEq)]
 pub enum ProfileOptions {
-    Pdf(PdfExportOptions),
+    Pdf(Box<PdfExportOptions>),
     Document(NewDocument),
 }
 
@@ -69,7 +69,7 @@ impl NamedProfile {
     /// The PDF options of a PDF profile.
     pub fn pdf(&self) -> Option<&PdfExportOptions> {
         match &self.options {
-            ProfileOptions::Pdf(pdf) => Some(pdf),
+            ProfileOptions::Pdf(pdf) => Some(pdf.as_ref()),
             ProfileOptions::Document(_) => None,
         }
     }
@@ -100,7 +100,7 @@ pub fn load_profiles(dir: &std::path::Path) -> Result<Vec<NamedProfile>> {
         resolve_pdf(&pdf)?;
         out.push(NamedProfile {
             name,
-            options: ProfileOptions::Pdf(pdf),
+            options: ProfileOptions::Pdf(Box::new(pdf)),
         });
     }
     let documents = dir.join("documents");

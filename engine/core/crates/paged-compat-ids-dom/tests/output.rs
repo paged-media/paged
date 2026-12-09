@@ -467,6 +467,14 @@ fn a_resized_document_keeps_its_new_size_for_new_pages() {
     let doc = host
         .open(&VPath::parse("/out/r.idml").unwrap(), &Default::default())
         .expect("the IDML opens");
-    let pref = &host.model(doc).unwrap().scene().designmap.document_preference;
-    assert_eq!((pref.page_width, pref.page_height), (Some(400.0), Some(600.0)));
+    let pref = &host
+        .model(doc)
+        .unwrap()
+        .scene()
+        .designmap
+        .document_preference;
+    assert_eq!(
+        (pref.page_width, pref.page_height),
+        (Some(400.0), Some(600.0))
+    );
 }

@@ -34,10 +34,10 @@ use std::collections::HashMap;
 use crate::channel::ExportPdfWireOptions;
 use crate::model::CanvasModel;
 use paged_export_pdf::{
-    BleedOptions, ColorDestination, ExportColorPolicy, ExportInkSettings, ExportInput, ExportOptions,
-    ExportProfiles, IccProfiles,
-    ExportSession, FlattenText, FlattenerKind, FlattenerPreset, FlattenerSettings, FontByteSource,
-    ImageCompression, ImageOptions, MarkOptions, PdfStandard, RestrictedFontPolicy,
+    BleedOptions, ColorDestination, ExportColorPolicy, ExportInkSettings, ExportInput,
+    ExportOptions, ExportProfiles, ExportSession, FlattenText, FlattenerKind, FlattenerPreset,
+    FlattenerSettings, FontByteSource, IccProfiles, ImageCompression, ImageOptions, MarkOptions,
+    PdfStandard, RestrictedFontPolicy,
 };
 
 /// Result of [`CanvasExportSession::finish`]: the serialised PDF plus
@@ -678,11 +678,7 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
     let effect_jpeg_quality = match wire.effect_compression.as_deref() {
         None | Some("zip") => None,
         Some("jpeg") => Some(wire.jpeg_quality.unwrap_or(90)),
-        Some(other) => {
-            return Err(format!(
-                "unknown effect compression: {other} (zip or jpeg)"
-            ))
-        }
+        Some(other) => return Err(format!("unknown effect compression: {other} (zip or jpeg)")),
     };
     Ok(ExportOptions {
         bookmarks: Vec::new(),

@@ -152,7 +152,10 @@ fn jpeg_against_indesigns_own() {
         rows.push(row);
     }
     let extra: Vec<_> = ours.keys().filter(|k| !theirs.contains_key(*k)).collect();
-    assert!(extra.is_empty(), "paged wrote images InDesign did not: {extra:?}");
+    assert!(
+        extra.is_empty(),
+        "paged wrote images InDesign did not: {extra:?}"
+    );
     println!("standing: {tally:?}");
     if std::env::var("PAGED_INDESIGN_JPEG_WRITE").as_deref() == Ok("1") {
         let recording = json!({
@@ -240,7 +243,11 @@ fn the_jpeg_recording_is_current() {
             "{doc}: every resolution has every page ({counts:?})"
         );
     }
-    assert_eq!(recording["summary"], summary(images), "the summary is the images'");
+    assert_eq!(
+        recording["summary"],
+        summary(images),
+        "the summary is the images'"
+    );
     let below = images.iter().filter(|r| r["standing"] != "meets").count();
     println!("JPEG images against InDesign's: {}", recording["summary"]);
     assert!(
