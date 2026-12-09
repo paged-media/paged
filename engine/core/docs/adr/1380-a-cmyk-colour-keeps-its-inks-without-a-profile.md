@@ -70,5 +70,7 @@ has none, so the same document exported differently on the two, and nothing said
   colour beside a solid's; the overprint test shows its built black ink as a profile would; the
   editor's Preflight test expects the one `cmyk_profile_unavailable` warning for its fixture,
   whose profile no browser host carries, and its Separations test the plate lane.
-- The three conformance cases are re-measured on CI now that ADR 1370's work and this are on one
-  branch.
+- On CI, which has no CMYK profile, the three conformance cases' PDF dimension meets the bar
+  (mean ΔE ≤ 1, p99 ≤ 2.5, SSIM ≥ 0.99) where it missed it at p99 ΔE 4.76 (`corner-options`),
+  3.94 (`paths`) and 2.77 (`transparency`); the ratchet records them passing, 64 of the 65
+  public cases (61 before).
