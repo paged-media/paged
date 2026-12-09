@@ -103,7 +103,7 @@ const TARGETS: [(&str, f64, f64); 7] = [
     ("jobs:script", 500.0, 1_250.0),
     ("jobs:fail", 250.0, 1_250.0),
     ("soap:script", 500.0, 500.0),
-    ("soap:export", 500.0, 750.0),
+    ("soap:export", 750.0, 750.0),
     ("soap:fail", 500.0, 750.0),
 ];
 

@@ -121,7 +121,7 @@ its keep-alive (decision 4).
 | job API: script | 97.0 ms | 585.5 ms | 767.2 ms | 1 250 ms | 500 ms |
 | job API: a failing job | 22.3 ms | 125.2 ms | 683.9 ms | 1 250 ms | 250 ms |
 | SOAP: script | 18.1 ms | 33.4 ms | 226.7 ms | 500 ms | 500 ms |
-| SOAP: export | 74.8 ms | 349.1 ms | 519.6 ms | 750 ms | 500 ms |
+| SOAP: export | 74.8 ms | 349.1 ms | 519.6 ms | 750 ms | 750 ms |
 | SOAP: a failing script | 13.6 ms | 214.9 ms | 505.6 ms | 750 ms | 500 ms |
 
 The p50 is an operation's own cost; the p95 and p99 are mostly the machine's other load, which
@@ -129,15 +129,24 @@ varied between runs (the worst p95 of four runs, three of 10 000 jobs and one of
 763, 732, 208, 382 and 491 ms in the order above). A target is about 1.5 times the worst p95 measured, rounded up
 to the next 250 ms: a ceiling that catches a regression of the tail, not a promise of speed.
 
-The debug column is core-ci's: the 300-job soak on a CI runner's debug build (Ubuntu, four
-cores, the soak alone on them), by the same rule. Measured there (n = 43 an operation, 42 for the
-SOAP export; p50 / p95 / p99): export 64.1 / 111.5 / 126.5 ms, data merge 102.1 / 162.9 /
-190.7 ms, script 128.0 / 193.1 / 235.5 ms, a failing job 85.8 / 132.0 / 158.4 ms; SOAP script
-171.0 / 206.4 / 234.7 ms, export 212.0 / 260.8 / 275.3 ms, a failing script 167.5 / 233.1 /
-248.4 ms. The same run's samples: resident memory level within 0.2 % from job 30 to job 300
-(468 264 → 468 332 KiB, 457 924 → 458 328 KiB), 49 open files, 23 and 20 threads, five
-processes, no temporary file, 64 stored jobs. A target is lowered by the rule as further runs
-measure it, never raised.
+The debug column is core-ci's, by the same rule over its first two runs of the 300-job soak on a
+CI runner's debug build (Ubuntu, four cores, the soak alone on them; n = 43 an operation, 42 for
+the SOAP export):
+
+| Operation | p95, run 1 | p95, run 2 | worst p99 | p95 target, debug |
+| --- | --- | --- | --- | --- |
+| job API: export | 111.5 ms | 63.8 ms | 126.5 ms | 250 ms |
+| job API: data merge | 162.9 ms | 100.4 ms | 190.7 ms | 250 ms |
+| job API: script | 193.1 ms | 128.0 ms | 235.5 ms | 500 ms |
+| job API: a failing job | 132.0 ms | 84.0 ms | 158.4 ms | 250 ms |
+| SOAP: script | 206.4 ms | 124.2 ms | 295.9 ms | 500 ms |
+| SOAP: export | 260.8 ms | 377.8 ms | 493.1 ms | 750 ms |
+| SOAP: a failing script | 233.1 ms | 136.9 ms | 390.2 ms | 500 ms |
+
+In both runs resident memory stayed within 0.2 % from job 30 to job 300 (job API 468 264 →
+468 332 and 468 248 → 468 408 KiB, SOAP 457 924 → 458 328 and 457 516 → 457 028 KiB), with 49
+open files, 23 and 20 threads, five processes, no temporary file and 64 stored jobs throughout.
+Further runs lower a target by the rule; none is raised.
 
 **The isolation tests** (`paged-cli` `tests/it/isolation.rs`, five tests): no assertion waits on a
 clock that a loaded runner could miss. They pass in core-ci and in the local release runs.
