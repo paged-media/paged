@@ -35,7 +35,7 @@ crate's own words, and the tests use fixtures of their own.
 
    | Route | paged |
    |---|---|
-   | `POST /v3/create-rendition` | an `export` job: PDF through a preset's profile, or PNG/JPEG pages |
+   | `POST /v3/create-rendition` | an `export` job: PDF with the preset's PDF options, or PNG/JPEG pages |
    | `POST /v3/merge-data`, `POST /v4/merge-data` | a `dataMerge` job |
    | `POST /v3/merge-data-tags` | an `info` job: the record template's fields |
    | `POST /v3/document-info` | an `info` job: pages by spread, links, fonts |
