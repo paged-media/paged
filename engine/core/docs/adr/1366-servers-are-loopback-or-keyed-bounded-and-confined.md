@@ -86,5 +86,6 @@ symbolic link, a Windows spelling, a document's link) and secrets in job errors.
 - A document on a server whose links point outside the mounts and link folders draws them missing
   and reports them so; the operator names the folder with `--link-folder` or a mount.
 - The owner's decisions (SOAP's header timeout, no authentication on `paged serve` and SOAP, keys
-  that are not tenants, a plug-in's plain labels, the confined roots) are listed with their safe
-  defaults in `docs/automation/security.md`.
+  that are not tenants, the confined roots) are listed with their safe defaults in
+  `docs/automation/security.md`, with one considered and not adopted (a permission of its own for
+  a plug-in's plain labels).
