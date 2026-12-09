@@ -529,10 +529,7 @@ mod tests {
         // 100% spot over 100% K is 200% TAC — the spot is an extra
         // pass, not a re-mix of the process inks.
         let mut list = DisplayList::new();
-        let spot_id = list.push_spot_ink(SpotInk {
-            name: "Color/Pantone286".into(),
-            cmyk_alternate: [255, 191, 0, 0],
-        });
+        let spot_id = list.push_spot_ink(SpotInk::cmyk("Color/Pantone286", [255, 191, 0, 0]));
         let rect = Rect {
             x: 0.0,
             y: 0.0,

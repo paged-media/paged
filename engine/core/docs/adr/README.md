@@ -265,6 +265,7 @@ is not written yet.
 | [1376](1376-transparency-blends-in-the-documents-blending-space.md) | Transparency blends in the document's blending space (`<TransparencyPreference BlendingSpace>`, read and written): a page that keeps transparency live gets a page group in it, and the flattener composites in it | Accepted 2026-12-09 |
 | [1377](1377-colour-destination-icc-profiles-and-effect-rasters-are-pdf-options.md) | A PDF profile says where colours convert (`colorDestination`: the output intent's CMYK or sRGB), which colour spaces carry their ICC profile (`iccProfiles`: all, rgb, tagged, none), each profile embedded once, the output intent only under PDF/X, and how effect rasters are kept (`effectDpi` 36–1200, `effectCompression` zip or jpeg); the adapter maps `includeICCProfiles` and Smallest File Size onto them | Accepted 2026-12-09 |
 | [1378](1378-the-documents-page-size-is-a-row-and-jpeg-is-compared-pixel-by-pixel.md) | The page size new pages take is a document row (`documentPageWidth`, `documentPageHeight`; protocol 90), which the adapter's resize sets; the JPEG lane compares paged's JPEGs with InDesign's pixel by pixel at 72, 150 and 300 ppi | Accepted 2026-12-09 |
+| [1379](1379-the-pdfx-1a-pages-below-the-bar.md) | The PDF/X-1a pages below the bar: a ramp written in device CMYK is cut where its ends lie far apart in sRGB, so it follows the drawn ramp; the causes of the pages that stay below are named | Accepted 2026-12-09 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

@@ -5284,10 +5284,7 @@ mod tests {
         let mut list = DisplayList::new();
         // 100% PANTONE 286 C alternate = (100, 75, 0, 0) percent.
         let alt_rgb = crate::cmyk_unit_to_linear_rgb(1.0, 0.75, 0.0, 0.0);
-        let spot_id = list.push_spot_ink(SpotInk {
-            name: "Color/Pantone286".to_string(),
-            cmyk_alternate: [255, 191, 0, 0], // 100/75/0/0% → 255/191/0/0 in 8-bit
-        });
+        let spot_id = list.push_spot_ink(SpotInk::cmyk("Color/Pantone286", [255, 191, 0, 0]));
         let _ = SpotInkId(0); // proves the type is re-exported and Copy
         let spot = Paint::Cmyk {
             c: 1.0,
@@ -5347,10 +5344,7 @@ mod tests {
         let mut list = DisplayList::new();
         // Spot ink with full-strength CMYK alternate of (100, 75, 0, 0)%.
         let alt = [255u8, 191, 0, 0];
-        let spot_id = list.push_spot_ink(SpotInk {
-            name: "Color/Pantone286".to_string(),
-            cmyk_alternate: alt,
-        });
+        let spot_id = list.push_spot_ink(SpotInk::cmyk("Color/Pantone286", alt));
         let rgb_30 = crate::cmyk_unit_to_linear_rgb(0.30, 0.225, 0.0, 0.0);
         let rgb_50 = crate::cmyk_unit_to_linear_rgb(0.50, 0.375, 0.0, 0.0);
         let spot_30 = Paint::Cmyk {
@@ -5436,14 +5430,8 @@ mod tests {
     fn spot_overprint_different_inks_accumulate_independently() {
         use paged_compose::SpotInk;
         let mut list = DisplayList::new();
-        let spot_a = list.push_spot_ink(SpotInk {
-            name: "Color/InkA".to_string(),
-            cmyk_alternate: [255, 0, 0, 0],
-        });
-        let spot_b = list.push_spot_ink(SpotInk {
-            name: "Color/InkB".to_string(),
-            cmyk_alternate: [0, 255, 0, 0],
-        });
+        let spot_a = list.push_spot_ink(SpotInk::cmyk("Color/InkA", [255, 0, 0, 0]));
+        let spot_b = list.push_spot_ink(SpotInk::cmyk("Color/InkB", [0, 255, 0, 0]));
         let rgb_a = crate::cmyk_unit_to_linear_rgb(1.0, 0.0, 0.0, 0.0);
         let rgb_b = crate::cmyk_unit_to_linear_rgb(0.0, 1.0, 0.0, 0.0);
         let paint_a = Paint::Cmyk {
@@ -5521,10 +5509,7 @@ mod tests {
     fn spot_overprint_over_process_cmyk_is_union_of_inks() {
         use paged_compose::SpotInk;
         let mut list = DisplayList::new();
-        let yellow_spot = list.push_spot_ink(SpotInk {
-            name: "Color/CustomYellow".to_string(),
-            cmyk_alternate: [0, 0, 255, 0],
-        });
+        let yellow_spot = list.push_spot_ink(SpotInk::cmyk("Color/CustomYellow", [0, 0, 255, 0]));
         let magenta_rgb = crate::cmyk_unit_to_linear_rgb(0.0, 1.0, 0.0, 0.0);
         let yellow_rgb = crate::cmyk_unit_to_linear_rgb(0.0, 0.0, 1.0, 0.0);
         let magenta = Paint::Cmyk {

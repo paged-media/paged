@@ -133,18 +133,17 @@ pub struct GradientId(pub u32);
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Hash)]
 pub struct SpotInkId(pub u32);
 
-/// A named-ink spot colour registered on the display list. `name` is
-/// the IDML `<Color Self="...">` id (e.g. `"Color/Pantone286"`) —
-/// stable across draws so two paints with the same ink intern to the
-/// same `SpotInkId`. `cmyk_alternate` holds the spot's CMYK alternate
-/// in 8-bit space (0..=255 per channel) with the swatch-level `TintValue`
-/// already folded in — that's what the final flush composites into the
-/// CMYK planes for spot-over-spot or spot-over-CMYK pixels where the
-/// late-bound preview needs to converge to a single visible colour.
+/// A named-ink spot colour registered on the display list. `name` is the IDML `<Color Self>` id
+/// (`"Color/Pantone286"`), stable across draws so paints of one ink intern to one `SpotInkId`.
+/// `cmyk_alternate` is the spot's CMYK alternate, 8-bit, the swatch's `TintValue` folded in: what
+/// the final flush composites into the CMYK planes where the late-bound preview converges to one
+/// colour. `lab` (engine ADR 1379) is the ink's Lab (D50) when its swatch describes it in Lab; the
+/// alternate is then a naive stand-in, and an export writes the plate from the Lab.
 #[derive(Debug, Clone, PartialEq)]
 pub struct SpotInk {
     pub name: String,
     pub cmyk_alternate: [u8; 4],
+    pub lab: Option<[f32; 3]>,
 }
 
 /// One stop in a gradient: a colour at a normalised offset (0..=1).

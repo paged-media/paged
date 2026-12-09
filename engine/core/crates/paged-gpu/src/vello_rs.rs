@@ -3958,10 +3958,7 @@ mod tests {
         use paged_compose::{Color as DLColor, DisplayCommand, Paint, SpotInk, Transform};
         let _lock = CmykTestLock::acquire();
         // Spot with strong cyan alternate (so any tint is visible).
-        let ink = SpotInk {
-            name: "Color/TestSpot".to_string(),
-            cmyk_alternate: [255, 0, 0, 0], // 100% cyan
-        };
+        let ink = SpotInk::cmyk("Color/TestSpot", [255, 0, 0, 0]);
         let spot_at = |list: &mut paged_compose::DisplayList, tint: f32| -> Paint {
             let spot_id = list.push_spot_ink(ink.clone());
             // CMYK channels carry alt × tint per the parser contract.
@@ -4045,10 +4042,7 @@ mod tests {
         ];
         let mut spot_ids = Vec::new();
         for (i, alt) in alts.iter().enumerate() {
-            let ink = SpotInk {
-                name: format!("Color/Spot{i}"),
-                cmyk_alternate: *alt,
-            };
+            let ink = SpotInk::cmyk(format!("Color/Spot{i}"), *alt);
             spot_ids.push(list.push_spot_ink(ink));
         }
         // Tile 5 horizontal stripes across the page, each painted by

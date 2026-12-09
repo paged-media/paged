@@ -38,6 +38,7 @@ pub mod perf;
 pub mod pixel_layer;
 pub mod primitives;
 pub mod scene_layer;
+mod spot_ink;
 pub mod stroke_marks;
 pub mod text;
 

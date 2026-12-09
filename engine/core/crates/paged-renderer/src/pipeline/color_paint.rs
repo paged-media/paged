@@ -767,10 +767,40 @@ pub fn color_id_to_paint_with_list_dir(
                     to_8(cmyk_alt_unit[2]),
                     to_8(cmyk_alt_unit[3]),
                 ];
-                let spot_id = list.push_spot_ink(paged_compose::SpotInk {
-                    name: id.to_string(),
-                    cmyk_alternate: alt_8,
+                let spot_id = list.push_spot_ink(paged_compose::SpotInk::cmyk(id, alt_8));
+                return Some(Paint::Cmyk {
+                    c,
+                    m,
+                    y,
+                    k,
+                    rgb,
+                    spot: Some(spot_id),
                 });
+            }
+        }
+    }
+    // Engine ADR 1379 — a spot ink described in Lab is still an ink: it
+    // keeps its plate, and a tint of it is a tint of the ink. It shows
+    // as its Lab (`rgb`, unchanged); its channels are the naive CMYK the
+    // late-bound preview composites, and an export writes the plate's
+    // alternate from `SpotInk::lab`.
+    if let Paint::Solid(rgb) = paint {
+        if let Some(entry) = palette.resolve(id) {
+            if entry.model == paged_model::ColorModel::Spot
+                && entry.space == paged_model::ColorSpace::Lab
+                && entry.value.len() == 3
+            {
+                let srgb = [rgb.r, rgb.g, rgb.b].map(paged_color::math::linear_to_srgb);
+                let alt = paged_color::math::srgb_to_naive_cmyk(srgb)
+                    .map(|v| (v.clamp(0.0, 1.0) * 255.0).round() as u8);
+                let spot_id = list.push_spot_ink(paged_compose::SpotInk::lab(
+                    id,
+                    [entry.value[0], entry.value[1], entry.value[2]],
+                    alt,
+                ));
+                // The channels are the alternate exactly, so the plate's
+                // tint reads 1 at full strength.
+                let [c, m, y, k] = alt.map(|v| v as f32 / 255.0);
                 return Some(Paint::Cmyk {
                     c,
                     m,
@@ -1362,8 +1392,11 @@ pub(crate) fn apply_fill_tint_ctx(
                 // Under "Use Standard Lab Values for Spots" a Lab spot's
                 // display colour is its measured Lab, not the alternate
                 // through the profile; it tints in Lab like any other
-                // measured colour.
-                Some(xform) if !shows_its_lab(xform, color_ctx, [c, m, y, k], rgb) => {
+                // measured colour. So does a spot described in Lab
+                // (engine ADR 1379).
+                Some(xform)
+                    if !shows_its_lab(xform, color_ctx, [c, m, y, k], rgb, spot.is_some()) =>
+                {
                     let ink = |v: f32| (v * t).clamp(0.0, 1.0) * 100.0;
                     let paged_color::LinearRgb([r, g, b]) =
                         xform.cmyk_percent_to_linear_rgb(paged_color::Cmyk {
@@ -1375,6 +1408,9 @@ pub(crate) fn apply_fill_tint_ctx(
                     Color::rgba(r, g, b, rgb.a)
                 }
                 Some(_) => lab_tint(rgb, t),
+                // Without a profile a CMYK swatch paints as RGB, so the one
+                // spot paint here is a spot described in Lab.
+                None if spot.is_some() => lab_tint(rgb, t),
                 None => Color::rgba(
                     (1.0 + (rgb.r - 1.0) * t).clamp(0.0, 1.0),
                     (1.0 + (rgb.g - 1.0) * t).clamp(0.0, 1.0),
@@ -1412,16 +1448,17 @@ fn lab_tint(c: Color, t: f32) -> Color {
 }
 
 /// Whether a CMYK paint's cached display colour is NOT its inks through
-/// the profile — the standard-Lab spot case, the only one
-/// [`color_id_to_paint`] produces. Checked only with the Ink Manager
-/// setting on, so the ordinary path pays nothing.
+/// the profile — a spot shown as its Lab: under the Ink Manager's
+/// standard-Lab setting, or a spot described in Lab (engine ADR 1379).
+/// Checked only for those, so process colour pays nothing.
 fn shows_its_lab(
     xform: &paged_color::IccTransform,
     color_ctx: &ColorCtx<'_>,
     [c, m, y, k]: [f32; 4],
     rgb: Color,
+    spot: bool,
 ) -> bool {
-    if !color_ctx.standard_lab_for_spots {
+    if !color_ctx.standard_lab_for_spots && !spot {
         return false;
     }
     let paged_color::LinearRgb([r, g, b]) = xform.cmyk_percent_to_linear_rgb(paged_color::Cmyk {

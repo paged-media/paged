@@ -90,6 +90,17 @@ impl DeviceCmyk {
         naive_cmyk(rgb)
     }
 
+    /// Lab (D50) → CMYK 0..=1, through the profile's own Lab side.
+    pub fn lab(&self, [l, a, b]: [f32; 3]) -> [f32; 4] {
+        use paged_color::{Cmm as _, WorkingColor};
+        if let Some(cmm) = &self.cmm {
+            if let WorkingColor::Cmyk(c) = cmm.convert_for_export(WorkingColor::Lab { l, a, b }) {
+                return [c.c / 100.0, c.m / 100.0, c.y / 100.0, c.k / 100.0];
+            }
+        }
+        naive_cmyk(paged_color::lab::lab_d50_to_srgb_encoded(l, a, b))
+    }
+
     /// A linear-light display-list colour → CMYK 0..=1.
     pub fn color(&self, c: Color) -> [f32; 4] {
         self.rgb(srgb_of(c))
@@ -243,7 +254,7 @@ fn set_ink(
     resources: &mut PageResources,
     input: &ExportInput<'_>,
     list_spot_inks: &[SpotInk],
-    (cmyk, _shown, spot): ([f32; 4], Color, Option<paged_compose::SpotInkId>),
+    (cmyk, rgb, spot): ([f32; 4], Color, Option<paged_compose::SpotInkId>),
     stroke: bool,
 ) {
     let painted = spot.and_then(|id| list_spot_inks.get(id.0 as usize));
@@ -262,6 +273,12 @@ fn set_ink(
                 content.set_fill_color_space(operand);
                 content.set_fill_color([t]);
             }
+        }
+        // Engine ADR 1379 — a spot described in Lab, printed as process
+        // colour: its channels are only the preview's stand-in, so the
+        // colour it shows is written.
+        None if painted.is_some_and(|s| s.lab.is_some()) => {
+            set_solid(content, state, resources, input, rgb, stroke);
         }
         None => set_cmyk(content, state, resources, input, cmyk, stroke),
     }
@@ -468,16 +485,22 @@ fn separation_space(
 
     let cs_ref = match state.separation_pool.get(&colorant) {
         Some(r) => *r,
+        // Engine ADR 1379 — an ink described in Lab keeps Lab as its
+        // alternate where the file allows it.
+        None if ink.lab.is_some() && state.device_cmyk.is_none() => {
+            let cs_ref = lab_separation(state, &colorant, ink.lab.unwrap_or_default());
+            state.separation_pool.insert(colorant.clone(), cs_ref);
+            cs_ref
+        }
         None => {
             // Type-4 calculator: { dup c mul exch dup m mul exch
-            //                      dup y mul exch k mul }
-            let alt = ink.cmyk_alternate;
-            let [c, m, y, k] = [
-                alt[0] as f32 / 255.0,
-                alt[1] as f32 / 255.0,
-                alt[2] as f32 / 255.0,
-                alt[3] as f32 / 255.0,
-            ];
+            //                      dup y mul exch k mul }. An ink
+            // described in Lab, where only device colour is allowed, has
+            // its Lab through the output intent as its alternate.
+            let [c, m, y, k] = match (ink.lab, state.device_cmyk.clone()) {
+                (Some(lab), Some(device)) => device.lab(lab),
+                _ => ink.cmyk_alternate.map(|v| v as f32 / 255.0),
+            };
             let ps = format!(
                 "{{ dup {c:.4} mul exch dup {m:.4} mul exch dup {y:.4} mul exch {k:.4} mul }}"
             );
@@ -506,6 +529,39 @@ fn separation_space(
         &format!("CsSep{}", short_hash(&colorant)),
         cs_ref,
     )
+}
+
+/// Engine ADR 1379 — `/Separation [/Ink [/Lab <<…>>] tint]`: a tint runs
+/// from paper (L 100, a = b = 0) to the ink's Lab, linearly.
+fn lab_separation(state: &mut DocState, colorant: &str, lab: [f32; 3]) -> Ref {
+    let fn_ref = state.refs.alloc();
+    {
+        let mut f = state.pdf.exponential_function(fn_ref);
+        f.domain([0.0, 1.0]);
+        f.c0([100.0, 0.0, 0.0]);
+        f.c1(lab);
+        f.n(1.0);
+        f.finish();
+    }
+    let cs_ref = state.refs.alloc();
+    {
+        let mut arr = state.pdf.indirect(cs_ref).array();
+        arr.item(Name(b"Separation"));
+        arr.item(Name(sanitize_name(colorant).as_bytes()));
+        {
+            let mut space = arr.push().array();
+            space.item(Name(b"Lab"));
+            let mut dict = space.push().dict();
+            dict.insert(Name(b"WhitePoint"))
+                .array()
+                .items([0.9642f32, 1.0, 0.8249]);
+            dict.insert(Name(b"Range"))
+                .array()
+                .items([-128.0f32, 127.0, -128.0, 127.0]);
+        }
+        arr.item(fn_ref);
+    }
+    cs_ref
 }
 
 /// `/Separation /All` for registration content (printer marks hit
@@ -692,6 +748,13 @@ pub fn write_sweep_shading(
     channels: ShadeChannels,
 ) -> Ref {
     let shade = Shade::of(state, channels);
+    let dense;
+    let stops = if matches!(shade, Shade::Cmyk(_)) {
+        dense = device_cmyk_stops(stops);
+        &dense[..]
+    } else {
+        stops
+    };
     let mut sorted: Vec<&GradientStop> = stops.iter().collect();
     sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
     let code = sweep_function_code(&sorted, center, start_angle, &shade);
@@ -791,6 +854,41 @@ enum ShadingGeometry {
     Radial([f32; 6]),
 }
 
+/// Engine ADR 1379 — a ramp written in device CMYK interpolates the CMYK
+/// its stops convert to, while the ramp the document draws runs through
+/// RGB (a CMYK swatch ramp arrives already cut into short pieces by the
+/// renderer). A segment whose ends lie far apart in sRGB is cut into
+/// pieces of at most 1/16 of the channel range, interpolated in sRGB, so
+/// the converted ramp follows the drawn one, as InDesign samples an RGB
+/// ramp it converts.
+fn device_cmyk_stops(stops: &[GradientStop]) -> Vec<GradientStop> {
+    const STEP: f32 = 1.0 / 16.0;
+    let mut sorted: Vec<&GradientStop> = stops.iter().collect();
+    sorted.sort_by(|a, b| a.offset.total_cmp(&b.offset));
+    let mut out = Vec::with_capacity(sorted.len());
+    for pair in sorted.windows(2) {
+        let (a, b) = (pair[0], pair[1]);
+        out.push(*a);
+        let (sa, sb) = (srgb_of(a.color), srgb_of(b.color));
+        let far = (0..3)
+            .map(|i| (sb[i] - sa[i]).abs())
+            .fold((b.color.a - a.color.a).abs(), f32::max);
+        let pieces = ((far / STEP).ceil() as usize).clamp(1, 16);
+        for i in 1..pieces {
+            let t = i as f32 / pieces as f32;
+            let c = |j: usize| paged_color::math::srgb_to_linear(sa[j] + (sb[j] - sa[j]) * t);
+            out.push(GradientStop {
+                offset: a.offset + (b.offset - a.offset) * t,
+                color: Color::rgba(c(0), c(1), c(2), a.color.a + (b.color.a - a.color.a) * t),
+            });
+        }
+    }
+    if let Some(last) = sorted.last() {
+        out.push(**last);
+    }
+    out
+}
+
 fn write_shading(
     state: &mut DocState,
     _input: &ExportInput<'_>,
@@ -802,6 +900,13 @@ fn write_shading(
     // Type-3 stitch otherwise. Stops are sRGB-encoded here (the output
     // intent's CMYK under PDF/X-1a).
     let shade = Shade::of(state, channels);
+    let dense;
+    let stops = if matches!(shade, Shade::Cmyk(_)) {
+        dense = device_cmyk_stops(stops);
+        &dense[..]
+    } else {
+        stops
+    };
     let mut sorted: Vec<&paged_compose::GradientStop> = stops.iter().collect();
     sorted.sort_by(|a, b| {
         a.offset
@@ -1007,10 +1112,25 @@ mod tests {
     use super::*;
 
     fn ink(alt: [u8; 4]) -> SpotInk {
-        SpotInk {
-            name: "Color/test".into(),
-            cmyk_alternate: alt,
-        }
+        SpotInk::cmyk("Color/test", alt)
+    }
+
+    #[test]
+    fn a_device_cmyk_ramp_follows_its_rgb_path() {
+        use paged_color::math::srgb_to_linear as lin;
+        let stop = |offset: f32, [r, g, b]: [f32; 3]| GradientStop {
+            offset,
+            color: Color::rgba(lin(r), lin(g), lin(b), 1.0),
+        };
+        // Far apart: cut into sixteen pieces, the middle one half way in sRGB.
+        let far = device_cmyk_stops(&[stop(0.0, [0.0, 0.8, 0.9]), stop(1.0, [1.0, 0.2, 0.8])]);
+        assert_eq!(far.len(), 17);
+        let mid = srgb_of(far[8].color);
+        assert!((far[8].offset - 0.5).abs() < 1e-6);
+        assert!((mid[0] - 0.5).abs() < 1e-3 && (mid[1] - 0.5).abs() < 1e-3);
+        // Close together (a renderer-cut CMYK ramp): left as it is.
+        let near = [stop(0.0, [0.5, 0.5, 0.5]), stop(0.1, [0.52, 0.5, 0.49])];
+        assert_eq!(device_cmyk_stops(&near), near.to_vec());
     }
 
     #[test]

@@ -557,3 +557,53 @@ fn flattened_pages_look_as_the_engine_draws_them() {
         }
     }
 }
+
+/// The alternate space of every Separation the file writes.
+fn separation_alternates(bytes: &[u8]) -> Vec<String> {
+    let doc = lopdf::Document::load_mem(bytes).unwrap();
+    let mut out = Vec::new();
+    for object in doc.objects.values() {
+        let Ok(arr) = object.as_array() else { continue };
+        if arr.first().and_then(|o| o.as_name().ok()) != Some(b"Separation".as_slice()) {
+            continue;
+        }
+        let alternate = match arr.get(2) {
+            Some(lopdf::Object::Name(n)) => String::from_utf8_lossy(n).into_owned(),
+            Some(lopdf::Object::Array(a)) => a
+                .first()
+                .and_then(|o| o.as_name().ok())
+                .map(|n| String::from_utf8_lossy(n).into_owned())
+                .unwrap_or_default(),
+            _ => String::new(),
+        };
+        out.push(alternate);
+    }
+    out
+}
+
+/// Engine ADR 1379 — a spot ink described in Lab keeps its plate: its
+/// alternate is Lab where the file allows it and the output intent's CMYK
+/// under PDF/X-1a, and a tint of it is a tint on the plate (`swatches`
+/// page 2 paints the ink at 50 %).
+#[test]
+fn a_spot_described_in_lab_keeps_its_plate() {
+    let built = build("swatches");
+    let profile = stand_in_cmyk();
+    let x1a = export(&built, PdfStandard::PdfX1a, None, &profile)
+        .unwrap()
+        .bytes;
+    assert_eq!(separation_alternates(&x1a), ["DeviceCMYK"]);
+    let tints: Vec<f32> = page_ops(&x1a, 2)
+        .iter()
+        .filter(|op| op.operator == "scn" || op.operator == "sc")
+        .map(|op| op.operands[0].as_float().unwrap())
+        .collect();
+    assert!(
+        tints.iter().any(|t| (t - 0.5).abs() < 0.01),
+        "a 50 % tint on the plate: {tints:?}"
+    );
+    let live = export(&built, PdfStandard::Pdf17, None, &profile)
+        .unwrap()
+        .bytes;
+    assert_eq!(separation_alternates(&live), ["Lab"]);
+}
