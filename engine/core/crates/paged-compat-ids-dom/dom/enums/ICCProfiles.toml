@@ -1,0 +1,26 @@
+# Which colour spaces a PDF export tags with their ICC profile. Values observed in InDesign 20.0.1 (engine ADR 1377).
+name = "ICCProfiles"
+
+[[value]]
+name = "INCLUDE_NONE"
+fourcc = "ICCn"
+value = 1229144942
+source = "observed"
+
+[[value]]
+name = "INCLUDE_ALL"
+fourcc = "ICCa"
+value = 1229144929
+source = "observed"
+
+[[value]]
+name = "INCLUDE_TAGGED"
+fourcc = "ICCt"
+value = 1229144948
+source = "observed"
+
+[[value]]
+name = "INCLUDE_RGB_AND_TAGGED"
+fourcc = "ICCr"
+value = 1229144946
+source = "observed"

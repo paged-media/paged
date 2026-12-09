@@ -30,6 +30,11 @@ type = "enum:PDFColorSpace"
 bind = "native:preset-value"
 
 [[member]]
+name = "includeICCProfiles"
+type = "enum:ICCProfiles"
+bind = "native:preset-value"
+
+[[member]]
 name = "colorBitmapSampling"
 type = "enum:Sampling"
 bind = "native:preset-value"

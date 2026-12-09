@@ -197,6 +197,53 @@ fn write_alpha_mask_at(
     r
 }
 
+/// Engine ADR 1377 — an effect's raster (a shadow's or glow's mask, a
+/// feather, a layer drawn at the effect resolution): `samples` of
+/// `components` channels (1 grey, 3 RGB) as an image XObject, a JPEG at
+/// the file's effect quality when it names one and Flate otherwise.
+pub(crate) fn write_effect_raster(
+    state: &mut DocState,
+    samples: &[u8],
+    width: u32,
+    height: u32,
+    components: u8,
+    smask: Option<Ref>,
+    interpolate: bool,
+) -> Ref {
+    let model = if components == 1 {
+        paged_raster::ColorModel::Gray
+    } else {
+        paged_raster::ColorModel::Rgb
+    };
+    let jpeg = state
+        .effect_jpeg_quality
+        .and_then(|q| jpeg_of(samples, width, height, model, q));
+    let r = state.refs.alloc();
+    let data = jpeg.clone().unwrap_or_else(|| flate(samples));
+    let mut x = state.pdf.image_xobject(r, &data);
+    x.width(width as i32);
+    x.height(height as i32);
+    x.bits_per_component(8);
+    if components == 1 {
+        x.color_space().device_gray();
+    } else {
+        x.color_space().device_rgb();
+    }
+    x.filter(if jpeg.is_some() {
+        pdf_writer::Filter::DctDecode
+    } else {
+        pdf_writer::Filter::FlateDecode
+    });
+    if interpolate {
+        x.interpolate(true);
+    }
+    if let Some(s) = smask {
+        x.s_mask(s);
+    }
+    x.finish();
+    r
+}
+
 /// The document's CMYK profile as an `[/ICCBased stream]` colour space,
 /// written once a file: the space of its CMYK fills (`color::cmyk_space`)
 /// and of a CMYK picture that carries no profile of its own.
@@ -204,15 +251,7 @@ pub(crate) fn cmyk_working_space(state: &mut DocState, profile: &[u8]) -> Ref {
     if let Some(r) = state.icc_refs.get("cmyk") {
         return *r;
     }
-    let stream_ref = state.refs.alloc();
-    let mut s = state.pdf.icc_profile(stream_ref, profile);
-    s.n(4);
-    s.finish();
-    let array_ref = state.refs.alloc();
-    let mut arr = state.pdf.indirect(array_ref).array();
-    arr.item(Name(b"ICCBased"));
-    arr.item(stream_ref);
-    arr.finish();
+    let array_ref = state.icc_space(profile, 4);
     state.icc_refs.insert("cmyk", array_ref);
     array_ref
 }
@@ -325,16 +364,21 @@ fn continuous_tone(rgb: &[u8]) -> bool {
     false
 }
 
-/// `rgb` (or one grey channel) as a baseline JPEG at `quality`.
+/// `rgb` as a baseline JPEG at `quality`.
 fn jpeg_bytes(rgb: &[u8], w: u32, h: u32, quality: u8) -> Option<Vec<u8>> {
-    use paged_raster::{Alpha, ColorModel, EncodeFormat, EncodeOptions, RasterImage, Samples};
-    let img = RasterImage::from_samples(
-        w,
-        h,
-        ColorModel::Rgb,
-        Alpha::None,
-        Samples::U8(rgb.to_vec()),
-    );
+    jpeg_of(rgb, w, h, paged_raster::ColorModel::Rgb, quality)
+}
+
+/// `samples` (RGB or one grey channel, by `model`) as a baseline JPEG.
+fn jpeg_of(
+    samples: &[u8],
+    w: u32,
+    h: u32,
+    model: paged_raster::ColorModel,
+    quality: u8,
+) -> Option<Vec<u8>> {
+    use paged_raster::{Alpha, EncodeFormat, EncodeOptions, RasterImage, Samples};
+    let img = RasterImage::from_samples(w, h, model, Alpha::None, Samples::U8(samples.to_vec()));
     paged_raster::encode(
         &img,
         EncodeFormat::Jpeg,
@@ -362,7 +406,13 @@ pub fn write_image(
     // is flattened before it gets here).
     let device = state.device_cmyk.clone();
     let flat = state.standard.forbids_transparency();
-    let cmyk_working = if device.is_some() {
+    // Engine ADR 1377 — the sRGB destination writes every picture as RGB;
+    // a picture's own profile is kept unless the file tags nothing, and
+    // an untagged CMYK one wears the document's CMYK profile only when
+    // the file tags its CMYK.
+    let srgb = state.srgb_destination;
+    let keep_icc = state.icc_profiles.pictures();
+    let cmyk_working = if device.is_some() || !state.icc_profiles.cmyk_fills() {
         None
     } else {
         usable_cmyk_working(cmyk_working)
@@ -383,13 +433,17 @@ pub fn write_image(
         && !img.encoded.is_empty()
         && is_jpeg(&img.encoded))
     .then(|| jpeg_components(&img.encoded).unwrap_or(3));
-    if let Some(components) = jpeg_components_now.filter(|c| device.is_none() || matches!(c, 1 | 4))
-    {
+    let passes = |c: &u8| match (&device, srgb) {
+        (Some(_), _) => matches!(c, 1 | 4),
+        (None, true) => matches!(c, 1 | 3),
+        (None, false) => true,
+    };
+    if let Some(components) = jpeg_components_now.filter(passes) {
         // ICC stream first (separate borrow), then the XObject.
         let icc_ref = img
             .icc
             .as_ref()
-            .filter(|icc| !icc.is_empty() && device.is_none())
+            .filter(|icc| !icc.is_empty() && device.is_none() && keep_icc)
             .map(|icc| write_icc(state, icc));
         // A CMYK JPEG without a profile is in the document's CMYK.
         let working_ref = match (icc_ref, components, cmyk_working) {
@@ -437,7 +491,7 @@ pub fn write_image(
     // A CMYK picture keeps its inks: the file's own samples, tagged
     // with the picture's CMYK profile when it carries one, with the
     // document's when that is configured, and DeviceCMYK otherwise.
-    if downsample_to.is_none() {
+    if downsample_to.is_none() && !srgb {
         if let Some(native) = native_cmyk(img) {
             let matte = native.premultiplied.then_some(&[0.0f32; 4][..]);
             let smask_ref = native.alpha.as_ref().filter(|_| !flat).map(|alpha| {
@@ -446,7 +500,7 @@ pub fn write_image(
             let icc_ref = img
                 .icc
                 .as_ref()
-                .filter(|icc| icc_channels(icc) == Some(4) && device.is_none())
+                .filter(|icc| icc_channels(icc) == Some(4) && device.is_none() && keep_icc)
                 .map(|icc| write_icc(state, icc));
             let working_ref = match (icc_ref, cmyk_working) {
                 (None, Some(profile)) => Some(cmyk_working_space(state, profile)),
@@ -566,7 +620,7 @@ pub fn write_image(
     let icc_ref = img
         .icc
         .as_ref()
-        .filter(|icc| !icc.is_empty() && icc_component_count(icc) == 3)
+        .filter(|icc| !icc.is_empty() && icc_component_count(icc) == 3 && keep_icc)
         .map(|icc| write_icc(state, icc));
     // Engine ADR 1355 — a JPEG where the compression asks for one.
     let jpeg = match compression {
@@ -607,8 +661,9 @@ pub fn write_image(
 
 /// Engine ADR 1336 — a flattened region's image: CMYK as the flattener
 /// drew it ink by ink, or opaque sRGB pixels, converted to the output
-/// intent's CMYK under PDF/X-1a and left RGB (which `/DefaultRGB` defines)
-/// otherwise.
+/// intent's CMYK where the page composites in CMYK (PDF/X-1a, and X-3 with
+/// a CMYK intent, engine ADR 1376) and left RGB (which `/DefaultRGB`
+/// defines) otherwise.
 pub(crate) fn write_region_raster(
     state: &mut DocState,
     raster: &crate::flatten::FlatRaster,
@@ -623,7 +678,7 @@ pub(crate) fn write_region_raster(
                 .iter()
                 .map(|px| [px[0], px[1], px[2]])
                 .collect();
-            match state.device_cmyk.clone() {
+            match state.blend_cmyk.clone() {
                 Some(device) => (
                     flate(&device.rgb8(&rgb).into_iter().flatten().collect::<Vec<u8>>()),
                     true,
@@ -659,11 +714,7 @@ fn decode_encoded_rgba(img: &DecodedImage) -> Option<bytes::Bytes> {
 }
 
 fn write_icc(state: &mut DocState, icc: &[u8]) -> Ref {
-    let r = state.refs.alloc();
-    let mut s = state.pdf.icc_profile(r, icc);
-    s.n(icc_component_count(icc));
-    s.finish();
-    r
+    state.icc_stream(icc, icc_component_count(icc))
 }
 
 /// Intern the image XObject name on the page resources.

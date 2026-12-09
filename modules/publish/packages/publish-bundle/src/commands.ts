@@ -103,6 +103,8 @@ export interface PdfWireOptions {
   outputIntentProfile: string | null;
   outputCondition: string | null;
   colorPolicy: string | null;
+  colorDestination: string | null;
+  iccProfiles: string | null;
   pageFrom: number | null;
   pageTo: number | null;
   cropMarks: boolean;
@@ -124,6 +126,7 @@ export interface PdfWireOptions {
   hyperlinks: boolean | null;
   includeSlug: boolean;
   effectDpi: number | null;
+  effectCompression: string | null;
   restrictedFontPolicy: string | null;
   title: string | null;
   bookmarks: boolean;
@@ -172,6 +175,13 @@ export interface PdfExportArgs {
   /** Output condition text for the OutputIntent; absent = none. */
   outputCondition?: string;
   colorPolicy: "preserveNumbers" | "convertToDestination";
+  /** Engine ADR 1377 — where `convertToDestination` converts colours;
+   *  absent = `outputIntent` (its CMYK). `srgb`: every colour as the sRGB
+   *  the document shows. */
+  colorDestination?: "outputIntent" | "srgb";
+  /** Engine ADR 1377 — which colour spaces carry their ICC profile;
+   *  absent = `all`. */
+  iccProfiles?: "all" | "rgb" | "tagged" | "none";
   cropMarks: boolean;
   registrationMarks: boolean;
   colorBars: boolean;
@@ -207,6 +217,9 @@ export interface PdfExportArgs {
   includeSlug: boolean;
   /** Raster resolution of effect soft masks, ppi. */
   effectDpi: number;
+  /** Engine ADR 1377 — how effect rasters are compressed; absent = `zip`
+   *  (lossless). `jpeg` uses `jpegQuality`. */
+  effectCompression?: "zip" | "jpeg";
   restrictedFontPolicy: "outline" | "fail";
   /** Document title (Info / XMP); absent = none. */
   title?: string;
@@ -326,6 +339,8 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
     outputIntentProfile,
     outputCondition: text(args.outputCondition),
     colorPolicy: args.colorPolicy,
+    colorDestination: args.colorDestination ?? null,
+    iccProfiles: args.iccProfiles ?? null,
     ...parsePageRange(args.pages ?? ""),
     cropMarks: args.cropMarks,
     registrationMarks: args.registrationMarks,
@@ -346,6 +361,7 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
     hyperlinks: args.hyperlinks ? null : false,
     includeSlug: args.includeSlug,
     effectDpi: args.effectDpi,
+    effectCompression: args.effectCompression ?? null,
     restrictedFontPolicy: args.restrictedFontPolicy,
     title: text(args.title),
     bookmarks: args.bookmarks,

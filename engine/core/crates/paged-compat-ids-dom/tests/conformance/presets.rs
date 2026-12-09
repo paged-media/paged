@@ -58,7 +58,7 @@ const PRESETS: &[(&str, &str)] = &[
 ];
 
 /// The documents (run-presets.sh puts the same into `idml/`).
-const DOCUMENTS: &[&str] = &["basic", "transparency", "images"];
+pub(crate) const DOCUMENTS: &[&str] = &["basic", "transparency", "images"];
 
 const DPI: u32 = 72;
 
@@ -74,7 +74,7 @@ fn recording_path() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures/presets-oracle.json")
 }
 
-fn sha256(bytes: &[u8]) -> String {
+pub(crate) fn sha256(bytes: &[u8]) -> String {
     Sha256::digest(bytes)
         .iter()
         .map(|b| format!("{b:02x}"))
@@ -91,7 +91,7 @@ fn preset_arg() -> String {
 
 /// The documents' bytes as the comparison gives them (the template and
 /// paged-gen's fixtures), digested to tell a moved input.
-fn inputs() -> Vec<(String, Vec<u8>)> {
+pub(crate) fn inputs() -> Vec<(String, Vec<u8>)> {
     let mut out = vec![(
         "basic".to_string(),
         std::fs::read(engine().join("corpus/ids-scripts/templates/basic.idml")).expect("basic"),
@@ -106,9 +106,22 @@ fn inputs() -> Vec<(String, Vec<u8>)> {
     out
 }
 
-/// paged's exports: the oracle's script on paged's application host, the
-/// documents and the picture they place at `/work/idml`.
-fn export_in_paged(root: &Path) -> BTreeMap<String, Vec<u8>> {
+/// The inputs' digests: the documents, and the pictures paged-gen draws for
+/// them as `<document>/<file>` (engine ADR 1375).
+pub(crate) fn input_digests() -> BTreeMap<String, String> {
+    let mut out: BTreeMap<String, String> =
+        inputs().into_iter().map(|(n, b)| (n, sha256(&b))).collect();
+    for name in &DOCUMENTS[1..] {
+        for (file, bytes) in paged_gen::links::linked_files(name) {
+            out.insert(format!("{name}/{file}"), sha256(&bytes));
+        }
+    }
+    out
+}
+
+/// paged's application host over `root`, the documents and the pictures
+/// they place at `/work/idml`.
+pub(crate) fn host_with_inputs(root: &Path) -> paged_host::App {
     let idml = root.join("work/idml");
     std::fs::create_dir_all(&idml).unwrap();
     for (name, bytes) in inputs() {
@@ -119,8 +132,14 @@ fn export_in_paged(root: &Path) -> BTreeMap<String, Vec<u8>> {
         idml.join("checker-128.png"),
     )
     .unwrap();
+    // The pictures paged-gen draws for its documents (engine ADR 1375).
+    for name in &DOCUMENTS[1..] {
+        for (file, bytes) in paged_gen::links::linked_files(name) {
+            std::fs::write(idml.join(file), bytes).unwrap();
+        }
+    }
     let fonts = engine().join("corpus/fonts");
-    let mut host = paged_host::App::new(paged_host::AppOptions {
+    paged_host::App::new(paged_host::AppOptions {
         mounts: vec![paged_host::Mount {
             at: VPath::root(),
             dir: root.to_path_buf(),
@@ -133,7 +152,12 @@ fn export_in_paged(root: &Path) -> BTreeMap<String, Vec<u8>> {
         notices: paged_host::NoticeSink::Keep,
         console: paged_host::ConsoleSink::Keep,
         profiles: Vec::new(),
-    });
+    })
+}
+
+/// paged's exports: the oracle's script on paged's application host.
+fn export_in_paged(root: &Path) -> BTreeMap<String, Vec<u8>> {
+    let mut host = host_with_inputs(root);
     let script = engine().join("../../tooling/oracle/indesign/pdfx/export-presets.jsx");
     let mut req = request(
         std::fs::read_to_string(script).expect("export-presets.jsx"),
@@ -286,7 +310,7 @@ fn metadata(pdf: &[u8]) -> Value {
     })
 }
 
-fn metrics(r: &paged_fidelity::FidelityReport) -> Value {
+pub(crate) fn metrics(r: &paged_fidelity::FidelityReport) -> Value {
     json!({
         "mean_de": (r.mean_delta_e * 1000.0).round() / 1000.0,
         "p99_de": (r.p99_delta_e * 1000.0).round() / 1000.0,
@@ -319,11 +343,16 @@ fn presets_against_indesigns_own() {
     std::env::set_var("PAGED_CMYK_PROFILE", &profile);
     let root = tempfile::tempdir().unwrap();
     let ours = export_in_paged(root.path());
+    // paged's PDFs beside InDesign's, to look at (never committed either).
+    let kept = Path::new(&dir).join("paged");
+    std::fs::create_dir_all(&kept).unwrap();
+    for (stem, bytes) in &ours {
+        std::fs::write(kept.join(format!("{stem}.pdf")), bytes).unwrap();
+    }
     let scratch = tempfile::tempdir().unwrap();
     let mut rows = Vec::new();
     let mut tally: BTreeMap<&str, usize> = BTreeMap::new();
-    let inputs: BTreeMap<String, String> =
-        inputs().into_iter().map(|(n, b)| (n, sha256(&b))).collect();
+    let inputs = input_digests();
     for doc in DOCUMENTS {
         for (key, name) in PRESETS {
             let stem = format!("{doc}-{key}");
@@ -391,9 +420,9 @@ fn the_presets_recording_is_current() {
     let recording: Value = serde_json::from_str(&text).expect("json");
     let exports = recording["exports"].as_array().expect("exports");
     assert_eq!(exports.len(), DOCUMENTS.len() * PRESETS.len());
-    let stale: Vec<String> = inputs()
+    let stale: Vec<String> = input_digests()
         .into_iter()
-        .filter(|(n, b)| recording["inputs"][n].as_str() != Some(sha256(b).as_str()))
+        .filter(|(n, d)| recording["inputs"][n].as_str() != Some(d.as_str()))
         .map(|(n, _)| n)
         .collect();
     if !stale.is_empty() {
@@ -411,11 +440,7 @@ fn the_presets_recording_is_current() {
     for e in exports {
         let what = format!("{}-{}", e["document"], e["preset"]);
         for field in AGREE {
-            // InDesign's plain PDFs have no output intent; paged's carry the
-            // host's CMYK profile as one (`Custom`).
-            if *field == "output_condition" && e["indesign"]["pdfx"].is_null() {
-                continue;
-            }
+            // Plain PDFs carry no output intent on either side (engine ADR 1377).
             assert_eq!(
                 e["paged"][field], e["indesign"][field],
                 "{what}: {field} differs from InDesign's"

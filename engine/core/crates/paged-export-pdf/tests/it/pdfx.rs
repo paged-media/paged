@@ -61,6 +61,11 @@ pub(crate) fn build_with(sample: &str, cmyk: Option<&[u8]>) -> Built {
         corpus("generated-fixtures"),
         corpus("generated/placed-pdf-Links"),
     ];
+    // The pictures paged-gen draws for the sample (engine ADR 1375), as
+    // the InDesign export placed them.
+    for (file, bytes) in paged_gen::links::linked_files(sample) {
+        assets.add_image(format!("file:{file}"), bytes);
+    }
     // The fixtures' faces, as the fidelity gate maps them
     // (corpus/generated/*.fonts.sh).
     for (family, file) in [
@@ -117,6 +122,30 @@ pub(crate) fn export(
     flattener: Option<FlattenerSettings>,
     profile: &[u8],
 ) -> Result<ExportResult, ExportError> {
+    export_with(
+        built,
+        ExportOptions {
+            flattener,
+            ..options(standard)
+        },
+        profile,
+    )
+}
+
+/// The options [`export`] writes `standard` with.
+fn options(standard: PdfStandard) -> ExportOptions {
+    ExportOptions {
+        standard,
+        output_condition: Some("Stand-in".into()),
+        ..Default::default()
+    }
+}
+
+fn export_with(
+    built: &Built,
+    options: ExportOptions,
+    profile: &[u8],
+) -> Result<ExportResult, ExportError> {
     let cmm = paged_color::IccCmm::new(None, paged_color::DisplaySetup::default());
     export_pdf(ExportInput {
         doc: &built.doc,
@@ -129,12 +158,7 @@ pub(crate) fn export(
             srgb: None,
         },
         inks: ExportInkSettings::default(),
-        options: ExportOptions {
-            standard,
-            output_condition: Some("Stand-in".into()),
-            flattener,
-            ..Default::default()
-        },
+        options,
         doc_bleed: [0.0; 4],
         doc_slug: [0.0; 4],
     })
@@ -473,12 +497,24 @@ fn flattened_pages_look_as_the_engine_draws_them() {
         let live = export(&built, PdfStandard::Pdf17, None, &profile)
             .unwrap()
             .bytes;
+        // In the engine's blending space, RGB: a document that blends in
+        // CMYK flattens in CMYK (engine ADR 1376), which InDesign's own
+        // X-3 export measures (`indesign_pdfx`, the presets lane).
         let flat: Vec<(FlattenerKind, Vec<u8>)> = [FlattenerKind::Raster, FlattenerKind::Vector]
             .into_iter()
             .map(|kind| {
-                let bytes = export(&built, PdfStandard::PdfX3, Some(settings(kind)), &profile)
-                    .unwrap()
-                    .bytes;
+                let bytes = export_with(
+                    &built,
+                    ExportOptions {
+                        standard: PdfStandard::PdfX3,
+                        flattener: Some(settings(kind)),
+                        blending_space: paged_model::CompositingSpace::Rgb,
+                        ..options(PdfStandard::PdfX3)
+                    },
+                    &profile,
+                )
+                .unwrap()
+                .bytes;
                 (kind, bytes)
             })
             .collect();

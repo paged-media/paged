@@ -24,7 +24,7 @@
 #
 # 1. puts the documents into <work-dir>/idml: the conformance template
 #    `basic`, and the paged-gen fixtures `transparency` and `images` with
-#    the picture they place;
+#    the pictures they place (the checker, and the photo paged-gen draws);
 # 2. exports each through each preset into <work-dir>/indesign, by
 #    export-presets.jsx through scripting/run-script.sh (which takes the
 #    shared InDesign lock);
@@ -54,6 +54,8 @@ WORK="$(cd "$WORK" && pwd)"
 cp "$CORE/corpus/ids-scripts/templates/basic.idml" "$WORK/idml/"
 for f in transparency images; do
     (cd "$CORE" && cargo run -q -p paged-gen --bin paged-gen -- emit --sample "$f" --out "$WORK/idml")
+    # The pictures paged-gen draws for the document (engine ADR 1375).
+    (cd "$CORE" && cargo run -q -p paged-gen --bin paged-gen -- links --sample "$f" --out "$WORK/idml")
 done
 cp "$CORE/corpus/generated-fixtures/checker-128.png" "$WORK/idml/"
 

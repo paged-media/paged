@@ -51,6 +51,8 @@ mkdir -p "$WORK/idml" "$WORK/indesign"
 WORK="$(cd "$WORK" && pwd)"
 for f in "${FIXTURES[@]}"; do
     (cd "$CORE" && cargo run -q -p paged-gen --bin paged-gen -- emit --sample "$f" --out "$WORK/idml")
+    # The pictures paged-gen draws for the fixture (engine ADR 1375).
+    (cd "$CORE" && cargo run -q -p paged-gen --bin paged-gen -- links --sample "$f" --out "$WORK/idml")
 done
 # The links the fixtures place: the checker beside the IDMLs, the placed
 # PDF where its absolute link points.

@@ -162,17 +162,42 @@ pub(crate) fn options(get: &dyn Fn(&str) -> Option<PV>) -> Result<Map<String, Va
             "CMYK" | "REPURPOSE_CMYK" => {
                 o.insert("colorPolicy".into(), json!("convertToDestination"));
             }
+            // Engine ADR 1377 — to sRGB, the destination InDesign's
+            // presets name (`pdfDestinationProfile`, which paged does not
+            // offer to change).
+            "RGB" | "REPURPOSE_RGB" => {
+                o.insert("colorPolicy".into(), json!("convertToDestination"));
+                o.insert("colorDestination".into(), json!("srgb"));
+            }
             "GRAY" => {
                 return Err(refuse(
                     "pdfColorSpace",
                     "pdf-gray",
-                    "PDFColorSpace.GRAY: paged converts a PDF's colour to its CMYK output intent or keeps it",
+                    "PDFColorSpace.GRAY: paged converts a PDF's colour to its CMYK output intent or to sRGB, or keeps it",
                 ))
             }
-            // RGB conversion is not offered: the numbers are kept.
             _ => {}
         }
     }
+    // Engine ADR 1377 — the profiles the colour spaces carry.
+    let icc = match val("includeICCProfiles").word() {
+        "INCLUDE_ALL" => Some("all"),
+        "INCLUDE_RGB_AND_TAGGED" => Some("rgb"),
+        "INCLUDE_TAGGED" => Some("tagged"),
+        "INCLUDE_NONE" => Some("none"),
+        _ => None,
+    };
+    if let Some(icc) = icc {
+        o.insert("iccProfiles".into(), json!(icc));
+    }
+    // Engine ADR 1377 — effects as InDesign 20.0.1 draws them on export
+    // (measured on its six built-in presets): at 300 ppi for PDF/X-4 and
+    // 200 for a plain PDF, JPEG-encoded at the pictures' quality where the
+    // pictures are.
+    o.insert(
+        "effectDpi".into(),
+        json!(if profile == "print" { 300.0 } else { 200.0 }),
+    );
     // Pictures by kind: a target and a threshold, or none.
     for (sampling, dpi, above, key, above_key) in [
         (
@@ -223,6 +248,7 @@ pub(crate) fn options(get: &dyn Fn(&str) -> Option<PV>) -> Result<Map<String, Va
         if let Some(q) = jpeg_quality(val("colorBitmapQuality").word()) {
             o.insert("jpegQuality".into(), json!(q));
         }
+        o.insert("effectCompression".into(), json!("jpeg"));
     }
     if let Some(p) = val("subsetFontsBelow").num() {
         o.insert("fontSubsetBelow".into(), json!(p));
@@ -469,6 +495,7 @@ pub(crate) const PRESETS: &[Preset] = &[
             ("acrobatCompatibility", "AcrobatCompatibility.ACROBAT_5"),
             ("standardsCompliance", "PDFXStandards.NONE"),
             ("pdfColorSpace", "PDFColorSpace.UNCHANGED_COLOR_SPACE"),
+            ("includeICCProfiles", "ICCProfiles.INCLUDE_TAGGED"),
             ("colorBitmapSampling", "Sampling.BICUBIC_DOWNSAMPLE"),
             ("colorBitmapSamplingDPI", "300"),
             ("thresholdToCompressColor", "450"),
@@ -525,6 +552,7 @@ pub(crate) const PRESETS: &[Preset] = &[
             ("acrobatCompatibility", "AcrobatCompatibility.ACROBAT_5"),
             ("standardsCompliance", "PDFXStandards.NONE"),
             ("pdfColorSpace", "PDFColorSpace.REPURPOSE_CMYK"),
+            ("includeICCProfiles", "ICCProfiles.INCLUDE_NONE"),
             ("colorBitmapSampling", "Sampling.BICUBIC_DOWNSAMPLE"),
             ("colorBitmapSamplingDPI", "300"),
             ("thresholdToCompressColor", "450"),
@@ -581,6 +609,7 @@ pub(crate) const PRESETS: &[Preset] = &[
             ("acrobatCompatibility", "AcrobatCompatibility.ACROBAT_6"),
             ("standardsCompliance", "PDFXStandards.NONE"),
             ("pdfColorSpace", "PDFColorSpace.RGB"),
+            ("includeICCProfiles", "ICCProfiles.INCLUDE_ALL"),
             ("colorBitmapSampling", "Sampling.BICUBIC_DOWNSAMPLE"),
             ("colorBitmapSamplingDPI", "100"),
             ("thresholdToCompressColor", "150"),
@@ -637,6 +666,7 @@ pub(crate) const PRESETS: &[Preset] = &[
             ("acrobatCompatibility", "AcrobatCompatibility.ACROBAT_4"),
             ("standardsCompliance", "PDFXStandards.PDFX1A2001_STANDARD"),
             ("pdfColorSpace", "PDFColorSpace.REPURPOSE_CMYK"),
+            ("includeICCProfiles", "ICCProfiles.INCLUDE_NONE"),
             ("colorBitmapSampling", "Sampling.BICUBIC_DOWNSAMPLE"),
             ("colorBitmapSamplingDPI", "300"),
             ("thresholdToCompressColor", "450"),
@@ -693,6 +723,7 @@ pub(crate) const PRESETS: &[Preset] = &[
             ("acrobatCompatibility", "AcrobatCompatibility.ACROBAT_4"),
             ("standardsCompliance", "PDFXStandards.PDFX32002_STANDARD"),
             ("pdfColorSpace", "PDFColorSpace.UNCHANGED_COLOR_SPACE"),
+            ("includeICCProfiles", "ICCProfiles.INCLUDE_RGB_AND_TAGGED"),
             ("colorBitmapSampling", "Sampling.BICUBIC_DOWNSAMPLE"),
             ("colorBitmapSamplingDPI", "300"),
             ("thresholdToCompressColor", "450"),
@@ -749,6 +780,7 @@ pub(crate) const PRESETS: &[Preset] = &[
             ("acrobatCompatibility", "AcrobatCompatibility.ACROBAT_7"),
             ("standardsCompliance", "PDFXStandards.PDFX42010_STANDARD"),
             ("pdfColorSpace", "PDFColorSpace.UNCHANGED_COLOR_SPACE"),
+            ("includeICCProfiles", "ICCProfiles.INCLUDE_RGB_AND_TAGGED"),
             ("colorBitmapSampling", "Sampling.BICUBIC_DOWNSAMPLE"),
             ("colorBitmapSamplingDPI", "300"),
             ("thresholdToCompressColor", "450"),
@@ -942,6 +974,20 @@ mod tests {
                     p.name
                 );
                 assert_eq!(o["jpegQuality"], json!(profile.jpeg_quality), "{}", p.name);
+                assert_eq!(o["iccProfiles"], json!(profile.icc_profiles), "{}", p.name);
+                assert_eq!(o["effectDpi"], json!(profile.effect_dpi), "{}", p.name);
+                assert_eq!(
+                    o["effectCompression"],
+                    json!(profile.effect_compression),
+                    "{}",
+                    p.name
+                );
+                assert_eq!(
+                    o.get("colorDestination").cloned().unwrap_or(Value::Null),
+                    json!(profile.color_destination),
+                    "{}",
+                    p.name
+                );
             }
         }
     }

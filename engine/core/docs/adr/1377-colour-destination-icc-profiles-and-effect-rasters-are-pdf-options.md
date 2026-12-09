@@ -1,0 +1,64 @@
+# ADR 1377 — Colour destination, ICC profiles and effect rasters are PDF options
+
+- **Status:** Accepted 2026-12-09.
+- **Scope:** `paged-export-pdf` (`ExportOptions::{destination, icc_profiles,
+  effect_jpeg_quality}`, `ColorDestination`, `IccProfiles`; `DocState::{icc_stream, icc_space,
+  srgb_destination}`, the output intent, `image::write_effect_raster`), `paged-canvas` (the
+  wire's `colorDestination`, `iccProfiles`, `effectCompression`, `effectDpi`'s range),
+  `paged-host-api` (`PdfExportOptions`'s four fields; the profiles `press`, `proof`, `small`),
+  `paged-cli` (`--color-destination`, `--icc-profiles`, `--effect-dpi`,
+  `--effect-compression`), the publish module's `exportPdf`, `paged-compat-ids-dom`
+  (`includeICCProfiles`, `ICCProfiles`, the presets' mapping). PM-0022 phase 8; with
+  [ADR 1355](1355-a-pdf-profile-carries-what-a-print-preset-sets.md) and
+  [ADR 1359](1359-indesigns-presets-and-output-map-onto-pageds-and-coverage-counts-scripts.md).
+
+## Context
+
+The presets lane (ADR 1359) left these differences from InDesign 20.0.1's six presets:
+
+- **Smallest File Size** converts every colour to sRGB, tags them with the sRGB profile, and
+  writes effects (shadows, feathers) as JPEG soft masks at 200 ppi. paged kept CMYK and drew
+  effects at 150 ppi, lossless.
+- **ICC profiles.** InDesign's presets choose which colour spaces carry their profile
+  (`includeICCProfiles`): High Quality Print only the pictures that carry one, Press Quality
+  none, PDF/X-3 and X-4 the RGB ones, Smallest File Size all. paged tagged every CMYK colour
+  with the working CMYK. poppler composites `ICCBased` CMYK under transparency differently from
+  `DeviceCMYK`: patching paged's High Quality Print export to `DeviceCMYK` alone made its twelve
+  transparency pages match InDesign's (mean ΔE ≤ 0.021, p99 0), while adding page groups or
+  group colour spaces changed nothing. Group 4 of the lane was this, not paged's compositing.
+- **Output intent.** paged wrote the working CMYK as an output intent in every PDF; InDesign
+  writes one only in a PDF/X.
+- **One copy.** A PDF/X embedded the CMYK profile twice (the output intent and the colour
+  space); a file can name one stream from both.
+- **Effects** are drawn at InDesign's resolutions: 200 ppi for High Quality Print, Press
+  Quality and Smallest File Size, 300 ppi for PDF/X-4, JPEG-encoded at the pictures' quality
+  where the pictures are JPEG-encoded. No setting of InDesign's governs it; these are measured.
+
+## Decision
+
+1. **`colorDestination`** (`outputIntent`, the default, or `srgb`): where the converting policy
+   (`colorPolicy: convertToDestination`) converts. Under `srgb` every colour is written as the
+   sRGB the document shows (CMYK, Lab and spot fills, gradients, pictures), transparency blends
+   in RGB, and a PDF/X-1a, which allows no RGB, still converts to its CMYK.
+2. **`iccProfiles`** (`all`, the default; `rgb`; `tagged`; `none`): `all` tags every colour with
+   its profile; `rgb` only RGB colours (CMYK is device colour, which a PDF/X intent defines);
+   `tagged` only pictures that carry a profile; `none` writes device colour throughout.
+3. **The output intent** is written only by a PDF/X.
+4. **One stream per profile.** `DocState::icc_stream` writes each profile once, keyed by its
+   bytes, and every colour space, picture and the output intent names that stream.
+5. **Effect rasters.** `effectDpi` (36 to 1200 ppi, default 150; the wire now checks the range
+   the publish module always did) and `effectCompression` (`zip`, the default, or `jpeg`, at
+   `jpegQuality`, default 90) govern every effect raster: soft masks, shadow stamps, a
+   rasterised effect layer and a baked effect.
+6. **Profiles.** `small` converts to sRGB with every profile, effects at 200 ppi as JPEG;
+   `press` writes no profile, `proof` the pictures' own; both draw effects at 200 ppi as JPEG.
+   `standard`, `print`, `print-x1a` and `print-x3` are unchanged but for the output intent of a
+   plain PDF.
+7. **The adapter** maps `pdfColorSpace` RGB onto `colorDestination: srgb`,
+   `includeICCProfiles` onto `iccProfiles` (a new member of `PDFExportPreference` and
+   `PDFExportPreset`, the enum `ICCProfiles` with InDesign's four values), and draws effects
+   at 300 ppi for PDF/X-4 and 200 otherwise, as JPEG where the pictures are.
+
+## Consequences
+
+PRESETS_RESULTS

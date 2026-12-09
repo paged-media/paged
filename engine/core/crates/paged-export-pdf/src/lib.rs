@@ -155,6 +155,72 @@ impl From<ExportColorPolicy> for paged_color::ExportPolicy {
     }
 }
 
+/// Engine ADR 1377 — where [`ExportColorPolicy::ConvertToDestination`]
+/// takes the colours.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ColorDestination {
+    /// The output intent's profile ([`ExportProfiles::output_intent`]):
+    /// RGB and Lab convert to its CMYK, CMYK numbers are kept.
+    #[default]
+    OutputIntent,
+    /// sRGB: every colour, CMYK and spot included, is written as the sRGB
+    /// the document shows on screen, and transparency blends in sRGB.
+    Srgb,
+}
+
+/// Engine ADR 1377 — which colour spaces carry their ICC profile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum IccProfiles {
+    /// Every colour space: CMYK in the document's CMYK profile, RGB in
+    /// sRGB, a picture in its own profile.
+    #[default]
+    All,
+    /// RGB colours (sRGB) and the pictures that carry a profile of their
+    /// own; CMYK as device colour.
+    Rgb,
+    /// Only the pictures that carry a profile of their own.
+    Tagged,
+    /// None: device colour spaces.
+    None,
+}
+
+impl IccProfiles {
+    /// The wire's names (`all`, `rgb`, `tagged`, `none`).
+    pub fn wire_name(self) -> &'static str {
+        match self {
+            IccProfiles::All => "all",
+            IccProfiles::Rgb => "rgb",
+            IccProfiles::Tagged => "tagged",
+            IccProfiles::None => "none",
+        }
+    }
+
+    pub fn from_wire(s: &str) -> Option<Self> {
+        Some(match s {
+            "all" => IccProfiles::All,
+            "rgb" => IccProfiles::Rgb,
+            "tagged" => IccProfiles::Tagged,
+            "none" => IccProfiles::None,
+            _ => return None,
+        })
+    }
+
+    /// Fills and strokes in CMYK carry the document's CMYK profile.
+    pub fn cmyk_fills(self) -> bool {
+        self == IccProfiles::All
+    }
+
+    /// RGB colours carry sRGB.
+    pub fn rgb(self) -> bool {
+        matches!(self, IccProfiles::All | IccProfiles::Rgb)
+    }
+
+    /// A picture's own embedded profile is kept.
+    pub fn pictures(self) -> bool {
+        self != IccProfiles::None
+    }
+}
+
 /// Printer's marks selection. All drawn OUTSIDE the trim, by the
 /// exporter only — they never touch the document scene.
 #[derive(Debug, Clone, Copy, Default)]
@@ -301,6 +367,21 @@ pub struct ExportOptions {
     pub hyperlinks: bool,
     /// Engine ADR 1355 — the document's slug area inside the media box.
     pub include_slug: bool,
+    /// Engine ADR 1376 — the space the document's transparency blends in
+    /// (its `TransparencyPreference`): a page that keeps transparency live
+    /// names it as its transparency group's colour space, so a viewer
+    /// composites as the document does on output.
+    pub blending_space: paged_model::CompositingSpace,
+    /// Engine ADR 1377 — where [`ExportColorPolicy::ConvertToDestination`]
+    /// converts to.
+    pub destination: ColorDestination,
+    /// Engine ADR 1377 — which colour spaces carry their ICC profile. A
+    /// PDF/X level keeps what it requires whatever this says: its output
+    /// intent, and the `/DefaultRGB` of X-4 and X-3 under a CMYK intent.
+    pub icc_profiles: IccProfiles,
+    /// Engine ADR 1377 — the rasters of effects (shadows, glows, feathers)
+    /// JPEG-encoded at this quality, 1 to 100; `None`: lossless (Flate).
+    pub effect_jpeg_quality: Option<u8>,
 }
 
 impl ExportOptions {
@@ -394,6 +475,10 @@ impl Default for ExportOptions {
             font_subset_below: None,
             hyperlinks: true,
             include_slug: false,
+            blending_space: paged_model::CompositingSpace::Cmyk,
+            destination: ColorDestination::OutputIntent,
+            icc_profiles: IccProfiles::All,
+            effect_jpeg_quality: None,
         }
     }
 }
@@ -855,7 +940,7 @@ impl ExportSession {
                 input,
                 &list,
                 page_index,
-                self.state.device_cmyk.as_deref(),
+                self.state.blend_cmyk.as_deref(),
                 &mut self.pictures,
                 &mut self.diagnostics,
             )?)

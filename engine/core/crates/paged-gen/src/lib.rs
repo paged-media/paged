@@ -29,6 +29,7 @@
 
 pub mod geometry;
 pub mod ids;
+pub mod links;
 pub mod package;
 pub mod xml;
 

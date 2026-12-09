@@ -780,9 +780,9 @@ pub struct PlacedImage {
     /// so determinism holds.
     pub image_self_id: String,
     /// Native pixel dimensions of the image in pt (1 px = 1 pt at
-    /// 72 DPI), used for the inner `<PathGeometry>` describing the
-    /// unscaled image bounds. Currently emitted purely for shape;
-    /// the renderer's placement uses the frame rect + crops.
+    /// 72 DPI), written as the inner `<GraphicBounds>`, the unscaled
+    /// picture's bounds InDesign keeps its transform against; the
+    /// renderer's placement uses the frame rect + crops.
     pub image_w_pt: f32,
     pub image_h_pt: f32,
     /// Override for the inner `<Image ItemTransform>`. None ⇒
@@ -1209,9 +1209,18 @@ impl Rect {
             if !return_after_pdf {
                 b.start("Image", &img_attrs);
                 b.start("Properties", &[]);
-                write_path_geometry(b, img.image_w_pt, img.image_h_pt);
+                // The picture's own bounds, as InDesign writes them. Engine
+                // ADR 1375: an `<Image>` without `<GraphicBounds>` (it was a
+                // PathGeometry here) is placed again at 100 % when InDesign
+                // opens the IDML and finds the file: the scale, rotation and
+                // skew of its `ItemTransform` are dropped, the offset kept.
+                let (w, h) = (format_f32(img.image_w_pt), format_f32(img.image_h_pt));
+                b.empty(
+                    "GraphicBounds",
+                    &[("Left", "0"), ("Top", "0"), ("Right", &w), ("Bottom", &h)],
+                );
                 // Inline-embedded image bytes: a base64 `<Contents>` CDATA
-                // payload sibling of the PathGeometry. The parser captures
+                // payload sibling of the GraphicBounds. The parser captures
                 // this into `image_bytes`, so the renderer resolves it
                 // without an external file — the frame renders "ok" rather
                 // than the missing-image placeholder.

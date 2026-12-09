@@ -159,36 +159,29 @@ pub fn set_fill_paint(
             set_solid(content, state, resources, input, *c, false);
             true
         }
+        // Engine ADR 1377 — the sRGB destination: process and spot
+        // colours as the sRGB the document shows.
+        Paint::Cmyk { rgb, .. } if state.srgb_destination => {
+            set_rgb(content, state, resources, input, srgb_of(*rgb), false);
+            true
+        }
         Paint::Cmyk {
             c,
             m,
             y,
             k,
             spot,
-            rgb: _,
+            rgb,
         } => {
-            let spot_ink = spot
-                .and_then(|id| list_spot_inks.get(id.0 as usize))
-                .and_then(|s| effective_spot(s, &input.inks, list_spot_inks));
-            match spot_ink {
-                Some(ink) => {
-                    let cs_name = separation_space(state, resources, input, ink);
-                    content.set_fill_color_space(pdf_writer::types::ColorSpaceOperand::Named(
-                        Name(cs_name.as_bytes()),
-                    ));
-                    // Tint on a Separation plate: the ink coverage.
-                    // The display channels already carry the tinted
-                    // alternate; the plate value is the max channel
-                    // ratio vs the full-strength alternate — for v1
-                    // the paint's k-folded scale is captured by the
-                    // dominant channel ratio. Full-strength = 1.0.
-                    let t = separation_tint(ink, [*c, *m, *y, *k]);
-                    content.set_fill_color([t]);
-                }
-                None => {
-                    set_cmyk(content, state, resources, input, [*c, *m, *y, *k], false);
-                }
-            }
+            set_ink(
+                content,
+                state,
+                resources,
+                input,
+                list_spot_inks,
+                ([*c, *m, *y, *k], *rgb, *spot),
+                false,
+            );
             true
         }
         Paint::LinearGradient(_)
@@ -212,36 +205,65 @@ pub fn set_stroke_paint(
             set_solid(content, state, resources, input, *c, true);
             true
         }
+        // Engine ADR 1377 — the sRGB destination, as for fills.
+        Paint::Cmyk { rgb, .. } if state.srgb_destination => {
+            set_rgb(content, state, resources, input, srgb_of(*rgb), true);
+            true
+        }
         Paint::Cmyk {
             c,
             m,
             y,
             k,
             spot,
-            rgb: _,
+            rgb,
         } => {
-            let spot_ink = spot
-                .and_then(|id| list_spot_inks.get(id.0 as usize))
-                .and_then(|s| effective_spot(s, &input.inks, list_spot_inks));
-            match spot_ink {
-                Some(ink) => {
-                    let cs_name = separation_space(state, resources, input, ink);
-                    content.set_stroke_color_space(pdf_writer::types::ColorSpaceOperand::Named(
-                        Name(cs_name.as_bytes()),
-                    ));
-                    let t = separation_tint(ink, [*c, *m, *y, *k]);
-                    content.set_stroke_color([t]);
-                }
-                None => {
-                    set_cmyk(content, state, resources, input, [*c, *m, *y, *k], true);
-                }
-            }
+            set_ink(
+                content,
+                state,
+                resources,
+                input,
+                list_spot_inks,
+                ([*c, *m, *y, *k], *rgb, *spot),
+                true,
+            );
             true
         }
         Paint::LinearGradient(_)
         | Paint::RadialGradient(_)
         | Paint::SweepGradient(_)
         | Paint::Pattern(_) => false,
+    }
+}
+
+/// A CMYK paint: on its spot's Separation plate, or as process colour.
+fn set_ink(
+    content: &mut Content,
+    state: &mut DocState,
+    resources: &mut PageResources,
+    input: &ExportInput<'_>,
+    list_spot_inks: &[SpotInk],
+    (cmyk, _shown, spot): ([f32; 4], Color, Option<paged_compose::SpotInkId>),
+    stroke: bool,
+) {
+    let painted = spot.and_then(|id| list_spot_inks.get(id.0 as usize));
+    match painted.and_then(|s| effective_spot(s, &input.inks, list_spot_inks)) {
+        Some(ink) => {
+            let cs_name = separation_space(state, resources, input, ink);
+            let operand = pdf_writer::types::ColorSpaceOperand::Named(Name(cs_name.as_bytes()));
+            // Tint on a Separation plate: the ink coverage. The display
+            // channels already carry the tinted alternate; the plate value
+            // is the max channel ratio vs the full-strength alternate.
+            let t = separation_tint(ink, cmyk);
+            if stroke {
+                content.set_stroke_color_space(operand);
+                content.set_stroke_color([t]);
+            } else {
+                content.set_fill_color_space(operand);
+                content.set_fill_color([t]);
+            }
+        }
+        None => set_cmyk(content, state, resources, input, cmyk, stroke),
     }
 }
 
@@ -262,6 +284,11 @@ fn set_solid(
     if let Some(device) = state.device_cmyk.clone() {
         let cmyk = device.rgb(rgb);
         set_cmyk(content, state, resources, input, cmyk, stroke);
+        return;
+    }
+    // Engine ADR 1377 — the sRGB destination: the colour as it is.
+    if state.srgb_destination {
+        set_rgb(content, state, resources, input, rgb, stroke);
         return;
     }
     match input
@@ -293,25 +320,37 @@ fn set_solid(
                 }
                 _ => unreachable!(),
             };
-            match srgb_space(state, resources, input) {
-                Some(name) => {
-                    let operand =
-                        pdf_writer::types::ColorSpaceOperand::Named(Name(name.as_bytes()));
-                    if stroke {
-                        content.set_stroke_color_space(operand);
-                        content.set_stroke_color([r, g, b]);
-                    } else {
-                        content.set_fill_color_space(operand);
-                        content.set_fill_color([r, g, b]);
-                    }
-                }
-                None => {
-                    if stroke {
-                        content.set_stroke_rgb(r, g, b);
-                    } else {
-                        content.set_fill_rgb(r, g, b);
-                    }
-                }
+            set_rgb(content, state, resources, input, [r, g, b], stroke);
+        }
+    }
+}
+
+/// An sRGB-encoded colour, in the sRGB ICC space when the file tags RGB
+/// and as DeviceRGB otherwise.
+fn set_rgb(
+    content: &mut Content,
+    state: &mut DocState,
+    resources: &mut PageResources,
+    input: &ExportInput<'_>,
+    [r, g, b]: [f32; 3],
+    stroke: bool,
+) {
+    match srgb_space(state, resources, input) {
+        Some(name) => {
+            let operand = pdf_writer::types::ColorSpaceOperand::Named(Name(name.as_bytes()));
+            if stroke {
+                content.set_stroke_color_space(operand);
+                content.set_stroke_color([r, g, b]);
+            } else {
+                content.set_fill_color_space(operand);
+                content.set_fill_color([r, g, b]);
+            }
+        }
+        None => {
+            if stroke {
+                content.set_stroke_rgb(r, g, b);
+            } else {
+                content.set_fill_rgb(r, g, b);
             }
         }
     }
@@ -376,7 +415,8 @@ fn cmyk_space(
     resources: &mut PageResources,
     input: &ExportInput<'_>,
 ) -> Option<String> {
-    if input.options.standard.device_colour_only() {
+    // Engine ADR 1377 — DeviceCMYK unless the file tags its CMYK.
+    if input.options.standard.device_colour_only() || !state.icc_profiles.cmyk_fills() {
         return None;
     }
     let bytes = input.profiles.cmyk_working?;
@@ -384,25 +424,21 @@ fn cmyk_space(
     Some(intern_space(resources, "CsCmyk", icc_ref))
 }
 
-/// ICCBased /N 3 sRGB space. `None` ⇒ DeviceRGB.
+/// ICCBased /N 3 sRGB space. `None` ⇒ DeviceRGB (which a PDF/X file's
+/// `/DefaultRGB` defines).
 fn srgb_space(
     state: &mut DocState,
     resources: &mut PageResources,
     input: &ExportInput<'_>,
 ) -> Option<String> {
+    if !state.icc_profiles.rgb() {
+        return None;
+    }
     let bytes = input.profiles.srgb?;
     let icc_ref = match state.icc_refs.get("srgb") {
         Some(r) => *r,
         None => {
-            let stream_ref = state.refs.alloc();
-            let mut s = state.pdf.icc_profile(stream_ref, bytes);
-            s.n(3);
-            s.finish();
-            let array_ref = state.refs.alloc();
-            let mut arr = state.pdf.indirect(array_ref).array();
-            arr.item(Name(b"ICCBased"));
-            arr.item(stream_ref);
-            arr.finish();
+            let array_ref = state.icc_space(bytes, 3);
             state.icc_refs.insert("srgb", array_ref);
             array_ref
         }

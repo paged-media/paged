@@ -27,6 +27,8 @@ export interface ModelDocumentProperties {
   documentSlugBottom: number | null;
   documentSlugInsideOrLeft: number | null;
   documentSlugRightOrOutside: number | null;
+  documentPageWidth: number | null;
+  documentPageHeight: number | null;
   documentGlobalLightAngle: number | null;
   documentGlobalLightAltitude: number | null;
   documentFootnoteNumberingStyle: "Arabic" | "UpperRoman" | "LowerRoman" | "UpperLetters" | "LowerLetters" | "Asterisks" | "Kanji" | "ArabicAlifBaTah" | "ArabicAbjad" | "HebrewBiblical" | "HebrewNonStandard" | "SingleLeadingZeros" | "DoubleLeadingZeros" | "TripleLeadingZeros" | null;
@@ -77,6 +79,8 @@ export interface ModelDocumentWrites {
   documentSlugBottom: number | string | null;
   documentSlugInsideOrLeft: number | string | null;
   documentSlugRightOrOutside: number | string | null;
+  documentPageWidth: number | string | null;
+  documentPageHeight: number | string | null;
   documentGlobalLightAngle: number | null;
   documentGlobalLightAltitude: number | null;
   documentFootnoteNumberingStyle: "Arabic" | "UpperRoman" | "LowerRoman" | "UpperLetters" | "LowerLetters" | "Asterisks" | "Kanji" | "ArabicAlifBaTah" | "ArabicAbjad" | "HebrewBiblical" | "HebrewNonStandard" | "SingleLeadingZeros" | "DoubleLeadingZeros" | "TripleLeadingZeros" | null;

@@ -34,7 +34,8 @@ use std::collections::HashMap;
 use crate::channel::ExportPdfWireOptions;
 use crate::model::CanvasModel;
 use paged_export_pdf::{
-    BleedOptions, ExportColorPolicy, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles,
+    BleedOptions, ColorDestination, ExportColorPolicy, ExportInkSettings, ExportInput, ExportOptions,
+    ExportProfiles, IccProfiles,
     ExportSession, FlattenText, FlattenerKind, FlattenerPreset, FlattenerSettings, FontByteSource,
     ImageCompression, ImageOptions, MarkOptions, PdfStandard, RestrictedFontPolicy,
 };
@@ -104,6 +105,12 @@ impl CanvasExportSession {
             options.tagged = true;
             options.lang = document_lang(model.scene());
         }
+        // Engine ADR 1376 — the space the document's transparency blends in.
+        options.blending_space = model
+            .scene()
+            .designmap
+            .transparency_preference
+            .blending_space();
 
         // Face bytes for every font the glyph tables reference, keyed
         // by `face_id` — the id that resolves to BYTES. `font_id` is
@@ -647,6 +654,36 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
     if wire.jpeg_quality.is_some_and(|q| !(1..=100).contains(&q)) {
         return Err("jpegQuality is 1 to 100".into());
     }
+    let destination = match wire.color_destination.as_deref() {
+        None | Some("outputIntent") => ColorDestination::OutputIntent,
+        Some("srgb") => ColorDestination::Srgb,
+        Some(other) => {
+            return Err(format!(
+                "unknown color destination: {other} (outputIntent or srgb)"
+            ))
+        }
+    };
+    let icc_profiles = match wire.icc_profiles.as_deref() {
+        None => IccProfiles::All,
+        Some(name) => IccProfiles::from_wire(name).ok_or_else(|| {
+            format!("unknown ICC profile policy: {name} (all, rgb, tagged or none)")
+        })?,
+    };
+    if wire
+        .effect_dpi
+        .is_some_and(|d| !(d.is_finite() && (36.0..=1200.0).contains(&d)))
+    {
+        return Err("effectDpi is 36 to 1200".into());
+    }
+    let effect_jpeg_quality = match wire.effect_compression.as_deref() {
+        None | Some("zip") => None,
+        Some("jpeg") => Some(wire.jpeg_quality.unwrap_or(90)),
+        Some(other) => {
+            return Err(format!(
+                "unknown effect compression: {other} (zip or jpeg)"
+            ))
+        }
+    };
     Ok(ExportOptions {
         bookmarks: Vec::new(),
         comments: Vec::new(),
@@ -685,5 +722,11 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         font_subset_below: wire.font_subset_below,
         hyperlinks: wire.hyperlinks.unwrap_or(true),
         include_slug: wire.include_slug,
+        // The document's own (the caller sets it from its
+        // `TransparencyPreference`).
+        blending_space: paged_model::CompositingSpace::Cmyk,
+        destination,
+        icc_profiles,
+        effect_jpeg_quality,
     })
 }

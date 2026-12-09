@@ -29,6 +29,16 @@
       "members": ["preserveNumbers", "convertToDestination"],
       "default": "preserveNumbers"
     },
+    "colorDestination": {
+      "kind": "enum",
+      "members": ["outputIntent", "srgb"],
+      "optional": true
+    },
+    "iccProfiles": {
+      "kind": "enum",
+      "members": ["all", "rgb", "tagged", "none"],
+      "optional": true
+    },
     "cropMarks": { "kind": "bool", "default": false },
     "registrationMarks": { "kind": "bool", "default": false },
     "colorBars": { "kind": "bool", "default": false },
@@ -69,6 +79,11 @@
     "hyperlinks": { "kind": "bool", "default": true },
     "includeSlug": { "kind": "bool", "default": false },
     "effectDpi": { "kind": "number", "unit": "ppi", "default": 150 },
+    "effectCompression": {
+      "kind": "enum",
+      "members": ["zip", "jpeg"],
+      "optional": true
+    },
     "restrictedFontPolicy": {
       "kind": "enum",
       "members": ["outline", "fail"],

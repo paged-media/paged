@@ -386,3 +386,23 @@ fn units_and_origins_follow_the_document_s_rulers() {
         ]
     );
 }
+
+#[test]
+fn the_page_size_new_pages_take_is_the_document_s() {
+    // Engine ADR 1378 — `documentPageWidth`/`Height`, kept in IDML.
+    let (mut host, _dir) = host();
+    let out = lines(
+        &mut host,
+        r#"
+        const d = paged.create({ size: "400x600", pages: 1 });
+        console.log(d.documentPageWidth, d.documentPageHeight);
+        d.documentPageWidth = 500;
+        d.documentPageHeight = 700;
+        try { d.documentPageWidth = 0 } catch (e) { console.log(e.code) }
+        d.saveCopy("/size.idml");
+        const e = paged.open("/size.idml");
+        console.log(e.documentPageWidth, e.documentPageHeight);
+        "#,
+    );
+    assert_eq!(out, ["400 600", "invalidValue", "500 700"]);
+}

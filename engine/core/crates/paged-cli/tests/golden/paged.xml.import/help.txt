@@ -132,6 +132,18 @@ Options:
       --flatten-text <POLICY>
           Text on a flattened page: `live` (the default) or `outlines`
 
+      --color-destination <SPACE>
+          Where `convertToDestination` converts colours: `outputIntent` (the default: the output intent's CMYK) or `srgb` (every colour as the sRGB the document shows)
+
+      --icc-profiles <POLICY>
+          Which colour spaces carry their ICC profile: `all` (the default), `rgb`, `tagged` (only pictures that carry one) or `none`
+
+      --effect-dpi <DPI>
+          The resolution effects (shadows, glows, feathers) are drawn at (default 150)
+
+      --effect-compression <KIND>
+          How effect rasters are compressed: `zip` (the default, lossless) or `jpeg` (at --jpeg-quality)
+
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.
           

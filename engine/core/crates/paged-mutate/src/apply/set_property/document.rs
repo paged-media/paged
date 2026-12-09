@@ -142,6 +142,32 @@ pub(super) fn apply(
             // Bleed and slug are export geometry; nothing on the page moves.
             (Value::Length(Some(prev)), InvalidationHint::default())
         }
+        // ---- engine ADR 1378 — the document's page size -------------
+        (NodeId::Document(_), PropertyPath::DocumentPageWidth | PropertyPath::DocumentPageHeight) => {
+            let Some(new_val) = expect_length(path, value)? else {
+                return Err(OperationError::InvalidValue {
+                    node: node.clone(),
+                    path,
+                    reason: "a page size is a length".to_string(),
+                });
+            };
+            if !(1.0..=15552.0).contains(&new_val) {
+                return Err(OperationError::InvalidValue {
+                    node: node.clone(),
+                    path,
+                    reason: format!("{new_val} pt is not 1 to 15552 pt"),
+                });
+            }
+            let pref = &mut doc.designmap.document_preference;
+            let slot = if path == PropertyPath::DocumentPageWidth {
+                &mut pref.page_width
+            } else {
+                &mut pref.page_height
+            };
+            let prev = slot.replace(new_val);
+            // The size new pages take; no page moves.
+            (Value::Length(prev), InvalidationHint::default())
+        }
         // ---- ADR 132 — text variable definitions.
         (
             NodeId::TextVariable(id),

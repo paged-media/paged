@@ -25,6 +25,8 @@ base64 = { workspace = true }
 crc32fast = { workspace = true }
 blake3 = "1"
 clap = { version = "4", features = ["derive"] }
+# The pictures a sample links that paged-gen draws (`links`, engine ADR 1375).
+image = { workspace = true }
 
 [dev-dependencies]
 idml-import = { path = "../idml-import" }

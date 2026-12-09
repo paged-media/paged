@@ -646,6 +646,24 @@
         },
         {
           "access": "readWrite",
+          "name": "documentPageWidth",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
+          "name": "documentPageHeight",
+          "nullable": true,
+          "type": {
+            "kind": "length"
+          },
+          "units": "length"
+        },
+        {
+          "access": "readWrite",
           "name": "documentGlobalLightAngle",
           "nullable": true,
           "type": {

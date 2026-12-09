@@ -921,6 +921,40 @@ pub static ENUMS: &[EnumDef] = &[
         ],
     },
     EnumDef {
+        name: "ICCProfiles",
+        catalog: None,
+        values: &[
+            EnumValue {
+                name: "INCLUDE_NONE",
+                value: 1229144942,
+                fourcc: Some("ICCn"),
+                idml: None,
+                source: Source::Observed,
+            },
+            EnumValue {
+                name: "INCLUDE_ALL",
+                value: 1229144929,
+                fourcc: Some("ICCa"),
+                idml: None,
+                source: Source::Observed,
+            },
+            EnumValue {
+                name: "INCLUDE_TAGGED",
+                value: 1229144948,
+                fourcc: Some("ICCt"),
+                idml: None,
+                source: Source::Observed,
+            },
+            EnumValue {
+                name: "INCLUDE_RGB_AND_TAGGED",
+                value: 1229144946,
+                fourcc: Some("ICCr"),
+                idml: None,
+                source: Source::Observed,
+            },
+        ],
+    },
+    EnumDef {
         name: "JPEGOptionsFormat",
         catalog: None,
         values: &[

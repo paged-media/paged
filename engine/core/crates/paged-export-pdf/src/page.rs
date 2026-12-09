@@ -270,6 +270,14 @@ pub(crate) fn export_page(
         }
     }
 
+    // Engine ADR 1376 — a page that keeps transparency live is a
+    // transparency group in the document's blending space.
+    let transparent = plan.is_none()
+        && !state.standard.forbids_transparency()
+        && crate::flatten::classify(list)
+            .atoms
+            .iter()
+            .any(|a| a.is_transparent());
     let page_ref = state.refs.alloc();
     state.pages.push(FinishedPage {
         page_ref,
@@ -282,6 +290,7 @@ pub(crate) fn export_page(
         link_annots,
         mcids,
         user_unit,
+        transparent,
     });
     Ok(())
 }
@@ -500,36 +509,18 @@ impl<'a, 'b> Walker<'a, 'b> {
                     });
                 }
             }
-            let deflate = |data: &[u8]| {
-                use std::io::Write as _;
-                let mut enc =
-                    flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-                let _ = enc.write_all(data);
-                enc.finish().unwrap_or_default()
-            };
-            let mask_ref = self.state.refs.alloc();
-            {
-                let data = deflate(&alpha);
-                let mut x = self.state.pdf.image_xobject(mask_ref, &data);
-                x.width(layer.w as i32);
-                x.height(layer.h as i32);
-                x.bits_per_component(8);
-                x.color_space().device_gray();
-                x.filter(pdf_writer::Filter::FlateDecode);
-                x.finish();
-            }
-            let img_ref = self.state.refs.alloc();
-            {
-                let data = deflate(&rgb);
-                let mut x = self.state.pdf.image_xobject(img_ref, &data);
-                x.width(layer.w as i32);
-                x.height(layer.h as i32);
-                x.bits_per_component(8);
-                x.color_space().device_rgb();
-                x.filter(pdf_writer::Filter::FlateDecode);
-                x.s_mask(mask_ref);
-                x.finish();
-            }
+            let mask_ref = crate::image::write_effect_raster(
+                self.state, &alpha, layer.w, layer.h, 1, None, false,
+            );
+            let img_ref = crate::image::write_effect_raster(
+                self.state,
+                &rgb,
+                layer.w,
+                layer.h,
+                3,
+                Some(mask_ref),
+                false,
+            );
             let name = format!("Xl{}", self.xobject_counter);
             self.xobject_counter += 1;
             self.resources.x_objects.insert(name.clone(), img_ref);
@@ -704,36 +695,17 @@ impl<'a, 'b> Walker<'a, 'b> {
             }
             alpha.push(a);
         }
-        let deflate = |data: &[u8]| {
-            use std::io::Write as _;
-            let mut enc =
-                flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-            let _ = enc.write_all(data);
-            enc.finish().unwrap_or_default()
-        };
-        let smask_ref = self.state.refs.alloc();
-        {
-            let data = deflate(&alpha);
-            let mut x = self.state.pdf.image_xobject(smask_ref, &data);
-            x.width(bake.w as i32);
-            x.height(bake.h as i32);
-            x.bits_per_component(8);
-            x.color_space().device_gray();
-            x.filter(pdf_writer::Filter::FlateDecode);
-            x.finish();
-        }
-        let img_ref = self.state.refs.alloc();
-        {
-            let data = deflate(&rgb);
-            let mut x = self.state.pdf.image_xobject(img_ref, &data);
-            x.width(bake.w as i32);
-            x.height(bake.h as i32);
-            x.bits_per_component(8);
-            x.color_space().device_rgb();
-            x.filter(pdf_writer::Filter::FlateDecode);
-            x.s_mask(smask_ref);
-            x.finish();
-        }
+        let smask_ref =
+            crate::image::write_effect_raster(self.state, &alpha, bake.w, bake.h, 1, None, false);
+        let img_ref = crate::image::write_effect_raster(
+            self.state,
+            &rgb,
+            bake.w,
+            bake.h,
+            3,
+            Some(smask_ref),
+            false,
+        );
         let name = format!("Xb{}", self.xobject_counter);
         self.xobject_counter += 1;
         self.resources.x_objects.insert(name.clone(), img_ref);

@@ -429,6 +429,8 @@ impl PropertyPath {
             PropertyPath::DocumentVerticalUnits => "document.verticalUnits",
             PropertyPath::DocumentZeroPoint => "document.zeroPoint",
             PropertyPath::DocumentOverprintBlack => "document.overprintBlack",
+            PropertyPath::DocumentPageWidth => "document.pageWidth",
+            PropertyPath::DocumentPageHeight => "document.pageHeight",
         }
     }
 }

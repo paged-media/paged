@@ -520,8 +520,23 @@ pub fn patch_document_preference(
 /// Byte-identical when the part already says what the model says (an
 /// absent attribute is InDesign's 120° / 30° and reads as `None`); an
 /// existing element is patched attribute by attribute, and a part
-/// without one gains it only when the model sets a light.
+/// without one gains it only when the model sets a light. The blending
+/// space (`BlendingSpace`, engine ADR 1376) is patched the same way.
 pub fn patch_transparency_preference(
+    original: &[u8],
+    pref: &paged_model::TransparencyPreference,
+) -> Result<Vec<u8>, quick_xml::Error> {
+    let lit = patch_global_light(original, pref)?;
+    let space = pref.blending_space.map(|b| b.idml().to_string());
+    patch_element_attributes(
+        &lit,
+        b"TransparencyPreference",
+        ROOT,
+        &[(b"BlendingSpace", space)],
+    )
+}
+
+fn patch_global_light(
     original: &[u8],
     pref: &paged_model::TransparencyPreference,
 ) -> Result<Vec<u8>, quick_xml::Error> {
@@ -1039,6 +1054,7 @@ mod tests {
         let light = paged_model::TransparencyPreference {
             global_light_angle: Some(45.0),
             global_light_altitude: Some(20.0),
+            blending_space: None,
         };
         // InDesign's own spelling, agreeing: untouched.
         let same = r#"<idPkg:Preferences xmlns:idPkg="x"><TransparencyPreference BlendingSpace="CMYK" GlobalLightAngle="45" GlobalLightAltitude="20" /></idPkg:Preferences>"#;
@@ -1067,6 +1083,26 @@ mod tests {
         assert!(
             out.contains(r#"<TransparencyPreference GlobalLightAngle="45" GlobalLightAltitude="20"/></idPkg:Preferences>"#),
             "{out}"
+        );
+    }
+
+    #[test]
+    fn the_blending_space_is_written_where_indesign_keeps_it() {
+        let rgb = paged_model::TransparencyPreference {
+            blending_space: Some(paged_model::CompositingSpace::Rgb),
+            ..Default::default()
+        };
+        let cmyk = r#"<idPkg:Preferences xmlns:idPkg="x"><TransparencyPreference BlendingSpace="CMYK" GlobalLightAngle="45"/></idPkg:Preferences>"#;
+        let out = String::from_utf8(patch_transparency_preference(cmyk.as_bytes(), &rgb).unwrap())
+            .unwrap();
+        assert!(
+            out.contains(r#"<TransparencyPreference BlendingSpace="RGB" GlobalLightAngle="45"/>"#),
+            "{out}"
+        );
+        // Unset leaves the part's own spelling alone.
+        assert_eq!(
+            patch_transparency_preference(cmyk.as_bytes(), &Default::default()).unwrap(),
+            cmyk.as_bytes()
         );
     }
 }

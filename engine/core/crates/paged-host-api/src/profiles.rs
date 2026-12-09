@@ -101,8 +101,8 @@ pub const PDF_PROFILES: &[(&str, &str)] = &[
     ),
     (
         "small",
-        "PDF 1.5 of the smallest size: pictures resampled to 100 ppi above 150 (greyscale 150, \
-         monochrome 300) at low JPEG quality",
+        "PDF 1.5 of the smallest size: colours as sRGB, pictures resampled to 100 ppi above 150 \
+         (greyscale 150, monochrome 300) at low JPEG quality, effects drawn at 200 ppi",
     ),
     (
         "screen",
@@ -124,6 +124,8 @@ pub fn print_pictures(base: PdfExportOptions) -> PdfExportOptions {
         mono_downsample_above_ppi: Some(1800.0),
         image_compression: Some("auto".into()),
         jpeg_quality: Some(95),
+        effect_dpi: Some(200.0),
+        effect_compression: Some("jpeg".into()),
         ..base
     }
 }
@@ -156,19 +158,26 @@ pub fn pdf_profile(name: &str) -> Option<PdfExportOptions> {
             flattener_preset: Some("high".into()),
             ..base
         },
-        // Engine ADR 1355.
+        // Engine ADR 1355; their colour profiles and effects, ADR 1377.
         "press" => print_pictures(PdfExportOptions {
             pdf_version: Some("1.4".into()),
             color_policy: Some("convertToDestination".into()),
+            icc_profiles: Some("none".into()),
             ..base
         }),
         "proof" => print_pictures(PdfExportOptions {
             pdf_version: Some("1.4".into()),
             tagged: true,
+            icc_profiles: Some("tagged".into()),
             ..base
         }),
         "small" => PdfExportOptions {
             pdf_version: Some("1.5".into()),
+            color_policy: Some("convertToDestination".into()),
+            color_destination: Some("srgb".into()),
+            icc_profiles: Some("all".into()),
+            effect_dpi: Some(200.0),
+            effect_compression: Some("jpeg".into()),
             downsample_ppi: Some(100.0),
             downsample_above_ppi: Some(150.0),
             gray_downsample_ppi: Some(150.0),

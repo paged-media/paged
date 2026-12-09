@@ -450,3 +450,23 @@ fn uxp_storage_works_in_the_sandbox_and_promises_settle() {
     );
     assert!(out.error.is_some());
 }
+
+#[test]
+fn a_resized_document_keeps_its_new_size_for_new_pages() {
+    // Engine ADR 1378 — resizing the pages moves the size new pages take
+    // (`<DocumentPreference PageWidth PageHeight>`) with them.
+    use paged_host_api::DocumentHost;
+    let (_dir, mut host) = host();
+    ok(
+        &mut host,
+        "var doc = app.documents.add(false);
+         doc.documentPreferences.pageWidth = 400; doc.documentPreferences.pageHeight = 600;
+         doc.exportFile(ExportFormat.INDESIGN_MARKUP, File('/out/r.idml'));
+         doc.close(SaveOptions.NO); 1",
+    );
+    let doc = host
+        .open(&VPath::parse("/out/r.idml").unwrap(), &Default::default())
+        .expect("the IDML opens");
+    let pref = &host.model(doc).unwrap().scene().designmap.document_preference;
+    assert_eq!((pref.page_width, pref.page_height), (Some(400.0), Some(600.0)));
+}

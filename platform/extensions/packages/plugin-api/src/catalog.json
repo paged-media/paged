@@ -1804,7 +1804,7 @@
       "params": "(handle, path, options?)",
       "returns": "{files, pages, bytes, diagnostics} JSON",
       "kind": "document",
-      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
+      "summary": "Export by the path's extension: .pdf with paged's PdfExportOptions (profile — standard, print, print-marks, print-x1a, print-x3, press, proof, small, screen — standard (pdf17, pdfx4, pdfx1a, pdfx3), outputIntent, outputCondition, marks, cropMarks, registrationMarks, colorBars, pageInfo, marksOffset, pageFrom, pageTo, bookmarks, tagged, comments, bleed, includeSlug, hyperlinks, downsamplePpi, downsampleAbovePpi, grayDownsamplePpi, grayDownsampleAbovePpi, monoDownsamplePpi, monoDownsampleAbovePpi, imageCompression, jpegQuality, fontSubsetBelow, pdfVersion, colorPolicy, colorDestination, iccProfiles, effectDpi, effectCompression, flattener, flattenerPreset, flattenText), .idml and .paged with none, .xml with XmlExportOptions (the XML structure, engine ADR 1358), .png, .jpg and .jpeg (or an options format of png or jpeg) with RenderOptions. The same bytes `paged export` and `paged render` write."
     },
     {
       "name": "paged.renderDocument",
@@ -10400,6 +10400,60 @@
     },
     {
       "addressKind": "doc",
+      "path": "documentPageWidth",
+      "type": {
+        "kind": "length",
+        "unit": "pt"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 1.0,
+        "max": 15552.0
+      },
+      "access": "readWrite",
+      "virtual": {
+        "op": "setProperty",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "DocumentPreference",
+          "attribute": "PageWidth",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "doc",
+      "path": "documentPageHeight",
+      "type": {
+        "kind": "length",
+        "unit": "pt"
+      },
+      "wire": "length",
+      "nullable": true,
+      "range": {
+        "min": 1.0,
+        "max": 15552.0
+      },
+      "access": "readWrite",
+      "virtual": {
+        "op": "setProperty",
+        "field": "value"
+      },
+      "bindable": true,
+      "idml": [
+        {
+          "element": "DocumentPreference",
+          "attribute": "PageHeight",
+          "kind": "attr"
+        }
+      ]
+    },
+    {
+      "addressKind": "doc",
       "path": "documentGlobalLightAngle",
       "type": {
         "kind": "number",
@@ -17752,6 +17806,58 @@
           {
             "element": "DocumentPreference",
             "attribute": "SlugRightOrOutsideOffset",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "doc",
+        "path": "documentPageWidth",
+        "type": {
+          "kind": "length"
+        },
+        "nullable": true,
+        "range": {
+          "min": 1.0,
+          "max": 15552.0
+        },
+        "access": "readWrite",
+        "virtual": {
+          "op": "setProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "length",
+        "idml": [
+          {
+            "element": "DocumentPreference",
+            "attribute": "PageWidth",
+            "kind": "attr"
+          }
+        ]
+      },
+      {
+        "addressKind": "doc",
+        "path": "documentPageHeight",
+        "type": {
+          "kind": "length"
+        },
+        "nullable": true,
+        "range": {
+          "min": 1.0,
+          "max": 15552.0
+        },
+        "access": "readWrite",
+        "virtual": {
+          "op": "setProperty",
+          "field": "value"
+        },
+        "bindable": true,
+        "wire": "length",
+        "idml": [
+          {
+            "element": "DocumentPreference",
+            "attribute": "PageHeight",
             "kind": "attr"
           }
         ]

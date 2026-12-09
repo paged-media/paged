@@ -151,6 +151,23 @@ pub struct PdfOptions {
     /// Text on a flattened page: `live` (the default) or `outlines`.
     #[arg(long, value_name = "POLICY")]
     pub flatten_text: Option<String>,
+    /// Where `convertToDestination` converts colours: `outputIntent` (the
+    /// default: the output intent's CMYK) or `srgb` (every colour as the
+    /// sRGB the document shows).
+    #[arg(long, value_name = "SPACE")]
+    pub color_destination: Option<String>,
+    /// Which colour spaces carry their ICC profile: `all` (the default),
+    /// `rgb`, `tagged` (only pictures that carry one) or `none`.
+    #[arg(long, value_name = "POLICY")]
+    pub icc_profiles: Option<String>,
+    /// The resolution effects (shadows, glows, feathers) are drawn at
+    /// (default 150).
+    #[arg(long, value_name = "DPI")]
+    pub effect_dpi: Option<f32>,
+    /// How effect rasters are compressed: `zip` (the default, lossless) or
+    /// `jpeg` (at --jpeg-quality).
+    #[arg(long, value_name = "KIND")]
+    pub effect_compression: Option<String>,
 }
 
 impl PdfOptions {
@@ -200,6 +217,10 @@ impl PdfOptions {
             flattener: self.flattener.clone(),
             flattener_preset: self.flattener_preset.clone(),
             flatten_text: self.flatten_text.clone(),
+            color_destination: self.color_destination.clone(),
+            icc_profiles: self.icc_profiles.clone(),
+            effect_dpi: self.effect_dpi,
+            effect_compression: self.effect_compression.clone(),
         })
     }
 }

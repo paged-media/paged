@@ -959,21 +959,18 @@ export type WorkerToMain = WorkerToMainKind & {
 //     and a picture whose bytes live in the document with no link source is
 //     listed as `inline:<host id>`; an anchored picture relinks by bytes.
 //   A mutation an older worker cannot apply, hence the bump.
-// v84 — the first page first (engine ADR 1314): `LoadDocument` (and the
-//   binary `loadDocumentDirect`) take `firstPages`, composing those pages
-//   first and answering a provisional document (`DocumentHandle.provisional`,
-//   `composedPages`); `ComposeNext { priority }` composes the pages in view,
-//   then the whole document, and answers `CompositionProgress { pageIds,
-//   composed, pageCount, done, pageStructureChanged, pageSizesPt?,
-//   pageOriginsPt? }`; the wasm `pageComposed(index)`. A new message kind an
+// v84 — the first page first (engine ADR 1314): `LoadDocument` (and the binary
+//   `loadDocumentDirect`) take `firstPages`, composing those pages first and answering a
+//   provisional document (`DocumentHandle.provisional`, `composedPages`); `ComposeNext {
+//   priority }` composes the pages in view, then the whole document, and answers
+//   `CompositionProgress { pageIds, composed, pageCount, done, pageStructureChanged,
+//   pageSizesPt?, pageOriginsPt? }`; the wasm `pageComposed(index)`. A new message kind an
 //   older worker cannot answer, hence the bump.
-// v85 — the document's rulers and paged's object model of page items
-//   (engine ADRs 1340-1342): the property paths `documentRulerOrigin`,
-//   `documentHorizontalUnits`, `documentVerticalUnits` and
-//   `documentZeroPoint` set the document's `<ViewPreference>` and zero point
-//   through `Set` on the document; the derived rows `frame.spread`,
-//   `frame.group` and `frame.visibleBounds`. Paths an older worker cannot
-//   apply, hence the bump.
+// v85 — the document's rulers and paged's object model of page items (engine ADRs
+//   1340-1342): the property paths `documentRulerOrigin`, `documentHorizontalUnits`,
+//   `documentVerticalUnits` and `documentZeroPoint` set the document's `<ViewPreference>` and
+//   zero point through `Set` on the document; the derived rows `frame.spread`, `frame.group`
+//   and `frame.visibleBounds`. Paths an older worker cannot apply, hence the bump.
 // v86 — text in paged's object model (engine ADRs 1345-1348): `FindSpec`
 //   gains the `pattern` mode (an ECMAScript RegExp taken as written, empty
 //   matches hits) and `range` (story characters of `storyId`); the derived
@@ -983,7 +980,9 @@ export type WorkerToMain = WorkerToMainKind & {
 //   names. A mode, a field and writes an older worker refuses, hence the bump.
 // v87 — `documentOverprintBlack` and the XML structure's paths and operations
 //   (engine ADRs 1357, 1358): paths an older worker cannot apply, hence the bump.
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(87);
+// v90 — `documentPageWidth`, `documentPageHeight` (engine ADR 1378) and the PDF export's
+//   `colorDestination`, `iccProfiles`, `effectCompression` (1377), new to an older worker.
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(90);
 
 mod idml_losses;
 use idml_losses::read_idml_losses;

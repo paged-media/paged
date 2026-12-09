@@ -1,6 +1,6 @@
 {
   "name": "@paged-media/paged-darwin-x64",
-  "version": "0.87.0-dev",
+  "version": "0.90.0-dev",
   "description": "The native `paged` command of @paged-media/paged for macOS on Intel (macOS 11 or later). Install @paged-media/paged, which depends on it.",
   "homepage": "https://docs.paged.media/cli/npm/",
   "license": "AGPL-3.0-only OR LicenseRef-PMEL",

@@ -1,6 +1,6 @@
 {
   "name": "@paged-media/viewer",
-  "version": "0.87.0-dev",
+  "version": "0.90.0-dev",
   "description": "Paged — professional page layout and publishing: a standalone IDML viewer for the browser, with camera, pages, input and events over the engine's WebGPU ViewerSession, which ships in the package (./session).",
   "keywords": [
     "page-layout",

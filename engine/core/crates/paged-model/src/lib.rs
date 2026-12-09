@@ -46,7 +46,7 @@ pub mod mesh;
 mod order;
 pub mod pattern;
 pub mod preferences;
-pub use preferences::{TransparencyPreference, ViewPreference};
+pub use preferences::{CompositingSpace, TransparencyPreference, ViewPreference};
 pub mod report;
 pub mod review;
 pub mod script;

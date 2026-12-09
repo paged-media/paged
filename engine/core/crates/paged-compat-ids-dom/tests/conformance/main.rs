@@ -41,6 +41,7 @@
 //! ```
 
 mod harness;
+mod jpeg;
 mod presets;
 
 use std::path::Path;

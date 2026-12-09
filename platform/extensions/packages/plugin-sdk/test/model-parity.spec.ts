@@ -307,6 +307,23 @@ const STEPS: Step[] = [
     plugin: (c) => c.d.get("documentOverprintBlack"),
   },
   {
+    name: "the page size new pages take",
+    script: `d.documentPageWidth = 400; d.documentPageHeight = 500`,
+    plugin: async (c) => {
+      await c.d.set("documentPageWidth", 400);
+      await c.d.set("documentPageHeight", 500);
+    },
+  },
+  {
+    name: "the page size, read back",
+    read: true,
+    script: `[d.documentPageWidth, d.documentPageHeight]`,
+    plugin: async (c) => [
+      await c.d.get("documentPageWidth"),
+      await c.d.get("documentPageHeight"),
+    ],
+  },
+  {
     name: "reads through the rulers",
     read: true,
     script: `[v.a.frameBounds, v.b.get("frameBounds", { units: "ruler", origin: "ruler" }), v.b.get("labels[job]"), v.b.itemLayer, d.layers.length]`,

@@ -767,6 +767,9 @@ fn read_preference(e: &quick_xml::events::BytesStart, out: &mut DesignMap) {
         out.transparency_preference = paged_model::TransparencyPreference {
             global_light_angle: f(b"GlobalLightAngle"),
             global_light_altitude: f(b"GlobalLightAltitude"),
+            // Engine ADR 1376 — the space transparency composites in.
+            blending_space: attr(e, b"BlendingSpace")
+                .and_then(|s| paged_model::CompositingSpace::from_idml(&s)),
         };
     }
     // Engine ADR 1342 — `<ViewPreference>`: the document's rulers, the

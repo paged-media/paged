@@ -75,6 +75,15 @@ size. They set the options a print preset needs, which every surface names alike
 mark alone (`cropMarks`, `registrationMarks`, `colorBars`, `pageInfo`, `marksOffset`),
 `hyperlinks: false` and `includeSlug`.
 
+Colour and effects (engine ADR 1377): `colorDestination` says where `convertToDestination`
+converts (`outputIntent`, the default, or `srgb`: every colour as the sRGB the document
+shows, as `small` does); `iccProfiles` which colour spaces carry their ICC profile (`all`,
+the default; `rgb`; `tagged`, only pictures that carry one; `none`, device colour); and
+`effectDpi` with `effectCompression` (`zip`, the default, or `jpeg` at `jpegQuality`) how
+shadows, glows and feathers are drawn. Only a PDF/X carries an output intent. A document's
+transparency blends in its own blending space (`TransparencyPreference BlendingSpace`, engine
+ADR 1376).
+
 Images (engine ADR 1356) are PNG or JPEG, by the path's extension or `format`:
 `pages` (`1-3,5`), `all`, `spreads` (each image a spread), `item` (one item alone,
 cropped to what it draws), `dpi`, `quality`, `colorSpace` (`rgb` or `gray`), `bleed`
@@ -94,6 +103,10 @@ as InDesign keeps it) makes every solid fill and stroke of the black ink alone a
 included, overprint what lies under it, in the overprint preview and in every PDF, flattened
 or not; placed art keeps its own (engine ADR 1357). `doc.documentOverprintBlack = false` knocks black
 out again.
+
+The page size new pages take is `documentPageWidth` and `documentPageHeight` (File ▸ Document
+Setup, kept in IDML as `<DocumentPreference PageWidth PageHeight>`); each page keeps its own
+bounds (engine ADR 1378).
 
 ### Links and fonts
 

@@ -79,6 +79,16 @@ fn idml(name: &str) -> Vec<u8> {
     paged_gen::write_idml(&paged_gen::samples::build(name).expect("sample")).expect("emit")
 }
 
+/// The digests of the pictures paged-gen draws for `name` (engine ADR
+/// 1375): InDesign placed them too.
+fn link_digests(name: &str) -> Value {
+    paged_gen::links::linked_files(name)
+        .into_iter()
+        .map(|(file, bytes)| (file.to_string(), Value::String(sha256(&bytes))))
+        .collect::<serde_json::Map<_, _>>()
+        .into()
+}
+
 /// paged's export of `built` to `standard`: for PDF/X-1a the `print-x1a`
 /// profile's flattener, the output intent InDesign's preset names.
 fn export(built: &Built, profile: &[u8], standard: PdfStandard) -> Vec<u8> {
@@ -213,6 +223,10 @@ fn indesign_pdfx_x1a_against_indesigns_own() {
         let live_bytes = export(&built, &profile, PdfStandard::Pdf17);
         let violations = check(&ours_bytes, Level::X1a2001);
         assert!(violations.is_empty(), "{name}: {violations:?}");
+        // paged's PDFs beside InDesign's, to look at (never committed).
+        let kept = std::path::Path::new(&dir).join("paged");
+        std::fs::create_dir_all(&kept).expect("paged/");
+        std::fs::write(kept.join(format!("{name}.pdf")), &ours_bytes).expect("keep");
         let theirs = pages(&theirs_bytes, &profile_path, &format!("{name}-id"));
         let ours = pages(&ours_bytes, &profile_path, &format!("{name}-paged"));
         let reference = pages(&reference, &profile_path, &format!("{name}-ref"));
@@ -249,6 +263,7 @@ fn indesign_pdfx_x1a_against_indesigns_own() {
         fixtures.push(json!({
             "name": name,
             "idml_sha256": sha256(&idml(name)),
+            "links_sha256": link_digests(name),
             "indesign_pdf_sha256": sha256(&theirs_bytes),
             "paged_pdf_sha256": sha256(&ours_bytes),
             "pages": rows,
@@ -305,7 +320,9 @@ fn the_indesign_pdfx_recording_is_current() {
     let mut tally: BTreeMap<String, usize> = BTreeMap::new();
     for f in fixtures {
         let name = f["name"].as_str().unwrap();
-        if f["idml_sha256"].as_str() != Some(sha256(&idml(name)).as_str()) {
+        if f["idml_sha256"].as_str() != Some(sha256(&idml(name)).as_str())
+            || f["links_sha256"] != link_digests(name)
+        {
             stale.push(name);
         }
         let pages = f["pages"].as_array().expect("pages");

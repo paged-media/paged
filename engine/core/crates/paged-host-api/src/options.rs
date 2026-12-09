@@ -206,6 +206,22 @@ pub struct PdfExportOptions {
     pub flattener_preset: Option<String>,
     /// Text on a flattened page: `live` (the default) or `outlines`.
     pub flatten_text: Option<String>,
+    /// Engine ADR 1377 — where `convertToDestination` converts colours:
+    /// `outputIntent` (the default: the output intent's CMYK) or `srgb`
+    /// (every colour as the sRGB the document shows, transparency blended
+    /// in RGB).
+    pub color_destination: Option<String>,
+    /// Engine ADR 1377 — which colour spaces carry their ICC profile:
+    /// `all` (the default), `rgb` (RGB colours and pictures that carry
+    /// one), `tagged` (only pictures that carry one) or `none`. A PDF/X
+    /// level keeps the profiles it requires.
+    pub icc_profiles: Option<String>,
+    /// Engine ADR 1377 — the resolution effects (shadows, glows, feathers)
+    /// are drawn at, in pixels per inch; `None`: 150.
+    pub effect_dpi: Option<f32>,
+    /// Engine ADR 1377 — how effect rasters are compressed: `zip` (the
+    /// default, lossless) or `jpeg` (at `jpegQuality`).
+    pub effect_compression: Option<String>,
 }
 
 impl Default for PdfExportOptions {
@@ -243,6 +259,10 @@ impl Default for PdfExportOptions {
             flattener: None,
             flattener_preset: None,
             flatten_text: None,
+            color_destination: None,
+            icc_profiles: None,
+            effect_dpi: None,
+            effect_compression: None,
         }
     }
 }
@@ -337,6 +357,18 @@ impl PdfExportOptions {
                 &base.flattener_preset,
             ),
             flatten_text: pick(&self.flatten_text, &d.flatten_text, &base.flatten_text),
+            color_destination: pick(
+                &self.color_destination,
+                &d.color_destination,
+                &base.color_destination,
+            ),
+            icc_profiles: pick(&self.icc_profiles, &d.icc_profiles, &base.icc_profiles),
+            effect_dpi: pick(&self.effect_dpi, &d.effect_dpi, &base.effect_dpi),
+            effect_compression: pick(
+                &self.effect_compression,
+                &d.effect_compression,
+                &base.effect_compression,
+            ),
         }
     }
 
@@ -373,6 +405,10 @@ impl PdfExportOptions {
             flattener: self.flattener.clone(),
             flattener_preset: self.flattener_preset.clone(),
             flatten_text: self.flatten_text.clone(),
+            color_destination: self.color_destination.clone(),
+            icc_profiles: self.icc_profiles.clone(),
+            effect_dpi: self.effect_dpi,
+            effect_compression: self.effect_compression.clone(),
             ..Default::default()
         }
     }
@@ -645,6 +681,26 @@ mod tests {
             serde_json::from_str::<PackageOptions>(r#"{"noPaged":true}"#)
                 .unwrap()
                 .no_paged
+        );
+    }
+
+    #[test]
+    fn the_colour_and_effect_options_reach_the_wire() {
+        // Engine ADR 1377 — one spelling from a script's object to the wire.
+        let opts: PdfExportOptions = serde_json::from_str(
+            r#"{"colorPolicy":"convertToDestination","colorDestination":"srgb",
+                "iccProfiles":"tagged","effectDpi":200,"effectCompression":"jpeg"}"#,
+        )
+        .unwrap();
+        let wire = opts.wire_options();
+        assert_eq!(wire.color_destination.as_deref(), Some("srgb"));
+        assert_eq!(wire.icc_profiles.as_deref(), Some("tagged"));
+        assert_eq!(wire.effect_dpi, Some(200.0));
+        assert_eq!(wire.effect_compression.as_deref(), Some("jpeg"));
+        let none = PdfExportOptions::default().wire_options();
+        assert_eq!(
+            (none.color_destination, none.icc_profiles, none.effect_compression),
+            (None, None, None)
         );
     }
 

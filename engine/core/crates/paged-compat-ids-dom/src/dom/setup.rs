@@ -978,6 +978,11 @@ fn resize(
         model::set(ctx, doc, page, "pageBounds", &bounds, Some("pt"))
             .map_err(|e| invalid(ctx, &e, class, member))?;
     }
+    // Engine ADR 1378 — the size new pages take moves with them.
+    for (path, pt) in [("documentPageWidth", w), ("documentPageHeight", h)] {
+        model::set(ctx, doc, "doc", path, &json!(pt), Some("pt"))
+            .map_err(|e| invalid(ctx, &e, class, member))?;
+    }
     Ok(())
 }
 

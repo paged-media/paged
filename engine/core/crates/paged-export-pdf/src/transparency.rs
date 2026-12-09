@@ -182,22 +182,15 @@ pub fn blurred_alpha_stamp(
 #[allow(clippy::too_many_arguments)]
 /// Write a mask as an 8-bit DeviceGray Flate image and return its ref.
 pub fn write_gray_mask_image(state: &mut DocState, mask: &MaskRaster) -> Ref {
-    let compressed = {
-        use std::io::Write as _;
-        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-        let _ = enc.write_all(&mask.data);
-        enc.finish().unwrap_or_default()
-    };
-    let mask_ref = state.refs.alloc();
-    let mut x = state.pdf.image_xobject(mask_ref, &compressed);
-    x.width(mask.grid.width_px as i32);
-    x.height(mask.grid.height_px as i32);
-    x.bits_per_component(8);
-    x.color_space().device_gray();
-    x.filter(pdf_writer::Filter::FlateDecode);
-    x.interpolate(true);
-    x.finish();
-    mask_ref
+    crate::image::write_effect_raster(
+        state,
+        &mask.data,
+        mask.grid.width_px,
+        mask.grid.height_px,
+        1,
+        None,
+        true,
+    )
 }
 
 /// A 1×1 solid-colour image wearing `mask_ref` as its `/SMask`, interned
@@ -295,22 +288,7 @@ pub fn emit_shadow_stamp(
     } else {
         alpha
     };
-    let compressed = {
-        use std::io::Write as _;
-        let mut enc = flate2::write::ZlibEncoder::new(Vec::new(), flate2::Compression::default());
-        let _ = enc.write_all(&data);
-        enc.finish().unwrap_or_default()
-    };
-    let mask_ref = state.refs.alloc();
-    {
-        let mut x = state.pdf.image_xobject(mask_ref, &compressed);
-        x.width(w as i32);
-        x.height(h as i32);
-        x.bits_per_component(8);
-        x.color_space().device_gray();
-        x.filter(pdf_writer::Filter::FlateDecode);
-        x.finish();
-    }
+    let mask_ref = crate::image::write_effect_raster(state, &data, w, h, 1, None, false);
     // A 1×1 solid-colour image masked by the alpha.
     let color = shadow.color;
     let px = [

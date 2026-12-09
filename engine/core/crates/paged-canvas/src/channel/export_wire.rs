@@ -55,6 +55,18 @@ pub struct ExportPdfWireOptions {
     /// "preserveNumbers" (default) | "convertToDestination".
     #[serde(default)]
     pub color_policy: Option<String>,
+    /// Engine ADR 1377 — where "convertToDestination" converts colours:
+    /// "outputIntent" (default: the output intent's CMYK) | "srgb" (every
+    /// colour as the sRGB the document shows, transparency blended in
+    /// RGB).
+    #[serde(default)]
+    pub color_destination: Option<String>,
+    /// Engine ADR 1377 — which colour spaces carry their ICC profile:
+    /// "all" (default) | "rgb" (RGB colours and pictures that carry one) |
+    /// "tagged" (pictures that carry one) | "none". A PDF/X level keeps
+    /// the profiles it requires.
+    #[serde(default)]
+    pub icc_profiles: Option<String>,
     /// 0-based inclusive page range; both `None` = all pages.
     #[serde(default)]
     pub page_from: Option<u32>,
@@ -118,6 +130,10 @@ pub struct ExportPdfWireOptions {
     /// Raster resolution for effect soft-mask stamps (default 150).
     #[serde(default)]
     pub effect_dpi: Option<f32>,
+    /// Engine ADR 1377 — how effect rasters are compressed: "zip"
+    /// (default, lossless) | "jpeg" (at `jpegQuality`).
+    #[serde(default)]
+    pub effect_compression: Option<String>,
     /// "outline" (default) | "fail".
     #[serde(default)]
     pub restricted_font_policy: Option<String>,

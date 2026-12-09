@@ -1133,6 +1133,30 @@
             "flattenText"
           ],
           "flag": "flatten-text"
+        },
+        {
+          "fields": [
+            "colorDestination"
+          ],
+          "flag": "color-destination"
+        },
+        {
+          "fields": [
+            "iccProfiles"
+          ],
+          "flag": "icc-profiles"
+        },
+        {
+          "fields": [
+            "effectDpi"
+          ],
+          "flag": "effect-dpi"
+        },
+        {
+          "fields": [
+            "effectCompression"
+          ],
+          "flag": "effect-compression"
         }
       ],
       "flags": "PdfOptions",

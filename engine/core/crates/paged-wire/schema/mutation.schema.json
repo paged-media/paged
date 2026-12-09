@@ -9659,6 +9659,16 @@
           "description": "Engine ADR 1357 — `<DocumentPreference OverprintBlack>` on\n`NodeId::Document`: `Value::Bool`, default true. Every page repaints.",
           "type": "string",
           "const": "documentOverprintBlack"
+        },
+        {
+          "description": "Engine ADR 1378 — `<DocumentPreference PageWidth>`\n(`NodeId::Document`), pt: the page size of File ▸ Document Setup,\nwhich new pages take (each page keeps its own bounds).",
+          "type": "string",
+          "const": "documentPageWidth"
+        },
+        {
+          "description": "`<DocumentPreference PageHeight>`, pt.",
+          "type": "string",
+          "const": "documentPageHeight"
         }
       ]
     },

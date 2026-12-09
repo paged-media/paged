@@ -77,6 +77,9 @@ pub struct FinishedPage {
     /// Engine ADR 1094 — the page's `/UserUnit` (1.0 for a page within
     /// PDF's 14,400-unit limit). The boxes above are already in it.
     pub user_unit: f32,
+    /// Engine ADR 1376 — the page keeps transparency live: it is written
+    /// as a transparency group in the blending space.
+    pub transparent: bool,
 }
 
 /// W1.4 — one resolved Link annotation, in PDF y-up media coords.
@@ -148,6 +151,10 @@ pub struct DocState {
     pub pages: Vec<FinishedPage>,
     /// Interned ICC profile streams (key = which profile).
     pub icc_refs: BTreeMap<&'static str, Ref>,
+    /// Engine ADR 1377 — every ICC profile stream written, by its bytes'
+    /// length and digest: a profile is embedded once however many colour
+    /// spaces, pictures and the output intent name it.
+    pub icc_streams: BTreeMap<(usize, u64), Ref>,
     /// Interned ExtGState dicts keyed by their canonical encoding.
     pub gs_pool: BTreeMap<String, Ref>,
     /// Interned Separation colour spaces keyed by colorant name.
@@ -171,10 +178,43 @@ pub struct DocState {
     /// takes to the output intent's CMYK. `None` for the other standards,
     /// which keep colours in their own spaces.
     pub device_cmyk: Option<std::sync::Arc<crate::color::DeviceCmyk>>,
+    /// Engine ADR 1376 — the space a flattened page composites in: the
+    /// output intent's CMYK under PDF/X-1a, and under X-3 when the intent
+    /// is a CMYK profile and the document blends in CMYK (an X-3 page keeps
+    /// its RGB colours where nothing transparent touches them, as X-4
+    /// does); `None` (sRGB) otherwise.
+    pub blend_cmyk: Option<std::sync::Arc<crate::color::DeviceCmyk>>,
     /// The standard the file is written to.
     pub standard: PdfStandard,
     /// The `%PDF-` header's version (engine ADR 1355).
     pub header_version: (u8, u8),
+    /// Engine ADR 1377 — which colour spaces carry their ICC profile
+    /// ([`crate::ExportOptions::icc_profiles`]).
+    pub icc_profiles: crate::IccProfiles,
+    /// Engine ADR 1377 — every colour is written as sRGB
+    /// ([`crate::ColorDestination::Srgb`] under
+    /// [`crate::ExportColorPolicy::ConvertToDestination`]).
+    pub srgb_destination: bool,
+    /// Engine ADR 1377 — the JPEG quality of effect rasters, `None` for
+    /// lossless ([`crate::ExportOptions::effect_jpeg_quality`]).
+    pub effect_jpeg_quality: Option<u8>,
+}
+
+/// Engine ADR 1377 — whether every colour is written as sRGB: the sRGB
+/// destination under the converting policy, for a standard that allows
+/// RGB (PDF/X-1a converts to its CMYK whatever it is told).
+fn srgb_destination(input: &ExportInput<'_>) -> bool {
+    input.options.color_policy == crate::ExportColorPolicy::ConvertToDestination
+        && input.options.destination == crate::ColorDestination::Srgb
+        && !input.options.standard.device_colour_only()
+}
+
+/// A transparent page's blending colour space ([`DocState::blending_cs`]).
+#[derive(Clone, Copy)]
+enum CompositingCs {
+    Icc(Ref),
+    DeviceCmyk,
+    DeviceRgb,
 }
 
 /// Whether an export to `input` must define `/DefaultRGB`: PDF/X-4 or
@@ -195,9 +235,50 @@ impl DocState {
         let mut refs = RefAllocator::new();
         let catalog_ref = refs.alloc();
         let page_tree_ref = refs.alloc();
-        let mut pdf = Pdf::new();
-        let mut icc_refs = BTreeMap::new();
-        let default_rgb = needs_default_rgb(input).then(|| {
+        let pdf = Pdf::new();
+        let device_cmyk = input
+            .options
+            .standard
+            .device_colour_only()
+            .then(|| std::sync::Arc::new(crate::color::DeviceCmyk::new(input)));
+        let blend_cmyk = match input.options.standard {
+            PdfStandard::PdfX1a => device_cmyk.clone(),
+            // X-3 in the document's blending space: CMYK (the default)
+            // under a CMYK intent.
+            PdfStandard::PdfX3
+                if input.options.blending_space == paged_model::CompositingSpace::Cmyk
+                    && input
+                        .profiles
+                        .output_intent
+                        .is_some_and(|icc| crate::image::icc_channels(icc) == Some(4)) =>
+            {
+                Some(std::sync::Arc::new(crate::color::DeviceCmyk::new(input)))
+            }
+            _ => None,
+        };
+        let mut state = Self {
+            pdf,
+            refs,
+            catalog_ref,
+            page_tree_ref,
+            pages: Vec::new(),
+            icc_refs: BTreeMap::new(),
+            icc_streams: BTreeMap::new(),
+            gs_pool: BTreeMap::new(),
+            separation_pool: BTreeMap::new(),
+            fonts: FontPool::default(),
+            symbol_forms: BTreeMap::new(),
+            symbol_resources: Vec::new(),
+            default_rgb: None,
+            device_cmyk,
+            blend_cmyk,
+            standard: input.options.standard,
+            header_version: input.options.header_version(),
+            icc_profiles: input.options.icc_profiles,
+            srgb_destination: srgb_destination(input),
+            effect_jpeg_quality: input.options.effect_jpeg_quality.map(|q| q.clamp(1, 100)),
+        };
+        if needs_default_rgb(input) {
             // The caller's sRGB profile when it gave one (RGB fills are
             // then tagged with the same object), else the engine's own.
             let own;
@@ -208,41 +289,63 @@ impl DocState {
                     &own
                 }
             };
-            let stream_ref = refs.alloc();
-            let mut stream = pdf.icc_profile(stream_ref, bytes);
-            stream.n(3);
-            stream.finish();
-            let array_ref = refs.alloc();
-            let mut arr = pdf.indirect(array_ref).array();
-            arr.item(Name(b"ICCBased"));
-            arr.item(stream_ref);
-            arr.finish();
+            let array_ref = state.icc_space(bytes, 3);
             if input.profiles.srgb.is_some() {
-                icc_refs.insert("srgb", array_ref);
+                state.icc_refs.insert("srgb", array_ref);
             }
-            array_ref
-        });
-        Self {
-            pdf,
-            refs,
-            catalog_ref,
-            page_tree_ref,
-            pages: Vec::new(),
-            icc_refs,
-            gs_pool: BTreeMap::new(),
-            separation_pool: BTreeMap::new(),
-            fonts: FontPool::default(),
-            symbol_forms: BTreeMap::new(),
-            symbol_resources: Vec::new(),
-            default_rgb,
-            device_cmyk: input
-                .options
-                .standard
-                .device_colour_only()
-                .then(|| std::sync::Arc::new(crate::color::DeviceCmyk::new(input))),
-            standard: input.options.standard,
-            header_version: input.options.header_version(),
+            state.default_rgb = Some(array_ref);
         }
+        state
+    }
+
+    /// Engine ADR 1376 — the colour space a transparent page blends in:
+    /// the document's blending space, in the space its colours of that
+    /// model are written in (the ICC one the file tags them with, else the
+    /// device space). The sRGB destination blends in RGB.
+    fn blending_cs(&mut self, input: &ExportInput<'_>) -> CompositingCs {
+        let rgb = self.srgb_destination
+            || input.options.blending_space == paged_model::CompositingSpace::Rgb;
+        if rgb {
+            return match self.icc_refs.get("srgb") {
+                Some(r) if self.icc_profiles.rgb() => CompositingCs::Icc(*r),
+                _ => CompositingCs::DeviceRgb,
+            };
+        }
+        match self.icc_refs.get("cmyk") {
+            Some(r) if self.icc_profiles.cmyk_fills() && !self.standard.device_colour_only() => {
+                CompositingCs::Icc(*r)
+            }
+            _ => CompositingCs::DeviceCmyk,
+        }
+    }
+
+    /// Engine ADR 1377 — the stream of the ICC profile `bytes` with `n`
+    /// components, written the first time it is asked for.
+    pub fn icc_stream(&mut self, bytes: &[u8], n: i32) -> Ref {
+        use std::hash::{Hash, Hasher};
+        let mut h = std::collections::hash_map::DefaultHasher::new();
+        bytes.hash(&mut h);
+        let key = (bytes.len(), Hasher::finish(&h));
+        if let Some(r) = self.icc_streams.get(&key) {
+            return *r;
+        }
+        let r = self.refs.alloc();
+        let mut s = self.pdf.icc_profile(r, bytes);
+        s.n(n);
+        s.finish();
+        self.icc_streams.insert(key, r);
+        r
+    }
+
+    /// A new `[/ICCBased stream]` colour space over [`Self::icc_stream`].
+    pub fn icc_space(&mut self, bytes: &[u8], n: i32) -> Ref {
+        let stream = self.icc_stream(bytes, n);
+        let array_ref = self.refs.alloc();
+        let mut arr = self.pdf.indirect(array_ref).array();
+        arr.item(Name(b"ICCBased"));
+        arr.item(stream);
+        arr.finish();
+        array_ref
     }
 
     /// Write the trailing document-level objects and serialise.
@@ -374,6 +477,7 @@ impl DocState {
         for (at, res) in &self.symbol_resources {
             write_resources(&mut self.pdf, *at, res, self.default_rgb);
         }
+        let blending_cs = self.blending_cs(input);
         for (page_idx, page) in self.pages.iter().enumerate() {
             // The shared indirect /Resources dict (page + its forms).
             write_resources(
@@ -393,6 +497,22 @@ impl DocState {
             }
             p.contents(page.content_ref);
             p.pair(Name(b"Resources"), page.resources_ref);
+            if page.transparent {
+                let mut g = p.group();
+                g.transparency();
+                match blending_cs {
+                    CompositingCs::Icc(r) => {
+                        g.pair(Name(b"CS"), r);
+                    }
+                    CompositingCs::DeviceCmyk => {
+                        g.pair(Name(b"CS"), Name(b"DeviceCMYK"));
+                    }
+                    CompositingCs::DeviceRgb => {
+                        g.pair(Name(b"CS"), Name(b"DeviceRGB"));
+                    }
+                }
+                g.finish();
+            }
             if structure.is_some() {
                 p.struct_parents(page_idx as i32);
             }
@@ -403,18 +523,20 @@ impl DocState {
             }
         }
 
-        // OutputIntent (required for X-4; emitted whenever a
-        // destination profile is supplied).
+        // The OutputIntent: what a PDF/X level requires. Engine ADR 1377 —
+        // only there: a plain PDF names none (its colours carry their own
+        // spaces), as InDesign's do; the profile it was given is the
+        // destination of its colour conversion only.
         let output_intent_ref = match input.profiles.output_intent {
-            Some(bytes) => {
-                let profile_ref = self.refs.alloc();
-                let mut stream = self.pdf.icc_profile(profile_ref, bytes);
+            Some(bytes) if standard.is_pdfx() => {
                 // /N is the profile's own channel count (its header's
                 // data colour space): an RGB or grey output intent is not
                 // a four-channel stream. A profile whose header names no
-                // known space is written as CMYK, the print default.
-                stream.n(crate::image::icc_channels(bytes).unwrap_or(4));
-                stream.finish();
+                // known space is written as CMYK, the print default. The
+                // stream is shared with any colour space of the same
+                // profile.
+                let profile_ref =
+                    self.icc_stream(bytes, crate::image::icc_channels(bytes).unwrap_or(4));
                 let oi_ref = self.refs.alloc();
                 let condition = input
                     .options
@@ -438,7 +560,7 @@ impl DocState {
                 oi.finish();
                 Some(oi_ref)
             }
-            None => None,
+            _ => None,
         };
 
         // XMP metadata (X-4 conformance keys; deterministic ids: the

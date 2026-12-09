@@ -4614,6 +4614,7 @@ dependencies = [
  "crc32fast",
  "flate2",
  "idml-import",
+ "image",
  "paged-compose",
  "paged-fmt",
  "paged-geom",

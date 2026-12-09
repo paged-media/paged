@@ -71,6 +71,15 @@ impl CanvasModel {
                 let pref = &self.scene.designmap.document_preference;
                 return Some(Value::Bool(pref.overprints_black()));
             }
+            // Engine ADR 1378 — the size new pages take.
+            "documentPageWidth" | "documentPageHeight" => {
+                let pref = &self.scene.designmap.document_preference;
+                let size = match path {
+                    "documentPageWidth" => pref.page_width,
+                    _ => pref.page_height,
+                };
+                return Some(Value::Length(size));
+            }
             _ => return None,
         };
         Some(Value::Text(

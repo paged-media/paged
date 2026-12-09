@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 900,
-      "bound": 895,
+      "members": 902,
+      "bound": 897,
       "unsupported": 5,
-      "runnable": 895
+      "runnable": 897
     },
     "percent": 99.4,
     "byClass": {
@@ -214,16 +214,16 @@
         "runnable": 0
       },
       "PDFExportPreference": {
-        "members": 46,
-        "bound": 46,
-        "unsupported": 0,
-        "runnable": 46
-      },
-      "PDFExportPreset": {
         "members": 47,
         "bound": 47,
         "unsupported": 0,
         "runnable": 47
+      },
+      "PDFExportPreset": {
+        "members": 48,
+        "bound": 48,
+        "unsupported": 0,
+        "runnable": 48
       },
       "PNGExportPreference": {
         "members": 10,
@@ -409,7 +409,7 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 590,
+      "native": 592,
       "noop": 48,
       "object": 237,
       "session": 12,
@@ -418,15 +418,15 @@
   },
   "census": {
     "weightedMembers": 76.8,
-    "servedUsage": 12983,
+    "servedUsage": 12986,
     "totalUsage": 16915,
     "members": 854,
-    "served": 426,
+    "served": 427,
     "bySource": {
       "collections": 738,
       "enumerations": 1041,
       "language": 3831,
-      "objectModel": 7373
+      "objectModel": 7376
     },
     "unserved": [
       [
@@ -4675,6 +4675,15 @@
           "default": "PDFColorSpace.UNCHANGED_COLOR_SPACE"
         },
         {
+          "name": "includeICCProfiles",
+          "kind": "property",
+          "type": "enum:ICCProfiles",
+          "units": "none",
+          "access": "rw",
+          "bind": "native:export-preference",
+          "default": "ICCProfiles.INCLUDE_TAGGED"
+        },
+        {
           "name": "colorBitmapSampling",
           "kind": "property",
           "type": "enum:Sampling",
@@ -5087,6 +5096,14 @@
           "name": "pdfColorSpace",
           "kind": "property",
           "type": "enum:PDFColorSpace",
+          "units": "none",
+          "access": "r",
+          "bind": "native:preset-value"
+        },
+        {
+          "name": "includeICCProfiles",
+          "kind": "property",
+          "type": "enum:ICCProfiles",
           "units": "none",
           "access": "r",
           "bind": "native:preset-value"
@@ -9778,6 +9795,35 @@
           "name": "UNKNOWN",
           "value": 1433299822,
           "fourcc": "Unkn",
+          "source": "observed"
+        }
+      ]
+    },
+    {
+      "name": "ICCProfiles",
+      "values": [
+        {
+          "name": "INCLUDE_NONE",
+          "value": 1229144942,
+          "fourcc": "ICCn",
+          "source": "observed"
+        },
+        {
+          "name": "INCLUDE_ALL",
+          "value": 1229144929,
+          "fourcc": "ICCa",
+          "source": "observed"
+        },
+        {
+          "name": "INCLUDE_TAGGED",
+          "value": 1229144948,
+          "fourcc": "ICCt",
+          "source": "observed"
+        },
+        {
+          "name": "INCLUDE_RGB_AND_TAGGED",
+          "value": 1229144946,
+          "fourcc": "ICCr",
           "source": "observed"
         }
       ]

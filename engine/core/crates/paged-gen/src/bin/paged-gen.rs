@@ -52,12 +52,30 @@ enum Cmd {
         #[arg(long, default_value = "corpus/generated")]
         out: PathBuf,
     },
+    /// Write the pictures a sample links that paged-gen draws into `--out`
+    /// (engine ADR 1375): what a comparison puts beside the sample's IDML.
+    Links {
+        #[arg(long)]
+        sample: String,
+        #[arg(long)]
+        out: PathBuf,
+    },
 }
 
 fn main() -> Result<()> {
     let args = Args::parse();
     match args.command {
         Cmd::Emit { sample, out } => emit_sample(&sample, &out),
+        Cmd::Links { sample, out } => {
+            std::fs::create_dir_all(&out).with_context(|| format!("mkdir {}", out.display()))?;
+            for (name, bytes) in paged_gen::links::linked_files(&sample) {
+                let path = out.join(name);
+                std::fs::write(&path, &bytes)
+                    .with_context(|| format!("write {}", path.display()))?;
+                eprintln!("wrote {} ({} bytes)", path.display(), bytes.len());
+            }
+            Ok(())
+        }
         Cmd::EmitAll { out } => {
             for name in paged_gen::samples::SAMPLES {
                 emit_sample(name, &out)?;

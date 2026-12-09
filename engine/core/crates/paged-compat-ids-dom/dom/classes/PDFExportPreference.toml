@@ -32,13 +32,23 @@ access = "rw"
 bind = "native:export-preference"
 default = "PDFXStandards.NONE"
 
-# A plain PDF converts colour to the output intent for CMYK or REPURPOSE_CMYK.
+# A plain PDF converts colour to the output intent for CMYK or REPURPOSE_CMYK,
+# to sRGB for RGB or REPURPOSE_RGB (engine ADR 1377).
 [[member]]
 name = "pdfColorSpace"
 type = "enum:PDFColorSpace"
 access = "rw"
 bind = "native:export-preference"
 default = "PDFColorSpace.UNCHANGED_COLOR_SPACE"
+
+# Which colour spaces carry their ICC profile (engine ADR 1377): all, RGB
+# and the pictures that carry one, only those pictures, or none.
+[[member]]
+name = "includeICCProfiles"
+type = "enum:ICCProfiles"
+access = "rw"
+bind = "native:export-preference"
+default = "ICCProfiles.INCLUDE_TAGGED"
 
 # NONE keeps colour pictures as they are.
 [[member]]

@@ -1725,6 +1725,12 @@ pub enum PropertyPath {
     /// Engine ADR 1357 — `<DocumentPreference OverprintBlack>` on
     /// `NodeId::Document`: `Value::Bool`, default true. Every page repaints.
     DocumentOverprintBlack,
+    /// Engine ADR 1378 — `<DocumentPreference PageWidth>`
+    /// (`NodeId::Document`), pt: the page size of File ▸ Document Setup,
+    /// which new pages take (each page keeps its own bounds).
+    DocumentPageWidth,
+    /// `<DocumentPreference PageHeight>`, pt.
+    DocumentPageHeight,
 }
 
 /// Phase H — which corner of a `PathAnchor` the path-point edit

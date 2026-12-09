@@ -339,9 +339,11 @@ fn variants() -> Vec<Variant> {
 /// The photo, in the same shape as `LINK_URI`: the resolver strips the
 /// scheme, takes the basename and looks it up under `--links-dir`
 /// (render-diff passes `corpus/generated/images-Links/` when that folder
-/// exists). photo.webp is not part of this repository — it lives in the
-/// private corpus (`idml/samples/media/photo.webp`); without it the photo
-/// variants render their missing-link state. This used to be an absolute
+/// exists). photo.webp is not part of this repository: the private corpus
+/// keeps one (`idml/samples/media/photo.webp`), and `paged-gen links
+/// --sample images` draws a stand-in of the same size (engine ADR 1375)
+/// that the comparisons with InDesign put beside the IDML; without either
+/// the photo variants render their missing-link state. This used to be an absolute
 /// `file:` URI into a pre-split checkout, which resolved on no machine.
 const PHOTO_URI: &str = "file:photo.webp";
 
