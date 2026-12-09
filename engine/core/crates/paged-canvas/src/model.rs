@@ -548,6 +548,14 @@ impl From<&pipeline::PipelineStats> for DocumentStats {
     }
 }
 
+/// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
+/// (`paged.runAs`): a label it writes in the plug-ins' namespace is its own
+/// `x-paged:<plugin>`, never another plug-in's.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct ScriptCaller {
+    pub plugin: String,
+}
+
 /// The worker's view of a single loaded document plus all derived
 /// canvas state.
 ///
@@ -555,16 +563,6 @@ impl From<&pipeline::PipelineStats> for DocumentStats {
 /// recent `BuiltDocument`. Tomorrow (Phase 3) the `BuiltDocument`
 /// becomes a salsa-tracked derived value and incremental Tier 2
 /// runs against checkpoints stored alongside `scene`.
-/// Engine ADR 1343, amendment 1 — the plug-in a script run acts for
-/// (`paged.runAs`): a label it writes in the plug-ins' namespace is its own
-/// `x-paged:<plugin>`, and a plain label only with `plain_labels` (the
-/// permission its host states for it).
-#[derive(Debug, Clone, PartialEq, Eq)]
-pub struct ScriptCaller {
-    pub plugin: String,
-    pub plain_labels: bool,
-}
-
 pub struct CanvasModel {
     doc_id: String,
     pub(crate) scene: Document,

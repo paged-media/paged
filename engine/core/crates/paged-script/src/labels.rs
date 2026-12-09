@@ -143,14 +143,12 @@ fn paged_set_document_metadata(
     }))
 }
 
-/// `paged.runAs(plugin, { labels }?)` — engine ADR 1343, amendment 1: from
-/// here to the run's end the script acts for the plug-in `plugin`: a label
-/// it writes in the plug-ins' namespace must be that plug-in's own
-/// (`x-paged:<plugin>`), and a plain label is written only with `labels:
-/// true` (the permission the plug-in's host states for it), whatever a
-/// call names as its caller. A plug-in's host runs its model calls so.
-/// Once a run: acting otherwise later throws; nothing undoes it but the
-/// run's end.
+/// `paged.runAs(plugin)` — engine ADR 1343, amendment 1: from here to the
+/// run's end the script acts for the plug-in `plugin`: a label it writes in
+/// the plug-ins' namespace must be that plug-in's own (`x-paged:<plugin>`),
+/// whatever a call names as its caller; plain labels it writes as any script
+/// does. A plug-in's host runs its model calls so. Once a run: acting for
+/// another later throws; nothing undoes it but the run's end.
 fn paged_run_as(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let plugin = args
         .get_or_undefined(0)
@@ -161,19 +159,12 @@ fn paged_run_as(_this: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
             .with_message(format!("paged.runAs: {plugin:?} is not a plug-in id"))
             .into());
     }
-    let plain_labels = match args.get_or_undefined(1).as_object() {
-        Some(options) => options.get(js_string!("labels"), ctx)?.to_boolean(),
-        None => false,
-    };
-    let caller = ScriptCaller {
-        plugin,
-        plain_labels,
-    };
+    let caller = ScriptCaller { plugin };
     match segment::run_caller() {
         Some(already) if already != caller => Err(JsNativeError::typ()
             .with_message(format!(
-                "paged.runAs: this run acts for {:?} (plain labels: {}); it cannot act otherwise",
-                already.plugin, already.plain_labels
+                "paged.runAs: this run acts for {:?}; it cannot act for another",
+                already.plugin
             ))
             .into()),
         _ => {

@@ -197,6 +197,7 @@ fn set_use_standard_lab_for_spots() {
 }
 
 const ENVELOPE: &str = r#"'{"v":1,"data":{"role":"hero"}}'"#;
+const BODY: &str = r#"'{"v":1,"data":{"role":"body"}}'"#;
 
 #[test]
 fn set_plugin_metadata() {
@@ -283,38 +284,27 @@ fn run_as() {
     ] {
         refuses(&mut m, &format!("paged.runAs('brand'); {foreign}"), "false");
     }
-    // A plain label only with the permission the host states for it.
-    let plain = [
+    // A plain label is the document's: the run writes it as any script.
+    for write in [
         "paged.setDocumentMetadata('job', '4711')".to_string(),
         format!("paged.setPluginMetadata({oval:?}, 'Label', 'head')"),
         format!("paged.setPageMetadata({pid:?}, 'note', 'first')"),
-    ];
-    for write in &plain {
-        refuses(&mut m, &format!("paged.runAs('brand'); {write}"), "false");
+        "paged.batch([{ op: 'setDocumentMetadata', args: { key: 'client', value: 'acme' } }])"
+            .to_string(),
+    ] {
+        writes(&mut m, &format!("paged.runAs('brand'); {write}"), "true");
     }
-    for write in &plain {
-        writes(
-            &mut m,
-            &format!("paged.runAs('brand', {{ labels: true }}); {write}"),
-            "true",
-        );
-    }
-    refuses(
-        &mut m,
-        &format!(
-            "paged.runAs('brand', {{ labels: true }}); paged.setDocumentMetadata('x-paged:other', {ENVELOPE})"
-        ),
-        "false",
-    );
     throws(
         &mut m,
         "paged.runAs('brand'); paged.runAs('other')",
         "acts for \"brand\"",
     );
-    throws(
+    // Acting for the same plug-in again is no change (a new value, so the
+    // write shows).
+    writes(
         &mut m,
-        "paged.runAs('brand'); paged.runAs('brand', { labels: true })",
-        "acts for \"brand\"",
+        &format!("paged.runAs('brand'); paged.runAs('brand'); paged.setDocumentMetadata('x-paged:brand', {BODY})"),
+        "true",
     );
     throws(&mut m, "paged.runAs('')", "not a plug-in id");
     // The next run acts for no one: the prior behaviour.

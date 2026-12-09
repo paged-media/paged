@@ -96,29 +96,21 @@ impl CanvasModel {
     /// included, whatever the mutation names as its caller: in the
     /// plug-ins' namespace it is held to the plug-in's own key by the label
     /// gate itself ([`paged_mutate::apply::label_gate`]); a plain label is
-    /// written only with the permission the plug-in's host stated for it.
-    /// A `Set` reaches here as the write it resolves to.
+    /// the document's, written as any script writes it. A `Set` reaches
+    /// here as the write it resolves to.
     fn refuse_foreign_label(&self, mutation: &Mutation) -> Result<(), crate::channel::WorkerError> {
         let Some(caller) = self.script_caller.as_ref() else {
             return Ok(());
         };
         let gate = |key: &str, value: Option<&str>| {
-            let refused = if key.starts_with("x-paged:") {
-                paged_mutate::apply::label_gate(key, value, Some(&caller.plugin)).err()
-            } else if caller.plain_labels {
-                None
-            } else {
-                Some(format!(
-                    "plug-in \"{}\" was granted no plain label, so not \"{key}\"",
-                    caller.plugin
-                ))
-            };
-            match refused {
-                None => Ok(()),
-                Some(reason) => Err(crate::channel::WorkerError::NotImplemented {
-                    what: format!("frame mutation failed: label write refused: {reason}"),
-                }),
+            if !key.starts_with("x-paged:") {
+                return Ok(());
             }
+            paged_mutate::apply::label_gate(key, value, Some(&caller.plugin)).map_err(|reason| {
+                crate::channel::WorkerError::NotImplemented {
+                    what: format!("frame mutation failed: label write refused: {reason}"),
+                }
+            })
         };
         match mutation {
             Mutation::SetPluginMetadata { key, value, .. }
