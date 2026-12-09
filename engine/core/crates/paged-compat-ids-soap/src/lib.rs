@@ -58,7 +58,7 @@ use std::sync::Arc;
 
 use paged_compat_ids_dom::RunBudget;
 use paged_serve::{
-    Admin, Config, EventLog, Isolation, Log, Pool, PoolConfig, Routes, Server, ServerHandle,
+    AdminAccess, Config, EventLog, Isolation, Log, Pool, PoolConfig, Routes, Server, ServerHandle,
 };
 
 pub use service::{Host, Options, SoapService};
@@ -95,14 +95,23 @@ pub fn budget(flags: &flags::Flags) -> RunBudget {
 /// (`--instances`, isolated as `isolation` says, each building its worker
 /// with [`worker::worker`]), the service on every path of the port (or of
 /// each instance's port), the WSDL at `GET /service?wsdl`, and the admin
-/// endpoint on `-adminport`.
+/// endpoint on `-adminport` (on loopback unless `--admin-bind` says
+/// otherwise, keyed by `--admin-key-file`; engine ADR 1366).
 pub fn start(flags: &flags::Flags, isolation: Isolation, logs: Logs) -> std::io::Result<Started> {
+    // Refused before anything starts: an admin endpoint off loopback
+    // without a key.
+    let access = flags
+        .admin_port
+        .map(|_| AdminAccess::new(flags.admin_bind.clone(), flags.admin_key_file.as_deref()))
+        .transpose()
+        .map_err(std::io::Error::other)?;
     let pool = Pool::start(
         PoolConfig {
             name: "ids-instance".into(),
             instances: flags.instances,
             queue: flags.queue,
             call_timeout: flags.script_timeout.map(paged_serve::kill_after),
+            spares: flags.spares,
             events: logs.events.clone(),
             ..PoolConfig::default()
         },
@@ -143,7 +152,8 @@ pub fn start(flags: &flags::Flags, isolation: Isolation, logs: Logs) -> std::io:
             Routes::new().fallback(Arc::new(service)),
         )?;
     }
-    let admin = flags.admin_port.map(|port| {
+    let mut admin = None;
+    if let (Some(port), Some(access)) = (flags.admin_port, &access) {
         let about = serde_json::json!({
             "command": "paged ids serve",
             "port": flags.port,
@@ -153,18 +163,12 @@ pub fn start(flags: &flags::Flags, isolation: Isolation, logs: Logs) -> std::io:
             "home": flags.home_dir(),
             "scriptTimeout": flags.script_timeout.map(|t| t.as_secs_f64()),
         });
-        (port, Arc::new(Admin::new(about, vec![pool.clone()])))
-    });
-    if let Some((port, admin)) = &admin {
-        server = server.listen(
-            (flags.bind.as_str(), *port),
-            Routes::new()
-                .fallback(admin.clone())
-                .commands(admin.clone()),
-        )?;
+        let (with_admin, endpoint) = server.admin(access, port, about, vec![pool.clone()])?;
+        server = with_admin;
+        admin = Some(endpoint);
     }
     let server = server.start()?;
-    if let Some((_, admin)) = &admin {
+    if let Some(admin) = &admin {
         admin.stop_with(server.stopper());
     }
     let addrs = server.local_addrs().to_vec();
