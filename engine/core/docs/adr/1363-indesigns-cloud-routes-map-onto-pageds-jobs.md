@@ -2,8 +2,8 @@
 
 - **Status:** Accepted 2026-12-08.
 - **Scope:** the new crate `crates/paged-compat-ids-cloud` (`schema`, `map`, `status`, `service`),
-  mounted by `paged jobs serve --ids-cloud`; `paged-compat-ids-dom` (`pdf_preset_profile`: a
-  preset's profile from the DOM's one preset table). Phase 6, adapter track, of
+  mounted by `paged jobs serve --ids-cloud`; `paged-compat-ids-dom` (`pdf_preset_options`: a
+  preset's PDF options from the DOM's one preset table). Phase 6, adapter track, of
   [PM-0022](../../../../docs/adr/PM-0022-indesign-server-compatibility.md). The custom script
   routes are [ADR 1364](1364-custom-scripts-are-bundles-run-by-the-adapters-runners.md).
 
@@ -51,30 +51,34 @@ crate's own words, and the tests use fixtures of their own.
    `Azure`, `Dropbox`, `AWS`. `remap-links` requires its `x-aem-token` header, which paged never
    uses or passes on.
 3. **Every field is one of three** (the table in `docs/automation/jobs.md` lists each):
-   **mapped** onto the job's parameters (`pageRange` → `pages`, `pdfPreset` → an export profile,
-   `resolution` → `dpi`, `recordRange` → the merge's records, `createSeparateFiles` → one PDF a
-   page, `outputFileBaseString` and `outputFolderPath` → the output names, `generalSettings.fonts`
-   → the open's font folders and missing-font rule, `generalSettings.links.replaceLinks` → relinks
-   by URI); **paged's behaviour**, where paged always does one thing (a PDF carries the document's
-   bleed and hyperlinks; the raster is anti-aliased) and the matching value is accepted; **not
+   **mapped** onto the job's parameters (`pageRange` → `pages`, `pdfPreset` → the preset's PDF
+   options, `includeHyperlinks` and `useDocumentBleeds` over them, `resolution` → `dpi`,
+   `recordRange` → the merge's records, `createSeparateFiles` → one PDF a page,
+   `outputFileBaseString` and `outputFolderPath` → the output names, `generalSettings.fonts` → the
+   open's font folders and missing-font rule, `generalSettings.links.replaceLinks` → relinks by
+   URI); **paged's behaviour**, where paged always does one thing (a PDF has no thumbnails; the
+   raster is anti-aliased) and the matching value is accepted; **not
    applicable** to the requested output, as the description itself says (a PDF's `resolution`). A
    documented default paged follows is applied (`createTaggedPDF` true, `includeBookmarks`
    false, a raster at 72 dpi, JPEG quality `medium`).
 4. **A value paged cannot honour is refused, never dropped**: 400 with `error_code`
-   `unsupported_option` and a message naming each field and why (`params.jobOptionsFile: paged
-   reads no .joboptions file: name a pdfPreset`). Each refusal is counted by route and field
-   (`GET /ids-cloud/unsupported`, and the server's log), so an operator sees what clients ask for
-   that paged does not do. A raster option the build's `RenderOptions` does not have (JPEG, gray,
-   spreads, a transparent background, before Phase 4 delivers them) is refused by the same rule.
+   `unsupported_option` and a message naming each field and why (`params.jobOptionsFile: the
+   cloud routes read no .joboptions file yet: name a pdfPreset`). Each refusal is counted by route
+   and field (`GET /ids-cloud/unsupported`, and the server's log), so an operator sees what clients
+   ask for that paged does not do. A raster option the build's `RenderOptions` does not have is
+   refused by the same rule; JPEG, gray, spreads, the bleed and a transparent background, which
+   Phase 4 delivers (engine ADR 1356), are found in `RenderOptions` and mapped.
 5. **Documents.** An `.idml` target is opened as it is. An `.indd` or `.indt` target is read from
    the IDML `paged ids converter` wrote beside it, sent as an asset too (`<name>.indd.idml`, else
    `<stem>.idml`), as the scripting adapter's `app.open` reads one (engine ADR 1332); without it
    the request is refused naming the converter. A document written back under an InDesign name
    (`application/x-indesign`, a remapped `.indd`) holds paged's own document (PM-0022 §3).
 6. **Presets.** `pdfPreset` names a preset as the description does (without brackets);
-   `paged_compat_ids_dom::pdf_preset_profile` finds its profile in the scripting adapter's one
-   preset table, so a preset the table gains (Phase 4's PDF/X-1a and X-3) reaches the routes with
-   no change here; a documented preset with no profile yet is refused by name.
+   `paged_compat_ids_dom::pdf_preset_options` reads its settings from the scripting adapter's one
+   preset table (engine ADR 1359), the same options `exportFile` through the preset exports with,
+   every setting explicit over the profile of the preset's PDF/X level, so a request's own field
+   (`createTaggedPDF` false, say) wins over the preset's. A preset the table gains reaches the
+   routes with no change here; a setting paged cannot honour is refused by name.
 7. **Accepted.** A job answers 202 with `{jobId, statusUrl}`, the `link` header naming the status
    URL and `retry-after: 1`. A full queue answers 429 with `retry-after: 10`.
 8. **Status** (`GET /v3/status/{id}`): `not_started` (queued), `running` (its phase as `message`),

@@ -45,8 +45,9 @@ its own copy of any of it would drift from the command line the first time eithe
    submitter's, kept and answered unread (an adapter keeps its route there).
 2. **The operations** (`ops::OPERATIONS`) are the application host's, each the function the command
    line calls: `export` (PDF through a named profile, the `standard`, `print`, `print-marks`,
-   `print-x1a`, `print-x3` and `screen` profiles among them, or a page range one file a page; PNG,
-   and JPEG where the build's raster export writes it, one file a page; IDML; `.paged`),
+   `print-x1a`, `print-x3` and `screen` profiles among them, or a page range one file a page; PNG
+   and JPEG, one file a page, a spread (`render.spreads`, the host grouping the pages, engine ADR
+   1356) or an item; IDML; `.paged`),
    `dataMerge` (`DocumentHost::data_merge`, engine ADR 1350, then written out as `export` writes),
    `relink` (links named by id or by URI, pointed at sent files, the document written in its own
    format), `info` (pages, spreads, links, fonts, a preflight report, the record template's merge
