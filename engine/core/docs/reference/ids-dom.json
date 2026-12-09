@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 900,
-      "bound": 895,
+      "members": 901,
+      "bound": 896,
       "unsupported": 5,
-      "runnable": 895
+      "runnable": 896
     },
     "percent": 99.4,
     "byClass": {
@@ -16,10 +16,10 @@
         "runnable": 8
       },
       "Application": {
-        "members": 33,
-        "bound": 33,
+        "members": 34,
+        "bound": 34,
         "unsupported": 0,
-        "runnable": 33
+        "runnable": 34
       },
       "Cell": {
         "members": 18,
@@ -409,7 +409,7 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 590,
+      "native": 591,
       "noop": 48,
       "object": 237,
       "session": 12,
@@ -417,16 +417,16 @@
     }
   },
   "census": {
-    "weightedMembers": 76.8,
-    "servedUsage": 12983,
+    "weightedMembers": 78.0,
+    "servedUsage": 13187,
     "totalUsage": 16915,
     "members": 854,
-    "served": 426,
+    "served": 453,
     "bySource": {
       "collections": 738,
-      "enumerations": 1041,
-      "language": 3831,
-      "objectModel": 7373
+      "enumerations": 1107,
+      "language": 3949,
+      "objectModel": 7393
     },
     "unserved": [
       [
@@ -526,10 +526,6 @@
         30
       ],
       [
-        "description",
-        28
-      ],
-      [
         "onChange",
         28
       ],
@@ -562,10 +558,6 @@
         23
       ],
       [
-        "info",
-        22
-      ],
-      [
         "transformReferencePoint",
         22
       ],
@@ -586,33 +578,37 @@
         21
       ],
       [
-        "activeScript",
+        "init",
         20
+      ],
+      [
+        "layout",
+        20
+      ],
+      [
+        "as",
+        18
       ]
     ],
-    "weightedMembersServer": 86.8,
-    "serverServedUsage": 11409,
+    "weightedMembersServer": 88.0,
+    "serverServedUsage": 11571,
     "serverTotalUsage": 13142,
     "desktopMembers": 373,
     "desktopUsage": 3773,
-    "scriptsCovered": 35.0,
-    "scriptsCoveredServer": 55.8,
+    "scriptsCovered": 39.5,
+    "scriptsCoveredServer": 61.4,
     "scripts": {
       "rule": "A script is a desktop script when it uses ScriptUI (Window, ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, selection, active document or window, dialog object, copy or paste: Adobe's public documentation, cited there); compiled scripts count apart. A member is left out of the server's weighted coverage when it is listed, or when every census script that uses it is a desktop script.",
       "total": 798,
-      "covered": 279,
+      "covered": 315,
       "server": 355,
-      "serverCovered": 198,
+      "serverCovered": 218,
       "desktopOnly": 440,
       "compiled": 3,
       "blocking": [
         [
           "unload",
           24
-        ],
-        [
-          "graphicType",
-          13
         ],
         [
           "layer",
@@ -643,15 +639,7 @@
           7
         ],
         [
-          "warn",
-          7
-        ],
-        [
           "pathPoints",
-          6
-        ],
-        [
-          "storage",
           6
         ],
         [
@@ -675,10 +663,6 @@
           5
         ],
         [
-          "activeScript",
-          5
-        ],
-        [
           "blendMode",
           5
         ],
@@ -692,10 +676,6 @@
         ],
         [
           "itemLink",
-          5
-        ],
-        [
-          "localFileSystem",
           5
         ],
         [
@@ -720,10 +700,6 @@
         ],
         [
           "classList",
-          4
-        ],
-        [
-          "description",
           4
         ],
         [
@@ -764,6 +740,30 @@
         ],
         [
           "CRLF",
+          3
+        ],
+        [
+          "DQ",
+          3
+        ],
+        [
+          "LINEs",
+          3
+        ],
+        [
+          "MULTIPLY",
+          3
+        ],
+        [
+          "OPEN_FOR_UPDATE",
+          3
+        ],
+        [
+          "body",
+          3
+        ],
+        [
+          "canPutXMP",
           3
         ]
       ]
@@ -1140,6 +1140,14 @@
           "units": "none",
           "access": "r",
           "bind": "native:preflight-processes"
+        },
+        {
+          "name": "activeScript",
+          "kind": "property",
+          "type": "file",
+          "units": "none",
+          "access": "r",
+          "bind": "native:active-script"
         }
       ]
     },
@@ -8980,30 +8988,35 @@
       "values": [
         {
           "name": "ACROBAT_4",
+          "alias": "acrobat4",
           "value": 1097020464,
           "fourcc": "Ac40",
           "source": "observed"
         },
         {
           "name": "ACROBAT_5",
+          "alias": "acrobat5",
           "value": 1097020720,
           "fourcc": "Ac50",
           "source": "observed"
         },
         {
           "name": "ACROBAT_6",
+          "alias": "acrobat6",
           "value": 1097020976,
           "fourcc": "Ac60",
           "source": "observed"
         },
         {
           "name": "ACROBAT_7",
+          "alias": "acrobat7",
           "value": 1097021232,
           "fourcc": "Ac70",
           "source": "observed"
         },
         {
           "name": "ACROBAT_8",
+          "alias": "acrobat8",
           "value": 1097021488,
           "fourcc": "Ac80",
           "source": "observed"
@@ -9015,54 +9028,63 @@
       "values": [
         {
           "name": "TOP_LEFT_ANCHOR",
+          "alias": "topLeftAnchor",
           "value": 1095660652,
           "fourcc": "ANtl",
           "source": "observed"
         },
         {
           "name": "TOP_CENTER_ANCHOR",
+          "alias": "topCenterAnchor",
           "value": 1095660643,
           "fourcc": "ANtc",
           "source": "observed"
         },
         {
           "name": "TOP_RIGHT_ANCHOR",
+          "alias": "topRightAnchor",
           "value": 1095660658,
           "fourcc": "ANtr",
           "source": "observed"
         },
         {
           "name": "LEFT_CENTER_ANCHOR",
+          "alias": "leftCenterAnchor",
           "value": 1095658595,
           "fourcc": "ANlc",
           "source": "observed"
         },
         {
           "name": "CENTER_ANCHOR",
+          "alias": "centerAnchor",
           "value": 1095656308,
           "fourcc": "ANct",
           "source": "observed"
         },
         {
           "name": "RIGHT_CENTER_ANCHOR",
+          "alias": "rightCenterAnchor",
           "value": 1095660131,
           "fourcc": "ANrc",
           "source": "observed"
         },
         {
           "name": "BOTTOM_LEFT_ANCHOR",
+          "alias": "bottomLeftAnchor",
           "value": 1095656044,
           "fourcc": "ANbl",
           "source": "observed"
         },
         {
           "name": "BOTTOM_CENTER_ANCHOR",
+          "alias": "bottomCenterAnchor",
           "value": 1095656035,
           "fourcc": "ANbc",
           "source": "observed"
         },
         {
           "name": "BOTTOM_RIGHT_ANCHOR",
+          "alias": "bottomRightAnchor",
           "value": 1095656050,
           "fourcc": "ANbr",
           "source": "observed"
@@ -9075,18 +9097,21 @@
       "values": [
         {
           "name": "ABOVE_LINE",
+          "alias": "aboveLine",
           "value": 1095716961,
           "idml": "AboveLine",
           "source": "observed"
         },
         {
           "name": "ANCHORED",
+          "alias": "anchored",
           "value": 1097814113,
           "idml": "Anchored",
           "source": "observed"
         },
         {
           "name": "INLINE_POSITION",
+          "alias": "inlinePosition",
           "value": 1095716969,
           "idml": "InlinePosition",
           "source": "observed"
@@ -9098,12 +9123,14 @@
       "values": [
         {
           "name": "ROWS_FIRST",
+          "alias": "rowsFirst",
           "value": 1684886118,
           "fourcc": "dmRf",
           "source": "observed"
         },
         {
           "name": "COLUMNS_FIRST",
+          "alias": "columnsFirst",
           "value": 1684882278,
           "fourcc": "dmCf",
           "source": "observed"
@@ -9115,6 +9142,7 @@
       "values": [
         {
           "name": "AUTO_VALUE",
+          "alias": "autoValue",
           "value": 1635087471,
           "fourcc": "auto",
           "source": "observed"
@@ -9126,54 +9154,63 @@
       "values": [
         {
           "name": "BOTTOM_CENTER_POINT",
+          "alias": "bottomCenterPoint",
           "value": 1651467109,
           "fourcc": "boce",
           "source": "observed"
         },
         {
           "name": "BOTTOM_LEFT_POINT",
+          "alias": "bottomLeftPoint",
           "value": 1651469413,
           "fourcc": "bole",
           "source": "observed"
         },
         {
           "name": "BOTTOM_RIGHT_POINT",
+          "alias": "bottomRightPoint",
           "value": 1651470953,
           "fourcc": "bori",
           "source": "observed"
         },
         {
           "name": "CENTER_POINT",
+          "alias": "centerPoint",
           "value": 1668183154,
           "fourcc": "cntr",
           "source": "observed"
         },
         {
           "name": "LEFT_CENTER_POINT",
+          "alias": "leftCenterPoint",
           "value": 1818583909,
           "fourcc": "lece",
           "source": "observed"
         },
         {
           "name": "RIGHT_CENTER_POINT",
+          "alias": "rightCenterPoint",
           "value": 1919509349,
           "fourcc": "rice",
           "source": "observed"
         },
         {
           "name": "TOP_CENTER_POINT",
+          "alias": "topCenterPoint",
           "value": 1953456997,
           "fourcc": "toce",
           "source": "observed"
         },
         {
           "name": "TOP_LEFT_POINT",
+          "alias": "topLeftPoint",
           "value": 1953459301,
           "fourcc": "tole",
           "source": "observed"
         },
         {
           "name": "TOP_RIGHT_POINT",
+          "alias": "topRightPoint",
           "value": 1953460841,
           "fourcc": "tori",
           "source": "observed"
@@ -9186,6 +9223,7 @@
       "values": [
         {
           "name": "HEIGHT_AND_WIDTH",
+          "alias": "heightAndWidth",
           "value": 1752069993,
           "fourcc": "hnwi",
           "idml": "HeightAndWidth",
@@ -9193,6 +9231,7 @@
         },
         {
           "name": "HEIGHT_AND_WIDTH_PROPORTIONALLY",
+          "alias": "heightAndWidthProportionally",
           "value": 1752070000,
           "fourcc": "hnwp",
           "idml": "HeightAndWidthProportionally",
@@ -9200,6 +9239,7 @@
         },
         {
           "name": "HEIGHT_ONLY",
+          "alias": "heightOnly",
           "value": 1751476583,
           "fourcc": "heig",
           "idml": "HeightOnly",
@@ -9207,6 +9247,7 @@
         },
         {
           "name": "OFF",
+          "alias": "off",
           "value": 1330005536,
           "fourcc": "OFF ",
           "idml": "Off",
@@ -9214,6 +9255,7 @@
         },
         {
           "name": "WIDTH_ONLY",
+          "alias": "widthOnly",
           "value": 2003395700,
           "fourcc": "widt",
           "idml": "WidthOnly",
@@ -9226,36 +9268,42 @@
       "values": [
         {
           "name": "NONE",
+          "alias": "none",
           "value": 1852796517,
           "fourcc": "none",
           "source": "observed"
         },
         {
           "name": "AUTO_COMPRESSION",
+          "alias": "autoCompression",
           "value": 1631808880,
           "fourcc": "aCmp",
           "source": "observed"
         },
         {
           "name": "JPEG",
+          "alias": "jpeg",
           "value": 1785751398,
           "fourcc": "jpgf",
           "source": "observed"
         },
         {
           "name": "ZIP",
+          "alias": "zip",
           "value": 2053730371,
           "fourcc": "zipC",
           "source": "observed"
         },
         {
           "name": "JPEG_2000",
+          "alias": "jpeg2000",
           "value": 1785751346,
           "fourcc": "jpg2",
           "source": "observed"
         },
         {
           "name": "AUTOMATIC_JPEG_2000",
+          "alias": "automaticJPEG2000",
           "value": 1634365490,
           "fourcc": "ajp2",
           "source": "observed"
@@ -9267,12 +9315,14 @@
       "values": [
         {
           "name": "OUTER_STROKE_BOUNDS",
+          "alias": "outerStrokeBounds",
           "value": 1768844081,
           "fourcc": "ink1",
           "source": "observed"
         },
         {
           "name": "GEOMETRIC_PATH_BOUNDS",
+          "alias": "geometricPathBounds",
           "value": 1768844080,
           "fourcc": "ink0",
           "source": "observed"
@@ -9285,6 +9335,7 @@
       "values": [
         {
           "name": "ALL_CAPS",
+          "alias": "allCaps",
           "value": 1634493296,
           "fourcc": "alcp",
           "idml": "AllCaps",
@@ -9292,6 +9343,7 @@
         },
         {
           "name": "CAP_TO_SMALL_CAP",
+          "alias": "capToSmallCap",
           "value": 1664250723,
           "fourcc": "c2sc",
           "idml": "CapToSmallCap",
@@ -9299,12 +9351,14 @@
         },
         {
           "name": "LOWER_CASE",
+          "alias": "lowerCase",
           "value": 1819244387,
           "fourcc": "lowc",
           "source": "observed"
         },
         {
           "name": "NORMAL",
+          "alias": "normal",
           "value": 1852797549,
           "fourcc": "norm",
           "idml": "Normal",
@@ -9312,6 +9366,7 @@
         },
         {
           "name": "SMALL_CAPS",
+          "alias": "smallCaps",
           "value": 1936548720,
           "fourcc": "smcp",
           "idml": "SmallCaps",
@@ -9325,6 +9380,7 @@
       "values": [
         {
           "name": "SPOT",
+          "alias": "spot",
           "value": 1936748404,
           "fourcc": "spot",
           "idml": "Spot",
@@ -9332,6 +9388,7 @@
         },
         {
           "name": "PROCESS",
+          "alias": "process",
           "value": 1886548851,
           "fourcc": "prss",
           "idml": "Process",
@@ -9339,12 +9396,14 @@
         },
         {
           "name": "REGISTRATION",
+          "alias": "registration",
           "value": 1919248243,
           "fourcc": "regs",
           "source": "observed"
         },
         {
           "name": "MIXEDINKMODEL",
+          "alias": "mixedinkmodel",
           "value": 1768844664,
           "fourcc": "inmx",
           "source": "observed"
@@ -9357,6 +9416,7 @@
       "values": [
         {
           "name": "RGB",
+          "alias": "rgb",
           "value": 1666336578,
           "fourcc": "cRGB",
           "idml": "RGB",
@@ -9364,6 +9424,7 @@
         },
         {
           "name": "CMYK",
+          "alias": "cmyk",
           "value": 1129142603,
           "fourcc": "CMYK",
           "idml": "CMYK",
@@ -9371,6 +9432,7 @@
         },
         {
           "name": "LAB",
+          "alias": "lab",
           "value": 1665941826,
           "fourcc": "cLAB",
           "idml": "LAB",
@@ -9378,12 +9440,14 @@
         },
         {
           "name": "MIXEDINK",
+          "alias": "mixedink",
           "value": 1666009432,
           "fourcc": "cMIX",
           "source": "observed"
         },
         {
           "name": "HSB",
+          "alias": "hsb",
           "value": 1665684290,
           "fourcc": "cHSB",
           "source": "observed"
@@ -9395,42 +9459,49 @@
       "values": [
         {
           "name": "MINIMUM",
+          "alias": "minimum",
           "value": 1701727598,
           "fourcc": "enMn",
           "source": "observed"
         },
         {
           "name": "LOW",
+          "alias": "low",
           "value": 1701727351,
           "fourcc": "enLw",
           "source": "observed"
         },
         {
           "name": "MEDIUM",
+          "alias": "medium",
           "value": 1701727588,
           "fourcc": "enMd",
           "source": "observed"
         },
         {
           "name": "HIGH",
+          "alias": "high",
           "value": 1701726313,
           "fourcc": "enHi",
           "source": "observed"
         },
         {
           "name": "MAXIMUM",
+          "alias": "maximum",
           "value": 1701727608,
           "fourcc": "enMx",
           "source": "observed"
         },
         {
           "name": "FOUR_BIT",
+          "alias": "fourBit",
           "value": 1701721186,
           "fourcc": "en4b",
           "source": "observed"
         },
         {
           "name": "EIGHT_BIT",
+          "alias": "eightBit",
           "value": 1701722210,
           "fourcc": "en8b",
           "source": "observed"
@@ -9442,18 +9513,21 @@
       "values": [
         {
           "name": "GRAPHIC_TYPE",
+          "alias": "graphicType",
           "value": 1735553140,
           "fourcc": "grpt",
           "source": "observed"
         },
         {
           "name": "TEXT_TYPE",
+          "alias": "textType",
           "value": 1952412773,
           "fourcc": "t_te",
           "source": "observed"
         },
         {
           "name": "UNASSIGNED",
+          "alias": "unassigned",
           "value": 1970168179,
           "fourcc": "unas",
           "source": "observed"
@@ -9465,30 +9539,35 @@
       "values": [
         {
           "name": "PASTEBOARD_COORDINATES",
+          "alias": "pasteboardCoordinates",
           "value": 2021224546,
           "fourcc": "xypb",
           "source": "observed"
         },
         {
           "name": "PARENT_COORDINATES",
+          "alias": "parentCoordinates",
           "value": 2021224545,
           "fourcc": "xypa",
           "source": "observed"
         },
         {
           "name": "INNER_COORDINATES",
+          "alias": "innerCoordinates",
           "value": 2021222766,
           "fourcc": "xyin",
           "source": "observed"
         },
         {
           "name": "PAGE_COORDINATES",
+          "alias": "pageCoordinates",
           "value": 2021224551,
           "fourcc": "xypg",
           "source": "observed"
         },
         {
           "name": "SPREAD_COORDINATES",
+          "alias": "spreadCoordinates",
           "value": 2021225328,
           "fourcc": "xysp",
           "source": "observed"
@@ -9500,18 +9579,21 @@
       "values": [
         {
           "name": "PRINT_INTENT",
+          "alias": "printIntent",
           "value": 1768846448,
           "fourcc": "intp",
           "source": "observed"
         },
         {
           "name": "WEB_INTENT",
+          "alias": "webIntent",
           "value": 1768846455,
           "fourcc": "intw",
           "source": "observed"
         },
         {
           "name": "MOBILE_INTENT",
+          "alias": "mobileIntent",
           "value": 1768846445,
           "fourcc": "intm",
           "source": "observed"
@@ -9523,36 +9605,42 @@
       "values": [
         {
           "name": "PDF_TYPE",
+          "alias": "pdfType",
           "value": 1952403524,
           "fourcc": "t_PD",
           "source": "observed"
         },
         {
           "name": "JPG",
+          "alias": "jpg",
           "value": 1246775072,
           "fourcc": "JPG ",
           "source": "observed"
         },
         {
           "name": "PNG_FORMAT",
+          "alias": "pngFormat",
           "value": 1699761735,
           "fourcc": "ePNG",
           "source": "observed"
         },
         {
           "name": "INDESIGN_MARKUP",
+          "alias": "indesignMarkup",
           "value": 1768189292,
           "fourcc": "idml",
           "source": "observed"
         },
         {
           "name": "INDESIGN_SNIPPET",
+          "alias": "indesignSnippet",
           "value": 1936617588,
           "fourcc": "snpt",
           "source": "observed"
         },
         {
           "name": "XML",
+          "alias": "xml",
           "value": 1481460768,
           "fourcc": "XML ",
           "source": "observed"
@@ -9564,24 +9652,28 @@
       "values": [
         {
           "name": "PDF_EXPORT_PRESETS_FORMAT",
+          "alias": "pdfExportPresetsFormat",
           "value": 1716745324,
           "fourcc": "fStl",
           "source": "observed"
         },
         {
           "name": "PRINTER_PRESETS_FORMAT",
+          "alias": "printerPresetsFormat",
           "value": 1918071916,
           "fourcc": "rStl",
           "source": "observed"
         },
         {
           "name": "FLATTENER_PRESETS_FORMAT",
+          "alias": "flattenerPresetsFormat",
           "value": 1951626348,
           "fourcc": "tStl",
           "source": "observed"
         },
         {
           "name": "DOCUMENT_PRESETS_FORMAT",
+          "alias": "documentPresetsFormat",
           "value": 1683190892,
           "fourcc": "dStl",
           "source": "observed"
@@ -9593,12 +9685,14 @@
       "values": [
         {
           "name": "EXPORT_RANGE",
+          "alias": "exportRange",
           "value": 1785742674,
           "fourcc": "jpER",
           "source": "observed"
         },
         {
           "name": "EXPORT_ALL",
+          "alias": "exportAll",
           "value": 1785742657,
           "fourcc": "jpEA",
           "source": "observed"
@@ -9611,6 +9705,7 @@
       "values": [
         {
           "name": "ASCENT_OFFSET",
+          "alias": "ascentOffset",
           "value": 1296135023,
           "fourcc": "MAso",
           "idml": "AscentOffset",
@@ -9618,6 +9713,7 @@
         },
         {
           "name": "CAP_HEIGHT",
+          "alias": "capHeight",
           "value": 1296255087,
           "fourcc": "MCHo",
           "idml": "CapHeight",
@@ -9625,6 +9721,7 @@
         },
         {
           "name": "EMBOX_HEIGHT",
+          "alias": "emboxHeight",
           "value": 1296386159,
           "fourcc": "MEHo",
           "idml": "EmBoxHeight",
@@ -9632,6 +9729,7 @@
         },
         {
           "name": "FIXED_HEIGHT",
+          "alias": "fixedHeight",
           "value": 1313228911,
           "fourcc": "NFHo",
           "idml": "FixedHeight",
@@ -9639,6 +9737,7 @@
         },
         {
           "name": "LEADING_OFFSET",
+          "alias": "leadingOffset",
           "value": 1296852079,
           "fourcc": "MLdo",
           "idml": "LeadingOffset",
@@ -9646,6 +9745,7 @@
         },
         {
           "name": "X_HEIGHT",
+          "alias": "xHeight",
           "value": 1299728495,
           "fourcc": "MxHo",
           "idml": "XHeight",
@@ -9658,42 +9758,49 @@
       "values": [
         {
           "name": "CONTENT_TO_FRAME",
+          "alias": "contentToFrame",
           "value": 1668575078,
           "fourcc": "ctof",
           "source": "observed"
         },
         {
           "name": "CENTER_CONTENT",
+          "alias": "centerContent",
           "value": 1667591779,
           "fourcc": "cenc",
           "source": "observed"
         },
         {
           "name": "PROPORTIONALLY",
+          "alias": "proportionally",
           "value": 1668247152,
           "fourcc": "conp",
           "source": "observed"
         },
         {
           "name": "CONTENT_AWARE_FIT",
+          "alias": "contentAwareFit",
           "value": 1667327593,
           "fourcc": "cafi",
           "source": "observed"
         },
         {
           "name": "FRAME_TO_CONTENT",
+          "alias": "frameToContent",
           "value": 1718906723,
           "fourcc": "ftoc",
           "source": "observed"
         },
         {
           "name": "FILL_PROPORTIONALLY",
+          "alias": "fillProportionally",
           "value": 1718185072,
           "fourcc": "filp",
           "source": "observed"
         },
         {
           "name": "APPLY_FRAME_FITTING_OPTIONS",
+          "alias": "applyFrameFittingOptions",
           "value": 1634100847,
           "fourcc": "affo",
           "source": "observed"
@@ -9705,42 +9812,49 @@
       "values": [
         {
           "name": "PROPORTIONAL",
+          "alias": "proportional",
           "value": 1684885618,
           "fourcc": "dmPr",
           "source": "observed"
         },
         {
           "name": "FILL_PROPORTIONAL",
+          "alias": "fillProportional",
           "value": 1684883056,
           "fourcc": "dmFp",
           "source": "observed"
         },
         {
           "name": "FIT_CONTENT_TO_FRAME",
+          "alias": "fitContentToFrame",
           "value": 1684883043,
           "fourcc": "dmFc",
           "source": "observed"
         },
         {
           "name": "FIT_FRAME_TO_CONTENT",
+          "alias": "fitFrameToContent",
           "value": 1684883046,
           "fourcc": "dmFf",
           "source": "observed"
         },
         {
           "name": "CONTENT_AWARE_FITTING",
+          "alias": "contentAwareFitting",
           "value": 1684882241,
           "fourcc": "dmCA",
           "source": "observed"
         },
         {
           "name": "PRESERVE_SIZES",
+          "alias": "preserveSizes",
           "value": 1684885619,
           "fourcc": "dmPs",
           "source": "observed"
         },
         {
           "name": "HONOUR_EXISTING_STYLE",
+          "alias": "honourExistingStyle",
           "value": 1684883539,
           "fourcc": "dmHS",
           "source": "observed"
@@ -9752,30 +9866,35 @@
       "values": [
         {
           "name": "INSTALLED",
+          "alias": "installed",
           "value": 1718831470,
           "fourcc": "fsIn",
           "source": "observed"
         },
         {
           "name": "NOT_AVAILABLE",
+          "alias": "notAvailable",
           "value": 1718832705,
           "fourcc": "fsNA",
           "source": "observed"
         },
         {
           "name": "FAUXED",
+          "alias": "fauxed",
           "value": 1718830689,
           "fourcc": "fsFa",
           "source": "observed"
         },
         {
           "name": "SUBSTITUTED",
+          "alias": "substituted",
           "value": 1718834037,
           "fourcc": "fsSu",
           "source": "observed"
         },
         {
           "name": "UNKNOWN",
+          "alias": "unknown",
           "value": 1433299822,
           "fourcc": "Unkn",
           "source": "observed"
@@ -9787,12 +9906,14 @@
       "values": [
         {
           "name": "BASELINE_ENCODING",
+          "alias": "baselineEncoding",
           "value": 1785751394,
           "fourcc": "jpgb",
           "source": "observed"
         },
         {
           "name": "PROGRESSIVE_ENCODING",
+          "alias": "progressiveEncoding",
           "value": 1785751408,
           "fourcc": "jpgp",
           "source": "observed"
@@ -9804,24 +9925,28 @@
       "values": [
         {
           "name": "LOW",
+          "alias": "low",
           "value": 1701727351,
           "fourcc": "enLw",
           "source": "observed"
         },
         {
           "name": "MEDIUM",
+          "alias": "medium",
           "value": 1701727588,
           "fourcc": "enMd",
           "source": "observed"
         },
         {
           "name": "HIGH",
+          "alias": "high",
           "value": 1701726313,
           "fourcc": "enHi",
           "source": "observed"
         },
         {
           "name": "MAXIMUM",
+          "alias": "maximum",
           "value": 1701727608,
           "fourcc": "enMx",
           "source": "observed"
@@ -9833,18 +9958,21 @@
       "values": [
         {
           "name": "RGB",
+          "alias": "rgb",
           "value": 1666336578,
           "fourcc": "cRGB",
           "source": "observed"
         },
         {
           "name": "CMYK",
+          "alias": "cmyk",
           "value": 1129142603,
           "fourcc": "CMYK",
           "source": "observed"
         },
         {
           "name": "GRAY",
+          "alias": "gray",
           "value": 1766290041,
           "fourcc": "iGry",
           "source": "observed"
@@ -9857,6 +9985,7 @@
       "values": [
         {
           "name": "AWAY_FROM_BINDING_SIDE",
+          "alias": "awayFromBindingSide",
           "value": 1633772147,
           "fourcc": "aabs",
           "idml": "AwayFromBindingSide",
@@ -9864,6 +9993,7 @@
         },
         {
           "name": "CENTER_ALIGN",
+          "alias": "centerAlign",
           "value": 1667591796,
           "fourcc": "cent",
           "idml": "CenterAlign",
@@ -9871,6 +10001,7 @@
         },
         {
           "name": "CENTER_JUSTIFIED",
+          "alias": "centerJustified",
           "value": 1667920756,
           "fourcc": "cjst",
           "idml": "CenterJustified",
@@ -9878,6 +10009,7 @@
         },
         {
           "name": "FULLY_JUSTIFIED",
+          "alias": "fullyJustified",
           "value": 1718971500,
           "fourcc": "full",
           "idml": "FullyJustified",
@@ -9885,6 +10017,7 @@
         },
         {
           "name": "LEFT_ALIGN",
+          "alias": "leftAlign",
           "value": 1818584692,
           "fourcc": "left",
           "idml": "LeftAlign",
@@ -9892,6 +10025,7 @@
         },
         {
           "name": "LEFT_JUSTIFIED",
+          "alias": "leftJustified",
           "value": 1818915700,
           "fourcc": "ljst",
           "idml": "LeftJustified",
@@ -9899,6 +10033,7 @@
         },
         {
           "name": "RIGHT_ALIGN",
+          "alias": "rightAlign",
           "value": 1919379572,
           "fourcc": "rght",
           "idml": "RightAlign",
@@ -9906,6 +10041,7 @@
         },
         {
           "name": "RIGHT_JUSTIFIED",
+          "alias": "rightJustified",
           "value": 1919578996,
           "fourcc": "rjst",
           "idml": "RightJustified",
@@ -9913,6 +10049,7 @@
         },
         {
           "name": "TO_BINDING_SIDE",
+          "alias": "toBindingSide",
           "value": 1630691955,
           "fourcc": "a2bs",
           "idml": "ToBindingSide",
@@ -9925,6 +10062,7 @@
       "values": [
         {
           "name": "AUTO",
+          "alias": "auto",
           "value": 1635019116,
           "fourcc": "atil",
           "source": "observed"
@@ -9936,30 +10074,35 @@
       "values": [
         {
           "name": "NORMAL",
+          "alias": "normal",
           "value": 1852797549,
           "fourcc": "norm",
           "source": "observed"
         },
         {
           "name": "LINK_OUT_OF_DATE",
+          "alias": "linkOutOfDate",
           "value": 1819242340,
           "fourcc": "lood",
           "source": "observed"
         },
         {
           "name": "LINK_MISSING",
+          "alias": "linkMissing",
           "value": 1819109747,
           "fourcc": "lmis",
           "source": "observed"
         },
         {
           "name": "LINK_EMBEDDED",
+          "alias": "linkEmbedded",
           "value": 1282237028,
           "fourcc": "Lmbd",
           "source": "observed"
         },
         {
           "name": "LINK_INACCESSIBLE",
+          "alias": "linkInaccessible",
           "value": 1818848865,
           "fourcc": "lina",
           "source": "observed"
@@ -9971,30 +10114,35 @@
       "values": [
         {
           "name": "BEFORE",
+          "alias": "before",
           "value": 1650812527,
           "fourcc": "befo",
           "source": "observed"
         },
         {
           "name": "AFTER",
+          "alias": "after",
           "value": 1634104421,
           "fourcc": "afte",
           "source": "observed"
         },
         {
           "name": "AT_END",
+          "alias": "atEnd",
           "value": 1701733408,
           "fourcc": "end ",
           "source": "observed"
         },
         {
           "name": "AT_BEGINNING",
+          "alias": "atBeginning",
           "value": 1650945639,
           "fourcc": "bgng",
           "source": "observed"
         },
         {
           "name": "UNKNOWN",
+          "alias": "unknown",
           "value": 1433299822,
           "fourcc": "Unkn",
           "source": "observed"
@@ -10006,6 +10154,7 @@
       "values": [
         {
           "name": "POINTS",
+          "alias": "points",
           "value": 2054188905,
           "fourcc": "zpoi",
           "idml": "Points",
@@ -10013,6 +10162,7 @@
         },
         {
           "name": "PICAS",
+          "alias": "picas",
           "value": 2054187363,
           "fourcc": "zpic",
           "idml": "Picas",
@@ -10020,6 +10170,7 @@
         },
         {
           "name": "INCHES",
+          "alias": "inches",
           "value": 2053729891,
           "fourcc": "zinc",
           "idml": "Inches",
@@ -10027,6 +10178,7 @@
         },
         {
           "name": "INCHES_DECIMAL",
+          "alias": "inchesDecimal",
           "value": 2053729892,
           "fourcc": "zind",
           "idml": "InchesDecimal",
@@ -10034,6 +10186,7 @@
         },
         {
           "name": "MILLIMETERS",
+          "alias": "millimeters",
           "value": 2053991795,
           "fourcc": "zmms",
           "idml": "Millimeters",
@@ -10041,6 +10194,7 @@
         },
         {
           "name": "CENTIMETERS",
+          "alias": "centimeters",
           "value": 2053336435,
           "fourcc": "zcms",
           "idml": "Centimeters",
@@ -10048,6 +10202,7 @@
         },
         {
           "name": "CICEROS",
+          "alias": "ciceros",
           "value": 2053335395,
           "fourcc": "zcic",
           "idml": "Ciceros",
@@ -10055,6 +10210,7 @@
         },
         {
           "name": "AGATES",
+          "alias": "agates",
           "value": 2051106676,
           "fourcc": "zAgt",
           "idml": "Agates",
@@ -10062,6 +10218,7 @@
         },
         {
           "name": "PIXELS",
+          "alias": "pixels",
           "value": 2054187384,
           "fourcc": "zpix",
           "idml": "Pixels",
@@ -10069,42 +10226,49 @@
         },
         {
           "name": "Q",
+          "alias": "q",
           "value": 2054255973,
           "fourcc": "zque",
           "source": "observed"
         },
         {
           "name": "HA",
+          "alias": "ha",
           "value": 1516790048,
           "fourcc": "Zha ",
           "source": "observed"
         },
         {
           "name": "AMERICAN_POINTS",
+          "alias": "americanPoints",
           "value": 1514238068,
           "fourcc": "ZApt",
           "source": "observed"
         },
         {
           "name": "U",
+          "alias": "u",
           "value": 2051691808,
           "fourcc": "zJU ",
           "source": "observed"
         },
         {
           "name": "BAI",
+          "alias": "bai",
           "value": 2051170665,
           "fourcc": "zBai",
           "source": "observed"
         },
         {
           "name": "MILS",
+          "alias": "mils",
           "value": 2051893612,
           "fourcc": "zMil",
           "source": "observed"
         },
         {
           "name": "CUSTOM",
+          "alias": "custom",
           "value": 1131639917,
           "fourcc": "Cstm",
           "source": "observed"
@@ -10116,30 +10280,35 @@
       "values": [
         {
           "name": "NONE",
+          "alias": "none",
           "value": 1852796517,
           "fourcc": "none",
           "source": "observed"
         },
         {
           "name": "CCIT3",
+          "alias": "ccit3",
           "value": 1128879155,
           "fourcc": "CIT3",
           "source": "observed"
         },
         {
           "name": "CCIT4",
+          "alias": "ccit4",
           "value": 1128879156,
           "fourcc": "CIT4",
           "source": "observed"
         },
         {
           "name": "ZIP",
+          "alias": "zip",
           "value": 2053730371,
           "fourcc": "zipC",
           "source": "observed"
         },
         {
           "name": "RUN_LENGTH",
+          "alias": "runLength",
           "value": 1919839299,
           "fourcc": "rnlC",
           "source": "observed"
@@ -10151,14 +10320,10 @@
       "values": [
         {
           "name": "NOTHING",
+          "alias": "nothing",
           "value": 1851876449,
           "fourcc": "nada",
           "source": "public-doc"
-        },
-        {
-          "name": "nothing",
-          "value": 1851876449,
-          "source": "observed"
         }
       ]
     },
@@ -10167,36 +10332,42 @@
       "values": [
         {
           "name": "RGB",
+          "alias": "rgb",
           "value": 1666336578,
           "fourcc": "cRGB",
           "source": "observed"
         },
         {
           "name": "CMYK",
+          "alias": "cmyk",
           "value": 1129142603,
           "fourcc": "CMYK",
           "source": "observed"
         },
         {
           "name": "UNCHANGED_COLOR_SPACE",
+          "alias": "unchangedColorSpace",
           "value": 1970161251,
           "fourcc": "unFc",
           "source": "observed"
         },
         {
           "name": "REPURPOSE_RGB",
+          "alias": "repurposeRGB",
           "value": 1917994818,
           "fourcc": "rRGB",
           "source": "observed"
         },
         {
           "name": "REPURPOSE_CMYK",
+          "alias": "repurposeCMYK",
           "value": 1917013337,
           "fourcc": "rCMY",
           "source": "observed"
         },
         {
           "name": "GRAY",
+          "alias": "gray",
           "value": 1766290041,
           "fourcc": "iGry",
           "source": "observed"
@@ -10208,36 +10379,42 @@
       "values": [
         {
           "name": "NONE",
+          "alias": "none",
           "value": 1852796517,
           "fourcc": "none",
           "source": "observed"
         },
         {
           "name": "PDFX1A2001_STANDARD",
+          "alias": "pdfx1a2001Standard",
           "value": 1396912481,
           "fourcc": "SC1a",
           "source": "observed"
         },
         {
           "name": "PDFX32002_STANDARD",
+          "alias": "pdfx32002Standard",
           "value": 1396922419,
           "fourcc": "SCX3",
           "source": "observed"
         },
         {
           "name": "PDFX1A2003_STANDARD",
+          "alias": "pdfx1a2003Standard",
           "value": 1395745075,
           "fourcc": "S1a3",
           "source": "observed"
         },
         {
           "name": "PDFX32003_STANDARD",
+          "alias": "pdfx32003Standard",
           "value": 1398289203,
           "fourcc": "SX33",
           "source": "observed"
         },
         {
           "name": "PDFX42010_STANDARD",
+          "alias": "pdfx42010Standard",
           "value": 1398289496,
           "fourcc": "SX4X",
           "source": "observed"
@@ -10249,12 +10426,14 @@
       "values": [
         {
           "name": "RGB",
+          "alias": "rgb",
           "value": 1666336578,
           "fourcc": "cRGB",
           "source": "observed"
         },
         {
           "name": "GRAY",
+          "alias": "gray",
           "value": 1766290041,
           "fourcc": "iGry",
           "source": "observed"
@@ -10266,24 +10445,28 @@
       "values": [
         {
           "name": "LOW",
+          "alias": "low",
           "value": 1701727351,
           "fourcc": "enLw",
           "source": "observed"
         },
         {
           "name": "MEDIUM",
+          "alias": "medium",
           "value": 1701727588,
           "fourcc": "enMd",
           "source": "observed"
         },
         {
           "name": "HIGH",
+          "alias": "high",
           "value": 1701726313,
           "fourcc": "enHi",
           "source": "observed"
         },
         {
           "name": "MAXIMUM",
+          "alias": "maximum",
           "value": 1701727608,
           "fourcc": "enMx",
           "source": "observed"
@@ -10295,12 +10478,14 @@
       "values": [
         {
           "name": "PORTRAIT",
+          "alias": "portrait",
           "value": 1751738216,
           "fourcc": "high",
           "source": "observed"
         },
         {
           "name": "LANDSCAPE",
+          "alias": "landscape",
           "value": 2003395685,
           "fourcc": "wide",
           "source": "observed"
@@ -10312,6 +10497,7 @@
       "values": [
         {
           "name": "ALL_PAGES",
+          "alias": "allPages",
           "value": 1886547553,
           "fourcc": "prna",
           "source": "observed"
@@ -10323,18 +10509,21 @@
       "values": [
         {
           "name": "RIGHT_HAND",
+          "alias": "rightHand",
           "value": 1919382632,
           "fourcc": "rgth",
           "source": "observed"
         },
         {
           "name": "LEFT_HAND",
+          "alias": "leftHand",
           "value": 1818653800,
           "fourcc": "lfth",
           "source": "observed"
         },
         {
           "name": "SINGLE_SIDED",
+          "alias": "singleSided",
           "value": 1970496888,
           "fourcc": "usex",
           "source": "observed"
@@ -10347,6 +10536,7 @@
       "values": [
         {
           "name": "NORMAL",
+          "alias": "normal",
           "value": 1852797549,
           "fourcc": "norm",
           "idml": "Normal",
@@ -10354,6 +10544,7 @@
         },
         {
           "name": "OT_DENOMINATOR",
+          "alias": "otDenominator",
           "value": 1884247140,
           "fourcc": "pOTd",
           "idml": "OTDenominator",
@@ -10361,6 +10552,7 @@
         },
         {
           "name": "OT_NUMERATOR",
+          "alias": "otNumerator",
           "value": 1884247150,
           "fourcc": "pOTn",
           "idml": "OTNumerator",
@@ -10368,6 +10560,7 @@
         },
         {
           "name": "OT_SUBSCRIPT",
+          "alias": "otSubscript",
           "value": 1884247138,
           "fourcc": "pOTb",
           "idml": "OTSubscript",
@@ -10375,6 +10568,7 @@
         },
         {
           "name": "OT_SUPERSCRIPT",
+          "alias": "otSuperscript",
           "value": 1884247155,
           "fourcc": "pOTs",
           "idml": "OTSuperscript",
@@ -10382,6 +10576,7 @@
         },
         {
           "name": "SUBSCRIPT",
+          "alias": "subscript",
           "value": 1935831907,
           "fourcc": "sbsc",
           "idml": "Subscript",
@@ -10389,6 +10584,7 @@
         },
         {
           "name": "SUPERSCRIPT",
+          "alias": "superscript",
           "value": 1936749411,
           "fourcc": "spsc",
           "idml": "Superscript",
@@ -10401,18 +10597,21 @@
       "values": [
         {
           "name": "ALL_RECORDS",
+          "alias": "allRecords",
           "value": 1684881778,
           "fourcc": "dmAr",
           "source": "observed"
         },
         {
           "name": "ONE_RECORD",
+          "alias": "oneRecord",
           "value": 1684885362,
           "fourcc": "dmOr",
           "source": "observed"
         },
         {
           "name": "RANGE",
+          "alias": "range",
           "value": 1684886130,
           "fourcc": "dmRr",
           "source": "observed"
@@ -10424,12 +10623,14 @@
       "values": [
         {
           "name": "SINGLE_RECORD",
+          "alias": "singleRecord",
           "value": 1684886386,
           "fourcc": "dmSr",
           "source": "observed"
         },
         {
           "name": "MULTIPLE_RECORD",
+          "alias": "multipleRecord",
           "value": 1684884850,
           "fourcc": "dmMr",
           "source": "observed"
@@ -10441,30 +10642,35 @@
       "values": [
         {
           "name": "ADDING_CURRENT_DIMENSIONS_TO",
+          "alias": "addingCurrentDimensionsTo",
           "value": 1215264592,
           "fourcc": "HowP",
           "source": "observed"
         },
         {
           "name": "MULTIPLYING_CURRENT_DIMENSIONS_BY",
+          "alias": "multiplyingCurrentDimensionsBy",
           "value": 1215264589,
           "fourcc": "HowM",
           "source": "observed"
         },
         {
           "name": "REPLACING_CURRENT_DIMENSIONS_WITH",
+          "alias": "replacingCurrentDimensionsWith",
           "value": 1215264581,
           "fourcc": "HowE",
           "source": "observed"
         },
         {
           "name": "RESHAPING_AREA_TO_RATIO",
+          "alias": "reshapingAreaToRatio",
           "value": 1215264577,
           "fourcc": "HowA",
           "source": "observed"
         },
         {
           "name": "RESHAPING_BORDER_TO_RATIO",
+          "alias": "reshapingBorderToRatio",
           "value": 1215264595,
           "fourcc": "HowS",
           "source": "observed"
@@ -10477,6 +10683,7 @@
       "values": [
         {
           "name": "SPREAD_ORIGIN",
+          "alias": "spreadOrigin",
           "value": 1380143983,
           "fourcc": "RCSo",
           "idml": "SpreadOrigin",
@@ -10484,6 +10691,7 @@
         },
         {
           "name": "PAGE_ORIGIN",
+          "alias": "pageOrigin",
           "value": 1380143215,
           "fourcc": "RCPo",
           "idml": "PageOrigin",
@@ -10491,6 +10699,7 @@
         },
         {
           "name": "SPINE_ORIGIN",
+          "alias": "spineOrigin",
           "value": 1380143984,
           "fourcc": "RCSp",
           "idml": "SpineOrigin",
@@ -10503,24 +10712,28 @@
       "values": [
         {
           "name": "NONE",
+          "alias": "none",
           "value": 1852796517,
           "fourcc": "none",
           "source": "observed"
         },
         {
           "name": "DOWNSAMPLE",
+          "alias": "downsample",
           "value": 1684951917,
           "fourcc": "dnSm",
           "source": "observed"
         },
         {
           "name": "SUBSAMPLE",
+          "alias": "subsample",
           "value": 1935823725,
           "fourcc": "sbSm",
           "source": "observed"
         },
         {
           "name": "BICUBIC_DOWNSAMPLE",
+          "alias": "bicubicDownsample",
           "value": 1650742125,
           "fourcc": "bdSm",
           "source": "observed"
@@ -10532,36 +10745,24 @@
       "values": [
         {
           "name": "NO",
+          "alias": "no",
           "value": 1852776480,
           "fourcc": "no  ",
           "source": "public-doc"
         },
         {
           "name": "YES",
+          "alias": "yes",
           "value": 2036691744,
           "fourcc": "yes ",
           "source": "public-doc"
         },
         {
           "name": "ASK",
+          "alias": "ask",
           "value": 1634954016,
           "fourcc": "ask ",
           "source": "public-doc"
-        },
-        {
-          "name": "no",
-          "value": 1852776480,
-          "source": "observed"
-        },
-        {
-          "name": "yes",
-          "value": 2036691744,
-          "source": "observed"
-        },
-        {
-          "name": "ask",
-          "value": 1634954016,
-          "source": "observed"
         }
       ]
     },
@@ -10570,30 +10771,35 @@
       "values": [
         {
           "name": "UNKNOWN",
+          "alias": "unknown",
           "value": 1433299822,
           "fourcc": "Unkn",
           "source": "observed"
         },
         {
           "name": "JAVASCRIPT",
+          "alias": "javascript",
           "value": 1246973031,
           "fourcc": "JSLg",
           "source": "observed"
         },
         {
           "name": "UXPSCRIPT",
+          "alias": "uxpscript",
           "value": 1431522407,
           "fourcc": "USLg",
           "source": "observed"
         },
         {
           "name": "APPLESCRIPT_LANGUAGE",
+          "alias": "applescriptLanguage",
           "value": 1095978087,
           "fourcc": "ASLg",
           "source": "observed"
         },
         {
           "name": "VISUAL_BASIC",
+          "alias": "visualBasic",
           "value": 1447185511,
           "fourcc": "VBLg",
           "source": "public-doc"
@@ -10605,384 +10811,448 @@
       "values": [
         {
           "name": "ARABIC_COMMA",
+          "alias": "arabicComma",
           "value": 1396798051,
           "fourcc": "SArc",
           "source": "observed"
         },
         {
           "name": "ARABIC_KASHIDA",
+          "alias": "arabicKashida",
           "value": 1396798059,
           "fourcc": "SArk",
           "source": "observed"
         },
         {
           "name": "ARABIC_QUESTION_MARK",
+          "alias": "arabicQuestionMark",
           "value": 1396797805,
           "fourcc": "SAqm",
           "source": "observed"
         },
         {
           "name": "ARABIC_SEMICOLON",
+          "alias": "arabicSemicolon",
           "value": 1396798307,
           "fourcc": "SAsc",
           "source": "observed"
         },
         {
           "name": "AUTO_PAGE_NUMBER",
+          "alias": "autoPageNumber",
           "value": 1396797550,
           "fourcc": "SApn",
           "source": "observed"
         },
         {
           "name": "BULLET_CHARACTER",
+          "alias": "bulletCharacter",
           "value": 1396862068,
           "fourcc": "SBlt",
           "source": "observed"
         },
         {
           "name": "COLUMN_BREAK",
+          "alias": "columnBreak",
           "value": 1396927554,
           "fourcc": "SClB",
           "source": "observed"
         },
         {
           "name": "COPYRIGHT_SYMBOL",
+          "alias": "copyrightSymbol",
           "value": 1396929140,
           "fourcc": "SCrt",
           "source": "observed"
         },
         {
           "name": "DEGREE_SYMBOL",
+          "alias": "degreeSymbol",
           "value": 1396991858,
           "fourcc": "SDgr",
           "source": "observed"
         },
         {
           "name": "DISCRETIONARY_HYPHEN",
+          "alias": "discretionaryHyphen",
           "value": 1396983920,
           "fourcc": "SDHp",
           "source": "observed"
         },
         {
           "name": "DISCRETIONARY_LINE_BREAK",
+          "alias": "discretionaryLineBreak",
           "value": 1397777484,
           "fourcc": "SPdL",
           "source": "observed"
         },
         {
           "name": "DOTTED_CIRCLE",
+          "alias": "dottedCircle",
           "value": 1399092323,
           "fourcc": "Sdtc",
           "source": "observed"
         },
         {
           "name": "DOUBLE_LEFT_QUOTE",
+          "alias": "doubleLeftQuote",
           "value": 1396984945,
           "fourcc": "SDLq",
           "source": "observed"
         },
         {
           "name": "DOUBLE_RIGHT_QUOTE",
+          "alias": "doubleRightQuote",
           "value": 1396986481,
           "fourcc": "SDRq",
           "source": "observed"
         },
         {
           "name": "DOUBLE_STRAIGHT_QUOTE",
+          "alias": "doubleStraightQuote",
           "value": 1396986737,
           "fourcc": "SDSq",
           "source": "observed"
         },
         {
           "name": "ELLIPSIS_CHARACTER",
+          "alias": "ellipsisCharacter",
           "value": 1397518451,
           "fourcc": "SLps",
           "source": "observed"
         },
         {
           "name": "EM_DASH",
+          "alias": "emDash",
           "value": 1397058884,
           "fourcc": "SEmD",
           "source": "observed"
         },
         {
           "name": "EM_SPACE",
+          "alias": "emSpace",
           "value": 1397058899,
           "fourcc": "SEmS",
           "source": "observed"
         },
         {
           "name": "END_NESTED_STYLE",
+          "alias": "endNestedStyle",
           "value": 1396855379,
           "fourcc": "SBRS",
           "source": "observed"
         },
         {
           "name": "EN_DASH",
+          "alias": "enDash",
           "value": 1397059140,
           "fourcc": "SEnD",
           "source": "observed"
         },
         {
           "name": "EN_SPACE",
+          "alias": "enSpace",
           "value": 1397059155,
           "fourcc": "SEnS",
           "source": "observed"
         },
         {
           "name": "EVEN_PAGE_BREAK",
+          "alias": "evenPageBreak",
           "value": 1397059650,
           "fourcc": "SEpB",
           "source": "observed"
         },
         {
           "name": "FIGURE_SPACE",
+          "alias": "figureSpace",
           "value": 1397122899,
           "fourcc": "SFgS",
           "source": "observed"
         },
         {
           "name": "FIXED_WIDTH_NONBREAKING_SPACE",
+          "alias": "fixedWidthNonbreakingSpace",
           "value": 1399746146,
           "fourcc": "Snnb",
           "source": "observed"
         },
         {
           "name": "FLUSH_SPACE",
+          "alias": "flushSpace",
           "value": 1397124179,
           "fourcc": "SFlS",
           "source": "observed"
         },
         {
           "name": "FOOTNOTE_SYMBOL",
+          "alias": "footnoteSymbol",
           "value": 1399221837,
           "fourcc": "SfnM",
           "source": "observed"
         },
         {
           "name": "FORCED_LINE_BREAK",
+          "alias": "forcedLineBreak",
           "value": 1397124194,
           "fourcc": "SFlb",
           "source": "observed"
         },
         {
           "name": "FRAME_BREAK",
+          "alias": "frameBreak",
           "value": 1397125698,
           "fourcc": "SFrB",
           "source": "observed"
         },
         {
           "name": "HAIR_SPACE",
+          "alias": "hairSpace",
           "value": 1397256787,
           "fourcc": "SHrS",
           "source": "observed"
         },
         {
           "name": "HEBREW_GERESH",
+          "alias": "hebrewGeresh",
           "value": 1397253989,
           "fourcc": "SHge",
           "source": "observed"
         },
         {
           "name": "HEBREW_GERSHAYIM",
+          "alias": "hebrewGershayim",
           "value": 1397254003,
           "fourcc": "SHgs",
           "source": "observed"
         },
         {
           "name": "HEBREW_MAQAF",
+          "alias": "hebrewMaqaf",
           "value": 1397252717,
           "fourcc": "SHbm",
           "source": "observed"
         },
         {
           "name": "HEBREW_SOF_PASUK",
+          "alias": "hebrewSofPasuk",
           "value": 1397252723,
           "fourcc": "SHbs",
           "source": "observed"
         },
         {
           "name": "INDENT_HERE_TAB",
+          "alias": "indentHereTab",
           "value": 1397319796,
           "fourcc": "SIht",
           "source": "observed"
         },
         {
           "name": "LEFT_TO_RIGHT_EMBEDDING",
+          "alias": "leftToRightEmbedding",
           "value": 1399616101,
           "fourcc": "Slre",
           "source": "observed"
         },
         {
           "name": "LEFT_TO_RIGHT_MARK",
+          "alias": "leftToRightMark",
           "value": 1399616109,
           "fourcc": "Slrm",
           "source": "observed"
         },
         {
           "name": "LEFT_TO_RIGHT_OVERRIDE",
+          "alias": "leftToRightOverride",
           "value": 1399616111,
           "fourcc": "Slro",
           "source": "observed"
         },
         {
           "name": "NEXT_PAGE_NUMBER",
+          "alias": "nextPageNumber",
           "value": 1397649518,
           "fourcc": "SNpn",
           "source": "observed"
         },
         {
           "name": "NONBREAKING_HYPHEN",
+          "alias": "nonbreakingHyphen",
           "value": 1397645928,
           "fourcc": "SNbh",
           "source": "observed"
         },
         {
           "name": "NONBREAKING_SPACE",
+          "alias": "nonbreakingSpace",
           "value": 1397645907,
           "fourcc": "SNbS",
           "source": "observed"
         },
         {
           "name": "ODD_PAGE_BREAK",
+          "alias": "oddPageBreak",
           "value": 1397715010,
           "fourcc": "SOpB",
           "source": "observed"
         },
         {
           "name": "PAGE_BREAK",
+          "alias": "pageBreak",
           "value": 1397778242,
           "fourcc": "SPgB",
           "source": "observed"
         },
         {
           "name": "PARAGRAPH_SYMBOL",
+          "alias": "paragraphSymbol",
           "value": 1397776754,
           "fourcc": "SPar",
           "source": "observed"
         },
         {
           "name": "POP_DIRECTIONAL_FORMATTING",
+          "alias": "popDirectionalFormatting",
           "value": 1399874662,
           "fourcc": "Spdf",
           "source": "observed"
         },
         {
           "name": "PREVIOUS_PAGE_NUMBER",
+          "alias": "previousPageNumber",
           "value": 1397780590,
           "fourcc": "SPpn",
           "source": "observed"
         },
         {
           "name": "PUNCTUATION_SPACE",
+          "alias": "punctuationSpace",
           "value": 1397780051,
           "fourcc": "SPnS",
           "source": "observed"
         },
         {
           "name": "QUARTER_SPACE",
+          "alias": "quarterSpace",
           "value": 1397847379,
           "fourcc": "SQuS",
           "source": "observed"
         },
         {
           "name": "REGISTERED_TRADEMARK",
+          "alias": "registeredTrademark",
           "value": 1397904493,
           "fourcc": "SRTm",
           "source": "observed"
         },
         {
           "name": "RIGHT_INDENT_TAB",
+          "alias": "rightIndentTab",
           "value": 1397909876,
           "fourcc": "SRit",
           "source": "observed"
         },
         {
           "name": "RIGHT_TO_LEFT_EMBEDDING",
+          "alias": "rightToLeftEmbedding",
           "value": 1400007781,
           "fourcc": "Srle",
           "source": "observed"
         },
         {
           "name": "RIGHT_TO_LEFT_MARK",
+          "alias": "rightToLeftMark",
           "value": 1400007789,
           "fourcc": "Srlm",
           "source": "observed"
         },
         {
           "name": "RIGHT_TO_LEFT_OVERRIDE",
+          "alias": "rightToLeftOverride",
           "value": 1400007791,
           "fourcc": "Srlo",
           "source": "observed"
         },
         {
           "name": "SECTION_MARKER",
+          "alias": "sectionMarker",
           "value": 1400073805,
           "fourcc": "SsnM",
           "source": "observed"
         },
         {
           "name": "SECTION_SYMBOL",
+          "alias": "sectionSymbol",
           "value": 1400073811,
           "fourcc": "SsnS",
           "source": "observed"
         },
         {
           "name": "SINGLE_LEFT_QUOTE",
+          "alias": "singleLeftQuote",
           "value": 1397967985,
           "fourcc": "SSLq",
           "source": "observed"
         },
         {
           "name": "SINGLE_RIGHT_QUOTE",
+          "alias": "singleRightQuote",
           "value": 1397969521,
           "fourcc": "SSRq",
           "source": "observed"
         },
         {
           "name": "SINGLE_STRAIGHT_QUOTE",
+          "alias": "singleStraightQuote",
           "value": 1397969777,
           "fourcc": "SSSq",
           "source": "observed"
         },
         {
           "name": "SIXTH_SPACE",
+          "alias": "sixthSpace",
           "value": 1397975379,
           "fourcc": "SSiS",
           "source": "observed"
         },
         {
           "name": "TEXT_VARIABLE",
+          "alias": "textVariable",
           "value": 1397781622,
           "fourcc": "SPtv",
           "source": "observed"
         },
         {
           "name": "THIN_SPACE",
+          "alias": "thinSpace",
           "value": 1398042195,
           "fourcc": "STnS",
           "source": "observed"
         },
         {
           "name": "THIRD_SPACE",
+          "alias": "thirdSpace",
           "value": 1398040659,
           "fourcc": "SThS",
           "source": "observed"
         },
         {
           "name": "TRADEMARK_SYMBOL",
+          "alias": "trademarkSymbol",
           "value": 1398041963,
           "fourcc": "STmk",
           "source": "observed"
         },
         {
           "name": "ZERO_WIDTH_JOINER",
+          "alias": "zeroWidthJoiner",
           "value": 1400534890,
           "fourcc": "Szwj",
           "source": "observed"
         },
         {
           "name": "ZERO_WIDTH_NONJOINER",
+          "alias": "zeroWidthNonjoiner",
           "value": 1397780074,
           "fourcc": "SPnj",
           "source": "observed"
@@ -10995,6 +11265,7 @@
       "values": [
         {
           "name": "CENTER_ALIGNMENT",
+          "alias": "centerAlignment",
           "value": 1936998723,
           "fourcc": "stAC",
           "idml": "CenterAlignment",
@@ -11002,6 +11273,7 @@
         },
         {
           "name": "INSIDE_ALIGNMENT",
+          "alias": "insideAlignment",
           "value": 1936998729,
           "fourcc": "stAI",
           "idml": "InsideAlignment",
@@ -11009,6 +11281,7 @@
         },
         {
           "name": "OUTSIDE_ALIGNMENT",
+          "alias": "outsideAlignment",
           "value": 1936998735,
           "fourcc": "stAO",
           "idml": "OutsideAlignment",
@@ -11022,6 +11295,7 @@
       "values": [
         {
           "name": "BOUNDING_BOX_TEXT_WRAP",
+          "alias": "boundingBoxTextWrap",
           "value": 1651729523,
           "fourcc": "bsds",
           "idml": "BoundingBoxTextWrap",
@@ -11029,6 +11303,7 @@
         },
         {
           "name": "CONTOUR",
+          "alias": "contour",
           "value": 1835233134,
           "fourcc": "mcon",
           "idml": "Contour",
@@ -11036,6 +11311,7 @@
         },
         {
           "name": "JUMP_OBJECT_TEXT_WRAP",
+          "alias": "jumpObjectTextWrap",
           "value": 1650552420,
           "fourcc": "band",
           "idml": "JumpObjectTextWrap",
@@ -11043,6 +11319,7 @@
         },
         {
           "name": "NEXT_COLUMN_TEXT_WRAP",
+          "alias": "nextColumnTextWrap",
           "value": 1853384306,
           "fourcc": "nxfr",
           "idml": "NextColumnTextWrap",
@@ -11050,6 +11327,7 @@
         },
         {
           "name": "NONE",
+          "alias": "none",
           "value": 1852796517,
           "fourcc": "none",
           "idml": "None",
@@ -11062,162 +11340,189 @@
       "values": [
         {
           "name": "LIGHT_BLUE",
+          "alias": "lightBlue",
           "value": 1766613612,
           "fourcc": "iLbl",
           "source": "observed"
         },
         {
           "name": "RED",
+          "alias": "red",
           "value": 1767007588,
           "fourcc": "iRed",
           "source": "observed"
         },
         {
           "name": "GREEN",
+          "alias": "green",
           "value": 1766290030,
           "fourcc": "iGrn",
           "source": "observed"
         },
         {
           "name": "BLUE",
+          "alias": "blue",
           "value": 1765960821,
           "fourcc": "iBlu",
           "source": "observed"
         },
         {
           "name": "YELLOW",
+          "alias": "yellow",
           "value": 1767468151,
           "fourcc": "iYlw",
           "source": "observed"
         },
         {
           "name": "MAGENTA",
+          "alias": "magenta",
           "value": 1766680430,
           "fourcc": "iMgn",
           "source": "observed"
         },
         {
           "name": "CYAN",
+          "alias": "cyan",
           "value": 1766029678,
           "fourcc": "iCyn",
           "source": "observed"
         },
         {
           "name": "GRAY",
+          "alias": "gray",
           "value": 1766290041,
           "fourcc": "iGry",
           "source": "observed"
         },
         {
           "name": "BLACK",
+          "alias": "black",
           "value": 1765960811,
           "fourcc": "iBlk",
           "source": "observed"
         },
         {
           "name": "ORANGE",
+          "alias": "orange",
           "value": 1766814318,
           "fourcc": "iOrn",
           "source": "observed"
         },
         {
           "name": "DARK_GREEN",
+          "alias": "darkGreen",
           "value": 1766090610,
           "fourcc": "iDgr",
           "source": "observed"
         },
         {
           "name": "TEAL",
+          "alias": "teal",
           "value": 1767138668,
           "fourcc": "iTel",
           "source": "observed"
         },
         {
           "name": "TAN",
+          "alias": "tan",
           "value": 1767137646,
           "fourcc": "iTan",
           "source": "observed"
         },
         {
           "name": "BROWN",
+          "alias": "brown",
           "value": 1765962350,
           "fourcc": "iBrn",
           "source": "observed"
         },
         {
           "name": "VIOLET",
+          "alias": "violet",
           "value": 1767271540,
           "fourcc": "iVlt",
           "source": "observed"
         },
         {
           "name": "GOLD",
+          "alias": "gold",
           "value": 1766288484,
           "fourcc": "iGld",
           "source": "observed"
         },
         {
           "name": "DARK_BLUE",
+          "alias": "darkBlue",
           "value": 1766089324,
           "fourcc": "iDbl",
           "source": "observed"
         },
         {
           "name": "PINK",
+          "alias": "pink",
           "value": 1766878827,
           "fourcc": "iPnk",
           "source": "observed"
         },
         {
           "name": "LAVENDER",
+          "alias": "lavender",
           "value": 1766618734,
           "fourcc": "iLvn",
           "source": "observed"
         },
         {
           "name": "BRICK_RED",
+          "alias": "brickRed",
           "value": 1765962340,
           "fourcc": "iBrd",
           "source": "observed"
         },
         {
           "name": "OLIVE_GREEN",
+          "alias": "oliveGreen",
           "value": 1766812790,
           "fourcc": "iOlv",
           "source": "observed"
         },
         {
           "name": "PEACH",
+          "alias": "peach",
           "value": 1766876008,
           "fourcc": "iPch",
           "source": "observed"
         },
         {
           "name": "BURGUNDY",
+          "alias": "burgundy",
           "value": 1765962343,
           "fourcc": "iBrg",
           "source": "observed"
         },
         {
           "name": "GRASS_GREEN",
+          "alias": "grassGreen",
           "value": 1766287218,
           "fourcc": "iGgr",
           "source": "observed"
         },
         {
           "name": "OCHRE",
+          "alias": "ochre",
           "value": 1766810482,
           "fourcc": "iOcr",
           "source": "observed"
         },
         {
           "name": "PURPLE",
+          "alias": "purple",
           "value": 1766879856,
           "fourcc": "iPrp",
           "source": "observed"
         },
         {
           "name": "LIGHT_GRAY",
+          "alias": "lightGray",
           "value": 1766614898,
           "fourcc": "iLgr",
           "source": "observed"
@@ -11229,24 +11534,28 @@
       "values": [
         {
           "name": "SCRIPT_REQUEST",
+          "alias": "scriptRequest",
           "value": 1699967573,
           "fourcc": "eSrU",
           "source": "observed"
         },
         {
           "name": "ENTIRE_SCRIPT",
+          "alias": "entireScript",
           "value": 1699963733,
           "fourcc": "eScU",
           "source": "observed"
         },
         {
           "name": "AUTO_UNDO",
+          "alias": "autoUndo",
           "value": 1699963221,
           "fourcc": "eSaU",
           "source": "observed"
         },
         {
           "name": "FAST_ENTIRE_SCRIPT",
+          "alias": "fastEntireScript",
           "value": 1699964501,
           "fourcc": "eSfU",
           "source": "observed"
@@ -11258,18 +11567,21 @@
       "values": [
         {
           "name": "INTERACT_WITH_ALL",
+          "alias": "interactWithAll",
           "value": 1699311169,
           "fourcc": "eInA",
           "source": "observed"
         },
         {
           "name": "INTERACT_WITH_ALERTS",
+          "alias": "interactWithAlerts",
           "value": 1699311170,
           "fourcc": "eInB",
           "source": "observed"
         },
         {
           "name": "NEVER_INTERACT",
+          "alias": "neverInteract",
           "value": 1699640946,
           "fourcc": "eNvr",
           "source": "observed"
@@ -11282,6 +11594,7 @@
       "values": [
         {
           "name": "BOTTOM_ALIGN",
+          "alias": "bottomAlign",
           "value": 1651471469,
           "fourcc": "botm",
           "idml": "BottomAlign",
@@ -11289,6 +11602,7 @@
         },
         {
           "name": "CENTER_ALIGN",
+          "alias": "centerAlign",
           "value": 1667591796,
           "fourcc": "cent",
           "idml": "CenterAlign",
@@ -11296,6 +11610,7 @@
         },
         {
           "name": "JUSTIFY_ALIGN",
+          "alias": "justifyAlign",
           "value": 1785951334,
           "fourcc": "jstf",
           "idml": "JustifyAlign",
@@ -11303,6 +11618,7 @@
         },
         {
           "name": "TOP_ALIGN",
+          "alias": "topAlign",
           "value": 1953460256,
           "fourcc": "top ",
           "idml": "TopAlign",
@@ -11315,18 +11631,21 @@
       "values": [
         {
           "name": "UTF8",
+          "alias": "utf8",
           "value": 1937134904,
           "fourcc": "svU8",
           "source": "observed"
         },
         {
           "name": "UTF16",
+          "alias": "utf16",
           "value": 1937125686,
           "fourcc": "sv16",
           "source": "observed"
         },
         {
           "name": "SHIFT_JIS",
+          "alias": "shiftJIS",
           "value": 1249077875,
           "fourcc": "Jsjs",
           "source": "observed"
@@ -11338,12 +11657,14 @@
       "values": [
         {
           "name": "MERGE_IMPORT",
+          "alias": "mergeImport",
           "value": 1481469289,
           "fourcc": "XMmi",
           "source": "observed"
         },
         {
           "name": "APPEND_IMPORT",
+          "alias": "appendImport",
           "value": 1481466217,
           "fourcc": "XMai",
           "source": "observed"
@@ -11608,6 +11929,12 @@
       "code": "xpathExpression",
       "number": 103219,
       "message": "XPath expression error",
+      "source": "observed"
+    },
+    {
+      "code": "noActiveScriptFile",
+      "number": 30490,
+      "message": "The current active script is not associated with a file.",
       "source": "observed"
     }
   ]

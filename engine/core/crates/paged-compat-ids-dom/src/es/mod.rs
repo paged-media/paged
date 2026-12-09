@@ -90,6 +90,12 @@ pub(crate) struct EsState {
     pub engine_name: String,
     /// The `$` members a script sets and reads back (`level`, `locale`).
     pub kept: BTreeMap<&'static str, JsValue>,
+    /// The scripts `doScript` runs, innermost last: a file's path, or
+    /// `None` for text (`app.activeScript`, engine ADR 1370).
+    pub do_scripts: Vec<Option<VPath>>,
+    /// The index in `units` of the run's own script (a kept engine's
+    /// earlier runs come before it).
+    pub main: usize,
 }
 
 impl EsState {
@@ -101,6 +107,7 @@ impl EsState {
         self.hires_last = None;
         self.eval_depth = 0;
         self.last_error = None;
+        self.do_scripts.clear();
     }
 
     pub fn new(folders: path::Folders, current: VPath, started_ms: f64) -> EsState {
@@ -116,6 +123,8 @@ impl EsState {
             started_ms,
             engine_name: "main".to_string(),
             kept: BTreeMap::new(),
+            do_scripts: Vec::new(),
+            main: 0,
         }
     }
 }
@@ -190,9 +199,19 @@ pub(crate) fn directive_error(ctx: &mut Context, e: &IdsError) -> JsError {
 /// The member names the scripting runtime answers itself (engine ADR
 /// 1344): ECMAScript's built-ins (their constructors, prototypes and the
 /// global object's) and ExtendScript's `$`, `File` and `Folder`, as a fresh
-/// context of the run's kind lists them. The census's coverage counts a
-/// script's use of one of these as served.
+/// context of the run's kind lists them, and the UXP layer's (engine ADR
+/// 1370: `console`, `require` and the members of the modules it answers,
+/// [`crate::UXP_MEMBERS`], which a UXP run's own listing holds). The
+/// census's coverage counts a script's use of one of these as served.
 pub fn runtime_member_names() -> Vec<String> {
+    let mut names = extendscript_member_names();
+    names.extend(crate::UXP_MEMBERS.iter().map(|s| s.to_string()));
+    names.sort();
+    names.dedup();
+    names
+}
+
+fn extendscript_member_names() -> Vec<String> {
     let sandbox = paged_action::js::Sandbox {
         budget: paged_action::js::JsBudget::default(),
         stack_size: None,

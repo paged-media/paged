@@ -40,8 +40,9 @@ use crate::description::{
 };
 
 pub use render::{
-    census_coverage, census_coverage_now, coverage, desktop_only, render_classes, render_enums,
-    render_errors, render_json, CensusCoverage, Coverage, DesktopOnly, ScriptCounts, SERVER_RULE,
+    census_coverage, census_coverage_now, census_queue, coverage, desktop_only, render_classes,
+    render_enums, render_errors, render_json, served_names, CensusCoverage, Coverage, DesktopOnly,
+    QueueStep, ScriptCounts, SERVER_RULE,
 };
 pub use validate::validate;
 
@@ -103,6 +104,7 @@ struct EnumFile {
 #[serde(deny_unknown_fields)]
 struct ValueFile {
     name: String,
+    alias: Option<String>,
     value: i64,
     fourcc: Option<String>,
     idml: Option<String>,
@@ -234,8 +236,12 @@ pub fn load(dom: &Path) -> Result<Description, Vec<String>> {
                     ));
                 }
             }
+            let alias = v
+                .alias
+                .unwrap_or_else(|| crate::description::script_alias(&v.name));
             values.push(EnumValue {
                 name: leak(v.name),
+                alias: leak(alias),
                 value: v.value,
                 fourcc: leak_opt(v.fourcc),
                 idml: leak_opt(v.idml),

@@ -11,6 +11,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ACROBAT_4",
+                alias: "acrobat4",
                 value: 1097020464,
                 fourcc: Some("Ac40"),
                 idml: None,
@@ -18,6 +19,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ACROBAT_5",
+                alias: "acrobat5",
                 value: 1097020720,
                 fourcc: Some("Ac50"),
                 idml: None,
@@ -25,6 +27,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ACROBAT_6",
+                alias: "acrobat6",
                 value: 1097020976,
                 fourcc: Some("Ac60"),
                 idml: None,
@@ -32,6 +35,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ACROBAT_7",
+                alias: "acrobat7",
                 value: 1097021232,
                 fourcc: Some("Ac70"),
                 idml: None,
@@ -39,6 +43,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ACROBAT_8",
+                alias: "acrobat8",
                 value: 1097021488,
                 fourcc: Some("Ac80"),
                 idml: None,
@@ -52,6 +57,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "TOP_LEFT_ANCHOR",
+                alias: "topLeftAnchor",
                 value: 1095660652,
                 fourcc: Some("ANtl"),
                 idml: None,
@@ -59,6 +65,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TOP_CENTER_ANCHOR",
+                alias: "topCenterAnchor",
                 value: 1095660643,
                 fourcc: Some("ANtc"),
                 idml: None,
@@ -66,6 +73,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TOP_RIGHT_ANCHOR",
+                alias: "topRightAnchor",
                 value: 1095660658,
                 fourcc: Some("ANtr"),
                 idml: None,
@@ -73,6 +81,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_CENTER_ANCHOR",
+                alias: "leftCenterAnchor",
                 value: 1095658595,
                 fourcc: Some("ANlc"),
                 idml: None,
@@ -80,6 +89,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTER_ANCHOR",
+                alias: "centerAnchor",
                 value: 1095656308,
                 fourcc: Some("ANct"),
                 idml: None,
@@ -87,6 +97,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_CENTER_ANCHOR",
+                alias: "rightCenterAnchor",
                 value: 1095660131,
                 fourcc: Some("ANrc"),
                 idml: None,
@@ -94,6 +105,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BOTTOM_LEFT_ANCHOR",
+                alias: "bottomLeftAnchor",
                 value: 1095656044,
                 fourcc: Some("ANbl"),
                 idml: None,
@@ -101,6 +113,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BOTTOM_CENTER_ANCHOR",
+                alias: "bottomCenterAnchor",
                 value: 1095656035,
                 fourcc: Some("ANbc"),
                 idml: None,
@@ -108,6 +121,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BOTTOM_RIGHT_ANCHOR",
+                alias: "bottomRightAnchor",
                 value: 1095656050,
                 fourcc: Some("ANbr"),
                 idml: None,
@@ -121,6 +135,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ABOVE_LINE",
+                alias: "aboveLine",
                 value: 1095716961,
                 fourcc: None,
                 idml: Some("AboveLine"),
@@ -128,6 +143,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ANCHORED",
+                alias: "anchored",
                 value: 1097814113,
                 fourcc: None,
                 idml: Some("Anchored"),
@@ -135,6 +151,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INLINE_POSITION",
+                alias: "inlinePosition",
                 value: 1095716969,
                 fourcc: None,
                 idml: Some("InlinePosition"),
@@ -148,6 +165,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ROWS_FIRST",
+                alias: "rowsFirst",
                 value: 1684886118,
                 fourcc: Some("dmRf"),
                 idml: None,
@@ -155,6 +173,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "COLUMNS_FIRST",
+                alias: "columnsFirst",
                 value: 1684882278,
                 fourcc: Some("dmCf"),
                 idml: None,
@@ -168,6 +187,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "AUTO_VALUE",
+                alias: "autoValue",
                 value: 1635087471,
                 fourcc: Some("auto"),
                 idml: None,
@@ -181,6 +201,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "BOTTOM_CENTER_POINT",
+                alias: "bottomCenterPoint",
                 value: 1651467109,
                 fourcc: Some("boce"),
                 idml: None,
@@ -188,6 +209,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BOTTOM_LEFT_POINT",
+                alias: "bottomLeftPoint",
                 value: 1651469413,
                 fourcc: Some("bole"),
                 idml: None,
@@ -195,6 +217,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BOTTOM_RIGHT_POINT",
+                alias: "bottomRightPoint",
                 value: 1651470953,
                 fourcc: Some("bori"),
                 idml: None,
@@ -202,6 +225,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTER_POINT",
+                alias: "centerPoint",
                 value: 1668183154,
                 fourcc: Some("cntr"),
                 idml: None,
@@ -209,6 +233,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_CENTER_POINT",
+                alias: "leftCenterPoint",
                 value: 1818583909,
                 fourcc: Some("lece"),
                 idml: None,
@@ -216,6 +241,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_CENTER_POINT",
+                alias: "rightCenterPoint",
                 value: 1919509349,
                 fourcc: Some("rice"),
                 idml: None,
@@ -223,6 +249,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TOP_CENTER_POINT",
+                alias: "topCenterPoint",
                 value: 1953456997,
                 fourcc: Some("toce"),
                 idml: None,
@@ -230,6 +257,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TOP_LEFT_POINT",
+                alias: "topLeftPoint",
                 value: 1953459301,
                 fourcc: Some("tole"),
                 idml: None,
@@ -237,6 +265,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TOP_RIGHT_POINT",
+                alias: "topRightPoint",
                 value: 1953460841,
                 fourcc: Some("tori"),
                 idml: None,
@@ -250,6 +279,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "HEIGHT_AND_WIDTH",
+                alias: "heightAndWidth",
                 value: 1752069993,
                 fourcc: Some("hnwi"),
                 idml: Some("HeightAndWidth"),
@@ -257,6 +287,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HEIGHT_AND_WIDTH_PROPORTIONALLY",
+                alias: "heightAndWidthProportionally",
                 value: 1752070000,
                 fourcc: Some("hnwp"),
                 idml: Some("HeightAndWidthProportionally"),
@@ -264,6 +295,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HEIGHT_ONLY",
+                alias: "heightOnly",
                 value: 1751476583,
                 fourcc: Some("heig"),
                 idml: Some("HeightOnly"),
@@ -271,6 +303,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OFF",
+                alias: "off",
                 value: 1330005536,
                 fourcc: Some("OFF "),
                 idml: Some("Off"),
@@ -278,6 +311,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "WIDTH_ONLY",
+                alias: "widthOnly",
                 value: 2003395700,
                 fourcc: Some("widt"),
                 idml: Some("WidthOnly"),
@@ -291,6 +325,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NONE",
+                alias: "none",
                 value: 1852796517,
                 fourcc: Some("none"),
                 idml: None,
@@ -298,6 +333,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AUTO_COMPRESSION",
+                alias: "autoCompression",
                 value: 1631808880,
                 fourcc: Some("aCmp"),
                 idml: None,
@@ -305,6 +341,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "JPEG",
+                alias: "jpeg",
                 value: 1785751398,
                 fourcc: Some("jpgf"),
                 idml: None,
@@ -312,6 +349,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ZIP",
+                alias: "zip",
                 value: 2053730371,
                 fourcc: Some("zipC"),
                 idml: None,
@@ -319,6 +357,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "JPEG_2000",
+                alias: "jpeg2000",
                 value: 1785751346,
                 fourcc: Some("jpg2"),
                 idml: None,
@@ -326,6 +365,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AUTOMATIC_JPEG_2000",
+                alias: "automaticJPEG2000",
                 value: 1634365490,
                 fourcc: Some("ajp2"),
                 idml: None,
@@ -339,6 +379,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "OUTER_STROKE_BOUNDS",
+                alias: "outerStrokeBounds",
                 value: 1768844081,
                 fourcc: Some("ink1"),
                 idml: None,
@@ -346,6 +387,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GEOMETRIC_PATH_BOUNDS",
+                alias: "geometricPathBounds",
                 value: 1768844080,
                 fourcc: Some("ink0"),
                 idml: None,
@@ -359,6 +401,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ALL_CAPS",
+                alias: "allCaps",
                 value: 1634493296,
                 fourcc: Some("alcp"),
                 idml: Some("AllCaps"),
@@ -366,6 +409,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CAP_TO_SMALL_CAP",
+                alias: "capToSmallCap",
                 value: 1664250723,
                 fourcc: Some("c2sc"),
                 idml: Some("CapToSmallCap"),
@@ -373,6 +417,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LOWER_CASE",
+                alias: "lowerCase",
                 value: 1819244387,
                 fourcc: Some("lowc"),
                 idml: None,
@@ -380,6 +425,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NORMAL",
+                alias: "normal",
                 value: 1852797549,
                 fourcc: Some("norm"),
                 idml: Some("Normal"),
@@ -387,6 +433,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SMALL_CAPS",
+                alias: "smallCaps",
                 value: 1936548720,
                 fourcc: Some("smcp"),
                 idml: Some("SmallCaps"),
@@ -400,6 +447,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "SPOT",
+                alias: "spot",
                 value: 1936748404,
                 fourcc: Some("spot"),
                 idml: Some("Spot"),
@@ -407,6 +455,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PROCESS",
+                alias: "process",
                 value: 1886548851,
                 fourcc: Some("prss"),
                 idml: Some("Process"),
@@ -414,6 +463,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "REGISTRATION",
+                alias: "registration",
                 value: 1919248243,
                 fourcc: Some("regs"),
                 idml: None,
@@ -421,6 +471,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MIXEDINKMODEL",
+                alias: "mixedinkmodel",
                 value: 1768844664,
                 fourcc: Some("inmx"),
                 idml: None,
@@ -434,6 +485,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "RGB",
+                alias: "rgb",
                 value: 1666336578,
                 fourcc: Some("cRGB"),
                 idml: Some("RGB"),
@@ -441,6 +493,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CMYK",
+                alias: "cmyk",
                 value: 1129142603,
                 fourcc: Some("CMYK"),
                 idml: Some("CMYK"),
@@ -448,6 +501,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LAB",
+                alias: "lab",
                 value: 1665941826,
                 fourcc: Some("cLAB"),
                 idml: Some("LAB"),
@@ -455,6 +509,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MIXEDINK",
+                alias: "mixedink",
                 value: 1666009432,
                 fourcc: Some("cMIX"),
                 idml: None,
@@ -462,6 +517,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HSB",
+                alias: "hsb",
                 value: 1665684290,
                 fourcc: Some("cHSB"),
                 idml: None,
@@ -475,6 +531,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "MINIMUM",
+                alias: "minimum",
                 value: 1701727598,
                 fourcc: Some("enMn"),
                 idml: None,
@@ -482,6 +539,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LOW",
+                alias: "low",
                 value: 1701727351,
                 fourcc: Some("enLw"),
                 idml: None,
@@ -489,6 +547,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MEDIUM",
+                alias: "medium",
                 value: 1701727588,
                 fourcc: Some("enMd"),
                 idml: None,
@@ -496,6 +555,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HIGH",
+                alias: "high",
                 value: 1701726313,
                 fourcc: Some("enHi"),
                 idml: None,
@@ -503,6 +563,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MAXIMUM",
+                alias: "maximum",
                 value: 1701727608,
                 fourcc: Some("enMx"),
                 idml: None,
@@ -510,6 +571,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FOUR_BIT",
+                alias: "fourBit",
                 value: 1701721186,
                 fourcc: Some("en4b"),
                 idml: None,
@@ -517,6 +579,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EIGHT_BIT",
+                alias: "eightBit",
                 value: 1701722210,
                 fourcc: Some("en8b"),
                 idml: None,
@@ -530,6 +593,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "GRAPHIC_TYPE",
+                alias: "graphicType",
                 value: 1735553140,
                 fourcc: Some("grpt"),
                 idml: None,
@@ -537,6 +601,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TEXT_TYPE",
+                alias: "textType",
                 value: 1952412773,
                 fourcc: Some("t_te"),
                 idml: None,
@@ -544,6 +609,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "UNASSIGNED",
+                alias: "unassigned",
                 value: 1970168179,
                 fourcc: Some("unas"),
                 idml: None,
@@ -557,6 +623,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "PASTEBOARD_COORDINATES",
+                alias: "pasteboardCoordinates",
                 value: 2021224546,
                 fourcc: Some("xypb"),
                 idml: None,
@@ -564,6 +631,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PARENT_COORDINATES",
+                alias: "parentCoordinates",
                 value: 2021224545,
                 fourcc: Some("xypa"),
                 idml: None,
@@ -571,6 +639,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INNER_COORDINATES",
+                alias: "innerCoordinates",
                 value: 2021222766,
                 fourcc: Some("xyin"),
                 idml: None,
@@ -578,6 +647,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PAGE_COORDINATES",
+                alias: "pageCoordinates",
                 value: 2021224551,
                 fourcc: Some("xypg"),
                 idml: None,
@@ -585,6 +655,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SPREAD_COORDINATES",
+                alias: "spreadCoordinates",
                 value: 2021225328,
                 fourcc: Some("xysp"),
                 idml: None,
@@ -598,6 +669,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "PRINT_INTENT",
+                alias: "printIntent",
                 value: 1768846448,
                 fourcc: Some("intp"),
                 idml: None,
@@ -605,6 +677,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "WEB_INTENT",
+                alias: "webIntent",
                 value: 1768846455,
                 fourcc: Some("intw"),
                 idml: None,
@@ -612,6 +685,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MOBILE_INTENT",
+                alias: "mobileIntent",
                 value: 1768846445,
                 fourcc: Some("intm"),
                 idml: None,
@@ -625,6 +699,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "PDF_TYPE",
+                alias: "pdfType",
                 value: 1952403524,
                 fourcc: Some("t_PD"),
                 idml: None,
@@ -632,6 +707,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "JPG",
+                alias: "jpg",
                 value: 1246775072,
                 fourcc: Some("JPG "),
                 idml: None,
@@ -639,6 +715,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PNG_FORMAT",
+                alias: "pngFormat",
                 value: 1699761735,
                 fourcc: Some("ePNG"),
                 idml: None,
@@ -646,6 +723,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INDESIGN_MARKUP",
+                alias: "indesignMarkup",
                 value: 1768189292,
                 fourcc: Some("idml"),
                 idml: None,
@@ -653,6 +731,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INDESIGN_SNIPPET",
+                alias: "indesignSnippet",
                 value: 1936617588,
                 fourcc: Some("snpt"),
                 idml: None,
@@ -660,6 +739,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "XML",
+                alias: "xml",
                 value: 1481460768,
                 fourcc: Some("XML "),
                 idml: None,
@@ -673,6 +753,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "PDF_EXPORT_PRESETS_FORMAT",
+                alias: "pdfExportPresetsFormat",
                 value: 1716745324,
                 fourcc: Some("fStl"),
                 idml: None,
@@ -680,6 +761,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PRINTER_PRESETS_FORMAT",
+                alias: "printerPresetsFormat",
                 value: 1918071916,
                 fourcc: Some("rStl"),
                 idml: None,
@@ -687,6 +769,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FLATTENER_PRESETS_FORMAT",
+                alias: "flattenerPresetsFormat",
                 value: 1951626348,
                 fourcc: Some("tStl"),
                 idml: None,
@@ -694,6 +777,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DOCUMENT_PRESETS_FORMAT",
+                alias: "documentPresetsFormat",
                 value: 1683190892,
                 fourcc: Some("dStl"),
                 idml: None,
@@ -707,6 +791,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "EXPORT_RANGE",
+                alias: "exportRange",
                 value: 1785742674,
                 fourcc: Some("jpER"),
                 idml: None,
@@ -714,6 +799,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EXPORT_ALL",
+                alias: "exportAll",
                 value: 1785742657,
                 fourcc: Some("jpEA"),
                 idml: None,
@@ -727,6 +813,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ASCENT_OFFSET",
+                alias: "ascentOffset",
                 value: 1296135023,
                 fourcc: Some("MAso"),
                 idml: Some("AscentOffset"),
@@ -734,6 +821,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CAP_HEIGHT",
+                alias: "capHeight",
                 value: 1296255087,
                 fourcc: Some("MCHo"),
                 idml: Some("CapHeight"),
@@ -741,6 +829,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EMBOX_HEIGHT",
+                alias: "emboxHeight",
                 value: 1296386159,
                 fourcc: Some("MEHo"),
                 idml: Some("EmBoxHeight"),
@@ -748,6 +837,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FIXED_HEIGHT",
+                alias: "fixedHeight",
                 value: 1313228911,
                 fourcc: Some("NFHo"),
                 idml: Some("FixedHeight"),
@@ -755,6 +845,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEADING_OFFSET",
+                alias: "leadingOffset",
                 value: 1296852079,
                 fourcc: Some("MLdo"),
                 idml: Some("LeadingOffset"),
@@ -762,6 +853,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "X_HEIGHT",
+                alias: "xHeight",
                 value: 1299728495,
                 fourcc: Some("MxHo"),
                 idml: Some("XHeight"),
@@ -775,6 +867,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "CONTENT_TO_FRAME",
+                alias: "contentToFrame",
                 value: 1668575078,
                 fourcc: Some("ctof"),
                 idml: None,
@@ -782,6 +875,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTER_CONTENT",
+                alias: "centerContent",
                 value: 1667591779,
                 fourcc: Some("cenc"),
                 idml: None,
@@ -789,6 +883,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PROPORTIONALLY",
+                alias: "proportionally",
                 value: 1668247152,
                 fourcc: Some("conp"),
                 idml: None,
@@ -796,6 +891,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CONTENT_AWARE_FIT",
+                alias: "contentAwareFit",
                 value: 1667327593,
                 fourcc: Some("cafi"),
                 idml: None,
@@ -803,6 +899,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FRAME_TO_CONTENT",
+                alias: "frameToContent",
                 value: 1718906723,
                 fourcc: Some("ftoc"),
                 idml: None,
@@ -810,6 +907,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FILL_PROPORTIONALLY",
+                alias: "fillProportionally",
                 value: 1718185072,
                 fourcc: Some("filp"),
                 idml: None,
@@ -817,6 +915,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "APPLY_FRAME_FITTING_OPTIONS",
+                alias: "applyFrameFittingOptions",
                 value: 1634100847,
                 fourcc: Some("affo"),
                 idml: None,
@@ -830,6 +929,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "PROPORTIONAL",
+                alias: "proportional",
                 value: 1684885618,
                 fourcc: Some("dmPr"),
                 idml: None,
@@ -837,6 +937,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FILL_PROPORTIONAL",
+                alias: "fillProportional",
                 value: 1684883056,
                 fourcc: Some("dmFp"),
                 idml: None,
@@ -844,6 +945,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FIT_CONTENT_TO_FRAME",
+                alias: "fitContentToFrame",
                 value: 1684883043,
                 fourcc: Some("dmFc"),
                 idml: None,
@@ -851,6 +953,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FIT_FRAME_TO_CONTENT",
+                alias: "fitFrameToContent",
                 value: 1684883046,
                 fourcc: Some("dmFf"),
                 idml: None,
@@ -858,6 +961,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CONTENT_AWARE_FITTING",
+                alias: "contentAwareFitting",
                 value: 1684882241,
                 fourcc: Some("dmCA"),
                 idml: None,
@@ -865,6 +969,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PRESERVE_SIZES",
+                alias: "preserveSizes",
                 value: 1684885619,
                 fourcc: Some("dmPs"),
                 idml: None,
@@ -872,6 +977,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HONOUR_EXISTING_STYLE",
+                alias: "honourExistingStyle",
                 value: 1684883539,
                 fourcc: Some("dmHS"),
                 idml: None,
@@ -885,6 +991,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "INSTALLED",
+                alias: "installed",
                 value: 1718831470,
                 fourcc: Some("fsIn"),
                 idml: None,
@@ -892,6 +999,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NOT_AVAILABLE",
+                alias: "notAvailable",
                 value: 1718832705,
                 fourcc: Some("fsNA"),
                 idml: None,
@@ -899,6 +1007,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FAUXED",
+                alias: "fauxed",
                 value: 1718830689,
                 fourcc: Some("fsFa"),
                 idml: None,
@@ -906,6 +1015,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SUBSTITUTED",
+                alias: "substituted",
                 value: 1718834037,
                 fourcc: Some("fsSu"),
                 idml: None,
@@ -913,6 +1023,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "UNKNOWN",
+                alias: "unknown",
                 value: 1433299822,
                 fourcc: Some("Unkn"),
                 idml: None,
@@ -926,6 +1037,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "BASELINE_ENCODING",
+                alias: "baselineEncoding",
                 value: 1785751394,
                 fourcc: Some("jpgb"),
                 idml: None,
@@ -933,6 +1045,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PROGRESSIVE_ENCODING",
+                alias: "progressiveEncoding",
                 value: 1785751408,
                 fourcc: Some("jpgp"),
                 idml: None,
@@ -946,6 +1059,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "LOW",
+                alias: "low",
                 value: 1701727351,
                 fourcc: Some("enLw"),
                 idml: None,
@@ -953,6 +1067,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MEDIUM",
+                alias: "medium",
                 value: 1701727588,
                 fourcc: Some("enMd"),
                 idml: None,
@@ -960,6 +1075,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HIGH",
+                alias: "high",
                 value: 1701726313,
                 fourcc: Some("enHi"),
                 idml: None,
@@ -967,6 +1083,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MAXIMUM",
+                alias: "maximum",
                 value: 1701727608,
                 fourcc: Some("enMx"),
                 idml: None,
@@ -980,6 +1097,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "RGB",
+                alias: "rgb",
                 value: 1666336578,
                 fourcc: Some("cRGB"),
                 idml: None,
@@ -987,6 +1105,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CMYK",
+                alias: "cmyk",
                 value: 1129142603,
                 fourcc: Some("CMYK"),
                 idml: None,
@@ -994,6 +1113,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GRAY",
+                alias: "gray",
                 value: 1766290041,
                 fourcc: Some("iGry"),
                 idml: None,
@@ -1007,6 +1127,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "AWAY_FROM_BINDING_SIDE",
+                alias: "awayFromBindingSide",
                 value: 1633772147,
                 fourcc: Some("aabs"),
                 idml: Some("AwayFromBindingSide"),
@@ -1014,6 +1135,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTER_ALIGN",
+                alias: "centerAlign",
                 value: 1667591796,
                 fourcc: Some("cent"),
                 idml: Some("CenterAlign"),
@@ -1021,6 +1143,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTER_JUSTIFIED",
+                alias: "centerJustified",
                 value: 1667920756,
                 fourcc: Some("cjst"),
                 idml: Some("CenterJustified"),
@@ -1028,6 +1151,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FULLY_JUSTIFIED",
+                alias: "fullyJustified",
                 value: 1718971500,
                 fourcc: Some("full"),
                 idml: Some("FullyJustified"),
@@ -1035,6 +1159,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_ALIGN",
+                alias: "leftAlign",
                 value: 1818584692,
                 fourcc: Some("left"),
                 idml: Some("LeftAlign"),
@@ -1042,6 +1167,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_JUSTIFIED",
+                alias: "leftJustified",
                 value: 1818915700,
                 fourcc: Some("ljst"),
                 idml: Some("LeftJustified"),
@@ -1049,6 +1175,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_ALIGN",
+                alias: "rightAlign",
                 value: 1919379572,
                 fourcc: Some("rght"),
                 idml: Some("RightAlign"),
@@ -1056,6 +1183,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_JUSTIFIED",
+                alias: "rightJustified",
                 value: 1919578996,
                 fourcc: Some("rjst"),
                 idml: Some("RightJustified"),
@@ -1063,6 +1191,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TO_BINDING_SIDE",
+                alias: "toBindingSide",
                 value: 1630691955,
                 fourcc: Some("a2bs"),
                 idml: Some("ToBindingSide"),
@@ -1076,6 +1205,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "AUTO",
+                alias: "auto",
                 value: 1635019116,
                 fourcc: Some("atil"),
                 idml: None,
@@ -1089,6 +1219,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NORMAL",
+                alias: "normal",
                 value: 1852797549,
                 fourcc: Some("norm"),
                 idml: None,
@@ -1096,6 +1227,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LINK_OUT_OF_DATE",
+                alias: "linkOutOfDate",
                 value: 1819242340,
                 fourcc: Some("lood"),
                 idml: None,
@@ -1103,6 +1235,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LINK_MISSING",
+                alias: "linkMissing",
                 value: 1819109747,
                 fourcc: Some("lmis"),
                 idml: None,
@@ -1110,6 +1243,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LINK_EMBEDDED",
+                alias: "linkEmbedded",
                 value: 1282237028,
                 fourcc: Some("Lmbd"),
                 idml: None,
@@ -1117,6 +1251,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LINK_INACCESSIBLE",
+                alias: "linkInaccessible",
                 value: 1818848865,
                 fourcc: Some("lina"),
                 idml: None,
@@ -1130,6 +1265,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "BEFORE",
+                alias: "before",
                 value: 1650812527,
                 fourcc: Some("befo"),
                 idml: None,
@@ -1137,6 +1273,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AFTER",
+                alias: "after",
                 value: 1634104421,
                 fourcc: Some("afte"),
                 idml: None,
@@ -1144,6 +1281,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AT_END",
+                alias: "atEnd",
                 value: 1701733408,
                 fourcc: Some("end "),
                 idml: None,
@@ -1151,6 +1289,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AT_BEGINNING",
+                alias: "atBeginning",
                 value: 1650945639,
                 fourcc: Some("bgng"),
                 idml: None,
@@ -1158,6 +1297,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "UNKNOWN",
+                alias: "unknown",
                 value: 1433299822,
                 fourcc: Some("Unkn"),
                 idml: None,
@@ -1171,6 +1311,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "POINTS",
+                alias: "points",
                 value: 2054188905,
                 fourcc: Some("zpoi"),
                 idml: Some("Points"),
@@ -1178,6 +1319,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PICAS",
+                alias: "picas",
                 value: 2054187363,
                 fourcc: Some("zpic"),
                 idml: Some("Picas"),
@@ -1185,6 +1327,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INCHES",
+                alias: "inches",
                 value: 2053729891,
                 fourcc: Some("zinc"),
                 idml: Some("Inches"),
@@ -1192,6 +1335,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INCHES_DECIMAL",
+                alias: "inchesDecimal",
                 value: 2053729892,
                 fourcc: Some("zind"),
                 idml: Some("InchesDecimal"),
@@ -1199,6 +1343,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MILLIMETERS",
+                alias: "millimeters",
                 value: 2053991795,
                 fourcc: Some("zmms"),
                 idml: Some("Millimeters"),
@@ -1206,6 +1351,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTIMETERS",
+                alias: "centimeters",
                 value: 2053336435,
                 fourcc: Some("zcms"),
                 idml: Some("Centimeters"),
@@ -1213,6 +1359,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CICEROS",
+                alias: "ciceros",
                 value: 2053335395,
                 fourcc: Some("zcic"),
                 idml: Some("Ciceros"),
@@ -1220,6 +1367,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AGATES",
+                alias: "agates",
                 value: 2051106676,
                 fourcc: Some("zAgt"),
                 idml: Some("Agates"),
@@ -1227,6 +1375,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PIXELS",
+                alias: "pixels",
                 value: 2054187384,
                 fourcc: Some("zpix"),
                 idml: Some("Pixels"),
@@ -1234,6 +1383,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "Q",
+                alias: "q",
                 value: 2054255973,
                 fourcc: Some("zque"),
                 idml: None,
@@ -1241,6 +1391,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HA",
+                alias: "ha",
                 value: 1516790048,
                 fourcc: Some("Zha "),
                 idml: None,
@@ -1248,6 +1399,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AMERICAN_POINTS",
+                alias: "americanPoints",
                 value: 1514238068,
                 fourcc: Some("ZApt"),
                 idml: None,
@@ -1255,6 +1407,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "U",
+                alias: "u",
                 value: 2051691808,
                 fourcc: Some("zJU "),
                 idml: None,
@@ -1262,6 +1415,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BAI",
+                alias: "bai",
                 value: 2051170665,
                 fourcc: Some("zBai"),
                 idml: None,
@@ -1269,6 +1423,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MILS",
+                alias: "mils",
                 value: 2051893612,
                 fourcc: Some("zMil"),
                 idml: None,
@@ -1276,6 +1431,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CUSTOM",
+                alias: "custom",
                 value: 1131639917,
                 fourcc: Some("Cstm"),
                 idml: None,
@@ -1289,6 +1445,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NONE",
+                alias: "none",
                 value: 1852796517,
                 fourcc: Some("none"),
                 idml: None,
@@ -1296,6 +1453,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CCIT3",
+                alias: "ccit3",
                 value: 1128879155,
                 fourcc: Some("CIT3"),
                 idml: None,
@@ -1303,6 +1461,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CCIT4",
+                alias: "ccit4",
                 value: 1128879156,
                 fourcc: Some("CIT4"),
                 idml: None,
@@ -1310,6 +1469,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ZIP",
+                alias: "zip",
                 value: 2053730371,
                 fourcc: Some("zipC"),
                 idml: None,
@@ -1317,6 +1477,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RUN_LENGTH",
+                alias: "runLength",
                 value: 1919839299,
                 fourcc: Some("rnlC"),
                 idml: None,
@@ -1330,17 +1491,11 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NOTHING",
+                alias: "nothing",
                 value: 1851876449,
                 fourcc: Some("nada"),
                 idml: None,
                 source: Source::PublicDoc,
-            },
-            EnumValue {
-                name: "nothing",
-                value: 1851876449,
-                fourcc: None,
-                idml: None,
-                source: Source::Observed,
             },
         ],
     },
@@ -1350,6 +1505,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "RGB",
+                alias: "rgb",
                 value: 1666336578,
                 fourcc: Some("cRGB"),
                 idml: None,
@@ -1357,6 +1513,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CMYK",
+                alias: "cmyk",
                 value: 1129142603,
                 fourcc: Some("CMYK"),
                 idml: None,
@@ -1364,6 +1521,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "UNCHANGED_COLOR_SPACE",
+                alias: "unchangedColorSpace",
                 value: 1970161251,
                 fourcc: Some("unFc"),
                 idml: None,
@@ -1371,6 +1529,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "REPURPOSE_RGB",
+                alias: "repurposeRGB",
                 value: 1917994818,
                 fourcc: Some("rRGB"),
                 idml: None,
@@ -1378,6 +1537,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "REPURPOSE_CMYK",
+                alias: "repurposeCMYK",
                 value: 1917013337,
                 fourcc: Some("rCMY"),
                 idml: None,
@@ -1385,6 +1545,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GRAY",
+                alias: "gray",
                 value: 1766290041,
                 fourcc: Some("iGry"),
                 idml: None,
@@ -1398,6 +1559,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NONE",
+                alias: "none",
                 value: 1852796517,
                 fourcc: Some("none"),
                 idml: None,
@@ -1405,6 +1567,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PDFX1A2001_STANDARD",
+                alias: "pdfx1a2001Standard",
                 value: 1396912481,
                 fourcc: Some("SC1a"),
                 idml: None,
@@ -1412,6 +1575,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PDFX32002_STANDARD",
+                alias: "pdfx32002Standard",
                 value: 1396922419,
                 fourcc: Some("SCX3"),
                 idml: None,
@@ -1419,6 +1583,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PDFX1A2003_STANDARD",
+                alias: "pdfx1a2003Standard",
                 value: 1395745075,
                 fourcc: Some("S1a3"),
                 idml: None,
@@ -1426,6 +1591,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PDFX32003_STANDARD",
+                alias: "pdfx32003Standard",
                 value: 1398289203,
                 fourcc: Some("SX33"),
                 idml: None,
@@ -1433,6 +1599,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PDFX42010_STANDARD",
+                alias: "pdfx42010Standard",
                 value: 1398289496,
                 fourcc: Some("SX4X"),
                 idml: None,
@@ -1446,6 +1613,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "RGB",
+                alias: "rgb",
                 value: 1666336578,
                 fourcc: Some("cRGB"),
                 idml: None,
@@ -1453,6 +1621,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GRAY",
+                alias: "gray",
                 value: 1766290041,
                 fourcc: Some("iGry"),
                 idml: None,
@@ -1466,6 +1635,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "LOW",
+                alias: "low",
                 value: 1701727351,
                 fourcc: Some("enLw"),
                 idml: None,
@@ -1473,6 +1643,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MEDIUM",
+                alias: "medium",
                 value: 1701727588,
                 fourcc: Some("enMd"),
                 idml: None,
@@ -1480,6 +1651,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HIGH",
+                alias: "high",
                 value: 1701726313,
                 fourcc: Some("enHi"),
                 idml: None,
@@ -1487,6 +1659,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MAXIMUM",
+                alias: "maximum",
                 value: 1701727608,
                 fourcc: Some("enMx"),
                 idml: None,
@@ -1500,6 +1673,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "PORTRAIT",
+                alias: "portrait",
                 value: 1751738216,
                 fourcc: Some("high"),
                 idml: None,
@@ -1507,6 +1681,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LANDSCAPE",
+                alias: "landscape",
                 value: 2003395685,
                 fourcc: Some("wide"),
                 idml: None,
@@ -1520,6 +1695,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ALL_PAGES",
+                alias: "allPages",
                 value: 1886547553,
                 fourcc: Some("prna"),
                 idml: None,
@@ -1533,6 +1709,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "RIGHT_HAND",
+                alias: "rightHand",
                 value: 1919382632,
                 fourcc: Some("rgth"),
                 idml: None,
@@ -1540,6 +1717,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_HAND",
+                alias: "leftHand",
                 value: 1818653800,
                 fourcc: Some("lfth"),
                 idml: None,
@@ -1547,6 +1725,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SINGLE_SIDED",
+                alias: "singleSided",
                 value: 1970496888,
                 fourcc: Some("usex"),
                 idml: None,
@@ -1560,6 +1739,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NORMAL",
+                alias: "normal",
                 value: 1852797549,
                 fourcc: Some("norm"),
                 idml: Some("Normal"),
@@ -1567,6 +1747,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OT_DENOMINATOR",
+                alias: "otDenominator",
                 value: 1884247140,
                 fourcc: Some("pOTd"),
                 idml: Some("OTDenominator"),
@@ -1574,6 +1755,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OT_NUMERATOR",
+                alias: "otNumerator",
                 value: 1884247150,
                 fourcc: Some("pOTn"),
                 idml: Some("OTNumerator"),
@@ -1581,6 +1763,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OT_SUBSCRIPT",
+                alias: "otSubscript",
                 value: 1884247138,
                 fourcc: Some("pOTb"),
                 idml: Some("OTSubscript"),
@@ -1588,6 +1771,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OT_SUPERSCRIPT",
+                alias: "otSuperscript",
                 value: 1884247155,
                 fourcc: Some("pOTs"),
                 idml: Some("OTSuperscript"),
@@ -1595,6 +1779,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SUBSCRIPT",
+                alias: "subscript",
                 value: 1935831907,
                 fourcc: Some("sbsc"),
                 idml: Some("Subscript"),
@@ -1602,6 +1787,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SUPERSCRIPT",
+                alias: "superscript",
                 value: 1936749411,
                 fourcc: Some("spsc"),
                 idml: Some("Superscript"),
@@ -1615,6 +1801,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ALL_RECORDS",
+                alias: "allRecords",
                 value: 1684881778,
                 fourcc: Some("dmAr"),
                 idml: None,
@@ -1622,6 +1809,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ONE_RECORD",
+                alias: "oneRecord",
                 value: 1684885362,
                 fourcc: Some("dmOr"),
                 idml: None,
@@ -1629,6 +1817,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RANGE",
+                alias: "range",
                 value: 1684886130,
                 fourcc: Some("dmRr"),
                 idml: None,
@@ -1642,6 +1831,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "SINGLE_RECORD",
+                alias: "singleRecord",
                 value: 1684886386,
                 fourcc: Some("dmSr"),
                 idml: None,
@@ -1649,6 +1839,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MULTIPLE_RECORD",
+                alias: "multipleRecord",
                 value: 1684884850,
                 fourcc: Some("dmMr"),
                 idml: None,
@@ -1662,6 +1853,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ADDING_CURRENT_DIMENSIONS_TO",
+                alias: "addingCurrentDimensionsTo",
                 value: 1215264592,
                 fourcc: Some("HowP"),
                 idml: None,
@@ -1669,6 +1861,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MULTIPLYING_CURRENT_DIMENSIONS_BY",
+                alias: "multiplyingCurrentDimensionsBy",
                 value: 1215264589,
                 fourcc: Some("HowM"),
                 idml: None,
@@ -1676,6 +1869,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "REPLACING_CURRENT_DIMENSIONS_WITH",
+                alias: "replacingCurrentDimensionsWith",
                 value: 1215264581,
                 fourcc: Some("HowE"),
                 idml: None,
@@ -1683,6 +1877,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RESHAPING_AREA_TO_RATIO",
+                alias: "reshapingAreaToRatio",
                 value: 1215264577,
                 fourcc: Some("HowA"),
                 idml: None,
@@ -1690,6 +1885,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RESHAPING_BORDER_TO_RATIO",
+                alias: "reshapingBorderToRatio",
                 value: 1215264595,
                 fourcc: Some("HowS"),
                 idml: None,
@@ -1703,6 +1899,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "SPREAD_ORIGIN",
+                alias: "spreadOrigin",
                 value: 1380143983,
                 fourcc: Some("RCSo"),
                 idml: Some("SpreadOrigin"),
@@ -1710,6 +1907,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PAGE_ORIGIN",
+                alias: "pageOrigin",
                 value: 1380143215,
                 fourcc: Some("RCPo"),
                 idml: Some("PageOrigin"),
@@ -1717,6 +1915,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SPINE_ORIGIN",
+                alias: "spineOrigin",
                 value: 1380143984,
                 fourcc: Some("RCSp"),
                 idml: Some("SpineOrigin"),
@@ -1730,6 +1929,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NONE",
+                alias: "none",
                 value: 1852796517,
                 fourcc: Some("none"),
                 idml: None,
@@ -1737,6 +1937,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DOWNSAMPLE",
+                alias: "downsample",
                 value: 1684951917,
                 fourcc: Some("dnSm"),
                 idml: None,
@@ -1744,6 +1945,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SUBSAMPLE",
+                alias: "subsample",
                 value: 1935823725,
                 fourcc: Some("sbSm"),
                 idml: None,
@@ -1751,6 +1953,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BICUBIC_DOWNSAMPLE",
+                alias: "bicubicDownsample",
                 value: 1650742125,
                 fourcc: Some("bdSm"),
                 idml: None,
@@ -1764,6 +1967,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "NO",
+                alias: "no",
                 value: 1852776480,
                 fourcc: Some("no  "),
                 idml: None,
@@ -1771,6 +1975,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "YES",
+                alias: "yes",
                 value: 2036691744,
                 fourcc: Some("yes "),
                 idml: None,
@@ -1778,31 +1983,11 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ASK",
+                alias: "ask",
                 value: 1634954016,
                 fourcc: Some("ask "),
                 idml: None,
                 source: Source::PublicDoc,
-            },
-            EnumValue {
-                name: "no",
-                value: 1852776480,
-                fourcc: None,
-                idml: None,
-                source: Source::Observed,
-            },
-            EnumValue {
-                name: "yes",
-                value: 2036691744,
-                fourcc: None,
-                idml: None,
-                source: Source::Observed,
-            },
-            EnumValue {
-                name: "ask",
-                value: 1634954016,
-                fourcc: None,
-                idml: None,
-                source: Source::Observed,
             },
         ],
     },
@@ -1812,6 +1997,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "UNKNOWN",
+                alias: "unknown",
                 value: 1433299822,
                 fourcc: Some("Unkn"),
                 idml: None,
@@ -1819,6 +2005,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "JAVASCRIPT",
+                alias: "javascript",
                 value: 1246973031,
                 fourcc: Some("JSLg"),
                 idml: None,
@@ -1826,6 +2013,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "UXPSCRIPT",
+                alias: "uxpscript",
                 value: 1431522407,
                 fourcc: Some("USLg"),
                 idml: None,
@@ -1833,6 +2021,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "APPLESCRIPT_LANGUAGE",
+                alias: "applescriptLanguage",
                 value: 1095978087,
                 fourcc: Some("ASLg"),
                 idml: None,
@@ -1840,6 +2029,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "VISUAL_BASIC",
+                alias: "visualBasic",
                 value: 1447185511,
                 fourcc: Some("VBLg"),
                 idml: None,
@@ -1853,6 +2043,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "ARABIC_COMMA",
+                alias: "arabicComma",
                 value: 1396798051,
                 fourcc: Some("SArc"),
                 idml: None,
@@ -1860,6 +2051,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ARABIC_KASHIDA",
+                alias: "arabicKashida",
                 value: 1396798059,
                 fourcc: Some("SArk"),
                 idml: None,
@@ -1867,6 +2059,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ARABIC_QUESTION_MARK",
+                alias: "arabicQuestionMark",
                 value: 1396797805,
                 fourcc: Some("SAqm"),
                 idml: None,
@@ -1874,6 +2067,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ARABIC_SEMICOLON",
+                alias: "arabicSemicolon",
                 value: 1396798307,
                 fourcc: Some("SAsc"),
                 idml: None,
@@ -1881,6 +2075,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AUTO_PAGE_NUMBER",
+                alias: "autoPageNumber",
                 value: 1396797550,
                 fourcc: Some("SApn"),
                 idml: None,
@@ -1888,6 +2083,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BULLET_CHARACTER",
+                alias: "bulletCharacter",
                 value: 1396862068,
                 fourcc: Some("SBlt"),
                 idml: None,
@@ -1895,6 +2091,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "COLUMN_BREAK",
+                alias: "columnBreak",
                 value: 1396927554,
                 fourcc: Some("SClB"),
                 idml: None,
@@ -1902,6 +2099,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "COPYRIGHT_SYMBOL",
+                alias: "copyrightSymbol",
                 value: 1396929140,
                 fourcc: Some("SCrt"),
                 idml: None,
@@ -1909,6 +2107,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DEGREE_SYMBOL",
+                alias: "degreeSymbol",
                 value: 1396991858,
                 fourcc: Some("SDgr"),
                 idml: None,
@@ -1916,6 +2115,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DISCRETIONARY_HYPHEN",
+                alias: "discretionaryHyphen",
                 value: 1396983920,
                 fourcc: Some("SDHp"),
                 idml: None,
@@ -1923,6 +2123,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DISCRETIONARY_LINE_BREAK",
+                alias: "discretionaryLineBreak",
                 value: 1397777484,
                 fourcc: Some("SPdL"),
                 idml: None,
@@ -1930,6 +2131,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DOTTED_CIRCLE",
+                alias: "dottedCircle",
                 value: 1399092323,
                 fourcc: Some("Sdtc"),
                 idml: None,
@@ -1937,6 +2139,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DOUBLE_LEFT_QUOTE",
+                alias: "doubleLeftQuote",
                 value: 1396984945,
                 fourcc: Some("SDLq"),
                 idml: None,
@@ -1944,6 +2147,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DOUBLE_RIGHT_QUOTE",
+                alias: "doubleRightQuote",
                 value: 1396986481,
                 fourcc: Some("SDRq"),
                 idml: None,
@@ -1951,6 +2155,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DOUBLE_STRAIGHT_QUOTE",
+                alias: "doubleStraightQuote",
                 value: 1396986737,
                 fourcc: Some("SDSq"),
                 idml: None,
@@ -1958,6 +2163,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ELLIPSIS_CHARACTER",
+                alias: "ellipsisCharacter",
                 value: 1397518451,
                 fourcc: Some("SLps"),
                 idml: None,
@@ -1965,6 +2171,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EM_DASH",
+                alias: "emDash",
                 value: 1397058884,
                 fourcc: Some("SEmD"),
                 idml: None,
@@ -1972,6 +2179,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EM_SPACE",
+                alias: "emSpace",
                 value: 1397058899,
                 fourcc: Some("SEmS"),
                 idml: None,
@@ -1979,6 +2187,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "END_NESTED_STYLE",
+                alias: "endNestedStyle",
                 value: 1396855379,
                 fourcc: Some("SBRS"),
                 idml: None,
@@ -1986,6 +2195,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EN_DASH",
+                alias: "enDash",
                 value: 1397059140,
                 fourcc: Some("SEnD"),
                 idml: None,
@@ -1993,6 +2203,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EN_SPACE",
+                alias: "enSpace",
                 value: 1397059155,
                 fourcc: Some("SEnS"),
                 idml: None,
@@ -2000,6 +2211,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "EVEN_PAGE_BREAK",
+                alias: "evenPageBreak",
                 value: 1397059650,
                 fourcc: Some("SEpB"),
                 idml: None,
@@ -2007,6 +2219,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FIGURE_SPACE",
+                alias: "figureSpace",
                 value: 1397122899,
                 fourcc: Some("SFgS"),
                 idml: None,
@@ -2014,6 +2227,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FIXED_WIDTH_NONBREAKING_SPACE",
+                alias: "fixedWidthNonbreakingSpace",
                 value: 1399746146,
                 fourcc: Some("Snnb"),
                 idml: None,
@@ -2021,6 +2235,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FLUSH_SPACE",
+                alias: "flushSpace",
                 value: 1397124179,
                 fourcc: Some("SFlS"),
                 idml: None,
@@ -2028,6 +2243,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FOOTNOTE_SYMBOL",
+                alias: "footnoteSymbol",
                 value: 1399221837,
                 fourcc: Some("SfnM"),
                 idml: None,
@@ -2035,6 +2251,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FORCED_LINE_BREAK",
+                alias: "forcedLineBreak",
                 value: 1397124194,
                 fourcc: Some("SFlb"),
                 idml: None,
@@ -2042,6 +2259,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FRAME_BREAK",
+                alias: "frameBreak",
                 value: 1397125698,
                 fourcc: Some("SFrB"),
                 idml: None,
@@ -2049,6 +2267,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HAIR_SPACE",
+                alias: "hairSpace",
                 value: 1397256787,
                 fourcc: Some("SHrS"),
                 idml: None,
@@ -2056,6 +2275,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HEBREW_GERESH",
+                alias: "hebrewGeresh",
                 value: 1397253989,
                 fourcc: Some("SHge"),
                 idml: None,
@@ -2063,6 +2283,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HEBREW_GERSHAYIM",
+                alias: "hebrewGershayim",
                 value: 1397254003,
                 fourcc: Some("SHgs"),
                 idml: None,
@@ -2070,6 +2291,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HEBREW_MAQAF",
+                alias: "hebrewMaqaf",
                 value: 1397252717,
                 fourcc: Some("SHbm"),
                 idml: None,
@@ -2077,6 +2299,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "HEBREW_SOF_PASUK",
+                alias: "hebrewSofPasuk",
                 value: 1397252723,
                 fourcc: Some("SHbs"),
                 idml: None,
@@ -2084,6 +2307,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INDENT_HERE_TAB",
+                alias: "indentHereTab",
                 value: 1397319796,
                 fourcc: Some("SIht"),
                 idml: None,
@@ -2091,6 +2315,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_TO_RIGHT_EMBEDDING",
+                alias: "leftToRightEmbedding",
                 value: 1399616101,
                 fourcc: Some("Slre"),
                 idml: None,
@@ -2098,6 +2323,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_TO_RIGHT_MARK",
+                alias: "leftToRightMark",
                 value: 1399616109,
                 fourcc: Some("Slrm"),
                 idml: None,
@@ -2105,6 +2331,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LEFT_TO_RIGHT_OVERRIDE",
+                alias: "leftToRightOverride",
                 value: 1399616111,
                 fourcc: Some("Slro"),
                 idml: None,
@@ -2112,6 +2339,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NEXT_PAGE_NUMBER",
+                alias: "nextPageNumber",
                 value: 1397649518,
                 fourcc: Some("SNpn"),
                 idml: None,
@@ -2119,6 +2347,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NONBREAKING_HYPHEN",
+                alias: "nonbreakingHyphen",
                 value: 1397645928,
                 fourcc: Some("SNbh"),
                 idml: None,
@@ -2126,6 +2355,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NONBREAKING_SPACE",
+                alias: "nonbreakingSpace",
                 value: 1397645907,
                 fourcc: Some("SNbS"),
                 idml: None,
@@ -2133,6 +2363,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ODD_PAGE_BREAK",
+                alias: "oddPageBreak",
                 value: 1397715010,
                 fourcc: Some("SOpB"),
                 idml: None,
@@ -2140,6 +2371,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PAGE_BREAK",
+                alias: "pageBreak",
                 value: 1397778242,
                 fourcc: Some("SPgB"),
                 idml: None,
@@ -2147,6 +2379,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PARAGRAPH_SYMBOL",
+                alias: "paragraphSymbol",
                 value: 1397776754,
                 fourcc: Some("SPar"),
                 idml: None,
@@ -2154,6 +2387,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "POP_DIRECTIONAL_FORMATTING",
+                alias: "popDirectionalFormatting",
                 value: 1399874662,
                 fourcc: Some("Spdf"),
                 idml: None,
@@ -2161,6 +2395,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PREVIOUS_PAGE_NUMBER",
+                alias: "previousPageNumber",
                 value: 1397780590,
                 fourcc: Some("SPpn"),
                 idml: None,
@@ -2168,6 +2403,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PUNCTUATION_SPACE",
+                alias: "punctuationSpace",
                 value: 1397780051,
                 fourcc: Some("SPnS"),
                 idml: None,
@@ -2175,6 +2411,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "QUARTER_SPACE",
+                alias: "quarterSpace",
                 value: 1397847379,
                 fourcc: Some("SQuS"),
                 idml: None,
@@ -2182,6 +2419,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "REGISTERED_TRADEMARK",
+                alias: "registeredTrademark",
                 value: 1397904493,
                 fourcc: Some("SRTm"),
                 idml: None,
@@ -2189,6 +2427,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_INDENT_TAB",
+                alias: "rightIndentTab",
                 value: 1397909876,
                 fourcc: Some("SRit"),
                 idml: None,
@@ -2196,6 +2435,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_TO_LEFT_EMBEDDING",
+                alias: "rightToLeftEmbedding",
                 value: 1400007781,
                 fourcc: Some("Srle"),
                 idml: None,
@@ -2203,6 +2443,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_TO_LEFT_MARK",
+                alias: "rightToLeftMark",
                 value: 1400007789,
                 fourcc: Some("Srlm"),
                 idml: None,
@@ -2210,6 +2451,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RIGHT_TO_LEFT_OVERRIDE",
+                alias: "rightToLeftOverride",
                 value: 1400007791,
                 fourcc: Some("Srlo"),
                 idml: None,
@@ -2217,6 +2459,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SECTION_MARKER",
+                alias: "sectionMarker",
                 value: 1400073805,
                 fourcc: Some("SsnM"),
                 idml: None,
@@ -2224,6 +2467,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SECTION_SYMBOL",
+                alias: "sectionSymbol",
                 value: 1400073811,
                 fourcc: Some("SsnS"),
                 idml: None,
@@ -2231,6 +2475,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SINGLE_LEFT_QUOTE",
+                alias: "singleLeftQuote",
                 value: 1397967985,
                 fourcc: Some("SSLq"),
                 idml: None,
@@ -2238,6 +2483,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SINGLE_RIGHT_QUOTE",
+                alias: "singleRightQuote",
                 value: 1397969521,
                 fourcc: Some("SSRq"),
                 idml: None,
@@ -2245,6 +2491,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SINGLE_STRAIGHT_QUOTE",
+                alias: "singleStraightQuote",
                 value: 1397969777,
                 fourcc: Some("SSSq"),
                 idml: None,
@@ -2252,6 +2499,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SIXTH_SPACE",
+                alias: "sixthSpace",
                 value: 1397975379,
                 fourcc: Some("SSiS"),
                 idml: None,
@@ -2259,6 +2507,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TEXT_VARIABLE",
+                alias: "textVariable",
                 value: 1397781622,
                 fourcc: Some("SPtv"),
                 idml: None,
@@ -2266,6 +2515,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "THIN_SPACE",
+                alias: "thinSpace",
                 value: 1398042195,
                 fourcc: Some("STnS"),
                 idml: None,
@@ -2273,6 +2523,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "THIRD_SPACE",
+                alias: "thirdSpace",
                 value: 1398040659,
                 fourcc: Some("SThS"),
                 idml: None,
@@ -2280,6 +2531,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TRADEMARK_SYMBOL",
+                alias: "trademarkSymbol",
                 value: 1398041963,
                 fourcc: Some("STmk"),
                 idml: None,
@@ -2287,6 +2539,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ZERO_WIDTH_JOINER",
+                alias: "zeroWidthJoiner",
                 value: 1400534890,
                 fourcc: Some("Szwj"),
                 idml: None,
@@ -2294,6 +2547,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ZERO_WIDTH_NONJOINER",
+                alias: "zeroWidthNonjoiner",
                 value: 1397780074,
                 fourcc: Some("SPnj"),
                 idml: None,
@@ -2307,6 +2561,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "CENTER_ALIGNMENT",
+                alias: "centerAlignment",
                 value: 1936998723,
                 fourcc: Some("stAC"),
                 idml: Some("CenterAlignment"),
@@ -2314,6 +2569,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INSIDE_ALIGNMENT",
+                alias: "insideAlignment",
                 value: 1936998729,
                 fourcc: Some("stAI"),
                 idml: Some("InsideAlignment"),
@@ -2321,6 +2577,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OUTSIDE_ALIGNMENT",
+                alias: "outsideAlignment",
                 value: 1936998735,
                 fourcc: Some("stAO"),
                 idml: Some("OutsideAlignment"),
@@ -2334,6 +2591,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "BOUNDING_BOX_TEXT_WRAP",
+                alias: "boundingBoxTextWrap",
                 value: 1651729523,
                 fourcc: Some("bsds"),
                 idml: Some("BoundingBoxTextWrap"),
@@ -2341,6 +2599,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CONTOUR",
+                alias: "contour",
                 value: 1835233134,
                 fourcc: Some("mcon"),
                 idml: Some("Contour"),
@@ -2348,6 +2607,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "JUMP_OBJECT_TEXT_WRAP",
+                alias: "jumpObjectTextWrap",
                 value: 1650552420,
                 fourcc: Some("band"),
                 idml: Some("JumpObjectTextWrap"),
@@ -2355,6 +2615,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NEXT_COLUMN_TEXT_WRAP",
+                alias: "nextColumnTextWrap",
                 value: 1853384306,
                 fourcc: Some("nxfr"),
                 idml: Some("NextColumnTextWrap"),
@@ -2362,6 +2623,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NONE",
+                alias: "none",
                 value: 1852796517,
                 fourcc: Some("none"),
                 idml: Some("None"),
@@ -2375,6 +2637,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "LIGHT_BLUE",
+                alias: "lightBlue",
                 value: 1766613612,
                 fourcc: Some("iLbl"),
                 idml: None,
@@ -2382,6 +2645,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "RED",
+                alias: "red",
                 value: 1767007588,
                 fourcc: Some("iRed"),
                 idml: None,
@@ -2389,6 +2653,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GREEN",
+                alias: "green",
                 value: 1766290030,
                 fourcc: Some("iGrn"),
                 idml: None,
@@ -2396,6 +2661,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BLUE",
+                alias: "blue",
                 value: 1765960821,
                 fourcc: Some("iBlu"),
                 idml: None,
@@ -2403,6 +2669,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "YELLOW",
+                alias: "yellow",
                 value: 1767468151,
                 fourcc: Some("iYlw"),
                 idml: None,
@@ -2410,6 +2677,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "MAGENTA",
+                alias: "magenta",
                 value: 1766680430,
                 fourcc: Some("iMgn"),
                 idml: None,
@@ -2417,6 +2685,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CYAN",
+                alias: "cyan",
                 value: 1766029678,
                 fourcc: Some("iCyn"),
                 idml: None,
@@ -2424,6 +2693,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GRAY",
+                alias: "gray",
                 value: 1766290041,
                 fourcc: Some("iGry"),
                 idml: None,
@@ -2431,6 +2701,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BLACK",
+                alias: "black",
                 value: 1765960811,
                 fourcc: Some("iBlk"),
                 idml: None,
@@ -2438,6 +2709,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ORANGE",
+                alias: "orange",
                 value: 1766814318,
                 fourcc: Some("iOrn"),
                 idml: None,
@@ -2445,6 +2717,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DARK_GREEN",
+                alias: "darkGreen",
                 value: 1766090610,
                 fourcc: Some("iDgr"),
                 idml: None,
@@ -2452,6 +2725,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TEAL",
+                alias: "teal",
                 value: 1767138668,
                 fourcc: Some("iTel"),
                 idml: None,
@@ -2459,6 +2733,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TAN",
+                alias: "tan",
                 value: 1767137646,
                 fourcc: Some("iTan"),
                 idml: None,
@@ -2466,6 +2741,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BROWN",
+                alias: "brown",
                 value: 1765962350,
                 fourcc: Some("iBrn"),
                 idml: None,
@@ -2473,6 +2749,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "VIOLET",
+                alias: "violet",
                 value: 1767271540,
                 fourcc: Some("iVlt"),
                 idml: None,
@@ -2480,6 +2757,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GOLD",
+                alias: "gold",
                 value: 1766288484,
                 fourcc: Some("iGld"),
                 idml: None,
@@ -2487,6 +2765,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "DARK_BLUE",
+                alias: "darkBlue",
                 value: 1766089324,
                 fourcc: Some("iDbl"),
                 idml: None,
@@ -2494,6 +2773,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PINK",
+                alias: "pink",
                 value: 1766878827,
                 fourcc: Some("iPnk"),
                 idml: None,
@@ -2501,6 +2781,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LAVENDER",
+                alias: "lavender",
                 value: 1766618734,
                 fourcc: Some("iLvn"),
                 idml: None,
@@ -2508,6 +2789,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BRICK_RED",
+                alias: "brickRed",
                 value: 1765962340,
                 fourcc: Some("iBrd"),
                 idml: None,
@@ -2515,6 +2797,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OLIVE_GREEN",
+                alias: "oliveGreen",
                 value: 1766812790,
                 fourcc: Some("iOlv"),
                 idml: None,
@@ -2522,6 +2805,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PEACH",
+                alias: "peach",
                 value: 1766876008,
                 fourcc: Some("iPch"),
                 idml: None,
@@ -2529,6 +2813,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "BURGUNDY",
+                alias: "burgundy",
                 value: 1765962343,
                 fourcc: Some("iBrg"),
                 idml: None,
@@ -2536,6 +2821,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "GRASS_GREEN",
+                alias: "grassGreen",
                 value: 1766287218,
                 fourcc: Some("iGgr"),
                 idml: None,
@@ -2543,6 +2829,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "OCHRE",
+                alias: "ochre",
                 value: 1766810482,
                 fourcc: Some("iOcr"),
                 idml: None,
@@ -2550,6 +2837,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "PURPLE",
+                alias: "purple",
                 value: 1766879856,
                 fourcc: Some("iPrp"),
                 idml: None,
@@ -2557,6 +2845,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "LIGHT_GRAY",
+                alias: "lightGray",
                 value: 1766614898,
                 fourcc: Some("iLgr"),
                 idml: None,
@@ -2570,6 +2859,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "SCRIPT_REQUEST",
+                alias: "scriptRequest",
                 value: 1699967573,
                 fourcc: Some("eSrU"),
                 idml: None,
@@ -2577,6 +2867,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "ENTIRE_SCRIPT",
+                alias: "entireScript",
                 value: 1699963733,
                 fourcc: Some("eScU"),
                 idml: None,
@@ -2584,6 +2875,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "AUTO_UNDO",
+                alias: "autoUndo",
                 value: 1699963221,
                 fourcc: Some("eSaU"),
                 idml: None,
@@ -2591,6 +2883,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "FAST_ENTIRE_SCRIPT",
+                alias: "fastEntireScript",
                 value: 1699964501,
                 fourcc: Some("eSfU"),
                 idml: None,
@@ -2604,6 +2897,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "INTERACT_WITH_ALL",
+                alias: "interactWithAll",
                 value: 1699311169,
                 fourcc: Some("eInA"),
                 idml: None,
@@ -2611,6 +2905,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "INTERACT_WITH_ALERTS",
+                alias: "interactWithAlerts",
                 value: 1699311170,
                 fourcc: Some("eInB"),
                 idml: None,
@@ -2618,6 +2913,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "NEVER_INTERACT",
+                alias: "neverInteract",
                 value: 1699640946,
                 fourcc: Some("eNvr"),
                 idml: None,
@@ -2631,6 +2927,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "BOTTOM_ALIGN",
+                alias: "bottomAlign",
                 value: 1651471469,
                 fourcc: Some("botm"),
                 idml: Some("BottomAlign"),
@@ -2638,6 +2935,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "CENTER_ALIGN",
+                alias: "centerAlign",
                 value: 1667591796,
                 fourcc: Some("cent"),
                 idml: Some("CenterAlign"),
@@ -2645,6 +2943,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "JUSTIFY_ALIGN",
+                alias: "justifyAlign",
                 value: 1785951334,
                 fourcc: Some("jstf"),
                 idml: Some("JustifyAlign"),
@@ -2652,6 +2951,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "TOP_ALIGN",
+                alias: "topAlign",
                 value: 1953460256,
                 fourcc: Some("top "),
                 idml: Some("TopAlign"),
@@ -2665,6 +2965,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "UTF8",
+                alias: "utf8",
                 value: 1937134904,
                 fourcc: Some("svU8"),
                 idml: None,
@@ -2672,6 +2973,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "UTF16",
+                alias: "utf16",
                 value: 1937125686,
                 fourcc: Some("sv16"),
                 idml: None,
@@ -2679,6 +2981,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "SHIFT_JIS",
+                alias: "shiftJIS",
                 value: 1249077875,
                 fourcc: Some("Jsjs"),
                 idml: None,
@@ -2692,6 +2995,7 @@ pub static ENUMS: &[EnumDef] = &[
         values: &[
             EnumValue {
                 name: "MERGE_IMPORT",
+                alias: "mergeImport",
                 value: 1481469289,
                 fourcc: Some("XMmi"),
                 idml: None,
@@ -2699,6 +3003,7 @@ pub static ENUMS: &[EnumDef] = &[
             },
             EnumValue {
                 name: "APPEND_IMPORT",
+                alias: "appendImport",
                 value: 1481466217,
                 fourcc: Some("XMai"),
                 idml: None,

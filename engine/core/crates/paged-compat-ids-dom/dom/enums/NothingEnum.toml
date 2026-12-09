@@ -7,10 +7,3 @@ name = "NOTHING"
 fourcc = "nada"
 value = 1851876449
 source = "public-doc"
-
-# The lower-case alias scripts write (`NothingEnum.nothing`): the same value.
-
-[[value]]
-name = "nothing"
-value = 1851876449
-source = "observed"

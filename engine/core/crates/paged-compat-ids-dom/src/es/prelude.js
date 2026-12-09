@@ -577,4 +577,16 @@
       configurable: true,
     });
   }
+  // ExtendScript's `description` is the message under a second name
+  // (engine ADR 1370): read it, or write it and the message changes too.
+  Object.defineProperty(Error.prototype, "description", {
+    get: function () {
+      return this.message;
+    },
+    set: function (v) {
+      this.message = v;
+    },
+    enumerable: false,
+    configurable: true,
+  });
 });

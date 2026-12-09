@@ -375,22 +375,22 @@ pub(crate) fn ensure_symbol(ctx: &mut Context) {
     });
 }
 
-/// The object holding enumeration `e`'s values (`SaveOptions`).
+/// The object holding enumeration `e`'s values (`SaveOptions`): each
+/// value under its name, enumerable, and under its script alias
+/// (`SaveOptions.no`, engine ADR 1370), not enumerated, as InDesign's
+/// `reflect.properties` leaves the aliases out.
 pub(crate) fn enumeration(ctx: &mut Context, e: usize) -> JsObject {
-    // An alias (`NothingEnum.nothing`) is the value of its number.
-    let canonical = |v: usize| {
-        let n = ENUMS[e].values[v].value;
-        ENUMS[e]
-            .values
-            .iter()
-            .position(|x| x.value == n)
-            .unwrap_or(v)
-    };
-    let values: Vec<(&'static str, JsObject)> = (0..ENUMS[e].values.len())
-        .map(|v| (ENUMS[e].values[v].name, enum_object(ctx, e, canonical(v))))
+    let values: Vec<(&'static str, &'static str, JsObject)> = (0..ENUMS[e].values.len())
+        .map(|v| {
+            let def = &ENUMS[e].values[v];
+            (def.name, def.alias, enum_object(ctx, e, v))
+        })
         .collect();
     let mut init = ObjectInitializer::new(ctx);
-    for (name, obj) in values {
+    for (name, alias, obj) in values {
+        if alias != name {
+            init.property(js_string!(alias), obj.clone(), Attribute::empty());
+        }
         init.property(js_string!(name), obj, Attribute::ENUMERABLE);
     }
     init.build()
@@ -887,6 +887,7 @@ fn get_property(
                 text::get(ctx, r, class, member, resolver)
             }
             "xml-member" => xml::get(ctx, r, class, member),
+            "active-script" => scripts::active_script(ctx, class, member),
             _ => doc::native(ctx, r, class, member, resolver),
         },
         Bind::Session { op: "host-name" } => {

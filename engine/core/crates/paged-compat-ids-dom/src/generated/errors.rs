@@ -263,4 +263,10 @@ pub static ERRORS: &[ErrorDef] = &[
         message: "XPath expression error",
         source: Source::Observed,
     },
+    ErrorDef {
+        code: "noActiveScriptFile",
+        number: 30490,
+        message: "The current active script is not associated with a file.",
+        source: Source::Observed,
+    },
 ];

@@ -16,6 +16,7 @@ source = "observed"
 
 [[value]]
 name = "SHIFT_JIS"
+alias = "shiftJIS"
 fourcc = "Jsjs"
 value = 1249077875
 source = "observed"

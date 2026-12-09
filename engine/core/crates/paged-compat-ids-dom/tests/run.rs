@@ -384,6 +384,59 @@ fn extendscript_runs_its_legacy_syntax() {
     assert_eq!((e.paged_code.as_str(), e.line), ("include", Some(2)));
 }
 
+/// Engine ADR 1370 — `app.activeScript` is the running script's file (a
+/// file `doScript` runs, its own); text and functions have none (30490);
+/// `description` is an error's message under a second name.
+#[test]
+fn the_active_script_is_the_running_script_s_file() {
+    let (_dir, mut host) = host();
+    let path = VPath::parse("/scripts/job.jsx").unwrap();
+    host.fs()
+        .write(
+            &path,
+            b"var f = app.activeScript; [f.name, f.fsName, f instanceof File]",
+        )
+        .unwrap();
+    let mut req = request(Language::ExtendScript, "");
+    req.origin = Origin::File(path);
+    let out = run(&mut host, req);
+    assert_eq!(
+        out.result,
+        IdsValue::List(vec![
+            IdsValue::String("job.jsx".into()),
+            IdsValue::String("/scripts/job.jsx".into()),
+            IdsValue::Bool(true),
+        ])
+    );
+    let e = err(&mut host, "app.activeScript");
+    assert_eq!(
+        (e.number, e.paged_code.as_str()),
+        (30490, "noActiveScriptFile")
+    );
+    let helper = r#"
+        var h = File("/scripts/helper.jsx");
+        h.open("w"); h.write("app.activeScript.name"); h.close();
+        var inFn;
+        try { app.doScript(function () { return app.activeScript; }); } catch (e) { inFn = e.number; }
+        [app.doScript(h, ScriptLanguage.JAVASCRIPT), inFn]
+    "#;
+    assert_eq!(
+        ok(&mut host, helper),
+        IdsValue::List(vec![
+            IdsValue::String("helper.jsx".into()),
+            IdsValue::Int(30490)
+        ])
+    );
+    assert_eq!(
+        ok(
+            &mut host,
+            "var m = new Error('a'); m.description = 'b'; \
+             try { nope.x } catch (e) { [e.description === e.message, m.message] }"
+        ),
+        IdsValue::List(vec![IdsValue::Bool(true), IdsValue::String("b".into())])
+    );
+}
+
 #[test]
 fn a_script_file_is_read_from_the_sandbox() {
     let (_dir, mut host) = host();
@@ -409,6 +462,39 @@ fn a_script_file_is_read_from_the_sandbox() {
         out.script_args_out,
         vec![("k".to_string(), "v".to_string())]
     );
+}
+
+/// Engine ADR 1370 — the census counts the UXP layer's names as served;
+/// the list it counts is what a UXP run answers.
+#[test]
+fn the_uxp_layer_answers_the_names_the_census_counts() {
+    let (_dir, mut host) = host();
+    let out = run(
+        &mut host,
+        request(
+            Language::Uxp,
+            &format!(
+                "require('uxp').script.setResult({})",
+                paged_compat_ids_dom::UXP_LISTING
+            ),
+        ),
+    );
+    assert!(out.error.is_none(), "{:?}", out.error);
+    let IdsValue::String(listed) = out.result else {
+        panic!("{:?}", out.result);
+    };
+    let listed: Vec<&str> = listed.lines().collect();
+    assert_eq!(listed, paged_compat_ids_dom::UXP_MEMBERS);
+    let names = paged_compat_ids_dom::es::runtime_member_names();
+    for n in [
+        "localFileSystem",
+        "storage",
+        "warn",
+        "nativePath",
+        "setResult",
+    ] {
+        assert!(names.iter().any(|x| x == n), "the runtime answers {n}");
+    }
 }
 
 #[test]

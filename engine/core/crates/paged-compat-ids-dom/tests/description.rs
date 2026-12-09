@@ -352,6 +352,7 @@ fn an_idml_spelling_must_be_a_value_of_its_row() {
         values: leak(vec![
             EnumValue {
                 name: "BUTT",
+                alias: "butt",
                 value: 1,
                 fourcc: None,
                 idml: Some("ButtEndCap"),
@@ -359,6 +360,7 @@ fn an_idml_spelling_must_be_a_value_of_its_row() {
             },
             EnumValue {
                 name: "FLAT",
+                alias: "flat",
                 value: 2,
                 fourcc: None,
                 idml: Some("FlatEndCap"),
@@ -390,6 +392,7 @@ fn an_idml_spelling_must_be_a_value_of_its_row() {
         catalog: None,
         values: leak(vec![EnumValue {
             name: "ROUND",
+            alias: "round",
             value: 1,
             fourcc: None,
             idml: Some("Roundish"),

@@ -1,0 +1,26 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "enum-aliases",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "42adcd9084c55e51c05542dac23e632f2da099947e43229ea0e1026a2dec1522",
+  "result": [
+    332,
+    [],
+    "NO",
+    "NOTHING",
+    true,
+    3
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

@@ -1,0 +1,8 @@
+# Engine ADR 1370: the running script's file and an error's description.
+description = "app.activeScript as a File, script text without one (30490), e.description"
+covers = ["activeScript", "description"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

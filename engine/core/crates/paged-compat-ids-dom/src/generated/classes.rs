@@ -431,6 +431,16 @@ pub static CLASSES: &[ClassDef] = &[
                 needs: None,
                 default: None,
             },
+            MemberDef {
+                name: "activeScript",
+                kind: MemberKind::Property,
+                ty: "file",
+                units: Units::None,
+                access: Access::R,
+                bind: Bind::Native { resolver: "active-script" },
+                needs: None,
+                default: None,
+            },
         ],
     },
     ClassDef {

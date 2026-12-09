@@ -210,3 +210,11 @@ bind = "native:preflight-profiles"
 name = "preflightProcesses"
 type = "PreflightProcesses"
 bind = "native:preflight-processes"
+
+# The file of the script running (engine ADR 1370): the script's own, or a
+# file `doScript` runs; script text has none (InDesign's 30490). A new File
+# on every read, as InDesign answers.
+[[member]]
+name = "activeScript"
+type = "file"
+bind = "native:active-script"
