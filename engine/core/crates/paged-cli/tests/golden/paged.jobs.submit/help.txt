@@ -1,0 +1,30 @@
+$ paged jobs submit --help
+--- exit: 0
+--- stdout
+Submit a job (a JSON file, or `-` for stdin) and print its status.
+
+An input `{"path": "doc.idml", "file": "local/doc.idml"}` is sent with the job (the file is read relative to the job file).
+
+Usage: paged jobs submit [OPTIONS] <SPEC>
+
+Arguments:
+  <SPEC>
+          The job file, or `-`
+
+Options:
+      --wait
+          Wait until the job has finished
+
+      --out <DIR>
+          Wait, then download the outputs into this folder
+
+      --json
+          Print the status as JSON
+
+      --server <URL>
+          The job server. Default: `$PAGED_JOBS_URL`, else `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

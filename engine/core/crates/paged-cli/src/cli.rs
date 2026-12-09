@@ -554,11 +554,23 @@ pub enum Command {
         #[command(subcommand)]
         what: IdsCommand,
     },
+    /// paged's job API: serve it, and submit, watch, fetch, cancel and list
+    /// jobs (engine ADRs 1360-1362).
+    ///
+    /// A job is one operation (`export`, `dataMerge`, `relink`, `info`,
+    /// `package`, `script`) on files fetched from URLs, read from the
+    /// server's mounts or sent with it; it runs on one of the server's
+    /// instances through the functions the commands call, and its outputs
+    /// are served at signed, expiring URLs or uploaded where it says.
+    Jobs {
+        #[command(subcommand)]
+        what: JobsCommand,
+    },
     /// An instance of a server, started by its supervisor (engine ADR 1328):
     /// not for use by hand, and not part of the command reference.
     #[command(name = "internal-instance", hide = true)]
     InternalInstance {
-        /// The server the instance belongs to: `serve` or `ids`.
+        /// The server the instance belongs to: `serve`, `ids` or `jobs`.
         kind: String,
         /// The instance's settings, as JSON.
         config: String,
@@ -572,6 +584,169 @@ pub enum IsolationArg {
     Process,
     /// Each instance a thread of the server.
     Thread,
+}
+
+/// The job server a client command calls.
+#[derive(Debug, Clone, clap::Args)]
+pub struct JobServer {
+    /// The job server. Default: `$PAGED_JOBS_URL`, else
+    /// `http://127.0.0.1:8090`. The API key is `$PAGED_API_KEY`.
+    #[arg(long, value_name = "URL")]
+    pub server: Option<String>,
+}
+
+// A command line parses one of these once: boxing the server's flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, clap::Subcommand)]
+pub enum JobsCommand {
+    /// Serve the job API (`/jobs`), and with `--ids-cloud` the cloud REST
+    /// routes of InDesign's server-side APIs beside it (`/v3`, `/v4`).
+    ///
+    /// Without API keys the server listens on a loopback address only;
+    /// with them (`--api-key-file`, or `$PAGED_API_KEYS` comma-separated)
+    /// every call but a signed output URL sends one as the bearer token or
+    /// `x-api-key`. Nothing is fetched until `--allow-origin` lists an
+    /// origin, and never from a loopback, private or link-local address
+    /// unless `--allow-private-addresses` says so.
+    Serve {
+        /// Port to listen on.
+        #[arg(long, default_value_t = 8090)]
+        port: u16,
+        /// Address to bind. Any but a loopback address needs API keys.
+        #[arg(long, default_value = "127.0.0.1")]
+        bind: String,
+        /// Instances: jobs run at once. Default: the machine's parallelism.
+        #[arg(long, value_name = "N")]
+        instances: Option<usize>,
+        /// Where an instance runs: `process` (a supervised child process,
+        /// restarted after a crash, a time limit or a cancel) or `thread`.
+        #[arg(long, value_enum, default_value_t = IsolationArg::Process)]
+        isolation: IsolationArg,
+        /// A job's operation's time limit in seconds; past it the instance
+        /// is restarted and the job fails. Default: none.
+        #[arg(long, value_name = "SECONDS")]
+        job_timeout: Option<f64>,
+        /// Where the jobs' folders are kept. Default: `paged-jobs` in the
+        /// system's temporary folder.
+        #[arg(long, value_name = "DIR")]
+        store: Option<PathBuf>,
+        /// How long a finished job and its outputs are kept, in hours.
+        #[arg(long, value_name = "HOURS", default_value_t = 24.0)]
+        retention: f64,
+        /// The most jobs kept; the oldest finished go first.
+        #[arg(long, value_name = "N", default_value_t = 1000)]
+        max_jobs: usize,
+        /// The most jobs waiting; one more is answered 429.
+        #[arg(long, value_name = "N", default_value_t = 256)]
+        max_queued: usize,
+        /// The most bytes of a job's inputs, and of one fetched file.
+        #[arg(long, value_name = "BYTES", default_value_t = 1 << 30)]
+        max_input_bytes: u64,
+        /// How long a signed output URL lives, in seconds.
+        #[arg(long, value_name = "SECONDS", default_value_t = 3600.0)]
+        url_ttl: f64,
+        /// An origin inputs are fetched from and outputs uploaded to,
+        /// repeatable: `https://bucket.example.com`, `https://*.example.com`
+        /// (any subdomain) or `*` (any public origin). Redirects are
+        /// followed only to listed origins.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        /// Let a listed origin resolve to a loopback, private or
+        /// link-local address (a test server; never on a shared network).
+        #[arg(long)]
+        allow_private_addresses: bool,
+        /// One fetch's or upload's time limit, in seconds.
+        #[arg(long, value_name = "SECONDS", default_value_t = 120.0)]
+        fetch_timeout: f64,
+        /// A folder of the server's a job's `local` inputs read from,
+        /// repeatable: `--mount /in=./inputs`.
+        #[arg(long = "mount", value_name = "VPATH=DIR")]
+        mounts: Vec<String>,
+        /// A folder a job's `local` outputs are written to, repeatable.
+        #[arg(long = "mount-writable", value_name = "VPATH=DIR")]
+        mounts_writable: Vec<String>,
+        /// The API keys, one a line (`#` starts a comment).
+        #[arg(long, value_name = "FILE")]
+        api_key_file: Option<PathBuf>,
+        /// The key output URLs are signed with (32 bytes or more), so
+        /// they outlive a restart. Default: a new random key each start.
+        #[arg(long, value_name = "FILE")]
+        signing_key_file: Option<PathBuf>,
+        /// The address clients reach the server at, for the URLs it
+        /// answers (`https://jobs.example.com`). Default: the bound one.
+        #[arg(long, value_name = "URL")]
+        public_url: Option<String>,
+        /// Serve the cloud REST routes of InDesign's server-side APIs too
+        /// (`/v3/create-rendition`, `/v3/merge-data`, … and `/v3/status`),
+        /// mapped onto the job API (PM-0022).
+        #[arg(long)]
+        ids_cloud: bool,
+        /// Serve the admin endpoint (status, instances, restart, shutdown)
+        /// on this port.
+        #[arg(long, value_name = "PORT")]
+        admin_port: Option<u16>,
+        /// A configuration home: `fonts/` every document opens with,
+        /// `profiles/` (export profiles), `logs/` (made when missing).
+        #[arg(long, value_name = "DIR")]
+        home: Option<PathBuf>,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Submit a job (a JSON file, or `-` for stdin) and print its status.
+    ///
+    /// An input `{"path": "doc.idml", "file": "local/doc.idml"}` is sent
+    /// with the job (the file is read relative to the job file).
+    Submit {
+        /// The job file, or `-`.
+        spec: PathBuf,
+        /// Wait until the job has finished.
+        #[arg(long)]
+        wait: bool,
+        /// Wait, then download the outputs into this folder.
+        #[arg(long, value_name = "DIR")]
+        out: Option<PathBuf>,
+        /// Print the status as JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        server: JobServer,
+    },
+    /// Print a job's status.
+    Status {
+        /// The job's id.
+        id: String,
+        /// Print the status as JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        server: JobServer,
+    },
+    /// Download a finished job's outputs.
+    Result {
+        /// The job's id.
+        id: String,
+        /// The folder to write them into.
+        #[arg(long, value_name = "DIR")]
+        out: PathBuf,
+        #[command(flatten)]
+        server: JobServer,
+    },
+    /// Cancel a waiting or running job.
+    Cancel {
+        /// The job's id.
+        id: String,
+        #[command(flatten)]
+        server: JobServer,
+    },
+    /// List the jobs the server keeps, the newest first.
+    List {
+        /// Print the list as JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        server: JobServer,
+    },
 }
 
 #[derive(Debug, clap::Subcommand)]

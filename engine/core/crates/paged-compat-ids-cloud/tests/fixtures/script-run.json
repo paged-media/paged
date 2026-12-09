@@ -1,0 +1,21 @@
+{
+  "assets": [
+    {
+      "source": { "url": "https://storage.example/in/report.idml?sig=one" },
+      "destination": "report.idml"
+    }
+  ],
+  "params": {
+    "greeting": "hello",
+    "pages": [1, 2],
+    "generalSettings": {
+      "appLogs": { "logsRelativePath": "logs/run.log" }
+    }
+  },
+  "outputs": [
+    {
+      "source": "result.pdf",
+      "destination": { "url": "https://storage.example/out/result.pdf?sig=two" }
+    }
+  ]
+}

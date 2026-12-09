@@ -1,0 +1,22 @@
+{
+  "jobId": "4c3a1d2e-0000-4000-8000-000000000001",
+  "status": "succeeded",
+  "timestamp": "2026-12-08T10:00:00Z",
+  "data": {
+    "outputs": [
+      {
+        "input": "flyer.idml",
+        "renditions": [{ "pageIndex": 1, "path": ["flyer.jpg"] }]
+      }
+    ]
+  },
+  "outputs": [
+    {
+      "destination": { "url": "https://storage.example/out/flyer.jpg?sig=two" },
+      "source": "flyer.jpg"
+    }
+  ],
+  "paging": {
+    "nextUrl": "http://jobs.test/v3/status/4c3a1d2e-0000-4000-8000-000000000001?size=1&page=1"
+  }
+}

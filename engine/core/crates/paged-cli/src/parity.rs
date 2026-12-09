@@ -295,6 +295,47 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         },
     ),
     (
+        "jobs serve",
+        Counterpart::Process {
+            reason: "a process mode: the job API (engine ADR 1360), whose operations run \
+                     export, data merge, relink, the reports, package and scripts on an \
+                     application host through the functions these commands call",
+        },
+    ),
+    (
+        "jobs submit",
+        Counterpart::Process {
+            reason: "a client of the job API: it sends a job to a server; the job's operation \
+                     is the command's own (export, data merge, …)",
+        },
+    ),
+    (
+        "jobs status",
+        Counterpart::Process {
+            reason: "a client of the job API: it reads a job's status from a server; no \
+                     document is open",
+        },
+    ),
+    (
+        "jobs result",
+        Counterpart::Process {
+            reason: "a client of the job API: it downloads a finished job's outputs; no \
+                     document is open",
+        },
+    ),
+    (
+        "jobs cancel",
+        Counterpart::Process {
+            reason: "a client of the job API: it cancels a job on a server; no document is open",
+        },
+    ),
+    (
+        "jobs list",
+        Counterpart::Process {
+            reason: "a client of the job API: it lists a server's jobs; no document is open",
+        },
+    ),
+    (
         "ids run",
         Counterpart::Process {
             reason:

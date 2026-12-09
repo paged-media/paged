@@ -1,0 +1,13 @@
+{
+  "manifestVersion": "1.0.0",
+  "name": "reports/export-first-page",
+  "version": "1.2.0",
+  "host": {
+    "app": "indesign",
+    "appVersionStrategy": "fixed_major_version",
+    "majorAppVersion": "20"
+  },
+  "apiEntryPoints": [
+    { "type": "capability", "path": "main.jsx", "language": "extendscript" }
+  ]
+}

@@ -68,6 +68,12 @@ members = [
     # Its script census (engine ADR 1321), a developer tool.
     "crates/paged-compat-ids-census",
     "crates/paged-compat-ids-soap",
+    # Engine ADR 1363 — the cloud REST routes of InDesign's server-side APIs,
+    # an adapter of paged's job API.
+    "crates/paged-compat-ids-cloud",
+    # Engine ADRs 1360–1362 — paged's asynchronous job API: a service of
+    # paged-serve whose jobs run on its instances; the one fetch policy.
+    "crates/paged-jobs",
     "crates/paged-run",
     "crates/paged-cli",
     "crates/paged-host",

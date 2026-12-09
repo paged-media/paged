@@ -729,6 +729,7 @@ fn sources() -> String {
         include_str!("golden_document.rs"),
         include_str!("golden_read.rs"),
         include_str!("golden_hosts.rs"),
+        include_str!("golden_jobs.rs"),
         include_str!("golden_links.rs"),
         include_str!("golden_xml.rs"),
     ]
@@ -770,6 +771,10 @@ const NO_EXIT_ZERO: &[(&str, &str)] = &[
     (
         "paged ids serve",
         "serves until it is killed, so its success golden is the SOAP exchange (`call.txt`): the greeting, a RunScript, a BeginSession, a fault",
+    ),
+    (
+        "paged jobs serve",
+        "serves until it is killed, so its success golden is the HTTP exchange (`call.txt`): the greeting, health, a refused origin, no such job, the cloud routes' version",
     ),
 ];
 

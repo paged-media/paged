@@ -354,6 +354,75 @@ fn main() -> Result<()> {
                 },
             ),
         },
+        Command::Jobs { what } => {
+            use paged_cli::cli::JobsCommand;
+            use paged_cli::jobs::{self, ClientArgs};
+            let client = |s: paged_cli::cli::JobServer| ClientArgs { server: s.server };
+            match what {
+                JobsCommand::Serve {
+                    port,
+                    bind,
+                    instances,
+                    isolation,
+                    job_timeout,
+                    store,
+                    retention,
+                    max_jobs,
+                    max_queued,
+                    max_input_bytes,
+                    url_ttl,
+                    allow_origins,
+                    allow_private_addresses,
+                    fetch_timeout,
+                    mounts,
+                    mounts_writable,
+                    api_key_file,
+                    signing_key_file,
+                    public_url,
+                    ids_cloud,
+                    admin_port,
+                    home,
+                    assets,
+                } => jobs::serve(jobs::ServeArgs {
+                    port,
+                    bind,
+                    instances,
+                    isolation,
+                    job_timeout,
+                    store,
+                    retention_hours: retention,
+                    max_jobs,
+                    max_queued,
+                    max_input_bytes,
+                    url_ttl,
+                    allow_origins,
+                    allow_private_addresses,
+                    fetch_timeout,
+                    mounts,
+                    mounts_writable,
+                    api_key_file,
+                    signing_key_file,
+                    public_url,
+                    ids_cloud,
+                    admin_port,
+                    home,
+                    assets,
+                }),
+                JobsCommand::Submit {
+                    spec,
+                    wait,
+                    out,
+                    json,
+                    server,
+                } => jobs::submit(&client(server), &spec, wait, out.as_deref(), json),
+                JobsCommand::Status { id, json, server } => {
+                    jobs::status(&client(server), &id, json)
+                }
+                JobsCommand::Result { id, out, server } => jobs::result(&client(server), &id, &out),
+                JobsCommand::Cancel { id, server } => jobs::cancel(&client(server), &id),
+                JobsCommand::List { json, server } => jobs::list(&client(server), json),
+            }
+        }
         Command::Links { what } => match what {
             paged_cli::cli::LinksCommand::List { doc, json, assets } => {
                 paged_cli::links::list(&doc, &assets, json)

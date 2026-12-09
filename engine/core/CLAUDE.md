@@ -207,6 +207,16 @@ serve` (alias `engine-serve`) is paged's HTTP API on it. Native only; a core-ci 
   sessions bound to their connection and an instance, InDesign Server's whole flag table
   (`flags::FLAGS` = `docs/automation/ids-flags.md`, held by a test; ADR 1329); `paged ids
 serve/run/wsdl`.
+- `crates/paged-jobs/` — paged's asynchronous job API (ADRs 1360–1362): submit, status, results,
+  cancel and list; a store with retention and limits; a job's operation runs on `paged-serve`'s
+  instances through the functions the command line calls; inputs fetched and outputs uploaded
+  under the one fetch policy (`fetch.rs`, moved from `paged-cli`; `stub.rs` is the tests'
+  presigned-URL stand-in); signed output URLs; API keys. `paged jobs serve|submit|…`. Native only.
+- `crates/paged-compat-ids-cloud/` — InDesign's cloud REST routes as an adapter of the job API
+  (ADRs 1363–1364): the request shapes, each field mapped, held at paged's behaviour or refused
+  and counted, the documented status and error shapes, custom script bundles run by the
+  adapter's runners. Mounted by `paged jobs serve --ids-cloud`; the field table is
+  `docs/automation/jobs.md`.
 - `crates/paged-gen/` — IDML fixture generator (the `paged-gen` bin).
 - `crates/paged-sdk/` — published SDK wasm surface: a WebGPU
   `ViewerSession` (load IDML → present to OffscreenCanvas/Canvas via

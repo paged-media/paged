@@ -4257,6 +4257,7 @@ dependencies = [
  "image",
  "paged-canvas",
  "paged-color",
+ "paged-compat-ids-cloud",
  "paged-compat-ids-dom",
  "paged-compat-ids-soap",
  "paged-data-core",
@@ -4268,6 +4269,7 @@ dependencies = [
  "paged-host",
  "paged-host-api",
  "paged-introspect",
+ "paged-jobs",
  "paged-mcp",
  "paged-merge",
  "paged-model",
@@ -4282,14 +4284,11 @@ dependencies = [
  "paged-template",
  "paged-test-resources",
  "paged-wire",
- "rustls",
- "rustls-native-certs",
  "serde",
  "serde_json",
  "sha2",
  "tempfile",
  "toml",
- "ureq",
  "zip",
 ]
 
@@ -4321,6 +4320,23 @@ dependencies = [
  "serde_json",
  "sha2",
  "toml",
+]
+
+[[package]]
+name = "paged-compat-ids-cloud"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "paged-compat-ids-dom",
+ "paged-compat-ids-soap",
+ "paged-host",
+ "paged-host-api",
+ "paged-jobs",
+ "paged-serve",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "zip",
 ]
 
 [[package]]
@@ -4754,6 +4770,27 @@ dependencies = [
  "serde_json",
  "wasm-bindgen",
  "web-sys",
+]
+
+[[package]]
+name = "paged-jobs"
+version = "0.0.0"
+dependencies = [
+ "base64",
+ "paged-data-lower",
+ "paged-host",
+ "paged-host-api",
+ "paged-merge",
+ "paged-preflight",
+ "paged-script",
+ "paged-serve",
+ "ring",
+ "rustls",
+ "rustls-native-certs",
+ "serde",
+ "serde_json",
+ "tempfile",
+ "ureq",
 ]
 
 [[package]]

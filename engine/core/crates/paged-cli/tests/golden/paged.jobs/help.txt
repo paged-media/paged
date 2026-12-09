@@ -1,0 +1,23 @@
+$ paged jobs --help
+--- exit: 0
+--- stdout
+paged's job API: serve it, and submit, watch, fetch, cancel and list jobs (engine ADRs 1360-1362).
+
+A job is one operation (`export`, `dataMerge`, `relink`, `info`, `package`, `script`) on files fetched from URLs, read from the server's mounts or sent with it; it runs on one of the server's instances through the functions the commands call, and its outputs are served at signed, expiring URLs or uploaded where it says.
+
+Usage: paged jobs <COMMAND>
+
+Commands:
+  serve   Serve the job API (`/jobs`), and with `--ids-cloud` the cloud REST routes of InDesign's server-side APIs beside it (`/v3`, `/v4`)
+  submit  Submit a job (a JSON file, or `-` for stdin) and print its status
+  status  Print a job's status
+  result  Download a finished job's outputs
+  cancel  Cancel a waiting or running job
+  list    List the jobs the server keeps, the newest first
+  help    Print this message or the help of the given subcommand(s)
+
+Options:
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

@@ -1,0 +1,13 @@
+{
+  "assets": [
+    {
+      "source": { "url": "https://storage.example/in/badge.idml?sig=one" },
+      "destination": "badge.idml"
+    }
+  ],
+  "params": {
+    "targetDocument": "badge.idml",
+    "filter": ["text", "image"],
+    "includePageItemIdentifiers": true
+  }
+}

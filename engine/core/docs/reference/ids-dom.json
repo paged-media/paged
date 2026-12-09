@@ -2,10 +2,10 @@
   "about": "The InDesign-compatible scripting object model of the compatibility adapter (PM-0022, engine ADR 1320), written by dom-gen from crates/paged-compat-ids-dom/dom. Do not edit.",
   "coverage": {
     "total": {
-      "members": 990,
-      "bound": 985,
+      "members": 992,
+      "bound": 987,
       "unsupported": 5,
-      "runnable": 985
+      "runnable": 987
     },
     "percent": 99.5,
     "byClass": {
@@ -364,10 +364,10 @@
         "runnable": 7
       },
       "ScriptArg": {
-        "members": 4,
-        "bound": 4,
+        "members": 6,
+        "bound": 6,
         "unsupported": 0,
-        "runnable": 4
+        "runnable": 6
       },
       "ScriptPreference": {
         "members": 3,
@@ -493,7 +493,7 @@
     "byBind": {
       "collection": 2,
       "const": 6,
-      "native": 669,
+      "native": 671,
       "noop": 51,
       "object": 245,
       "session": 12,
@@ -501,16 +501,16 @@
     }
   },
   "census": {
-    "weightedMembers": 66.2,
-    "servedUsage": 22481,
+    "weightedMembers": 66.3,
+    "servedUsage": 22496,
     "totalUsage": 33944,
     "members": 1018,
-    "served": 503,
+    "served": 504,
     "bySource": {
       "collections": 921,
       "enumerations": 1693,
       "language": 9458,
-      "objectModel": 10409
+      "objectModel": 10424
     },
     "unserved": [
       [
@@ -7459,6 +7459,22 @@
           "units": "none",
           "access": "r",
           "bind": "native:script-args.clear"
+        },
+        {
+          "name": "get",
+          "kind": "method",
+          "type": "string",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.get-value"
+        },
+        {
+          "name": "set",
+          "kind": "method",
+          "type": "undefined",
+          "units": "none",
+          "access": "r",
+          "bind": "native:script-args.set-value"
         }
       ]
     },

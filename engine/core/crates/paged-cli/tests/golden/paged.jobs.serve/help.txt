@@ -1,0 +1,135 @@
+$ paged jobs serve --help
+--- exit: 0
+--- stdout
+Serve the job API (`/jobs`), and with `--ids-cloud` the cloud REST routes of InDesign's server-side APIs beside it (`/v3`, `/v4`).
+
+Without API keys the server listens on a loopback address only; with them (`--api-key-file`, or `$PAGED_API_KEYS` comma-separated) every call but a signed output URL sends one as the bearer token or `x-api-key`. Nothing is fetched until `--allow-origin` lists an origin, and never from a loopback, private or link-local address unless `--allow-private-addresses` says so.
+
+Usage: paged jobs serve [OPTIONS]
+
+Options:
+      --port <PORT>
+          Port to listen on
+          
+          [default: 8090]
+
+      --bind <BIND>
+          Address to bind. Any but a loopback address needs API keys
+          
+          [default: 127.0.0.1]
+
+      --instances <N>
+          Instances: jobs run at once. Default: the machine's parallelism
+
+      --isolation <ISOLATION>
+          Where an instance runs: `process` (a supervised child process, restarted after a crash, a time limit or a cancel) or `thread`
+
+          Possible values:
+          - process: Each instance a supervised child process
+          - thread:  Each instance a thread of the server
+          
+          [default: process]
+
+      --job-timeout <SECONDS>
+          A job's operation's time limit in seconds; past it the instance is restarted and the job fails. Default: none
+
+      --store <DIR>
+          Where the jobs' folders are kept. Default: `paged-jobs` in the system's temporary folder
+
+      --retention <HOURS>
+          How long a finished job and its outputs are kept, in hours
+          
+          [default: 24]
+
+      --max-jobs <N>
+          The most jobs kept; the oldest finished go first
+          
+          [default: 1000]
+
+      --max-queued <N>
+          The most jobs waiting; one more is answered 429
+          
+          [default: 256]
+
+      --max-input-bytes <BYTES>
+          The most bytes of a job's inputs, and of one fetched file
+          
+          [default: 1073741824]
+
+      --url-ttl <SECONDS>
+          How long a signed output URL lives, in seconds
+          
+          [default: 3600]
+
+      --allow-origin <ORIGIN>
+          An origin inputs are fetched from and outputs uploaded to, repeatable: `https://bucket.example.com`, `https://*.example.com` (any subdomain) or `*` (any public origin). Redirects are followed only to listed origins
+
+      --allow-private-addresses
+          Let a listed origin resolve to a loopback, private or link-local address (a test server; never on a shared network)
+
+      --fetch-timeout <SECONDS>
+          One fetch's or upload's time limit, in seconds
+          
+          [default: 120]
+
+      --mount <VPATH=DIR>
+          A folder of the server's a job's `local` inputs read from, repeatable: `--mount /in=./inputs`
+
+      --mount-writable <VPATH=DIR>
+          A folder a job's `local` outputs are written to, repeatable
+
+      --api-key-file <FILE>
+          The API keys, one a line (`#` starts a comment)
+
+      --signing-key-file <FILE>
+          The key output URLs are signed with (<N> bytes or more), so they outlive a restart. Default: a new random key each start
+
+      --public-url <URL>
+          The address clients reach the server at, for the URLs it answers (`https://jobs.example.com`). Default: the bound one
+
+      --ids-cloud
+          Serve the cloud REST routes of InDesign's server-side APIs too (`/v3/create-rendition`, `/v3/merge-data`, … and `/v3/status`), mapped onto the job API (PM-0022)
+
+      --admin-port <PORT>
+          Serve the admin endpoint (status, instances, restart, shutdown) on this port
+
+      --home <DIR>
+          A configuration home: `fonts/` every document opens with, `profiles/` (export profiles), `logs/` (made when missing)
+
+      --fonts <DIR|FILE>
+          Font file or directory to make available, repeatable.
+          
+          A directory is read one level deep and each face is asked for its own family name, so a corpus directory needs no mapping.
+
+      --font-family <NAME[/STYLE]=PATH>
+          Bind one family (and optionally a style) to a file, repeatable: `--font-family "Fraunces/Italic=/path/Fraunces-Italic.ttf"`.
+          
+          Wins over `--fonts` for the same family and style — a scan is a convenience, this is the instrument.
+
+      --font <FILE>
+          Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in
+
+      --no-default-font
+          No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)
+
+      --cmyk-profile <NAME|FILE>
+          CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
+          
+          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+
+      --font-folder <DIR>
+          Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts
+
+      --no-system-fonts
+          Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve
+
+      --link-folder <DIR>
+          Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name
+
+      --link-map <FROM=TO>
+          Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map "S:/Jobs=/srv/jobs"`
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)

@@ -260,6 +260,28 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
 /// it describes against this version).
 pub const COMPAT_VERSION: &str = "20.0";
 
+/// paged's PDF export options for the PDF preset InDesign names `name`
+/// (`High Quality Print`, with or without its brackets, in any recorded
+/// spelling), from the one table `exportFile` through a preset reads
+/// (engine ADR 1359): every setting explicit over the profile of the
+/// preset's PDF/X level, so a field set afterwards wins. For the cloud
+/// adapter's `pdfPreset` (engine ADR 1363). An error names a preset there
+/// is not, or the setting paged cannot honour.
+pub fn pdf_preset_options(
+    name: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>, String> {
+    let bracketed = if name.starts_with('[') {
+        name.to_string()
+    } else {
+        format!("[{name}]")
+    };
+    match dom::presets::builtin_options(&bracketed) {
+        Some(Ok(options)) => Ok(options),
+        Some(Err(r)) => Err(format!("{}: {}", r.member, r.reason)),
+        None => Err(format!("no PDF preset is named {bracketed}")),
+    }
+}
+
 /// Whether this runtime executes a binding (the rest throws `notYetBound`).
 /// Members of paged's object model, catalog paths and selectors run through
 /// paged's own object model (engine ADR 1327).

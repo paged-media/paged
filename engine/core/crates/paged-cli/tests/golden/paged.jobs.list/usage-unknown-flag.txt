@@ -1,0 +1,10 @@
+$ paged jobs list --turbo
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: unexpected argument '--turbo' found
+
+Usage: paged jobs list [OPTIONS]
+
+For more information, try '--help'.

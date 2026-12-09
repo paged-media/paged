@@ -1,0 +1,6 @@
+$ paged jobs list --server jobs.example
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: the job server "jobs.example" is not an http(s) URL
