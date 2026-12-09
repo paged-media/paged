@@ -1,4 +1,6 @@
-# The language `doScript` runs; paged runs JavaScript.
+# The language `doScript` runs; paged runs JavaScript. VISUAL_BASIC is the
+# Windows applications' value (the macOS desktop the probe ran on has
+# none), from InDesign's public scripting reference.
 name = "ScriptLanguage"
 
 [[value]]
@@ -24,3 +26,9 @@ name = "APPLESCRIPT_LANGUAGE"
 fourcc = "ASLg"
 value = 1095978087
 source = "observed"
+
+[[value]]
+name = "VISUAL_BASIC"
+fourcc = "VBLg"
+value = 1447185511
+source = "public-doc"

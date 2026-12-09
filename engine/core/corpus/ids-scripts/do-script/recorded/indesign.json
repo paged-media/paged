@@ -1,0 +1,30 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "do-script",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "5e6a5d3a3aa10b1eef2497a969db91b1b2603374da88e541f01aadd0ca65b1f8",
+  "result": [
+    "2,3undefined",
+    "object1",
+    "file 1",
+    "mode 0",
+    "mode 1",
+    "mode 2",
+    "mode 3",
+    30477,
+    30477,
+    48
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

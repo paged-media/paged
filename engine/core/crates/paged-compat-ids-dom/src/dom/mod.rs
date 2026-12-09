@@ -36,13 +36,19 @@ pub(crate) mod export;
 mod find;
 mod footnotes;
 mod grep;
+mod images;
 mod items;
+mod joboptions;
 mod jobs;
 mod layout;
 mod links;
+pub(crate) mod presets;
+mod scripts;
 mod server;
+pub(crate) mod setup;
 mod tables;
 mod text;
+mod xml;
 
 pub(crate) use jobs::Preflight;
 
@@ -137,6 +143,11 @@ pub(crate) enum Target {
     Link { doc: u32, id: String },
     /// A font of document `doc`, by its row in paged's font report.
     Font { doc: u32, index: usize },
+    /// A document preset, by its id (engine ADR 1359).
+    DocPreset(u32),
+    /// An element, a tag or an attribute of a document's XML structure
+    /// (engine ADR 1358).
+    Xml(xml::XmlTarget),
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -159,6 +170,8 @@ impl Target {
             Target::Process(i) => format!("process:{i}"),
             Target::Link { doc, id } => format!("link:{doc}:{id}"),
             Target::Font { doc, index } => format!("font:{doc}:{index}"),
+            Target::DocPreset(id) => format!("document-preset:{id}"),
+            Target::Xml(t) => t.key(),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -492,7 +505,29 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         coll::every_set(ctx, coll, member, &value)?;
         return Ok(true.into());
     }
+    if setup::app_setup(&r) {
+        setup::set(ctx, &r, def, member, &value)?;
+        return Ok(true.into());
+    }
     match member.bind {
+        Bind::Native { resolver } if setup::RESOLVERS.contains(&resolver) => {
+            setup::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "export-preference",
+        } => {
+            // Engine ADR 1359 — lengths are kept in points.
+            let per = presets::unit_points(ctx, member)?;
+            let value = match value.as_number() {
+                Some(n) if per != 1.0 => JsValue::from(n * per),
+                _ => value,
+            };
+            let stored = checked(ctx, def, member, &value)?;
+            let key = format!("{}.{}", def.name, member.name);
+            with_state(ctx, |s| s.session.prefs.insert(key, stored));
+            Ok(true.into())
+        }
         Bind::Noop { .. }
         | Bind::Native {
             resolver: "measurement-unit" | "pdf-page-range" | "find-change-preference",
@@ -513,7 +548,7 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             Ok(true.into())
         }
         Bind::Native {
-            resolver: resolver @ ("inset-spacing" | "page-size"),
+            resolver: resolver @ "inset-spacing",
         } => {
             layout::set(ctx, &r, def, member, resolver, &value)?;
             Ok(true.into())
@@ -549,9 +584,21 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             Ok(true.into())
         }
         Bind::Native {
+            resolver: "image-export-preference",
+        } => {
+            images::set_preference(ctx, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
             resolver: "rotation-angle" | "properties" | "content-type",
         } => {
             items::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "xml-member",
+        } => {
+            xml::set(ctx, &r, def, member, &value)?;
             Ok(true.into())
         }
         bind => Err(not_run(ctx, def, member, bind)),
@@ -628,7 +675,7 @@ pub(crate) fn received(ctx: &mut Context, value: &JsValue) -> JsResult<String> {
 }
 
 /// `value` checked against a writable member's type, as it is kept.
-fn checked(
+pub(crate) fn checked(
     ctx: &mut Context,
     class: &ClassDef,
     member: &MemberDef,
@@ -727,7 +774,7 @@ pub(crate) fn stored_value(ctx: &mut Context, stored: &Stored) -> JsResult<JsVal
 }
 
 /// A default's value: JSON, or `Enum.NAME`.
-fn default_value(ctx: &mut Context, text: &str) -> JsResult<JsValue> {
+pub(crate) fn default_value(ctx: &mut Context, text: &str) -> JsResult<JsValue> {
     if let Ok(json) = serde_json::from_str::<serde_json::Value>(text) {
         return JsValue::from_json(&json, ctx);
     }
@@ -771,7 +818,14 @@ fn get_property(
     class: &'static ClassDef,
     member: &'static MemberDef,
 ) -> JsResult<JsValue> {
+    // `app.documentPreferences`, `app.marginPreferences` (engine ADR 1359).
+    if setup::app_setup(r) {
+        return setup::get(ctx, r, class, member, "");
+    }
     match member.bind {
+        Bind::Native { resolver } if setup::RESOLVERS.contains(&resolver) => {
+            setup::get(ctx, r, class, member, resolver)
+        }
         Bind::Const { value } => {
             let json = serde_json::from_str(value).unwrap_or(serde_json::Value::Null);
             JsValue::from_json(&json, ctx)
@@ -782,13 +836,22 @@ fn get_property(
             "script-preferences" => own_object(ctx, "ScriptPreference"),
             "pdf-export-preferences" => own_object(ctx, "PDFExportPreference"),
             "compat-version" => Ok(js_string!(crate::COMPAT_VERSION).into()),
-            "measurement-unit" | "pdf-page-range" | "find-change-preference" => {
-                preference(ctx, class, member)
+            "measurement-unit"
+            | "pdf-page-range"
+            | "image-export-preference"
+            | "find-change-preference" => preference(ctx, class, member),
+            // Engine ADR 1359 — kept in points, read in the script's unit.
+            "export-preference" => {
+                let v = preference(ctx, class, member)?;
+                let per = presets::unit_points(ctx, member)?;
+                Ok(match v.as_number() {
+                    Some(n) if per != 1.0 => JsValue::from(n / per),
+                    _ => v,
+                })
             }
+            "preset-value" => export::preset_value(ctx, r, member),
             "find-change-preferences" => find::preferences(ctx, member),
-            "style-groups" | "inset-spacing" | "page-size" => {
-                layout::get(ctx, r, class, member, resolver)
-            }
+            "style-groups" | "inset-spacing" => layout::get(ctx, r, class, member, resolver),
             "table-counts" | "cell-name" => tables::get(ctx, r, class, member, resolver),
             "footnote-contents" => footnotes::get(ctx, r, class, member),
             "table-lines" | "line-index" | "line-cells" | "line-size" | "line-parent" => {
@@ -823,6 +886,7 @@ fn get_property(
             "parent" if matches!(r.target, Target::Text { .. }) => {
                 text::get(ctx, r, class, member, resolver)
             }
+            "xml-member" => xml::get(ctx, r, class, member),
             _ => doc::native(ctx, r, class, member, resolver),
         },
         Bind::Session { op: "host-name" } => {
@@ -890,6 +954,15 @@ pub(crate) fn call(
         }
         Bind::Session { op } => doc::session_call(ctx, r, class, member, op, args),
         Bind::Native {
+            resolver: "import-file",
+        } => presets::import_file(ctx, class, member, args),
+        Bind::Native {
+            resolver: "document-preset-remove",
+        } => setup::remove_preset(ctx, r, class, member),
+        Bind::Native {
+            resolver: "preset-remove",
+        } => presets::remove(ctx, r, class, member),
+        Bind::Native {
             resolver: resolver @ ("find-grep" | "change-grep" | "find-text" | "change-text"),
         } => find::call(ctx, r, class, member, resolver, args),
         Bind::Native {
@@ -910,6 +983,9 @@ pub(crate) fn call(
         }
         Bind::Native { resolver } if resolver.starts_with("link-") => {
             links::link_call(ctx, r, class, member, args)
+        }
+        Bind::Native { resolver } if resolver.starts_with("xml-") => {
+            xml::call(ctx, r, class, member, resolver, args)
         }
         Bind::Native { resolver } if matches!(r.target, Target::Text { .. }) => {
             text::call(ctx, r, class, member, resolver, args)

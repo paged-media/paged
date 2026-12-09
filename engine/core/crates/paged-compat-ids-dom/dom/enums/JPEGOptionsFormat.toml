@@ -1,0 +1,14 @@
+# How a JPEG export encodes, recorded from InDesign 20.0.1.
+name = "JPEGOptionsFormat"
+
+[[value]]
+name = "BASELINE_ENCODING"
+fourcc = "jpgb"
+value = 1785751394
+source = "observed"
+
+[[value]]
+name = "PROGRESSIVE_ENCODING"
+fourcc = "jpgp"
+value = 1785751408
+source = "observed"

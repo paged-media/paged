@@ -36,6 +36,7 @@ Commands:
   template   A template's fields: list them, fill them as a filler, check a submission changed only its fields
   links      A document's links: where each file resolves and its status; relink one, embed them (engine ADR 1330)
   fonts      The fonts a document's text is set in and what serves each: the missing-font report (engine ADR 1331)
+  xml        A document's XML structure: import a file into it, place an element in a frame, export it, evaluate XPath over it (engine ADR 1358)
   library    The local library of documents `paged mcp` serves
   ids        InDesign Server compatibility: serve its SOAP interface, print the service description, run its scripts (PM-0022)
   jobs       paged's job API: serve it, and submit, watch, fetch, cancel and list jobs (engine ADRs 1360-1362)

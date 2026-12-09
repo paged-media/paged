@@ -1,0 +1,31 @@
+# Phase 4 (engine ADR 1358): elements made, given text and attributes,
+# retagged, placed in a frame, untagged and removed; tags refused for a bad
+# name and a taken one; a file that is not well-formed refused.
+# `input/bad.xml` is ours.
+description = "XMLElement and XMLAttribute edits, placeXML, untag and remove; the errors of tags and of a malformed file"
+covers = [
+    "XMLElements.add",
+    "XMLElement.contents",
+    "XMLElement.markupTag",
+    "XMLElement.xmlAttributes",
+    "XMLAttributes.add",
+    "XMLAttribute.value",
+    "XMLAttribute.remove",
+    "XMLElement.placeXML",
+    "XMLElement.untag",
+    "XMLElement.remove",
+    "XMLElement.parent",
+    "XMLElement.index",
+    "XMLTags.add",
+    "Document.importXML",
+]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

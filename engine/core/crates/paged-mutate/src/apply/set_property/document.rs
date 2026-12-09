@@ -294,6 +294,19 @@ pub(super) fn apply(
                 },
             )
         }
+        // ---- engine ADR 1357 — overprint [Black] --------------------
+        (NodeId::Document(_), PropertyPath::DocumentOverprintBlack) => {
+            let Value::Bool(on) = value else {
+                return Err(OperationError::TypeMismatch {
+                    path,
+                    expected: "Bool".to_string(),
+                });
+            };
+            let slot = &mut doc.designmap.document_preference.overprint_black;
+            let prev = slot.replace(*on) != Some(false);
+            // Every page painted with [Black] repaints.
+            (Value::Bool(prev), InvalidationHint::default())
+        }
         // ---- engine ADR 1018 — show hidden text ---------------------
         (NodeId::Document(_), PropertyPath::DocumentShowHiddenText) => {
             let Value::Bool(show) = value else {

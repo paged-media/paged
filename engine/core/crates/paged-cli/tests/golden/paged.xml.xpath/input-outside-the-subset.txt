@@ -1,0 +1,6 @@
+$ paged xml xpath t.idml 'count(//Name)'
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: XPath "count(//Name)": the function count() is not supported (engine ADR 1358 lists the subset)

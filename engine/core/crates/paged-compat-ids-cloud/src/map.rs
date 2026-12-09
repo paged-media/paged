@@ -22,11 +22,11 @@
 //! `docs/automation/jobs.md` says which:
 //!
 //! - **mapped**: onto the job's parameters (`pageRange` onto `pages`,
-//!   `pdfPreset` onto an export profile, `recordRange` onto the merge's
-//!   records, …). A mapped field the request leaves out takes the
+//!   `pdfPreset` onto the preset's PDF options, `recordRange` onto the
+//!   merge's records, …). A mapped field the request leaves out takes the
 //!   documented default.
 //! - **paged's behaviour**: the field states something paged always does
-//!   one way (hyperlinks are written, a PDF carries the document's bleed).
+//!   one way (a raster is anti-aliased, a PDF has no thumbnails).
 //!   The value that matches is accepted; any other is refused. Left out,
 //!   paged does what it does, and the table lists where that differs from
 //!   the documented default.
@@ -343,10 +343,11 @@ fn general(
     Ok((Value::Object(open), links, logs))
 }
 
-/// An InDesign PDF preset's paged export profile.
-fn preset(cx: &mut Cx, field: &str, name: Option<&str>) -> Result<Option<String>, MapError> {
+/// An InDesign PDF preset's settings as paged's PDF options, from the
+/// scripting adapter's one table (engine ADR 1359); none without a preset.
+fn preset(cx: &mut Cx, field: &str, name: Option<&str>) -> Result<Map<String, Value>, MapError> {
     let Some(name) = name else {
-        return Ok(None);
+        return Ok(Map::new());
     };
     one_of(
         field,
@@ -360,14 +361,11 @@ fn preset(cx: &mut Cx, field: &str, name: Option<&str>) -> Result<Option<String>
             "Smallest File Size",
         ],
     )?;
-    match paged_compat_ids_dom::pdf_preset_profile(name) {
-        Some(profile) => Ok(Some(profile.to_string())),
-        None => {
-            cx.refuse(
-                field,
-                format!("paged has no export profile for the preset {name:?} yet"),
-            );
-            Ok(None)
+    match paged_compat_ids_dom::pdf_preset_options(name) {
+        Ok(pdf) => Ok(pdf),
+        Err(why) => {
+            cx.refuse(field, format!("the preset {name:?}: {why}"));
+            Ok(Map::new())
         }
     }
 }
@@ -511,11 +509,11 @@ pub fn rendition(req: &JobRequest<RenditionParams>) -> Result<JobSpec, MapError>
         "numbering": "sequence",
     });
     if media == "application/pdf" {
-        let profile = preset(&mut cx, "params.pdfPreset", p.pdf_preset.as_deref())?;
+        let mut pdf = preset(&mut cx, "params.pdfPreset", p.pdf_preset.as_deref())?;
         cx.present(
             "params.jobOptionsFile",
             &p.job_options_file,
-            "paged reads no .joboptions file: name a pdfPreset",
+            "the cloud routes read no .joboptions file yet: name a pdfPreset",
         );
         cx.present(
             "params.colorSettingsFile",
@@ -527,18 +525,6 @@ pub fn rendition(req: &JobRequest<RenditionParams>) -> Result<JobSpec, MapError>
             p.exporting_spread,
             false,
             "a PDF of paged's has one page per page",
-        );
-        cx.fixed(
-            "params.useDocumentBleeds",
-            p.use_document_bleeds,
-            true,
-            "a PDF of paged's carries the document's bleed",
-        );
-        cx.fixed(
-            "params.includeHyperlinks",
-            p.include_hyperlinks,
-            true,
-            "a PDF of paged's carries the document's hyperlinks",
         );
         cx.fixed(
             "params.optimizeForFastWebView",
@@ -582,15 +568,26 @@ pub fn rendition(req: &JobRequest<RenditionParams>) -> Result<JobSpec, MapError>
             "export_visible_printable_layers",
             "paged draws the visible, printable layers",
         );
-        let mut pdf = Map::new();
-        if let Some(profile) = profile {
-            pdf.insert("profile".into(), json!(profile));
-        }
+        // The request's own fields over the preset's (engine ADR 1355 gives
+        // paged's PDF a bleed of its own and hyperlinks to leave out).
         pdf.insert("tagged".into(), json!(p.create_tagged_pdf.unwrap_or(true)));
         pdf.insert(
             "bookmarks".into(),
             json!(p.include_bookmarks.unwrap_or(false)),
         );
+        if let Some(on) = p.include_hyperlinks {
+            pdf.insert("hyperlinks".into(), json!(on));
+        }
+        match p.use_document_bleeds {
+            Some(true) => {
+                pdf.remove("bleed");
+            }
+            Some(false) => {
+                pdf.entry("bleed")
+                    .or_insert_with(|| json!([0.0, 0.0, 0.0, 0.0]));
+            }
+            None => {}
+        }
         params["format"] = json!("pdf");
         params["pdf"] = Value::Object(pdf);
         params["separate"] = json!(p.create_separate_files.unwrap_or(false));
@@ -904,7 +901,7 @@ pub fn merge(req: &JobRequest<MergeParams>, v4: bool) -> Result<JobSpec, MapErro
     cx.present(
         "params.exportSettings.jobOptionsFile",
         &export.job_options_file,
-        "paged reads no .joboptions file: name a pdfPreset",
+        "the cloud routes read no .joboptions file yet: name a pdfPreset",
     );
     cx.fixed(
         "params.exportSettings.linkImages",
@@ -920,14 +917,14 @@ pub fn merge(req: &JobRequest<MergeParams>, v4: bool) -> Result<JobSpec, MapErro
             params["to"] = json!(format!("{folder}{base}.indd"));
         }
         "application/pdf" => {
-            let profile = preset(
+            let pdf = preset(
                 &mut cx,
                 "params.exportSettings.pdfPreset",
                 export.pdf_preset.as_deref(),
             )?;
             params["format"] = json!("pdf");
-            if let Some(profile) = profile {
-                params["pdf"] = json!({ "profile": profile });
+            if !pdf.is_empty() {
+                params["pdf"] = Value::Object(pdf);
             }
             params["to"] = json!(format!("{folder}{base}.pdf"));
         }

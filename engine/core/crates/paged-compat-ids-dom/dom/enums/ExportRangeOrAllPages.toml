@@ -1,0 +1,15 @@
+# Whether an image export writes every page or the pages its `pageString`
+# names, recorded from InDesign 20.0.1.
+name = "ExportRangeOrAllPages"
+
+[[value]]
+name = "EXPORT_RANGE"
+fourcc = "jpER"
+value = 1785742674
+source = "observed"
+
+[[value]]
+name = "EXPORT_ALL"
+fourcc = "jpEA"
+value = 1785742657
+source = "observed"

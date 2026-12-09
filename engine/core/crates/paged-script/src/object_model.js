@@ -192,6 +192,35 @@
     get fonts() {
       return paged.documentFonts(this.handle);
     }
+    // Engine ADR 1358 — the document's XML structure: its tags, its root,
+    // and the root as the one element at the top.
+    get xmlTags() {
+      const handle = this.handle;
+      return within(this, () => paged.xmlTags()).map(
+        (row) => new XmlTag(handle, row),
+      );
+    }
+    get xmlRoot() {
+      const row = within(this, () => paged.xmlElement());
+      return row === null ? null : new XmlElement(this.handle, row.id);
+    }
+    get xmlElements() {
+      const root = this.xmlRoot;
+      return xmlList(root === null ? [] : [root]);
+    }
+    importXml(source, options) {
+      return within(this, () => paged.importXml(source, options));
+    }
+    exportXml(path, options) {
+      return within(this, () => paged.exportXml(path, options));
+    }
+    evaluateXPath(expression) {
+      const handle = this.handle;
+      return xpathHits(
+        handle,
+        within(this, () => paged.evaluateXPath(expression)),
+      );
+    }
     fillTemplate(values) {
       return within(this, () => paged.fillTemplate(values));
     }
@@ -255,6 +284,138 @@
     }
     toString() {
       return "[link " + this.id + "]";
+    }
+  }
+
+  // Engine ADR 1358 — an XML tag of a document, as read.
+  class XmlTag {
+    constructor(handle, row) {
+      Object.assign(this, row);
+      Object.defineProperty(this, "document", { value: handle });
+    }
+    toString() {
+      return "[xmlTag " + this.name + "]";
+    }
+  }
+
+  // An array of elements that also answers item(i) and itemByName(tag).
+  function xmlList(elements) {
+    Object.defineProperty(elements, "item", {
+      value: (i) => (i >= 0 && i < elements.length ? elements[i] : null),
+    });
+    Object.defineProperty(elements, "itemByName", {
+      value: (tag) => elements.find((e) => e.tag === tag) || null,
+    });
+    return elements;
+  }
+
+  // XPath hits: elements as XmlElement, an attribute as its value, a text
+  // as itself.
+  function xpathHits(handle, hits) {
+    return hits.map((h) =>
+      h.attribute !== undefined
+        ? h.value
+        : h.text !== undefined
+          ? h.text
+          : new XmlElement(handle, h.element),
+    );
+  }
+
+  // Engine ADR 1358 — an XML element, by its id: every read asks the
+  // document again, every write is one undo step.
+  class XmlElement {
+    constructor(handle, id) {
+      Object.defineProperty(this, "document", { value: handle });
+      Object.defineProperty(this, "id", { value: id, enumerable: true });
+    }
+    call(f) {
+      return within(documentOf(this.document), f);
+    }
+    read() {
+      const row = this.call(() => paged.xmlElement(this.id));
+      if (row === null) {
+        throw new Error("the XML element " + this.id + " is gone");
+      }
+      return row;
+    }
+    get isValid() {
+      return this.call(() => paged.xmlElement(this.id)) !== null;
+    }
+    get tag() {
+      return this.read().tag;
+    }
+    set tag(tag) {
+      this.call(() => paged.retagXmlElement(this.id, tag));
+    }
+    get attributes() {
+      return this.read().attributes;
+    }
+    attribute(name) {
+      const a = this.attributes.find((x) => x.name === name);
+      return a === undefined ? null : a.value;
+    }
+    setAttribute(name, value) {
+      return this.call(() => paged.setXmlAttribute(this.id, name, value));
+    }
+    removeAttribute(name) {
+      return this.call(() => paged.setXmlAttribute(this.id, name, null));
+    }
+    get text() {
+      return this.read().text;
+    }
+    set text(text) {
+      this.call(() => paged.setXmlText(this.id, text));
+    }
+    get placed() {
+      return this.read().placed;
+    }
+    get index() {
+      return this.read().index;
+    }
+    get parent() {
+      const p = this.read().parent;
+      return p === null ? null : new XmlElement(this.document, p);
+    }
+    get xmlElements() {
+      return xmlList(
+        this.read().children.map((id) => new XmlElement(this.document, id)),
+      );
+    }
+    add(tag, text, index) {
+      const id = this.call(() =>
+        paged.insertXmlElement(this.id, tag, text, index),
+      );
+      return new XmlElement(this.document, id);
+    }
+    place(frame) {
+      const id = typeof frame === "string" ? frame : frame.address;
+      return this.call(() => paged.placeXml(this.id, id));
+    }
+    remove() {
+      return this.call(() => paged.removeXmlElement(this.id));
+    }
+    untag() {
+      return this.call(() => paged.untagXmlElement(this.id));
+    }
+    evaluateXPath(expression) {
+      return xpathHits(
+        this.document,
+        this.call(() => paged.evaluateXPath(expression, this.id)),
+      );
+    }
+    importXml(source, options) {
+      const opts = Object.assign({}, options, { under: this.id });
+      return this.call(() => paged.importXml(source, opts));
+    }
+    exportXml(path, options) {
+      const opts = Object.assign({}, options, { from: this.id });
+      return this.call(() => paged.exportXml(path, opts));
+    }
+    toString() {
+      return "[xmlElement " + this.id + "]";
+    }
+    toJSON() {
+      return { document: this.document, xmlElement: this.id };
     }
   }
 

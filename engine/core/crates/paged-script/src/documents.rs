@@ -40,7 +40,7 @@ use crate::host_bridge::coded_error;
 /// The handle of the one document a script without a host runs in.
 const THE_DOCUMENT: DocHandle = DocHandle(0);
 
-fn throw(code: &str, message: impl std::fmt::Display, ctx: &mut Context) -> JsError {
+pub(crate) fn throw(code: &str, message: impl std::fmt::Display, ctx: &mut Context) -> JsError {
     JsError::from_opaque(coded_error(code, &message.to_string(), ctx))
 }
 
@@ -64,7 +64,7 @@ fn no_host(what: &str, ctx: &mut Context) -> JsError {
 }
 
 /// Run `f` on the run's host, or throw `noDocumentHost`.
-fn on_host<R>(
+pub(crate) fn on_host<R>(
     what: &str,
     ctx: &mut Context,
     f: impl FnOnce(&mut dyn DocumentHost) -> Result<R, HostError>,
@@ -78,7 +78,7 @@ fn on_host<R>(
 
 /// A script's option object as the host's option type: absent or
 /// `undefined` is the defaults, an unknown key is refused.
-fn options<T: DeserializeOwned + Default>(
+pub(crate) fn options<T: DeserializeOwned + Default>(
     v: &JsValue,
     what: &str,
     ctx: &mut Context,
@@ -99,12 +99,12 @@ pub(crate) fn path_arg(v: &JsValue, ctx: &mut Context) -> JsResult<VPath> {
     VPath::root().join(&s).map_err(|e| host_error(e, ctx))
 }
 
-fn json_value(v: &Value, ctx: &mut Context) -> JsResult<JsValue> {
+pub(crate) fn json_value(v: &Value, ctx: &mut Context) -> JsResult<JsValue> {
     JsValue::from_json(v, ctx)
 }
 
 /// The document a call names, or the one the next `paged.*` call acts on.
-fn doc_arg(v: &JsValue, ctx: &mut Context) -> JsResult<DocHandle> {
+pub(crate) fn doc_arg(v: &JsValue, ctx: &mut Context) -> JsResult<DocHandle> {
     if v.is_undefined() || v.is_null() {
         return match host::current() {
             Some(doc) => Ok(doc),
@@ -229,14 +229,26 @@ pub(crate) fn close(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResul
 
 /// `paged.exportDocument(handle, path, options?)` → the export's report.
 /// The format follows the path: `.pdf` (the options are `PdfExportOptions`),
-/// `.idml`, `.paged`, `.png` (the options are `RenderOptions`).
+/// `.idml`, `.paged`, `.png`, `.jpg`/`.jpeg` (the options are
+/// `RenderOptions`, engine ADR 1356), `.xml` (the XML structure, the
+/// options are `XmlExportOptions`, engine ADR 1358); an option object's
+/// `format` (`png`, `jpeg`) names an image format whatever the path.
 pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let doc = doc_arg(args.get_or_undefined(0), ctx)?;
     let to = path_arg(args.get_or_undefined(1), ctx)?;
-    let ext = to.extension().map(str::to_ascii_lowercase);
     let opts = args.get_or_undefined(2);
+    let image_format = opts
+        .as_object()
+        .map(|o| o.get(js_string!("format"), ctx))
+        .transpose()?
+        .and_then(|v| v.as_string().map(|s| s.to_std_string_escaped()))
+        .filter(|f| matches!(f.as_str(), "png" | "jpeg" | "jpg"));
+    let ext = match image_format {
+        Some(_) => Some("png".to_string()),
+        None => to.extension().map(str::to_ascii_lowercase),
+    };
     let report = match ext.as_deref() {
-        Some("png") => {
+        Some("png" | "jpg" | "jpeg") => {
             let render: RenderOptions = options(opts, "export", ctx)?;
             on_host("exporting a document", ctx, |h| h.render(doc, &to, &render))?
         }
@@ -247,6 +259,11 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
                 pages: PageRange::All,
                 to,
             };
+            on_host("exporting a document", ctx, |h| h.export(doc, &request))?
+        }
+        Some("xml") => {
+            let xml: paged_host_api::XmlExportOptions = options(opts, "export", ctx)?;
+            let request = ExportRequest::Xml { options: xml, to };
             on_host("exporting a document", ctx, |h| h.export(doc, &request))?
         }
         Some(ext @ ("idml" | "paged")) => {
@@ -268,7 +285,10 @@ pub(crate) fn export(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResu
         _ => {
             return Err(throw(
                 "invalidPath",
-                format!("cannot tell the format of {to} — name it .pdf, .idml, .paged or .png"),
+                format!(
+                    "cannot tell the format of {to} — name it .pdf, .idml, .paged, .xml, .png \
+                     or .jpg"
+                ),
                 ctx,
             ))
         }

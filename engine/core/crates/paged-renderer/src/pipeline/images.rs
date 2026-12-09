@@ -364,17 +364,23 @@ pub(super) fn emit_rectangle_image(
             Placed::Pdf(bytes, view) => {
                 let t = Transform::for_rect_in(r, outer)
                     .compose(&Transform::scale(1.0 / img_w, 1.0 / img_h));
+                let start = page.list.paths.len();
                 let _ = super::placed_pdf::draw_placed_pdf(bytes, *view, t, &mut page.list);
+                page.list.mark_placed(start);
             }
             Placed::Svg(art) => {
                 let t = Transform::for_rect_in(r, outer)
                     .compose(&Transform::scale(1.0 / img_w, 1.0 / img_h));
+                let start = page.list.paths.len();
                 super::placed_svg::draw(art, t, &mut page.list);
+                page.list.mark_placed(start);
             }
             Placed::Eps(art) => {
                 let t = Transform::for_rect_in(r, outer)
                     .compose(&Transform::scale(1.0 / img_w, 1.0 / img_h));
+                let start = page.list.paths.len();
                 super::placed_eps::draw(art, t, &mut page.list);
+                page.list.mark_placed(start);
             }
         }
     }
@@ -885,6 +891,7 @@ fn emit_image_under_clip(
     if let Some((path_id, transform)) = extra_clip {
         list.push(DisplayCommand::PushClip { path_id, transform });
     }
+    let start = list.paths.len();
     match placed {
         Placed::Raster(image_id) => list.push(DisplayCommand::Image {
             image_id: *image_id,
@@ -899,6 +906,7 @@ fn emit_image_under_clip(
         // And an EPS's points (engine ADR 1033).
         Placed::Eps(art) => super::placed_eps::draw(art, image_transform, list),
     }
+    list.mark_placed(start);
     if extra_clip.is_some() {
         list.push(DisplayCommand::PopClip(Transform::IDENTITY));
     }

@@ -152,10 +152,8 @@ fn a_document_exports_pdf_idml_and_paged() {
     }
     let image = host.export(
         doc,
-        &ExportRequest::Png {
-            pages: PageRange::All,
-            resolution: 72.0,
-            transparent: false,
+        &ExportRequest::Image {
+            options: Box::default(),
             to: p("/out/card.png"),
         },
     );

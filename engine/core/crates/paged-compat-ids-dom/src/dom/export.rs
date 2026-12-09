@@ -17,8 +17,9 @@
  */
 
 //! `Document.exportFile` (engine ADR 1327): InDesign's export formats onto
-//! paged's exports, InDesign's built-in PDF presets onto paged's own export
-//! profiles, and `app.pdfExportPreferences.pageRange` onto a span of pages.
+//! paged's exports, a PDF preset or `app.pdfExportPreferences` onto paged's
+//! PDF export options (`presets`, engine ADR 1359), and
+//! `app.pdfExportPreferences.pageRange` onto a span of pages.
 //! The export itself is the document's `export` in paged's object model.
 
 use boa_engine::{Context, JsArgs, JsResult, JsString, JsValue};
@@ -26,46 +27,11 @@ use serde_json::{json, Map, Value};
 
 use super::coll::{Coll, Source};
 use super::doc::path_or_error;
+use super::presets;
 use super::{class_index, dom_ref_of, enum_arg, preference_of, unsupported, DomRef, Target};
 use crate::description::{ClassDef, MemberDef};
 use crate::error::throw;
 use crate::model;
-
-/// A built-in PDF preset of InDesign and the profile of paged's it maps
-/// onto. InDesign gives its built-in presets' names in the language it is
-/// installed in, and scripts name them so; each preset lists the spellings
-/// recorded. Phase 4 extends the table (the other presets, `.joboptions`).
-pub(crate) struct Preset {
-    /// The English name.
-    pub name: &'static str,
-    /// The same preset as other installs name it.
-    pub spellings: &'static [&'static str],
-    /// paged's export profile (`paged_host_api::profiles`).
-    pub profile: &'static str,
-}
-
-pub(crate) const PRESETS: &[Preset] = &[
-    // PDF 1.4 for high-quality print without PDF/X or marks: paged's
-    // standard profile (the Export dialog's defaults).
-    Preset {
-        name: "[High Quality Print]",
-        spellings: &["[Qualitativ hochwertiger Druck]"],
-        profile: "standard",
-    },
-    // PDF/X-4 with the working CMYK space as the output intent.
-    Preset {
-        name: "[PDF/X-4:2008]",
-        spellings: &[],
-        profile: "print",
-    },
-];
-
-/// The preset a name names, in any recorded spelling.
-pub(crate) fn preset_named(name: &str) -> Option<usize> {
-    PRESETS
-        .iter()
-        .position(|p| p.name == name || p.spellings.contains(&name))
-}
 
 /// `app.pdfExportPresets`.
 pub(crate) fn presets() -> Coll {
@@ -79,8 +45,29 @@ pub(crate) fn presets() -> Coll {
 /// `PDFExportPreset.name`.
 pub(crate) fn preset_name(ctx: &mut Context, r: &DomRef) -> JsResult<JsValue> {
     match r.target {
-        Target::Preset(i) => Ok(JsString::from(PRESETS[i].name).into()),
+        Target::Preset(i) => match presets::name(ctx, i) {
+            Some(n) => Ok(JsString::from(n).into()),
+            None => Err(throw(ctx, "invalidObject", "PDFExportPreset", "name", "")),
+        },
         _ => Err(throw(ctx, "invalidObject", "PDFExportPreset", "name", "")),
+    }
+}
+
+/// `PDFExportPreset.<setting>` (engine ADR 1359).
+pub(crate) fn preset_value(
+    ctx: &mut Context,
+    r: &DomRef,
+    member: &crate::description::MemberDef,
+) -> JsResult<JsValue> {
+    match r.target {
+        Target::Preset(i) if i < presets::count(ctx) => presets::preset_value(ctx, i, member),
+        _ => Err(throw(
+            ctx,
+            "invalidObject",
+            "PDFExportPreset",
+            member.name,
+            "",
+        )),
     }
 }
 
@@ -145,50 +132,62 @@ fn page_span(
     Ok(Some((first.min(last), first.max(last))))
 }
 
-/// The profile a preset argument names: a preset object or a name;
-/// `undefined` is paged's standard profile.
-pub(crate) fn profile_of(
+/// The options a preset argument exports with (engine ADR 1359): a preset
+/// object or a name; `undefined`, `app.pdfExportPreferences`.
+pub(crate) fn options_of(
     ctx: &mut Context,
     class: &ClassDef,
     member: &MemberDef,
     using: &JsValue,
-) -> JsResult<&'static str> {
-    if using.is_undefined() || using.is_null() {
-        return Ok("standard");
-    }
-    if let Some(r) = dom_ref_of(using, ctx) {
-        return match r.target {
-            Target::Preset(i) => Ok(PRESETS[i].profile),
-            _ => Err(throw(ctx, "invalidObject", class.name, member.name, "")),
-        };
-    }
-    if let Some(name) = using.as_string().map(|s| s.to_std_string_escaped()) {
-        if let Some(i) = preset_named(&name) {
-            return Ok(PRESETS[i].profile);
+) -> JsResult<Map<String, Value>> {
+    let chosen = if using.is_undefined() || using.is_null() {
+        None
+    } else if let Some(r) = dom_ref_of(using, ctx) {
+        match r.target {
+            Target::Preset(i) if i < presets::count(ctx) => Some(i),
+            _ => return Err(throw(ctx, "invalidObject", class.name, member.name, "")),
         }
-        return Err(unsupported(
+    } else if let Some(name) = using.as_string().map(|s| s.to_std_string_escaped()) {
+        match presets::named(ctx, &name) {
+            Some(i) => Some(i),
+            None => {
+                return Err(throw(
+                    ctx,
+                    "invalidParameter",
+                    class.name,
+                    member.name,
+                    &format!(" No PDF export preset is named {name:?}."),
+                ))
+            }
+        }
+    } else {
+        let received = super::received(ctx, using)?;
+        return Err(throw(
             ctx,
+            "invalidParameter",
             class.name,
             member.name,
-            "pdf-preset",
-            &format!(
-                "the PDF preset {name:?}: paged maps {} onto its profiles (Phase 4 maps the rest)",
-                PRESETS
-                    .iter()
-                    .map(|p| p.name)
-                    .collect::<Vec<_>>()
-                    .join(", ")
-            ),
+            &format!("PDFExportPreset or String, but received {received}."),
         ));
-    }
-    let received = super::received(ctx, using)?;
-    Err(throw(
-        ctx,
-        "invalidParameter",
-        class.name,
-        member.name,
-        &format!("PDFExportPreset or String, but received {received}."),
-    ))
+    };
+    let mapped = match chosen {
+        Some(i) => {
+            let mapped = presets::preset_options(ctx, i);
+            if mapped.is_ok() {
+                presets::adopt(ctx, i)?;
+            }
+            mapped
+        }
+        None => presets::preference_options(ctx)?,
+    };
+    mapped.map_err(|r| {
+        let class = if chosen.is_some() {
+            "PDFExportPreset"
+        } else {
+            "PDFExportPreference"
+        };
+        unsupported(ctx, class, r.member, r.code, &r.reason)
+    })
 }
 
 /// `exportFile(format, to, showingOptions, using, versionComments,
@@ -208,9 +207,7 @@ pub(crate) fn export_file(
         .unwrap_or_default();
     let (wanted, options) = match format {
         Some("PDF_TYPE") => {
-            let profile = profile_of(ctx, class, member, args.get_or_undefined(3))?;
-            let mut options = Map::new();
-            options.insert("profile".into(), json!(profile));
+            let mut options = options_of(ctx, class, member, args.get_or_undefined(3))?;
             if let Some((first, last)) = page_span(ctx, doc, class, member)? {
                 options.insert("pageFrom".into(), json!(first));
                 options.insert("pageTo".into(), json!(last));
@@ -218,15 +215,21 @@ pub(crate) fn export_file(
             ("pdf", Value::Object(options))
         }
         Some("INDESIGN_MARKUP") => ("idml", Value::Null),
+        Some(f @ ("JPG" | "PNG_FORMAT")) => {
+            return super::images::export_file(ctx, doc, class, member, f, &to)
+        }
+        // Engine ADR 1358 — the document's XML structure.
+        Some("XML") if ext == "xml" => {
+            return super::xml::export_file(ctx, doc, class, member, &to)
+        }
+        Some("XML") => ("xml", Value::Null),
         Some(other) => {
             return Err(unsupported(
                 ctx,
                 class.name,
                 member.name,
                 "export-format",
-                &format!(
-                    "ExportFormat.{other}: paged exports PDF and IDML here (Phase 4 adds images)"
-                ),
+                &format!("ExportFormat.{other}: paged exports PDF, IDML, XML, JPEG and PNG here"),
             ))
         }
         None => {

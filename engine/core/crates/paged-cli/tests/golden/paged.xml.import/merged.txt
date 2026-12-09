@@ -1,0 +1,7 @@
+$ paged xml import t.idml data.xml -o out.paged
+--- exit: 0
+--- stdout
+{"elements":1,"into":"di2","pictures":0}
+→ out.paged — paged, <N> bytes
+--- stderr
+(empty)

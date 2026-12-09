@@ -21,8 +21,35 @@ Options:
           
           [default: 144]
 
+      --pages <LIST>
+          Pages by number, `1-3,5`: one file each, the first at `-o`, the others after it (`name-5.png`), or into a directory `-o` names
+
+      --spreads
+          Each image is the spread of the pages chosen, its pages side by side
+
+      --item <ID>
+          An item by id: the image is that item alone, cropped to what it draws
+
+      --format <FORMAT>
+          `png` or `jpeg` (default: `-o`'s extension, else PNG)
+
+      --quality <N>
+          JPEG quality, 1 to 100 (default 90)
+
+      --color-space <SPACE>
+          `rgb` (the default) or `gray`
+
+      --no-anti-alias
+          No anti-aliasing (refused: the rasteriser always smooths edges)
+
+      --bleed
+          The document's bleed around the page
+
+      --transparent
+          A PNG's uncovered pixels transparent instead of paper white
+
   -o, --out <OUT>
-          Output PNG (or directory, with `--all`)
+          Output PNG or JPEG (or directory, with `--all`)
 
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.

@@ -65,7 +65,9 @@ pub enum Command {
         /// Resolution. 72 makes one pixel one point.
         #[arg(long, default_value_t = paged_host::render::DEFAULT_DPI)]
         dpi: f32,
-        /// Output PNG (or directory, with `--all`).
+        #[command(flatten)]
+        image: ImageArgs,
+        /// Output PNG or JPEG (or directory, with `--all`).
         #[arg(short, long)]
         out: PathBuf,
         #[command(flatten)]
@@ -195,15 +197,39 @@ pub enum Command {
     },
     /// Mint a blank document.
     New {
-        /// letter | legal | tabloid | a3 | a4 | a5, or WxH in points.
-        #[arg(long, default_value = paged_host_api::DEFAULT_PAGE_SIZE)]
-        size: String,
+        /// A document profile the settings start from: a page size's name,
+        /// print-a4, print-letter, or the operator's. A flag given wins over
+        /// the profile's value.
+        #[arg(long, value_name = "PROFILE")]
+        profile: Option<String>,
+        /// letter | legal | tabloid | a3 | a4 | a5, or WxH in points
+        /// (default: the profile's, else letter).
+        #[arg(long)]
+        size: Option<String>,
         /// How many pages.
         #[arg(long, default_value_t = 1)]
         pages: u32,
         /// Facing spreads, page 1 a right-hand page.
         #[arg(long)]
         facing: bool,
+        /// `portrait` or `landscape`.
+        #[arg(long, value_name = "ORIENTATION")]
+        orientation: Option<String>,
+        /// Every page's margins, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
+        #[arg(long, value_name = "T,I,B,O")]
+        margins: Option<String>,
+        /// Every page's columns.
+        #[arg(long, value_name = "N")]
+        columns: Option<u32>,
+        /// The gap between columns, in points.
+        #[arg(long, value_name = "PT")]
+        gutter: Option<f32>,
+        /// The document's bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
+        #[arg(long, value_name = "T,I,B,O")]
+        bleed: Option<String>,
+        /// The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points.
+        #[arg(long, value_name = "T,I,B,O")]
+        slug: Option<String>,
         /// idml | paged
         #[arg(long, default_value = "paged")]
         format: String,
@@ -507,6 +533,12 @@ pub enum Command {
         json: bool,
         #[command(flatten)]
         assets: DocumentOptions,
+    },
+    /// A document's XML structure: import a file into it, place an element
+    /// in a frame, export it, evaluate XPath over it (engine ADR 1358).
+    Xml {
+        #[command(subcommand)]
+        what: XmlCommand,
     },
     /// The local library of documents `paged mcp` serves.
     Library {
@@ -1057,6 +1089,130 @@ pub enum LinksCommand {
     },
 }
 
+/// How an imported file meets the structure (`XmlImportOptions.mode`).
+#[derive(Debug, Clone, Copy, clap::ValueEnum)]
+pub enum XmlMode {
+    /// The file's root matched with the element, its children by tag in
+    /// order; the rest added.
+    Merge,
+    /// The file's root added as the element's last child.
+    Append,
+}
+
+// A command line parses one of these once: boxing the PDF flags would
+// only move them.
+#[allow(clippy::large_enum_variant)]
+#[derive(Debug, clap::Subcommand)]
+pub enum XmlCommand {
+    /// Import an XML file into the structure and write the result (.paged,
+    /// .idml, .pdf). A placed story element takes the file's content as its
+    /// text; an `href` on an element tagging a graphic frame places its
+    /// picture (a relative one against the file's folder). A file that is
+    /// not well-formed is refused with its line and column.
+    Import {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The XML file.
+        file: PathBuf,
+        /// merge (default) or append.
+        #[arg(long, value_enum, default_value = "merge")]
+        mode: XmlMode,
+        /// The element imported into, by its id. Default: the root.
+        #[arg(long, value_name = "ELEMENT")]
+        under: Option<String>,
+        /// Drop text that is only white space between elements.
+        #[arg(long)]
+        ignore_whitespace: bool,
+        /// Text and structure only: an `href` places no picture.
+        #[arg(long)]
+        text_only: bool,
+        /// Merge an element the file repeats into the last one of its tag
+        /// instead of adding it.
+        #[arg(long)]
+        no_clone_repeats: bool,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Place an element in a frame and write the result (.paged, .idml,
+    /// .pdf): in a text frame its text becomes the story; a graphic frame
+    /// takes the picture its `href` names (an absolute path or a file: URL).
+    Place {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The element, by its id.
+        element: String,
+        /// The frame, by its address (`textFrame:<id>`, `rectangle:<id>`).
+        frame: String,
+        /// Where to write; the extension names the format.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Write the structure as an XML file.
+    Export {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The element exported, by its id. Default: the root.
+        #[arg(long, value_name = "ELEMENT")]
+        from: Option<String>,
+        /// Write characters outside ASCII as character references.
+        #[arg(long)]
+        character_references: bool,
+        /// The XML file to write.
+        #[arg(short, long)]
+        out: PathBuf,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+    /// Evaluate an XPath expression over the structure (the subset of
+    /// engine ADR 1358; anything else is refused).
+    Xpath {
+        /// IDML or `.paged` document
+        doc: PathBuf,
+        /// The expression.
+        expression: String,
+        /// The element the expression starts from, by its id. Default: the
+        /// document.
+        #[arg(long, value_name = "ELEMENT")]
+        context: Option<String>,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
+}
+
+impl XmlCommand {
+    /// `import`'s flags as the host's option type.
+    pub fn import_options(
+        mode: XmlMode,
+        under: Option<String>,
+        ignore_whitespace: bool,
+        text_only: bool,
+        no_clone_repeats: bool,
+    ) -> paged_host_api::XmlImportOptions {
+        paged_host_api::XmlImportOptions {
+            mode: match mode {
+                XmlMode::Merge => paged_host_api::XmlImportMode::Merge,
+                XmlMode::Append => paged_host_api::XmlImportMode::Append,
+            },
+            under,
+            ignore_whitespace,
+            text_only,
+            clone_repeats: !no_clone_repeats,
+        }
+    }
+}
+
 #[derive(Debug, clap::Subcommand)]
 pub enum LibraryCommand {
     /// Open a file into the library as a new document.
@@ -1266,5 +1422,59 @@ mod tests {
             "these arguments carry no doc comment, so the generated page shows a \
              bare flag with nothing beside it: {bare:?}"
         );
+    }
+}
+
+/// Engine ADR 1356 — what `paged render` draws beside a page and how it
+/// encodes it.
+#[derive(Debug, Clone, Default, clap::Args)]
+pub struct ImageArgs {
+    /// Pages by number, `1-3,5`: one file each, the first at `-o`, the
+    /// others after it (`name-5.png`), or into a directory `-o` names.
+    #[arg(long, value_name = "LIST")]
+    pub pages: Option<String>,
+    /// Each image is the spread of the pages chosen, its pages side by side.
+    #[arg(long)]
+    pub spreads: bool,
+    /// An item by id: the image is that item alone, cropped to what it draws.
+    #[arg(long, value_name = "ID")]
+    pub item: Option<String>,
+    /// `png` or `jpeg` (default: `-o`'s extension, else PNG).
+    #[arg(long, value_name = "FORMAT")]
+    pub format: Option<String>,
+    /// JPEG quality, 1 to 100 (default 90).
+    #[arg(long, value_name = "N")]
+    pub quality: Option<u8>,
+    /// `rgb` (the default) or `gray`.
+    #[arg(long, value_name = "SPACE")]
+    pub color_space: Option<String>,
+    /// No anti-aliasing (refused: the rasteriser always smooths edges).
+    #[arg(long)]
+    pub no_anti_alias: bool,
+    /// The document's bleed around the page.
+    #[arg(long)]
+    pub bleed: bool,
+    /// A PNG's uncovered pixels transparent instead of paper white.
+    #[arg(long)]
+    pub transparent: bool,
+}
+
+impl ImageArgs {
+    /// The render options these flags and the page flags spell.
+    pub fn options(&self, page: Option<String>, all: bool, dpi: f32) -> paged_host::RenderOptions {
+        paged_host::RenderOptions {
+            page,
+            all,
+            dpi,
+            pages: self.pages.clone(),
+            spreads: self.spreads,
+            item: self.item.clone(),
+            format: self.format.clone(),
+            quality: self.quality,
+            color_space: self.color_space.clone(),
+            anti_alias: self.no_anti_alias.then_some(false),
+            bleed: self.bleed,
+            transparent: self.transparent,
+        }
     }
 }

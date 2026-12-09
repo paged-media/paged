@@ -236,11 +236,25 @@ fn flate(data: &[u8]) -> Vec<u8> {
 /// placed resolution exceeds `target_ppi` by more than 25%, return the
 /// `(w, h)` that lands the longest edge AT `target_ppi`; otherwise `None`
 /// (passthrough — never upsample, never resample near/below target).
+#[cfg(test)]
 pub(crate) fn downsample_target(
     width: u32,
     height: u32,
     placed_size_pt: Option<(f32, f32)>,
     target_ppi: Option<f32>,
+) -> Option<(u32, u32)> {
+    downsample_target_above(width, height, placed_size_pt, target_ppi, None)
+}
+
+/// [`downsample_target`] with the threshold given (engine ADR 1355): an
+/// image is resampled when its effective resolution exceeds `above_ppi`
+/// (`None`: 1.25 × the target).
+pub(crate) fn downsample_target_above(
+    width: u32,
+    height: u32,
+    placed_size_pt: Option<(f32, f32)>,
+    target_ppi: Option<f32>,
+    above_ppi: Option<f32>,
 ) -> Option<(u32, u32)> {
     let target = target_ppi?;
     let (pw, ph) = placed_size_pt?;
@@ -248,7 +262,7 @@ pub(crate) fn downsample_target(
         return None;
     }
     let eff = (width as f32 / (pw / 72.0)).max(height as f32 / (ph / 72.0));
-    if eff > target * 1.25 {
+    if eff > above_ppi.unwrap_or(target * 1.25) {
         let scale = target / eff;
         let w = ((width as f32 * scale).round() as u32).max(1);
         let h = ((height as f32 * scale).round() as u32).max(1);
@@ -256,6 +270,80 @@ pub(crate) fn downsample_target(
     } else {
         None
     }
+}
+
+/// Engine ADR 1355 — the kind of picture an image is, which picks its
+/// downsampling settings: monochrome (one bit a sample), greyscale (one
+/// colour channel) or colour, as its file's header says.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageKind {
+    Colour,
+    Grey,
+    Mono,
+}
+
+pub(crate) fn image_kind(img: &DecodedImage) -> ImageKind {
+    if img.encoded.is_empty() {
+        return ImageKind::Colour;
+    }
+    match paged_raster::probe(&img.encoded) {
+        Ok(info) if info.color_model == paged_raster::ColorModel::Gray => {
+            if info.bits_per_sample == 1 {
+                ImageKind::Mono
+            } else {
+                ImageKind::Grey
+            }
+        }
+        _ => ImageKind::Colour,
+    }
+}
+
+/// The target and threshold `options` give a picture of `kind`.
+fn kind_settings(options: &crate::ImageOptions, kind: ImageKind) -> (Option<f32>, Option<f32>) {
+    match kind {
+        ImageKind::Colour => (options.downsample_ppi, options.downsample_above_ppi),
+        ImageKind::Grey => match options.gray_downsample_ppi {
+            Some(ppi) => (Some(ppi), options.gray_downsample_above_ppi),
+            None => (options.downsample_ppi, options.downsample_above_ppi),
+        },
+        ImageKind::Mono => (
+            options.mono_downsample_ppi,
+            options.mono_downsample_above_ppi,
+        ),
+    }
+}
+
+/// More than 256 distinct colours: a continuous-tone picture, which the
+/// automatic compression JPEG-encodes.
+fn continuous_tone(rgb: &[u8]) -> bool {
+    let mut seen = std::collections::HashSet::new();
+    for px in rgb.as_chunks::<3>().0 {
+        if seen.insert(*px) && seen.len() > 256 {
+            return true;
+        }
+    }
+    false
+}
+
+/// `rgb` (or one grey channel) as a baseline JPEG at `quality`.
+fn jpeg_bytes(rgb: &[u8], w: u32, h: u32, quality: u8) -> Option<Vec<u8>> {
+    use paged_raster::{Alpha, ColorModel, EncodeFormat, EncodeOptions, RasterImage, Samples};
+    let img = RasterImage::from_samples(
+        w,
+        h,
+        ColorModel::Rgb,
+        Alpha::None,
+        Samples::U8(rgb.to_vec()),
+    );
+    paged_raster::encode(
+        &img,
+        EncodeFormat::Jpeg,
+        &EncodeOptions {
+            quality: quality.clamp(1, 100),
+            ..EncodeOptions::default()
+        },
+    )
+    .ok()
 }
 
 pub fn write_image(
@@ -280,20 +368,21 @@ pub fn write_image(
         usable_cmyk_working(cmyk_working)
     };
     // Downsampling (off by default): when the placed resolution
-    // exceeds the target, resample and embed Flate — the DCT
-    // passthrough is skipped for that image.
-    let downsample_to = downsample_target(
-        img.width,
-        img.height,
-        placed_size_pt,
-        options.downsample_ppi,
-    );
+    // exceeds the kind's threshold, resample — the DCT passthrough is
+    // skipped for that image.
+    let (target, above) = kind_settings(options, image_kind(img));
+    let downsample_to =
+        downsample_target_above(img.width, img.height, placed_size_pt, target, above);
+    let compression = options.compression;
 
     // DCT passthrough — the original bytes, verbatim (under PDF/X-1a only
-    // a CMYK or grey JPEG: an RGB one is converted below).
-    let jpeg_components_now =
-        (downsample_to.is_none() && !img.encoded.is_empty() && is_jpeg(&img.encoded))
-            .then(|| jpeg_components(&img.encoded).unwrap_or(3));
+    // a CMYK or grey JPEG: an RGB one is converted below). Zip
+    // compression decodes it.
+    let jpeg_components_now = (downsample_to.is_none()
+        && compression != crate::ImageCompression::Zip
+        && !img.encoded.is_empty()
+        && is_jpeg(&img.encoded))
+    .then(|| jpeg_components(&img.encoded).unwrap_or(3));
     if let Some(components) = jpeg_components_now.filter(|c| device.is_none() || matches!(c, 1 | 4))
     {
         // ICC stream first (separate borrow), then the XObject.
@@ -479,8 +568,19 @@ pub fn write_image(
         .as_ref()
         .filter(|icc| !icc.is_empty() && icc_component_count(icc) == 3)
         .map(|icc| write_icc(state, icc));
+    // Engine ADR 1355 — a JPEG where the compression asks for one.
+    let jpeg = match compression {
+        crate::ImageCompression::Jpeg => true,
+        crate::ImageCompression::Auto => continuous_tone(&rgb),
+        _ => false,
+    }
+    .then(|| jpeg_bytes(&rgb, out_w, out_h, options.jpeg_quality.unwrap_or(90)))
+    .flatten();
     let img_ref = state.refs.alloc();
-    let data = flate(&rgb);
+    let data = match &jpeg {
+        Some(bytes) => bytes.clone(),
+        None => flate(&rgb),
+    };
     let mut x = state.pdf.image_xobject(img_ref, &data);
     x.width(out_w as i32);
     x.height(out_h as i32);
@@ -493,7 +593,11 @@ pub fn write_image(
             x.color_space().device_rgb();
         }
     }
-    x.filter(pdf_writer::Filter::FlateDecode);
+    x.filter(if jpeg.is_some() {
+        pdf_writer::Filter::DctDecode
+    } else {
+        pdf_writer::Filter::FlateDecode
+    });
     if let Some(s) = smask_ref {
         x.s_mask(s);
     }
@@ -685,6 +789,85 @@ mod tests {
             downsample_target(400, 400, Some((0.0, 72.0)), Some(150.0)),
             None,
         );
+    }
+
+    /// Engine ADR 1355 — a threshold of its own: 400 ppi is resampled to
+    /// 300 above 350, kept above 450.
+    #[test]
+    fn a_threshold_decides_which_images_are_resampled() {
+        use super::downsample_target_above;
+        assert_eq!(
+            downsample_target_above(400, 400, Some((72.0, 72.0)), Some(300.0), Some(350.0)),
+            Some((300, 300)),
+        );
+        assert_eq!(
+            downsample_target_above(400, 400, Some((72.0, 72.0)), Some(300.0), Some(450.0)),
+            None,
+        );
+    }
+
+    /// Engine ADR 1355 — grey and monochrome pictures take their own
+    /// settings; grey falls back to the colour ones, monochrome to none.
+    #[test]
+    fn each_kind_of_picture_has_its_settings() {
+        use super::{kind_settings, ImageKind};
+        let o = crate::ImageOptions {
+            downsample_ppi: Some(300.0),
+            downsample_above_ppi: Some(450.0),
+            ..Default::default()
+        };
+        assert_eq!(
+            kind_settings(&o, ImageKind::Grey),
+            (Some(300.0), Some(450.0))
+        );
+        assert_eq!(kind_settings(&o, ImageKind::Mono), (None, None));
+        let o = crate::ImageOptions {
+            gray_downsample_ppi: Some(150.0),
+            mono_downsample_ppi: Some(1200.0),
+            mono_downsample_above_ppi: Some(1800.0),
+            ..o
+        };
+        assert_eq!(kind_settings(&o, ImageKind::Grey), (Some(150.0), None));
+        assert_eq!(
+            kind_settings(&o, ImageKind::Mono),
+            (Some(1200.0), Some(1800.0))
+        );
+        let grey = paged_raster::encode(
+            &paged_raster::RasterImage::from_samples(
+                4,
+                4,
+                paged_raster::ColorModel::Gray,
+                paged_raster::Alpha::None,
+                paged_raster::Samples::U8(vec![128; 16]),
+            ),
+            paged_raster::EncodeFormat::Png,
+            &Default::default(),
+        )
+        .unwrap();
+        assert_eq!(
+            super::image_kind(&encoded_only(grey, 4, 4)),
+            ImageKind::Grey
+        );
+        assert_eq!(
+            super::image_kind(&encoded_only(png(4, 4), 4, 4)),
+            ImageKind::Colour
+        );
+    }
+
+    /// Engine ADR 1355 — the automatic compression JPEG-encodes a
+    /// continuous-tone picture and keeps flat art lossless.
+    #[test]
+    fn automatic_compression_tells_photographs_from_flat_art() {
+        let flat: Vec<u8> = (0..64 * 3)
+            .map(|i| if i % 6 < 3 { 0 } else { 255 })
+            .collect();
+        assert!(!super::continuous_tone(&flat));
+        let photo: Vec<u8> = (0..32 * 32)
+            .flat_map(|i| [(i % 251) as u8, (i / 7 % 253) as u8, (i * 3 % 255) as u8])
+            .collect();
+        assert!(super::continuous_tone(&photo));
+        let jpeg = super::jpeg_bytes(&photo, 32, 32, 80).unwrap();
+        assert_eq!(&jpeg[..2], &[0xFF, 0xD8]);
     }
 }
 

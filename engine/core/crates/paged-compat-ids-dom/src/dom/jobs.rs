@@ -275,10 +275,9 @@ pub(crate) fn call(
             }
             "dm-export-file" => {
                 let to = path_or_error(ctx, class, member, args.get_or_undefined(0))?;
-                let profile =
-                    super::export::profile_of(ctx, class, member, args.get_or_undefined(1))?;
+                let pdf = super::export::options_of(ctx, class, member, args.get_or_undefined(1))?;
                 let copy = merged_copy(ctx, doc, class, member)?;
-                let options = model::json(ctx, &json!({ "profile": profile }));
+                let options = model::json(ctx, &Value::Object(pdf));
                 let exported = model::call(
                     ctx,
                     "exportFile",
@@ -353,8 +352,8 @@ fn package(
     o.insert("noReport".into(), json!(!flag(7, true)));
     o.insert("noPaged".into(), json!(true));
     if flag(9, false) {
-        let profile = super::export::profile_of(ctx, class, member, args.get_or_undefined(10))?;
-        o.insert("pdf".into(), json!({ "profile": profile }));
+        let pdf = super::export::options_of(ctx, class, member, args.get_or_undefined(10))?;
+        o.insert("pdf".into(), Value::Object(pdf));
     }
     // A package goes into a new or empty folder; InDesign's scripts make
     // it first.

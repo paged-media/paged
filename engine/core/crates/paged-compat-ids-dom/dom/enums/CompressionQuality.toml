@@ -1,0 +1,44 @@
+# The quality a PDF export compresses pictures at. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "CompressionQuality"
+
+[[value]]
+name = "MINIMUM"
+fourcc = "enMn"
+value = 1701727598
+source = "observed"
+
+[[value]]
+name = "LOW"
+fourcc = "enLw"
+value = 1701727351
+source = "observed"
+
+[[value]]
+name = "MEDIUM"
+fourcc = "enMd"
+value = 1701727588
+source = "observed"
+
+[[value]]
+name = "HIGH"
+fourcc = "enHi"
+value = 1701726313
+source = "observed"
+
+[[value]]
+name = "MAXIMUM"
+fourcc = "enMx"
+value = 1701727608
+source = "observed"
+
+[[value]]
+name = "FOUR_BIT"
+fourcc = "en4b"
+value = 1701721186
+source = "observed"
+
+[[value]]
+name = "EIGHT_BIT"
+fourcc = "en8b"
+value = 1701722210
+source = "observed"

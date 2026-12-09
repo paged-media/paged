@@ -288,6 +288,25 @@ const STEPS: Step[] = [
     },
   },
   {
+    name: "overprint black, on by default",
+    read: true,
+    script: `d.documentOverprintBlack`,
+    plugin: (c) => c.d.get("documentOverprintBlack"),
+  },
+  {
+    name: "overprint black off",
+    script: `d.documentOverprintBlack = false`,
+    plugin: async (c) => {
+      await c.d.set("documentOverprintBlack", false);
+    },
+  },
+  {
+    name: "overprint black, read back",
+    read: true,
+    script: `d.documentOverprintBlack`,
+    plugin: (c) => c.d.get("documentOverprintBlack"),
+  },
+  {
     name: "reads through the rulers",
     read: true,
     script: `[v.a.frameBounds, v.b.get("frameBounds", { units: "ruler", origin: "ruler" }), v.b.get("labels[job]"), v.b.itemLayer, d.layers.length]`,

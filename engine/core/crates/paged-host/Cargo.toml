@@ -25,6 +25,8 @@ paged-data-core = { path = "../paged-data-core" }
 paged-data-store = { path = "../paged-data-store" }
 paged-data-session = { path = "../paged-data-session" }
 paged-introspect = { path = "../paged-introspect", default-features = false }
+# XML escaping has one owner (engine ADR 1358's writer uses it).
+paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"
 # Template fill (engine ADR 1001): the filler role, the field kinds.
 paged-template = { path = "../paged-template" }
@@ -45,6 +47,9 @@ paged-script = { path = "../paged-script" }
 # read from each face's naming tables, one shared buffer per file.
 paged-renderer = { path = "../paged-renderer" }
 ttf-parser = "0.25"
+# Engine ADR 1358 — XML import: the file read with its line and column on
+# an error (native only; the wasm build parses no XML files).
+roxmltree = "0.21"
 bytes = { workspace = true }
 anyhow = { workspace = true }
 serde = { workspace = true }

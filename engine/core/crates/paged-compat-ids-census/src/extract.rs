@@ -46,6 +46,7 @@ pub fn parse(source: &str) -> Result<Usage, String> {
         let mut v = Collector {
             interner,
             usage: Usage::default(),
+            bag: false,
         };
         node(&mut v);
         v.usage
@@ -92,6 +93,22 @@ enum Use {
 struct Collector<'i> {
     interner: &'i Interner,
     usage: Usage,
+    /// The object literal visited next is a property bag (a call's
+    /// argument, a `properties` value): its keys are the object model's.
+    bag: bool,
+}
+
+/// A function expression of any kind.
+fn is_function(e: &Expression) -> bool {
+    matches!(
+        strip(e),
+        Expression::FunctionExpression(_)
+            | Expression::ArrowFunction(_)
+            | Expression::AsyncArrowFunction(_)
+            | Expression::AsyncFunctionExpression(_)
+            | Expression::GeneratorExpression(_)
+            | Expression::AsyncGeneratorExpression(_)
+    )
 }
 
 impl Collector<'_> {
@@ -199,9 +216,39 @@ impl<'ast> Visitor<'ast> for Collector<'_> {
             other => self.visit_expression(other)?,
         }
         for arg in node.args() {
+            self.bag = matches!(strip(arg), Expression::ObjectLiteral(_));
             self.visit_expression(arg)?;
+            self.bag = false;
         }
         ControlFlow::Continue(())
+    }
+
+    fn visit_object_literal(
+        &mut self,
+        node: &'ast boa_ast::expression::literal::ObjectLiteral,
+    ) -> ControlFlow<Self::BreakTy> {
+        use boa_ast::expression::literal::PropertyDefinition as P;
+        use boa_ast::property::PropertyName;
+        let bag = std::mem::take(&mut self.bag);
+        for p in node.properties() {
+            let (name, function) = match p {
+                P::Property(PropertyName::Literal(id), value) => {
+                    (Some(id.sym()), is_function(value))
+                }
+                P::MethodDefinition(m) => match m.name() {
+                    PropertyName::Literal(id) => (Some(id.sym()), true),
+                    _ => (None, false),
+                },
+                _ => (None, false),
+            };
+            if let Some(sym) = name {
+                if function || !bag {
+                    let name = self.text(sym);
+                    self.usage.defined.insert(name);
+                }
+            }
+        }
+        node.visit_with(self)
     }
 
     fn visit_assign(&mut self, node: &'ast Assign) -> ControlFlow<Self::BreakTy> {
@@ -212,7 +259,18 @@ impl<'ast> Visitor<'ast> for Collector<'_> {
                 } else {
                     Use::GetSet
                 };
+                let name = self.field_name(a.field());
+                if is_function(node.rhs()) {
+                    if let Some(n) = &name {
+                        self.usage.defined.insert(n.clone());
+                    }
+                }
                 self.access(a, how)?;
+                self.bag = name.as_deref() == Some("properties")
+                    && matches!(strip(node.rhs()), Expression::ObjectLiteral(_));
+                let r = self.visit_expression(node.rhs());
+                self.bag = false;
+                return r;
             }
             other => self.visit_assign_target(other)?,
         }
@@ -289,6 +347,22 @@ mod tests {
         assert_eq!(u.call, set(&["add", "close"]));
         assert!(u.flags.contains(&Feature::ActiveDocument));
         assert!(u.globals.contains("app"));
+    }
+
+    #[test]
+    fn what_a_script_defines_is_its_own() {
+        let u = parse(
+            "var lib = { run: function () {}, count: 3, init() {} };\n\
+             lib.setup = function () {}; lib.run(); lib.setup();\n\
+             doc.textFrames.add({ geometricBounds: [0, 0, 1, 1], contents: 'x' });\n\
+             frame.properties = { label: 'a' }; var o = { pts: { inner: 1 } };",
+        )
+        .unwrap();
+        assert_eq!(
+            u.defined,
+            set(&["count", "init", "inner", "pts", "run", "setup"])
+        );
+        assert!(u.call.contains("run") && u.call.contains("add"));
     }
 
     #[test]

@@ -1681,7 +1681,7 @@ pub(super) fn find_text_frame_pos(doc: &Document, frame_id: &str) -> Option<(usi
 /// Build a `text_reflow` invalidation hint targeting the frame hosting
 /// `story_id` (best-effort; default hint when the story has no frame).
 pub(super) fn reflow_hint_for_story(doc: &Document, story_id: &str) -> InvalidationHint {
-    match doc.frame_for_story.get(story_id) {
+    match doc.frame_for(story_id) {
         Some(frame) => match &frame.self_id {
             Some(self_id) => InvalidationHint {
                 text_reflow: vec![NodeId::TextFrame(self_id.clone())],

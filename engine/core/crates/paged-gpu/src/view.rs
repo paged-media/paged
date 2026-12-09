@@ -30,6 +30,9 @@
 //! * [`RasterView::Composite`] — the list as built: overprint is
 //!   simulated (the CPU lane's ink planes), effects drawn. Exports, the
 //!   fidelity gates and snapshots use it.
+//! * [`RasterView::Overprint`] — Composite, with `[Black]` overprinting
+//!   where the document says so ([`paged_compose::overprint_black`], engine
+//!   ADR 1357): the screen with Overprint Preview on.
 //! * [`RasterView::Knockout`] — `FillPathOverprint` / `StrokePathOverprint`
 //!   drawn as the plain fill / stroke they were before
 //!   `rewrite_tail_for_overprint` marked them: exactly the list a build
@@ -54,6 +57,8 @@ pub enum RasterView {
     /// The list as built — overprint simulated, effects drawn.
     #[default]
     Composite,
+    /// Composite, with the document's Overprint `[Black]` applied.
+    Overprint,
     /// Overprints drawn as knockouts.
     Knockout,
     /// Hairline outlines only.
@@ -79,6 +84,7 @@ pub const OUTLINE_WIDTH_PX: f32 = 1.0;
 pub fn apply_view(list: &DisplayList, view: RasterView, px_per_pt: f32) -> Cow<'_, DisplayList> {
     match view {
         RasterView::Composite => Cow::Borrowed(list),
+        RasterView::Overprint => paged_compose::overprint_black(list),
         RasterView::Knockout => knockout(list),
         RasterView::Outline => Cow::Owned(outline(list, px_per_pt)),
     }
@@ -199,6 +205,7 @@ fn outline(list: &DisplayList, px_per_pt: f32) -> DisplayList {
         glyph_runs: None,
         link_regions: None,
         symbol_forms: Vec::new(),
+        overprint_black: Default::default(),
     };
     let paint = Paint::Solid(OUTLINE_COLOR);
     // Inside a soft mask's SOURCE (between `BeginSoftMask` and

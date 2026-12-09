@@ -1,0 +1,27 @@
+# The quality of a JPEG export (`app.jpegExportPreferences.jpegQuality`),
+# recorded from InDesign 20.0.1.
+name = "JPEGOptionsQuality"
+
+[[value]]
+name = "LOW"
+fourcc = "enLw"
+value = 1701727351
+source = "observed"
+
+[[value]]
+name = "MEDIUM"
+fourcc = "enMd"
+value = 1701727588
+source = "observed"
+
+[[value]]
+name = "HIGH"
+fourcc = "enHi"
+value = 1701726313
+source = "observed"
+
+[[value]]
+name = "MAXIMUM"
+fourcc = "enMx"
+value = 1701727608
+source = "observed"

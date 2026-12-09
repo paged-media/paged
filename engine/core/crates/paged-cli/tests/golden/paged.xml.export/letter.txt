@@ -1,0 +1,6 @@
+$ paged xml export t.idml --from di2i5 -o out.xml
+--- exit: 0
+--- stdout
+→ out.xml — xml, <N> bytes
+--- stderr
+(empty)

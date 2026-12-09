@@ -24,7 +24,7 @@
 //! moves, fits or creates an item itself: each is one call of the model.
 
 use boa_engine::object::builtins::JsArray;
-use boa_engine::{js_string, Context, JsArgs, JsResult, JsString, JsValue, Source};
+use boa_engine::{Context, JsArgs, JsResult, JsString, JsValue};
 use serde_json::{json, Value};
 
 use super::coll::{self, Coll, Source as CollSource};
@@ -348,7 +348,7 @@ pub(crate) fn call(
     args: &[JsValue],
 ) -> JsResult<JsValue> {
     if resolver == "do-script" {
-        return do_script(ctx, class, member, args);
+        return super::scripts::do_script(ctx, class, member, args);
     }
     let (doc, address) = live(ctx, r, member.name)?;
     let fail =
@@ -628,72 +628,6 @@ fn points(u: &str) -> f64 {
         .map_or(1.0, |(_, p)| *p)
 }
 
-/// `app.doScript(script, language, withArguments, undoMode, undoName)`: a
-/// function called with the arguments, or JavaScript source (text or a
-/// file) evaluated, in this run's engine; its answer. The run is one undo
-/// step, whatever the mode asks.
-fn do_script(
-    ctx: &mut Context,
-    class: &ClassDef,
-    member: &MemberDef,
-    args: &[JsValue],
-) -> JsResult<JsValue> {
-    let language = args.get_or_undefined(1);
-    if !language.is_undefined() {
-        match enum_arg(language, "ScriptLanguage") {
-            Some("JAVASCRIPT" | "UNKNOWN") => {}
-            _ => {
-                return Err(unsupported(
-                    ctx,
-                    class.name,
-                    member.name,
-                    "script-language",
-                    "paged runs JavaScript (ExtendScript); AppleScript and VBScript are refused",
-                ))
-            }
-        }
-    }
-    let script = args.get_or_undefined(0).clone();
-    let with: Vec<JsValue> = match args
-        .get_or_undefined(2)
-        .as_object()
-        .filter(|o| o.is_array())
-    {
-        Some(o) => {
-            let a = JsArray::from_object(o)?;
-            let n = a.length(ctx)?;
-            let mut out = Vec::new();
-            for i in 0..n {
-                out.push(a.get(i, ctx)?);
-            }
-            out
-        }
-        None => Vec::new(),
-    };
-    if let Some(f) = script.as_callable() {
-        return f.call(&JsValue::undefined(), &with, ctx);
-    }
-    let source = if let Some(s) = script.as_string() {
-        s.to_std_string_escaped()
-    } else {
-        let path = doc::path_or_error(ctx, class, member, &script)?;
-        let bytes = crate::host::with_host(ctx, |h| h.fs().read(&path).ok());
-        match bytes {
-            Some(b) => String::from_utf8_lossy(&b).into_owned(),
-            None => {
-                return Err(throw(
-                    ctx,
-                    "missingFile",
-                    class.name,
-                    member.name,
-                    path.as_str(),
-                ))
-            }
-        }
-    };
-    ctx.eval(Source::from_bytes(source.as_bytes()))
-}
-
 /// The class a collection's items are made as.
 fn made_class(c: &Coll) -> &'static str {
     CLASSES[c.class].name
@@ -736,8 +670,10 @@ fn take(
 pub(crate) fn collection_add(ctx: &mut Context, c: &Coll, args: &[JsValue]) -> JsResult<JsValue> {
     let class = made_class(c);
     let coll_name = CLASSES[c.class].collection.unwrap_or("");
-    if let CollSource::Documents = c.source {
-        return add_document(ctx, args);
+    match c.source {
+        CollSource::Documents => return super::setup::add_document(ctx, args),
+        CollSource::DocPresets => return super::setup::add_preset(ctx, args),
+        _ => {}
     }
     if let CollSource::PreflightProcesses = c.source {
         return super::jobs::add_process(ctx, args);
@@ -1091,47 +1027,6 @@ fn next_prefix(ctx: &mut Context, doc: u32) -> JsResult<String> {
         .map(|c| c.to_string())
         .find(|p| !taken.contains(p))
         .unwrap_or_else(|| "Z".into()))
-}
-
-/// `app.documents.add(showingWindow, documentPreset, withProperties)`: a
-/// new document of paged's (`paged.create`), its setup from
-/// `documentPreferences` (page width and height, pages, facing pages).
-fn add_document(ctx: &mut Context, args: &[JsValue]) -> JsResult<JsValue> {
-    let props = properties_arg(ctx, args);
-    let mut spec = serde_json::Map::new();
-    let unit = script_unit(ctx)?;
-    let per = match unit {
-        "ruler" => 1.0,
-        u => points(u),
-    };
-    if let Some(p) = &props {
-        let prefs = p.get(js_string!("documentPreferences"), ctx)?;
-        if let Some(d) = prefs.as_object() {
-            let num = |ctx: &mut Context, k: &str| -> JsResult<Option<f64>> {
-                let v = d.get(JsString::from(k), ctx)?;
-                Ok(v.as_number())
-            };
-            if let (Some(w), Some(h)) = (num(ctx, "pageWidth")?, num(ctx, "pageHeight")?) {
-                spec.insert("widthPt".into(), json!(w * per));
-                spec.insert("heightPt".into(), json!(h * per));
-            }
-            if let Some(n) = num(ctx, "pagesPerDocument")? {
-                spec.insert("pages".into(), json!(n as u32));
-            }
-            let facing = d.get(js_string!("facingPages"), ctx)?;
-            if let Some(f) = facing.as_boolean() {
-                spec.insert("facing".into(), json!(f));
-            }
-        }
-    }
-    let options = crate::model::json(ctx, &Value::Object(spec));
-    let handle = model::call(ctx, "create", &[options])
-        .map_err(|e| host_error(ctx, &e, "Documents", "add"))?;
-    let handle = handle.as_number().unwrap_or(0.0) as u32;
-    if args.first().and_then(JsValue::as_boolean) != Some(false) {
-        super::coll::windowed(ctx, handle)?;
-    }
-    doc::document(ctx, handle)
 }
 
 /// `itemByRange(from, to)`: the items from one to the other, both

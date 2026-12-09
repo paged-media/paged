@@ -1,0 +1,84 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "joboptions",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-08",
+  "inputs": "472c28148177fd5dfe3e137910ba2eefc754853e5e13269933adbdb435f9690a",
+  "result": [
+    [
+      true,
+      "ACROBAT_7",
+      "NONE",
+      200,
+      "HIGH",
+      true,
+      true,
+      6
+    ],
+    true,
+    false
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 2,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              72,
+              72,
+              120,
+              523.276
+            ],
+            "contents": "Hello InDesign Server",
+            "label": "headline"
+          },
+          {
+            "page": 0,
+            "bounds": [
+              140,
+              72,
+              400,
+              523.276
+            ],
+            "contents": "First paragraph of the body.\rSecond paragraph of the body.",
+            "label": "body"
+          },
+          {
+            "page": 1,
+            "bounds": [
+              72,
+              72,
+              200,
+              523.276
+            ],
+            "contents": "Page two text.",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "First paragraph of the body.\rSecond paragraph of the body.",
+          "Hello InDesign Server",
+          "Page two text."
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/preset.pdf",
+      "bytes": 25681,
+      "sha256": "9768229cc230e50f01c185c4dd723d7ff42d089d1fcb1c95cfeeeb437d5e391d"
+    }
+  ]
+}

@@ -1,0 +1,6 @@
+$ paged xml import t.idml bad.xml -o out.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: the XML is not well-formed: line 2, column 14: expected 'Headline' tag, not 'Root' at 2:14

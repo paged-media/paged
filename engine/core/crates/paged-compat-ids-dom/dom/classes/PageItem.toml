@@ -186,6 +186,26 @@ kind = "method"
 type = "array"
 bind = "native:place"
 
+# markup(XMLElement): tag the frame with an element (engine ADR 1358).
+[[member]]
+name = "markup"
+kind = "method"
+type = "undefined"
+bind = "native:xml-markup"
+
+# placeXML(XMLElement): place an element in the frame (engine ADR 1358).
+[[member]]
+name = "placeXML"
+kind = "method"
+type = "undefined"
+bind = "native:xml-place"
+
+# The element tagging the frame (its story's, for a text frame).
+[[member]]
+name = "associatedXMLElement"
+type = "any"
+bind = "native:xml-member"
+
 [[member]]
 name = "bringToFront"
 kind = "method"

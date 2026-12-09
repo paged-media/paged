@@ -24,7 +24,46 @@
 //! product's preset names are an adapter's to map onto these.
 
 use crate::options::{PdfExportOptions, PAGE_SIZES};
-use crate::{ExportProfile, ProfileKind};
+use crate::{ExportProfile, NewDocument, ProfileKind};
+
+/// Engine ADR 1357 — the document profiles besides the page sizes (each
+/// page size is a profile too: one page of that size): name, what it is
+/// for.
+pub const DOCUMENT_PROFILES: &[(&str, &str)] = &[
+    (
+        "print-a4",
+        "facing A4 pages for print: 36 pt margins, one column, a 12 pt gutter",
+    ),
+    (
+        "print-letter",
+        "facing Letter pages for print: 36 pt margins, one column, a 12 pt gutter",
+    ),
+];
+
+/// The settings the document profile `name` gives: a page size's name (one
+/// page of it) or one of [`DOCUMENT_PROFILES`]; `None` for a name paged
+/// does not have.
+pub fn document_profile(name: &str) -> Option<NewDocument> {
+    let print = |size: &str| NewDocument {
+        size: Some(size.into()),
+        facing: true,
+        margins: Some([36.0; 4]),
+        columns: Some(1),
+        gutter: Some(12.0),
+        ..NewDocument::default()
+    };
+    match name {
+        "print-a4" => Some(print("a4")),
+        "print-letter" => Some(print("letter")),
+        _ => PAGE_SIZES
+            .iter()
+            .find(|(size, ..)| *size == name)
+            .map(|(size, ..)| NewDocument {
+                size: Some((*size).to_string()),
+                ..NewDocument::default()
+            }),
+    }
+}
 
 /// The PDF profiles: name, what it is for.
 pub const PDF_PROFILES: &[(&str, &str)] = &[
@@ -51,11 +90,43 @@ pub const PDF_PROFILES: &[(&str, &str)] = &[
          print-x1a",
     ),
     (
+        "press",
+        "PDF 1.4 for a press: colour converted to the output intent, pictures resampled to 300 \
+         ppi above 450 (monochrome to 1200 above 1800) and compressed by kind",
+    ),
+    (
+        "proof",
+        "PDF 1.4 for proofs and desktop printers: colour numbers kept, a tagged structure, \
+         pictures as for press",
+    ),
+    (
+        "small",
+        "PDF 1.5 of the smallest size: pictures resampled to 100 ppi above 150 (greyscale 150, \
+         monochrome 300) at low JPEG quality",
+    ),
+    (
         "screen",
         "PDF 1.7 to read on screen: bookmarks, a tagged structure, pictures resampled above \
          150 ppi",
     ),
 ];
+
+/// Engine ADR 1355 — the picture settings for print: colour and greyscale
+/// resampled to 300 ppi above 450, monochrome to 1200 above 1800,
+/// continuous tone JPEG-encoded at high quality and flat art lossless.
+pub fn print_pictures(base: PdfExportOptions) -> PdfExportOptions {
+    PdfExportOptions {
+        downsample_ppi: Some(300.0),
+        downsample_above_ppi: Some(450.0),
+        gray_downsample_ppi: Some(300.0),
+        gray_downsample_above_ppi: Some(450.0),
+        mono_downsample_ppi: Some(1200.0),
+        mono_downsample_above_ppi: Some(1800.0),
+        image_compression: Some("auto".into()),
+        jpeg_quality: Some(95),
+        ..base
+    }
+}
 
 /// The options the PDF profile `name` sets, or `None` for a name paged does
 /// not have.
@@ -83,6 +154,29 @@ pub fn pdf_profile(name: &str) -> Option<PdfExportOptions> {
             .into(),
             flattener: Some("vector".into()),
             flattener_preset: Some("high".into()),
+            ..base
+        },
+        // Engine ADR 1355.
+        "press" => print_pictures(PdfExportOptions {
+            pdf_version: Some("1.4".into()),
+            color_policy: Some("convertToDestination".into()),
+            ..base
+        }),
+        "proof" => print_pictures(PdfExportOptions {
+            pdf_version: Some("1.4".into()),
+            tagged: true,
+            ..base
+        }),
+        "small" => PdfExportOptions {
+            pdf_version: Some("1.5".into()),
+            downsample_ppi: Some(100.0),
+            downsample_above_ppi: Some(150.0),
+            gray_downsample_ppi: Some(150.0),
+            gray_downsample_above_ppi: Some(225.0),
+            mono_downsample_ppi: Some(300.0),
+            mono_downsample_above_ppi: Some(450.0),
+            image_compression: Some("auto".into()),
+            jpeg_quality: Some(50),
             ..base
         },
         "screen" => PdfExportOptions {
@@ -119,6 +213,15 @@ pub fn export_profiles(kind: ProfileKind) -> Vec<ExportProfile> {
                 kind,
                 description: format!("one {w} × {h} pt page"),
             })
+            .chain(
+                DOCUMENT_PROFILES
+                    .iter()
+                    .map(|(name, description)| ExportProfile {
+                        name: (*name).to_string(),
+                        kind,
+                        description: (*description).to_string(),
+                    }),
+            )
             .collect(),
         ProfileKind::Image => Vec::new(),
     }
@@ -142,5 +245,33 @@ mod tests {
             pdf_profile("PDF/X-4:2008").is_none(),
             "no other product's names"
         );
+    }
+
+    #[test]
+    fn every_document_profile_has_its_settings() {
+        for p in export_profiles(ProfileKind::NewDocument) {
+            let doc = document_profile(&p.name).unwrap_or_else(|| panic!("{}", p.name));
+            assert!(doc.page_size().is_ok(), "{}", p.name);
+        }
+        let a4 = document_profile("print-a4").unwrap();
+        assert!(a4.facing);
+        assert_eq!(a4.page_size().unwrap().0.round(), 595.0);
+        let given = NewDocument {
+            pages: 4,
+            orientation: Some("landscape".into()),
+            ..NewDocument::default()
+        };
+        let resolved = given.over(&a4);
+        assert_eq!(resolved.pages, 4);
+        assert!(resolved.facing, "the profile's");
+        let (w, h) = resolved.page_size().unwrap();
+        assert!(w > h, "landscape");
+        let sized = NewDocument {
+            size: Some("letter".into()),
+            ..NewDocument::default()
+        }
+        .over(&a4);
+        assert_eq!(sized.page_size().unwrap(), (612.0, 792.0), "the size given");
+        assert!(document_profile("[Standard]").is_none());
     }
 }

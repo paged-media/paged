@@ -1030,6 +1030,8 @@ export const CORE_PATHS: Record<
   paragraphBorderWeight: V71,
   documentShowHiddenText: V71,
   documentShowFieldCodes: V71,
+  // Engine ADR 1357 — overprint [Black]; a pre-87 engine has no row.
+  documentOverprintBlack: V71,
   // Engine ADR 1040 — Track Changes and the markup view.
   documentTrackChanges: V71,
   documentTrackChangesAuthor: V71,

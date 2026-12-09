@@ -153,6 +153,33 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("document-preferences", true),
     ("page-side", true),
     ("do-script", true),
+    // Engine ADR 1359 — PDF presets, the export preferences, `.joboptions`.
+    ("export-preference", true),
+    ("preset-value", true),
+    ("import-file", true),
+    ("preset-remove", true),
+    // Engine ADR 1359 — image export preferences, document presets, a
+    // document's setup.
+    ("own-object", true),
+    ("image-export-preference", true),
+    ("pages-per-document", true),
+    ("bleed-offset", true),
+    ("document-presets", true),
+    ("document-preset", true),
+    ("document-preset-remove", true),
+    ("page-size", true),
+    ("page-orientation", true),
+    ("start-page-number", true),
+    ("document-intent", true),
+    ("uniform-size", true),
+    // Engine ADR 1358 — the XML structure.
+    ("xml-member", true),
+    ("xml-place", true),
+    ("xml-markup", true),
+    ("xml-xpath", true),
+    ("xml-import", true),
+    ("xml-untag", true),
+    ("xml-remove", true),
     // Engine ADR 1349 — text, find and change.
     ("text-units", true),
     ("text-contents", true),
@@ -173,7 +200,6 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("find-change-preference", true),
     ("text-frame-preferences", true),
     ("inset-spacing", true),
-    ("page-size", true),
     ("style-groups", true),
     ("table-counts", true),
     ("cell-name", true),
@@ -215,18 +241,26 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
 /// it describes against this version).
 pub const COMPAT_VERSION: &str = "20.0";
 
-/// paged's export profile for the PDF preset InDesign names `name`
+/// paged's PDF export options for the PDF preset InDesign names `name`
 /// (`High Quality Print`, with or without its brackets, in any recorded
-/// spelling): the one table a script's `pdfExportPresets` reads, for the
-/// cloud adapter's `pdfPreset` (engine ADR 1363). `None` for a preset the
-/// table does not map yet.
-pub fn pdf_preset_profile(name: &str) -> Option<&'static str> {
+/// spelling), from the one table `exportFile` through a preset reads
+/// (engine ADR 1359): every setting explicit over the profile of the
+/// preset's PDF/X level, so a field set afterwards wins. For the cloud
+/// adapter's `pdfPreset` (engine ADR 1363). An error names a preset there
+/// is not, or the setting paged cannot honour.
+pub fn pdf_preset_options(
+    name: &str,
+) -> Result<serde_json::Map<String, serde_json::Value>, String> {
     let bracketed = if name.starts_with('[') {
         name.to_string()
     } else {
         format!("[{name}]")
     };
-    dom::export::preset_named(&bracketed).map(|i| dom::export::PRESETS[i].profile)
+    match dom::presets::builtin_options(&bracketed) {
+        Some(Ok(options)) => Ok(options),
+        Some(Err(r)) => Err(format!("{}: {}", r.member, r.reason)),
+        None => Err(format!("no PDF preset is named {bracketed}")),
+    }
 }
 
 /// Whether this runtime executes a binding (the rest throws `notYetBound`).
@@ -352,6 +386,10 @@ pub struct DomSessionState {
     /// The ids given to objects whose `Self` is not InDesign's number, by
     /// document and `Self`.
     pub(crate) ids: std::collections::BTreeMap<(u32, String), i64>,
+    /// The PDF presets `.joboptions` files added (engine ADR 1359).
+    pub(crate) pdf_presets: Vec<dom::presets::SessionPreset>,
+    /// The document presets, the built-in one first (engine ADR 1359).
+    pub(crate) document_presets: Vec<dom::setup::DocPreset>,
     /// The data source a script selected for a document's Data Merge (engine
     /// ADR 1354), by document.
     pub(crate) data_sources: std::collections::BTreeMap<u32, String>,
@@ -371,6 +409,8 @@ pub(crate) struct RunState {
     pub dom: dom::Registry,
     /// `require("uxp").script.setResult`'s value.
     pub uxp_result: Option<boa_engine::JsValue>,
+    /// The modules `require` made, each once a run (engine ADR 1359).
+    pub uxp_modules: Vec<(&'static str, boa_engine::JsObject)>,
     /// ExtendScript's state: units, open files, `$`.
     pub es: es::EsState,
     /// The door to paged's object model (`model.js`), once installed.
@@ -525,6 +565,7 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
         unsupported: Vec::new(),
         dom,
         uxp_result: None,
+        uxp_modules: Vec::new(),
         es,
         model,
         preflights: Vec::new(),
@@ -577,6 +618,12 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
                 clock: &clock,
                 at_ms: started + ms as f64,
             });
+            // A UXP script's promises settle after its synchronous part
+            // (engine ADR 1359).
+            let source = match req.language {
+                Language::Uxp => uxp::source_for(&mut ctx, &source),
+                Language::ExtendScript => source.clone(),
+            };
             run_sliced(
                 &mut ctx,
                 &source,
@@ -584,6 +631,10 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
                 budget,
                 deadline,
             )
+            .and_then(|value| match req.language {
+                Language::Uxp => uxp::settle(&mut ctx, value).map_err(Stopped::Js),
+                Language::ExtendScript => Ok(value),
+            })
         }
     };
 

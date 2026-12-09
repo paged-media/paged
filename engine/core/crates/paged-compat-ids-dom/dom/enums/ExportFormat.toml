@@ -31,3 +31,10 @@ name = "INDESIGN_SNIPPET"
 fourcc = "snpt"
 value = 1936617588
 source = "observed"
+
+# The document's XML structure (engine ADR 1358).
+[[value]]
+name = "XML"
+fourcc = "XML "
+value = 1481460768
+source = "observed"

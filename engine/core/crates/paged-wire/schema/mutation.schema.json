@@ -9654,6 +9654,11 @@
           "description": "The rulers' zero point (`<Document ZeroPoint>`): `Value::Lengths`\n`[x, y]` pt from the ruler origin, `[]` unsets it (`[0, 0]`).",
           "type": "string",
           "const": "documentZeroPoint"
+        },
+        {
+          "description": "Engine ADR 1357 — `<DocumentPreference OverprintBlack>` on\n`NodeId::Document`: `Value::Bool`, default true. Every page repaints.",
+          "type": "string",
+          "const": "documentOverprintBlack"
         }
       ]
     },

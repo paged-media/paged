@@ -1,0 +1,29 @@
+# Phase 4 (engine ADR 1358): two text frames tagged, an XML file merged
+# into the structure (their stories' text replaced, the elements the
+# structure lacks added after it), the structure read and queried with
+# XPath, and exported as XML. `input/data.xml` is ours.
+description = "importXML merges a file into tagged frames; the structure read, queried and exported"
+covers = [
+    "Document.importXML",
+    "Document.xmlElements",
+    "Document.xmlTags",
+    "XMLTags.add",
+    "XMLTag.tagColor",
+    "XMLElements.add",
+    "PageItem.markup",
+    "XMLElement.contents",
+    "XMLElement.markupTag",
+    "XMLElement.xmlContent",
+    "XMLElement.evaluateXPathExpression",
+    "exportFile",
+]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"

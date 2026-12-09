@@ -108,8 +108,9 @@ fn model_members() -> BTreeSet<String> {
     for p in doc["properties"].as_array().unwrap() {
         out.insert(format!("document.{}", p.as_str().unwrap()));
     }
-    // The records a document's reports hold (engine ADRs 1330, 1331).
-    for record in ["link", "font"] {
+    // The records a document's reports hold (engine ADRs 1330, 1331) and
+    // its XML elements (engine ADR 1358).
+    for record in ["link", "font", "xmlElement"] {
         let r = &d["documents"][record];
         for m in r["methods"].as_array().unwrap() {
             out.insert(format!("{record}.{}", m["name"].as_str().unwrap()));
@@ -219,6 +220,8 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         "PackageOptions" => serde_json::to_value(paged_host::PackageOptions::default()),
         "PlaceOptions" => serde_json::to_value(paged_host::PlaceOptions::default()),
         "NewDocument" => serde_json::to_value(paged_host_api::NewDocument::default()),
+        "XmlImportOptions" => serde_json::to_value(paged_host_api::XmlImportOptions::default()),
+        "XmlExportOptions" => serde_json::to_value(paged_host_api::XmlExportOptions::default()),
         "PlaceSnippetOptions" => {
             serde_json::to_value(paged_snippet::PlaceSnippetOptions::default())
         }

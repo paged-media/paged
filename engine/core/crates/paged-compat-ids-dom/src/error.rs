@@ -58,6 +58,7 @@ pub const CODES: &[&str] = &[
     "invalidObject",
     "removedObject",
     "outOfRange",
+    "nameInUse",
     "badUnit",
     "missingFile",
     "noDocuments",

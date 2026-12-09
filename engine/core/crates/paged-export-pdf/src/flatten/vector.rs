@@ -117,8 +117,14 @@ pub(crate) fn decompose(
         }
         let paint = match &list.commands[b.start] {
             C::FillPath { paint, .. } | C::StrokePath { paint, .. } => flat(paint)?,
+            // Engine ADR 1357 — an overprint the padded extents reach but
+            // whose paint does not (a `[Black]` label beside a transparent
+            // frame) is no backdrop.
             C::FillPathOverprint { .. } | C::StrokePathOverprint { .. } => {
-                return Err("an overprinting object lies under it")
+                if !reaches(list, b.start, &object) {
+                    continue;
+                }
+                return Err("an overprinting object lies under it");
             }
             C::Image { .. } | C::MeshShade { .. } => return Err("a picture lies under it"),
             _ => return Err("an object it cannot read lies under it"),
@@ -437,15 +443,42 @@ fn command_bbox(list: &DisplayList, index: usize) -> Option<Rect> {
 /// path (its fill rule kept), or the stroke outlined by `paged-geom`
 /// (filled, and so clipped, by the nonzero rule its raw outline is
 /// correct under).
+/// Whether command `index` paints where a member of `object` does: the
+/// boxes of their exact regions share area (a region it cannot read counts
+/// as reaching).
+fn reaches(list: &DisplayList, index: usize, object: &Object) -> bool {
+    let bbox = |i: usize| {
+        region(list, i)
+            .ok()
+            .and_then(|p| super::path_page_bbox(&p, &Transform::IDENTITY))
+    };
+    let Some(b) = bbox(index) else {
+        return true;
+    };
+    object
+        .members
+        .iter()
+        .any(|m| bbox(m.index).is_none_or(|e| overlaps(e, b)))
+}
+
 fn region(list: &DisplayList, index: usize) -> Result<PathData, &'static str> {
     match &list.commands[index] {
         C::FillPath {
+            path_id, transform, ..
+        }
+        | C::FillPathOverprint {
             path_id, transform, ..
         } => {
             let path = list.paths.get(*path_id).ok_or("a path that is missing")?;
             Ok(page_path(path, transform))
         }
         C::StrokePath {
+            path_id,
+            stroke,
+            transform,
+            ..
+        }
+        | C::StrokePathOverprint {
             path_id,
             stroke,
             transform,
@@ -791,6 +824,60 @@ mod tests {
         assert_eq!((a.len(), s.clone(), open), (4, vec![0], vec![false]));
         let back = to_path(&a, &s);
         assert_eq!(back.segments.len(), 6, "{:?}", back.segments);
+    }
+
+    /// A list of a `[Black]` overprint (a label at `label_y`) and, after
+    /// it, a half-transparent rectangle stroked 10 pt from y = 20: its
+    /// extent, padded for a miter, reaches up to y = 0.
+    fn label_and_stroke(label_y: f32) -> DisplayList {
+        let rect = |x0: f32, y0: f32, x1: f32, y1: f32| {
+            PathData::new(vec![
+                PathSegment::MoveTo { x: x0, y: y0 },
+                PathSegment::LineTo { x: x1, y: y0 },
+                PathSegment::LineTo { x: x1, y: y1 },
+                PathSegment::LineTo { x: x0, y: y1 },
+                PathSegment::Close,
+            ])
+        };
+        let mut list = DisplayList::default();
+        let (label, _) = list
+            .paths
+            .intern(1, rect(10.0, label_y, 60.0, label_y + 8.0));
+        let (frame, _) = list.paths.intern(2, rect(10.0, 20.0, 110.0, 80.0));
+        list.push(C::FillPathOverprint {
+            path_id: label,
+            paint: Paint::Cmyk {
+                c: 0.0,
+                m: 0.0,
+                y: 0.0,
+                k: 1.0,
+                rgb: Color::BLACK,
+                spot: None,
+            },
+            transform: Transform::IDENTITY,
+        });
+        list.push(C::StrokePath {
+            path_id: frame,
+            paint: Paint::Solid(Color::rgba(0.0, 0.6, 1.0, 0.5)),
+            stroke: Stroke::new(10.0),
+            transform: Transform::IDENTITY,
+        });
+        list
+    }
+
+    #[test]
+    fn an_overprint_beside_transparency_is_no_backdrop() {
+        // Engine ADR 1357: the label ends 7 pt above the stroke's paint.
+        let list = label_and_stroke(5.0);
+        let classes = super::super::classify(&list);
+        assert!(decompose(None, &list, &classes, 1).is_ok());
+        // Under the stroke's paint, it is.
+        let list = label_and_stroke(12.0);
+        let classes = super::super::classify(&list);
+        assert_eq!(
+            decompose(None, &list, &classes, 1).err(),
+            Some("an overprinting object lies under it")
+        );
     }
 
     #[test]

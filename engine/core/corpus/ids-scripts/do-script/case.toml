@@ -1,0 +1,12 @@
+# app.doScript (engine ADR 1359).
+description = "doScript of a function, source text and a file, withArguments, the undo modes, an invalid language and undo mode, a missing file"
+covers = ["doScript"]
+kind = "extendscript"
+script = "script.jsx"
+
+[args]
+work = "{work}"
+
+# The case opens no document.
+[compare]
+state = false

@@ -17,8 +17,9 @@
  */
 
 //! Engine ADRs 1360 and 1363 — one rendition, the template's first page as
-//! PDF with InDesign's "High Quality Print" (paged's standard profile), over
-//! four surfaces: the cloud route `POST /v3/create-rendition` and paged's
+//! PDF with InDesign's "High Quality Print" (its settings as paged's PDF
+//! options, engine ADR 1359; on the job API and the command line spelled
+//! out), over four surfaces: the cloud route `POST /v3/create-rendition` and paged's
 //! own job API, both on `paged jobs serve` (its instance a supervised child
 //! process, the input fetched from a local presigned-URL stub, the cloud's
 //! output uploaded to it), InDesign Server's SOAP `RunScript` of an
@@ -189,6 +190,37 @@ fn over_soap(dir: &Path) -> Vec<u8> {
     std::fs::read(dir.join("out/soap.pdf")).unwrap()
 }
 
+/// `paged export`'s flags for PDF options as a script spells them
+/// (`fontSubsetBelow` → `--font-subset-below`): a switch for a setting
+/// on, `--no-hyperlinks`, the bleed as `T,I,B,O`.
+fn flags(options: &serde_json::Map<String, Value>) -> Vec<String> {
+    let mut out = Vec::new();
+    for (key, value) in options {
+        let flag: String = key
+            .chars()
+            .flat_map(|c| {
+                if c.is_ascii_uppercase() {
+                    vec!['-', c.to_ascii_lowercase()]
+                } else {
+                    vec![c]
+                }
+            })
+            .collect();
+        match (key.as_str(), value) {
+            ("hyperlinks", Value::Bool(false)) => out.push("--no-hyperlinks".into()),
+            (_, Value::Bool(true)) => out.push(format!("--{flag}")),
+            (_, Value::Bool(false)) => {}
+            ("bleed", Value::Array(sides)) => {
+                let sides: Vec<String> = sides.iter().map(Value::to_string).collect();
+                out.extend([format!("--{flag}"), sides.join(",")]);
+            }
+            (_, Value::String(s)) => out.extend([format!("--{flag}"), s.clone()]),
+            (_, other) => out.extend([format!("--{flag}"), other.to_string()]),
+        }
+    }
+    out
+}
+
 #[test]
 fn one_rendition_gives_one_pdf_on_four_surfaces() {
     let template = std::fs::read(engine().join("corpus/ids-scripts/templates/basic.idml")).unwrap();
@@ -207,7 +239,7 @@ fn one_rendition_gives_one_pdf_on_four_surfaces() {
             "targetDocuments": ["basic.idml"],
             "outputMediaType": "application/pdf",
             "pdfPreset": "High Quality Print",
-            "createTaggedPDF": false,
+            "createTaggedPDF": true,
             "pageRange": "1",
         },
         "outputs": [{
@@ -226,11 +258,12 @@ fn one_rendition_gives_one_pdf_on_four_surfaces() {
         .uploaded("/out/cloud.pdf")
         .expect("the cloud route's upload");
 
-    // paged's job API.
+    // paged's job API, the preset's settings spelled out.
+    let preset = paged_compat_ids_dom::pdf_preset_options("High Quality Print").unwrap();
     let job = json!({
         "operation": "export",
         "inputs": [{ "path": "basic.idml", "url": stub.url("/in/basic.idml?X-Sig=read") }],
-        "params": { "document": "basic.idml", "format": "pdf", "pdf": { "profile": "standard" }, "pages": "1" },
+        "params": { "document": "basic.idml", "format": "pdf", "pdf": preset, "pages": "1" },
     });
     let (status, body) = http(port, "POST", "/jobs", Some(&job));
     assert_eq!(status, 202, "{}", String::from_utf8_lossy(&body));
@@ -256,7 +289,8 @@ fn one_rendition_gives_one_pdf_on_four_surfaces() {
     let out = Command::new(env!("CARGO_BIN_EXE_paged"))
         .current_dir(dir.path())
         .args(["export", "in/basic.idml", "-o", "out/cli.pdf"])
-        .args(["--profile", "standard", "--pages", "0-0", "--fonts"])
+        .args(flags(&preset))
+        .args(["--pages", "0-0", "--fonts"])
         .arg(open_sans())
         .output()
         .unwrap();

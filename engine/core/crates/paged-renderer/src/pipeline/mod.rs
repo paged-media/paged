@@ -163,12 +163,10 @@ use image_decode::decode_image_bytes_with_target_max;
 use metrics::map_tab_alignment;
 pub use metrics::*;
 pub use nested_styles::*;
-#[cfg(test)]
-use numbering::list_prefix;
 pub use numbering::story_list_labels;
 use numbering::{bullet_marker_character_style, list_prefix_with_levels, marker_run_attrs};
 #[cfg(test)]
-use numbering::{format_number, substitute_numbering_expression};
+use numbering::{format_number, list_prefix, substitute_numbering_expression};
 pub(crate) use pattern_paint::rebase_to_box as rebase_pattern_to_box;
 pub use resume::{EditSpan, StoryResume, StoryResumeStore};
 pub(crate) use text_frame::paint_as_solid_with_icc;
@@ -2202,7 +2200,9 @@ pub fn render_built_page_region(
 pub fn separate_built_page(page: &BuiltPage, dpi: f32) -> paged_gpu::separations::Separation {
     let mut raster_opts = paged_gpu::RasterOptions::new(page.width_pt, page.height_pt);
     raster_opts.dpi = dpi;
-    paged_gpu::rasterize_with_separation(&page.list, &raster_opts).1
+    // The plates as printed: `[Black]` overprints where the document says so (ADR 1357).
+    let list = paged_compose::overprint_black(&page.list);
+    paged_gpu::rasterize_with_separation(&list, &raster_opts).1
 }
 
 /// Build + rasterise every page. Returns one `RgbaImage` per page in

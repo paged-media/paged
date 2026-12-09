@@ -91,6 +91,8 @@ pub mod template;
 pub mod undo_label;
 mod unheld_stories;
 pub mod view;
+pub mod xml_edit;
+pub mod xml_view;
 
 pub use camera::{Camera, CameraLayout, CameraSabLayout, CAMERA_SAB_BYTES};
 pub use channel::{

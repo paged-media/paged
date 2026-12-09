@@ -2,9 +2,9 @@
   "fixtures": [
     {
       "idml_sha256": "e4c9dddf6f6679ca01955eb72919b386425485f834df309d67875020a163467a",
-      "indesign_pdf_sha256": "e73ad251cb8fee200e81e825e7ecaf37ed10e3c9548ee02b9ba8742f8f90f6d0",
+      "indesign_pdf_sha256": "65cd6a98eeeaa9c72027d0d538f59289f62f43d06c3e44bed8614e40e93ca0b1",
       "name": "text",
-      "paged_pdf_sha256": "ffdcf6fde426422b46c85010badc6ed8a17984fb6991d60eff27e9282fe1d89c",
+      "paged_pdf_sha256": "1e135281804eefe4786cc2e68119ad6c518b4ca66a27f1f61227f134b13ef26d",
       "pages": [
         {
           "live": {
@@ -276,9 +276,9 @@
     },
     {
       "idml_sha256": "dc48e58a637a4f413ee8383253a8e7f4e464d1b4ec2a2e14a4e93ab6595c6d5a",
-      "indesign_pdf_sha256": "a19d8d660b7ee1bdd630343b71808e12a84f1942ba1fd51ecdfac2cc6f67b748",
+      "indesign_pdf_sha256": "0b269c5e8fd150e24c2e2cdc0c75dec922b3eabe06b7b2b8a780547ddc10dbde",
       "name": "strokes-fills",
-      "paged_pdf_sha256": "0a399f1f8b5303d637e79cdf4aeb0276c241c53fdb371698112199147350ac47",
+      "paged_pdf_sha256": "9fac5637c2ce62f52ec42b861c6b93922100bf938cb285a491019da871672e18",
       "pages": [
         {
           "live": {
@@ -634,9 +634,9 @@
     },
     {
       "idml_sha256": "89c3d6cbbf43d002cfca6d907fb422afd605ff647d93193cbb155afd35e68b20",
-      "indesign_pdf_sha256": "8b0b457005530a6fb86a0ca776daf5ba4664386c8cb386d27a319a0d014c546c",
+      "indesign_pdf_sha256": "b2c014292ea7a296e95e34174fdfbb8025a039f925f463903235f3e7aeb29969",
       "name": "gradients",
-      "paged_pdf_sha256": "f7ba327b989423114f17295d9195261e918c5df9f557fd62c309b14df6288952",
+      "paged_pdf_sha256": "bbc4416d2c27ae306968fc1336db0449ee01be334ddcbe446d89b4ef2901bc87",
       "pages": [
         {
           "live": {
@@ -712,9 +712,9 @@
     },
     {
       "idml_sha256": "c10358d253986553537c2f3fdd80bc067a5044e52a79a65581c0c9834aaf5440",
-      "indesign_pdf_sha256": "7686e87cc74a40b7f2f981d6ae2ac2dae452662e9cf23ed11193f84cb3eaf5d1",
+      "indesign_pdf_sha256": "8e4954bf20d67d0240e9fa7eef95bc4611b0f1afce9287fae35f1b1fa42270a5",
       "name": "images",
-      "paged_pdf_sha256": "817748fd74873bd4c1c9cceabe04aa1d8a315d34b2768d11264b715f33520105",
+      "paged_pdf_sha256": "294c7e78dea0cb59c696730d82d3c9c21defb4b2f2d431bca67600c6590e4175",
       "pages": [
         {
           "live": {
@@ -880,9 +880,9 @@
     },
     {
       "idml_sha256": "7af66b55ff4c4d02e703c8ebedd54872ae4c33de9d054f5e7b5bccd697f990f0",
-      "indesign_pdf_sha256": "28c7be44c43f2c1961e1d4c5e2255c53e5c62913a31fb9c905935f479d1b9eba",
+      "indesign_pdf_sha256": "7cd6aa4f736477fa8cb520ce3e4d3ad178d9041b358fee5137a68e8025fc1648",
       "name": "placed-pdf",
-      "paged_pdf_sha256": "32efe45e28480f946e26a29c639cfb092108c268704bf05e3ecaf5a6f53ee54d",
+      "paged_pdf_sha256": "b3a116ddf088ec57ab60c0c20691786695cf972538b38cd16ac251a48590e689",
       "pages": [
         {
           "live": {
@@ -902,7 +902,7 @@
     },
     {
       "idml_sha256": "2851e1831937deb5cfcbb63e9168e6c84606b638bf498745ed658b97d500c061",
-      "indesign_pdf_sha256": "2129da39a0c5f4a9ac8183e3d03dfed2e2f1514b645621d9bea6cc4435da1858",
+      "indesign_pdf_sha256": "a391ca123953ed672039fc74904720734ca40b5fb49b96ebdc007243c18979f6",
       "name": "swatches",
       "paged_pdf_sha256": "7309229d83bca1f6d1ab28090a1c00bd57bc87bd39a7ed475b07ebdd4c37a77c",
       "pages": [
@@ -952,9 +952,9 @@
     },
     {
       "idml_sha256": "489522652496f27368e9fb32e2b4703bb28de78f1eb5179c3ae35215e0b4b4fc",
-      "indesign_pdf_sha256": "1d65e155b1635629344b6e66dc0aeb8a8401fdd99848aa2e9e7d334a14602d90",
+      "indesign_pdf_sha256": "ba946610fc8dfcd7758735fdc7e5ce897aaf4b930221c56b9c8613ce2cc591e5",
       "name": "tints",
-      "paged_pdf_sha256": "dfc32602647d08b1c3e49dea9ca572b29c118cf493df0309977b7cc24eb963f9",
+      "paged_pdf_sha256": "9b46dfe0b62ed773a2dfc97849f9881a16fc5feb3862f3f55b6874b051637ca1",
       "pages": [
         {
           "live": {
@@ -988,9 +988,9 @@
     },
     {
       "idml_sha256": "6e31fd89a760a07638d947ee7a7584e0695ebe58b6bfa9c2b999baeeb677bd42",
-      "indesign_pdf_sha256": "2b8856e7fa8c1ce75066fcba10b6ef501556e2ae3df9c2e361a0ffdbb7650109",
+      "indesign_pdf_sha256": "5a55bfeba6af346109de4699aaaf5a0745f48e110bc02234b27cb85686f4eaf9",
       "name": "transparency",
-      "paged_pdf_sha256": "f05a6fd44986764b7bfbf3c19540eb08f4dce4b4b5e79e803e0c16d7ff2eca45",
+      "paged_pdf_sha256": "3b46e88161ff5d14f0657f3003e6840ddbe0cd9ad8c75b6302a21c1a4ca89b2c",
       "pages": [
         {
           "live": {
@@ -1013,10 +1013,10 @@
             "ssim": 1.0
           },
           "page": 2,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.215,
-            "p99_de": 11.443,
+            "mean_de": 0.019,
+            "p99_de": 0.344,
             "ssim": 0.9987
           }
         },
@@ -1027,11 +1027,11 @@
             "ssim": 1.0
           },
           "page": 3,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.08,
-            "p99_de": 4.196,
-            "ssim": 0.9995
+            "mean_de": 0.017,
+            "p99_de": 0.263,
+            "ssim": 0.9989
           }
         },
         {
@@ -1043,9 +1043,9 @@
           "page": 4,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.002,
-            "p99_de": 0.0,
-            "ssim": 0.9985
+            "mean_de": 0.016,
+            "p99_de": 0.527,
+            "ssim": 0.9984
           }
         },
         {
@@ -1057,9 +1057,9 @@
           "page": 5,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.0,
-            "p99_de": 0.0,
-            "ssim": 1.0
+            "mean_de": 0.004,
+            "p99_de": 0.198,
+            "ssim": 0.9999
           }
         },
         {
@@ -1069,11 +1069,11 @@
             "ssim": 0.9997
           },
           "page": 6,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.871,
-            "p99_de": 46.432,
-            "ssim": 0.9868
+            "mean_de": 0.024,
+            "p99_de": 0.256,
+            "ssim": 0.9974
           }
         },
         {
@@ -1127,9 +1127,9 @@
           "page": 10,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.09,
-            "p99_de": 0.891,
-            "ssim": 0.9992
+            "mean_de": 0.007,
+            "p99_de": 0.198,
+            "ssim": 0.9999
           }
         },
         {
@@ -1141,9 +1141,9 @@
           "page": 11,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.004,
-            "p99_de": 0.0,
-            "ssim": 0.9995
+            "mean_de": 0.02,
+            "p99_de": 0.344,
+            "ssim": 0.9987
           }
         },
         {
@@ -1155,18 +1155,18 @@
           "page": 12,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.066,
+            "mean_de": 0.025,
             "p99_de": 0.314,
-            "ssim": 0.9959
+            "ssim": 0.9975
           }
         }
       ]
     },
     {
       "idml_sha256": "484a9c1e20e902eb1a99b82ecabed70bd6fd50279507aa9f3a7b5824704e1ce5",
-      "indesign_pdf_sha256": "f33a44ff2c0ed1423f869b6a9512a4241b45a1de02a661c3758befb295e32829",
+      "indesign_pdf_sha256": "f3a5aa8c8796bb9d4356286d86ec0da7688d208829cad2761757dd5e37a943f0",
       "name": "effects",
-      "paged_pdf_sha256": "1aa8336e1758445c50f02d5307f1d195529f0de37309fcff22520c813d32e31f",
+      "paged_pdf_sha256": "006aa3baa5231865e77738911a0dfb3d8b3d19b1cd18cdfd6ae49ae6ada76c14",
       "pages": [
         {
           "live": {
@@ -1189,11 +1189,11 @@
             "ssim": 0.9958
           },
           "page": 2,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.72,
-            "p99_de": 15.011,
-            "ssim": 0.9918
+            "mean_de": 0.062,
+            "p99_de": 0.546,
+            "ssim": 0.9984
           }
         },
         {
@@ -1203,11 +1203,11 @@
             "ssim": 0.996
           },
           "page": 3,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.672,
-            "p99_de": 14.051,
-            "ssim": 0.9944
+            "mean_de": 0.044,
+            "p99_de": 0.411,
+            "ssim": 0.9984
           }
         },
         {
@@ -1217,11 +1217,11 @@
             "ssim": 0.996
           },
           "page": 4,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.372,
-            "p99_de": 7.71,
-            "ssim": 0.9952
+            "mean_de": 0.038,
+            "p99_de": 0.455,
+            "ssim": 0.9987
           }
         },
         {
@@ -1303,9 +1303,9 @@
           "page": 10,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.102,
-            "p99_de": 1.116,
-            "ssim": 0.9986
+            "mean_de": 0.02,
+            "p99_de": 0.396,
+            "ssim": 0.9998
           }
         },
         {
@@ -1315,11 +1315,11 @@
             "ssim": 0.993
           },
           "page": 11,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.196,
-            "p99_de": 10.863,
-            "ssim": 0.9982
+            "mean_de": 0.021,
+            "p99_de": 0.396,
+            "ssim": 0.9998
           }
         },
         {
@@ -1329,11 +1329,11 @@
             "ssim": 0.9934
           },
           "page": 12,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.188,
-            "p99_de": 6.314,
-            "ssim": 0.9972
+            "mean_de": 0.018,
+            "p99_de": 0.527,
+            "ssim": 0.9997
           }
         },
         {
@@ -1341,9 +1341,9 @@
           "page": 13,
           "standing": "meets",
           "x1a": {
-            "mean_de": 0.056,
+            "mean_de": 0.047,
             "p99_de": 0.198,
-            "ssim": 0.9985
+            "ssim": 0.999
           }
         },
         {
@@ -1421,9 +1421,9 @@
           "page": 21,
           "standing": "unreferenced",
           "x1a": {
-            "mean_de": 0.207,
-            "p99_de": 8.65,
-            "ssim": 0.9938
+            "mean_de": 0.314,
+            "p99_de": 15.783,
+            "ssim": 0.9915
           }
         },
         {
@@ -1431,18 +1431,18 @@
           "page": 22,
           "standing": "unreferenced",
           "x1a": {
-            "mean_de": 3.792,
-            "p99_de": 63.968,
-            "ssim": 0.9442
+            "mean_de": 3.025,
+            "p99_de": 49.959,
+            "ssim": 0.9487
           }
         }
       ]
     },
     {
       "idml_sha256": "5763e12fe03f10a06dbe639f181248631ebde5f19689f3f46106184a4d202961",
-      "indesign_pdf_sha256": "edf0cc861ce554c67a5ae0d2efa2cb1f75ea77d1228d68d2a8ffbc361bb86a82",
+      "indesign_pdf_sha256": "fe5ef95ae09f26f20978b7537d60327151a7e58e37dd3f0472267a3d070cd300",
       "name": "transparency-targets",
-      "paged_pdf_sha256": "9e116ab45544816a7837fa684ed1b406372ae710db97914761293aa44d087b4b",
+      "paged_pdf_sha256": "89e7501e0c69f2c4a635224bcfa8c14244c9f99eaccbedfc0a9aff6fc4570a71",
       "pages": [
         {
           "live": {
@@ -1481,9 +1481,9 @@
           "page": 3,
           "standing": "below",
           "x1a": {
-            "mean_de": 0.777,
-            "p99_de": 19.365,
-            "ssim": 0.9685
+            "mean_de": 0.526,
+            "p99_de": 15.428,
+            "ssim": 0.9771
           }
         },
         {
@@ -1504,9 +1504,9 @@
     },
     {
       "idml_sha256": "bd669a1fb6c8bfd58910518f91589d6cdbb735f5bd851a77b46eb1a5d178f3c2",
-      "indesign_pdf_sha256": "0dafcb5776891562697824a130affd039038dcf28c2c0dbfc574681c98ec9063",
+      "indesign_pdf_sha256": "f3164446855a5017e5a564bfdd36972983fe72afe706a48a45f9e42723ec6156",
       "name": "feather-strokes",
-      "paged_pdf_sha256": "987994bbeaa347c21dcef8eae469458940e3217f6a52d2292409ee7cb9ce6df6",
+      "paged_pdf_sha256": "9b7a7eebcd9b87d9c3f0cd3114f56b3a031103940fa0fd0825f0d9f3956eb14c",
       "pages": [
         {
           "live": {
@@ -1517,18 +1517,18 @@
           "page": 1,
           "standing": "below",
           "x1a": {
-            "mean_de": 1.15,
-            "p99_de": 25.437,
-            "ssim": 0.9609
+            "mean_de": 0.947,
+            "p99_de": 24.914,
+            "ssim": 0.964
           }
         }
       ]
     },
     {
       "idml_sha256": "3c83c3ced5aed2b4897e7455cdf547ecd79e26ba9c2392e90833584a1b95afcb",
-      "indesign_pdf_sha256": "a04f7f86fcb820ee3c3519df23899dfe7ae601cdbcc735feca82d41e1856d706",
+      "indesign_pdf_sha256": "f1b85f4fa0bf48cd5b5a5f91f577d64b3b394bb7ecd5aa674a4656048ff7175f",
       "name": "rect-shadows",
-      "paged_pdf_sha256": "d00df1d96c61e0d2f5be678684a953049fa235a8e87f05946a95b188c146d201",
+      "paged_pdf_sha256": "4f868fbd144283f036a9c857cad0a42134f3f7f7caa86eb9fe5b14821b6b3838",
       "pages": [
         {
           "live": {
@@ -1537,20 +1537,20 @@
             "ssim": 0.9918
           },
           "page": 1,
-          "standing": "below",
+          "standing": "as-live",
           "x1a": {
-            "mean_de": 0.787,
-            "p99_de": 18.32,
-            "ssim": 0.9851
+            "mean_de": 0.238,
+            "p99_de": 4.311,
+            "ssim": 0.9943
           }
         }
       ]
     },
     {
       "idml_sha256": "8ccc9ae8f76ccae0921cd1c3c37a38afa373a9711e8677c25e0ba4083d12d937",
-      "indesign_pdf_sha256": "778cd48f5eee5d986b46917b9566c51f7cc4219de1cccf35e0e0a1a453d5c835",
+      "indesign_pdf_sha256": "1d6fd3e51a700c796f16f528aeda9110aef77ce6bd0969ae860d196fa6125970",
       "name": "line-shadows",
-      "paged_pdf_sha256": "840a1f529827258aae63c9bddcf442888f846ea34d4a03471dd38352c9bed698",
+      "paged_pdf_sha256": "6f84c9353e99f9809eeff3f1b302acc7882fc080c9780db9b6d9bba7c7e98579",
       "pages": [
         {
           "live": {
@@ -1559,11 +1559,11 @@
             "ssim": 0.9987
           },
           "page": 1,
-          "standing": "below",
+          "standing": "meets",
           "x1a": {
-            "mean_de": 0.235,
-            "p99_de": 10.63,
-            "ssim": 0.9965
+            "mean_de": 0.055,
+            "p99_de": 1.231,
+            "ssim": 0.999
           }
         }
       ]

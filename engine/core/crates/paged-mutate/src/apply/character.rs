@@ -268,7 +268,7 @@ pub(super) fn apply_character_property_in(
             | PropertyPath::CharacterUnderlineColor
             | PropertyPath::CharacterDoubleStrikethrough
     );
-    let invalidation = match doc.frame_for_story.get(story_id) {
+    let invalidation = match doc.frame_for(story_id) {
         Some(frame) => {
             if let Some(self_id) = &frame.self_id {
                 let frame_node = NodeId::TextFrame(self_id.clone());

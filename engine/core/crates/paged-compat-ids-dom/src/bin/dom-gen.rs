@@ -47,17 +47,26 @@ fn main() -> ExitCode {
         }
         return ExitCode::FAILURE;
     }
-    // The census's weighted coverage is a ratchet (engine ADR 1344): it
-    // does not fall without `--allow-fall`.
-    let now = census_coverage_now(&description).weighted_members;
+    // The census's weighted coverage is a ratchet (engine ADR 1344), and
+    // so are the server's coverage and the scripts covered (engine ADR
+    // 1359): none falls without `--allow-fall`.
+    let census = census_coverage_now(&description);
+    let now = census.weighted_members;
     let committed = std::fs::read_to_string(dir.join("../../docs/reference/ids-dom.json"))
         .ok()
-        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok())
-        .and_then(|v| v["census"]["weightedMembers"].as_f64());
-    if let Some(was) = committed {
-        if now < was && !allow_fall {
+        .and_then(|t| serde_json::from_str::<serde_json::Value>(&t).ok());
+    for (key, value) in [
+        ("weightedMembers", census.weighted_members),
+        ("weightedMembersServer", census.weighted_members_server),
+        ("scriptsCovered", census.scripts_covered),
+        ("scriptsCoveredServer", census.scripts_covered_server),
+    ] {
+        let Some(was) = committed.as_ref().and_then(|v| v["census"][key].as_f64()) else {
+            continue;
+        };
+        if value < was && !allow_fall {
             eprintln!(
-                "dom-gen: the census's weighted coverage would fall from {was}% to {now}% \
+                "dom-gen: the census's {key} would fall from {was}% to {value}% \
                  (a ratchet: pass --allow-fall to record a deliberate fall)"
             );
             return ExitCode::FAILURE;
@@ -90,7 +99,14 @@ fn main() -> ExitCode {
         c.total.unsupported,
         c.total.runnable
     );
-    println!("dom-gen: the census's weighted coverage is {now}%");
+    println!(
+        "dom-gen: the census's weighted coverage is {now}% ({}% of the server's members); \
+         scripts covered {}% ({}% of the server's {} scripts)",
+        census.weighted_members_server,
+        census.scripts_covered,
+        census.scripts_covered_server,
+        census.scripts.server
+    );
     if stale {
         ExitCode::FAILURE
     } else {

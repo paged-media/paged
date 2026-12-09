@@ -67,6 +67,26 @@ struct XmlState {
     edited: bool,
 }
 
+/// Engine ADR 1358 — the state a `RestoreXmlStructure` puts in place: the
+/// tags, the root, the elements of each story named (by story `Self`) and
+/// whether the structure counts as edited. A host that computed a new
+/// structure (an XML import, an element placed in a frame) writes it with
+/// that operation, as one step its inverse undoes.
+pub fn structure_state(
+    tags: &[XmlTag],
+    root: Option<&XmlElement>,
+    stories: &[(String, Vec<XmlElement>)],
+    edited: bool,
+) -> String {
+    let state = XmlState {
+        tags: tags.to_vec(),
+        root: root.cloned(),
+        stories: stories.to_vec(),
+        edited,
+    };
+    serde_json::to_string(&state).expect("the XML structure serialises")
+}
+
 fn capture(doc: &Document, stories: &[&str]) -> String {
     let state = XmlState {
         tags: doc.designmap.xml_tags.clone(),

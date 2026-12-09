@@ -1,0 +1,38 @@
+# How a PDF export converts colour. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "PDFColorSpace"
+
+[[value]]
+name = "RGB"
+fourcc = "cRGB"
+value = 1666336578
+source = "observed"
+
+[[value]]
+name = "CMYK"
+fourcc = "CMYK"
+value = 1129142603
+source = "observed"
+
+[[value]]
+name = "UNCHANGED_COLOR_SPACE"
+fourcc = "unFc"
+value = 1970161251
+source = "observed"
+
+[[value]]
+name = "REPURPOSE_RGB"
+fourcc = "rRGB"
+value = 1917994818
+source = "observed"
+
+[[value]]
+name = "REPURPOSE_CMYK"
+fourcc = "rCMY"
+value = 1917013337
+source = "observed"
+
+[[value]]
+name = "GRAY"
+fourcc = "iGry"
+value = 1766290041
+source = "observed"

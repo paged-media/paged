@@ -61,6 +61,7 @@ mod object;
 mod ops;
 mod scanner;
 mod shading;
+pub mod syntax;
 mod type1;
 
 use std::sync::Arc;

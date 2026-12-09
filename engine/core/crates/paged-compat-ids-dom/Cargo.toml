@@ -32,6 +32,8 @@ paged-script = { path = "../paged-script" }
 paged-host-api = { path = "../paged-host-api" }
 # The catalog the description's bindings are checked against.
 paged-introspect = { path = "../paged-introspect" }
+# PostScript's syntax, for `.joboptions` files (engine ADR 1359).
+paged-ps = { path = "../paged-ps" }
 # The selector grammar of `collection:` bindings.
 paged-wire = { path = "../paged-wire" }
 serde = { workspace = true }
@@ -62,6 +64,12 @@ paged-host = { path = "../paged-host" }
 paged-test-resources.workspace = true
 toml = "1"
 sha2 = "0.11"
+# The presets lane (tests/conformance/presets.rs, engine ADR 1359): the
+# documents paged-gen writes, the CMYK profile the PDF/X presets name, the
+# PDFs' metadata.
+paged-gen = { path = "../paged-gen" }
+paged-color = { path = "../paged-color" }
+lopdf = { version = "0.45", default-features = false }
 # The GREP translator's tests compile what it writes with the engine paged's
 # find runs on (paged-canvas's version).
 regress = "0.12.0"

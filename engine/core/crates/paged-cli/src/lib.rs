@@ -58,6 +58,7 @@ pub mod serve;
 pub mod session;
 pub mod snippet;
 pub mod template;
+pub mod xml;
 
 /// The host's reply narrowing, used across the subcommands as
 /// `crate::expect_reply!`.

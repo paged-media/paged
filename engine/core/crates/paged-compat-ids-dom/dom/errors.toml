@@ -191,6 +191,13 @@ number = 30481
 message = "Data is out of range.{detail}"
 source = "observed"
 
+# A name another object of the collection has (a document preset's).
+[[error]]
+code = "nameInUse"
+number = 30619
+message = "An object with this name already exists.{detail}"
+source = "observed"
+
 # A measurement written as text with a unit InDesign does not know.
 [[error]]
 code = "badUnit"
@@ -246,3 +253,37 @@ code = "host"
 number = 1
 message = "{detail}"
 source = "paged"
+
+# Engine ADR 1358 — XML. An imported file that is not well-formed, with
+# where (the desktop application words the parser's complaint in its own
+# language; paged's sentence is the parser's).
+[[error]]
+code = "xmlMalformed"
+number = 97318
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "xmlTagName"
+number = 49106
+message = "The name of the tag you are trying to create is invalid."
+source = "observed"
+
+[[error]]
+code = "xmlTagExists"
+number = 49089
+message = "A tag with this name already exists. Choose another name."
+source = "observed"
+
+# An `href` with no folder to be read from (a relative one, placed).
+[[error]]
+code = "xmlHref"
+number = 49099
+message = "{detail}"
+source = "observed"
+
+[[error]]
+code = "xpathExpression"
+number = 103219
+message = "XPath expression error"
+source = "observed"

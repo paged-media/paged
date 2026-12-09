@@ -96,6 +96,26 @@ pub struct Census {
     by_method: BTreeMap<&'static str, usize>,
     features: BTreeMap<Feature, usize>,
     members: BTreeMap<String, MemberCount>,
+    /// Each script's member names and whether it uses ScriptUI (engine
+    /// ADR 1359): kept to say how many scripts every member they use is
+    /// served for. Published as the kept members' indices only.
+    scripts: Vec<ScriptMembers>,
+    /// The member names each source's scripts define (engine ADR 1359): a
+    /// framework defines in one file what the scripts beside it use.
+    defined: Vec<BTreeSet<String>>,
+}
+
+/// One script's member set (engine ADR 1359): its reportable member names
+/// (those a script of its source defines are left out of its row), and
+/// whether it uses ScriptUI (`Window`, `ScriptUI`) or is compiled
+/// (`jsxbin`), which no compatible runtime runs.
+#[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
+struct ScriptMembers {
+    /// The source the script belongs to (never published).
+    source: usize,
+    names: BTreeSet<String>,
+    script_ui: bool,
+    jsxbin: bool,
 }
 
 /// A member name the census reports: an identifier, not a computed key.
@@ -168,10 +188,22 @@ impl Census {
             *self.features.entry(*f).or_default() += 1;
         }
         let u = &report.usage;
+        let source_index = self.sources.len() - 1;
+        if self.defined.len() <= source_index {
+            self.defined.resize_with(source_index + 1, BTreeSet::new);
+        }
+        self.defined[source_index].extend(u.defined.iter().cloned());
+        let mut own = ScriptMembers {
+            source: source_index,
+            script_ui: u.flags.contains(&Feature::ScriptUi),
+            jsxbin: report.method == Method::Jsxbin,
+            ..ScriptMembers::default()
+        };
         for name in u.members() {
             if !reportable(name) {
                 continue;
             }
+            own.names.insert(name.to_owned());
             let m = self.members.entry(name.to_owned()).or_default();
             m.scripts += 1;
             m.repos.insert(repo.clone());
@@ -179,6 +211,7 @@ impl Census {
             m.set += usize::from(u.set.contains(name));
             m.call += usize::from(u.call.contains(name));
         }
+        self.scripts.push(own);
     }
 
     /// The sha256 of the input set: every file's source, path and content
@@ -321,8 +354,60 @@ impl Census {
             })
             .collect();
         o.push_str(&rows.join(",\n"));
-        o.push_str("\n  }\n}\n");
+        o.push_str("\n  },\n");
+        o.push_str(&self.scripts_json(rules));
+        o.push_str("}\n");
         o
+    }
+
+    /// Engine ADR 1359 — every script's member set as indices into the kept
+    /// members (by name), with its ScriptUI and jsxbin marks: one row per
+    /// script, the rows sorted, so neither a path nor the order of the
+    /// sources is kept. A member the rules do not publish is left out of
+    /// its row, as it is out of `members`, and so is a member a script of
+    /// the same source defines (a function assigned to it, an object
+    /// literal's method or key): the script's own, not the object model's.
+    fn scripts_json(&self, rules: Rules) -> String {
+        let kept: BTreeMap<&str, usize> = self
+            .kept(rules)
+            .enumerate()
+            .map(|(i, (k, _))| (k.as_str(), i))
+            .collect();
+        let mut rows: Vec<(Vec<usize>, bool, bool)> = self
+            .scripts
+            .iter()
+            .map(|s| {
+                let defined = self.defined.get(s.source);
+                let idx: Vec<usize> = s
+                    .names
+                    .iter()
+                    .filter(|n| !defined.is_some_and(|d| d.contains(*n)))
+                    .filter_map(|n| kept.get(n.as_str()).copied())
+                    .collect();
+                (idx, s.script_ui, s.jsxbin)
+            })
+            .collect();
+        rows.sort();
+        let lines: Vec<String> = rows
+            .iter()
+            .map(|(idx, ui, bin)| {
+                let list: Vec<String> = idx.iter().map(usize::to_string).collect();
+                let mut marks = String::new();
+                if *ui {
+                    marks.push_str(", \"scriptUI\": true");
+                }
+                if *bin {
+                    marks.push_str(", \"jsxbin\": true");
+                }
+                format!("    {{\"m\": [{}]{marks}}}", list.join(","))
+            })
+            .collect();
+        format!(
+            "  \"scripts\": {{\"about\": \"one row per script, sorted: the indices of the members it uses \
+             in `members` (by name) but those a script of its source defines, and whether it uses \
+             ScriptUI or is compiled; no path, order or identifier of a script\", \"rows\": [\n{}\n  ]}}\n",
+            lines.join(",\n")
+        )
     }
 }
 
@@ -389,5 +474,79 @@ mod tests {
             "\"shared\": {\"scripts\": 3, \"repos\": 2, \"get\": 1, \"set\": 1, \"call\": 1}"
         ));
         assert!(!json.contains("onlyHere") && !json.contains("rare") && !json.contains("1.jsx"));
+        // One row per script (the duplicate counted once), the kept member
+        // by its index, the rest left out.
+        let v: serde_json::Value = serde_json::from_str(&json).unwrap();
+        let rows = v["scripts"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 5);
+        let with_shared = rows
+            .iter()
+            .filter(|r| r["m"] == serde_json::json!([0]))
+            .count();
+        assert_eq!(with_shared, 3);
+        assert!(rows.iter().all(|r| r.get("scriptUI").is_none()));
+    }
+
+    #[test]
+    fn a_member_its_source_defines_leaves_a_script_s_row() {
+        let mut c = Census::new();
+        for repo in ["a", "b"] {
+            c.source(repo, None, None);
+            c.add(
+                "lib.jsx",
+                "jsx",
+                format!("$$.run = function () {{}}; // {repo}").as_bytes(),
+            );
+            c.add(
+                "1.jsx",
+                "jsx",
+                format!("$$.run(); app.quit(); // {repo}").as_bytes(),
+            );
+            c.add(
+                "2.jsx",
+                "jsx",
+                format!("$$.run(); app.quit(); // {repo}2").as_bytes(),
+            );
+        }
+        let v: serde_json::Value =
+            serde_json::from_str(&c.to_json(Rules::PUBLIC, "-", "-")).unwrap();
+        let members: Vec<&String> = v["members"].as_object().unwrap().keys().collect();
+        assert_eq!(members, ["quit", "run"], "both counted");
+        let rows = v["scripts"]["rows"].as_array().unwrap();
+        // quit is 0: the scripts' rows hold it alone; the libraries' are empty.
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r["m"] == serde_json::json!([0]))
+                .count(),
+            4
+        );
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r["m"] == serde_json::json!([]))
+                .count(),
+            2
+        );
+    }
+
+    #[test]
+    fn a_script_row_marks_script_ui() {
+        let mut c = Census::new();
+        for (repo, files) in [("a", 2), ("b", 1)] {
+            c.source(repo, None, None);
+            for i in 0..files {
+                c.add(
+                    &format!("{i}.jsx"),
+                    "jsx",
+                    format!("var w = new Window('dialog'); w.show(); // {repo}{i}").as_bytes(),
+                );
+            }
+        }
+        let v: serde_json::Value =
+            serde_json::from_str(&c.to_json(Rules::PUBLIC, "-", "-")).unwrap();
+        let rows = v["scripts"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 3);
+        assert!(rows
+            .iter()
+            .all(|r| r["scriptUI"] == true && r["m"] == serde_json::json!([0])));
     }
 }

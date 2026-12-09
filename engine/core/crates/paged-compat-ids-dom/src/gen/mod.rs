@@ -40,8 +40,8 @@ use crate::description::{
 };
 
 pub use render::{
-    census_coverage, census_coverage_now, coverage, render_classes, render_enums, render_errors,
-    render_json, CensusCoverage, Coverage,
+    census_coverage, census_coverage_now, coverage, desktop_only, render_classes, render_enums,
+    render_errors, render_json, CensusCoverage, Coverage, DesktopOnly, ScriptCounts, SERVER_RULE,
 };
 pub use validate::validate;
 

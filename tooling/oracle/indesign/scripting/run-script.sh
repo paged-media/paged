@@ -52,6 +52,12 @@
 # A document the script left open is closed without saving and named in
 # `closed`.
 #
+# A `.idjs` file runs as a UXP script (`ScriptLanguage.UXPSCRIPT`, its
+# arguments also as `require("uxp").script.args`): `result` is what it
+# passes to `require("uxp").script.setResult`, `console` what it writes
+# through `console`. Either way the script runs with
+# `userInteractionLevel` at NEVER_INTERACT, so no dialog waits for a click.
+#
 # Takes the InDesign GUI while it runs and the shared lock
 # /tmp/paged-indesign.lock (set PAGED_INDESIGN_LOCK_HELD=1 when the caller
 # holds it already). macOS only; INDESIGN_APP names another install.
@@ -100,6 +106,20 @@ SHIM="$WORK/shim.jsx"
 case "$SCRIPT$WORK" in
     *\"* | *\\*) die 2 "paths may not contain a double quote or a backslash" ;;
 esac
+# A `.idjs` file is a UXP script: the UXP lane below. Its wrapper and the
+# file it answers in live in a folder under the home directory (UXP reads
+# and writes there; the temporary directory it may not).
+UXP=0
+UXPDIR="$WORK"
+case "$SCRIPT" in *.idjs)
+    UXP=1
+    UXPDIR="$(mktemp -d "${PAGED_UXP_HOME:-$HOME}/.paged-uxp-run.XXXXXX")"
+    case "$UXPDIR" in *\"* | *\\*) die 2 "paths may not contain a double quote or a backslash" ;; esac
+    ;;
+esac
+UXPWRAP="$UXPDIR/uxp.idjs"
+UXPRESULT="$UXPDIR/uxp-result.txt"
+SAVED="$WORK/saved.txt"
 
 # Every argument crosses into the shim percent-encoded byte by byte, so a
 # value may hold quotes, newlines or non-ASCII text; decodeURIComponent
@@ -116,7 +136,11 @@ done
 # No trailing comma: ExtendScript is ES3.
 ARGS="${ARGS%,}"
 
-cat >"$SHIM" <<JSX
+# The shim in one of three modes: `es` runs an ExtendScript file;
+# `uxp-start` and `uxp-finish` are the two halves of the UXP lane.
+write_shim() {
+    local MODE="$1"
+    cat >"$2" <<JSX
 // The run-script.sh shim (generated): script arguments, console capture,
 // the completion value and the error, written as JSON to the result file.
 //
@@ -126,6 +150,7 @@ cat >"$SHIM" <<JSX
 function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
 (function () {
     var RESULT = "$RESULT", RAW = "$RAWOUT", SCRIPT = "$SCRIPT", STATE = "$STATE";
+    var MODE = "$MODE", UXPWRAP = "$UXPWRAP", UXPRESULT = "$UXPRESULT", SAVED = "$SAVED";
     var ARGS = [$ARGS];
     var out = [];
     function str(s) {
@@ -169,6 +194,14 @@ function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
         f.write(text);
         f.close();
     }
+    function read(path) {
+        var f = File(path);
+        f.encoding = "UTF-8";
+        if (!f.exists || !f.open("r")) return "";
+        var t = f.read();
+        f.close();
+        return t;
+    }
     function docNames() {
         var n = [];
         for (var i = 0; i < app.documents.length; i++) {
@@ -176,41 +209,86 @@ function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
         }
         return n;
     }
-    var sp = app.scriptPreferences;
-    var saved = { level: sp.userInteractionLevel, unit: sp.measurementUnit, redraw: sp.enableRedraw };
-    var before = docNames();
-    var hadWrite = $.write, hadWriteln = $.writeln;
-    app.scriptArgs.clear();
-    for (var i = 0; i < ARGS.length; i++) {
-        app.scriptArgs.setValue(decodeURIComponent(ARGS[i][0]), decodeURIComponent(ARGS[i][1]));
-    }
-    // Each argument as String() gives it, as $.write itself prints them
+    // Each argument as String() gives it, as \$.write itself prints them
     // (join would print null and undefined as nothing).
     function joined(args) {
         var s = "";
         for (var i = 0; i < args.length; i++) s += String(args[i]);
         return s;
     }
-    $.write = function () { out.push(joined(arguments)); };
-    $.writeln = function () { out.push(joined(arguments) + "\\n"); };
-    // An expando on app is dropped without an error; the class's prototype
-    // takes one.
-    Application.prototype.consoleout = function (s) { out.push(String(s) + "\\n"); };
-    var result, error = "null", type = "undefined";
-    try {
-        result = pagedRunScriptFile(File(SCRIPT));
-        type = typeName(result);
-    } catch (e) {
+    function errorOf(e) {
         var isObject = e !== null && typeof e === "object";
-        error = "{" + '"number":' + (typeof e.number === "number" ? e.number : "null") +
+        return "{" + '"number":' + (typeof e.number === "number" ? e.number : "null") +
             ',"message":' + str(e.message === undefined ? e : e.message) +
             ',"line":' + (typeof e.line === "number" ? e.line : "null") +
             ',"name":' + (isObject && e.name !== undefined ? str(e.name) : "null") +
             ',"fileName":' + (isObject && e.fileName !== undefined ? str(e.fileName) : "null") + "}";
     }
-    $.write = hadWrite;
-    $.writeln = hadWriteln;
-    delete Application.prototype.consoleout;
+    var sp = app.scriptPreferences;
+    var saved, before;
+    if (MODE === "uxp-finish") {
+        // What the start step kept.
+        var kept = eval("(" + read(SAVED) + ")");
+        saved = kept.saved;
+        before = kept.before;
+    } else {
+        saved = { level: sp.userInteractionLevel, unit: sp.measurementUnit, redraw: sp.enableRedraw };
+        before = docNames();
+        // No dialog or alert may wait for a click: one that does blocks every
+        // later call to InDesign (30486) until someone dismisses it.
+        sp.userInteractionLevel = UserInteractionLevels.NEVER_INTERACT;
+        app.scriptArgs.clear();
+        for (var i = 0; i < ARGS.length; i++) {
+            app.scriptArgs.setValue(decodeURIComponent(ARGS[i][0]), decodeURIComponent(ARGS[i][1]));
+        }
+    }
+    if (MODE === "uxp-start") {
+        // Keep what the finish step restores, then start the UXP script
+        // (its arguments are app.scriptArgs, set above; doScript is given
+        // none): doScript returns at the script's first await, and the
+        // shell waits for the rest.
+        var names = [];
+        for (var n = 0; n < before.length; n++) names.push(str(before[n]));
+        write(SAVED, '{"saved":{"level":' + Number(saved.level) + ',"unit":' + Number(saved.unit) +
+            ',"redraw":' + (saved.redraw ? "true" : "false") + '},"before":[' + names.join(",") + "]}");
+        try {
+            app.doScript(File(UXPWRAP), ScriptLanguage.UXPSCRIPT);
+        } catch (e) {
+            // A script that does not compile throws here, before it runs.
+            write(UXPRESULT, 'null\\n"undefined"\\n""\\n' + errorOf(e));
+        }
+        return;
+    }
+    var result, error = "null", type = "undefined", resultJson = null, consoleText = null;
+    if (MODE === "uxp-finish") {
+        // The wrapper's four lines: the result, its type, the console, the error.
+        var lines = read(UXPRESULT).split("\\n");
+        if (lines.length === 4) {
+            resultJson = lines[0];
+            result = eval("(" + resultJson + ")");
+            type = eval(lines[1]);
+            consoleText = eval(lines[2]);
+            error = lines[3];
+        } else {
+            error = '{"number":null,"message":"the UXP script wrote no result","line":null,"name":null,"fileName":null}';
+        }
+    } else {
+        var hadWrite = \$.write, hadWriteln = \$.writeln;
+        \$.write = function () { out.push(joined(arguments)); };
+        \$.writeln = function () { out.push(joined(arguments) + "\\n"); };
+        // An expando on app is dropped without an error; the class's prototype
+        // takes one.
+        Application.prototype.consoleout = function (s) { out.push(String(s) + "\\n"); };
+        try {
+            result = pagedRunScriptFile(File(SCRIPT));
+            type = typeName(result);
+        } catch (e) {
+            error = errorOf(e);
+        }
+        \$.write = hadWrite;
+        \$.writeln = hadWriteln;
+        delete Application.prototype.consoleout;
+    }
     app.scriptArgs.clear();
     // The state the script left, read before anything is closed.
     var state = "";
@@ -235,37 +313,137 @@ function pagedRunScriptFile(pagedFile) { return \$.evalFile(pagedFile); }
     sp.userInteractionLevel = saved.level;
     sp.measurementUnit = saved.unit;
     sp.enableRedraw = saved.redraw;
-    var json = "{\\n" + '  "result": ' + value(result, 0) + ",\\n" +
+    var json = "{\\n" + '  "result": ' + (resultJson !== null ? resultJson : value(result, 0)) + ",\\n" +
         '  "resultType": ' + str(type) + ",\\n" +
-        '  "console": ' + str(out.join("")) + ",\\n" +
+        '  "console": ' + str(consoleText !== null ? consoleText : out.join("")) + ",\\n" +
         '  "error": ' + error + state +
         (closed.length ? ',\\n  "closed": [' + closed.join(",") + "]" : "") + "\\n}\\n";
     write(RESULT, json);
     if (result !== undefined && result !== null) write(RAW, String(result));
 })();
 JSX
+}
+
+# The UXP lane. A UXP script runs on after `doScript` returns (at its first
+# await), and an error that escapes it opens a modal alert, which blocks
+# InDesign until someone clicks it away. So the script runs as the body of
+# an async function whose `require` and `console` are the wrapper's: a throw
+# or a rejection is caught, `require("uxp").script.setResult` is kept, and
+# the result, its type, the console and the error are written as four JSON
+# lines to a file the shell waits for, while InDesign is free to run it.
+if [ "$UXP" = 1 ]; then
+    {
+        printf '// The run-script.sh UXP wrapper (generated).\n(async (pagedDir) => {\n'
+        cat <<'UXPHEAD'
+const pagedRun = { result: undefined, console: "", error: null };
+let pagedUxp = null;
+const pagedAnswer = async () => {
+    const type = (v) => v === null ? "null" : typeof v !== "object" ? typeof v
+        : Array.isArray(v) ? "Array" : (v.constructor && v.constructor.name) || "object";
+    let result = "null";
+    try {
+        result = pagedRun.result === undefined ? "null" : JSON.stringify(pagedRun.result, (k, x) =>
+            x && typeof x === "object" && typeof x.toSpecifier === "function" ? x.toSpecifier() : x);
+    } catch (e) {}
+    const lines = [result, JSON.stringify(type(pagedRun.result)), JSON.stringify(pagedRun.console),
+        JSON.stringify(pagedRun.error)].join("\n");
+    const fs = (pagedUxp || require("uxp")).storage.localFileSystem;
+    for (const url of ["file://" + pagedDir, "file:" + pagedDir]) {
+        try {
+            const folder = await fs.getEntryWithUrl(url);
+            const file = await folder.createFile("uxp-result.txt", { overwrite: true });
+            await file.write(lines);
+            return;
+        } catch (e) {}
+    }
+};
+try {
+    pagedUxp = require("uxp");
+    const script = { setResult: (v) => { pagedRun.result = v; } };
+    const module = { script };
+    for (const k of ["storage", "shell", "host", "versions", "entrypoints", "dialog", "os"]) {
+        try {
+            if (pagedUxp[k] !== undefined) module[k] = pagedUxp[k];
+        } catch (e) {}
+    }
+    const write = (...a) => { pagedRun.console += a.map(String).join(" ") + "\n"; };
+    const console = { log: write, info: write, warn: write, error: write };
+    const required = (name) => (name === "uxp" ? module : require(name));
+    await (async (require, console) => {
+UXPHEAD
+        cat "$SCRIPT"
+        cat <<'UXPTAIL'
+
+    })(required, console);
+} catch (e) {
+    pagedRun.error = {
+        number: e && typeof e.number === "number" ? e.number : null,
+        message: String(e && e.message !== undefined ? e.message : e),
+        line: e && typeof e.line === "number" ? e.line : null,
+        name: e && e.name !== undefined ? String(e.name) : null,
+        fileName: null,
+    };
+}
+await pagedAnswer();
+UXPTAIL
+        printf '})("%s").catch(() => {});\n' "$UXPDIR"
+    } >"$UXPWRAP"
+fi
 
 # The shared lock: one InDesign, several sessions.
 if [ "${PAGED_INDESIGN_LOCK_HELD:-}" != "1" ]; then
     until mkdir /tmp/paged-indesign.lock 2>/dev/null; do sleep 15; done
-    trap 'rmdir /tmp/paged-indesign.lock; rm -rf "$WORK"' EXIT
+    trap 'rmdir /tmp/paged-indesign.lock; rm -rf "$WORK" "$UXPDIR"' EXIT
 else
-    trap 'rm -rf "$WORK"' EXIT
+    trap 'rm -rf "$WORK" "$UXPDIR"' EXIT
 fi
 
 # `do script` is spelled by its raw event code and the reply timeout lifted
 # with `with timeout`: see ../run-export.sh for why.
-rc=0
-osascript >"$WORK/osascript.out" 2>"$WORK/osascript.err" <<OSA || rc=$?
+run_shim() {
+    local rc=0
+    osascript >"$WORK/osascript.out" 2>"$WORK/osascript.err" <<OSA || rc=$?
 with timeout of $TIMEOUT seconds
     tell application "$APP"
-        «event K2  dosc» (POSIX file "$SHIM") given «class doLg»:«constant ****JSLg»
+        «event K2  dosc» (POSIX file "$1") given «class doLg»:«constant ****JSLg»
     end tell
 end timeout
 OSA
-if [ "$rc" -ne 0 ]; then
-    cat "$WORK/osascript.err" >&2
-    die 3 "InDesign did not answer (osascript exit $rc); a modal dialog may be open"
+    if [ "$rc" -ne 0 ]; then
+        cat "$WORK/osascript.err" >&2
+        die 3 "InDesign did not answer (osascript exit $rc); a modal dialog may be open"
+    fi
+}
+# InDesign must have finished launching: a script sent while it still was
+# made it quit (-609). Two answers to `get version` in a row, each within
+# ten seconds.
+answers=0
+waited=0
+until [ "$answers" -ge 2 ]; do
+    if osascript -e "with timeout of 10 seconds" -e "tell application \"$APP\" to get version" \
+        -e "end timeout" >/dev/null 2>&1; then
+        answers=$((answers + 1))
+    else
+        answers=0
+    fi
+    [ "$answers" -ge 2 ] && break
+    waited=$((waited + 2))
+    [ "$waited" -ge "$TIMEOUT" ] && die 3 "InDesign did not answer get version twice in a row"
+    sleep 2
+done
+if [ "$UXP" = 1 ]; then
+    write_shim uxp-start "$WORK/start.jsx"
+    write_shim uxp-finish "$WORK/finish.jsx"
+    run_shim "$WORK/start.jsx"
+    waited=0
+    until [ -s "$UXPRESULT" ] || [ "$waited" -ge "$TIMEOUT" ]; do
+        sleep 1
+        waited=$((waited + 1))
+    done
+    run_shim "$WORK/finish.jsx"
+else
+    write_shim es "$SHIM"
+    run_shim "$SHIM"
 fi
 [ -s "$RESULT" ] || die 4 "the shim wrote no result (did the script stop InDesign's engine?)"
 if [ -n "$RAW" ]; then

@@ -66,15 +66,16 @@ const BATCH_ONLY_COUNT: usize = 1;
 /// the bridge emits `Mutation::X` at the site that implements the fn,
 /// so the variant appearing there IS the evidence a fn reaches it.
 fn ops_the_bridge_names() -> BTreeSet<String> {
-    // The bridge's source: lib.rs, the module it keeps the path
-    // operations in, and the set planner `paged.set` plans through
-    // (engine ADR 1319).
+    // The bridge's source: lib.rs, the modules it keeps the path
+    // operations and the XML structure in (engine ADR 1358), and the set
+    // planner `paged.set` plans through (engine ADR 1319).
     let src = [
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
         include_str!("../../src/text_ops.rs"),
         include_str!("../../src/plan.rs"),
+        include_str!("../../src/xml.rs"),
     ]
     .concat();
     let src = src.as_str();
@@ -240,11 +241,17 @@ fn functions_the_bridge_installs() -> BTreeSet<String> {
         let _ = chunk;
     }
     // `documents::install_jobs` adds the data, preflight and snippet
-    // functions (engine ADRs 1350-1352) and `documents::install` the links
-    // and fonts functions (engine ADRs 1330, 1331), each from its own table:
+    // functions (engine ADRs 1350-1352), `documents::install` the links and
+    // fonts functions (engine ADRs 1330, 1331) and `xml::install` the XML
+    // structure's (engine ADRs 1002, 1358), each from its own table:
     // `("name", function, length)`.
-    let docs = include_str!("../../src/documents.rs");
-    for anchor in ["pub(crate) fn install_jobs(", "pub(crate) fn install("] {
+    let documents = include_str!("../../src/documents.rs");
+    let xml = include_str!("../../src/xml.rs");
+    for (docs, anchor) in [
+        (documents, "pub(crate) fn install_jobs("),
+        (documents, "pub(crate) fn install("),
+        (xml, "pub(crate) fn install("),
+    ] {
         let at = docs
             .find(anchor)
             .unwrap_or_else(|| panic!("{anchor} moved or was renamed"));

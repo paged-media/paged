@@ -376,6 +376,43 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         script(&["document.fonts", "paged.documentFonts"], Some("fonts")),
     ),
     (
+        "xml import",
+        script(
+            &[
+                "document.importXml",
+                "xmlElement.importXml",
+                "paged.importXml",
+            ],
+            None,
+        ),
+    ),
+    (
+        "xml place",
+        script(&["xmlElement.place", "paged.placeXml"], None),
+    ),
+    (
+        "xml export",
+        script(
+            &[
+                "document.exportXml",
+                "xmlElement.exportXml",
+                "paged.exportXml",
+            ],
+            None,
+        ),
+    ),
+    (
+        "xml xpath",
+        script(
+            &[
+                "document.evaluateXPath",
+                "xmlElement.evaluateXPath",
+                "paged.evaluateXPath",
+            ],
+            None,
+        ),
+    ),
+    (
         "template fields",
         script(&["paged.templateFields"], Some("template")),
     ),
@@ -461,6 +498,9 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ),
     ("paged.embedLink", Ok("links embed")),
     ("paged.documentFonts", Ok("fonts")),
+    ("paged.importXml", Ok("xml import")),
+    ("paged.exportXml", Ok("xml export")),
+    ("paged.evaluateXPath", Ok("xml xpath")),
 ];
 
 /// The flags that fill one of the host's option types, mapped onto its
@@ -527,6 +567,22 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("comments", &["comments"]),
             ("bleed", &["bleed"]),
             ("downsample-ppi", &["downsamplePpi"]),
+            ("crop-marks", &["cropMarks"]),
+            ("registration-marks", &["registrationMarks"]),
+            ("color-bars", &["colorBars"]),
+            ("page-info", &["pageInfo"]),
+            ("marks-offset", &["marksOffset"]),
+            ("downsample-above-ppi", &["downsampleAbovePpi"]),
+            ("gray-downsample-ppi", &["grayDownsamplePpi"]),
+            ("gray-downsample-above-ppi", &["grayDownsampleAbovePpi"]),
+            ("mono-downsample-ppi", &["monoDownsamplePpi"]),
+            ("mono-downsample-above-ppi", &["monoDownsampleAbovePpi"]),
+            ("image-compression", &["imageCompression"]),
+            ("jpeg-quality", &["jpegQuality"]),
+            ("font-subset-below", &["fontSubsetBelow"]),
+            ("pdf-version", &["pdfVersion"]),
+            ("no-hyperlinks", &["hyperlinks"]),
+            ("include-slug", &["includeSlug"]),
             ("color-policy", &["colorPolicy"]),
             ("flattener", &["flattener"]),
             ("flattener-preset", &["flattenerPreset"]),
@@ -538,7 +594,20 @@ pub const OPTION_MAPS: &[OptionMap] = &[
     OptionMap {
         flags: "render",
         host_type: "RenderOptions",
-        fields: &[("page", &["page"]), ("all", &["all"]), ("dpi", &["dpi"])],
+        fields: &[
+            ("page", &["page"]),
+            ("all", &["all"]),
+            ("dpi", &["dpi"]),
+            ("pages", &["pages"]),
+            ("spreads", &["spreads"]),
+            ("item", &["item"]),
+            ("format", &["format"]),
+            ("quality", &["quality"]),
+            ("color-space", &["colorSpace"]),
+            ("no-anti-alias", &["antiAlias"]),
+            ("bleed", &["bleed"]),
+            ("transparent", &["transparent"]),
+        ],
         unflagged: &[],
         not_options: &[
             ("doc", "the document: paged.open's path"),
@@ -581,6 +650,39 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("frame", "the frame placed into: the call's frame"),
             ("image", "the file placed: the call's path"),
             ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "xml import",
+        host_type: "XmlImportOptions",
+        fields: &[
+            ("mode", &["mode"]),
+            ("under", &["under"]),
+            ("ignore-whitespace", &["ignoreWhitespace"]),
+            ("text-only", &["textOnly"]),
+            ("no-clone-repeats", &["cloneRepeats"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: the one the call acts on"),
+            (
+                "file",
+                "the file imported: the call's path (a script may pass the XML itself)",
+            ),
+            ("out", "the file written: doc.save's path"),
+        ],
+    },
+    OptionMap {
+        flags: "xml export",
+        host_type: "XmlExportOptions",
+        fields: &[
+            ("from", &["from"]),
+            ("character-references", &["characterReferences"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: the one the call acts on"),
+            ("out", "the file written: the call's path"),
         ],
     },
     OptionMap {
@@ -683,9 +785,16 @@ pub const OPTION_MAPS: &[OptionMap] = &[
         flags: "new",
         host_type: "NewDocument",
         fields: &[
+            ("profile", &["profile"]),
             ("size", &["size"]),
             ("pages", &["pages"]),
             ("facing", &["facing"]),
+            ("orientation", &["orientation"]),
+            ("margins", &["margins"]),
+            ("columns", &["columns"]),
+            ("gutter", &["gutter"]),
+            ("bleed", &["bleed"]),
+            ("slug", &["slug"]),
         ],
         unflagged: &[
             (

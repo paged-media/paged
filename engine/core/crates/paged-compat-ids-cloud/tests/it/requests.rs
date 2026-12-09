@@ -61,6 +61,18 @@ fn a_rendition_maps_onto_an_export() {
     assert_eq!(spec.operation, "export");
     let paths: Vec<&str> = spec.inputs.iter().map(|i| i.path.as_str()).collect();
     assert_eq!(paths, ["jobs/catalogue.idml", "fonts/Sans.ttf"]);
+    // The preset's settings, as an export through it in a script takes
+    // them (engine ADR 1359), with the request's own fields over them: the
+    // document's bleed, hyperlinks, no tags, bookmarks.
+    let mut pdf = paged_compat_ids_dom::pdf_preset_options("High Quality Print").unwrap();
+    assert_eq!(pdf["profile"], "standard");
+    assert_eq!(pdf["jpegQuality"], 95);
+    assert_eq!(pdf["tagged"], true);
+    assert_eq!(pdf["hyperlinks"], false);
+    pdf.insert("tagged".into(), json!(false));
+    pdf.insert("bookmarks".into(), json!(true));
+    pdf.insert("hyperlinks".into(), json!(true));
+    pdf.remove("bleed").expect("the preset's own bleed");
     assert_eq!(
         spec.params,
         json!({
@@ -70,11 +82,16 @@ fn a_rendition_maps_onto_an_export() {
             "relink": [{ "uri": "file:/old/Sans.ttf", "to": "fonts/Sans.ttf" }],
             "numbering": "sequence",
             "format": "pdf",
-            "pdf": { "profile": "standard", "tagged": false, "bookmarks": true },
+            "pdf": pdf,
             "separate": false,
             "to": "print/catalogue-print.pdf",
         })
     );
+    // Without the document's bleeds, the preset's.
+    let mut own = req.clone();
+    own.params.use_document_bleeds = Some(false);
+    let bled = map::rendition(&own).expect("maps");
+    assert_eq!(bled.params["pdf"]["bleed"], json!([0.0, 0.0, 0.0, 0.0]));
     assert_eq!(spec.outputs.len(), 1);
     assert_eq!(spec.outputs[0].path, "print/catalogue-print.pdf");
     assert_eq!(
@@ -219,7 +236,7 @@ fn an_option_paged_does_not_take_is_refused_by_name() {
     req.params.job_options_file = Some("press.joboptions".into());
     req.params.optimize_for_fast_web_view = Some(true);
     // A value that matches paged's behaviour is accepted.
-    req.params.include_hyperlinks = Some(true);
+    req.params.embed_page_thumbnails = Some(false);
     assert_eq!(
         refused(map::rendition(&req)),
         ["params.jobOptionsFile", "params.optimizeForFastWebView"]

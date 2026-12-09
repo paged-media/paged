@@ -6,11 +6,18 @@ Mint a blank document
 Usage: paged new [OPTIONS] --out <OUT>
 
 Options:
-      --size <SIZE>      letter | legal | tabloid | a3 | a4 | a5, or WxH in points [default: letter]
-      --pages <PAGES>    How many pages [default: 1]
-      --facing           Facing spreads, page 1 a right-hand page
-      --format <FORMAT>  idml | paged [default: paged]
-  -o, --out <OUT>        Output file
-  -h, --help             Print help
+      --profile <PROFILE>          A document profile the settings start from: a page size's name, print-a4, print-letter, or the operator's. A flag given wins over the profile's value
+      --size <SIZE>                letter | legal | tabloid | a3 | a4 | a5, or WxH in points (default: the profile's, else letter)
+      --pages <PAGES>              How many pages [default: 1]
+      --facing                     Facing spreads, page 1 a right-hand page
+      --orientation <ORIENTATION>  `portrait` or `landscape`
+      --margins <T,I,B,O>          Every page's margins, `TOP,INSIDE,BOTTOM,OUTSIDE` in points
+      --columns <N>                Every page's columns
+      --gutter <PT>                The gap between columns, in points
+      --bleed <T,I,B,O>            The document's bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points
+      --slug <T,I,B,O>             The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points
+      --format <FORMAT>            idml | paged [default: paged]
+  -o, --out <OUT>                  Output file
+  -h, --help                       Print help
 --- stderr
 (empty)

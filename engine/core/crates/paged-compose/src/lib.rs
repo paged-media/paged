@@ -32,6 +32,7 @@ pub mod gradient_sample;
 pub mod layer_fx;
 pub mod mask;
 pub mod mesh;
+pub mod overprint_black;
 pub mod pattern;
 pub mod perf;
 pub mod pixel_layer;
@@ -59,6 +60,7 @@ pub use mesh::{
     mesh_raster, FreeformShading, FreeformSource, MeshId, MeshKind, MeshRaster, MeshShading,
     ShadePatch,
 };
+pub use overprint_black::{draws_overprint, overprint_black, OverprintBlack};
 pub use pattern::{PatternId, PatternPaint, PatternShape, PatternTile};
 pub use pixel_layer::{PixelLayer, PixelTile};
 pub use primitives::{

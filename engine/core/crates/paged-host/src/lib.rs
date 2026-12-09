@@ -43,6 +43,8 @@
 //!   options' folders, through their path maps) and its faces from the
 //!   shared, lazy font registry ([`fonts`]); [`links`] reports both and
 //!   relinks, updates and embeds (engine ADRs 1330, 1331).
+//! * [`xml`] — XML import, export, placement and XPath on a document's
+//!   structure (engine ADR 1358);
 //! * [`export`] — IDML, `.paged` and PDF through the editor's exporters;
 //!   [`render`] — pages as the editor rasterises them; [`package`] — the
 //!   document, its links and its fonts collected into one folder.
@@ -82,6 +84,7 @@ pub mod reads;
 pub mod render;
 mod session;
 pub mod template;
+pub mod xml;
 
 pub use app::{App, AppOptions, ConsoleSink, Mount, MountFs};
 pub use error::{Error, ErrorKind, Result, ResultExt};

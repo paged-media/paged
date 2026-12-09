@@ -180,6 +180,12 @@ pub static ERRORS: &[ErrorDef] = &[
         source: Source::Observed,
     },
     ErrorDef {
+        code: "nameInUse",
+        number: 30619,
+        message: "An object with this name already exists.{detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
         code: "badUnit",
         number: 30480,
         message: "No data of the requested type is available: {detail}",
@@ -226,5 +232,35 @@ pub static ERRORS: &[ErrorDef] = &[
         number: 1,
         message: "{detail}",
         source: Source::Paged,
+    },
+    ErrorDef {
+        code: "xmlMalformed",
+        number: 97318,
+        message: "{detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "xmlTagName",
+        number: 49106,
+        message: "The name of the tag you are trying to create is invalid.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "xmlTagExists",
+        number: 49089,
+        message: "A tag with this name already exists. Choose another name.",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "xmlHref",
+        number: 49099,
+        message: "{detail}",
+        source: Source::Observed,
+    },
+    ErrorDef {
+        code: "xpathExpression",
+        number: 103219,
+        message: "XPath expression error",
+        source: Source::Observed,
     },
 ];

@@ -146,6 +146,14 @@ pub struct PdfExportOptions {
     pub output_condition: Option<String>,
     /// Crop marks, registration marks, colour bars and page info.
     pub marks: bool,
+    /// Engine ADR 1355 — one kind of printer's mark each (`marks` turns on
+    /// all four).
+    pub crop_marks: bool,
+    pub registration_marks: bool,
+    pub color_bars: bool,
+    pub page_info: bool,
+    /// The marks' distance from the trim, in points; `None`: 6.
+    pub marks_offset: Option<f32>,
     /// The first page to export, 0-based.
     pub page_from: Option<u32>,
     /// The last page to export, 0-based and inclusive.
@@ -162,6 +170,31 @@ pub struct PdfExportOptions {
     /// Resample pictures above this effective resolution, in pixels per
     /// inch; `None`: never.
     pub downsample_ppi: Option<f32>,
+    /// Engine ADR 1355 — the effective resolution above which a colour
+    /// picture is resampled to `downsample_ppi`; `None`: 1.25 × it.
+    pub downsample_above_ppi: Option<f32>,
+    /// Greyscale pictures' target and threshold; `None`: the colour ones.
+    pub gray_downsample_ppi: Option<f32>,
+    pub gray_downsample_above_ppi: Option<f32>,
+    /// Monochrome (1-bit) pictures' target and threshold; `None`: never.
+    pub mono_downsample_ppi: Option<f32>,
+    pub mono_downsample_above_ppi: Option<f32>,
+    /// How pictures are compressed: `keep` (the default: a JPEG passes
+    /// through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for
+    /// continuous tone, lossless for flat art).
+    pub image_compression: Option<String>,
+    /// JPEG quality, 1 to 100, where a picture is JPEG-encoded; `None`: 90.
+    pub jpeg_quality: Option<u8>,
+    /// Embed a font whole when the pages use at least this percentage of
+    /// its glyphs; `None`: always subset.
+    pub font_subset_below: Option<f32>,
+    /// A plain PDF's header version, `1.4` to `1.7` (the default); the
+    /// PDF/X levels fix their own.
+    pub pdf_version: Option<String>,
+    /// `false`: no Link annotations for the document's hyperlinks.
+    pub hyperlinks: Option<bool>,
+    /// The document's slug area inside the media box.
+    pub include_slug: bool,
     /// `preserveNumbers` (the default) or `convertToDestination`.
     pub color_policy: Option<String>,
     /// How a `pdfx1a` or `pdfx3` export flattens transparency (engine ADR
@@ -183,6 +216,11 @@ impl Default for PdfExportOptions {
             output_intent: None,
             output_condition: None,
             marks: false,
+            crop_marks: false,
+            registration_marks: false,
+            color_bars: false,
+            page_info: false,
+            marks_offset: None,
             page_from: None,
             page_to: None,
             bookmarks: false,
@@ -190,6 +228,17 @@ impl Default for PdfExportOptions {
             comments: false,
             bleed: None,
             downsample_ppi: None,
+            downsample_above_ppi: None,
+            gray_downsample_ppi: None,
+            gray_downsample_above_ppi: None,
+            mono_downsample_ppi: None,
+            mono_downsample_above_ppi: None,
+            image_compression: None,
+            jpeg_quality: None,
+            font_subset_below: None,
+            pdf_version: None,
+            hyperlinks: None,
+            include_slug: false,
             color_policy: None,
             flattener: None,
             flattener_preset: None,
@@ -221,6 +270,15 @@ impl PdfExportOptions {
                 &base.output_condition,
             ),
             marks: pick(&self.marks, &d.marks, &base.marks),
+            crop_marks: pick(&self.crop_marks, &d.crop_marks, &base.crop_marks),
+            registration_marks: pick(
+                &self.registration_marks,
+                &d.registration_marks,
+                &base.registration_marks,
+            ),
+            color_bars: pick(&self.color_bars, &d.color_bars, &base.color_bars),
+            page_info: pick(&self.page_info, &d.page_info, &base.page_info),
+            marks_offset: pick(&self.marks_offset, &d.marks_offset, &base.marks_offset),
             page_from: pick(&self.page_from, &d.page_from, &base.page_from),
             page_to: pick(&self.page_to, &d.page_to, &base.page_to),
             bookmarks: pick(&self.bookmarks, &d.bookmarks, &base.bookmarks),
@@ -232,6 +290,45 @@ impl PdfExportOptions {
                 &d.downsample_ppi,
                 &base.downsample_ppi,
             ),
+            downsample_above_ppi: pick(
+                &self.downsample_above_ppi,
+                &d.downsample_above_ppi,
+                &base.downsample_above_ppi,
+            ),
+            gray_downsample_ppi: pick(
+                &self.gray_downsample_ppi,
+                &d.gray_downsample_ppi,
+                &base.gray_downsample_ppi,
+            ),
+            gray_downsample_above_ppi: pick(
+                &self.gray_downsample_above_ppi,
+                &d.gray_downsample_above_ppi,
+                &base.gray_downsample_above_ppi,
+            ),
+            mono_downsample_ppi: pick(
+                &self.mono_downsample_ppi,
+                &d.mono_downsample_ppi,
+                &base.mono_downsample_ppi,
+            ),
+            mono_downsample_above_ppi: pick(
+                &self.mono_downsample_above_ppi,
+                &d.mono_downsample_above_ppi,
+                &base.mono_downsample_above_ppi,
+            ),
+            image_compression: pick(
+                &self.image_compression,
+                &d.image_compression,
+                &base.image_compression,
+            ),
+            jpeg_quality: pick(&self.jpeg_quality, &d.jpeg_quality, &base.jpeg_quality),
+            font_subset_below: pick(
+                &self.font_subset_below,
+                &d.font_subset_below,
+                &base.font_subset_below,
+            ),
+            pdf_version: pick(&self.pdf_version, &d.pdf_version, &base.pdf_version),
+            hyperlinks: pick(&self.hyperlinks, &d.hyperlinks, &base.hyperlinks),
+            include_slug: pick(&self.include_slug, &d.include_slug, &base.include_slug),
             color_policy: pick(&self.color_policy, &d.color_policy, &base.color_policy),
             flattener: pick(&self.flattener, &d.flattener, &base.flattener),
             flattener_preset: pick(
@@ -251,15 +348,27 @@ impl PdfExportOptions {
             output_condition: self.output_condition.clone(),
             page_from: self.page_from,
             page_to: self.page_to,
-            crop_marks: self.marks,
-            registration_marks: self.marks,
-            color_bars: self.marks,
-            page_info: self.marks,
+            crop_marks: self.marks || self.crop_marks,
+            registration_marks: self.marks || self.registration_marks,
+            color_bars: self.marks || self.color_bars,
+            page_info: self.marks || self.page_info,
+            marks_offset_pt: self.marks_offset,
             bookmarks: self.bookmarks,
             comments: self.comments,
             tagged: self.tagged,
             bleed_override_pt: self.bleed,
             downsample_ppi: self.downsample_ppi,
+            downsample_above_ppi: self.downsample_above_ppi,
+            gray_downsample_ppi: self.gray_downsample_ppi,
+            gray_downsample_above_ppi: self.gray_downsample_above_ppi,
+            mono_downsample_ppi: self.mono_downsample_ppi,
+            mono_downsample_above_ppi: self.mono_downsample_above_ppi,
+            image_compression: self.image_compression.clone(),
+            jpeg_quality: self.jpeg_quality,
+            font_subset_below: self.font_subset_below,
+            pdf_version: self.pdf_version.clone(),
+            hyperlinks: self.hyperlinks,
+            include_slug: self.include_slug,
             color_policy: self.color_policy.clone(),
             flattener: self.flattener.clone(),
             flattener_preset: self.flattener_preset.clone(),
@@ -276,9 +385,11 @@ pub const DEFAULT_DPI: f32 = 144.0;
 /// The page a render takes when none is named.
 pub const DEFAULT_PAGE: &str = "1";
 
-/// How pages render to PNG: the command line's `paged render` flags fill
-/// it, and a script's option object deserialises into it (`page` — a
-/// 1-based number or a page id —, `all`, `dpi`).
+/// How pages render to images: the command line's `paged render` flags
+/// fill it, and a script's option object deserialises into it (`page` — a
+/// 1-based number or a page id —, `all`, `dpi`, and engine ADR 1356's
+/// `pages`, `spreads`, `item`, `format`, `quality`, `colorSpace`,
+/// `antiAlias`, `bleed`, `transparent`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct RenderOptions {
@@ -289,6 +400,31 @@ pub struct RenderOptions {
     pub all: bool,
     /// The resolution, [`DEFAULT_DPI`] by default.
     pub dpi: f32,
+    /// Engine ADR 1356 — pages by number, `1-3,5` (1-based): one file
+    /// each, the first at the path, the others after it (`name-5.png`), or
+    /// into a folder the path names as `--all` writes them.
+    #[serde(deserialize_with = "page_spec")]
+    pub pages: Option<String>,
+    /// Each image is the spread of the pages chosen, its pages side by
+    /// side.
+    pub spreads: bool,
+    /// An item (its id): the image is that item alone, cropped to what it
+    /// draws.
+    pub item: Option<String>,
+    /// `png` or `jpeg`; `None`: the path's extension (`.jpg`, `.jpeg`),
+    /// else PNG.
+    pub format: Option<String>,
+    /// JPEG quality, 1 to 100; `None`: 90.
+    pub quality: Option<u8>,
+    /// `rgb` (the default) or `gray`.
+    pub color_space: Option<String>,
+    /// `false`: no anti-aliasing (refused: the rasteriser always smooths).
+    pub anti_alias: Option<bool>,
+    /// The document's bleed around the page (around a spread's outer
+    /// edges).
+    pub bleed: bool,
+    /// A PNG's uncovered pixels transparent instead of paper white.
+    pub transparent: bool,
 }
 
 impl Default for RenderOptions {
@@ -297,6 +433,15 @@ impl Default for RenderOptions {
             page: None,
             all: false,
             dpi: DEFAULT_DPI,
+            pages: None,
+            spreads: false,
+            item: None,
+            format: None,
+            quality: None,
+            color_space: None,
+            anti_alias: None,
+            bleed: false,
+            transparent: false,
         }
     }
 }

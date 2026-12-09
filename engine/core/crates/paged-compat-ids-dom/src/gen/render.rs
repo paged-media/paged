@@ -258,7 +258,61 @@ pub struct CensusCoverage {
     pub by_source: BTreeMap<String, u64>,
     /// The forty most used members not served, with their usage.
     pub unserved: Vec<(String, u64)>,
+    /// Engine ADR 1359 — the weighted coverage over the members InDesign
+    /// Server itself serves: the members of [`DesktopOnly`] and those only
+    /// desktop scripts use are left out of both sides. Percent, one
+    /// decimal; a ratchet.
+    pub weighted_members_server: f64,
+    pub server_served_usage: u64,
+    pub server_total_usage: u64,
+    /// The members left out of the server's number, and their usage.
+    pub desktop_members: u32,
+    pub desktop_usage: u64,
+    /// Engine ADR 1359 — the share of the census's scripts every member of
+    /// which is served (percent, one decimal): of all scripts, and of the
+    /// scripts InDesign Server itself runs. Both ratchets.
+    pub scripts_covered: f64,
+    pub scripts_covered_server: f64,
+    pub scripts: ScriptCounts,
 }
+
+/// The script counts behind [`CensusCoverage::scripts_covered`] (engine
+/// ADR 1359).
+#[derive(Debug, Clone, Default, PartialEq, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct ScriptCounts {
+    pub rule: String,
+    pub total: u32,
+    pub covered: u32,
+    /// Scripts InDesign Server runs: neither ScriptUI, nor a desktop-only
+    /// member, nor compiled.
+    pub server: u32,
+    pub server_covered: u32,
+    /// ScriptUI scripts and those that use a desktop-only member.
+    pub desktop_only: u32,
+    /// Compiled scripts (`.jsxbin`), which paged does not decode: never
+    /// covered, outside the server's count too.
+    pub compiled: u32,
+    /// The members that most often keep a server script from being
+    /// covered: how many such scripts use each.
+    pub blocking: Vec<(String, u64)>,
+}
+
+/// Engine ADR 1359 — the members InDesign Server does not have, from
+/// Adobe's public documentation (`dom/desktop-only.toml`): a script that
+/// uses one, or ScriptUI, is a desktop script.
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct DesktopOnly {
+    pub members: std::collections::BTreeSet<String>,
+}
+
+/// The rule [`ScriptCounts::rule`] records.
+pub const SERVER_RULE: &str = "A script is a desktop script when it uses ScriptUI (Window, \
+    ScriptUI) or a member dom/desktop-only.toml lists (InDesign Server has no user interface, \
+    selection, active document or window, dialog object, copy or paste: Adobe's public \
+    documentation, cited there); compiled scripts count apart. A member is left out of the \
+    server's weighted coverage when it is listed, or when every census script that uses it is a \
+    desktop script.";
 
 /// The census's weighted coverage of `d`, given the census and the names
 /// the scripting runtime answers itself.
@@ -266,6 +320,7 @@ pub fn census_coverage(
     d: &Description,
     census: &serde_json::Value,
     runtime: &[String],
+    desktop: &DesktopOnly,
 ) -> CensusCoverage {
     use std::collections::BTreeSet;
     let mut model: BTreeSet<&str> = BTreeSet::new();
@@ -312,12 +367,147 @@ pub fn census_coverage(
     unserved.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
     unserved.truncate(40);
     c.unserved = unserved;
-    c.weighted_members = if c.total_usage == 0 {
-        0.0
-    } else {
-        (c.served_usage as f64 * 1000.0 / c.total_usage as f64).round() / 10.0
+    let pct = |part: u64, whole: u64| {
+        if whole == 0 {
+            0.0
+        } else {
+            (part as f64 * 1000.0 / whole as f64).round() / 10.0
+        }
     };
+    c.weighted_members = pct(c.served_usage, c.total_usage);
+
+    // Engine ADR 1359 — the scripts, and the server's share.
+    let names: Vec<&str> = census["members"]
+        .as_object()
+        .map(|m| m.keys().map(String::as_str).collect())
+        .unwrap_or_default();
+    let served_name = |n: &str| {
+        model.contains(n)
+            || enumerations.contains(n)
+            || collections.contains(n)
+            || language.contains(n)
+    };
+    let rows: Vec<(Vec<&str>, bool, bool)> = census["scripts"]["rows"]
+        .as_array()
+        .map(|rows| {
+            rows.iter()
+                .map(|r| {
+                    let m: Vec<&str> = r["m"]
+                        .as_array()
+                        .map(|a| {
+                            a.iter()
+                                .filter_map(|i| names.get(i.as_u64()? as usize).copied())
+                                .collect()
+                        })
+                        .unwrap_or_default();
+                    (m, r["scriptUI"] == true, r["jsxbin"] == true)
+                })
+                .collect()
+        })
+        .unwrap_or_default();
+    let is_desktop_script =
+        |m: &[&str], ui: bool| ui || m.iter().any(|n| desktop.members.contains(*n));
+    let mut server_uses: BTreeMap<&str, u64> = BTreeMap::new();
+    let mut blocking: BTreeMap<&str, u64> = BTreeMap::new();
+    let mut s = ScriptCounts {
+        rule: SERVER_RULE.to_string(),
+        ..ScriptCounts::default()
+    };
+    for (m, ui, jsxbin) in &rows {
+        s.total += 1;
+        let covered = !jsxbin && m.iter().all(|n| served_name(n));
+        s.covered += u32::from(covered);
+        if *jsxbin {
+            s.compiled += 1;
+        } else if is_desktop_script(m, *ui) {
+            s.desktop_only += 1;
+        } else {
+            s.server += 1;
+            s.server_covered += u32::from(covered);
+            for n in m {
+                *server_uses.entry(n).or_default() += 1;
+                if !served_name(n) {
+                    *blocking.entry(n).or_default() += 1;
+                }
+            }
+        }
+    }
+    let mut blocking: Vec<(String, u64)> = blocking
+        .into_iter()
+        .map(|(k, v)| (k.to_string(), v))
+        .collect();
+    blocking.sort_by(|a, b| b.1.cmp(&a.1).then(a.0.cmp(&b.0)));
+    blocking.truncate(40);
+    s.blocking = blocking;
+    c.scripts_covered = pct(u64::from(s.covered), u64::from(s.total));
+    c.scripts_covered_server = pct(u64::from(s.server_covered), u64::from(s.server));
+    c.scripts = s;
+    // The server's members: those a server script uses, not listed.
+    if let Some(members) = census["members"].as_object() {
+        for (name, row) in members {
+            let usage = row["scripts"].as_u64().unwrap_or(0);
+            let server = !desktop.members.contains(name)
+                && (rows.is_empty() || server_uses.contains_key(name.as_str()));
+            if !server {
+                c.desktop_members += 1;
+                c.desktop_usage += usage;
+                continue;
+            }
+            c.server_total_usage += usage;
+            if served_name(name) {
+                c.server_served_usage += usage;
+            }
+        }
+    }
+    c.weighted_members_server = pct(c.server_served_usage, c.server_total_usage);
     c
+}
+
+/// The members `dom/desktop-only.toml` lists (engine ADR 1359), each
+/// citing one of the file's sources.
+pub fn desktop_only(dom: &std::path::Path) -> Result<DesktopOnly, String> {
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct File {
+        #[allow(dead_code)]
+        about: String,
+        source: Vec<SourceRow>,
+        member: Vec<MemberRow>,
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    #[allow(dead_code)]
+    struct SourceRow {
+        id: String,
+        title: String,
+        url: String,
+        says: String,
+    }
+    #[derive(serde::Deserialize)]
+    #[serde(deny_unknown_fields)]
+    struct MemberRow {
+        name: String,
+        source: String,
+    }
+    let path = dom.join("desktop-only.toml");
+    let text = std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+    let file: File = toml::from_str(&text).map_err(|e| format!("{}: {e}", path.display()))?;
+    let ids: std::collections::BTreeSet<&str> = file.source.iter().map(|s| s.id.as_str()).collect();
+    let mut out = DesktopOnly::default();
+    for m in &file.member {
+        if !ids.contains(m.source.as_str()) {
+            return Err(format!(
+                "{}: {} cites no source {}",
+                path.display(),
+                m.name,
+                m.source
+            ));
+        }
+        if !out.members.insert(m.name.clone()) {
+            return Err(format!("{}: {} listed twice", path.display(), m.name));
+        }
+    }
+    Ok(out)
 }
 
 /// The census's coverage as `dom-gen` computes it: the committed census
@@ -328,7 +518,8 @@ pub fn census_coverage_now(d: &Description) -> CensusCoverage {
         .ok()
         .and_then(|t| serde_json::from_str(&t).ok())
         .unwrap_or(serde_json::Value::Null);
-    census_coverage(d, &census, &crate::es::runtime_member_names())
+    let desktop = desktop_only(&super::crate_dir().join("dom")).unwrap_or_default();
+    census_coverage(d, &census, &crate::es::runtime_member_names(), &desktop)
 }
 
 #[derive(Serialize)]

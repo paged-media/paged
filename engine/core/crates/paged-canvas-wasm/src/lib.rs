@@ -749,13 +749,7 @@ mod wasm {
                     max_x > 0.0 && min_x < viewport_w && max_y > 0.0 && min_y < viewport_h;
                 if is_visible {
                     let overprints = mode == paged_canvas::ViewMode::OverprintPreview
-                        && built_page.list.commands.iter().any(|c| {
-                            matches!(
-                                c,
-                                paged_compose::DisplayCommand::FillPathOverprint { .. }
-                                    | paged_compose::DisplayCommand::StrokePathOverprint { .. }
-                            )
-                        });
+                        && paged_compose::draws_overprint(&built_page.list);
                     let pictures = !built_page.list.images.is_empty();
                     let view = SceneView::for_page(mode, overprints, pictures, k);
                     if self.scene_cache.get((idx, view)).is_none() {
@@ -1222,6 +1216,7 @@ mod wasm {
                 let px_per_pt = view.scale().unwrap_or(1.0).min(MAX_SIDE_PX / longest);
                 let mut opts = paged_gpu::RasterOptions::new(extent.w, extent.h);
                 opts.dpi = 72.0 * px_per_pt;
+                opts.view = paged_gpu::RasterView::Overprint;
                 opts.background = paged_compose::Color {
                     r: 0.0,
                     g: 0.0,

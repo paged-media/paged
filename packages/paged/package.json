@@ -1,6 +1,6 @@
 {
   "name": "@paged-media/paged",
-  "version": "0.86.0-dev",
+  "version": "0.87.0-dev",
   "description": "Paged — professional page layout and publishing: the engine, with the editing canvas (wire types, document model, WebGPU rendering), its introspection (./introspect) and the document repository (./repo) as wasm for the browser and Node, and the `paged` command line, native on macOS, Linux and Windows, with `paged mcp` for agents (and `paged-node`, the Node command line that hosts JavaScript plugins).",
   "keywords": [
     "page-layout",

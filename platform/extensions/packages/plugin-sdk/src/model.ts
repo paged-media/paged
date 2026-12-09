@@ -405,6 +405,44 @@ export function createModelSurface(deps: {
       get fonts() {
         return info("fonts")();
       },
+      // Engine ADR 1358: the XML structure. An element is no kind of the
+      // table, so it answers as the engine's element reads it (its row).
+      get xmlTags() {
+        return info("xmlTags")();
+      },
+      get xmlRoot() {
+        return (async () => {
+          gate.read("model.document.xmlRoot");
+          return evaluate(
+            `((e) => e === null ? null : e.read())(${self}.xmlRoot)`,
+          );
+        })();
+      },
+      get xmlElements() {
+        return (async () => {
+          gate.read("model.document.xmlElements");
+          return evaluate(`${self}.xmlElements.map((e) => e.read())`);
+        })();
+      },
+      async importXml(source: string, options?: unknown) {
+        gate.write("model.document.importXml");
+        return evaluate(
+          `${self}.importXml(${encode(source)}, ${encode(options)})`,
+        );
+      },
+      async exportXml(path: string, options?: unknown) {
+        gate.documents("export", "model.document.exportXml");
+        return evaluate(
+          `${self}.exportXml(${encode(path)}, ${encode(options)})`,
+        );
+      },
+      async evaluateXPath(expression: string) {
+        gate.read("model.document.evaluateXPath");
+        return evaluate(
+          `${self}.evaluateXPath(${encode(String(expression))})` +
+            `.map((h) => typeof h === "object" && h !== null ? h.read() : h)`,
+        );
+      },
       async save(path?: string) {
         gate.documents("export", "model.document.save");
         return evaluate(`${self}.save(${encode(path)})`);
@@ -766,9 +804,19 @@ export function createModelSurface(deps: {
   };
 }
 
+/** The budget of a `host.model` run (extensions ADR 1112, amendment of
+ *  2026-12-08; engine ADR 1350, amendment 1): no wall clock, the engine's
+ *  loop, recursion and stack guards. A call of the model is a host
+ *  operation, not a user script: its run is this file's one expression
+ *  around one member of the engine's model (a predicate runs here, in the
+ *  plug-in's realm), and the deadline could not stop the engine's own work
+ *  inside it, only report a write that had committed as a failure. A
+ *  script keeps its own budget (`host.runScript`, the editor's console). */
+const MODEL_RUN_BUDGET = { wallClockMs: 0 } as const;
+
 /** A bundle host's `host.model`: every call one run of the host-object loop
  *  over the editor's client, a `plugin:` address the run names answered by
- *  the bundle's own (gated) `objects`. */
+ *  the bundle's own (gated) `objects`, under {@link MODEL_RUN_BUDGET}. */
 export function bundleHostModel(
   client: () => PagedClient,
   objects: ObjectsSurface,
@@ -779,7 +827,10 @@ export function bundleHostModel(
       message as Parameters<PagedClient["send"]>[0],
     ) as ReturnType<ScriptSend>;
   return createModelSurface({
-    run: (source) => runScriptWithObjects(send, objects, source),
+    run: (source) =>
+      runScriptWithObjects(send, objects, source, {
+        budget: MODEL_RUN_BUDGET,
+      }),
     gate,
   });
 }

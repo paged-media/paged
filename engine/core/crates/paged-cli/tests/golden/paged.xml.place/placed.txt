@@ -1,0 +1,7 @@
+$ paged xml place t.idml di2i4 rectangle:rLogo -o out.paged
+--- exit: 0
+--- stdout
+{"element":"di2i4","frame":"rectangle:rLogo","picture":false}
+→ out.paged — paged, <N> bytes
+--- stderr
+(empty)

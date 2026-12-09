@@ -77,6 +77,44 @@ pub struct ExportPdfWireOptions {
     /// Resample images above this effective ppi; `None` = never.
     #[serde(default)]
     pub downsample_ppi: Option<f32>,
+    /// Engine ADR 1355 — the effective ppi above which a colour picture
+    /// is resampled to `downsamplePpi`; `None` = 1.25 × the target.
+    #[serde(default)]
+    pub downsample_above_ppi: Option<f32>,
+    /// Greyscale pictures' target and threshold; `None` = the colour ones.
+    #[serde(default)]
+    pub gray_downsample_ppi: Option<f32>,
+    #[serde(default)]
+    pub gray_downsample_above_ppi: Option<f32>,
+    /// Monochrome (1-bit) pictures' target and threshold; `None` = never
+    /// resampled.
+    #[serde(default)]
+    pub mono_downsample_ppi: Option<f32>,
+    #[serde(default)]
+    pub mono_downsample_above_ppi: Option<f32>,
+    /// "keep" (default: a JPEG passes through, the rest Flate) |
+    /// "zip" | "jpeg" | "auto" (JPEG for continuous tone, Flate for
+    /// flat art).
+    #[serde(default)]
+    pub image_compression: Option<String>,
+    /// JPEG quality, 1-100, where a picture is JPEG-encoded (default 90).
+    #[serde(default)]
+    pub jpeg_quality: Option<u8>,
+    /// Engine ADR 1355 — embed a font whole when the pages use at least
+    /// this percentage of its glyphs; `None` = always subset.
+    #[serde(default)]
+    pub font_subset_below: Option<f32>,
+    /// Engine ADR 1355 — a plain PDF's header version, "1.4" to "1.7"
+    /// (the default); the PDF/X levels fix their own.
+    #[serde(default)]
+    pub pdf_version: Option<String>,
+    /// Engine ADR 1355 — the document's hyperlinks as Link annotations;
+    /// `None` = yes.
+    #[serde(default)]
+    pub hyperlinks: Option<bool>,
+    /// Engine ADR 1355 — the document's slug area inside the media box.
+    #[serde(default)]
+    pub include_slug: bool,
     /// Raster resolution for effect soft-mask stamps (default 150).
     #[serde(default)]
     pub effect_dpi: Option<f32>,

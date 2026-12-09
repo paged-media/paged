@@ -1910,6 +1910,8 @@ pub struct DisplayList {
     /// Engine ADR 1039 — the symbol definitions this list replays, by
     /// [`DisplayCommand::BeginSymbol::form`]. Rasterizers never read it.
     pub symbol_forms: Vec<SymbolForm>,
+    /// Engine ADR 1357 — whether `[Black]` overprints, and the placed art it spares.
+    pub overprint_black: crate::overprint_black::OverprintBlack,
 }
 
 impl DisplayList {
@@ -2017,9 +2019,8 @@ impl DisplayList {
         }
     }
 
-    /// A copy of what the rasterizers read (the side channels for the PDF
-    /// exporter, `glyph_runs` and `link_regions`, are left out), moved by
-    /// `(dx, dy)` as [`Self::translate`] moves it.
+    /// A copy of what the rasterizers read (not the PDF exporter's side
+    /// channels), moved by `(dx, dy)` as [`Self::translate`] moves it.
     pub fn translated_for_raster(&self, dx: f32, dy: f32) -> DisplayList {
         let mut list = DisplayList {
             paths: self.paths.clone(),
@@ -2031,9 +2032,8 @@ impl DisplayList {
             meshes: self.meshes.clone(),
             patterns: self.patterns.clone(),
             spot_inks: self.spot_inks.clone(),
-            glyph_runs: None,
-            link_regions: None,
-            symbol_forms: Vec::new(),
+            overprint_black: self.overprint_black.clone(),
+            ..Default::default()
         };
         list.translate(dx, dy);
         list

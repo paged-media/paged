@@ -65,7 +65,133 @@
         },
         {
           "defaults": [],
-          "help": "Output PNG (or directory, with `--all`)",
+          "help": "Pages by number, `1-3,5`: one file each, the first at `-o`, the others after it (`name-5.png`), or into a directory `-o` names",
+          "long": "pages",
+          "name": "pages",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "LIST"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Each image is the spread of the pages chosen, its pages side by side",
+          "long": "spreads",
+          "name": "spreads",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "SPREADS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "An item by id: the image is that item alone, cropped to what it draws",
+          "long": "item",
+          "name": "item",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ID"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`png` or `jpeg` (default: `-o`'s extension, else PNG)",
+          "long": "format",
+          "name": "format",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "FORMAT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90)",
+          "long": "quality",
+          "name": "quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`rgb` (the default) or `gray`",
+          "long": "color-space",
+          "name": "color_space",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "SPACE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No anti-aliasing (refused: the rasteriser always smooths edges)",
+          "long": "no-anti-alias",
+          "name": "no_anti_alias",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_ANTI_ALIAS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's bleed around the page",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "BLEED"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A PNG's uncovered pixels transparent instead of paper white",
+          "long": "transparent",
+          "name": "transparent",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "TRANSPARENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Output PNG or JPEG (or directory, with `--all`)",
           "long": "out",
           "name": "out",
           "positional": false,
@@ -505,6 +631,76 @@
         },
         {
           "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "0-based inclusive page range, e.g. `0-9`",
           "long": "pages",
           "name": "pages",
@@ -585,6 +781,160 @@
           "takesValues": true,
           "valueNames": [
             "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
           ]
         },
         {
@@ -1033,6 +1383,76 @@
         },
         {
           "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "0-based inclusive page range, e.g. `0-9`",
           "long": "pages",
           "name": "pages",
@@ -1113,6 +1533,160 @@
           "takesValues": true,
           "valueNames": [
             "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
           ]
         },
         {
@@ -1519,6 +2093,76 @@
         },
         {
           "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "0-based inclusive page range, e.g. `0-9`",
           "long": "pages",
           "name": "pages",
@@ -1599,6 +2243,160 @@
           "takesValues": true,
           "valueNames": [
             "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
           ]
         },
         {
@@ -1968,10 +2766,22 @@
       "about": "Mint a blank document",
       "args": [
         {
-          "defaults": [
-            "letter"
-          ],
-          "help": "letter | legal | tabloid | a3 | a4 | a5, or WxH in points",
+          "defaults": [],
+          "help": "A document profile the settings start from: a page size's name, print-a4, print-letter, or the operator's. A flag given wins over the profile's value",
+          "long": "profile",
+          "name": "profile",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PROFILE"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "letter | legal | tabloid | a3 | a4 | a5, or WxH in points (default: the profile's, else letter)",
           "long": "size",
           "name": "size",
           "positional": false,
@@ -2011,6 +2821,90 @@
           "takesValues": false,
           "valueNames": [
             "FACING"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "`portrait` or `landscape`",
+          "long": "orientation",
+          "name": "orientation",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "ORIENTATION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Every page's margins, `TOP,INSIDE,BOTTOM,OUTSIDE` in points",
+          "long": "margins",
+          "name": "margins",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Every page's columns",
+          "long": "columns",
+          "name": "columns",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The gap between columns, in points",
+          "long": "gutter",
+          "name": "gutter",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points",
+          "long": "bleed",
+          "name": "bleed",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug, `TOP,INSIDE,BOTTOM,OUTSIDE` in points",
+          "long": "slug",
+          "name": "slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "T,I,B,O"
           ]
         },
         {
@@ -6290,6 +7184,76 @@
         },
         {
           "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "0-based inclusive page range, e.g. `0-9`",
           "long": "pages",
           "name": "pages",
@@ -6370,6 +7334,160 @@
           "takesValues": true,
           "valueNames": [
             "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
           ]
         },
         {
@@ -6706,6 +7824,76 @@
         },
         {
           "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "0-based inclusive page range, e.g. `0-9`",
           "long": "pages",
           "name": "pages",
@@ -6786,6 +7974,160 @@
           "takesValues": true,
           "valueNames": [
             "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
           ]
         },
         {
@@ -7484,6 +8826,76 @@
         },
         {
           "defaults": [],
+          "help": "Crop marks alone (engine ADR 1355)",
+          "long": "crop-marks",
+          "name": "crop_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "CROP_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Registration marks alone",
+          "long": "registration-marks",
+          "name": "registration_marks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "REGISTRATION_MARKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Colour bars alone",
+          "long": "color-bars",
+          "name": "color_bars",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "COLOR_BARS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Page information alone",
+          "long": "page-info",
+          "name": "page_info",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "PAGE_INFO"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The marks' distance from the trim, in points (default 6)",
+          "long": "marks-offset",
+          "name": "marks_offset",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PT"
+          ]
+        },
+        {
+          "defaults": [],
           "help": "0-based inclusive page range, e.g. `0-9`",
           "long": "pages",
           "name": "pages",
@@ -7564,6 +8976,160 @@
           "takesValues": true,
           "valueNames": [
             "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+          "long": "downsample-above-ppi",
+          "name": "downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+          "long": "gray-downsample-ppi",
+          "name": "gray_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a greyscale picture is resampled",
+          "long": "gray-downsample-above-ppi",
+          "name": "gray_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+          "long": "mono-downsample-ppi",
+          "name": "mono_downsample_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The resolution above which a monochrome picture is resampled",
+          "long": "mono-downsample-above-ppi",
+          "name": "mono_downsample_above_ppi",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PPI"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+          "long": "image-compression",
+          "name": "image_compression",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "KIND"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+          "long": "jpeg-quality",
+          "name": "jpeg_quality",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "N"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+          "long": "font-subset-below",
+          "name": "font_subset_below",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "PERCENT"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+          "long": "pdf-version",
+          "name": "pdf_version",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": true,
+          "valueNames": [
+            "VERSION"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "No Link annotations for the document's hyperlinks",
+          "long": "no-hyperlinks",
+          "name": "no_hyperlinks",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "NO_HYPERLINKS"
+          ]
+        },
+        {
+          "defaults": [],
+          "help": "The document's slug area inside the media box",
+          "long": "include-slug",
+          "name": "include_slug",
+          "positional": false,
+          "repeatable": false,
+          "required": false,
+          "short": null,
+          "takesValues": false,
+          "valueNames": [
+            "INCLUDE_SLUG"
           ]
         },
         {
@@ -8104,6 +9670,76 @@
             },
             {
               "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "0-based inclusive page range, e.g. `0-9`",
               "long": "pages",
               "name": "pages",
@@ -8184,6 +9820,160 @@
               "takesValues": true,
               "valueNames": [
                 "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
               ]
             },
             {
@@ -8728,6 +10518,76 @@
             },
             {
               "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "0-based inclusive page range, e.g. `0-9`",
               "long": "pages",
               "name": "pages",
@@ -8808,6 +10668,160 @@
               "takesValues": true,
               "valueNames": [
                 "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
               ]
             },
             {
@@ -9298,6 +11312,76 @@
             },
             {
               "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "0-based inclusive page range, e.g. `0-9`",
               "long": "pages",
               "name": "pages",
@@ -9378,6 +11462,160 @@
               "takesValues": true,
               "valueNames": [
                 "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
               ]
             },
             {
@@ -11424,6 +13662,76 @@
             },
             {
               "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "0-based inclusive page range, e.g. `0-9`",
               "long": "pages",
               "name": "pages",
@@ -11504,6 +13812,160 @@
               "takesValues": true,
               "valueNames": [
                 "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
               ]
             },
             {
@@ -12172,6 +14634,76 @@
             },
             {
               "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "0-based inclusive page range, e.g. `0-9`",
               "long": "pages",
               "name": "pages",
@@ -12252,6 +14784,160 @@
               "takesValues": true,
               "valueNames": [
                 "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
               ]
             },
             {
@@ -12560,6 +15246,76 @@
             },
             {
               "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "0-based inclusive page range, e.g. `0-9`",
               "long": "pages",
               "name": "pages",
@@ -12640,6 +15396,160 @@
               "takesValues": true,
               "valueNames": [
                 "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
               ]
             },
             {
@@ -12992,6 +15902,1708 @@
       "longAbout": "The fonts a document's text is set in and what serves each: the missing-font report (engine ADR 1331).\n\nA face comes from the flags (`--fonts`, `--font-family`), the document's `Document fonts/`, `--font-folder`'s folders or the system's (`--no-system-fonts` leaves them out); text no face serves is set in the fallback face (`substituted`) or not at all (`missing`).",
       "name": "fonts",
       "subcommands": []
+    },
+    {
+      "about": "A document's XML structure: import a file into it, place an element in a frame, export it, evaluate XPath over it (engine ADR 1358)",
+      "args": [],
+      "longAbout": null,
+      "name": "xml",
+      "subcommands": [
+        {
+          "about": "Import an XML file into the structure and write the result (.paged, .idml, .pdf). A placed story element takes the file's content as its text; an `href` on an element tagging a graphic frame places its picture (a relative one against the file's folder). A file that is not well-formed is refused with its line and column",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The XML file",
+              "long": null,
+              "name": "file",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [
+                "merge"
+              ],
+              "help": "merge (default) or append",
+              "long": "mode",
+              "name": "mode",
+              "positional": false,
+              "possibleValues": [
+                "merge",
+                "append"
+              ],
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "MODE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The element imported into, by its id. Default: the root",
+              "long": "under",
+              "name": "under",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ELEMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Drop text that is only white space between elements",
+              "long": "ignore-whitespace",
+              "name": "ignore_whitespace",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "IGNORE_WHITESPACE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Text and structure only: an `href` places no picture",
+              "long": "text-only",
+              "name": "text_only",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "TEXT_ONLY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Merge an element the file repeats into the last one of its tag instead of adding it",
+              "long": "no-clone-repeats",
+              "name": "no_clone_repeats",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_CLONE_REPEATS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Where to write; the extension names the format",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
+              "defaults": [
+                "pdf17"
+              ],
+              "help": "\"pdf17\" (default), \"pdfx4\", \"pdfx1a\" or \"pdfx3\". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve",
+              "long": "standard",
+              "name": "standard",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "STANDARD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Output-intent profile NAME, resolved against what this run registered. Defaults to the working space",
+              "long": "output-intent",
+              "name": "output_intent",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_INTENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Human-readable output condition for the OutputIntent dict",
+              "long": "output-condition",
+              "name": "output_condition",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_CONDITION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks, registration marks, colour bars, page info",
+              "long": "marks",
+              "name": "marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "0-based inclusive page range, e.g. `0-9`",
+              "long": "pages",
+              "name": "pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's bookmarks as the PDF outline",
+              "long": "bookmarks",
+              "name": "bookmarks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's \"Create Tagged PDF\" writes it",
+              "long": "tagged",
+              "name": "tagged",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
+              "long": "comments",
+              "name": "comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused",
+              "long": "flattener",
+              "name": "flattener",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The flattener's resolutions: `high` (the default), `medium` or `low`",
+              "long": "flattener-preset",
+              "name": "flattener_preset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PRESET"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Text on a flattened page: `live` (the default) or `outlines`",
+              "long": "flatten-text",
+              "name": "flatten_text",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "import",
+          "subcommands": []
+        },
+        {
+          "about": "Place an element in a frame and write the result (.paged, .idml, .pdf): in a text frame its text becomes the story; a graphic frame takes the picture its `href` names (an absolute path or a file: URL)",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The element, by its id",
+              "long": null,
+              "name": "element",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ELEMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The frame, by its address (`textFrame:<id>`, `rectangle:<id>`)",
+              "long": null,
+              "name": "frame",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FRAME"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Where to write; the extension names the format",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A named export profile the options start from: standard, print, print-marks, print-x1a, print-x3 or screen. A flag set away from its default wins over the profile's value",
+              "long": "profile",
+              "name": "profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PROFILE"
+              ]
+            },
+            {
+              "defaults": [
+                "pdf17"
+              ],
+              "help": "\"pdf17\" (default), \"pdfx4\", \"pdfx1a\" or \"pdfx3\". Every PDF/X level needs a resolvable output intent — give one here or let the document's profile serve",
+              "long": "standard",
+              "name": "standard",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "STANDARD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Output-intent profile NAME, resolved against what this run registered. Defaults to the working space",
+              "long": "output-intent",
+              "name": "output_intent",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_INTENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Human-readable output condition for the OutputIntent dict",
+              "long": "output-condition",
+              "name": "output_condition",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "OUTPUT_CONDITION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks, registration marks, colour bars, page info",
+              "long": "marks",
+              "name": "marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Crop marks alone (engine ADR 1355)",
+              "long": "crop-marks",
+              "name": "crop_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CROP_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Registration marks alone",
+              "long": "registration-marks",
+              "name": "registration_marks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "REGISTRATION_MARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Colour bars alone",
+              "long": "color-bars",
+              "name": "color_bars",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COLOR_BARS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Page information alone",
+              "long": "page-info",
+              "name": "page_info",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PAGE_INFO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The marks' distance from the trim, in points (default 6)",
+              "long": "marks-offset",
+              "name": "marks_offset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "0-based inclusive page range, e.g. `0-9`",
+              "long": "pages",
+              "name": "pages",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM-TO"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's bookmarks as the PDF outline",
+              "long": "bookmarks",
+              "name": "bookmarks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "BOOKMARKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Create Tagged PDF: a structure tree of stories and paragraphs, as InDesign's \"Create Tagged PDF\" writes it",
+              "long": "tagged",
+              "name": "tagged",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "TAGGED"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write the document's comments as PDF annotations (engine ADR 1055): a note per thread, its replies, and a resolved thread's review state, as Acrobat's Comment tool writes them",
+              "long": "comments",
+              "name": "comments",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "COMMENTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The bleed, `TOP,INSIDE,BOTTOM,OUTSIDE` in points, instead of the document's",
+              "long": "bleed",
+              "name": "bleed",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "T,I,B,O"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Resample pictures above this effective resolution, in pixels per inch",
+              "long": "downsample-ppi",
+              "name": "downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The effective resolution above which a colour picture is resampled (default: 1.25 times --downsample-ppi)",
+              "long": "downsample-above-ppi",
+              "name": "downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Greyscale pictures' target (default: --downsample-ppi's)",
+              "long": "gray-downsample-ppi",
+              "name": "gray_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a greyscale picture is resampled",
+              "long": "gray-downsample-above-ppi",
+              "name": "gray_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Monochrome (1-bit) pictures' target (default: never resampled)",
+              "long": "mono-downsample-ppi",
+              "name": "mono_downsample_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The resolution above which a monochrome picture is resampled",
+              "long": "mono-downsample-above-ppi",
+              "name": "mono_downsample_above_ppi",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PPI"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures are compressed: `keep` (the default: a JPEG passes through, the rest is lossless), `zip`, `jpeg` or `auto` (JPEG for continuous tone, lossless for flat art)",
+              "long": "image-compression",
+              "name": "image_compression",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "JPEG quality, 1 to 100 (default 90), where a picture is JPEG-encoded",
+              "long": "jpeg-quality",
+              "name": "jpeg_quality",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "N"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Embed a font whole when the pages use at least this percentage of its glyphs (default: always subset)",
+              "long": "font-subset-below",
+              "name": "font_subset_below",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PERCENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A plain PDF's header version, 1.4 to 1.7 (the default); the PDF/X levels fix their own",
+              "long": "pdf-version",
+              "name": "pdf_version",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "VERSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No Link annotations for the document's hyperlinks",
+              "long": "no-hyperlinks",
+              "name": "no_hyperlinks",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_HYPERLINKS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The document's slug area inside the media box",
+              "long": "include-slug",
+              "name": "include_slug",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "INCLUDE_SLUG"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "`preserveNumbers` (the default) or `convertToDestination`",
+              "long": "color-policy",
+              "name": "color_policy",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How a pdfx1a or pdfx3 export flattens transparency: `vector` (opaque pieces where the colours allow, an image of the page elsewhere) or `raster`. Without one, a page that holds transparency is refused",
+              "long": "flattener",
+              "name": "flattener",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "KIND"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The flattener's resolutions: `high` (the default), `medium` or `low`",
+              "long": "flattener-preset",
+              "name": "flattener_preset",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PRESET"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Text on a flattened page: `live` (the default) or `outlines`",
+              "long": "flatten-text",
+              "name": "flatten_text",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "POLICY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "place",
+          "subcommands": []
+        },
+        {
+          "about": "Write the structure as an XML file",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The element exported, by its id. Default: the root",
+              "long": "from",
+              "name": "from",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ELEMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Write characters outside ASCII as character references",
+              "long": "character-references",
+              "name": "character_references",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "CHARACTER_REFERENCES"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The XML file to write",
+              "long": "out",
+              "name": "out",
+              "positional": false,
+              "repeatable": false,
+              "required": true,
+              "short": "o",
+              "takesValues": true,
+              "valueNames": [
+                "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "export",
+          "subcommands": []
+        },
+        {
+          "about": "Evaluate an XPath expression over the structure (the subset of engine ADR 1358; anything else is refused)",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The expression",
+              "long": null,
+              "name": "expression",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "EXPRESSION"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The element the expression starts from, by its id. Default: the document",
+              "long": "context",
+              "name": "context",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ELEMENT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Answer JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "xpath",
+          "subcommands": []
+        }
+      ]
     },
     {
       "about": "The local library of documents `paged mcp` serves",
@@ -14132,5 +18744,5 @@
       ]
     }
   ],
-  "protocol": 86
+  "protocol": 87
 }

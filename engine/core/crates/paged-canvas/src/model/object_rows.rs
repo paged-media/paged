@@ -66,6 +66,11 @@ impl CanvasModel {
                 let zero = self.scene.designmap.zero_point.unwrap_or([0.0, 0.0]);
                 return Some(Value::Lengths(zero.to_vec()));
             }
+            // Engine ADR 1357 — overprint [Black], on unless turned off.
+            "documentOverprintBlack" => {
+                let pref = &self.scene.designmap.document_preference;
+                return Some(Value::Bool(pref.overprints_black()));
+            }
             _ => return None,
         };
         Some(Value::Text(

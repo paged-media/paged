@@ -16,13 +16,16 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Pages to PNGs, the way the editor rasterises them.
+//! Pages, spreads and items to PNG and JPEG images, the way the editor
+//! rasterises them (engine ADR 1356): the CPU rasteriser draws each page
+//! (`RequestSnapshot` as raw pixels), the pages of a spread are laid side
+//! by side, and `paged_raster::encode` writes the file.
 
 use std::path::{Path, PathBuf};
 
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
-use paged_canvas::snapshot::SnapshotPng;
-use paged_canvas::{DocumentHandle, PageId};
+use paged_canvas::snapshot::{SnapshotBackground, SnapshotClip, SnapshotFormat, SnapshotPng};
+use paged_canvas::{DocumentHandle, ElementId, PageId};
 pub use paged_host_api::options::{RenderOptions, DEFAULT_DPI, DEFAULT_PAGE};
 
 use crate::error::{Error, IoContext, Result};
@@ -45,6 +48,40 @@ pub fn resolve_page(ids: &[PageId], spec: &str) -> Result<PageId> {
         .find(|id| id.0 == spec)
         .cloned()
         .ok_or_else(|| Error::invalid(format!("no page with id {spec:?}")))
+}
+
+/// Pages by number, `1-3,5` (1-based, inclusive), as 0-based indices in
+/// the order given, each once.
+pub fn parse_page_list(spec: &str, count: usize) -> Result<Vec<usize>> {
+    let mut out: Vec<usize> = Vec::new();
+    for part in spec.split(',').map(str::trim).filter(|p| !p.is_empty()) {
+        let (from, to) = match part.split_once('-') {
+            Some((a, b)) => (a.trim(), b.trim()),
+            None => (part, part),
+        };
+        let number = |s: &str| -> Result<usize> {
+            let n: usize = s
+                .parse()
+                .map_err(|_| Error::invalid(format!("pages: {part:?} is not a page number")))?;
+            if n == 0 || n > count {
+                return Err(Error::invalid(format!("pages: page {n} of {count}")));
+            }
+            Ok(n - 1)
+        };
+        let (from, to) = (number(from)?, number(to)?);
+        if from > to {
+            return Err(Error::invalid(format!("pages: {part:?} runs backwards")));
+        }
+        for i in from..=to {
+            if !out.contains(&i) {
+                out.push(i);
+            }
+        }
+    }
+    if out.is_empty() {
+        return Err(Error::invalid("pages: no page named"));
+    }
+    Ok(out)
 }
 
 /// Rasterise the page `page_id`, `width_pt` wide, at `dpi`, sized the
@@ -77,20 +114,76 @@ pub fn snapshot(
     expect_reply!(reply, WorkerToMainKind::SnapshotReady(p) => p, what)
 }
 
-/// One page [`render_pages`] wrote.
+/// One image [`render_pages`] wrote.
 pub struct RenderedPage {
     pub path: PathBuf,
-    /// 0-based.
+    /// 0-based: the image's (first) page.
     pub index: usize,
     pub width_px: u32,
     pub height_px: u32,
 }
 
+/// The encodings an image takes.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ImageFormat {
+    Png,
+    Jpeg,
+}
+
+impl ImageFormat {
+    /// The options' `format`, else the path's extension (`.jpg`,
+    /// `.jpeg`), else PNG.
+    pub fn of(options: &RenderOptions, out: &Path) -> Result<Self> {
+        match options.format.as_deref() {
+            Some("png") => Ok(ImageFormat::Png),
+            Some("jpeg" | "jpg") => Ok(ImageFormat::Jpeg),
+            Some(other) => Err(Error::invalid(format!(
+                "format {other:?}: an image is png or jpeg"
+            ))),
+            None => Ok(
+                match out
+                    .extension()
+                    .and_then(|e| e.to_str())
+                    .map(str::to_ascii_lowercase)
+                    .as_deref()
+                {
+                    Some("jpg" | "jpeg") => ImageFormat::Jpeg,
+                    _ => ImageFormat::Png,
+                },
+            ),
+        }
+    }
+
+    fn extension(self) -> &'static str {
+        match self {
+            ImageFormat::Png => "png",
+            ImageFormat::Jpeg => "jpg",
+        }
+    }
+}
+
+/// What one image shows: pages side by side (one, or a spread's), or an
+/// item alone.
+enum Subject {
+    Pages(Vec<usize>),
+    Item(ElementId, usize),
+}
+
+impl Subject {
+    fn first_page(&self) -> usize {
+        match self {
+            Subject::Pages(p) => p[0],
+            Subject::Item(_, p) => *p,
+        }
+    }
+}
+
 /// Rasterise from an already-open session, so a script's run can render
 /// what it just authored without reloading (and without the reload
-/// silently discarding the script's work): one page to the file `out`,
-/// or with `all` every page into the folder `out` as `page-NNN.png`.
-/// `written` hears of each page as its file is written.
+/// silently discarding the script's work): one image to the file `out`,
+/// or with `all` (or a folder `out` for several `pages`) one file per
+/// image into the folder `out` as `page-NNN.png` (`spread-NNN.png`).
+/// `written` hears of each image as its file is written.
 pub fn render_pages(
     session: &mut DocSession,
     handle: &DocumentHandle,
@@ -98,56 +191,448 @@ pub fn render_pages(
     out: &Path,
     mut written: impl FnMut(&RenderedPage),
 ) -> Result<()> {
-    let RenderOptions { page, all, dpi } = opts;
-    let (all, dpi) = (*all, *dpi);
-    let targets: Vec<PageId> = if all {
-        handle.page_ids.clone()
-    } else {
-        let spec = page.as_deref().unwrap_or(DEFAULT_PAGE);
-        vec![resolve_page(&handle.page_ids, spec)?]
-    };
+    let format = ImageFormat::of(opts, out)?;
+    let dpi = opts.dpi;
+    if !(dpi.is_finite() && dpi > 0.0) {
+        return Err(Error::invalid("the resolution is a positive number"));
+    }
+    check_options(opts, format)?;
+    let count = handle.page_ids.len();
+    let subjects = subjects(session, handle, opts, count)?;
     // CLI-1: `all` always writes `<dir>/page-NNN.png`, however many
     // pages the document has.
-    if all && !out.is_dir() {
+    let into_folder = opts.all || (subjects.len() > 1 && out.is_dir());
+    if opts.all && !out.is_dir() {
         return Err(Error::invalid(format!(
             "--all writes one file per page, so -o must be a directory ({} is not)",
             out.display()
         )));
     }
+    let bleed = if opts.bleed {
+        let pref = session.model()?.document_preference();
+        Some(Bleed {
+            top: pref.bleed_top,
+            bottom: pref.bleed_bottom,
+            inside: pref.bleed_inside_or_left,
+            outside: pref.bleed_outside_or_right,
+            facing: pref.facing_pages.unwrap_or(false),
+        })
+    } else {
+        None
+    };
 
-    for (n, page_id) in targets.iter().enumerate() {
-        let index = handle
-            .page_ids
-            .iter()
-            .position(|p| p == page_id)
-            .unwrap_or(n);
-        let width_pt = handle
-            .page_sizes_pt
-            .get(index)
-            .map(|s| s.0)
-            .ok_or_else(|| Error::invalid("page size"))?;
-        let png = snapshot(
-            session,
-            page_id,
-            width_pt,
-            dpi,
-            &format!("render page {}", index + 1),
-        )?;
-
-        let path: PathBuf = if all {
-            out.join(format!("page-{:03}.png", index + 1))
-        } else {
-            out.to_path_buf()
+    for (n, subject) in subjects.iter().enumerate() {
+        let index = subject.first_page();
+        let image = match subject {
+            Subject::Pages(pages) => draw_pages(session, handle, pages, dpi, opts, bleed)?,
+            Subject::Item(id, page) => draw_item(session, handle, id, *page, dpi)?,
         };
-        std::fs::write(&path, &png.png_bytes).io_context(|| format!("write {}", path.display()))?;
+        let bytes = encode(image, format, opts)?;
+        let label = if opts.spreads { "spread" } else { "page" };
+        let path: PathBuf = if into_folder {
+            let number = if opts.spreads { n + 1 } else { index + 1 };
+            out.join(format!("{label}-{number:03}.{}", format.extension()))
+        } else if n == 0 {
+            out.to_path_buf()
+        } else {
+            let stem = out
+                .file_stem()
+                .and_then(|s| s.to_str())
+                .unwrap_or(label)
+                .to_string();
+            let ext = out
+                .extension()
+                .and_then(|e| e.to_str())
+                .unwrap_or(format.extension());
+            out.with_file_name(format!("{stem}-{}.{ext}", index + 1))
+        };
+        std::fs::write(&path, &bytes.data).io_context(|| format!("write {}", path.display()))?;
         written(&RenderedPage {
             path,
             index,
-            width_px: png.width_px,
-            height_px: png.height_px,
+            width_px: bytes.width,
+            height_px: bytes.height,
         });
     }
     Ok(())
+}
+
+/// Options that cannot be met, refused before anything is drawn.
+fn check_options(opts: &RenderOptions, format: ImageFormat) -> Result<()> {
+    if opts.anti_alias == Some(false) {
+        return Err(Error::invalid(
+            "antiAlias false is not offered: the rasteriser always smooths edges",
+        ));
+    }
+    if opts.transparent && format == ImageFormat::Jpeg {
+        return Err(Error::invalid("a JPEG has no transparency: name a PNG"));
+    }
+    match opts.color_space.as_deref() {
+        None | Some("rgb" | "gray") => {}
+        Some("cmyk") => {
+            return Err(Error::invalid(
+                "a CMYK image is not offered: rgb or gray (export a PDF for CMYK)",
+            ))
+        }
+        Some(other) => return Err(Error::invalid(format!("colorSpace {other:?}: rgb or gray"))),
+    }
+    if opts.quality.is_some_and(|q| !(1..=100).contains(&q)) {
+        return Err(Error::invalid("quality is 1 to 100"));
+    }
+    let chosen = [opts.page.is_some(), opts.pages.is_some(), opts.all]
+        .iter()
+        .filter(|b| **b)
+        .count();
+    if chosen > 1 {
+        return Err(Error::invalid("name the pages once: page, pages or all"));
+    }
+    if opts.item.is_some() && (chosen > 0 || opts.spreads || opts.bleed) {
+        return Err(Error::invalid(
+            "an item's image is the item alone: no page, pages, all, spreads or bleed",
+        ));
+    }
+    Ok(())
+}
+
+/// The images the options ask for, in order.
+fn subjects(
+    session: &mut DocSession,
+    handle: &DocumentHandle,
+    opts: &RenderOptions,
+    count: usize,
+) -> Result<Vec<Subject>> {
+    if let Some(item) = &opts.item {
+        let model = session.model()?;
+        let id = find_item(&model.scene_tree(), item)
+            .ok_or_else(|| Error::invalid(format!("no item with id {item:?}")))?;
+        let geometry = model.element_geometry(std::slice::from_ref(&id));
+        let page = geometry
+            .first()
+            .and_then(|g| g.page_id.as_ref())
+            .and_then(|p| handle.page_ids.iter().position(|q| q == p))
+            .ok_or_else(|| Error::invalid(format!("item {item:?} is on no page")))?;
+        return Ok(vec![Subject::Item(id, page)]);
+    }
+    let pages: Vec<usize> = if opts.all {
+        (0..count).collect()
+    } else if let Some(spec) = &opts.pages {
+        parse_page_list(spec, count)?
+    } else {
+        let spec = opts.page.as_deref().unwrap_or(DEFAULT_PAGE);
+        let id = resolve_page(&handle.page_ids, spec)?;
+        vec![handle
+            .page_ids
+            .iter()
+            .position(|p| *p == id)
+            .unwrap_or_default()]
+    };
+    if !opts.spreads {
+        return Ok(pages.into_iter().map(|p| Subject::Pages(vec![p])).collect());
+    }
+    let spreads: Vec<Vec<usize>> = session
+        .model()?
+        .spreads()
+        .into_iter()
+        .map(|s| {
+            s.page_ids
+                .iter()
+                .filter_map(|id| handle.page_ids.iter().position(|p| p.0 == *id))
+                .collect()
+        })
+        .collect();
+    let mut out: Vec<Vec<usize>> = Vec::new();
+    for page in pages {
+        let spread = spreads
+            .iter()
+            .find(|s| s.contains(&page))
+            .cloned()
+            .unwrap_or_else(|| vec![page]);
+        if !out.contains(&spread) {
+            out.push(spread);
+        }
+    }
+    Ok(out.into_iter().map(Subject::Pages).collect())
+}
+
+/// The scene-tree item whose id is `self_id`.
+fn find_item(nodes: &[paged_canvas::channel::SceneTreeNode], self_id: &str) -> Option<ElementId> {
+    for node in nodes {
+        if let Some(id) = &node.id {
+            if id.raw_id() == self_id {
+                return Some(id.clone());
+            }
+        }
+        if let Some(found) = find_item(&node.children, self_id) {
+            return Some(found);
+        }
+    }
+    None
+}
+
+/// The document's bleed, in points.
+#[derive(Debug, Clone, Copy)]
+struct Bleed {
+    top: f32,
+    bottom: f32,
+    inside: f32,
+    outside: f32,
+    facing: bool,
+}
+
+/// Straight-alpha RGBA8 pixels.
+struct Pixels {
+    width: u32,
+    height: u32,
+    rgba: Vec<u8>,
+}
+
+/// The pages `pages`, side by side (a spread's, left to right) with the
+/// bleed around the outer edges.
+fn draw_pages(
+    session: &mut DocSession,
+    handle: &DocumentHandle,
+    pages: &[usize],
+    dpi: f32,
+    opts: &RenderOptions,
+    bleed: Option<Bleed>,
+) -> Result<Pixels> {
+    let size = |i: usize| -> Result<(f32, f32)> {
+        handle
+            .page_sizes_pt
+            .get(i)
+            .copied()
+            .ok_or_else(|| Error::invalid("page size"))
+    };
+    let scale = dpi / 72.0;
+    let last = pages.len() - 1;
+    // A lone page of a facing document is a right-hand page: its inside
+    // edge is its left; in a spread the first page's left edge and the
+    // last page's right edge are the outside ones.
+    let (left, right, top, bottom) = match bleed {
+        None => (0.0, 0.0, 0.0, 0.0),
+        Some(b) if b.facing && pages.len() > 1 => (b.outside, b.outside, b.top, b.bottom),
+        Some(b) => (b.inside, b.outside, b.top, b.bottom),
+    };
+    let mut widths = Vec::with_capacity(pages.len());
+    let mut height_pt: f32 = 0.0;
+    for &p in pages {
+        let (w, h) = size(p)?;
+        widths.push(w);
+        height_pt = height_pt.max(h);
+    }
+    let total_w: f32 = widths.iter().sum::<f32>() + left + right;
+    let total_h = height_pt + top + bottom;
+    // The nearest whole pixel, as InDesign sizes its image exports (an A4
+    // page at 72 ppi is 595 × 842 px; 400 pt at 150 ppi is 833 px).
+    let px = |pt: f32| (pt * scale).round().max(1.0) as u32;
+    let (width, height) = (px(total_w), px(total_h));
+    let background = if opts.transparent { 0u8 } else { 255u8 };
+    let mut canvas = Pixels {
+        width,
+        height,
+        rgba: vec![background; width as usize * height as usize * 4],
+    };
+    let mut x_pt = left;
+    for (n, &p) in pages.iter().enumerate() {
+        let (w, h) = size(p)?;
+        let clip = (bleed.is_some() || pages.len() > 1).then(|| {
+            let x0 = if n == 0 { -left } else { 0.0 };
+            let x1 = w + if n == last { right } else { 0.0 };
+            SnapshotClip {
+                x: x0,
+                y: -top,
+                width: x1 - x0,
+                height: h + top + bottom,
+            }
+        });
+        let shot = request(
+            session,
+            &handle.page_ids[p],
+            dpi,
+            clip,
+            Vec::new(),
+            opts.transparent,
+            false,
+            &format!("render page {}", p + 1),
+        )?;
+        // Where the drawn region lands: the page's place in the image,
+        // plus the region's own offset from the page's corner.
+        let (rx, ry) = shot.region.map_or((0.0, 0.0), |r| (r.x, r.y));
+        let dx = ((x_pt + rx) * scale).round() as i64;
+        let dy = ((top + ry) * scale).round() as i64;
+        blit(
+            &mut canvas,
+            &shot.rgba,
+            shot.width_px,
+            shot.height_px,
+            dx,
+            dy,
+        );
+        x_pt += w;
+    }
+    Ok(canvas)
+}
+
+/// The item `id` alone on its page, cropped to the pixels it draws.
+fn draw_item(
+    session: &mut DocSession,
+    handle: &DocumentHandle,
+    id: &ElementId,
+    page: usize,
+    dpi: f32,
+) -> Result<Pixels> {
+    let shot = request(
+        session,
+        &handle.page_ids[page],
+        dpi,
+        None,
+        vec![id.clone()],
+        true,
+        true,
+        &format!("render item {}", id.raw_id()),
+    )?;
+    Ok(Pixels {
+        width: shot.width_px,
+        height: shot.height_px,
+        rgba: shot.rgba,
+    })
+}
+
+/// One snapshot as raw pixels.
+#[allow(clippy::too_many_arguments)]
+fn request(
+    session: &mut DocSession,
+    page_id: &PageId,
+    dpi: f32,
+    clip: Option<SnapshotClip>,
+    only: Vec<ElementId>,
+    transparent: bool,
+    trim: bool,
+    what: &str,
+) -> Result<SnapshotPng> {
+    let reply = session.send(MainToWorkerKind::RequestSnapshot {
+        page_id: page_id.clone(),
+        target_width_px: 1,
+        dpi: Some(dpi),
+        hide_items: Vec::new(),
+        // ADR 205 — a file the user keeps: drawn as the exports draw it.
+        markers: false,
+        only,
+        clip,
+        format: SnapshotFormat::Rgba,
+        background: if transparent {
+            SnapshotBackground::Transparent
+        } else {
+            SnapshotBackground::Paper
+        },
+        trim,
+        quality: None,
+        story: None,
+    })?;
+    expect_reply!(reply, WorkerToMainKind::SnapshotReady(p) => p, what)
+}
+
+/// Copy `rgba` (`w` × `h`) into `canvas` at `(dx, dy)`, cut to its edges.
+fn blit(canvas: &mut Pixels, rgba: &[u8], w: u32, h: u32, dx: i64, dy: i64) {
+    let (cw, ch) = (i64::from(canvas.width), i64::from(canvas.height));
+    for y in 0..i64::from(h) {
+        let ty = y + dy;
+        if !(0..ch).contains(&ty) {
+            continue;
+        }
+        let x0 = dx.max(0);
+        let x1 = (dx + i64::from(w)).min(cw);
+        if x0 >= x1 {
+            continue;
+        }
+        let src = ((y * i64::from(w) + (x0 - dx)) * 4) as usize;
+        let dst = ((ty * cw + x0) * 4) as usize;
+        let len = ((x1 - x0) * 4) as usize;
+        canvas.rgba[dst..dst + len].copy_from_slice(&rgba[src..src + len]);
+    }
+}
+
+/// An encoded image.
+struct Encoded {
+    data: Vec<u8>,
+    width: u32,
+    height: u32,
+}
+
+/// `image` as the file `format` names, through `paged_raster::encode`:
+/// paper under a JPEG and under an opaque PNG, grey by Rec. 601 luma
+/// for `gray`, the sRGB profile embedded in an RGB file, the resolution
+/// written.
+fn encode(image: Pixels, format: ImageFormat, opts: &RenderOptions) -> Result<Encoded> {
+    use paged_raster::{Alpha, ColorModel, EncodeFormat, EncodeOptions, Metadata, Samples};
+    let Pixels {
+        width,
+        height,
+        mut rgba,
+    } = image;
+    let keep_alpha = opts.transparent && format == ImageFormat::Png;
+    if !keep_alpha {
+        for px in rgba.as_chunks_mut::<4>().0 {
+            let a = u32::from(px[3]);
+            if a != 255 {
+                for c in &mut px[..3] {
+                    *c = ((u32::from(*c) * a + 255 * (255 - a) + 127) / 255) as u8;
+                }
+                px[3] = 255;
+            }
+        }
+    }
+    let gray = opts.color_space.as_deref() == Some("gray");
+    let channels = usize::from(if gray { 1u8 } else { 3 }) + usize::from(keep_alpha);
+    let mut samples = Vec::with_capacity(width as usize * height as usize * channels);
+    for px in rgba.as_chunks::<4>().0 {
+        if gray {
+            let y =
+                (299 * u32::from(px[0]) + 587 * u32::from(px[1]) + 114 * u32::from(px[2]) + 500)
+                    / 1000;
+            samples.push(y as u8);
+        } else {
+            samples.extend_from_slice(&px[..3]);
+        }
+        if keep_alpha {
+            samples.push(px[3]);
+        }
+    }
+    let image = paged_raster::RasterImage::from_samples(
+        width,
+        height,
+        if gray {
+            ColorModel::Gray
+        } else {
+            ColorModel::Rgb
+        },
+        if keep_alpha {
+            Alpha::Unassociated
+        } else {
+            Alpha::None
+        },
+        Samples::U8(samples),
+    );
+    let options = EncodeOptions {
+        quality: opts.quality.unwrap_or(90).clamp(1, 100),
+        ppi: Some((f64::from(opts.dpi), f64::from(opts.dpi))),
+        metadata: Metadata {
+            icc: (!gray).then(paged_raster::srgb_icc),
+            ..Metadata::default()
+        },
+        ..EncodeOptions::default()
+    };
+    let encoder = match format {
+        ImageFormat::Png => EncodeFormat::Png,
+        ImageFormat::Jpeg => EncodeFormat::Jpeg,
+    };
+    let data = paged_raster::encode(&image, encoder, &options)
+        .map_err(|e| Error::engine(format!("encode the image: {e}")))?;
+    Ok(Encoded {
+        data,
+        width,
+        height,
+    })
 }
 
 #[cfg(test)]
@@ -162,5 +647,81 @@ mod tests {
         assert!(resolve_page(&ids, "0").is_err());
         assert!(resolve_page(&ids, "3").is_err());
         assert!(resolve_page(&ids, "uc").is_err());
+    }
+
+    #[test]
+    fn a_page_list_names_pages_once_in_order() {
+        assert_eq!(parse_page_list("1-3,5", 6).unwrap(), vec![0, 1, 2, 4]);
+        assert_eq!(parse_page_list("4, 2-4", 6).unwrap(), vec![3, 1, 2]);
+        assert!(parse_page_list("0", 6).is_err());
+        assert!(parse_page_list("3-1", 6).is_err());
+        assert!(parse_page_list("7", 6).is_err());
+        assert!(parse_page_list("", 6).is_err());
+    }
+
+    #[test]
+    fn the_format_follows_the_options_then_the_path() {
+        let opts = RenderOptions::default();
+        assert_eq!(
+            ImageFormat::of(&opts, Path::new("a.JPG")).unwrap(),
+            ImageFormat::Jpeg
+        );
+        assert_eq!(
+            ImageFormat::of(&opts, Path::new("a.png")).unwrap(),
+            ImageFormat::Png
+        );
+        let jpeg = RenderOptions {
+            format: Some("jpeg".into()),
+            ..RenderOptions::default()
+        };
+        assert_eq!(
+            ImageFormat::of(&jpeg, Path::new("a.png")).unwrap(),
+            ImageFormat::Jpeg
+        );
+        assert!(check_options(
+            &RenderOptions {
+                transparent: true,
+                ..RenderOptions::default()
+            },
+            ImageFormat::Jpeg
+        )
+        .is_err());
+        assert!(check_options(
+            &RenderOptions {
+                color_space: Some("cmyk".into()),
+                ..RenderOptions::default()
+            },
+            ImageFormat::Jpeg
+        )
+        .is_err());
+    }
+
+    #[test]
+    fn a_grey_jpeg_and_a_transparent_png_encode() {
+        let image = || Pixels {
+            width: 2,
+            height: 1,
+            rgba: vec![255, 0, 0, 255, 0, 0, 0, 0],
+        };
+        let gray = RenderOptions {
+            color_space: Some("gray".into()),
+            dpi: 72.0,
+            ..RenderOptions::default()
+        };
+        let jpeg = encode(image(), ImageFormat::Jpeg, &gray).unwrap();
+        let info = paged_raster::probe(&jpeg.data).unwrap();
+        assert_eq!(info.color_model, paged_raster::ColorModel::Gray);
+        let png = encode(
+            image(),
+            ImageFormat::Png,
+            &RenderOptions {
+                transparent: true,
+                ..RenderOptions::default()
+            },
+        )
+        .unwrap();
+        let info = paged_raster::probe(&png.data).unwrap();
+        assert_ne!(info.alpha, paged_raster::Alpha::None);
+        assert_eq!((info.width, info.height), (2, 1));
     }
 }

@@ -1,0 +1,166 @@
+# The interface colours a tag is shown in (engine ADR 1358): paged keeps a
+# tag's colour as its name; a tag with none takes the colour InDesign gives
+# the tag of its position. The numbers as the desktop probe observed them.
+name = "UIColors"
+
+[[value]]
+name = "LIGHT_BLUE"
+fourcc = "iLbl"
+value = 1766613612
+source = "observed"
+
+[[value]]
+name = "RED"
+fourcc = "iRed"
+value = 1767007588
+source = "observed"
+
+[[value]]
+name = "GREEN"
+fourcc = "iGrn"
+value = 1766290030
+source = "observed"
+
+[[value]]
+name = "BLUE"
+fourcc = "iBlu"
+value = 1765960821
+source = "observed"
+
+[[value]]
+name = "YELLOW"
+fourcc = "iYlw"
+value = 1767468151
+source = "observed"
+
+[[value]]
+name = "MAGENTA"
+fourcc = "iMgn"
+value = 1766680430
+source = "observed"
+
+[[value]]
+name = "CYAN"
+fourcc = "iCyn"
+value = 1766029678
+source = "observed"
+
+[[value]]
+name = "GRAY"
+fourcc = "iGry"
+value = 1766290041
+source = "observed"
+
+[[value]]
+name = "BLACK"
+fourcc = "iBlk"
+value = 1765960811
+source = "observed"
+
+[[value]]
+name = "ORANGE"
+fourcc = "iOrn"
+value = 1766814318
+source = "observed"
+
+[[value]]
+name = "DARK_GREEN"
+fourcc = "iDgr"
+value = 1766090610
+source = "observed"
+
+[[value]]
+name = "TEAL"
+fourcc = "iTel"
+value = 1767138668
+source = "observed"
+
+[[value]]
+name = "TAN"
+fourcc = "iTan"
+value = 1767137646
+source = "observed"
+
+[[value]]
+name = "BROWN"
+fourcc = "iBrn"
+value = 1765962350
+source = "observed"
+
+[[value]]
+name = "VIOLET"
+fourcc = "iVlt"
+value = 1767271540
+source = "observed"
+
+[[value]]
+name = "GOLD"
+fourcc = "iGld"
+value = 1766288484
+source = "observed"
+
+[[value]]
+name = "DARK_BLUE"
+fourcc = "iDbl"
+value = 1766089324
+source = "observed"
+
+[[value]]
+name = "PINK"
+fourcc = "iPnk"
+value = 1766878827
+source = "observed"
+
+[[value]]
+name = "LAVENDER"
+fourcc = "iLvn"
+value = 1766618734
+source = "observed"
+
+[[value]]
+name = "BRICK_RED"
+fourcc = "iBrd"
+value = 1765962340
+source = "observed"
+
+[[value]]
+name = "OLIVE_GREEN"
+fourcc = "iOlv"
+value = 1766812790
+source = "observed"
+
+[[value]]
+name = "PEACH"
+fourcc = "iPch"
+value = 1766876008
+source = "observed"
+
+[[value]]
+name = "BURGUNDY"
+fourcc = "iBrg"
+value = 1765962343
+source = "observed"
+
+[[value]]
+name = "GRASS_GREEN"
+fourcc = "iGgr"
+value = 1766287218
+source = "observed"
+
+[[value]]
+name = "OCHRE"
+fourcc = "iOcr"
+value = 1766810482
+source = "observed"
+
+[[value]]
+name = "PURPLE"
+fourcc = "iPrp"
+value = 1766879856
+source = "observed"
+
+[[value]]
+name = "LIGHT_GRAY"
+fourcc = "iLgr"
+value = 1766614898
+source = "observed"

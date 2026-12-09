@@ -1,0 +1,7 @@
+$ paged xml xpath t.idml '//Letter/*[@label] | //Price/text()'
+--- exit: 0
+--- stdout
+di2i5i1
+di2i5i2	text()	9.99
+--- stderr
+(empty)

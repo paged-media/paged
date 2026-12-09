@@ -177,14 +177,61 @@ pub struct BleedOptions {
 }
 
 /// Image handling. Downsampling is OFF by default ("preserve").
+///
+/// Engine ADR 1355 — the settings an export profile gives each kind of
+/// picture: colour, greyscale (one colour channel) and monochrome (one bit
+/// a sample), each downsampled to a target above a threshold, and how the
+/// pixels are compressed.
 #[derive(Debug, Clone, Copy, Default)]
 pub struct ImageOptions {
-    /// Resample colour/grey images above this effective ppi down to
-    /// it (bicubic). `None` = never resample.
+    /// Resample colour images whose effective resolution exceeds
+    /// [`Self::downsample_above_ppi`] down to this ppi (bicubic). `None` =
+    /// never resample. Greyscale images follow it unless they have their
+    /// own.
     pub downsample_ppi: Option<f32>,
-    /// Re-encode resampled images as JPEG at this quality (1-100);
-    /// `None` = lossless Flate.
+    /// The effective resolution above which a colour image is resampled;
+    /// `None`: 1.25 × the target.
+    pub downsample_above_ppi: Option<f32>,
+    /// Greyscale images' target and threshold; `None`: the colour ones.
+    pub gray_downsample_ppi: Option<f32>,
+    pub gray_downsample_above_ppi: Option<f32>,
+    /// Monochrome images' target and threshold; `None`: never resampled.
+    pub mono_downsample_ppi: Option<f32>,
+    pub mono_downsample_above_ppi: Option<f32>,
+    /// How the pixels of a picture are compressed.
+    pub compression: ImageCompression,
+    /// JPEG quality (1-100) where a picture is JPEG-encoded; `None`: 90.
     pub jpeg_quality: Option<u8>,
+}
+
+/// Engine ADR 1355 — how an export compresses a picture's pixels.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Default)]
+pub enum ImageCompression {
+    /// A JPEG passes through as it is; every other picture, and a
+    /// resampled one, is Flate (lossless): what every export did before.
+    #[default]
+    Keep,
+    /// Every picture lossless (Flate), a JPEG decoded first.
+    Zip,
+    /// A JPEG passes through unless resampled; every other colour or
+    /// greyscale picture is JPEG-encoded at the quality.
+    Jpeg,
+    /// As `Jpeg` for continuous-tone pictures (more than 256 colours);
+    /// Flate for the others (flat art, screenshots, line work).
+    Auto,
+}
+
+impl ImageCompression {
+    /// `keep`, `zip`, `jpeg`, `auto`.
+    pub fn from_name(name: &str) -> Option<Self> {
+        Some(match name {
+            "keep" => ImageCompression::Keep,
+            "zip" => ImageCompression::Zip,
+            "jpeg" => ImageCompression::Jpeg,
+            "auto" => ImageCompression::Auto,
+            _ => return None,
+        })
+    }
 }
 
 /// What to do with fonts whose fsType forbids embedding.
@@ -240,6 +287,31 @@ pub struct ExportOptions {
     /// refused ([`ExportError::TransparencyNotFlattened`]). The other
     /// standards keep transparency live and ignore it.
     pub flattener: Option<FlattenerSettings>,
+    /// Engine ADR 1355 — the `%PDF-` header's version of a plain PDF
+    /// (`(1, 4)` .. `(1, 7)`), for a reader that wants an older one; `None`:
+    /// the standard's ([`PdfStandard::pdf_version`]). The PDF/X levels fix
+    /// their own.
+    pub pdf_version: Option<(u8, u8)>,
+    /// Engine ADR 1355 — a font of which the pages use at least this share
+    /// of the glyphs (percent) is embedded whole: every glyph, its name
+    /// without a subset tag. `None`: every font is subset.
+    pub font_subset_below: Option<f32>,
+    /// Engine ADR 1355 — the document's hyperlinks as Link annotations
+    /// (the default); `false` writes none.
+    pub hyperlinks: bool,
+    /// Engine ADR 1355 — the document's slug area inside the media box.
+    pub include_slug: bool,
+}
+
+impl ExportOptions {
+    /// The `%PDF-` header's version: [`Self::pdf_version`] for a plain PDF,
+    /// the standard's otherwise.
+    pub fn header_version(&self) -> (u8, u8) {
+        match self.pdf_version {
+            Some(v) if self.standard == PdfStandard::Pdf17 => v,
+            _ => self.standard.pdf_version(),
+        }
+    }
 }
 
 /// The `format` of a comment's source that [`PdfComment::kept`] takes.
@@ -318,6 +390,10 @@ impl Default for ExportOptions {
             lang: None,
             comments: Vec::new(),
             flattener: None,
+            pdf_version: None,
+            font_subset_below: None,
+            hyperlinks: true,
+            include_slug: false,
         }
     }
 }
@@ -768,13 +844,16 @@ impl ExportSession {
             return Err(ExportError::SessionState("no pages remaining"));
         };
         let page = &input.doc.pages[page_index];
+        // Engine ADR 1357 — the page as output draws it: `[Black]` overprints
+        // where the document says so.
+        let list = paged_compose::overprint_black(&page.list);
         // Engine ADR 1336 — a level that forbids transparency draws the
         // page through its flattening plan: what stays vector, what is
         // replaced by opaque pieces or by an image of the page.
         let plan = if input.options.standard.forbids_transparency() {
             Some(flatten::plan_page(
                 input,
-                &page.list,
+                &list,
                 page_index,
                 self.state.device_cmyk.as_deref(),
                 &mut self.pictures,
@@ -787,6 +866,7 @@ impl ExportSession {
             &mut self.state,
             input,
             page,
+            &list,
             page_index,
             plan.as_ref(),
             &mut self.diagnostics,

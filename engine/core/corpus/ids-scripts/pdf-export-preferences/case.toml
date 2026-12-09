@@ -1,0 +1,20 @@
+# Phase 4 (engine ADR 1359).
+description = "exportFile as PDF through the application's PDF export preferences: crop marks, an offset and a bleed in millimetres"
+covers = ["exportFile", "pdfExportPreferences", "cropMarks", "pageMarksOffset", "useDocumentBleedWithPDF", "bleedTop", "bleedBottom", "bleedInside", "bleedOutside", "standardsCompliance", "pdfColorSpace", "acrobatCompatibility", "measurementUnit"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+# InDesign's PDF embeds its CMYK working profile, which is not ours to
+# commit: the export is compared by existence until the case can ask for
+# no profiles (InDesign's includeICCProfiles, which paged does not take yet).
+[[export]]
+path = "output/marks.pdf"
+compare = "exists"

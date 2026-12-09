@@ -1,0 +1,22 @@
+$ paged xml xpath t.idml '@*' --context di2i3 --json
+--- exit: 0
+--- stdout
+[
+  {
+    "attribute": "label",
+    "element": "di2i3",
+    "value": "Headline"
+  },
+  {
+    "attribute": "maxLength",
+    "element": "di2i3",
+    "value": "40"
+  },
+  {
+    "attribute": "required",
+    "element": "di2i3",
+    "value": "true"
+  }
+]
+--- stderr
+(empty)

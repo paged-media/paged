@@ -1,0 +1,26 @@
+# How a PDF export resamples pictures. Values observed in InDesign 20.0.1 (engine ADR 1359).
+name = "Sampling"
+
+[[value]]
+name = "NONE"
+fourcc = "none"
+value = 1852796517
+source = "observed"
+
+[[value]]
+name = "DOWNSAMPLE"
+fourcc = "dnSm"
+value = 1684951917
+source = "observed"
+
+[[value]]
+name = "SUBSAMPLE"
+fourcc = "sbSm"
+value = 1935823725
+source = "observed"
+
+[[value]]
+name = "BICUBIC_DOWNSAMPLE"
+fourcc = "bdSm"
+value = 1650742125
+source = "observed"

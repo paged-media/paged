@@ -21,6 +21,7 @@ mod indesign_pdfx;
 mod links;
 mod mesh_fill;
 mod opacity_mask;
+mod overprint_black;
 mod paint_v2;
 mod pattern_paint;
 mod pdf_fragments;

@@ -1,0 +1,51 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// Conformance case (engine ADR 1359): a UXP script writes, appends and
+// reads a file of the job's folder through require("uxp").storage, makes
+// and deletes a folder, lists the entries, reads require("os") (its kinds
+// only: the values are the host's) and requires a module there is not.
+// The run settles its promises before it ends; the result is setResult's.
+const { app } = require("indesign");
+const { storage, script } = require("uxp");
+const os = require("os");
+const fs = storage.localFileSystem;
+const work = app.scriptArgs.getValue("work");
+const out = [];
+const folder = await fs.getEntryWithUrl("file:" + work);
+out.push(folder.isFolder);
+const f = await folder.createFile("note.txt", { overwrite: true });
+out.push(await f.write("hello"));
+await f.write(" world", { append: true });
+out.push(await f.read());
+const bin = await f.read({ format: storage.formats.binary });
+out.push(bin.byteLength, f.name, f.isFile, f.isFolder);
+const sub = await folder.createFolder("sub");
+const names = (await folder.getEntries()).map((e) => e.name + (e.isFolder ? "/" : ""));
+out.push(names.sort().join(","));
+out.push((await folder.getEntry("note.txt")).name);
+await sub.delete();
+out.push(typeof os.platform(), typeof os.arch(), typeof os.homedir(), typeof os.tmpdir());
+out.push(JSON.stringify(os.EOL));
+try {
+    require("fs2");
+    out.push("no error");
+} catch (e) {
+    out.push(e.message);
+}
+script.setResult(out.join("|"));

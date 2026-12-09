@@ -97,6 +97,19 @@ fn doc(permission: Permission) -> Requirement {
     req(permission, Target::Document)
 }
 
+/// Whether an XML attribute carries a template field's metadata (engine
+/// ADRs 1002, 1017).
+fn is_field_metadata(name: &str) -> bool {
+    [
+        paged_template::LABEL_ATTRIBUTE,
+        paged_template::MAX_LENGTH_ATTRIBUTE,
+        paged_template::REQUIRED_ATTRIBUTE,
+        paged_template::ALLOWED_STYLES_ATTRIBUTE,
+        paged_template::BREAKS_ATTRIBUTE,
+    ]
+    .contains(&name)
+}
+
 fn story(permission: Permission, story_id: &str) -> Requirement {
     req(permission, Target::Story(story_id.to_string()))
 }
@@ -316,12 +329,16 @@ pub fn required(op: &Operation) -> Vec<Requirement> {
         | O::CreateXmlTag { .. }
         | O::DeleteXmlTag { .. } => vec![doc(P::DocumentStyles)],
         // Tagging is how a template's fields are marked: the author's.
-        O::TagItem { .. }
-        | O::UntagItem { .. }
-        | O::TagRange { .. }
-        | O::UntagRange { .. }
-        | O::SetXmlAttribute { .. }
-        | O::RestoreXmlStructure { .. } => vec![doc(P::TemplateAuthor)],
+        O::TagItem { .. } | O::UntagItem { .. } | O::TagRange { .. } | O::UntagRange { .. } => {
+            vec![doc(P::TemplateAuthor)]
+        }
+        // Engine ADR 1358 — a field's metadata is the author's; any other
+        // attribute, and the structure an XML import or an element edit
+        // writes whole, is the document's content structure.
+        O::SetXmlAttribute { name, .. } if is_field_metadata(name) => vec![doc(P::TemplateAuthor)],
+        O::SetXmlAttribute { .. } | O::RestoreXmlStructure { .. } => {
+            vec![doc(P::DocumentMetadata)]
+        }
         O::CreateGroup { spec } => spec.members.iter().map(|m| item(P::ItemRestack, m)).collect(),
         O::DissolveGroup { group_id, .. } => {
             vec![req(P::ItemRestack, Target::Item(group_id.clone()))]

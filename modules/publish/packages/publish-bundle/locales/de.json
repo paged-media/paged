@@ -3,6 +3,7 @@
   "publish.commands.bleedRange": "Anschnittwerte liegen zwischen 0 und 432 pt",
   "publish.commands.downsampleRange": "Die Neuberechnung liegt zwischen 1 und 2400 ppi (ohne Angabe: nie neu berechnen)",
   "publish.commands.effectDpiRange": "Die Effektauflösung liegt zwischen 36 und 1200 dpi",
+  "publish.commands.jpegQualityRange": "Die JPEG-Qualität liegt zwischen 1 und 100",
   "publish.commands.exportIdml": "IDML exportieren",
   "publish.commands.exportPdf": "PDF exportieren",
   "publish.commands.hostCannotOpen": "diese Umgebung kann kein Dokument öffnen",

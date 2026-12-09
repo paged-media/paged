@@ -40,10 +40,17 @@ pub const DEFAULT_PAGE_SIZE: &str = "letter";
 
 /// A new document's layout: `paged new`'s flags fill it (`--size` spells
 /// the width and the height), and a script's option object deserialises
-/// into it (`widthPt`, `heightPt`, `pages`, `facing`).
+/// into it (`widthPt`, `heightPt`, `pages`, `facing`, and engine ADR 1357's
+/// `profile`, `orientation`, `margins`, `columns`, `gutter`, `bleed`,
+/// `slug`).
 #[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct NewDocument {
+    /// Engine ADR 1357 — a document profile of the host
+    /// ([`DocumentHost::export_profiles`](crate::DocumentHost::export_profiles)
+    /// of kind `newDocument`) the settings start from; a field given away
+    /// from its default here overrides the profile's.
+    pub profile: Option<String>,
     /// A named page size or `WIDTHxHEIGHT` in points
     /// ([`parse_page_size`](crate::options::parse_page_size)); it wins over
     /// `width_pt` and `height_pt`.
@@ -54,6 +61,21 @@ pub struct NewDocument {
     pub pages: u32,
     /// Facing spreads, page 1 a right-hand page.
     pub facing: bool,
+    /// `portrait` (the height the longer side) or `landscape`; `None`: the
+    /// size as given.
+    pub orientation: Option<String>,
+    /// Every page's margins, `[top, inside or left, bottom, outside or
+    /// right]` in points; `None`: 36 each.
+    pub margins: Option<[f32; 4]>,
+    /// Every page's columns; `None`: one.
+    pub columns: Option<u32>,
+    /// The gap between columns, in points; `None`: 12.
+    pub gutter: Option<f32>,
+    /// The document's bleed, `[top, inside or left, bottom, outside or
+    /// right]` in points; `None`: none.
+    pub bleed: Option<[f32; 4]>,
+    /// The document's slug, in the same order; `None`: none.
+    pub slug: Option<[f32; 4]>,
 }
 
 impl Default for NewDocument {
@@ -65,11 +87,18 @@ impl Default for NewDocument {
             .copied()
             .unwrap_or(("", 612.0, 792.0));
         NewDocument {
+            profile: None,
             size: None,
             width_pt,
             height_pt,
             pages: 1,
             facing: false,
+            orientation: None,
+            margins: None,
+            columns: None,
+            gutter: None,
+            bleed: None,
+            slug: None,
         }
     }
 }
@@ -77,7 +106,58 @@ impl Default for NewDocument {
 impl NewDocument {
     /// The page size, in points: `size` when it names one, else the width
     /// and the height.
+    /// These settings over the profile `base`: every field of `self` that
+    /// is not at its default replaces the profile's (a size given in either
+    /// spelling replaces both). The result names no profile.
+    pub fn over(&self, base: &NewDocument) -> NewDocument {
+        let d = NewDocument::default();
+        fn pick<T: Clone + PartialEq>(mine: &T, default: &T, base: &T) -> T {
+            if mine != default {
+                mine.clone()
+            } else {
+                base.clone()
+            }
+        }
+        let sized =
+            self.size.is_some() || self.width_pt != d.width_pt || self.height_pt != d.height_pt;
+        let (size, width_pt, height_pt) = if sized {
+            (self.size.clone(), self.width_pt, self.height_pt)
+        } else {
+            (base.size.clone(), base.width_pt, base.height_pt)
+        };
+        NewDocument {
+            profile: None,
+            size,
+            width_pt,
+            height_pt,
+            pages: pick(&self.pages, &d.pages, &base.pages),
+            facing: pick(&self.facing, &d.facing, &base.facing),
+            orientation: pick(&self.orientation, &d.orientation, &base.orientation),
+            margins: pick(&self.margins, &d.margins, &base.margins),
+            columns: pick(&self.columns, &d.columns, &base.columns),
+            gutter: pick(&self.gutter, &d.gutter, &base.gutter),
+            bleed: pick(&self.bleed, &d.bleed, &base.bleed),
+            slug: pick(&self.slug, &d.slug, &base.slug),
+        }
+    }
+
+    /// The page size, turned to the orientation asked.
     pub fn page_size(&self) -> Result<(f32, f32), HostError> {
+        let (w, h) = self.unturned_size()?;
+        Ok(match self.orientation.as_deref() {
+            None => (w, h),
+            Some("portrait") => (w.min(h), w.max(h)),
+            Some("landscape") => (w.max(h), w.min(h)),
+            Some(other) => {
+                return Err(HostError::new(
+                    HostErrorKind::Invalid,
+                    format!("orientation {other:?}: portrait or landscape"),
+                ))
+            }
+        })
+    }
+
+    fn unturned_size(&self) -> Result<(f32, f32), HostError> {
         match &self.size {
             Some(spec) => crate::options::parse_page_size(spec).ok_or_else(|| {
                 HostError::new(
@@ -151,27 +231,23 @@ pub enum ExportRequest {
         pages: PageRange,
         to: VPath,
     },
-    /// Pages as JPEG images: one file per page, the host naming all but
-    /// the first after `to`.
-    Jpeg {
-        pages: PageRange,
-        /// Pixels per inch.
-        resolution: f32,
-        /// 1–100.
-        quality: u8,
-        to: VPath,
-    },
-    /// Pages as PNG images, named as [`ExportRequest::Jpeg`] names them.
-    Png {
-        pages: PageRange,
-        resolution: f32,
-        transparent: bool,
+    /// Engine ADR 1356 — pages, spreads or an item as PNG or JPEG images,
+    /// as [`DocumentHost::render`](crate::DocumentHost::render) writes
+    /// them: one file per image, the host naming all but the first after
+    /// `to`.
+    Image {
+        options: Box<crate::options::RenderOptions>,
         to: VPath,
     },
     Idml {
         to: VPath,
     },
     Paged {
+        to: VPath,
+    },
+    /// Engine ADR 1358 — the XML structure, from the root or an element.
+    Xml {
+        options: crate::XmlExportOptions,
         to: VPath,
     },
 }

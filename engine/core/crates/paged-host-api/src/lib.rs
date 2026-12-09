@@ -52,6 +52,7 @@ mod state;
 #[cfg(feature = "test-host")]
 mod test_host;
 mod types;
+mod xml;
 
 #[cfg(feature = "dir-fs")]
 pub use fs::DirFs;
@@ -72,6 +73,7 @@ pub use types::{
     HostInfo, LinkInfo, LinkStatus, NewDocument, PageRange, PdfSettings, ProfileKind, SaveChoice,
     DEFAULT_PAGE_SIZE,
 };
+pub use xml::{XPathHit, XmlExportOptions, XmlImportMode, XmlImportOptions, XmlSource};
 
 /// The document host of a session (engine ADR 1319). See the crate
 /// documentation for what lives how long.
@@ -275,6 +277,48 @@ pub trait DocumentHost {
     fn embed_link(&mut self, doc: DocHandle, link: &str) -> Result<LinkInfo, HostError> {
         let _ = (doc, link);
         Err(unsupported("embed links"))
+    }
+
+    /// Engine ADR 1358 — import XML into the document's structure: merged
+    /// into or appended to an element, as `options` say, as one undo step.
+    /// A file that is not well-formed is refused with its line and column.
+    /// Answers what was imported (`{ into, elements, pictures }`).
+    fn import_xml(
+        &mut self,
+        doc: DocHandle,
+        source: &XmlSource,
+        options: &XmlImportOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, source, options);
+        Err(unsupported("import XML"))
+    }
+
+    /// Engine ADR 1358 — place the XML element `element` in the frame
+    /// `frame`: its text becomes a text frame's story; a graphic frame is
+    /// tagged by it, and a host that reads files places the picture its
+    /// `href` names. One undo step.
+    fn place_xml(
+        &mut self,
+        doc: DocHandle,
+        element: &str,
+        frame: &str,
+    ) -> Result<serde_json::Value, HostError> {
+        paged_canvas::xml_edit::place(self.model(doc)?, element, frame)
+            .map_err(|e| HostError::new(HostErrorKind::Invalid, e))?;
+        Ok(serde_json::json!({ "element": element, "frame": frame }))
+    }
+
+    /// Engine ADR 1358 — evaluate an XPath expression over the document's
+    /// structure, from the element `context` (the document when absent).
+    /// The subset it reads is the ADR's; anything else is refused.
+    fn evaluate_xpath(
+        &mut self,
+        doc: DocHandle,
+        expression: &str,
+        context: Option<&str>,
+    ) -> Result<Vec<XPathHit>, HostError> {
+        let _ = (doc, expression, context);
+        Err(unsupported("evaluate XPath"))
     }
 
     /// The fonts the document's text is set in and what serves each: the

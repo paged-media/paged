@@ -26,32 +26,13 @@ use boa_engine::{Context, JsResult, JsValue};
 use serde_json::Value;
 
 use super::coll::{self, Coll, Source};
-use super::convert::{member_unit, ruler_units, script_unit};
+use super::convert::member_unit;
 use super::doc::{host_error, invalid, live};
 use super::{class_index, not_run, received, DomRef};
 use crate::description::{ClassDef, MemberDef};
 use crate::error::throw;
 use crate::generated::CLASSES;
 use crate::model;
-
-/// Points per unit of paged's unit `u`.
-fn points(u: &str) -> f64 {
-    paged_script::object_model::UNITS
-        .iter()
-        .find(|(n, _)| *n == u)
-        .map_or(1.0, |(_, p)| *p)
-}
-
-/// Points per unit across and down for a length of the script's unit.
-fn per_unit(ctx: &mut Context, doc: u32) -> JsResult<(f64, f64)> {
-    Ok(match script_unit(ctx)? {
-        "ruler" => {
-            let (h, v) = ruler_units(ctx, doc)?;
-            (points(h), points(v))
-        }
-        u => (points(u), points(u)),
-    })
-}
 
 /// A property the adapter answers.
 pub(crate) fn get(
@@ -87,25 +68,6 @@ pub(crate) fn get(
             let v = model::get(ctx, doc, &address, "frameInsetSpacing", unit)
                 .map_err(|e| fail(ctx, &e))?;
             JsValue::from_json(&v, ctx)
-        }
-        // The first page's size: what a document of uniform pages has.
-        "page-size" => {
-            let pages = model::items(ctx, doc, "doc", "pages").map_err(|e| fail(ctx, &e))?;
-            let Some(first) = pages.first() else {
-                return Ok(JsValue::from(0));
-            };
-            let b =
-                model::get(ctx, doc, first, "pageBounds", Some("pt")).map_err(|e| fail(ctx, &e))?;
-            let b: Vec<f64> = b
-                .as_array()
-                .map(|a| a.iter().filter_map(Value::as_f64).collect())
-                .unwrap_or_default();
-            let (h, v) = per_unit(ctx, doc)?;
-            Ok(JsValue::from(match (member.name, b.as_slice()) {
-                ("pageWidth", [_, l, _, r]) => (r - l) / h,
-                (_, [t, _, bt, _]) => (bt - t) / v,
-                _ => 0.0,
-            }))
         }
         _ => Err(not_run(ctx, class, member, member.bind)),
     }
@@ -146,43 +108,6 @@ pub(crate) fn set(
             };
             model::set(ctx, doc, &address, "frameInsetSpacing", &v, unit)
                 .map_err(|e| invalid(ctx, &e, class, member))
-        }
-        // Every page takes the size, its top-left kept.
-        "page-size" => {
-            let Some(n) = value.as_number() else {
-                let received = received(ctx, value)?;
-                return Err(throw(
-                    ctx,
-                    "invalidValue",
-                    class.name,
-                    member.name,
-                    &format!("Unit, but received {received}."),
-                ));
-            };
-            let (h, v) = per_unit(ctx, doc)?;
-            for page in model::items(ctx, doc, "doc", "pages")? {
-                let b = model::get(ctx, doc, &page, "pageBounds", Some("pt"))?;
-                let b: Vec<f64> = b
-                    .as_array()
-                    .map(|a| a.iter().filter_map(Value::as_f64).collect())
-                    .unwrap_or_default();
-                let [t, l, bt, rt] = <[f64; 4]>::try_from(b).unwrap_or([0.0; 4]);
-                let to = if member.name == "pageWidth" {
-                    [t, l, bt, l + n * h]
-                } else {
-                    [t, l, t + n * v, rt]
-                };
-                model::set(
-                    ctx,
-                    doc,
-                    &page,
-                    "pageBounds",
-                    &Value::from(to.to_vec()),
-                    Some("pt"),
-                )
-                .map_err(|e| invalid(ctx, &e, class, member))?;
-            }
-            Ok(())
         }
         _ => Err(not_run(ctx, class, member, member.bind)),
     }

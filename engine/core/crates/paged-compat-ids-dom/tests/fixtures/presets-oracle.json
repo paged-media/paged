@@ -1,0 +1,2317 @@
+{
+  "exports": [
+    {
+      "document": "basic",
+      "indesign": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 2,
+        "pdfx": null,
+        "tagged": true,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "indesign_pdf_sha256": "eec036f0f3265f7a435b3a79f1b38bbf57836bb5013ba84f82f3fdf5478b4a72",
+      "name": "[Qualitativ hochwertiger Druck]",
+      "paged": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 2,
+        "pdfx": null,
+        "tagged": true,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "paged_pdf_sha256": "39279e734eb0934ab85724f49182bce0a66d0371826eb2c5ead977b6363edf80",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.006,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        }
+      ],
+      "preset": "hqp"
+    },
+    {
+      "document": "basic",
+      "indesign": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 2,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "indesign_pdf_sha256": "44af1b31fc0efc0e99c604baeec3fecef4393e60ae6dd02c92faad0aefb5459a",
+      "name": "[Druckausgabequalität]",
+      "paged": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 2,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "paged_pdf_sha256": "324a79e7e427c8940f00e3e9ab002249a4ebf9e12291f4f47f6f2ec62bafbb8e",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.006,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        }
+      ],
+      "preset": "press"
+    },
+    {
+      "document": "basic",
+      "indesign": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 2,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.5"
+      },
+      "indesign_pdf_sha256": "e69b6667329f6439a75a33c1a9fe7dd570f16f2850bc2a2c0f5eac2cd4b53597",
+      "name": "[Kleinste Dateigröße]",
+      "paged": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 2,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.5"
+      },
+      "paged_pdf_sha256": "7176ca55ffb27f147cbed671f29570ef4b324649972619bc6e639f10706c1e16",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.016,
+            "p99_de": 0.0,
+            "ssim": 0.9999
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.003,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        }
+      ],
+      "preset": "small"
+    },
+    {
+      "document": "basic",
+      "indesign": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "CGATS TR 001",
+        "pages": 2,
+        "pdfx": "PDF/X-1:2001",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "indesign_pdf_sha256": "ba0fbb3624dcdd64d438fbca3cddd4003e8e2f5dfe4d0d5a1673cfc8d5801689",
+      "name": "[PDF/X-1a:2001]",
+      "paged": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "CGATS TR 001",
+        "pages": 2,
+        "pdfx": "PDF/X-1:2001",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "paged_pdf_sha256": "8570cd994954bab98f2f7ed593b1b324a38c1819d6c7f7828ab5da9d6433a22a",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.0,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        }
+      ],
+      "preset": "x1a"
+    },
+    {
+      "document": "basic",
+      "indesign": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 2,
+        "pdfx": "PDF/X-3:2002",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "indesign_pdf_sha256": "65c266623eb12c43c1b128143ff761c7097ba4ea960cc4827a865e7d766327cc",
+      "name": "[PDF/X-3:2002]",
+      "paged": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 2,
+        "pdfx": "PDF/X-3:2002",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "paged_pdf_sha256": "d002bf12dd07df64168e32716c5d9235c7edf2f772ea76d91dd593ca095b30ce",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.006,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        }
+      ],
+      "preset": "x3"
+    },
+    {
+      "document": "basic",
+      "indesign": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 2,
+        "pdfx": "PDF/X-4",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.6"
+      },
+      "indesign_pdf_sha256": "1774aa6645cdef420e05d56d6769ed0161406e1e6a06f2757f6daefeffbbf4a5",
+      "name": "[PDF/X-4:2008]",
+      "paged": {
+        "image_filters": [],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 2,
+        "pdfx": "PDF/X-4",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.6"
+      },
+      "paged_pdf_sha256": "2c347b792b6bb8a3e7f38973318720eebf0206a2c9feca1a7c518c5437983400",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.006,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        }
+      ],
+      "preset": "x4"
+    },
+    {
+      "document": "transparency",
+      "indesign": {
+        "image_filters": [
+          "DCTDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 12,
+        "pdfx": null,
+        "tagged": true,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "indesign_pdf_sha256": "560c5c0a2dde027cb9fe3736dde21ca175aba43eac6bb092dc9fc1203432195b",
+      "name": "[Qualitativ hochwertiger Druck]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode",
+          "none"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 12,
+        "pdfx": null,
+        "tagged": true,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "paged_pdf_sha256": "a9afa08716df0728d71b4d8c00adbb0180f1de21757322feb0d58bace1049855",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 2.152,
+            "ssim": 0.9993
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.07,
+            "p99_de": 1.13,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 1.13,
+            "ssim": 1.0
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.126,
+            "p99_de": 2.847,
+            "ssim": 0.9994
+          },
+          "page": 4,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.09,
+            "p99_de": 2.152,
+            "ssim": 0.9992
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.17,
+            "p99_de": 2.478,
+            "ssim": 0.9997
+          },
+          "page": 6,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.216,
+            "p99_de": 3.579,
+            "ssim": 0.9998
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.1,
+            "p99_de": 4.102,
+            "ssim": 0.9998
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.087,
+            "p99_de": 2.152,
+            "ssim": 0.999
+          },
+          "page": 9,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.074,
+            "p99_de": 2.152,
+            "ssim": 0.9992
+          },
+          "page": 10,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.072,
+            "p99_de": 1.13,
+            "ssim": 0.9999
+          },
+          "page": 11,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.041,
+            "p99_de": 1.04,
+            "ssim": 0.9998
+          },
+          "page": 12,
+          "standing": "meets"
+        }
+      ],
+      "preset": "hqp"
+    },
+    {
+      "document": "transparency",
+      "indesign": {
+        "image_filters": [
+          "DCTDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 12,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "indesign_pdf_sha256": "5419207910dba8cf06e43ce4ea4c21f71a3702b5847741a154afb3e49749d47e",
+      "name": "[Druckausgabequalität]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode",
+          "none"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 12,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "paged_pdf_sha256": "919b7ffa39dcd8de8f3f82b1392dd7b9fe91e3e5bb36f0201c4caa0723b1a255",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 2.152,
+            "ssim": 0.9993
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.07,
+            "p99_de": 1.13,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 1.13,
+            "ssim": 1.0
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.126,
+            "p99_de": 2.847,
+            "ssim": 0.9994
+          },
+          "page": 4,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.09,
+            "p99_de": 2.152,
+            "ssim": 0.9992
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.17,
+            "p99_de": 2.478,
+            "ssim": 0.9997
+          },
+          "page": 6,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.216,
+            "p99_de": 3.579,
+            "ssim": 0.9998
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.1,
+            "p99_de": 4.102,
+            "ssim": 0.9998
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.087,
+            "p99_de": 2.152,
+            "ssim": 0.999
+          },
+          "page": 9,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.074,
+            "p99_de": 2.152,
+            "ssim": 0.9992
+          },
+          "page": 10,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.072,
+            "p99_de": 1.13,
+            "ssim": 0.9999
+          },
+          "page": 11,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.041,
+            "p99_de": 1.04,
+            "ssim": 0.9998
+          },
+          "page": 12,
+          "standing": "meets"
+        }
+      ],
+      "preset": "press"
+    },
+    {
+      "document": "transparency",
+      "indesign": {
+        "image_filters": [
+          "DCTDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 12,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.5"
+      },
+      "indesign_pdf_sha256": "4a1650fcd19efd7233d7ffe124aaa90bb7af450321fb2c390ea34e40249a1188",
+      "name": "[Kleinste Dateigröße]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode",
+          "none"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 12,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.5"
+      },
+      "paged_pdf_sha256": "759effbef880badf1ac0f63221ae1d4f9b8243d4fbfe5a305495e5b3787ba82b",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.146,
+            "p99_de": 4.715,
+            "ssim": 0.9724
+          },
+          "page": 1,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.193,
+            "p99_de": 4.96,
+            "ssim": 0.9998
+          },
+          "page": 2,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.114,
+            "p99_de": 2.443,
+            "ssim": 0.9999
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.277,
+            "p99_de": 9.224,
+            "ssim": 0.9725
+          },
+          "page": 4,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.199,
+            "p99_de": 4.715,
+            "ssim": 0.9657
+          },
+          "page": 5,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.216,
+            "p99_de": 4.715,
+            "ssim": 0.9893
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.22,
+            "p99_de": 3.579,
+            "ssim": 0.9998
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.104,
+            "p99_de": 4.221,
+            "ssim": 0.9998
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.164,
+            "p99_de": 4.715,
+            "ssim": 0.972
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.177,
+            "p99_de": 4.715,
+            "ssim": 0.9721
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.192,
+            "p99_de": 4.706,
+            "ssim": 0.9998
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.151,
+            "p99_de": 4.404,
+            "ssim": 0.9996
+          },
+          "page": 12,
+          "standing": "below"
+        }
+      ],
+      "preset": "small"
+    },
+    {
+      "document": "transparency",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "CGATS TR 001",
+        "pages": 12,
+        "pdfx": "PDF/X-1:2001",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "indesign_pdf_sha256": "9db2292cde68533b8b34aca51679aafe7c6cdd10dca16a87968f4b4ba8dc7ddf",
+      "name": "[PDF/X-1a:2001]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "CGATS TR 001",
+        "pages": 12,
+        "pdfx": "PDF/X-1:2001",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "paged_pdf_sha256": "4dca2be6d6cdf66dd87dc036dd245c7420b2f63116e8682455144bfcad2f719b",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.001,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.019,
+            "p99_de": 0.344,
+            "ssim": 0.9987
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.017,
+            "p99_de": 0.263,
+            "ssim": 0.9989
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.016,
+            "p99_de": 0.527,
+            "ssim": 0.9984
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.004,
+            "p99_de": 0.198,
+            "ssim": 0.9999
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.024,
+            "p99_de": 0.256,
+            "ssim": 0.9974
+          },
+          "page": 6,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.002,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 7,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.003,
+            "p99_de": 0.0,
+            "ssim": 0.9995
+          },
+          "page": 8,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.099,
+            "p99_de": 0.0,
+            "ssim": 0.9979
+          },
+          "page": 9,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.007,
+            "p99_de": 0.198,
+            "ssim": 0.9999
+          },
+          "page": 10,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.02,
+            "p99_de": 0.344,
+            "ssim": 0.9987
+          },
+          "page": 11,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.025,
+            "p99_de": 0.314,
+            "ssim": 0.9975
+          },
+          "page": 12,
+          "standing": "meets"
+        }
+      ],
+      "preset": "x1a"
+    },
+    {
+      "document": "transparency",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 12,
+        "pdfx": "PDF/X-3:2002",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "indesign_pdf_sha256": "782837f1db9d325458da033069f04fc9cbf9d32ce164764c013dedc7005a3718",
+      "name": "[PDF/X-3:2002]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 12,
+        "pdfx": "PDF/X-3:2002",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "paged_pdf_sha256": "8b349d7e4164f24c99eb268462983a99fa083b82426116f6eb2d1ff688b349ce",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 2.152,
+            "ssim": 0.9993
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.526,
+            "p99_de": 15.892,
+            "ssim": 0.9966
+          },
+          "page": 2,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.288,
+            "p99_de": 7.769,
+            "ssim": 0.9978
+          },
+          "page": 3,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.376,
+            "p99_de": 13.791,
+            "ssim": 0.9811
+          },
+          "page": 4,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.103,
+            "p99_de": 2.152,
+            "ssim": 0.9989
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.222,
+            "p99_de": 5.949,
+            "ssim": 0.9914
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.218,
+            "p99_de": 3.579,
+            "ssim": 0.9998
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.118,
+            "p99_de": 4.102,
+            "ssim": 0.9993
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.147,
+            "p99_de": 2.152,
+            "ssim": 0.9979
+          },
+          "page": 9,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.137,
+            "p99_de": 2.152,
+            "ssim": 0.9988
+          },
+          "page": 10,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.537,
+            "p99_de": 16.188,
+            "ssim": 0.9966
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.548,
+            "p99_de": 16.314,
+            "ssim": 0.9948
+          },
+          "page": 12,
+          "standing": "below"
+        }
+      ],
+      "preset": "x3"
+    },
+    {
+      "document": "transparency",
+      "indesign": {
+        "image_filters": [
+          "DCTDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 12,
+        "pdfx": "PDF/X-4",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.6"
+      },
+      "indesign_pdf_sha256": "8684c986d1b70f3f53d88df2a10797060e9642e303af066910be3127f7083fcb",
+      "name": "[PDF/X-4:2008]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode",
+          "none"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 12,
+        "pdfx": "PDF/X-4",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.6"
+      },
+      "paged_pdf_sha256": "541429ef917a17bf3ff62eec9d5bf4d6f65bf8031c6895b719143a132f86d2fb",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 2.152,
+            "ssim": 0.9993
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.07,
+            "p99_de": 1.13,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.067,
+            "p99_de": 1.13,
+            "ssim": 1.0
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.126,
+            "p99_de": 2.847,
+            "ssim": 0.9994
+          },
+          "page": 4,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.09,
+            "p99_de": 2.152,
+            "ssim": 0.9992
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.17,
+            "p99_de": 2.478,
+            "ssim": 0.9997
+          },
+          "page": 6,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.216,
+            "p99_de": 3.579,
+            "ssim": 0.9998
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.1,
+            "p99_de": 4.102,
+            "ssim": 0.9998
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.09,
+            "p99_de": 2.152,
+            "ssim": 0.9991
+          },
+          "page": 9,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.077,
+            "p99_de": 2.152,
+            "ssim": 0.9992
+          },
+          "page": 10,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.072,
+            "p99_de": 1.13,
+            "ssim": 0.9999
+          },
+          "page": 11,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.042,
+            "p99_de": 1.04,
+            "ssim": 0.9998
+          },
+          "page": 12,
+          "standing": "meets"
+        }
+      ],
+      "preset": "x4"
+    },
+    {
+      "document": "images",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 14,
+        "pdfx": null,
+        "tagged": true,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "indesign_pdf_sha256": "148064367ee45b2a23793b35883a3ebbb518ed7a3b3adc86c616c48a7feeb5a0",
+      "name": "[Qualitativ hochwertiger Druck]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 14,
+        "pdfx": null,
+        "tagged": true,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "paged_pdf_sha256": "ff44f693c4bc95797e119e44c85f8f63f94b5d641cffc8f53c4443f2429e1d4a",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.004,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.005,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.005,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.005,
+            "p99_de": 0.0,
+            "ssim": 1.0
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.008,
+            "p99_de": 0.0,
+            "ssim": 0.9997
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.349,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.349,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.349,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.35,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.35,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.35,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.349,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 12,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.35,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 13,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.35,
+            "p99_de": 15.15,
+            "ssim": 0.9843
+          },
+          "page": 14,
+          "standing": "below"
+        }
+      ],
+      "preset": "hqp"
+    },
+    {
+      "document": "images",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 14,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "indesign_pdf_sha256": "87e1d1ac9f86e8d2e7fb83ce5048eaabb3eeca64fe8f115287a4c240927e179e",
+      "name": "[Druckausgabequalität]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 14,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.4"
+      },
+      "paged_pdf_sha256": "da73f42f4dba62f83b5d4d08894c6a3431bf6697c1d57b671a33d801d02c067f",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 1.154,
+            "ssim": 0.9998
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 1.154,
+            "ssim": 0.9998
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.031,
+            "p99_de": 1.154,
+            "ssim": 0.9998
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 1.154,
+            "ssim": 0.9998
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.033,
+            "p99_de": 1.154,
+            "ssim": 0.9996
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.589,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.589,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.589,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.59,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.59,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.59,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.589,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 12,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.59,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 13,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.59,
+            "p99_de": 18.322,
+            "ssim": 0.9827
+          },
+          "page": 14,
+          "standing": "below"
+        }
+      ],
+      "preset": "press"
+    },
+    {
+      "document": "images",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": null,
+        "pages": 14,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.5"
+      },
+      "indesign_pdf_sha256": "1ca05a3df1b29c4c42681f05cda44defdcfeb105ef68fa203a497d268d210174",
+      "name": "[Kleinste Dateigröße]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "Custom",
+        "pages": 14,
+        "pdfx": null,
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.5"
+      },
+      "paged_pdf_sha256": "80e84b7f64e410cb5f7796fb26043f0a810073b3d7f67851f9477287ac98de01",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.011,
+            "p99_de": 0.0,
+            "ssim": 0.9999
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.013,
+            "p99_de": 0.0,
+            "ssim": 0.9999
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.013,
+            "p99_de": 0.0,
+            "ssim": 0.9999
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.012,
+            "p99_de": 0.0,
+            "ssim": 0.9999
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.017,
+            "p99_de": 0.0,
+            "ssim": 0.9996
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.356,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.356,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.356,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.358,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.359,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.357,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.356,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 12,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.359,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 13,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.358,
+            "p99_de": 15.15,
+            "ssim": 0.9841
+          },
+          "page": 14,
+          "standing": "below"
+        }
+      ],
+      "preset": "small"
+    },
+    {
+      "document": "images",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "CGATS TR 001",
+        "pages": 14,
+        "pdfx": "PDF/X-1:2001",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "indesign_pdf_sha256": "5a9b891ad8a31b5dda224ef9e3962f44695e20201a9c84e0f7722ac4c3dcdb85",
+      "name": "[PDF/X-1a:2001]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "CGATS TR 001",
+        "pages": 14,
+        "pdfx": "PDF/X-1:2001",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "paged_pdf_sha256": "42a35d11691e79932e83a5f4d9080f1fd17f0d87ce197efa164c9f8a36a88aeb",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.011,
+            "p99_de": 0.417,
+            "ssim": 1.0
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.011,
+            "p99_de": 0.417,
+            "ssim": 1.0
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.011,
+            "p99_de": 0.417,
+            "ssim": 1.0
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.011,
+            "p99_de": 0.417,
+            "ssim": 1.0
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.015,
+            "p99_de": 0.417,
+            "ssim": 0.9997
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.34,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.34,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.34,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.341,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.341,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.34,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.34,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 12,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.341,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 13,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.34,
+            "p99_de": 15.094,
+            "ssim": 0.9843
+          },
+          "page": 14,
+          "standing": "below"
+        }
+      ],
+      "preset": "x1a"
+    },
+    {
+      "document": "images",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 14,
+        "pdfx": "PDF/X-3:2002",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "indesign_pdf_sha256": "d275c56e198ca2edfafd092f559a80e749df63e49a3911a8dbda2bb827a13405",
+      "name": "[PDF/X-3:2002]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 14,
+        "pdfx": "PDF/X-3:2002",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.3"
+      },
+      "paged_pdf_sha256": "a355cd3155b21be740d2a5557a5ff19e5b98c4c3d91e0b4fe1dc0d8ba069e5a7",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.029,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.029,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 0.275,
+            "ssim": 0.9995
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 12,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 13,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 14,
+          "standing": "below"
+        }
+      ],
+      "preset": "x3"
+    },
+    {
+      "document": "images",
+      "indesign": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 14,
+        "pdfx": "PDF/X-4",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.6"
+      },
+      "indesign_pdf_sha256": "e933f52235eaf702e572343b11326a8bd635f075430a724c3ee860b4f79a5dae",
+      "name": "[PDF/X-4:2008]",
+      "paged": {
+        "image_filters": [
+          "FlateDecode"
+        ],
+        "media_box": [
+          595.3,
+          841.9
+        ],
+        "output_condition": "FOGRA27",
+        "pages": 14,
+        "pdfx": "PDF/X-4",
+        "tagged": false,
+        "trim_box": [
+          595.3,
+          841.9
+        ],
+        "version": "1.6"
+      },
+      "paged_pdf_sha256": "62a93eaf3364be34c4ba2cb7ad3fe50942ba8556baa3a61a67ef4549f17e99e8",
+      "pages": [
+        {
+          "metrics": {
+            "mean_de": 0.029,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 1,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 2,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 3,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.029,
+            "p99_de": 0.275,
+            "ssim": 0.9997
+          },
+          "page": 4,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 0.03,
+            "p99_de": 0.275,
+            "ssim": 0.9995
+          },
+          "page": 5,
+          "standing": "meets"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 6,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 7,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 8,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 9,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 10,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 11,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.582,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 12,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 13,
+          "standing": "below"
+        },
+        {
+          "metrics": {
+            "mean_de": 1.583,
+            "p99_de": 18.227,
+            "ssim": 0.9827
+          },
+          "page": 14,
+          "standing": "below"
+        }
+      ],
+      "preset": "x4"
+    }
+  ],
+  "inputs": {
+    "basic": "66d0036958177a4d3e2bb96021705a755df80c97804988dda60ef1c12e7ef137",
+    "images": "c10358d253986553537c2f3fdd80bc067a5044e52a79a65581c0c9834aaf5440",
+    "transparency": "6e31fd89a760a07638d947ee7a7584e0695ebe58b6bfa9c2b999baeeb677bd42"
+  },
+  "produced_by": {
+    "compared_at_dpi": 72,
+    "output_intent_sha256": "da2b9b593e27cba2563cbc8596071c5c8f2395d3dbb4434538bac2bc9d58ce77",
+    "runner": "tooling/oracle/indesign/pdfx/run-presets.sh",
+    "script": "tooling/oracle/indesign/pdfx/export-presets.jsx"
+  }
+}

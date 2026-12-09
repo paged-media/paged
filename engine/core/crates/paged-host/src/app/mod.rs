@@ -30,6 +30,7 @@
 //! read-write.
 
 mod mounts;
+mod xml;
 
 use std::path::{Path, PathBuf};
 
@@ -285,6 +286,8 @@ impl App {
 
     /// A new, untitled document: what `paged new` makes.
     pub fn create_document(&mut self, spec: &NewDocument) -> Result<DocHandle> {
+        // Engine ADR 1357 — the profile it names, under it.
+        let spec = &crate::profiles::resolve_document_with(spec, &self.profiles)?;
         let (width_pt, height_pt) = spec.page_size().map_err(host_error)?;
         let assets = self.assets_with(&OpenOptions::default());
         let mut session = DocSession::with_sink(self.notices);
@@ -303,7 +306,8 @@ impl App {
             pages: (spec.pages > 1).then_some(spec.pages),
             facing_pages: spec.facing,
         })?;
-        crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
+        let handle = crate::expect_reply!(reply, WorkerToMainKind::DocumentLoaded(h) => h, "new blank document")?;
+        apply_layout(&mut session, &handle, spec)?;
         let name = self.untitled_name();
         Ok(self.adopt(session, name, None, assets))
     }
@@ -544,14 +548,57 @@ impl App {
     }
 }
 
-/// The pages of a [`PageRange`] as `RenderOptions` pages, 1-based.
-fn render_pages_of(pages: PageRange, count: u32) -> Vec<u32> {
-    match pages {
-        PageRange::All => (1..=count).collect(),
-        PageRange::Span { first, last } => (first + 1..=last.min(count.saturating_sub(1)) + 1)
-            .filter(|&n| n <= count)
-            .collect(),
+/// Engine ADR 1357 — a new document's margins, columns, bleed and slug,
+/// written as the catalog's rows (`pageMargin*`, `pageColumn*` on every
+/// page, `documentBleed*`, `documentSlug*`) after the blank document is
+/// made; what the spec leaves out keeps the blank document's.
+fn apply_layout(
+    session: &mut DocSession,
+    handle: &paged_canvas::DocumentHandle,
+    spec: &NewDocument,
+) -> Result<()> {
+    use paged_wire::Address;
+    let mut sets: Vec<(Address, &str, f32)> = Vec::new();
+    let pages: Vec<Address> = handle
+        .page_ids
+        .iter()
+        .map(|p| Address::Page { id: p.0.clone() })
+        .collect();
+    for page in &pages {
+        if let Some([t, l, b, r]) = spec.margins {
+            sets.push((page.clone(), "pageMarginTop", t));
+            sets.push((page.clone(), "pageMarginLeft", l));
+            sets.push((page.clone(), "pageMarginBottom", b));
+            sets.push((page.clone(), "pageMarginRight", r));
+        }
+        if let Some(n) = spec.columns {
+            sets.push((page.clone(), "pageColumnCount", n as f32));
+        }
+        if let Some(g) = spec.gutter {
+            sets.push((page.clone(), "pageColumnGutter", g));
+        }
     }
+    if let Some([t, l, b, r]) = spec.bleed {
+        sets.push((Address::Doc, "documentBleedTop", t));
+        sets.push((Address::Doc, "documentBleedInsideOrLeft", l));
+        sets.push((Address::Doc, "documentBleedBottom", b));
+        sets.push((Address::Doc, "documentBleedOutsideOrRight", r));
+    }
+    if let Some([t, l, b, r]) = spec.slug {
+        sets.push((Address::Doc, "documentSlugTop", t));
+        sets.push((Address::Doc, "documentSlugInsideOrLeft", l));
+        sets.push((Address::Doc, "documentSlugBottom", b));
+        sets.push((Address::Doc, "documentSlugRightOrOutside", r));
+    }
+    for (address, path, value) in sets {
+        let reply = session.send(MainToWorkerKind::Mutate(paged_wire::Mutation::Set {
+            address,
+            path: path.to_string(),
+            value: paged_mutate::Value::Length(Some(value)),
+        }))?;
+        crate::expect_reply!(reply, WorkerToMainKind::MutationApplied { .. } => (), path)?;
+    }
+    Ok(())
 }
 
 impl DocumentHost for App {
@@ -653,46 +700,11 @@ impl DocumentHost for App {
             }
             ExportRequest::Idml { to } => (to, ExportFormat::Idml, PdfExportOptions::default()),
             ExportRequest::Paged { to } => (to, ExportFormat::Paged, PdfExportOptions::default()),
-            ExportRequest::Png {
-                pages: range,
-                resolution,
-                transparent,
-                to,
-            } => {
-                if *transparent {
-                    return Err(HostError::new(
-                        HostErrorKind::Unsupported,
-                        "a transparent PNG is not exported yet",
-                    ));
-                }
-                let mut report = ExportReport::default();
-                let targets = render_pages_of(*range, pages);
-                for (i, n) in targets.iter().enumerate() {
-                    let file = if i == 0 {
-                        to.clone()
-                    } else {
-                        let stem = to.stem().unwrap_or("page");
-                        to.parent()
-                            .unwrap_or_else(VPath::root)
-                            .join(&format!("{stem}-{n}.png"))?
-                    };
-                    let options = RenderOptions {
-                        page: Some(n.to_string()),
-                        all: false,
-                        dpi: *resolution,
-                    };
-                    let one = DocumentHost::render(self, doc, &file, &options)?;
-                    report.files.extend(one.files);
-                    report.bytes += one.bytes;
-                    report.pages += one.pages;
-                }
-                return Ok(report);
+            ExportRequest::Image { options, to } => {
+                return DocumentHost::render(self, doc, to, options);
             }
-            ExportRequest::Jpeg { .. } => {
-                return Err(HostError::new(
-                    HostErrorKind::Unsupported,
-                    "JPEG export is not offered yet",
-                ))
+            ExportRequest::Xml { options, to } => {
+                return self.xml_export(doc, to, options, pages);
             }
         };
         let native = self.writable(to)?;
@@ -759,6 +771,37 @@ impl DocumentHost for App {
     ) -> std::result::Result<serde_json::Value, HostError> {
         let native = self.readable(file)?;
         Ok(self.place_file(doc, frame, &native, options)?.report())
+    }
+
+    fn import_xml(
+        &mut self,
+        doc: DocHandle,
+        source: &paged_host_api::XmlSource,
+        options: &paged_host_api::XmlImportOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        self.xml_import(doc, source, options)
+    }
+
+    fn place_xml(
+        &mut self,
+        doc: DocHandle,
+        element: &str,
+        frame: &str,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        self.xml_place(doc, element, frame)
+    }
+
+    fn evaluate_xpath(
+        &mut self,
+        doc: DocHandle,
+        expression: &str,
+        context: Option<&str>,
+    ) -> std::result::Result<Vec<paged_host_api::XPathHit>, HostError> {
+        Ok(crate::xml::evaluate_xpath(
+            self.doc(doc)?.session.model()?,
+            expression,
+            context,
+        )?)
     }
 
     fn fill_template(
@@ -865,13 +908,20 @@ impl DocumentHost for App {
 
     fn export_profiles(&self, kind: ProfileKind) -> Vec<ExportProfile> {
         let mut out = crate::profiles::export_profiles(kind);
-        if kind == ProfileKind::Pdf {
-            out.extend(self.profiles.iter().map(|p| ExportProfile {
-                name: p.name.clone(),
-                kind,
-                description: "the operator's profile (a configuration home's profiles/)".into(),
-            }));
-        }
+        out.extend(
+            self.profiles
+                .iter()
+                .filter(|p| match kind {
+                    ProfileKind::Pdf => p.pdf().is_some(),
+                    ProfileKind::NewDocument => p.document().is_some(),
+                    ProfileKind::Image => false,
+                })
+                .map(|p| ExportProfile {
+                    name: p.name.clone(),
+                    kind,
+                    description: "the operator's profile (a configuration home's profiles/)".into(),
+                }),
+        );
         out
     }
 

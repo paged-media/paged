@@ -94,12 +94,21 @@ use crate::pathfinder::{pathfinder_boolean, PathfinderKind as InternalPathfinder
 /// %** of a mutation. A 255-frame newspaper template: 141 µs against 900
 /// ms, 0.016 %. Across seven documents the worst share was 0.02 %. The
 /// narrower designs were weighed and rejected on correctness, not cost:
-/// rebuilding only when a node was added or removed would leave
-/// `frame_for_story` stale, because it stores CLONED `TextFrame`s and so
-/// goes stale on any property write to a frame; and `anchors` is derived
+/// rebuilding only when a node was added or removed would have left
+/// `frame_for_story` stale, because it stored CLONED `TextFrame`s and so
+/// went stale on any property write to a frame; and `anchors` is derived
 /// from the stories, which text edits change. Wholesale is the only one
 /// of the three that closes the whole class, and at 1/5000th of the cost
 /// a mutation already pays there is nothing to buy by being cleverer.
+///
+/// That share holds for a mutation that builds. The canvas applies a
+/// batch holding text edits child by child, each child a top-level call
+/// here, and builds once at the end (its mixed lane), so there the
+/// rebuild was most of the batch: a data merge's 400 children cloned
+/// every frame of the document 400 times. Engine ADR 1350's amendment
+/// made `frame_for_story` positional (`Document::frame_for` reads the
+/// frame off the spreads) and the rebuild allocation-light, so it stays
+/// wholesale and cheap.
 pub fn apply(doc: &mut Document, op: &Operation) -> Result<AppliedOperation, OperationError> {
     let applied = apply_inner(doc, op)?;
     doc.rebuild_indexes();

@@ -40,6 +40,7 @@ use paged_model::{
 pub mod anchors;
 mod canonical;
 pub mod grow;
+mod indexes;
 pub mod layer;
 pub mod snippet;
 pub mod value;
@@ -74,10 +75,19 @@ pub struct Document {
     /// `MasterSpread/uad`). Pages reference these via
     /// `Page::applied_master`.
     pub master_spreads: HashMap<String, ParsedMasterSpread>,
-    /// `TextFrame` indexed by its `ParentStory` id — built once so the
-    /// pipeline doesn't have to scan every spread for each story.
+    /// `(spread_idx, frame_idx)` of the `TextFrame` that hosts each story,
+    /// keyed by its `ParentStory` id (the last such frame in document
+    /// order) — built so the pipeline doesn't have to scan every spread
+    /// for each story. Read it through [`frame_for`](Self::frame_for).
+    ///
+    /// Positional, like `text_frame_index` and kept true by the same
+    /// rebuild. It held a clone of every frame until engine ADR 1350's
+    /// amendment: `paged_mutate::apply` rebuilds the indexes after every
+    /// operation, so a batch applied child by child (the canvas's mixed
+    /// lane: a data merge, a pour) cloned every frame of the document once
+    /// per child: most of such a batch's cost.
     #[serde(skip)]
-    pub frame_for_story: HashMap<String, TextFrame>,
+    pub frame_for_story: HashMap<String, (usize, usize)>,
     /// `(spread_idx, frame_idx)` for each TextFrame keyed by its
     /// `Self` id. Built at open time so [`text_frame`] is O(1) and
     /// [`frame_chain`] walks long NextTextFrame chains in linear
@@ -283,81 +293,6 @@ impl Document {
         self.symbols.iter().find(|d| d.id == id)
     }
 
-    /// Rebuild the derived caches (`frame_for_story`, `text_frame_index`,
-    /// `anchors`) purely from the primary `spreads` / `stories` fields.
-    ///
-    /// Called at the end of [`Document::open`], by the native codec after
-    /// deserialize (N1, Approach A) — the caches are `#[serde(skip)]`, so this
-    /// is what lets a `Document` reconstruct from native bytes with no IDML
-    /// parse — and at the end of every top-level `paged_mutate::apply`, which
-    /// is what keeps the caches true of a MUTATED document. Must reproduce
-    /// exactly what `open` used to build inline.
-    pub fn rebuild_indexes(&mut self) {
-        // Engine ADR 1039 — every instance carries its definition's bounds.
-        {
-            let bounds: HashMap<&str, paged_model::Bounds> = self
-                .symbols
-                .iter()
-                .map(|d| (d.id.as_str(), d.bounds))
-                .collect();
-            for parsed in &mut self.spreads {
-                for inst in &mut parsed.spread.instances {
-                    inst.bounds = bounds
-                        .get(inst.symbol.as_str())
-                        .copied()
-                        .unwrap_or(paged_model::Bounds::ZERO);
-                }
-            }
-        }
-        self.rebuild_frame_indexes();
-        self.rebuild_anchor_table();
-    }
-
-    /// The frame-derived half of [`Self::rebuild_indexes`]:
-    /// `frame_for_story` and `text_frame_index`.
-    pub(crate) fn rebuild_frame_indexes(&mut self) {
-        let mut frame_for_story = HashMap::new();
-        let mut text_frame_index: HashMap<String, (usize, usize)> = HashMap::new();
-        for (spread_idx, parsed) in self.spreads.iter().enumerate() {
-            for (frame_idx, frame) in parsed.spread.text_frames.iter().enumerate() {
-                if let Some(id) = frame.parent_story.clone() {
-                    frame_for_story.insert(id, frame.clone());
-                }
-                if let Some(self_id) = frame.self_id.clone() {
-                    text_frame_index.insert(self_id, (spread_idx, frame_idx));
-                }
-            }
-        }
-        self.frame_for_story = frame_for_story;
-        self.text_frame_index = text_frame_index;
-    }
-
-    /// The story-derived half of [`Self::rebuild_indexes`].
-    fn rebuild_anchor_table(&mut self) {
-        // Heading-anchor table (Phase G): heading paragraphs become anchors so
-        // the Tier 3 resolver can populate the numbering map for cross-refs /
-        // TOC entries.
-        let mut anchors: Vec<Anchor> = Vec::new();
-        for parsed_story in &self.stories {
-            for (paragraph_index, paragraph) in parsed_story.story.paragraphs.iter().enumerate() {
-                let Some(style_name) = paragraph.paragraph_style.as_deref() else {
-                    continue;
-                };
-                if !anchors::paragraph_style_is_heading(style_name) {
-                    continue;
-                }
-                let level = anchors::heading_level_from_style(style_name);
-                anchors.push(Anchor {
-                    id: AnchorId::heading(&parsed_story.self_id, paragraph_index),
-                    story_id: parsed_story.self_id.clone(),
-                    paragraph_index,
-                    kind: AnchorKind::HeadingParagraph { level },
-                });
-            }
-        }
-        self.anchors = anchors;
-    }
-
     /// Look up a master spread by its `Self` id (the suffix stripped
     /// from the manifest src) or by the full reference value used in
     /// `Page::applied_master` (e.g. `MasterSpread/uad`).
@@ -417,22 +352,6 @@ impl Document {
             .and_then(|r| self.master_spread(r))
             .is_none();
         closed && chain.len() < MAX_MASTER_DEPTH && !chain.iter().any(|c| c.self_id == m.self_id)
-    }
-
-    /// The frame that hosts a story, looked up by the story's
-    /// `self_id`. `None` means the story is unplaced — permissible
-    /// in IDML.
-    pub fn frame_for(&self, story_id: &str) -> Option<&TextFrame> {
-        self.frame_for_story.get(story_id)
-    }
-
-    /// Look up a `TextFrame` by its `Self` id (e.g. `frameA`).
-    /// O(1) via the `text_frame_index` map built at open time.
-    pub fn text_frame(&self, frame_self_id: &str) -> Option<&TextFrame> {
-        let &(spread_idx, frame_idx) = self.text_frame_index.get(frame_self_id)?;
-        self.spreads
-            .get(spread_idx)
-            .and_then(|s| s.spread.text_frames.get(frame_idx))
     }
 
     /// Frame chain for a story: starts at the frame that is the
@@ -2346,7 +2265,7 @@ mod tests {
     /// Two frames threaded into one story (`frameA` → `frameB`), plus a
     /// third frame on a *different* story that must not leak into the chain.
     /// `frameA` carries insets + columns so the region geometry is exercised.
-    fn pack_threaded_idml() -> Vec<u8> {
+    pub(crate) fn pack_threaded_idml() -> Vec<u8> {
         let buf = std::io::Cursor::new(Vec::new());
         let mut zip = ZipWriter::new(buf);
         let stored = SimpleFileOptions::default().compression_method(CompressionMethod::Stored);

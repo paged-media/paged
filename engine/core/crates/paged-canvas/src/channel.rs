@@ -41,6 +41,8 @@ use crate::model::{DocumentHandle, DocumentStats};
 
 mod export_wire;
 pub use export_wire::ExportPdfWireOptions;
+mod story_grow;
+pub use story_grow::StoryGrowRule;
 
 // MainToWorker / WorkerToMain are `#[serde(flatten)]`-style structs
 // over a discriminated union (`MainToWorkerKind` / `WorkerToMainKind`).
@@ -979,7 +981,9 @@ export type WorkerToMain = WorkerToMainKind & {
 //   shows, a cell's text), `table.story` and `cell.story` read; a story
 //   range's `content` written at an insertion point honours the paragraph it
 //   names. A mode, a field and writes an older worker refuses, hence the bump.
-pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(86);
+// v87 — `documentOverprintBlack` and the XML structure's paths and operations
+//   (engine ADRs 1357, 1358): paths an older worker cannot apply, hence the bump.
+pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(87);
 
 mod idml_losses;
 use idml_losses::read_idml_losses;
@@ -5091,39 +5095,6 @@ pub struct OversetCellAt {
     pub table: String,
     pub row: u32,
     pub column: u32,
-}
-
-/// v65 — a story's grow rule on the read side ([`StorySummary::grow_rule`]).
-/// Mirrors the `setFlowGrowRule` payload so a host can show the rule and
-/// send it back unchanged.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, Tsify)]
-#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
-#[serde(rename_all = "camelCase")]
-pub struct StoryGrowRule {
-    pub grow: bool,
-    /// Upper bound on generated pages; `None` = the renderer's default.
-    #[serde(default)]
-    pub max_pages: Option<u32>,
-    /// Generated frames copy the chain's last frame's text-frame options.
-    pub copy_frame_options: bool,
-    /// Engine ADR 1022 — the chain's pages' master (the odd pages' when
-    /// `evenMaster` is set); absent when the rule names none.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub master: Option<String>,
-    /// Engine ADR 1022 — the first page's master.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub first_master: Option<String>,
-    /// Engine ADR 1022 — the even pages' master.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub even_master: Option<String>,
-    /// Engine ADR 1022 — where the chain's first page must fall; absent for
-    /// any page (`newPage`).
-    #[serde(default, skip_serializing_if = "is_new_page_start")]
-    pub section_start: paged_wire::SectionStartSpec,
-}
-
-fn is_new_page_start(s: &paged_wire::SectionStartSpec) -> bool {
-    *s == paged_wire::SectionStartSpec::NewPage
 }
 
 /// DOC-03 (v54) — a story's full CONTENT: its paragraphs, each with its runs'

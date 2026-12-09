@@ -251,3 +251,52 @@ fn derive_write_derive_is_a_fixed_point() {
     let second = derive_fields(&open(&out), DeriveOptions::default());
     assert_eq!(first, second);
 }
+
+/// Engine ADR 1358 — an element that tags nothing keeps its text: written
+/// into the back story (paragraph breaks as `<Br />`) and read back the
+/// same, its children's tails with it.
+#[test]
+fn unplaced_text_round_trips_through_the_back_story() {
+    let src = source();
+    let mut doc = open(&src);
+    let root = doc.designmap.xml_root.as_mut().unwrap();
+    root.children.push(paged_model::XmlElement {
+        self_id: "dxNote".into(),
+        tag: "XMLTag/note".into(),
+        attributes: vec![("lang".into(), "en".into())],
+        text: Some("Spring ".into()),
+        children: vec![paged_model::XmlElement {
+            self_id: "dxEm".into(),
+            tag: "XMLTag/em".into(),
+            text: Some("sale & more".into()),
+            tail: Some(" today\nsecond <line>".into()),
+            ..Default::default()
+        }],
+        tail: Some("\n".into()),
+        ..Default::default()
+    });
+    doc.designmap.xml_structure_edited = true;
+    let out = idml_export::write_idml(&doc, &src).unwrap();
+    let part = entry(&out, "XML/BackingStory.xml");
+    assert!(part.contains("<Br/>"), "{part}");
+    let back = open(&out);
+    let note = back
+        .designmap
+        .xml_root
+        .as_ref()
+        .unwrap()
+        .find("dxNote")
+        .unwrap()
+        .clone();
+    assert_eq!(note.text.as_deref(), Some("Spring "));
+    assert_eq!(
+        note.attributes,
+        vec![("lang".to_string(), "en".to_string())]
+    );
+    assert_eq!(note.children[0].text.as_deref(), Some("sale & more"));
+    assert_eq!(
+        note.children[0].tail.as_deref(),
+        Some(" today\nsecond <line>")
+    );
+    assert_eq!(note.tail.as_deref(), Some("\n"));
+}

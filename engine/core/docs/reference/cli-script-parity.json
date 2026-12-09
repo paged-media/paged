@@ -108,6 +108,18 @@
     {
       "command": "fonts",
       "function": "paged.documentFonts"
+    },
+    {
+      "command": "xml import",
+      "function": "paged.importXml"
+    },
+    {
+      "command": "xml export",
+      "function": "paged.exportXml"
+    },
+    {
+      "command": "xml xpath",
+      "function": "paged.evaluateXPath"
     }
   ],
   "commands": [
@@ -802,6 +814,57 @@
       }
     },
     {
+      "command": "xml import",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.importXml",
+          "xmlElement.importXml",
+          "paged.importXml"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "xml place",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "xmlElement.place",
+          "paged.placeXml"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "xml export",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.exportXml",
+          "xmlElement.exportXml",
+          "paged.exportXml"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "xml xpath",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.evaluateXPath",
+          "xmlElement.evaluateXPath",
+          "paged.evaluateXPath"
+        ],
+        "note": ""
+      }
+    },
+    {
       "command": "template fields",
       "counterpart": {
         "conformance": "template",
@@ -995,6 +1058,102 @@
         },
         {
           "fields": [
+            "cropMarks"
+          ],
+          "flag": "crop-marks"
+        },
+        {
+          "fields": [
+            "registrationMarks"
+          ],
+          "flag": "registration-marks"
+        },
+        {
+          "fields": [
+            "colorBars"
+          ],
+          "flag": "color-bars"
+        },
+        {
+          "fields": [
+            "pageInfo"
+          ],
+          "flag": "page-info"
+        },
+        {
+          "fields": [
+            "marksOffset"
+          ],
+          "flag": "marks-offset"
+        },
+        {
+          "fields": [
+            "downsampleAbovePpi"
+          ],
+          "flag": "downsample-above-ppi"
+        },
+        {
+          "fields": [
+            "grayDownsamplePpi"
+          ],
+          "flag": "gray-downsample-ppi"
+        },
+        {
+          "fields": [
+            "grayDownsampleAbovePpi"
+          ],
+          "flag": "gray-downsample-above-ppi"
+        },
+        {
+          "fields": [
+            "monoDownsamplePpi"
+          ],
+          "flag": "mono-downsample-ppi"
+        },
+        {
+          "fields": [
+            "monoDownsampleAbovePpi"
+          ],
+          "flag": "mono-downsample-above-ppi"
+        },
+        {
+          "fields": [
+            "imageCompression"
+          ],
+          "flag": "image-compression"
+        },
+        {
+          "fields": [
+            "jpegQuality"
+          ],
+          "flag": "jpeg-quality"
+        },
+        {
+          "fields": [
+            "fontSubsetBelow"
+          ],
+          "flag": "font-subset-below"
+        },
+        {
+          "fields": [
+            "pdfVersion"
+          ],
+          "flag": "pdf-version"
+        },
+        {
+          "fields": [
+            "hyperlinks"
+          ],
+          "flag": "no-hyperlinks"
+        },
+        {
+          "fields": [
+            "includeSlug"
+          ],
+          "flag": "include-slug"
+        },
+        {
+          "fields": [
             "colorPolicy"
           ],
           "flag": "color-policy"
@@ -1042,6 +1201,60 @@
             "dpi"
           ],
           "flag": "dpi"
+        },
+        {
+          "fields": [
+            "pages"
+          ],
+          "flag": "pages"
+        },
+        {
+          "fields": [
+            "spreads"
+          ],
+          "flag": "spreads"
+        },
+        {
+          "fields": [
+            "item"
+          ],
+          "flag": "item"
+        },
+        {
+          "fields": [
+            "format"
+          ],
+          "flag": "format"
+        },
+        {
+          "fields": [
+            "quality"
+          ],
+          "flag": "quality"
+        },
+        {
+          "fields": [
+            "colorSpace"
+          ],
+          "flag": "color-space"
+        },
+        {
+          "fields": [
+            "antiAlias"
+          ],
+          "flag": "no-anti-alias"
+        },
+        {
+          "fields": [
+            "bleed"
+          ],
+          "flag": "bleed"
+        },
+        {
+          "fields": [
+            "transparent"
+          ],
+          "flag": "transparent"
         }
       ],
       "flags": "render",
@@ -1160,6 +1373,86 @@
         {
           "flag": "out",
           "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "mode"
+          ],
+          "flag": "mode"
+        },
+        {
+          "fields": [
+            "under"
+          ],
+          "flag": "under"
+        },
+        {
+          "fields": [
+            "ignoreWhitespace"
+          ],
+          "flag": "ignore-whitespace"
+        },
+        {
+          "fields": [
+            "textOnly"
+          ],
+          "flag": "text-only"
+        },
+        {
+          "fields": [
+            "cloneRepeats"
+          ],
+          "flag": "no-clone-repeats"
+        }
+      ],
+      "flags": "xml import",
+      "hostType": "XmlImportOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: the one the call acts on"
+        },
+        {
+          "flag": "file",
+          "reason": "the file imported: the call's path (a script may pass the XML itself)"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "from"
+          ],
+          "flag": "from"
+        },
+        {
+          "fields": [
+            "characterReferences"
+          ],
+          "flag": "character-references"
+        }
+      ],
+      "flags": "xml export",
+      "hostType": "XmlExportOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: the one the call acts on"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: the call's path"
         }
       ],
       "unflagged": []
@@ -1381,6 +1674,12 @@
       "fields": [
         {
           "fields": [
+            "profile"
+          ],
+          "flag": "profile"
+        },
+        {
+          "fields": [
             "size"
           ],
           "flag": "size"
@@ -1396,6 +1695,42 @@
             "facing"
           ],
           "flag": "facing"
+        },
+        {
+          "fields": [
+            "orientation"
+          ],
+          "flag": "orientation"
+        },
+        {
+          "fields": [
+            "margins"
+          ],
+          "flag": "margins"
+        },
+        {
+          "fields": [
+            "columns"
+          ],
+          "flag": "columns"
+        },
+        {
+          "fields": [
+            "gutter"
+          ],
+          "flag": "gutter"
+        },
+        {
+          "fields": [
+            "bleed"
+          ],
+          "flag": "bleed"
+        },
+        {
+          "fields": [
+            "slug"
+          ],
+          "flag": "slug"
         }
       ],
       "flags": "new",
@@ -1423,10 +1758,10 @@
     }
   ],
   "summary": {
-    "capabilities": 27,
-    "capabilitiesWithACommand": 21,
-    "commands": 72,
-    "pairs": 48,
+    "capabilities": 30,
+    "capabilitiesWithACommand": 24,
+    "commands": 76,
+    "pairs": 52,
     "pending": 2,
     "process": 22
   }

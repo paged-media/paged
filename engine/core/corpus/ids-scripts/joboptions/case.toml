@@ -1,0 +1,21 @@
+# Phase 4 (engine ADR 1359). The .joboptions file is written for this case.
+description = "importFile of a .joboptions file adds a PDF preset; its settings; a PDF exported through it"
+covers = ["importFile", "pdfExportPresets", "remove", "acrobatCompatibility", "colorBitmapSamplingDPI", "colorBitmapQuality", "cropMarks", "includeStructure", "exportFile"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+[[mount]]
+from = "case-preset.joboptions"
+to = "input/case-preset.joboptions"
+
+[[export]]
+path = "output/preset.pdf"
+compare = "pdf"

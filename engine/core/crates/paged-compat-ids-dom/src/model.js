@@ -43,6 +43,24 @@
   function units(u) {
     return u ? { units: u, origin: "ruler" } : { origin: "ruler" };
   }
+  // The XML functions the door runs (engine ADR 1358).
+  const XML = [
+    "xmlTags",
+    "xmlElement",
+    "createXmlTag",
+    "deleteXmlTag",
+    "setXmlAttribute",
+    "insertXmlElement",
+    "setXmlText",
+    "retagXmlElement",
+    "removeXmlElement",
+    "untagXmlElement",
+    "markupItem",
+    "placeXml",
+    "importXml",
+    "exportXml",
+    "evaluateXPath",
+  ];
   return {
     // Open a document; an IDML opens as an untitled copy, as InDesign
     // converts it.
@@ -62,6 +80,29 @@
     },
     info(h) {
       return paged.documentInfo(h);
+    },
+    // The number document `h`'s first section starts its pages at (null
+    // without one or without a start), and the start set: the first
+    // section's, or a new section's at the page `page` (an address) when
+    // there is none. paged's model keeps a section as a catalog item, not
+    // an object of its own.
+    firstNumber(h) {
+      return doc(h).within(() => {
+        const first = JSON.parse(paged.collection("sections"))[0];
+        const raw = first
+          ? paged.get("section:" + first.selfId, "startAt")
+          : null;
+        const v = raw ? JSON.parse(raw) : null;
+        return v && v.value !== undefined ? v.value : null;
+      });
+    },
+    numberFrom(h, page, start) {
+      return doc(h).within(() => {
+        const first = JSON.parse(paged.collection("sections"))[0];
+        return first
+          ? paged.editSection(first.selfId, { start: start })
+          : paged.insertSection(page.replace(/^page:/, ""), { start: start });
+      });
     },
     // 0: the document is closed; 1: it is open and the address answers
     // nothing; 2: the object is there.
@@ -199,6 +240,14 @@
     },
     fonts(h) {
       return doc(h).fonts;
+    },
+    // The document's XML structure (engine ADR 1358): one of paged's XML
+    // functions run on document `h`, its answer as plain data.
+    xml(h, name, args) {
+      if (XML.indexOf(name) < 0) {
+        throw new TypeError(name + " is not one of paged's XML functions");
+      }
+      return doc(h).within(() => paged[name].apply(null, args || []));
     },
   };
   function link(h, id) {

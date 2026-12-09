@@ -1,0 +1,26 @@
+# Phase 4 (engine ADR 1359).
+description = "exportFile as PDF through the press and smallest-file presets"
+covers = ["exportFile", "pdfExportPresets", "pdfExportPreferences"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+# InDesign's built-in presets by the names the recording host's (German)
+# InDesign gives them: it translates them and has no other name for them.
+# The PDF/X presets keep their names in every locale.
+press = "[Druckausgabequalität]"
+small = "[Kleinste Dateigröße]"
+
+[[mount]]
+from = "../templates/basic.idml"
+to = "input/basic.idml"
+
+[[export]]
+path = "output/press.pdf"
+compare = "pdf"
+
+[[export]]
+path = "output/small.pdf"
+compare = "pdf"

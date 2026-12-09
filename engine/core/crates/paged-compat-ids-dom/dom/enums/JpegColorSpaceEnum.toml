@@ -1,0 +1,20 @@
+# The colour space of a JPEG export, recorded from InDesign 20.0.1.
+name = "JpegColorSpaceEnum"
+
+[[value]]
+name = "RGB"
+fourcc = "cRGB"
+value = 1666336578
+source = "observed"
+
+[[value]]
+name = "CMYK"
+fourcc = "CMYK"
+value = 1129142603
+source = "observed"
+
+[[value]]
+name = "GRAY"
+fourcc = "iGry"
+value = 1766290041
+source = "observed"

@@ -266,6 +266,35 @@ export interface ModelFont {
   readonly runs: number;
 }
 
+/** An XML tag of a document (engine ADR 1358). */
+export interface ModelXmlTag {
+  readonly name: string;
+  /** As the document writes it: a colour's name (`Red`, …) or an RGB
+   *  triple; null when it names none. */
+  readonly color: string | null;
+}
+
+/** An XML element of a document's structure as read (engine ADR 1358):
+ *  its id names it, its parent and its children by theirs. */
+export interface ModelXmlElement {
+  readonly id: string;
+  readonly tag: string;
+  readonly attributes: ReadonlyArray<{
+    readonly name: string;
+    readonly value: string;
+  }>;
+  /** What it tags: nothing, a story (and its first frame), a page item, or
+   *  a range of a story's characters. */
+  readonly placed: {
+    readonly kind: "none" | "story" | "item" | "range";
+  } & Readonly<Record<string, unknown>>;
+  readonly text: string;
+  readonly children: readonly string[];
+  readonly parent: string | null;
+  /** Its place among its parent's children; null for the root. */
+  readonly index: number | null;
+}
+
 /**
  * A document's own members (engine ADR 1323): what the host knows about it
  * and its lifecycle. Opening, saving, exporting and closing need a host
@@ -287,6 +316,24 @@ export interface ModelDocumentLifecycle {
   /** The fonts the document's text is set in and what serves each (engine
    *  ADR 1331): the missing-font report. */
   readonly fonts: Promise<readonly ModelFont[]>;
+  /** The document's XML tags (engine ADR 1358). */
+  readonly xmlTags: Promise<readonly ModelXmlTag[]>;
+  /** The root of the document's XML structure as read; null when it has
+   *  none. */
+  readonly xmlRoot: Promise<ModelXmlElement | null>;
+  /** The root as the one element at the top of the structure. */
+  readonly xmlElements: Promise<readonly ModelXmlElement[]>;
+  /** Import XML, a sandbox path or the XML itself when it starts with `<`,
+   *  into the structure (`paged xml import`; needs a document host);
+   *  answers what it imported. */
+  importXml(source: string, options?: unknown): Promise<unknown>;
+  /** Export the structure as XML through the host (`paged xml export`). */
+  exportXml(path: string, options?: unknown): Promise<unknown>;
+  /** XPath over the structure (needs a document host), in document order:
+   *  an element as read, an attribute as its value, a text as itself. */
+  evaluateXPath(
+    expression: string,
+  ): Promise<ReadonlyArray<ModelXmlElement | string>>;
   /** Save in place, or to `path`; answers the sandbox path. */
   save(path?: string): Promise<string>;
   /** Save a copy; the document keeps its path and its unsaved state. */

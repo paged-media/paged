@@ -789,8 +789,7 @@ impl CanvasModel {
             .clone()
             .or_else(|| {
                 self.scene
-                    .frame_for_story
-                    .get(story_id)
+                    .frame_for(story_id)
                     .and_then(|f| f.applied_toc_style.clone())
             })
             .ok_or_else(|| {

@@ -93,6 +93,24 @@ fn the_committed_census_keeps_the_privacy_rule() {
         .map(|k| t[*k].as_u64().unwrap())
         .sum::<u64>();
     assert_eq!(by_method, scripts);
+    // Engine ADR 1359 — one row per script, each a set of indices into
+    // the kept members and the two marks; nothing else.
+    let rows = c["scripts"]["rows"].as_array().expect("script rows");
+    assert_eq!(rows.len() as u64, scripts);
+    for r in rows {
+        let row = r.as_object().expect("a row");
+        assert!(row
+            .keys()
+            .all(|k| ["m", "scriptUI", "jsxbin"].contains(&k.as_str())));
+        let m: Vec<u64> = row["m"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .map(|i| i.as_u64().unwrap())
+            .collect();
+        assert!(m.windows(2).all(|w| w[0] < w[1]), "a sorted set");
+        assert!(m.iter().all(|i| (*i as usize) < members.len()));
+    }
 }
 
 #[test]

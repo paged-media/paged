@@ -75,6 +75,7 @@ const M = defineMessages("publish.commands", {
   bleedRange: "bleed values are 0–432 pt",
   marksOffsetRange: "marksOffset is 0–72 pt",
   downsampleRange: "downsamplePpi is 1–2400 (absent = never resample)",
+  jpegQualityRange: "jpegQuality is 1–100",
   effectDpiRange: "effectDpi is 36–1200",
   pdfx4Profile:
     "{standard} needs an outputIntentProfile (a registered profile name)",
@@ -111,6 +112,17 @@ export interface PdfWireOptions {
   marksOffsetPt: number | null;
   bleedOverridePt: [number, number, number, number] | null;
   downsamplePpi: number | null;
+  downsampleAbovePpi: number | null;
+  grayDownsamplePpi: number | null;
+  grayDownsampleAbovePpi: number | null;
+  monoDownsamplePpi: number | null;
+  monoDownsampleAbovePpi: number | null;
+  imageCompression: string | null;
+  jpegQuality: number | null;
+  fontSubsetBelow: number | null;
+  pdfVersion: string | null;
+  hyperlinks: boolean | null;
+  includeSlug: boolean;
   effectDpi: number | null;
   restrictedFontPolicy: string | null;
   title: string | null;
@@ -170,6 +182,29 @@ export interface PdfExportArgs {
   bleed?: number[];
   /** Resample images above this effective ppi (1–2400); absent = never. */
   downsamplePpi?: number;
+  /** Engine ADR 1355 — the effective ppi above which a colour picture is
+   *  resampled; absent = 1.25 × downsamplePpi. */
+  downsampleAbovePpi?: number;
+  /** Greyscale pictures' target and threshold; absent = the colour ones. */
+  grayDownsamplePpi?: number;
+  grayDownsampleAbovePpi?: number;
+  /** Monochrome pictures' target and threshold; absent = never resampled. */
+  monoDownsamplePpi?: number;
+  monoDownsampleAbovePpi?: number;
+  /** How pictures are compressed; absent = `keep` (a JPEG passes through,
+   *  the rest is lossless). */
+  imageCompression?: "keep" | "zip" | "jpeg" | "auto";
+  /** JPEG quality (1–100) where a picture is JPEG-encoded; absent = 90. */
+  jpegQuality?: number;
+  /** Embed a font whole when at least this % of its glyphs is used;
+   *  absent = always subset. */
+  fontSubsetBelow?: number;
+  /** A plain PDF's header version; absent = 1.7. */
+  pdfVersion?: "1.4" | "1.5" | "1.6" | "1.7";
+  /** The document's hyperlinks as Link annotations. */
+  hyperlinks: boolean;
+  /** The document's slug inside the media box. */
+  includeSlug: boolean;
   /** Raster resolution of effect soft masks, ppi. */
   effectDpi: number;
   restrictedFontPolicy: "outline" | "fail";
@@ -195,6 +230,8 @@ export type PdfExportDefaults = Pick<
   | "restrictedFontPolicy"
   | "bookmarks"
   | "tagged"
+  | "hyperlinks"
+  | "includeSlug"
 >;
 
 /** The schema's struct-field defaults, read from `schema/export-pdf.args.json`
@@ -260,6 +297,21 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
   }
   if (args.effectDpi < 36 || args.effectDpi > 1200)
     throw invalid(t(M.effectDpiRange));
+  for (const ppi of [
+    args.downsampleAbovePpi,
+    args.grayDownsamplePpi,
+    args.grayDownsampleAbovePpi,
+    args.monoDownsamplePpi,
+    args.monoDownsampleAbovePpi,
+  ]) {
+    if (ppi !== undefined && (ppi < 1 || ppi > 2400))
+      throw invalid(t(M.downsampleRange));
+  }
+  if (
+    args.jpegQuality !== undefined &&
+    (args.jpegQuality < 1 || args.jpegQuality > 100)
+  )
+    throw invalid(t(M.jpegQualityRange));
   const text = (s: string | undefined): string | null =>
     s === undefined || s === "" ? null : s;
   const outputIntentProfile = text(args.outputIntentProfile);
@@ -282,6 +334,17 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
     marksOffsetPt: marksOffset ?? null,
     bleedOverridePt: bleed ? (bleed as [number, number, number, number]) : null,
     downsamplePpi: downsamplePpi ?? null,
+    downsampleAbovePpi: args.downsampleAbovePpi ?? null,
+    grayDownsamplePpi: args.grayDownsamplePpi ?? null,
+    grayDownsampleAbovePpi: args.grayDownsampleAbovePpi ?? null,
+    monoDownsamplePpi: args.monoDownsamplePpi ?? null,
+    monoDownsampleAbovePpi: args.monoDownsampleAbovePpi ?? null,
+    imageCompression: args.imageCompression ?? null,
+    jpegQuality: args.jpegQuality ?? null,
+    fontSubsetBelow: args.fontSubsetBelow ?? null,
+    pdfVersion: args.pdfVersion ?? null,
+    hyperlinks: args.hyperlinks ? null : false,
+    includeSlug: args.includeSlug,
     effectDpi: args.effectDpi,
     restrictedFontPolicy: args.restrictedFontPolicy,
     title: text(args.title),

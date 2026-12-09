@@ -185,10 +185,13 @@ pub(crate) fn live(ctx: &mut Context, r: &DomRef, member: &str) -> JsResult<(u32
 pub(crate) fn is_valid(ctx: &mut Context, r: &DomRef) -> JsResult<bool> {
     Ok(match &r.target {
         Target::Own | Target::Every(_) => true,
-        Target::Preset(_) | Target::Profile(_) => true,
+        Target::Preset(i) => *i < super::presets::count(ctx),
+        Target::DocPreset(id) => super::setup::exists(ctx, *id),
+        Target::Profile(_) => true,
         Target::Process(i) => super::jobs::live_processes(ctx).contains(i),
         Target::ListError(i) => *i < super::server::entries(ctx).len(),
         Target::Link { .. } | Target::Font { .. } => super::links::is_valid(ctx, &r.target)?,
+        Target::Xml(t) => super::xml::is_valid(ctx, t)?,
         Target::Nothing => false,
         Target::Text { .. } => super::text::is_valid(ctx, r)?,
         Target::Doc { doc, address } if super::tables::line_at(address).is_some() => {

@@ -140,8 +140,8 @@ fn page_boxes_honor_bleed_and_marks_margins() {
     // CropBox mirrors the MediaBox (viewer-visible area).
     assert_eq!(box_of(page, b"CropBox"), media);
 
-    // Same bleed + crop marks: the marks margin (offset 6 + mark 18 +
-    // slack 6 = 30 pt) wraps AROUND the bleed on every side.
+    // Same bleed + crop marks: the marks margin (offset 6 + mark 15 = 21 pt,
+    // InDesign's) wraps AROUND the bleed on every side.
     let bytes = export_with(
         &built,
         ExportOptions {
@@ -162,13 +162,13 @@ fn page_boxes_honor_bleed_and_marks_margins() {
     let bleedb = box_of(page, b"BleedBox");
     let trim = box_of(page, b"TrimBox");
     for i in 0..2 {
-        assert!(approx(bleedb[i] - media[i], 30.0), "marks margin");
-        assert!(approx(media[i + 2] - bleedb[i + 2], 30.0));
+        assert!(approx(bleedb[i] - media[i], 21.0), "marks margin");
+        assert!(approx(media[i + 2] - bleedb[i + 2], 21.0));
         assert!(approx(trim[i] - bleedb[i], 9.0), "trim still inset 9");
         assert!(approx(bleedb[i + 2] - trim[i + 2], 9.0));
     }
-    assert!(approx(media[2] - media[0], trim_w + 18.0 + 60.0));
-    assert!(approx(media[3] - media[1], trim_h + 18.0 + 60.0));
+    assert!(approx(media[2] - media[0], trim_w + 18.0 + 42.0));
+    assert!(approx(media[3] - media[1], trim_h + 18.0 + 42.0));
 }
 
 // --------------------------------------------------------------- marks
@@ -248,14 +248,14 @@ fn marks_paint_outside_trim_in_registration_all() {
     }
 
     // Exact crop-mark pin: the bottom-left vertical mark runs from
-    // (tx0, bleed_bottom − offset) down `MARK_LEN`: (50, 35) → (50, 17).
+    // (tx0, bleed_bottom − offset) down `MARK_LEN`: (50, 35) → (50, 20).
     let has_bl_mark = tokens.windows(6).any(|w| {
         w[2] == "m"
             && w[5] == "l"
             && num(w[0]) == Some(50.0)
             && num(w[1]) == Some(35.0)
             && num(w[3]) == Some(50.0)
-            && num(w[4]) == Some(17.0)
+            && num(w[4]) == Some(20.0)
     });
     assert!(has_bl_mark, "bottom-left crop mark not found:\n{text}");
 

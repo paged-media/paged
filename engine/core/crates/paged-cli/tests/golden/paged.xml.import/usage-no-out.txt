@@ -1,0 +1,11 @@
+$ paged xml import t.idml data.xml
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --out <OUT>
+
+Usage: paged xml import --out <OUT> <DOC> <FILE>
+
+For more information, try '--help'.

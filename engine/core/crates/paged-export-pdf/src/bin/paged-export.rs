@@ -160,7 +160,7 @@ fn main() -> anyhow::Result<()> {
             },
             images: paged_export_pdf::ImageOptions {
                 downsample_ppi: args.downsample_ppi,
-                jpeg_quality: None,
+                ..Default::default()
             },
             effect_dpi: 150.0,
             ..Default::default()

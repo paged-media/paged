@@ -337,13 +337,8 @@ fn a_pdf_exports_through_a_preset_and_a_page_range() {
             &mut host,
             "[app.pdfExportPresets.item('[Nope]').isValid, app.pdfExportPresets.length].join(' ')"
         ),
-        "false 2"
+        "false 6"
     );
-    let out = jsx(
-        &mut host,
-        &format!("{OPEN}doc.exportFile(ExportFormat.JPG, File('/out/a.jpg'))"),
-    );
-    assert_eq!(out.unsupported[0].code, "export-format");
     let out = jsx(
         &mut host,
         &format!("{OPEN}app.pdfExportPreferences.pageRange = '1,2'; doc.exportFile(ExportFormat.PDF_TYPE, File('/out/b.pdf'))"),

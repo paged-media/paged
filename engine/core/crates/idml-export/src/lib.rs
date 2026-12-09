@@ -838,9 +838,8 @@ pub(crate) fn write_package(
     // frame names it by the model id, so both spellings are tried.
     let host_width_for = |story: &paged_scene::ParsedStory| -> Option<f32> {
         let frame = doc
-            .frame_for_story
-            .get(&story.self_id)
-            .or_else(|| doc.frame_for_story.get(&emit::sanitize_id(&story.self_id)))?;
+            .frame_for(&story.self_id)
+            .or_else(|| doc.frame_for(&emit::sanitize_id(&story.self_id)))?;
         let insets = frame.inset_spacing.unwrap_or([0.0; 4]);
         let inner = frame.bounds.right - frame.bounds.left - insets[1] - insets[3];
         let columns = frame.column_count.unwrap_or(1).max(1) as f32;

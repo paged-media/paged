@@ -1,0 +1,11 @@
+# Phase 4 (engine ADR 1359).
+description = "the built-in PDF presets' settings, a length in points and in millimetres"
+covers = ["pdfExportPresets", "acrobatCompatibility", "standardsCompliance", "pdfColorSpace", "colorBitmapSampling", "colorBitmapSamplingDPI", "thresholdToCompressColor", "colorBitmapCompression", "colorBitmapQuality", "grayscaleBitmapSamplingDPI", "monochromeBitmapSamplingDPI", "monochromeBitmapCompression", "subsetFontsBelow", "cropMarks", "pageMarksOffset", "useDocumentBleedWithPDF", "includeStructure", "outputCondition", "measurementUnit"]
+kind = "extendscript"
+script = "script.jsx"
+
+[args]
+# InDesign's built-in presets by the names the recording host's (German)
+# InDesign gives them: it translates them and has no other name for them.
+# The PDF/X presets keep their names in every locale.
+presets = "[Qualitativ hochwertiger Druck]|[Druckausgabequalität]|[Kleinste Dateigröße]|[PDF/X-1a:2001]|[PDF/X-3:2002]|[PDF/X-4:2008]"
