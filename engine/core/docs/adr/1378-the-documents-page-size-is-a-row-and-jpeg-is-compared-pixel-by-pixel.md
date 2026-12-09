@@ -24,7 +24,7 @@ had never been compared with it pixel by pixel.
 
 1. **Two rows.** `documentPageWidth` and `documentPageHeight` (`doc`, lengths in points, 1 to
    15 552 pt, InDesign's limits) read and write the document's page size; unset reads as no
-   value. They change no page: each page keeps its bounds. They are kept in IDML, are on every
+   value, and writing no value unsets it (what undo restores). They change no page: each page keeps its bounds. They are kept in IDML, are on every
    surface the catalog reaches (`paged.*`, `host.model`, `paged get/set`, the wire), and their
    paths are new on the wire: protocol 90.
 2. **The adapter's resize sets them.** Setting `documentPreferences.pageWidth` or

@@ -248,6 +248,7 @@ export type PdfExportDefaults = Pick<
   | "tagged"
   | "hyperlinks"
   | "includeSlug"
+  | "richBlack"
 >;
 
 /** The schema's struct-field defaults, read from `schema/export-pdf.args.json`

@@ -147,18 +147,14 @@ pub(super) fn apply(
             NodeId::Document(_),
             PropertyPath::DocumentPageWidth | PropertyPath::DocumentPageHeight,
         ) => {
-            let Some(new_val) = expect_length(path, value)? else {
+            // `None` clears the row (the size an undo restores when the
+            // document never stated one); a set value is 1 to 15552 pt.
+            let new_val = expect_length(path, value)?;
+            if let Some(v) = new_val.filter(|v| !(1.0..=15552.0).contains(v)) {
                 return Err(OperationError::InvalidValue {
                     node: node.clone(),
                     path,
-                    reason: "a page size is a length".to_string(),
-                });
-            };
-            if !(1.0..=15552.0).contains(&new_val) {
-                return Err(OperationError::InvalidValue {
-                    node: node.clone(),
-                    path,
-                    reason: format!("{new_val} pt is not 1 to 15552 pt"),
+                    reason: format!("{v} pt is not 1 to 15552 pt"),
                 });
             }
             let pref = &mut doc.designmap.document_preference;
@@ -167,7 +163,7 @@ pub(super) fn apply(
             } else {
                 &mut pref.page_height
             };
-            let prev = slot.replace(new_val);
+            let prev = std::mem::replace(slot, new_val);
             // The size new pages take; no page moves.
             (Value::Length(prev), InvalidationHint::default())
         }

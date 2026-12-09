@@ -6659,7 +6659,7 @@ export interface ExportPdfWireOptions {
      */
     effectDpi?: number | null;
     /**
-     * Engine ADR 1377 — how effect rasters are compressed: \"zip\"
+     * Engine ADR 1377 — how effect rasters are compressed: \"zip\
      * (default, lossless) | \"jpeg\" (at `jpegQuality`).
      */
     effectCompression?: string | null;

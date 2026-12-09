@@ -1088,9 +1088,14 @@ mod tests {
 
     #[test]
     fn the_blending_space_is_written_where_indesign_keeps_it() {
+        // The model holds the light the part states, so only the space moves.
+        let lit = paged_model::TransparencyPreference {
+            global_light_angle: Some(45.0),
+            ..Default::default()
+        };
         let rgb = paged_model::TransparencyPreference {
             blending_space: Some(paged_model::CompositingSpace::Rgb),
-            ..Default::default()
+            ..lit
         };
         let cmyk = r#"<idPkg:Preferences xmlns:idPkg="x"><TransparencyPreference BlendingSpace="CMYK" GlobalLightAngle="45"/></idPkg:Preferences>"#;
         let out = String::from_utf8(patch_transparency_preference(cmyk.as_bytes(), &rgb).unwrap())
@@ -1101,7 +1106,7 @@ mod tests {
         );
         // Unset leaves the part's own spelling alone.
         assert_eq!(
-            patch_transparency_preference(cmyk.as_bytes(), &Default::default()).unwrap(),
+            patch_transparency_preference(cmyk.as_bytes(), &lit).unwrap(),
             cmyk.as_bytes()
         );
     }
