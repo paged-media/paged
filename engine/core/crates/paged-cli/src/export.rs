@@ -168,6 +168,9 @@ pub struct PdfOptions {
     /// `jpeg` (at --jpeg-quality).
     #[arg(long, value_name = "KIND")]
     pub effect_compression: Option<String>,
+    /// Under `--color-destination srgb`, 100 % black ink as RGB black.
+    #[arg(long)]
+    pub rich_black: bool,
 }
 
 impl PdfOptions {
@@ -221,6 +224,7 @@ impl PdfOptions {
             icc_profiles: self.icc_profiles.clone(),
             effect_dpi: self.effect_dpi,
             effect_compression: self.effect_compression.clone(),
+            rich_black: self.rich_black.then_some(true),
         })
     }
 }

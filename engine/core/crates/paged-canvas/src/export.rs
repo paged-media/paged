@@ -663,6 +663,10 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
             ))
         }
     };
+    let rich_black = wire.rich_black.unwrap_or(false);
+    if rich_black && destination != ColorDestination::Srgb {
+        return Err("richBlack applies to the srgb colour destination".into());
+    }
     let icc_profiles = match wire.icc_profiles.as_deref() {
         None => IccProfiles::All,
         Some(name) => IccProfiles::from_wire(name).ok_or_else(|| {
@@ -724,5 +728,6 @@ fn wire_to_options(wire: &ExportPdfWireOptions) -> Result<ExportOptions, String>
         destination,
         icc_profiles,
         effect_jpeg_quality,
+        rich_black,
     })
 }

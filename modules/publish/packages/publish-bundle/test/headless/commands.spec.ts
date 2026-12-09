@@ -269,6 +269,7 @@ describe("[plugin-publish.typed-commands] partial args: struct defaults and opti
       effectDpi: 150,
       effectCompression: null,
       colorDestination: null,
+      richBlack: null,
       iccProfiles: null,
       title: null,
       bookmarks: false,

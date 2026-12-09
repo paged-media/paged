@@ -981,7 +981,7 @@ export type WorkerToMain = WorkerToMainKind & {
 // v87 — `documentOverprintBlack` and the XML structure's paths and operations
 //   (engine ADRs 1357, 1358): paths an older worker cannot apply, hence the bump.
 // v90 — `documentPageWidth`, `documentPageHeight` (engine ADR 1378) and the PDF export's
-//   `colorDestination`, `iccProfiles`, `effectCompression` (1377), new to an older worker.
+//   `colorDestination`, `iccProfiles`, `effectCompression`, `richBlack` (1377), all new.
 pub const PROTOCOL_VERSION: ProtocolVersion = ProtocolVersion(90);
 
 mod idml_losses;

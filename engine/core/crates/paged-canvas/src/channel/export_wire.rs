@@ -67,6 +67,9 @@ pub struct ExportPdfWireOptions {
     /// the profiles it requires.
     #[serde(default)]
     pub icc_profiles: Option<String>,
+    /// Engine ADR 1377 — under "srgb", 100 % black ink as RGB black.
+    #[serde(default)]
+    pub rich_black: Option<bool>,
     /// 0-based inclusive page range; both `None` = all pages.
     #[serde(default)]
     pub page_from: Option<u32>,

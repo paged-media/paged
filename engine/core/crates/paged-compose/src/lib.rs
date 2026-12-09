@@ -37,6 +37,7 @@ pub mod pattern;
 pub mod perf;
 pub mod pixel_layer;
 pub mod primitives;
+mod rich_black;
 pub mod scene_layer;
 mod spot_ink;
 pub mod stroke_marks;
@@ -71,6 +72,7 @@ pub use primitives::{
     emit_stroke_ellipse_transformed, emit_stroke_rect, emit_stroke_rect_transformed, unit_ellipse,
     UNIT_ELLIPSE_KEY, UNIT_RECT_KEY,
 };
+pub use rich_black::rich_black;
 pub use scene_layer::{
     emit_scene_layer, scene_paint_to_color, SceneBlendMode, SceneGradient, SceneGradientStop,
     SceneItem, SceneLayer, ScenePaint, ScenePathSeg, SceneTextItem,

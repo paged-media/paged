@@ -6587,6 +6587,10 @@ export interface ExportPdfWireOptions {
      */
     iccProfiles?: string | null;
     /**
+     * Engine ADR 1377 — under \"srgb\", 100 % black ink as RGB black.
+     */
+    richBlack?: boolean | null;
+    /**
      * 0-based inclusive page range; both `None` = all pages.
      */
     pageFrom?: number | null;

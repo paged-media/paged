@@ -144,6 +144,9 @@ Options:
       --effect-compression <KIND>
           How effect rasters are compressed: `zip` (the default, lossless) or `jpeg` (at --jpeg-quality)
 
+      --rich-black
+          Under `--color-destination srgb`, 100 % black ink as RGB black
+
       --fonts <DIR|FILE>
           Font file or directory to make available, repeatable.
           

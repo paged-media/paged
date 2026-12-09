@@ -101,8 +101,9 @@ pub const PDF_PROFILES: &[(&str, &str)] = &[
     ),
     (
         "small",
-        "PDF 1.5 of the smallest size: colours as sRGB, pictures resampled to 100 ppi above 150 \
-         (greyscale 150, monochrome 300) at low JPEG quality, effects drawn at 200 ppi",
+        "PDF 1.5 of the smallest size: colours as sRGB (100 % black as RGB black), pictures \
+         resampled to 100 ppi above 150 (greyscale 150, monochrome 300) at low JPEG quality, \
+         effects drawn at 200 ppi",
     ),
     (
         "screen",
@@ -175,6 +176,7 @@ pub fn pdf_profile(name: &str) -> Option<PdfExportOptions> {
             pdf_version: Some("1.5".into()),
             color_policy: Some("convertToDestination".into()),
             color_destination: Some("srgb".into()),
+            rich_black: Some(true),
             icc_profiles: Some("all".into()),
             effect_dpi: Some(200.0),
             effect_compression: Some("jpeg".into()),

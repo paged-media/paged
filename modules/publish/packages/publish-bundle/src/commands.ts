@@ -104,6 +104,7 @@ export interface PdfWireOptions {
   outputCondition: string | null;
   colorPolicy: string | null;
   colorDestination: string | null;
+  richBlack: boolean | null;
   iccProfiles: string | null;
   pageFrom: number | null;
   pageTo: number | null;
@@ -179,6 +180,8 @@ export interface PdfExportArgs {
    *  absent = `outputIntent` (its CMYK). `srgb`: every colour as the sRGB
    *  the document shows. */
   colorDestination?: "outputIntent" | "srgb";
+  /** Engine ADR 1377 — under `srgb`, 100 % black ink as RGB black. */
+  richBlack: boolean;
   /** Engine ADR 1377 — which colour spaces carry their ICC profile;
    *  absent = `all`. */
   iccProfiles?: "all" | "rgb" | "tagged" | "none";
@@ -340,6 +343,7 @@ export function pdfWireOptions(args: PdfExportArgs): PdfWireOptions {
     outputCondition: text(args.outputCondition),
     colorPolicy: args.colorPolicy,
     colorDestination: args.colorDestination ?? null,
+    richBlack: args.richBlack ? true : null,
     iccProfiles: args.iccProfiles ?? null,
     ...parsePageRange(args.pages ?? ""),
     cropMarks: args.cropMarks,

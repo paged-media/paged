@@ -168,6 +168,10 @@ pub(crate) fn options(get: &dyn Fn(&str) -> Option<PV>) -> Result<Map<String, Va
             "RGB" | "REPURPOSE_RGB" => {
                 o.insert("colorPolicy".into(), json!("convertToDestination"));
                 o.insert("colorDestination".into(), json!("srgb"));
+                // InDesign's Appearance of Black preference, at its
+                // default (Output All Blacks as Rich Black), which no
+                // script reads.
+                o.insert("richBlack".into(), json!(true));
             }
             "GRAY" => {
                 return Err(refuse(
@@ -1003,6 +1007,12 @@ mod tests {
                 assert_eq!(
                     o.get("colorDestination").cloned().unwrap_or(Value::Null),
                     json!(profile.color_destination),
+                    "{}",
+                    p.name
+                );
+                assert_eq!(
+                    o.get("richBlack").cloned().unwrap_or(Value::Null),
+                    json!(profile.rich_black),
                     "{}",
                     p.name
                 );

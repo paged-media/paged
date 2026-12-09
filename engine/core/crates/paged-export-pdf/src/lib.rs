@@ -382,6 +382,9 @@ pub struct ExportOptions {
     /// Engine ADR 1377 — the rasters of effects (shadows, glows, feathers)
     /// JPEG-encoded at this quality, 1 to 100; `None`: lossless (Flate).
     pub effect_jpeg_quality: Option<u8>,
+    /// Engine ADR 1377 — under the sRGB destination, a process colour of
+    /// 100 % black ink is written as RGB black ([`paged_compose::rich_black`]).
+    pub rich_black: bool,
 }
 
 impl ExportOptions {
@@ -479,6 +482,7 @@ impl Default for ExportOptions {
             destination: ColorDestination::OutputIntent,
             icc_profiles: IccProfiles::All,
             effect_jpeg_quality: None,
+            rich_black: false,
         }
     }
 }
@@ -932,6 +936,12 @@ impl ExportSession {
         // Engine ADR 1357 — the page as output draws it: `[Black]` overprints
         // where the document says so.
         let list = paged_compose::overprint_black(&page.list);
+        // Engine ADR 1377 — 100 % black as RGB black, where asked.
+        let list = if self.state.srgb_destination && input.options.rich_black {
+            paged_compose::rich_black(list)
+        } else {
+            list
+        };
         // Engine ADR 1336 — a level that forbids transparency draws the
         // page through its flattening plan: what stays vector, what is
         // replaced by opaque pieces or by an image of the page.

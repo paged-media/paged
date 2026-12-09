@@ -34,6 +34,7 @@
       "members": ["outputIntent", "srgb"],
       "optional": true
     },
+    "richBlack": { "kind": "bool", "default": false },
     "iccProfiles": {
       "kind": "enum",
       "members": ["all", "rgb", "tagged", "none"],

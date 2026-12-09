@@ -591,6 +591,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("icc-profiles", &["iccProfiles"]),
             ("effect-dpi", &["effectDpi"]),
             ("effect-compression", &["effectCompression"]),
+            ("rich-black", &["richBlack"]),
         ],
         unflagged: &[],
         not_options: &[],

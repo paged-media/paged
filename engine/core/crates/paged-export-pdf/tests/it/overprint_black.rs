@@ -20,15 +20,25 @@
 //! (InDesign's default) the PDF sets the overprint state on the column
 //! strokes and fills the `strokes-fills` sample paints in `[Black]`; off, it
 //! sets it on nothing. The build's list is the same either way: output
-//! applies the preference.
+//! applies the preference. Engine ADR 1377 — converted to sRGB, the same
+//! black is RGB black where the export asks for it.
 
 use paged_compose::{Color, DisplayCommand, Paint};
 use paged_export_pdf::{
-    export_pdf, ExportInkSettings, ExportInput, ExportOptions, ExportProfiles, PdfStandard,
+    export_pdf, ColorDestination, ExportColorPolicy, ExportInkSettings, ExportInput, ExportOptions,
+    ExportProfiles, PdfStandard,
 };
 use paged_renderer::pipeline::{self, FontTable, PipelineOptions};
 
 fn exported(preference: Option<bool>) -> (lopdf::Document, usize) {
+    let options = ExportOptions {
+        standard: PdfStandard::Pdf17,
+        ..Default::default()
+    };
+    exported_with(preference, options)
+}
+
+fn exported_with(preference: Option<bool>, options: ExportOptions) -> (lopdf::Document, usize) {
     let bytes = paged_gen::write_idml(&paged_gen::samples::strokes_fills::build()).unwrap();
     let mut document = idml_import::import_idml_doc(&bytes).unwrap();
     document.designmap.document_preference.overprint_black = preference;
@@ -51,7 +61,13 @@ fn exported(preference: Option<bool>) -> (lopdf::Document, usize) {
                     m: 0.0,
                     y: 0.0,
                     k: 1.0,
-                    rgb: Color::BLACK,
+                    // The profile's grey of black ink alone (11 % in sRGB).
+                    rgb: Color {
+                        r: 0.0122,
+                        g: 0.0122,
+                        b: 0.0122,
+                        a: 1.0,
+                    },
                     spot: None,
                 };
             }
@@ -76,10 +92,7 @@ fn exported(preference: Option<bool>) -> (lopdf::Document, usize) {
             srgb: None,
         },
         inks: ExportInkSettings::default(),
-        options: ExportOptions {
-            standard: PdfStandard::Pdf17,
-            ..Default::default()
-        },
+        options,
         doc_bleed: [0.0; 4],
         doc_slug: [0.0; 4],
     };
@@ -119,4 +132,26 @@ fn black_overprints_in_the_pdf_with_the_preference_on() {
     );
     assert_eq!(overprint_states(&off), 0, "off: [Black] knocks out");
     assert_eq!(built_on, built_off, "the build's list does not change");
+}
+
+#[test]
+fn full_black_is_rgb_black_where_the_srgb_export_asks() {
+    let srgb = |rich_black| ExportOptions {
+        standard: PdfStandard::Pdf17,
+        color_policy: ExportColorPolicy::ConvertToDestination,
+        destination: ColorDestination::Srgb,
+        rich_black,
+        ..Default::default()
+    };
+    let content = |doc: &lopdf::Document| -> String {
+        doc.get_pages()
+            .values()
+            .map(|id| String::from_utf8_lossy(&doc.get_page_content(*id).unwrap()).into_owned())
+            .collect()
+    };
+    let rich = content(&exported_with(Some(false), srgb(true)).0);
+    let plain = content(&exported_with(Some(false), srgb(false)).0);
+    assert!(rich.contains("0 0 0 rg"), "RGB black: {rich}");
+    assert!(!plain.contains("0 0 0 rg"), "the profile's grey: {plain}");
+    assert!(plain.contains("0.11"), "the profile's grey: {plain}");
 }

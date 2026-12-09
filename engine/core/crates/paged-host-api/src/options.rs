@@ -222,6 +222,10 @@ pub struct PdfExportOptions {
     /// Engine ADR 1377 — how effect rasters are compressed: `zip` (the
     /// default, lossless) or `jpeg` (at `jpegQuality`).
     pub effect_compression: Option<String>,
+    /// Engine ADR 1377 — under the `srgb` destination, a process colour of
+    /// 100 % black ink is written as RGB black, as a rich black shows,
+    /// not as the profile's grey of black ink alone; `None`: off.
+    pub rich_black: Option<bool>,
 }
 
 impl Default for PdfExportOptions {
@@ -263,6 +267,7 @@ impl Default for PdfExportOptions {
             icc_profiles: None,
             effect_dpi: None,
             effect_compression: None,
+            rich_black: None,
         }
     }
 }
@@ -369,6 +374,7 @@ impl PdfExportOptions {
                 &d.effect_compression,
                 &base.effect_compression,
             ),
+            rich_black: pick(&self.rich_black, &d.rich_black, &base.rich_black),
         }
     }
 
@@ -409,6 +415,7 @@ impl PdfExportOptions {
             icc_profiles: self.icc_profiles.clone(),
             effect_dpi: self.effect_dpi,
             effect_compression: self.effect_compression.clone(),
+            rich_black: self.rich_black,
             ..Default::default()
         }
     }
@@ -689,10 +696,12 @@ mod tests {
         // Engine ADR 1377 — one spelling from a script's object to the wire.
         let opts: PdfExportOptions = serde_json::from_str(
             r#"{"colorPolicy":"convertToDestination","colorDestination":"srgb",
-                "iccProfiles":"tagged","effectDpi":200,"effectCompression":"jpeg"}"#,
+                "iccProfiles":"tagged","effectDpi":200,"effectCompression":"jpeg",
+                "richBlack":true}"#,
         )
         .unwrap();
         let wire = opts.wire_options();
+        assert_eq!(wire.rich_black, Some(true));
         assert_eq!(wire.color_destination.as_deref(), Some("srgb"));
         assert_eq!(wire.icc_profiles.as_deref(), Some("tagged"));
         assert_eq!(wire.effect_dpi, Some(200.0));
@@ -706,6 +715,7 @@ mod tests {
             ),
             (None, None, None)
         );
+        assert_eq!(none.rich_black, None);
     }
 
     #[test]

@@ -1,13 +1,13 @@
 # ADR 1377 — Colour destination, ICC profiles and effect rasters are PDF options
 
 - **Status:** Accepted 2026-12-09.
-- **Scope:** `paged-export-pdf` (`ExportOptions::{destination, icc_profiles,
-  effect_jpeg_quality}`, `ColorDestination`, `IccProfiles`; `DocState::{icc_stream, icc_space,
+- **Scope:** `paged-compose` (`rich_black`), `paged-export-pdf` (`ExportOptions::{destination,
+  icc_profiles, effect_jpeg_quality, rich_black}`, `ColorDestination`, `IccProfiles`; `DocState::{icc_stream, icc_space,
   srgb_destination}`, the output intent, `image::write_effect_raster`), `paged-canvas` (the
-  wire's `colorDestination`, `iccProfiles`, `effectCompression`, `effectDpi`'s range),
-  `paged-host-api` (`PdfExportOptions`'s four fields; the profiles `press`, `proof`, `small`),
-  `paged-cli` (`--color-destination`, `--icc-profiles`, `--effect-dpi`,
-  `--effect-compression`), the publish module's `exportPdf`, `paged-compat-ids-dom`
+  wire's `colorDestination`, `iccProfiles`, `effectCompression`, `richBlack`, `effectDpi`'s
+  range), `paged-host-api` (`PdfExportOptions`'s five fields; the profiles `press`, `proof`,
+  `small`), `paged-cli` (`--color-destination`, `--icc-profiles`, `--effect-dpi`,
+  `--effect-compression`, `--rich-black`), the publish module's `exportPdf`, `paged-compat-ids-dom`
   (`includeICCProfiles`, `ICCProfiles`, the presets' mapping). PM-0022 phase 8; with
   [ADR 1355](1355-a-pdf-profile-carries-what-a-print-preset-sets.md) and
   [ADR 1359](1359-indesigns-presets-and-output-map-onto-pageds-and-coverage-counts-scripts.md).
@@ -19,6 +19,14 @@ The presets lane (ADR 1359) left these differences from InDesign 20.0.1's six pr
 - **Smallest File Size** converts every colour to sRGB, tags them with the sRGB profile, and
   writes effects (shadows, feathers) as JPEG soft masks at 200 ppi. paged kept CMYK and drew
   effects at 150 ppi, lossless.
+- **Black.** Converting to RGB, InDesign writes a colour of 100 % black ink, whatever its
+  other inks, as RGB black (0, 0, 0): its Appearance of Black preference at the default,
+  Output All Blacks as Rich Black, which scripting does not reach. Tints of black convert
+  through the profile as paged converts them. A probe (`[Black]` and process swatches,
+  exported with Smallest File Size and as JPEG) gave K 100, C 1 K 100, C 10 K 100 and
+  60/40/40/100 as 0 0 0, K 90 as 0.237, K 50 as 0.616 and K 10 as 0.928, where paged's
+  conversion gives 0.114 for K 100 and 0.239, 0.616 and 0.925 for the tints. That was nine of
+  the lane's eleven Smallest File Size pages below the bar: the black rectangles and text.
 - **ICC profiles.** InDesign's presets choose which colour spaces carry their profile
   (`includeICCProfiles`): High Quality Print only the pictures that carry one, Press Quality
   none, PDF/X-3 and X-4 the RGB ones, Smallest File Size all. paged tagged every CMYK colour
@@ -54,10 +62,18 @@ The presets lane (ADR 1359) left these differences from InDesign 20.0.1's six pr
    `press` writes no profile, `proof` the pictures' own; both draw effects at 200 ppi as JPEG.
    `standard`, `print`, `print-x1a` and `print-x3` are unchanged but for the output intent of a
    plain PDF.
-7. **The adapter** maps `pdfColorSpace` RGB onto `colorDestination: srgb`,
-   `includeICCProfiles` onto `iccProfiles` (a new member of `PDFExportPreference` and
-   `PDFExportPreset`, the enum `ICCProfiles` with InDesign's four values), and draws effects
-   at 300 ppi for PDF/X-4 and 200 otherwise, as JPEG where the pictures are.
+7. **`richBlack`** (off by default): under the sRGB destination every process colour of
+   100 % black ink is written as RGB black, its CMYK numbers kept in the list: fills,
+   strokes and text (`paged_compose::rich_black`, a pass over the page's list as output draws
+   it, after Overprint `[Black]`). Gradients, pictures, effects and spot inks keep their
+   conversion. Asked for under another destination it is refused, not ignored. The `small`
+   profile turns it on. paged's image exports do not offer it yet, though InDesign's JPEG
+   export draws black the same way (ADR 1378 records what that costs).
+8. **The adapter** maps `pdfColorSpace` RGB onto `colorDestination: srgb` and `richBlack`
+   (InDesign's default appearance of black), `includeICCProfiles` onto `iccProfiles` (a new
+   member of `PDFExportPreference` and `PDFExportPreset`, the enum `ICCProfiles` with
+   InDesign's four values), and draws effects at 300 ppi for PDF/X-4 and 200 otherwise, as
+   JPEG where the pictures are.
 
 ## Consequences
 
