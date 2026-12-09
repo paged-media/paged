@@ -90,6 +90,10 @@ pub struct ScriptReport {
     pub usage: Usage,
     /// Why the parser refused the script, when it did.
     pub parse_error: Option<String>,
+    /// The files its `#include` directives name and the folders its
+    /// `#includepath` ones do, as written (engine ADR 1370).
+    pub include_files: Vec<String>,
+    pub include_dirs: Vec<String>,
 }
 
 /// Parses with Boa, treating a parser panic as a refusal.
@@ -144,6 +148,8 @@ pub fn analyse(extension: &str, bytes: &[u8]) -> ScriptReport {
         host: d.host,
         usage,
         parse_error,
+        include_files: d.include_files.clone(),
+        include_dirs: d.include_dirs.clone(),
     }
 }
 
@@ -151,4 +157,12 @@ pub fn analyse(extension: &str, bytes: &[u8]) -> ScriptReport {
 pub fn is_script(name: &str) -> Option<String> {
     let ext = name.rsplit_once('.')?.1.to_ascii_lowercase();
     matches!(ext.as_str(), "jsx" | "jsxinc" | "js" | "idjs" | "jsxbin").then_some(ext)
+}
+
+/// Whether a file is an ExtendScript library a framework's scripts include
+/// (`.jsxlib`, IdExtenso's modules): the census reads it for the names it
+/// defines, and does not count it as a script (engine ADR 1370).
+pub fn is_library(name: &str) -> bool {
+    name.rsplit_once('.')
+        .is_some_and(|(_, ext)| ext.eq_ignore_ascii_case("jsxlib"))
 }

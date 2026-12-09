@@ -1,0 +1,22 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "footnote-story-offset",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "0dd7b829d9b68af1aff03d3045951090dc046349f5bb4a964e7eaaacb64bdb36",
+  "result": [
+    "InsertionPoint 10 true",
+    "2 4 11 A note."
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": []
+}

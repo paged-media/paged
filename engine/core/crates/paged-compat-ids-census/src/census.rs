@@ -29,6 +29,10 @@
 //! earlier file already had is counted once, so a vendored copy is not
 //! weighted twice; a script whose `#target` names another application is
 //! left out.
+//!
+//! A script takes in what it `#include`s, transitively (engine ADR 1370): the
+//! members an included file uses are the including script's too, in its row
+//! and in the member counts, once per including script.
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 
@@ -36,7 +40,7 @@ use sha2::{Digest, Sha256};
 
 use crate::sources::hex;
 use crate::usage::Feature;
-use crate::{analyse, Language, Method};
+use crate::{analyse, Language, Method, ScriptReport};
 
 /// When a member name may be published.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -95,14 +99,105 @@ pub struct Census {
     by_host: BTreeMap<&'static str, usize>,
     by_method: BTreeMap<&'static str, usize>,
     features: BTreeMap<Feature, usize>,
-    members: BTreeMap<String, MemberCount>,
-    /// Each script's member names and whether it uses ScriptUI (engine
-    /// ADR 1359): kept to say how many scripts every member they use is
+    /// Each script and whether it uses ScriptUI (engine ADR 1359), its
+    /// member names resolved with what it includes: kept to say how many
+    /// scripts every member they use is
     /// served for. Published as the kept members' indices only.
     scripts: Vec<ScriptMembers>,
     /// The member names each source's scripts define (engine ADR 1359): a
     /// framework defines in one file what the scripts beside it use.
     defined: Vec<BTreeSet<String>>,
+    /// Every file of each source by its path, a duplicate's too: the
+    /// members it uses and what it includes (engine ADR 1370), for the
+    /// scripts that include it. Never published.
+    files: Vec<BTreeMap<String, FileUses>>,
+}
+
+/// What one file uses and includes (engine ADR 1370).
+#[derive(Debug, Clone, Default)]
+struct FileUses {
+    get: BTreeSet<String>,
+    set: BTreeSet<String>,
+    call: BTreeSet<String>,
+    include_files: Vec<String>,
+    include_dirs: Vec<String>,
+}
+
+impl FileUses {
+    fn of(report: &ScriptReport) -> FileUses {
+        let keep =
+            |names: &BTreeSet<String>| names.iter().filter(|n| reportable(n)).cloned().collect();
+        FileUses {
+            get: keep(&report.usage.get),
+            set: keep(&report.usage.set),
+            call: keep(&report.usage.call),
+            include_files: report.include_files.clone(),
+            include_dirs: report.include_dirs.clone(),
+        }
+    }
+}
+
+/// The member counts and the scripts' member sets with what each script
+/// includes taken in (engine ADR 1370).
+#[derive(Debug, Default)]
+struct Resolved {
+    members: BTreeMap<String, MemberCount>,
+    scripts: Vec<ScriptMembers>,
+}
+
+/// How many `#include`s of the files read name a file of their source, and
+/// how many name none (another source's, a missing or an absolute path).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
+pub struct Includes {
+    pub followed: usize,
+    pub unresolved: usize,
+}
+
+/// `rel` joined onto the folder `base`, `.` and `..` resolved; `None` when
+/// it climbs above the source's root.
+fn join(base: &str, rel: &str) -> Option<String> {
+    let mut parts: Vec<&str> = base.split('/').filter(|p| !p.is_empty()).collect();
+    for p in rel.split('/') {
+        match p {
+            "" | "." => {}
+            ".." => {
+                parts.pop()?;
+            }
+            p => parts.push(p),
+        }
+    }
+    Some(parts.join("/"))
+}
+
+/// The file of `files` that `#include spec` in the file `from` names:
+/// beside `from`, then in each `#includepath` folder (relative to `from`);
+/// a name's case ignored, as the Mac's file system ignores it.
+fn resolve_include(
+    files: &BTreeMap<String, FileUses>,
+    from: &str,
+    spec: &str,
+    dirs: &[String],
+) -> Option<String> {
+    let absolute =
+        |p: &str| p.is_empty() || p.starts_with('/') || p.starts_with('~') || p.contains(':');
+    let spec = spec.replace('\\', "/");
+    if absolute(&spec) {
+        return None;
+    }
+    let base = from.rsplit_once('/').map_or("", |(d, _)| d);
+    let mut tries = vec![join(base, &spec)];
+    for d in dirs {
+        let d = d.replace('\\', "/");
+        if !absolute(&d) {
+            tries.push(join(base, &d).and_then(|folder| join(&folder, &spec)));
+        }
+    }
+    tries.into_iter().flatten().find_map(|t| {
+        if files.contains_key(&t) {
+            return Some(t);
+        }
+        files.keys().find(|k| k.eq_ignore_ascii_case(&t)).cloned()
+    })
 }
 
 /// One script's member set (engine ADR 1359): its reportable member names
@@ -111,8 +206,10 @@ pub struct Census {
 /// (`jsxbin`), which no compatible runtime runs.
 #[derive(Debug, Clone, Default, PartialEq, Eq, PartialOrd, Ord)]
 struct ScriptMembers {
-    /// The source the script belongs to (never published).
+    /// The source the script belongs to and its path there (never
+    /// published).
     source: usize,
+    rel: String,
     names: BTreeSet<String>,
     script_ui: bool,
     jsxbin: bool,
@@ -143,18 +240,47 @@ impl Census {
         });
     }
 
+    /// Adds one library file of the current source (engine ADR 1370): the
+    /// names it defines leave the rows of the source's scripts, as a
+    /// script's own definitions do; it is no script of its own.
+    pub fn define(&mut self, rel: &str, bytes: &[u8]) {
+        let digest: [u8; 32] = Sha256::digest(bytes).into();
+        let source = self.sources.last().expect("a source before its files");
+        self.input
+            .push(format!("{}\t{}\t{}\n", source.name, rel, hex(&digest)));
+        let report = analyse("jsx", bytes);
+        let source_index = self.sources.len() - 1;
+        self.file(source_index, rel, &report);
+        self.defined[source_index].extend(report.usage.defined.iter().cloned());
+    }
+
+    /// Records what the file `rel` of source `source` uses and includes.
+    fn file(&mut self, source: usize, rel: &str, report: &ScriptReport) {
+        if self.defined.len() <= source {
+            self.defined.resize_with(source + 1, BTreeSet::new);
+        }
+        if self.files.len() <= source {
+            self.files.resize_with(source + 1, BTreeMap::new);
+        }
+        self.files[source].insert(rel.replace('\\', "/"), FileUses::of(report));
+    }
+
     /// Adds one file of the current source.
     pub fn add(&mut self, rel: &str, extension: &str, bytes: &[u8]) {
         let digest: [u8; 32] = Sha256::digest(bytes).into();
-        let source = self.sources.last_mut().expect("a source before its files");
+        let source = self.sources.last().expect("a source before its files");
         self.input
             .push(format!("{}\t{}\t{}\n", source.name, rel, hex(&digest)));
+        let report = analyse(extension, bytes);
+        let source_index = self.sources.len() - 1;
+        // A duplicate's uses too: a script may include it by its own path.
+        self.file(source_index, rel, &report);
+        let source = &mut self.sources[source_index];
         source.files += 1;
         if !self.seen.insert(digest) {
             source.duplicates += 1;
             return;
         }
-        let report = analyse(extension, bytes);
         // A local aid; the census itself keeps no path.
         if std::env::var_os("PAGED_IDS_CENSUS_DEBUG").is_some() {
             eprintln!(
@@ -177,7 +303,6 @@ impl Census {
             Method::Lexical => source.lexical += 1,
             Method::Jsxbin => source.jsxbin += 1,
         }
-        let repo = source.name.clone();
         *self
             .by_extension
             .entry(report.extension.clone())
@@ -188,30 +313,78 @@ impl Census {
             *self.features.entry(*f).or_default() += 1;
         }
         let u = &report.usage;
-        let source_index = self.sources.len() - 1;
-        if self.defined.len() <= source_index {
-            self.defined.resize_with(source_index + 1, BTreeSet::new);
-        }
         self.defined[source_index].extend(u.defined.iter().cloned());
-        let mut own = ScriptMembers {
+        self.scripts.push(ScriptMembers {
             source: source_index,
+            rel: rel.replace('\\', "/"),
             script_ui: u.flags.contains(&Feature::ScriptUi),
             jsxbin: report.method == Method::Jsxbin,
             ..ScriptMembers::default()
-        };
-        for name in u.members() {
-            if !reportable(name) {
-                continue;
+        });
+    }
+
+    /// Each script's members with those of the files it includes,
+    /// transitively, and the member counts over those sets: a member counts
+    /// once for each script that uses it, itself or through what it
+    /// includes (engine ADRs 1344, 1370).
+    fn resolved(&self) -> Resolved {
+        let mut r = Resolved::default();
+        for s in &self.scripts {
+            let files = &self.files[s.source];
+            let mut uses = FileUses::default();
+            let mut seen: BTreeSet<String> = BTreeSet::new();
+            let mut stack = vec![s.rel.clone()];
+            while let Some(rel) = stack.pop() {
+                if !seen.insert(rel.clone()) {
+                    continue;
+                }
+                let Some(f) = files.get(&rel) else { continue };
+                uses.get.extend(f.get.iter().cloned());
+                uses.set.extend(f.set.iter().cloned());
+                uses.call.extend(f.call.iter().cloned());
+                stack.extend(
+                    f.include_files
+                        .iter()
+                        .filter_map(|i| resolve_include(files, &rel, i, &f.include_dirs)),
+                );
             }
-            own.names.insert(name.to_owned());
-            let m = self.members.entry(name.to_owned()).or_default();
-            m.scripts += 1;
-            m.repos.insert(repo.clone());
-            m.get += usize::from(u.get.contains(name));
-            m.set += usize::from(u.set.contains(name));
-            m.call += usize::from(u.call.contains(name));
+            let names: BTreeSet<String> = uses
+                .get
+                .iter()
+                .chain(&uses.set)
+                .chain(&uses.call)
+                .cloned()
+                .collect();
+            let repo = &self.sources[s.source].name;
+            for name in &names {
+                let m = r.members.entry(name.clone()).or_default();
+                m.scripts += 1;
+                m.repos.insert(repo.clone());
+                m.get += usize::from(uses.get.contains(name));
+                m.set += usize::from(uses.set.contains(name));
+                m.call += usize::from(uses.call.contains(name));
+            }
+            r.scripts.push(ScriptMembers { names, ..s.clone() });
         }
-        self.scripts.push(own);
+        r
+    }
+
+    /// The `#include`s of every file read: followed to a file of their
+    /// source, or not found there.
+    pub fn includes(&self) -> Includes {
+        let mut n = Includes::default();
+        for files in &self.files {
+            for (rel, f) in files {
+                for i in &f.include_files {
+                    if resolve_include(files, rel, i, &f.include_dirs).is_some() {
+                        n.followed += 1;
+                    } else {
+                        n.unresolved += 1;
+                    }
+                }
+            }
+        }
+        n
     }
 
     /// The sha256 of the input set: every file's source, path and content
@@ -247,8 +420,11 @@ impl Census {
         self.features.get(&f).copied().unwrap_or(0)
     }
 
-    fn kept(&self, rules: Rules) -> impl Iterator<Item = (&String, &MemberCount)> {
-        self.members.iter().filter(move |(_, m)| {
+    fn kept(
+        members: &BTreeMap<String, MemberCount>,
+        rules: Rules,
+    ) -> impl Iterator<Item = (&String, &MemberCount)> {
+        members.iter().filter(move |(_, m)| {
             m.scripts >= rules.min_scripts && m.repos.len() >= rules.min_repositories
         })
     }
@@ -256,8 +432,8 @@ impl Census {
     /// The `n` members most scripts use that the rules publish, as (name,
     /// scripts, repositories).
     pub fn top(&self, rules: Rules, n: usize) -> Vec<(String, usize, usize)> {
-        let mut all: Vec<_> = self
-            .kept(rules)
+        let resolved = self.resolved();
+        let mut all: Vec<_> = Census::kept(&resolved.members, rules)
             .map(|(k, m)| (k.clone(), m.scripts, m.repos.len()))
             .collect();
         all.sort_by(|a, b| b.1.cmp(&a.1).then_with(|| a.0.cmp(&b.0)));
@@ -276,7 +452,9 @@ impl Census {
         let files: usize = self.sources.iter().map(|s| s.files).sum();
         let duplicates: usize = self.sources.iter().map(|s| s.duplicates).sum();
         let other: usize = self.sources.iter().map(|s| s.other_host).sum();
-        let kept = self.kept(rules).count();
+        let resolved = self.resolved();
+        let kept = Census::kept(&resolved.members, rules).count();
+        let includes = self.includes();
         let mut o = String::new();
         o.push_str("{\n  \"schema\": \"paged.ids-census/1\",\n");
         o.push_str(&format!(
@@ -289,18 +467,22 @@ impl Census {
             "  \"rules\": {{\"minScripts\": {}, \"minRepositories\": {}, \
              \"duplicates\": \"a file whose bytes an earlier file had is counted once\", \
              \"hosts\": \"a script whose #target names another application is left out\", \
-             \"members\": \"identifier names only, with counts; no snippet, path, script identifier or comment\"}},\n",
+             \"members\": \"identifier names only, with counts; no snippet, path, script identifier or comment\", \
+             \"includes\": \"a script takes in the members of the files it #includes, transitively: in its row and in the counts, once per including script\"}},\n",
             rules.min_scripts, rules.min_repositories
         ));
         o.push_str(&format!(
             "  \"totals\": {{\"sources\": {}, \"files\": {files}, \"duplicates\": {duplicates}, \"otherHost\": {other}, \
-             \"scripts\": {}, \"parsed\": {}, \"lexical\": {}, \"jsxbin\": {}, \"membersSeen\": {}, \"membersKept\": {kept}}},\n",
+             \"scripts\": {}, \"parsed\": {}, \"lexical\": {}, \"jsxbin\": {}, \"membersSeen\": {}, \"membersKept\": {kept}, \
+             \"includesFollowed\": {}, \"includesUnresolved\": {}}},\n",
             self.sources.len(),
             self.scripts(),
             self.method_count(Method::Parsed),
             self.method_count(Method::Lexical),
             self.method_count(Method::Jsxbin),
-            self.members.len(),
+            resolved.members.len(),
+            includes.followed,
+            includes.unresolved,
         ));
         let parts: Vec<String> = self
             .by_extension
@@ -339,8 +521,7 @@ impl Census {
             .collect();
         o.push_str(&rows.join(",\n"));
         o.push_str("\n  ],\n  \"members\": {\n");
-        let rows: Vec<String> = self
-            .kept(rules)
+        let rows: Vec<String> = Census::kept(&resolved.members, rules)
             .map(|(k, m)| {
                 format!(
                     "    {}: {{\"scripts\": {}, \"repos\": {}, \"get\": {}, \"set\": {}, \"call\": {}}}",
@@ -355,7 +536,7 @@ impl Census {
             .collect();
         o.push_str(&rows.join(",\n"));
         o.push_str("\n  },\n");
-        o.push_str(&self.scripts_json(rules));
+        o.push_str(&self.scripts_json(&resolved, rules));
         o.push_str("}\n");
         o
     }
@@ -367,13 +548,12 @@ impl Census {
     /// its row, as it is out of `members`, and so is a member a script of
     /// the same source defines (a function assigned to it, an object
     /// literal's method or key): the script's own, not the object model's.
-    fn scripts_json(&self, rules: Rules) -> String {
-        let kept: BTreeMap<&str, usize> = self
-            .kept(rules)
+    fn scripts_json(&self, resolved: &Resolved, rules: Rules) -> String {
+        let kept: BTreeMap<&str, usize> = Census::kept(&resolved.members, rules)
             .enumerate()
             .map(|(i, (k, _))| (k.as_str(), i))
             .collect();
-        let mut rows: Vec<(Vec<usize>, bool, bool)> = self
+        let mut rows: Vec<(Vec<usize>, bool, bool)> = resolved
             .scripts
             .iter()
             .map(|s| {
@@ -404,7 +584,7 @@ impl Census {
             .collect();
         format!(
             "  \"scripts\": {{\"about\": \"one row per script, sorted: the indices of the members it uses \
-             in `members` (by name) but those a script of its source defines, and whether it uses \
+             in `members` (by name), what it includes taken in, but those a script of its source defines, and whether it uses \
              ScriptUI or is compiled; no path, order or identifier of a script\", \"rows\": [\n{}\n  ]}}\n",
             lines.join(",\n")
         )
@@ -440,11 +620,13 @@ pub fn add_dir(census: &mut Census, name: &str, dir: &std::path::Path) {
         .map(|s| s.to_string())
         .collect();
     for (rel, path) in crate::sources::files(dir, &globs, &[]) {
-        let Some(ext) = crate::is_script(&rel) else {
+        let Ok(bytes) = std::fs::read(&path) else {
             continue;
         };
-        if let Ok(bytes) = std::fs::read(&path) {
+        if let Some(ext) = crate::is_script(&rel) {
             census.add(&rel, &ext, &bytes);
+        } else if crate::is_library(&rel) {
+            census.define(&rel, &bytes);
         }
     }
 }
@@ -485,6 +667,116 @@ mod tests {
             .count();
         assert_eq!(with_shared, 3);
         assert!(rows.iter().all(|r| r.get("scriptUI").is_none()));
+    }
+
+    /// Engine ADR 1370 — a `.jsxlib` library defines for its source's
+    /// scripts (IdExtenso's `$$.unload` in an object literal) and is no
+    /// script itself.
+    #[test]
+    fn a_library_defines_and_is_no_script() {
+        let mut c = Census::new();
+        c.source("a", None, None);
+        c.define(
+            "core/$$.Root.jsxlib",
+            b"var api = { unload: function unload_b_B() { return 1; } };",
+        );
+        for n in 0..3 {
+            c.add(
+                &format!("{n}.jsx"),
+                "jsx",
+                format!("$$.unload(); app.quit(); // {n}").as_bytes(),
+            );
+        }
+        c.source("b", None, None);
+        c.add("x.jsx", "jsx", b"$$.unload(); app.quit();");
+        let v: serde_json::Value =
+            serde_json::from_str(&c.to_json(Rules::PUBLIC, "-", "-")).unwrap();
+        let rows = v["scripts"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 4, "the library is no script");
+        let members: Vec<&String> = v["members"].as_object().unwrap().keys().collect();
+        let quit = members.iter().position(|m| *m == "quit").unwrap();
+        let unload = members.iter().position(|m| *m == "unload").unwrap();
+        // Source a's scripts use quit only; b, without the library, both.
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r["m"] == serde_json::json!([quit]))
+                .count(),
+            3
+        );
+        assert_eq!(
+            rows.iter()
+                .filter(|r| r["m"].as_array().unwrap().len() == 2
+                    && r["m"]
+                        .as_array()
+                        .unwrap()
+                        .contains(&serde_json::json!(unload)))
+                .count(),
+            1
+        );
+        assert!(crate::is_library("lib/$$.Root.JSXLIB") && !crate::is_library("a.jsxinc"));
+    }
+
+    /// Engine ADR 1370 — a script takes in what it includes, transitively
+    /// (IdExtenso's scripts include `$$.jsxinc`, which includes the core
+    /// libraries): their members are in its row and count once for it; a
+    /// library's definitions still leave the row.
+    #[test]
+    fn a_script_takes_in_what_it_includes() {
+        let mut c = Census::new();
+        c.source("a", None, None);
+        c.add("$$.jsxinc", "jsxinc", b"#include 'core/$$.Root.jsxlib'\n");
+        c.define(
+            "core/$$.Root.jsxlib",
+            b"var api = { unload: function () { app.panels.add(); } };\n#include 'Env.jsxlib'\n",
+        );
+        c.define("core/Env.jsxlib", b"$.global.os = $.os.name;\n");
+        c.add(
+            "tests/T.jsx",
+            "jsx",
+            b"#include '../$$.jsxinc'\n#include '~/elsewhere.jsx'\n$$.unload(); app.quit();\n",
+        );
+        c.add(
+            "tests/Lone.jsx",
+            "jsx",
+            b"#include '../CORE/env.JSXLIB'\napp.quit();\n",
+        );
+        let v: serde_json::Value =
+            serde_json::from_str(&c.to_json(Rules::LOCAL, "-", "-")).unwrap();
+        let members = v["members"].as_object().unwrap();
+        let names: Vec<&String> = members.keys().collect();
+        let count = |n: &str| members[n]["scripts"].as_u64().unwrap();
+        // The jsxinc and T take in Root; all three take in Env.
+        assert_eq!((count("panels"), count("name"), count("quit")), (2, 3, 2));
+        assert_eq!(
+            count("unload"),
+            1,
+            "the library's key defines, it is no use"
+        );
+        let row = |want: &[&str]| -> serde_json::Value {
+            want.iter()
+                .map(|w| names.iter().position(|n| n == w).unwrap())
+                .collect()
+        };
+        let rows = v["scripts"]["rows"].as_array().unwrap();
+        assert_eq!(rows.len(), 3, "libraries are no scripts");
+        for want in [
+            &["add", "global", "name", "os", "panels"][..],
+            &["add", "global", "name", "os", "panels", "quit"],
+            &["global", "name", "os", "quit"],
+        ] {
+            assert!(
+                rows.iter().any(|r| r["m"] == row(want)),
+                "{want:?} in {rows:?}"
+            );
+        }
+        assert_eq!(
+            c.includes(),
+            Includes {
+                followed: 4,
+                unresolved: 1
+            }
+        );
+        assert_eq!(v["totals"]["includesFollowed"], 4);
     }
 
     #[test]

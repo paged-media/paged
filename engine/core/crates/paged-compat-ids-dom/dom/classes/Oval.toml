@@ -6,3 +6,9 @@ address = "frame"
 specifier = "oval"
 
 
+
+# The contours of its path (engine ADR 1372).
+[[member]]
+name = "paths"
+type = "Paths"
+bind = "native:paths"

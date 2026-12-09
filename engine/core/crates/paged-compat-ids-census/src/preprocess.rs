@@ -84,6 +84,10 @@ pub struct Directives {
     pub target_engine: bool,
     /// `#include`, `#includepath` and their `//@` spellings.
     pub includes: usize,
+    /// The files `#include` names, as written (engine ADR 1370).
+    pub include_files: Vec<String>,
+    /// The folders `#includepath` names, as written.
+    pub include_dirs: Vec<String>,
     /// The file is compiled ExtendScript (`@JSXBIN@`).
     pub jsxbin: bool,
     /// ExtendScript's multi-line string literals (`'''…'''`, `"""…"""`).
@@ -135,6 +139,15 @@ fn directive(line: &str) -> Option<(&str, &str)> {
         }
         _ => None,
     }
+}
+
+/// A directive's value without its quotes and a closing `;`.
+fn unquoted(value: &str) -> &str {
+    value
+        .trim()
+        .trim_end_matches(';')
+        .trim()
+        .trim_matches(|c| c == '"' || c == '\'')
 }
 
 /// Replaces each triple-quoted string with an empty string literal, keeping
@@ -216,6 +229,8 @@ pub fn preprocess(text: &str) -> Preprocessed {
         host: Host::Unnamed,
         target_engine: false,
         includes: 0,
+        include_files: Vec::new(),
+        include_dirs: Vec::new(),
         jsxbin,
         triple_quoted,
         for_each,
@@ -235,7 +250,20 @@ pub fn preprocess(text: &str) -> Preprocessed {
                 match name {
                     "target" => d.host = Host::from_target(value),
                     "targetengine" => d.target_engine = true,
-                    "include" | "includepath" => d.includes += 1,
+                    "include" => {
+                        d.includes += 1;
+                        d.include_files.push(unquoted(value).to_owned());
+                    }
+                    "includepath" => {
+                        d.includes += 1;
+                        d.include_dirs.extend(
+                            unquoted(value)
+                                .split(';')
+                                .map(str::trim)
+                                .filter(|p| !p.is_empty())
+                                .map(str::to_owned),
+                        );
+                    }
                     _ => {}
                 }
                 out.extend(std::iter::repeat_n(' ', line.chars().count()));
@@ -263,6 +291,8 @@ mod tests {
         assert_eq!(p.directives.host, Host::InDesign);
         assert!(p.directives.target_engine);
         assert_eq!(p.directives.includes, 2);
+        assert_eq!(p.directives.include_files, ["lib.jsxinc"]);
+        assert_eq!(p.directives.include_dirs, ["a", "b"]);
         assert!(!p.directives.jsxbin);
         assert_eq!(p.source.matches(['\n', '\r']).count(), 5);
         assert!(p.source.ends_with("var a = 1;\n"));

@@ -1,32 +1,45 @@
 {
   "about": "The InDesign Server scripting conformance ratchet (engine ADR 1326): each case of engine/core/corpus/ids-scripts replayed through a runner and compared with InDesign's recording, per dimension. Statuses only rise; PAGED_IDS_CONFORMANCE_WRITE=1 cargo nextest run -p paged-compat-ids-dom --test conformance rewrites this file.",
-  "cases": 53,
+  "cases": 65,
   "dimensions": {
     "console": {
-      "pass": 53
+      "pass": 65
     },
     "error": {
-      "pass": 53
+      "pass": 65
     },
     "exports": {
-      "n/a": 41,
-      "pass": 12
+      "n/a": 47,
+      "pass": 18
     },
     "pdf": {
-      "n/a": 49,
-      "pass": 4
+      "fail": 2,
+      "n/a": 57,
+      "pass": 6
     },
     "result": {
-      "pass": 53
+      "pass": 65
     },
     "state": {
       "fail": 1,
-      "n/a": 9,
-      "pass": 43
+      "n/a": 15,
+      "pass": 49
     }
   },
-  "passing": 52,
+  "passing": 61,
   "results": {
+    "active-script": {
+      "console": "pass",
+      "covers": [
+        "activeScript",
+        "description"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
     "anchored-objects": {
       "console": "pass",
       "covers": [
@@ -94,6 +107,27 @@
       "result": "pass",
       "state": "pass"
     },
+    "corner-options": {
+      "console": "pass",
+      "covers": [
+        "topLeftCornerOption",
+        "topRightCornerOption",
+        "bottomLeftCornerOption",
+        "bottomRightCornerOption",
+        "topLeftCornerRadius",
+        "topRightCornerRadius",
+        "bottomLeftCornerRadius",
+        "bottomRightCornerRadius",
+        "CornerOptions"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": {
+        "fail": "output/corners.pdf: page 1: mean ΔE 0.71 (≤ 1), p99 ΔE 4.76 (≤ 2.5), SSIM 0.9947 (≥ 0.99)"
+      },
+      "result": "pass",
+      "state": "pass"
+    },
     "data-merge": {
       "console": "pass",
       "covers": [
@@ -156,6 +190,18 @@
       "covers": [
         "console",
         "$"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "enum-aliases": {
+      "console": "pass",
+      "covers": [
+        "enumerations",
+        "aliases"
       ],
       "error": "pass",
       "exports": "n/a",
@@ -282,6 +328,18 @@
       "result": "pass",
       "state": "pass"
     },
+    "footnote-story-offset": {
+      "console": "pass",
+      "covers": [
+        "storyOffset",
+        "Footnote"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
     "footnotes": {
       "console": "pass",
       "covers": [
@@ -289,6 +347,39 @@
         "Footnote",
         "contents",
         "footnoteOptions"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "graphic-scales": {
+      "console": "pass",
+      "covers": [
+        "absoluteHorizontalScale",
+        "absoluteVerticalScale",
+        "horizontalScale",
+        "verticalScale"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "pass",
+      "result": "pass",
+      "state": "pass"
+    },
+    "graphics": {
+      "console": "pass",
+      "covers": [
+        "allGraphics",
+        "graphics",
+        "itemLink",
+        "imageTypeName",
+        "Link.parent",
+        "place",
+        "pdfPlacePreferences",
+        "pdfAttributes",
+        "pageNumber"
       ],
       "error": "pass",
       "exports": "n/a",
@@ -480,6 +571,32 @@
       "error": "pass",
       "exports": "n/a",
       "pdf": "n/a",
+      "result": "pass",
+      "state": "pass"
+    },
+    "paths": {
+      "console": "pass",
+      "covers": [
+        "paths",
+        "pathPoints",
+        "entirePath",
+        "pathType",
+        "PathType",
+        "anchor",
+        "leftDirection",
+        "rightDirection",
+        "pointType",
+        "PointType",
+        "paths.add",
+        "pathPoints.add",
+        "Path.remove",
+        "PathPoint.remove"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": {
+        "fail": "output/paths.pdf: page 1: mean ΔE 0.13 (≤ 1), p99 ΔE 3.94 (≤ 2.5), SSIM 0.9973 (≥ 0.99)"
+      },
       "result": "pass",
       "state": "pass"
     },
@@ -751,11 +868,62 @@
       "result": "pass",
       "state": "pass"
     },
+    "transparency": {
+      "console": "pass",
+      "covers": [
+        "transparencySettings",
+        "fillTransparencySettings",
+        "strokeTransparencySettings",
+        "contentTransparencySettings",
+        "blendingSettings",
+        "blendMode",
+        "opacity",
+        "BlendMode",
+        "generalPreferences",
+        "ungroupRemembersLayers",
+        "uiBrightnessPreference"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": {
+        "fail": "output/transparency.pdf: page 1: mean ΔE 0.30 (≤ 1), p99 ΔE 2.77 (≤ 2.5), SSIM 0.9994 (≥ 0.99)"
+      },
+      "result": "pass",
+      "state": "pass"
+    },
+    "ucf-package": {
+      "console": "pass",
+      "covers": [
+        "packageUCF",
+        "unpackageUCF"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
     "uncaught-error": {
       "console": "pass",
       "covers": [
         "errors",
         "#include"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
+    "unit-value": {
+      "console": "pass",
+      "covers": [
+        "UnitValue",
+        "as",
+        "convert",
+        "baseUnit",
+        "reflect",
+        "number"
       ],
       "error": "pass",
       "exports": "n/a",
@@ -823,6 +991,19 @@
       "result": "pass",
       "state": "pass"
     },
+    "uxp-require": {
+      "console": "pass",
+      "covers": [
+        "require",
+        "uxp.storage",
+        "os"
+      ],
+      "error": "pass",
+      "exports": "pass",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
+    },
     "xml-elements": {
       "console": "pass",
       "covers": [
@@ -870,6 +1051,29 @@
       "state": {
         "fail": "state.documents[0].stories[1]: InDesign \"Dear ﻿Grace﻿, now only ﻿5.00﻿!\", paged \"Dear Grace, now only 5.00!\""
       }
+    },
+    "xml-objects": {
+      "console": "pass",
+      "covers": [
+        "XML",
+        "XMLList",
+        "toXMLString",
+        "xpath",
+        "children",
+        "text",
+        "elements",
+        "attribute",
+        "descendants",
+        "appendChild",
+        "copy",
+        "prettyPrinting",
+        "prettyIndent"
+      ],
+      "error": "pass",
+      "exports": "n/a",
+      "pdf": "n/a",
+      "result": "pass",
+      "state": "n/a"
     }
   },
   "runner": "adapter",

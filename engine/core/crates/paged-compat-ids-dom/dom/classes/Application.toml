@@ -54,6 +54,18 @@ name = "pdfExportPreferences"
 type = "PDFExportPreference"
 bind = "native:pdf-export-preferences"
 
+# The general preferences, kept for the session (engine ADR 1374).
+[[member]]
+name = "generalPreferences"
+type = "GeneralPreference"
+bind = "native:general-preferences"
+
+# What a PDF placed shows, kept for the session (engine ADR 1373).
+[[member]]
+name = "pdfPlacePreferences"
+type = "PDFPlacePreference"
+bind = "native:pdf-place-preferences"
+
 # The JPEG and PNG export preferences, kept for the session like every
 # application preference; `exportFile` reads them (engine ADR 1359).
 [[member]]
@@ -210,3 +222,25 @@ bind = "native:preflight-profiles"
 name = "preflightProcesses"
 type = "PreflightProcesses"
 bind = "native:preflight-processes"
+
+# The file of the script running (engine ADR 1370): the script's own, or a
+# file `doScript` runs; script text has none (InDesign's 30490). A new File
+# on every read, as InDesign answers.
+[[member]]
+name = "activeScript"
+type = "file"
+bind = "native:active-script"
+
+# A folder packed as a UCF container with a MIME type, and a container
+# unpacked into a folder (engine ADR 1370, the engine's UCF container).
+[[member]]
+name = "packageUCF"
+kind = "method"
+type = "undefined"
+bind = "native:package-ucf"
+
+[[member]]
+name = "unpackageUCF"
+kind = "method"
+type = "undefined"
+bind = "native:unpackage-ucf"

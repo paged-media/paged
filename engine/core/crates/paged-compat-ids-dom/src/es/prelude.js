@@ -577,4 +577,250 @@
       configurable: true,
     });
   }
+  // ExtendScript's `description` is the message under a second name
+  // (engine ADR 1370): read it, or write it and the message changes too.
+  Object.defineProperty(Error.prototype, "description", {
+    get: function () {
+      return this.message;
+    },
+    set: function (v) {
+      this.message = v;
+    },
+    enumerable: false,
+    configurable: true,
+  });
+
+  // --- UnitValue -----------------------------------------------------------
+  // ExtendScript's measurement value (engine ADR 1371): a number and a unit,
+  // converted through points, with the spellings and factors InDesign
+  // 20.0.1's runtime answers. A pixel is the value's `baseUnit` (1/72 inch
+  // unless set), a percent a hundredth of it; an unknown unit is `?` and
+  // converts one to one. ExtendScript overloads the operators on a
+  // UnitValue; JavaScript cannot, so in an expression a UnitValue is its
+  // number (`valueOf`), in its own unit.
+  var UNITS = [
+    ["in", 72, "inch", "inches"],
+    ["ft", 864, "foot", "feet"],
+    ["yd", 2592, "yard", "yards"],
+    ["mi", 4561920, "mile", "miles"],
+    ["mm", 72 / 25.4, "millimeter", "millimeters"],
+    ["cm", 720 / 25.4, "centimeter", "centimeters"],
+    ["m", 72000 / 25.4, "meter", "meters"],
+    ["km", 72000000 / 25.4, "kilometer", "kilometers"],
+    ["pt", 1, "point", "points"],
+    ["pc", 12, "pica", "picas"],
+    ["tpt", 72 / 72.27, "traditional point", "traditional points"],
+    ["tpc", 864 / 72.27, "traditional pica", "traditional picas"],
+    ["ci", 12.7872, "cicero", "ciceros"],
+    ["px", 0, "pixel", "pixels"],
+    ["%", 0, "percent"],
+  ];
+  // The abbreviation of a unit's spelling (any case), or null.
+  function unitOf(text) {
+    var t = String(text)
+      .replace(/^\s+|\s+$/g, "")
+      .toLowerCase();
+    for (var i = 0; i < UNITS.length; i++) {
+      for (var j = 0; j < UNITS[i].length; j++) {
+        if (j !== 1 && UNITS[i][j] === t) return UNITS[i][0];
+      }
+    }
+    return null;
+  }
+  var SLOT = typeof Symbol === "function" ? Symbol("unitValue") : "__unitValue";
+  // Points per unit of `v`'s type.
+  function perUnit(v, type) {
+    if (type === "?") return 1;
+    if (type === "px" || type === "%") {
+      var base = v[SLOT].base;
+      var px = base ? base[SLOT].value * perUnit(base, base[SLOT].type) : 1;
+      return type === "px" ? px : px / 100;
+    }
+    for (var i = 0; i < UNITS.length; i++) {
+      if (UNITS[i][0] === type) return UNITS[i][1];
+    }
+    return 1;
+  }
+  var NUMBER = /^\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)\s*(.*?)\s*$/;
+  function UnitValue(value, unit) {
+    // Called as a function: the same arguments, as many (one is the text
+    // form, "3 mm").
+    if (!(this instanceof UnitValue)) {
+      return arguments.length === 0
+        ? new UnitValue()
+        : arguments.length === 1
+          ? new UnitValue(value)
+          : new UnitValue(value, unit);
+    }
+    var slot = { value: 0, type: "?", base: null };
+    if (value instanceof UnitValue) {
+      slot.value = value[SLOT].value;
+      slot.type = value[SLOT].type;
+    } else if (typeof value === "string" && arguments.length < 2) {
+      // "3 mm": a number and a known unit, or nothing.
+      var m = NUMBER.exec(value);
+      var type = m && m[2] !== "" ? unitOf(m[2]) : null;
+      if (type) {
+        slot.value = Number(m[1]);
+        slot.type = type;
+      }
+    } else if (arguments.length >= 2) {
+      // A value and a unit: an unknown unit keeps the value, as `?`.
+      slot.value = Number(value);
+      slot.type = unitOf(unit) || "?";
+    }
+    Object.defineProperty(this, SLOT, { value: slot });
+  }
+  define(
+    UnitValue.prototype,
+    "value",
+    function () {
+      return this[SLOT].value;
+    },
+    function (v) {
+      this[SLOT].value = Number(v);
+    },
+  );
+  define(UnitValue.prototype, "type", function () {
+    return this[SLOT].type;
+  });
+  define(
+    UnitValue.prototype,
+    "baseUnit",
+    function () {
+      return this[SLOT].base || new UnitValue(1 / 72, "in");
+    },
+    function (v) {
+      this[SLOT].base = v instanceof UnitValue ? v : new UnitValue(v);
+    },
+  );
+  function target(unit) {
+    var type = unit === undefined || unit === null ? null : unitOf(unit);
+    if (!type) N.cannotConvert();
+    return type;
+  }
+  method(UnitValue.prototype, "as", function (unit) {
+    var type = target(unit);
+    var s = this[SLOT];
+    return (s.value * perUnit(this, s.type)) / perUnit(this, type);
+  });
+  method(UnitValue.prototype, "convert", function (unit) {
+    var value = this.as(unit);
+    this[SLOT].value = value;
+    this[SLOT].type = target(unit);
+    return true;
+  });
+  method(UnitValue.prototype, "toString", function () {
+    var s = this[SLOT];
+    return s.type === "?"
+      ? "UnitValue " + s.value.toFixed(6)
+      : s.value + " " + s.type;
+  });
+  method(UnitValue.prototype, "valueOf", function () {
+    return this[SLOT].value;
+  });
+  Object.defineProperty(global, "UnitValue", {
+    value: UnitValue,
+    writable: true,
+    enumerable: false,
+    configurable: true,
+  });
+
+  // --- reflect -------------------------------------------------------------
+  // Every object's `reflect` (engine ADR 1371): its class's name and its
+  // properties and methods as ReflectionInfo objects. An object of
+  // InDesign's DOM answers from the adapter's description (dom/mod.rs calls
+  // `Reflection` through the global below); any other object lists its own
+  // properties and the four every object has.
+  function ReflectionInfo(name, type, dataType) {
+    this.name = name;
+    this.type = type;
+    this.dataType = dataType;
+    this.isCollection = false;
+    this.description = "";
+    this.help = "";
+  }
+  method(ReflectionInfo.prototype, "toString", function () {
+    return this.name;
+  });
+  function Reflection(name, properties, methods) {
+    this.name = name;
+    this.description = "";
+    this.help = "";
+    this.sampleCode = "";
+    this.sampleFile = "";
+    this.properties = properties;
+    this.methods = methods;
+  }
+  method(Reflection.prototype, "find", function (name) {
+    var all = this.properties.concat(this.methods);
+    for (var i = 0; i < all.length; i++) {
+      if (all[i].name === name) return all[i];
+    }
+    return null;
+  });
+  method(Reflection.prototype, "toString", function () {
+    return this.name;
+  });
+  // `[name, type, dataType]` lists as a reflection.
+  function reflection(name, properties, methods) {
+    function infos(list) {
+      var out = [];
+      for (var i = 0; i < list.length; i++) {
+        out.push(new ReflectionInfo(list[i][0], list[i][1], list[i][2]));
+      }
+      return out;
+    }
+    return new Reflection(name, infos(properties), infos(methods));
+  }
+  Object.defineProperty(global, "__pagedReflection", {
+    value: reflection,
+    enumerable: false,
+    configurable: false,
+    writable: false,
+  });
+  Object.defineProperty(Object.prototype, "reflect", {
+    get: function () {
+      var o = Object(this);
+      var tag = Object.prototype.toString.call(o).slice(8, -1);
+      var name =
+        typeof o === "function"
+          ? "Function"
+          : o instanceof UnitValue
+            ? "UnitValue"
+            : o instanceof Error
+              ? "Error"
+              : tag;
+      var props = [];
+      if (typeof o !== "function") {
+        for (var k in o) {
+          if (Object.prototype.hasOwnProperty.call(o, k)) {
+            props.push([k, "readwrite", typeof o[k]]);
+          }
+        }
+      }
+      var every = ["__proto__", "__count__", "__class__", "reflect"];
+      for (var i = 0; i < every.length; i++) {
+        props.push([every[i], "readwrite", "any"]);
+      }
+      return reflection(name, props, []);
+    },
+    enumerable: false,
+    configurable: true,
+  });
+  // ExtendScript's `__count__`: how many properties a `for … in` over an
+  // object lists, inherited ones with them; 0 for a primitive; read only
+  // (46). Observed, InDesign 20.0.1.
+  define(Object.prototype, "__count__", function () {
+    "use strict";
+    if (
+      this === null ||
+      (typeof this !== "object" && typeof this !== "function")
+    ) {
+      return 0;
+    }
+    var n = 0;
+    for (var k in this) n++;
+    return n;
+  });
 });

@@ -21,12 +21,14 @@ source = "observed"
 
 [[value]]
 name = "REPURPOSE_RGB"
+alias = "repurposeRGB"
 fourcc = "rRGB"
 value = 1917994818
 source = "observed"
 
 [[value]]
 name = "REPURPOSE_CMYK"
+alias = "repurposeCMYK"
 fourcc = "rCMY"
 value = 1917013337
 source = "observed"

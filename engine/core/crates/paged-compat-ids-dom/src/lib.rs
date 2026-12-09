@@ -79,6 +79,7 @@ use serde::{Deserialize, Serialize};
 pub use description::Bind;
 pub use dom::COLLECTION_MEMBERS;
 pub use error::IdsError;
+pub use uxp::{UXP_LISTING, UXP_MEMBERS};
 pub use value::IdsValue;
 
 /// The host operations a `session:` binding may name, and whether this
@@ -138,6 +139,8 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("extract-label", true),
     ("apply-object-style", true),
     ("rotation-angle", true),
+    ("item-scale", true),
+    ("graphic-scale", true),
     ("move", true),
     ("resize", true),
     ("duplicate", true),
@@ -213,6 +216,7 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("text-wrap-preferences", true),
     ("content-type", true),
     ("footnote-contents", true),
+    ("footnote-story-offset", true),
     ("anchored-object-settings", true),
     // Engine ADR 1354 — data merge, snippets, preflight, package.
     ("data-merge", true),
@@ -234,6 +238,26 @@ pub const NATIVE_RESOLVERS: &[(&str, bool)] = &[
     ("preflight-profile", true),
     ("preflight-target", true),
     ("preflight-remove", true),
+    // Engine ADR 1370 — the census queue.
+    ("active-script", true),
+    ("package-ucf", true),
+    ("unpackage-ucf", true),
+    // Engine ADR 1372 — a page item's paths and their points.
+    ("paths", true),
+    ("path-member", true),
+    ("path-remove", true),
+    // Engine ADR 1373 — placed graphics, their links and a PDF's page.
+    ("graphics", true),
+    ("all-graphics", true),
+    ("graphic-member", true),
+    ("graphic-fit", true),
+    ("pdf-attribute", true),
+    ("pdf-place-preferences", true),
+    // Engine ADR 1374 — transparency and the general preferences.
+    ("transparency-settings", true),
+    ("blending-settings", true),
+    ("blending-setting", true),
+    ("general-preferences", true),
 ];
 
 /// The version of the scripting object model the adapter answers as
@@ -591,7 +615,10 @@ pub fn run(host: &mut dyn DocumentHost, req: RunRequest) -> RunOutcome {
     // the host one at a time.
     let embedded = paged_script::embed_on_host(unsafe { &mut *raw }, &paged_budget, &paged_clock);
     let main = es::add_unit(&ctx, unit);
-    let source = with_state(&ctx, |s| s.es.units[main].source.clone());
+    let source = with_state(&ctx, |s| {
+        s.es.main = main;
+        s.es.units[main].source.clone()
+    });
     let unit_path = es::unit_path(main);
 
     // paged's object model first (a fresh engine): it leaves no global

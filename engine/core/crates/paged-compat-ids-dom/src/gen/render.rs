@@ -141,8 +141,9 @@ pub fn render_enums(d: &Description) -> String {
         for v in e.values {
             let _ = writeln!(
                 out,
-                "            EnumValue {{\n                name: {:?},\n                value: {},\n                fourcc: {},\n                idml: {},\n                source: {},\n            }},",
+                "            EnumValue {{\n                name: {:?},\n                alias: {:?},\n                value: {},\n                fourcc: {},\n                idml: {},\n                source: {},\n            }},",
                 v.name,
+                v.alias,
                 v.value,
                 opt(v.fourcc),
                 opt(v.idml),
@@ -336,6 +337,7 @@ pub fn census_coverage(
         enumerations.insert(e.name);
         for v in e.values {
             enumerations.insert(v.name);
+            enumerations.insert(v.alias);
         }
     }
     let collections: BTreeSet<&str> = crate::COLLECTION_MEMBERS.iter().copied().collect();
@@ -520,6 +522,128 @@ pub fn census_coverage_now(d: &Description) -> CensusCoverage {
         .unwrap_or(serde_json::Value::Null);
     let desktop = desktop_only(&super::crate_dir().join("dom")).unwrap_or_default();
     census_coverage(d, &census, &crate::es::runtime_member_names(), &desktop)
+}
+
+/// One step of the census queue (`dom-gen --queue`): an unserved member,
+/// the server scripts it alone keeps out, those it completes once served
+/// after the steps before it, and its census usage.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct QueueStep {
+    pub name: String,
+    /// Server scripts this member keeps out (alone or with others).
+    pub blocking: u64,
+    /// Server scripts covered once this member and every earlier step are
+    /// served.
+    pub completes: u64,
+    /// The scripts that use it (its weight in `weightedMembers`).
+    pub usage: u64,
+    pub desktop: bool,
+}
+
+/// The census queue (engine ADR 1370): the unserved members in the order
+/// that covers the most server scripts soonest. Greedy: each step takes the
+/// member that completes the most still-uncovered server scripts with the
+/// steps before it, then the one that brings the most scripts closest (a
+/// script missing k members counts 1/k), then the most used.
+/// The names this runtime serves, as the census's coverage counts them:
+/// the runtime's own, the object model's runnable members, the
+/// enumerations with their values and aliases, the collection protocol
+/// (`dom-gen --served`).
+pub fn served_names(d: &Description) -> Vec<String> {
+    let mut served: std::collections::BTreeSet<String> =
+        crate::es::runtime_member_names().into_iter().collect();
+    for class in &d.classes {
+        for m in class.members {
+            if crate::runnable(&m.bind) {
+                served.insert(m.name.to_string());
+            }
+        }
+    }
+    for e in &d.enums {
+        served.insert(e.name.to_string());
+        for v in e.values {
+            served.insert(v.name.to_string());
+            served.insert(v.alias.to_string());
+        }
+    }
+    served.extend(crate::COLLECTION_MEMBERS.iter().map(|s| s.to_string()));
+    served.into_iter().collect()
+}
+
+pub fn census_queue(d: &Description, limit: usize) -> Vec<QueueStep> {
+    use std::collections::BTreeSet;
+    let path = super::crate_dir().join("../../docs/reference/ids-census.json");
+    let census: serde_json::Value = std::fs::read_to_string(&path)
+        .ok()
+        .and_then(|t| serde_json::from_str(&t).ok())
+        .unwrap_or(serde_json::Value::Null);
+    let desktop = desktop_only(&super::crate_dir().join("dom")).unwrap_or_default();
+    let served: BTreeSet<String> = served_names(d).into_iter().collect();
+    let names: Vec<String> = census["members"]
+        .as_object()
+        .map(|m| m.keys().cloned().collect())
+        .unwrap_or_default();
+    let usage = |n: &str| census["members"][n]["scripts"].as_u64().unwrap_or(0);
+    // The uncovered server scripts, each as the set of its unserved names.
+    let mut open: Vec<BTreeSet<String>> = Vec::new();
+    for r in census["scripts"]["rows"].as_array().into_iter().flatten() {
+        let m: Vec<&String> = r["m"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|i| names.get(i.as_u64()? as usize))
+            .collect();
+        if r["jsxbin"] == true
+            || r["scriptUI"] == true
+            || m.iter().any(|n| desktop.members.contains(*n))
+        {
+            continue;
+        }
+        let missing: BTreeSet<String> = m
+            .into_iter()
+            .filter(|n| !served.contains(*n))
+            .cloned()
+            .collect();
+        if !missing.is_empty() {
+            open.push(missing);
+        }
+    }
+    let mut steps = Vec::new();
+    while steps.len() < limit && !open.is_empty() {
+        let mut score: BTreeMap<&str, (u64, f64, u64)> = BTreeMap::new();
+        for s in &open {
+            let k = s.len() as f64;
+            for n in s {
+                let e = score.entry(n.as_str()).or_default();
+                e.0 += u64::from(s.len() == 1);
+                e.1 += 1.0 / k;
+                e.2 += 1;
+            }
+        }
+        let Some((&best, &(_, _, blocking))) = score.iter().max_by(|a, b| {
+            (a.1 .0, a.1 .1, usage(a.0))
+                .partial_cmp(&(b.1 .0, b.1 .1, usage(b.0)))
+                .unwrap_or(std::cmp::Ordering::Equal)
+                .then(b.0.cmp(a.0))
+        }) else {
+            break;
+        };
+        let best = best.to_string();
+        let mut completes = 0;
+        open.retain_mut(|s| {
+            s.remove(&best);
+            completes += u64::from(s.is_empty());
+            !s.is_empty()
+        });
+        steps.push(QueueStep {
+            usage: usage(&best),
+            desktop: desktop.members.contains(&best),
+            name: best,
+            blocking,
+            completes,
+        });
+    }
+    steps
 }
 
 #[derive(Serialize)]

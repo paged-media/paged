@@ -259,6 +259,10 @@ pub struct EnumDef {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize)]
 pub struct EnumValue {
     pub name: &'static str,
+    /// The script name InDesign answers for the value besides `name`
+    /// (`ContentType.graphicType` for `GRAPHIC_TYPE`, engine ADR 1370):
+    /// [`script_alias`] of the name unless the description says otherwise.
+    pub alias: &'static str,
     pub value: i64,
     /// The four characters whose big-endian bytes are `value`.
     #[serde(skip_serializing_if = "Option::is_none")]
@@ -288,4 +292,27 @@ pub fn fourcc_value(code: &str) -> Option<i64> {
     Some(i64::from(u32::from_be_bytes([
         bytes[0], bytes[1], bytes[2], bytes[3],
     ])))
+}
+
+/// Engine ADR 1370 — the script name of an enumeration value, as InDesign
+/// 20.0.1 answers it besides the upper-case one: the words of the name, the
+/// first in lower case, each further one capitalised (`PDF_TYPE` →
+/// `pdfType`, `ACROBAT_8` → `acrobat8`, `PDFX1A2001_STANDARD` →
+/// `pdfx1a2001Standard`). A value whose alias does not follow it names it in
+/// the description (`AUTOMATIC_JPEG_2000` → `automaticJPEG2000`).
+pub fn script_alias(name: &str) -> String {
+    let mut out = String::with_capacity(name.len());
+    for (i, word) in name.split('_').filter(|w| !w.is_empty()).enumerate() {
+        let lower = word.to_ascii_lowercase();
+        if i == 0 {
+            out.push_str(&lower);
+        } else {
+            let mut chars = lower.chars();
+            if let Some(c) = chars.next() {
+                out.push(c.to_ascii_uppercase());
+                out.push_str(chars.as_str());
+            }
+        }
+    }
+    out
 }

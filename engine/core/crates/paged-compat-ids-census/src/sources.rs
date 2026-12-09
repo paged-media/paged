@@ -46,13 +46,15 @@ pub const OSI_LICENSES: [&str; 14] = [
     "Zlib",
 ];
 
-/// The globs a source without `include` reads.
-pub const DEFAULT_INCLUDE: [&str; 5] = [
+/// The globs a source without `include` reads: its scripts and the
+/// libraries they include (`.jsxlib`, read for their definitions only).
+pub const DEFAULT_INCLUDE: [&str; 6] = [
     "**/*.jsx",
     "**/*.jsxinc",
     "**/*.js",
     "**/*.idjs",
     "**/*.jsxbin",
+    "**/*.jsxlib",
 ];
 
 #[derive(Debug, Clone, Deserialize)]

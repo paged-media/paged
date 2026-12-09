@@ -1,0 +1,93 @@
+# A placed graphic (engine ADR 1373): the picture a graphic frame shows,
+# found by paged's link of that frame (engine ADR 1330: a link's id is its
+# frame's address). Image, PDF and EPS extend it; which one a graphic is,
+# its link's kind says. Written by us from public documentation and
+# observed behaviour (PM-0022 §5).
+name = "Graphic"
+collection = "Graphics"
+specifier = "graphic"
+
+# The graphic's link (its frame's).
+[[member]]
+name = "itemLink"
+type = "Link"
+bind = "native:graphic-member"
+
+# The frame that shows it.
+[[member]]
+name = "parent"
+type = "PageItem"
+bind = "native:graphic-member"
+
+[[member]]
+name = "id"
+type = "number"
+bind = "native:graphic-member"
+
+[[member]]
+name = "index"
+type = "number"
+bind = "native:graphic-member"
+
+# The file's kind as InDesign names it ("JPEG", "PNG", "Adobe PDF", …).
+[[member]]
+name = "imageTypeName"
+type = "string"
+bind = "native:graphic-member"
+
+# The graphics in a graphic: none (InDesign 20.0.1).
+[[member]]
+name = "allGraphics"
+type = "array"
+bind = "native:graphic-member"
+
+# Fit the graphic to its frame: the frame's `fit`.
+[[member]]
+name = "fit"
+kind = "method"
+type = "undefined"
+bind = "native:graphic-fit"
+
+[[member]]
+name = "isValid"
+type = "bool"
+bind = "native:is-valid"
+
+[[member]]
+name = "toSpecifier"
+kind = "method"
+type = "string"
+bind = "native:to-specifier"
+
+[[member]]
+name = "getElements"
+kind = "method"
+type = "array"
+bind = "native:get-elements"
+
+# The picture's scales in percent (engine ADR 1370): inside its frame, and
+# composed with the frame's; written, the picture scales along that axis
+# about its top-left.
+[[member]]
+name = "absoluteHorizontalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"
+
+[[member]]
+name = "absoluteVerticalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"
+
+[[member]]
+name = "horizontalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"
+
+[[member]]
+name = "verticalScale"
+type = "number"
+access = "rw"
+bind = "native:graphic-scale"

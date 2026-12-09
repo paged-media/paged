@@ -19,12 +19,15 @@
 //! `cargo run -p paged-compat-ids-dom --bin dom-gen [-- --check]`: read
 //! `dom/`, check it, and write the runtime's tables and
 //! `docs/reference/ids-dom.json` (engine ADR 1320). `--check` writes
-//! nothing and fails when a file is stale.
+//! nothing and fails when a file is stale. `--queue [N]` writes nothing and
+//! prints the census queue (engine ADR 1370): the unserved members in the
+//! order that covers the most server scripts soonest; `--served` the names
+//! the census counts as served.
 
 use std::process::ExitCode;
 
 use paged_compat_ids_dom::gen::{
-    census_coverage_now, coverage, crate_dir, load, outputs, validate,
+    census_coverage_now, census_queue, coverage, crate_dir, load, outputs, validate,
 };
 
 fn main() -> ExitCode {
@@ -46,6 +49,34 @@ fn main() -> ExitCode {
             eprintln!("dom-gen: {p}");
         }
         return ExitCode::FAILURE;
+    }
+    let args: Vec<String> = std::env::args().collect();
+    if args.iter().any(|a| a == "--served") {
+        for n in paged_compat_ids_dom::gen::served_names(&description) {
+            println!("{n}");
+        }
+        return ExitCode::SUCCESS;
+    }
+    if let Some(i) = args.iter().position(|a| a == "--queue") {
+        let limit = args.get(i + 1).and_then(|n| n.parse().ok()).unwrap_or(60);
+        let census = census_coverage_now(&description);
+        let server = u64::from(census.scripts.server);
+        let mut covered = u64::from(census.scripts.server_covered);
+        println!("step  member                          blocks  covers  server%  usage");
+        for (i, s) in census_queue(&description, limit).iter().enumerate() {
+            covered += s.completes;
+            println!(
+                "{:>4}  {:<30}  {:>6}  {:>6}  {:>6.1}%  {:>5}{}",
+                i + 1,
+                s.name,
+                s.blocking,
+                s.completes,
+                covered as f64 * 100.0 / server.max(1) as f64,
+                s.usage,
+                if s.desktop { "  (desktop-only)" } else { "" }
+            );
+        }
+        return ExitCode::SUCCESS;
     }
     // The census's weighted coverage is a ratchet (engine ADR 1344), and
     // so are the server's coverage and the scripts covered (engine ADR

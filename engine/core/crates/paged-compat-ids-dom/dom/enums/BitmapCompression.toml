@@ -33,6 +33,7 @@ source = "observed"
 
 [[value]]
 name = "AUTOMATIC_JPEG_2000"
+alias = "automaticJPEG2000"
 fourcc = "ajp2"
 value = 1634365490
 source = "observed"

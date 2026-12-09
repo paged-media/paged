@@ -125,3 +125,9 @@ bind = "object:frame.tables"
 name = "footnotes"
 type = "Footnotes"
 bind = "object:frame.footnotes"
+
+# The contours of its path (engine ADR 1372).
+[[member]]
+name = "paths"
+type = "Paths"
+bind = "native:paths"

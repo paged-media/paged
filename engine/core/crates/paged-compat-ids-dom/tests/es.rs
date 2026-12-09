@@ -600,3 +600,23 @@ fn the_sandbox_is_never_left_and_desktop_members_throw() {
         list(vec![s("/tmp"), s("~/Desktop"), s("/home/user/Documents"), s("/")])
     );
 }
+
+/// Engine ADR 1371: ExtendScript's XML objects read from text, reached by
+/// name, method, attribute step and XPath, written back as text; text that
+/// is not well-formed is SyntaxError 62.
+#[test]
+fn xml_objects_are_read_navigated_and_queried() {
+    let (_dir, mut host) = host();
+    assert_eq!(
+        ok(
+            &mut host,
+            "var x = XML('<?xml version=\"1.0\"?>\\n<q v=\"1\"><i id=\"a\">one</i><i id=\"b\">two</i></q>');\n\
+             [String(x.xpath(\"/q/i[2]/@id\")), x.i.length(), x.i[0].toString(), String(x.@v),\n\
+              x.i.toXMLString(), x.toXMLString().split(\"\\n\").length, x.i[1].parent() == x,\n\
+              x.xpath(\"//i\") instanceof XML, XML(\"plain\").nodeKind()].join(\"|\")"
+        ),
+        s("b|2|one|1|<i id=\"a\">one</i>\n<i id=\"b\">two</i>|4|true|true|text")
+    );
+    let e = err(jsx(&mut host, "XML('<a><b></a>')"));
+    assert_eq!((e.number, e.line), (62, Some(1)));
+}

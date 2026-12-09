@@ -104,6 +104,60 @@ type = "enum:StrokeAlignment"
 access = "rw"
 bind = "object:frame.frameStrokeAlignment"
 
+# Each corner's effect and its size (paged's `frameCornerOption*` and
+# `frameCornerRadius*`; engine ADR 1371).
+[[member]]
+name = "topLeftCornerOption"
+type = "enum:CornerOptions"
+access = "rw"
+bind = "object:frame.frameCornerOptionTopLeft"
+
+[[member]]
+name = "topRightCornerOption"
+type = "enum:CornerOptions"
+access = "rw"
+bind = "object:frame.frameCornerOptionTopRight"
+
+[[member]]
+name = "bottomLeftCornerOption"
+type = "enum:CornerOptions"
+access = "rw"
+bind = "object:frame.frameCornerOptionBottomLeft"
+
+[[member]]
+name = "bottomRightCornerOption"
+type = "enum:CornerOptions"
+access = "rw"
+bind = "object:frame.frameCornerOptionBottomRight"
+
+[[member]]
+name = "topLeftCornerRadius"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:frame.frameCornerRadiusTopLeft"
+
+[[member]]
+name = "topRightCornerRadius"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:frame.frameCornerRadiusTopRight"
+
+[[member]]
+name = "bottomLeftCornerRadius"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:frame.frameCornerRadiusBottomLeft"
+
+[[member]]
+name = "bottomRightCornerRadius"
+type = "number"
+units = "h"
+access = "rw"
+bind = "object:frame.frameCornerRadiusBottomRight"
+
 [[member]]
 name = "appliedObjectStyle"
 type = "ObjectStyle"
@@ -132,6 +186,20 @@ type = "number"
 units = "angle"
 bind = "native:rotation-angle"
 
+# The item's scales in percent, its transform's (engine ADR 1370); written,
+# InDesign scales the path and content and reads 100 after: not yet.
+[[member]]
+name = "absoluteHorizontalScale"
+type = "number"
+access = "rw"
+bind = "native:item-scale"
+
+[[member]]
+name = "absoluteVerticalScale"
+type = "number"
+access = "rw"
+bind = "native:item-scale"
+
 [[member]]
 name = "parentPage"
 type = "Page|enum:NothingEnum"
@@ -141,6 +209,39 @@ bind = "object:frame.page"
 name = "allPageItems"
 type = "array"
 bind = "object:frame.allFrames"
+
+# How it, its fill, its stroke and its content blend (engine ADR 1374).
+[[member]]
+name = "transparencySettings"
+type = "TransparencySetting"
+bind = "native:transparency-settings"
+
+[[member]]
+name = "fillTransparencySettings"
+type = "FillTransparencySetting"
+bind = "native:transparency-settings"
+
+[[member]]
+name = "strokeTransparencySettings"
+type = "StrokeTransparencySetting"
+bind = "native:transparency-settings"
+
+[[member]]
+name = "contentTransparencySettings"
+type = "ContentTransparencySetting"
+bind = "native:transparency-settings"
+
+# Its placed graphics, its own and what it holds, front first; `graphics`
+# the one it shows (engine ADR 1373).
+[[member]]
+name = "allGraphics"
+type = "array"
+bind = "native:all-graphics"
+
+[[member]]
+name = "graphics"
+type = "Graphics"
+bind = "native:graphics"
 
 # move(to, by): to a place [x, y] (the item's top-left there), or by
 # [dx, dy]; paged's `transform` with `moveTo` or `translate`. A page, spread or

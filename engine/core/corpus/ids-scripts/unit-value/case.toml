@@ -1,0 +1,8 @@
+# Engine ADR 1371: ExtendScript's UnitValue, `reflect` and an error's number.
+description = "UnitValue's units, forms, conversions and errors; reflect on DOM and plain objects"
+covers = ["UnitValue", "as", "convert", "baseUnit", "reflect", "number"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

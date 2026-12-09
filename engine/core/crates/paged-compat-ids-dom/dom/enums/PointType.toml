@@ -1,0 +1,27 @@
+# A path point's kind, read from its handles (engine ADR 1372). Numbers
+# observed in InDesign 20.0.1.
+name = "PointType"
+
+[[value]]
+name = "PLAIN"
+fourcc = "plan"
+value = 1886151022
+source = "observed"
+
+[[value]]
+name = "SMOOTH"
+fourcc = "smth"
+value = 1936553064
+source = "observed"
+
+[[value]]
+name = "CORNER"
+fourcc = "crnr"
+value = 1668443762
+source = "observed"
+
+[[value]]
+name = "SYMMETRICAL"
+fourcc = "symm"
+value = 1937337709
+source = "observed"

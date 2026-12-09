@@ -3057,8 +3057,7 @@ fn build_ops_from_mutation(snap: &NodeSnapshot, mutation: NodeMutation) -> Vec<O
             path: PropertyPath::FrameBounds,
             value: Value::Bounds([b.top, b.left, b.bottom, b.right]),
         },
-        // v80 (engine ADR 1302) — the box and the path, one after the
-        // other in the gesture's one step; the subpaths keep their starts.
+        // v80 (engine ADR 1302) — box, then path, in one step; subpaths keep their starts.
         NodeMutation::Reshape { bounds: b, anchors } => {
             return vec![
                 Operation::SetProperty {
@@ -3075,6 +3074,7 @@ fn build_ops_from_mutation(snap: &NodeSnapshot, mutation: NodeMutation) -> Vec<O
                             .map(paged_mutate::operation::PathAnchorSpec::from_parse)
                             .collect(),
                         subpath_starts: snap.path_starts.clone(),
+                        subpath_open: None,
                     },
                 },
             ];

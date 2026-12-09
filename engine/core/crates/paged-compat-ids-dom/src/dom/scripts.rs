@@ -94,12 +94,18 @@ pub(crate) fn do_script(
         } else {
             vec![with.clone()]
         };
-        return f.call(&JsValue::undefined(), &given, ctx);
+        // A function runs as a script of no file (InDesign 20.0.1).
+        crate::with_state(ctx, |s| s.es.do_scripts.push(None));
+        let answer = f.call(&JsValue::undefined(), &given, ctx);
+        crate::with_state(ctx, |s| s.es.do_scripts.pop());
+        return answer;
     }
+    let mut file = None;
     let source = if let Some(s) = script.as_string() {
         s.to_std_string_escaped()
     } else {
         let path = doc::path_or_error(ctx, class, member, &script)?;
+        file = Some(path.clone());
         let bytes = crate::host::with_host(ctx, |h| h.fs().read(&path).ok());
         match bytes {
             Some(b) => String::from_utf8_lossy(&b).into_owned(),
@@ -114,7 +120,39 @@ pub(crate) fn do_script(
             }
         }
     };
-    evaluate(ctx, &source, with)
+    crate::with_state(ctx, |s| s.es.do_scripts.push(file));
+    let answer = evaluate(ctx, &source, with);
+    crate::with_state(ctx, |s| s.es.do_scripts.pop());
+    answer
+}
+
+/// `app.activeScript` (engine ADR 1370): the file of the script running —
+/// the innermost `doScript`'s, else the run's own — as a new `File`; script
+/// text has none, and InDesign answers 30490.
+pub(crate) fn active_script(
+    ctx: &mut Context,
+    class: &ClassDef,
+    member: &MemberDef,
+) -> JsResult<JsValue> {
+    let path = crate::with_state(ctx, |s| match s.es.do_scripts.last() {
+        Some(p) => p.clone(),
+        None => {
+            s.es.units
+                .get(s.es.main)
+                .and_then(|u| u.files.first())
+                .and_then(|f| f.path.clone())
+        }
+    });
+    match path {
+        Some(p) => doc::file_object(ctx, &p),
+        None => Err(throw(
+            ctx,
+            "noActiveScriptFile",
+            class.name,
+            member.name,
+            "",
+        )),
+    }
 }
 
 /// Evaluate `source` with `arguments` holding `with` as its one item (none

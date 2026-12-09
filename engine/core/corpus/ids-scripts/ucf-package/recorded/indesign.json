@@ -1,0 +1,140 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "ucf-package",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "08d051841c3ed40af09cd5f7eda7f01f8a725571df15e77c7fed6f3d0f6009b3",
+  "result": [
+    "undefined true true",
+    "undefined true",
+    "a.txt,mimetype,sub/b.xml",
+    "application/x-paged-test",
+    "alpha <b/>",
+    "application/vnd.adobe.indesign-idml-package",
+    "true true",
+    1,
+    false
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": []
+  },
+  "exports": [
+    {
+      "path": "idml/META-INF/container.xml",
+      "bytes": 253,
+      "sha256": "49eb05741b0f14a2c740e67c87717ee6f00f2814aca8253198a9c70ebbcee12e"
+    },
+    {
+      "path": "idml/META-INF/metadata.xml",
+      "bytes": 1817,
+      "sha256": "975e9b21acfd730b3339cc20a64c8852ccd3c3b0d8294a9303382d345aa5c4a1"
+    },
+    {
+      "path": "idml/MasterSpreads/MasterSpread_ud6.xml",
+      "bytes": 2628,
+      "sha256": "a4edc1a49cca2a50083e30c996538213ac8a0af35eb55576843d7c7d1c88b83d"
+    },
+    {
+      "path": "idml/Resources/Fonts.xml",
+      "bytes": 24271,
+      "sha256": "3f1fedd54e20ed676d5c4c76adf78cde3561dd608e82d0c5c1cadda06cf8fb71"
+    },
+    {
+      "path": "idml/Resources/Graphic.xml",
+      "bytes": 7958,
+      "sha256": "feb2794e32ec5e033c1fc8cf4c2a04b2bccb9f4c591c816d9dae9e775f7d8cb7"
+    },
+    {
+      "path": "idml/Resources/Preferences.xml",
+      "bytes": 44870,
+      "sha256": "f6d6fe23c6cf3c281d23956d622ab52803ead363f0981d8d54a61011bc6a4d19"
+    },
+    {
+      "path": "idml/Resources/Styles.xml",
+      "bytes": 42560,
+      "sha256": "ae44735785fe0203499f8badbc061c3321c97f74907286d44df05afee7419937"
+    },
+    {
+      "path": "idml/Spreads/Spread_ucf.xml",
+      "bytes": 8687,
+      "sha256": "a86721aea7424ce7f946b20836dc6065fa867313c2896b96eb77af0f6ab90648"
+    },
+    {
+      "path": "idml/Spreads/Spread_ude.xml",
+      "bytes": 5398,
+      "sha256": "30070f01fe916709649648a07442f5c8ccc7475dec85bf73133d0f8c9e576336"
+    },
+    {
+      "path": "idml/Stories/Story_u105.xml",
+      "bytes": 896,
+      "sha256": "b0b49dc036b9dcea04aeae42a15e95443d822f1a09cb56fbe43c8c5e5d6882f0"
+    },
+    {
+      "path": "idml/Stories/Story_u11c.xml",
+      "bytes": 818,
+      "sha256": "90502a301fa70743a318f3a1307d7552b93c9fe19b67ec8de2bbc88641ddf097"
+    },
+    {
+      "path": "idml/Stories/Story_uee.xml",
+      "bytes": 824,
+      "sha256": "308b1476197eb3d19b6e18547d505eeee5ad78e08d38b888dbe92b92a1eae527"
+    },
+    {
+      "path": "idml/XML/BackingStory.xml",
+      "bytes": 647,
+      "sha256": "569b7508b6527b41c1b5b8017be35d6ca8fa5ad8c54caa7104e0195516118785"
+    },
+    {
+      "path": "idml/XML/Tags.xml",
+      "bytes": 303,
+      "sha256": "c800129d8ec0583c124d5bb8fbfb1c801cf6b1754e393a24680b49e2d22797a5"
+    },
+    {
+      "path": "idml/designmap.xml",
+      "bytes": 31810,
+      "sha256": "2c603ca76eaa4cd5e8f3eea00757edee04091ef9324c66d12a81df8787f7529d"
+    },
+    {
+      "path": "idml/mimetype",
+      "bytes": 43,
+      "sha256": "127a4c4308435b6fa6435093a8a3fd94bbd642951f3f59622b005af4c3090f2a"
+    },
+    {
+      "path": "out.ucf",
+      "bytes": 331,
+      "sha256": "619a2bcc7e7cb11b36266bbeda87d0e13bd56ac923f78606197c1a38b27ee44e"
+    },
+    {
+      "path": "ucf-dst/a.txt",
+      "bytes": 5,
+      "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8"
+    },
+    {
+      "path": "ucf-dst/mimetype",
+      "bytes": 24,
+      "sha256": "3516cd40f64c4796e02326b7407c8d815d77796f87c52b8498706cc99ba45782"
+    },
+    {
+      "path": "ucf-dst/sub/b.xml",
+      "bytes": 4,
+      "sha256": "c5a1c182c87ac852d7d4621a27899d9d002b02dd501be9355d1fc4f58e9ccc7f"
+    },
+    {
+      "path": "ucf-src/a.txt",
+      "bytes": 5,
+      "sha256": "8ed3f6ad685b959ead7022518e1af76cd816f8e8ec7ccdda1ed4018e8f2223f8"
+    },
+    {
+      "path": "ucf-src/sub/b.xml",
+      "bytes": 4,
+      "sha256": "c5a1c182c87ac852d7d4621a27899d9d002b02dd501be9355d1fc4f58e9ccc7f"
+    }
+  ]
+}

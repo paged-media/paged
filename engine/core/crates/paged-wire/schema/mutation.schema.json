@@ -10006,7 +10006,7 @@
           ]
         },
         {
-          "description": "SDK Phase 5 (v1 sweep) — full path replacement on any\npath-bearing page item. Carries the new anchor list +\n`subpath_starts` for compound paths. Used by Pathfinder\n(Subtract / Exclude) — the result of a boolean op is a\nfresh polygon set that we drop in via one SetProperty,\nrather than churning through N PathPointInsert/Remove ops.\n\nThe inverse `Value::FramePath` carries the prior anchors +\nstarts so undo round-trips bytewise.",
+          "description": "SDK Phase 5 (v1 sweep) — full path replacement on any\npath-bearing page item. Carries the new anchor list +\n`subpath_starts` for compound paths. Used by Pathfinder\n(Subtract / Exclude) — the result of a boolean op is a\nfresh polygon set that we drop in via one SetProperty,\nrather than churning through N PathPointInsert/Remove ops.\n\nThe inverse `Value::FramePath` carries the prior anchors +\nstarts so undo round-trips bytewise.\n\n`subpath_open` (engine ADR 1372) — per contour, whether it is open,\nparallel to `subpath_starts`. A read carries it; a write that leaves\nit out keeps the contours' openness as it was (a missing entry is a\nclosed contour). The inverse of a write that set it carries the\nprior one.",
           "type": "object",
           "properties": {
             "type": {
@@ -10029,6 +10029,16 @@
                     "format": "uint",
                     "minimum": 0
                   }
+                },
+                "subpathOpen": {
+                  "type": [
+                    "array",
+                    "null"
+                  ],
+                  "items": {
+                    "type": "boolean"
+                  },
+                  "default": null
                 }
               },
               "required": [

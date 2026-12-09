@@ -29,6 +29,8 @@
 //!   shapes it (its number, message, line and file, `super::errors`);
 //! - `$.line` and `$.fileName` become the line and file of the code that
 //!   reads them, which the engine does not record for a property read;
+//! - E4X's attribute step, `x.@name` and `x.@*`, becomes the method call
+//!   that means the same (`xml.js`, engine ADR 1371);
 //! - the completion value: a script whose last statement is a declaration,
 //!   an `if` or a `with` completes with that statement's own value, or
 //!   `undefined`, never the value of a statement before it (ExtendScript
@@ -226,8 +228,34 @@ fn edits(src: &str, file: &str) -> Vec<Edit> {
         if let Some(edit) = here_literal(src, &toks, i, file) {
             out.push(edit);
         }
+        if let Some(edit) = attribute_step(src, &toks, i) {
+            out.push(edit);
+        }
     }
     out
+}
+
+/// E4X's attribute step at token `i`, written without spaces: `.@name` as
+/// `.attribute("name")`, `.@*` as `.attributes()` (engine ADR 1371).
+fn attribute_step(src: &str, toks: &[Token], i: usize) -> Option<Edit> {
+    let [dot, at, name] = toks.get(i..i + 3)? else {
+        return None;
+    };
+    if !dot.is(src, ".") || !at.is(src, "@") || at.start != dot.end || name.start != at.end {
+        return None;
+    }
+    let call = if name.kind == Kind::Ident {
+        format!("attribute(\"{}\")", name.text(src))
+    } else if name.is(src, "*") {
+        "attributes()".to_string()
+    } else {
+        return None;
+    };
+    Some(Edit {
+        at: at.start,
+        remove: name.end - at.start,
+        text: call,
+    })
 }
 
 /// Whether the `{` at token `i` opens a block (a statement or a function
@@ -437,6 +465,15 @@ mod tests {
             "var s = \"one\\n\\\ntwo\\t\\\"x\\\" \";\nvar t = 'it\\'s';"
         );
         assert_eq!(out.lines().count(), 3);
+    }
+
+    #[test]
+    fn an_attribute_step_is_a_method_call() {
+        assert_eq!(
+            rewrite("x.@id == 1 && x.Item.@*.length()", ""),
+            "x.attribute(\"id\") == 1 && x.Item.attributes().length()"
+        );
+        assert_eq!(rewrite("a. @b; \"x.@y\"", ""), "a. @b; \"x.@y\"");
     }
 
     #[test]

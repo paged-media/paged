@@ -17,11 +17,13 @@
  */
 
 //! Engine ADR 1358 — XML import, export, placement and XPath on a
-//! document's structure: the native half. The file is read here
-//! ([`read`]), merged into the structure ([`merge`]), written back
-//! ([`write`]) and queried ([`xpath`]); the structure itself is edited
-//! through `paged_canvas::xml_edit`, which the wasm build shares. Parsing
-//! and XPath stay out of the wasm build.
+//! document's structure: the native half. The file is read ([`read`]),
+//! merged into the structure ([`merge`]), written back ([`write`]) and
+//! queried ([`xpath`]); the structure itself is edited through
+//! `paged_canvas::xml_edit`, which the wasm build shares. The reader and
+//! XPath live in `paged-host-api` behind its `xml` feature, where the
+//! scripting adapter's XML objects reach them too (engine ADR 1371); they
+//! stay out of the wasm build.
 //!
 //! An import is planned first ([`plan_import`]), so that every picture an
 //! `href` places is found before anything is written, then applied
@@ -30,9 +32,9 @@
 //! takes the whole import back.
 
 pub mod merge;
-pub mod read;
 pub mod write;
-pub mod xpath;
+pub use paged_host_api::xml_read as read;
+pub use paged_host_api::xpath;
 
 use std::path::{Path, PathBuf};
 

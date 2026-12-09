@@ -1,0 +1,8 @@
+# Engine ADR 1370: every enumeration value under its script alias.
+description = "enumeration values read by their script aliases (ContentType.graphicType)"
+covers = ["enumerations", "aliases"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

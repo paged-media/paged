@@ -1,0 +1,5 @@
+# A placed EPS (engine ADR 1373).
+name = "EPS"
+extends = "Graphic"
+collection = "EPSs"
+specifier = "eps"

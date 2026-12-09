@@ -102,7 +102,7 @@ pub(crate) fn points_per(unit: &str) -> f64 {
 /// A measurement InDesign reads from text, in points: a number and a unit
 /// (`12pt`, `10 mm`, `1in`, `2"`, `1p6`: a pica and six points, `3px`), or
 /// a number alone in `unit`.
-fn measurement(text: &str, unit: &str) -> Option<f64> {
+pub(crate) fn measurement(text: &str, unit: &str) -> Option<f64> {
     let t = text.trim();
     let split = t
         .find(|c: char| !(c.is_ascii_digit() || matches!(c, '.' | '-' | '+')))

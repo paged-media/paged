@@ -192,6 +192,8 @@ pub(crate) fn is_valid(ctx: &mut Context, r: &DomRef) -> JsResult<bool> {
         Target::ListError(i) => *i < super::server::entries(ctx).len(),
         Target::Link { .. } | Target::Font { .. } => super::links::is_valid(ctx, &r.target)?,
         Target::Xml(t) => super::xml::is_valid(ctx, t)?,
+        Target::Path { .. } => super::paths::is_valid(ctx, &r.target)?,
+        Target::Graphic { .. } => super::graphics::is_valid(ctx, &r.target)?,
         Target::Nothing => false,
         Target::Text { .. } => super::text::is_valid(ctx, r)?,
         Target::Doc { doc, address } if super::tables::line_at(address).is_some() => {
@@ -653,6 +655,10 @@ pub(crate) fn native(
                     | "TextFramePreference"
                     | "TextWrapPreference"
                     | "AnchoredObjectSetting"
+                    | "TransparencySetting"
+                    | "FillTransparencySetting"
+                    | "StrokeTransparencySetting"
+                    | "ContentTransparencySetting"
             ) =>
         {
             reference(ctx, doc, &address)

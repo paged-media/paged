@@ -17,6 +17,10 @@ dir-fs = []
 # `TestHost`: a host over a directory, documents opened through the engine's
 # own loader and exported through its own PDF path. Native only; for tests.
 test-host = ["dir-fs"]
+# The XML reader and the XPath subset (engine ADR 1358): the native host's
+# import and queries, and the scripting adapter's XML objects. Off in the
+# wasm builds, which neither parse XML files nor evaluate XPath.
+xml = ["dep:roxmltree"]
 
 [dependencies]
 paged-canvas = { path = "../paged-canvas" }
@@ -25,6 +29,10 @@ paged-canvas = { path = "../paged-canvas" }
 paged-merge = { path = "../paged-merge" }
 serde = { workspace = true }
 serde_json = "1"
+roxmltree = { version = "0.21", optional = true }
+# UCF containers (engine ADR 1370), packed and unpacked; already in every
+# build through paged-canvas.
+zip = { workspace = true }
 
 [dev-dependencies]
 tempfile = "3"

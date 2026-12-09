@@ -1,0 +1,19 @@
+# Engine ADR 1372: page items' paths and path points, read and written;
+# open and closed contours; the page as PDF.
+description = "paths and path points read, written, added and removed; open and closed contours"
+covers = ["paths", "pathPoints", "entirePath", "pathType", "PathType", "anchor", "leftDirection", "rightDirection", "pointType", "PointType", "paths.add", "pathPoints.add", "Path.remove", "PathPoint.remove"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"
+
+[[export]]
+path = "output/paths.pdf"
+compare = "pdf"

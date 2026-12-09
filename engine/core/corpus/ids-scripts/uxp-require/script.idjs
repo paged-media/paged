@@ -21,11 +21,12 @@
 // and deletes a folder, lists the entries, reads require("os") (its kinds
 // only: the values are the host's) and requires a module there is not.
 // The run settles its promises before it ends; the result is setResult's.
-const { app } = require("indesign");
+// Its arguments are `script.args` ("name=value"): InDesign's UXP `app` has
+// no `scriptArgs` (engine ADR 1370).
 const { storage, script } = require("uxp");
 const os = require("os");
 const fs = storage.localFileSystem;
-const work = app.scriptArgs.getValue("work");
+const work = script.args.find((a) => a.startsWith("work=")).slice("work=".length);
 const out = [];
 const folder = await fs.getEntryWithUrl("file:" + work);
 out.push(folder.isFolder);
@@ -40,8 +41,8 @@ const names = (await folder.getEntries()).map((e) => e.name + (e.isFolder ? "/" 
 out.push(names.sort().join(","));
 out.push((await folder.getEntry("note.txt")).name);
 await sub.delete();
-out.push(typeof os.platform(), typeof os.arch(), typeof os.homedir(), typeof os.tmpdir());
-out.push(JSON.stringify(os.EOL));
+// The functions InDesign 20.0.1's os has as well (it has no tmpdir, no EOL).
+out.push(typeof os.platform(), typeof os.arch(), typeof os.homedir());
 try {
     require("fs2");
     out.push("no error");

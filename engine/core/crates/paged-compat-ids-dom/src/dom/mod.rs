@@ -35,6 +35,7 @@ mod doc;
 pub(crate) mod export;
 mod find;
 mod footnotes;
+mod graphics;
 mod grep;
 mod images;
 mod items;
@@ -42,12 +43,16 @@ mod joboptions;
 mod jobs;
 mod layout;
 mod links;
+mod paths;
 pub(crate) mod presets;
+mod scales;
 mod scripts;
 mod server;
 pub(crate) mod setup;
 mod tables;
 mod text;
+mod transparency;
+mod ucf;
 mod xml;
 
 pub(crate) use jobs::Preflight;
@@ -148,6 +153,17 @@ pub(crate) enum Target {
     /// An element, a tag or an attribute of a document's XML structure
     /// (engine ADR 1358).
     Xml(xml::XmlTarget),
+    /// A contour of page item `item`'s path, or its point `point` (engine
+    /// ADR 1372).
+    Path {
+        doc: u32,
+        item: String,
+        path: usize,
+        point: Option<usize>,
+    },
+    /// The graphic frame `item` shows (engine ADR 1373): its picture, by
+    /// paged's link of the frame.
+    Graphic { doc: u32, item: String },
     /// Nothing: an index past a collection's end, a name no item has.
     Nothing,
 }
@@ -172,6 +188,13 @@ impl Target {
             Target::Font { doc, index } => format!("font:{doc}:{index}"),
             Target::DocPreset(id) => format!("document-preset:{id}"),
             Target::Xml(t) => t.key(),
+            Target::Path {
+                doc,
+                item,
+                path,
+                point,
+            } => format!("path:{doc}:{item}:{path}:{point:?}"),
+            Target::Graphic { doc, item } => format!("graphic:{doc}:{item}"),
             Target::Nothing => "nothing".into(),
         }
     }
@@ -202,7 +225,7 @@ pub(crate) fn class_index(name: &str) -> usize {
 }
 
 /// The member `name` of class `class`, inherited ones included.
-fn find_member(class: usize, name: &str) -> Option<&'static MemberDef> {
+pub(crate) fn find_member(class: usize, name: &str) -> Option<&'static MemberDef> {
     let mut at = Some(&CLASSES[class]);
     while let Some(c) = at {
         if let Some(m) = c.members.iter().find(|m| m.name == name) {
@@ -375,22 +398,22 @@ pub(crate) fn ensure_symbol(ctx: &mut Context) {
     });
 }
 
-/// The object holding enumeration `e`'s values (`SaveOptions`).
+/// The object holding enumeration `e`'s values (`SaveOptions`): each
+/// value under its name, enumerable, and under its script alias
+/// (`SaveOptions.no`, engine ADR 1370), not enumerated, as InDesign's
+/// `reflect.properties` leaves the aliases out.
 pub(crate) fn enumeration(ctx: &mut Context, e: usize) -> JsObject {
-    // An alias (`NothingEnum.nothing`) is the value of its number.
-    let canonical = |v: usize| {
-        let n = ENUMS[e].values[v].value;
-        ENUMS[e]
-            .values
-            .iter()
-            .position(|x| x.value == n)
-            .unwrap_or(v)
-    };
-    let values: Vec<(&'static str, JsObject)> = (0..ENUMS[e].values.len())
-        .map(|v| (ENUMS[e].values[v].name, enum_object(ctx, e, canonical(v))))
+    let values: Vec<(&'static str, &'static str, JsObject)> = (0..ENUMS[e].values.len())
+        .map(|v| {
+            let def = &ENUMS[e].values[v];
+            (def.name, def.alias, enum_object(ctx, e, v))
+        })
         .collect();
     let mut init = ObjectInitializer::new(ctx);
-    for (name, obj) in values {
+    for (name, alias, obj) in values {
+        if alias != name {
+            init.property(js_string!(alias), obj.clone(), Attribute::empty());
+        }
         init.property(js_string!(name), obj, Attribute::ENUMERABLE);
     }
     init.build()
@@ -470,6 +493,7 @@ fn dom_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         "valueOf" => return Ok(JsValue::undefined()),
         // `item.constructor.name` is the class's name, as scripts test it.
         "constructor" => return Ok(text_function(ctx, def.name, def.name)),
+        "reflect" => return reflect(ctx, def),
         _ => {}
     }
     let Some(member) = find_member(r.class, &name) else {
@@ -482,6 +506,46 @@ fn dom_get(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
         MemberKind::Method => Ok(method(ctx, r, member)),
         MemberKind::Property => get_property(ctx, &r, def, member),
     }
+}
+
+/// `object.reflect` (engine ADR 1371): the class's name and its members as
+/// the description has them, built by the prelude's `Reflection`.
+fn reflect(ctx: &mut Context, def: &ClassDef) -> JsResult<JsValue> {
+    let data_type = |ty: &str| {
+        let first = ty.split('|').next().unwrap_or_default();
+        match first.strip_prefix("enum:") {
+            Some(e) => e.to_string(),
+            None if first == "bool" => "boolean".to_string(),
+            None => first.to_string(),
+        }
+    };
+    let mut properties = Vec::new();
+    let mut methods = Vec::new();
+    for m in def.members {
+        let row = match m.kind {
+            MemberKind::Method => {
+                methods.push(serde_json::json!([m.name, "method", data_type(m.ty)]));
+                continue;
+            }
+            MemberKind::Property if m.access == Access::R => "readonly",
+            MemberKind::Property => "readwrite",
+        };
+        properties.push(serde_json::json!([m.name, row, data_type(m.ty)]));
+    }
+    properties.push(serde_json::json!(["__proto__", "readwrite", "Object"]));
+    let properties = JsValue::from_json(&serde_json::Value::Array(properties), ctx)?;
+    let methods = JsValue::from_json(&serde_json::Value::Array(methods), ctx)?;
+    let make = ctx
+        .global_object()
+        .get(js_string!("__pagedReflection"), ctx)?;
+    let Some(make) = make.as_callable() else {
+        return Ok(JsValue::undefined());
+    };
+    make.call(
+        &JsValue::undefined(),
+        &[JsString::from(def.name).into(), properties, methods],
+        ctx,
+    )
 }
 
 fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
@@ -599,6 +663,30 @@ fn dom_set(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue
             resolver: "xml-member",
         } => {
             xml::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "item-scale",
+        } => {
+            scales::item_set(ctx, &r, def, member)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "graphic-scale",
+        } => {
+            scales::graphic_set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "path-member",
+        } => {
+            paths::set(ctx, &r, def, member, &value)?;
+            Ok(true.into())
+        }
+        Bind::Native {
+            resolver: "blending-setting",
+        } => {
+            transparency::set(ctx, &r, def, member, &value)?;
             Ok(true.into())
         }
         bind => Err(not_run(ctx, def, member, bind)),
@@ -753,6 +841,7 @@ pub(crate) fn expected(member: &MemberDef) -> String {
         .map(|alt| match alt.strip_prefix("enum:") {
             Some(e) => format!("{e} enumerator"),
             None if alt == "bounds" => "Array of 4 Units".to_string(),
+            None if alt == "bool" => "Boolean".to_string(),
             None => {
                 let mut c = alt.chars();
                 match c.next() {
@@ -854,6 +943,7 @@ fn get_property(
             "style-groups" | "inset-spacing" => layout::get(ctx, r, class, member, resolver),
             "table-counts" | "cell-name" => tables::get(ctx, r, class, member, resolver),
             "footnote-contents" => footnotes::get(ctx, r, class, member),
+            "footnote-story-offset" => footnotes::story_offset(ctx, r, class, member),
             "table-lines" | "line-index" | "line-cells" | "line-size" | "line-parent" => {
                 tables::line_get(ctx, r, class, member, resolver)
             }
@@ -887,6 +977,18 @@ fn get_property(
                 text::get(ctx, r, class, member, resolver)
             }
             "xml-member" => xml::get(ctx, r, class, member),
+            "active-script" => scripts::active_script(ctx, class, member),
+            "paths" => paths::paths(ctx, r),
+            "path-member" => paths::get(ctx, r, class, member),
+            "graphics" => graphics::graphics(ctx, r),
+            "all-graphics" => graphics::all_graphics(ctx, r, class, member),
+            "graphic-member" => graphics::get(ctx, r, class, member),
+            "item-scale" => scales::item_get(ctx, r, member),
+            "graphic-scale" => scales::graphic_get(ctx, r, class, member),
+            "pdf-attribute" => graphics::pdf_attribute_get(ctx, r, class, member),
+            "pdf-place-preferences" => own_object(ctx, "PDFPlacePreference"),
+            "blending-setting" => transparency::get(ctx, r, class, member),
+            "general-preferences" => own_object(ctx, "GeneralPreference"),
             _ => doc::native(ctx, r, class, member, resolver),
         },
         Bind::Session { op: "host-name" } => {
@@ -957,6 +1059,9 @@ pub(crate) fn call(
             resolver: "import-file",
         } => presets::import_file(ctx, class, member, args),
         Bind::Native {
+            resolver: resolver @ ("package-ucf" | "unpackage-ucf"),
+        } => ucf::call(ctx, class, member, resolver, args),
+        Bind::Native {
             resolver: "document-preset-remove",
         } => setup::remove_preset(ctx, r, class, member),
         Bind::Native {
@@ -983,6 +1088,26 @@ pub(crate) fn call(
         }
         Bind::Native { resolver } if resolver.starts_with("link-") => {
             links::link_call(ctx, r, class, member, args)
+        }
+        Bind::Native {
+            resolver: "path-remove",
+        } => paths::remove(ctx, r, class, member),
+        Bind::Native {
+            resolver: "graphic-fit",
+        } => graphics::fit(ctx, r, member, args),
+        // A graphic of `frame.graphics` is a `Graphic`; its elements are of
+        // its own class (`Image`, `PDF`, `EPS`).
+        Bind::Native {
+            resolver: "get-elements",
+        } if matches!(r.target, Target::Graphic { .. }) => {
+            let me = graphics::item_object(ctx, &r.target)?;
+            Ok(boa_engine::object::builtins::JsArray::from_iter([me], ctx).into())
+        }
+        Bind::Native {
+            resolver: "get-elements",
+        } if matches!(r.target, Target::Path { .. }) => {
+            let me = dom_object(ctx, r.clone())?;
+            Ok(boa_engine::object::builtins::JsArray::from_iter([me.into()], ctx).into())
         }
         Bind::Native { resolver } if resolver.starts_with("xml-") => {
             xml::call(ctx, r, class, member, resolver, args)

@@ -1,0 +1,11 @@
+# A placed PDF's attributes (engine ADR 1373): the page it shows, paged's
+# `framePdfPage` (engine ADR 1003), from 1. Read only, as in InDesign
+# 20.0.1: the page is chosen when the PDF is placed
+# (`app.pdfPlacePreferences.pageNumber`).
+name = "PDFAttribute"
+specifier = "/pdf-attribute"
+
+[[member]]
+name = "pageNumber"
+type = "number"
+bind = "native:pdf-attribute"

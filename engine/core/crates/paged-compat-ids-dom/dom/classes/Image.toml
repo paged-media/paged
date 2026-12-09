@@ -1,0 +1,6 @@
+# A placed raster picture (engine ADR 1373): JPEG, PNG, TIFF, Photoshop and
+# the other bitmap kinds paged reads.
+name = "Image"
+extends = "Graphic"
+collection = "Images"
+specifier = "image"

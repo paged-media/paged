@@ -1,0 +1,19 @@
+# Engine ADR 1371: each corner's effect and size on a rectangle and a text
+# frame, read back in points and millimetres; the page as PDF.
+description = "corner options and radii set, read back and drawn"
+covers = ["topLeftCornerOption", "topRightCornerOption", "bottomLeftCornerOption", "bottomRightCornerOption", "topLeftCornerRadius", "topRightCornerRadius", "bottomLeftCornerRadius", "bottomRightCornerRadius", "CornerOptions"]
+kind = "extendscript"
+script = "script.jsx"
+fonts = ["OpenSans.ttf"]
+
+[args]
+work = "{work}"
+preset = "[Qualitativ hochwertiger Druck]"
+
+[[mount]]
+from = "../templates/rulers.idml"
+to = "input/rulers.idml"
+
+[[export]]
+path = "output/corners.pdf"
+compare = "pdf"

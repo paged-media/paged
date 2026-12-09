@@ -1,0 +1,8 @@
+# Engine ADR 1371: ExtendScript's XML and XMLList objects.
+description = "XML read from text, its children by name, method, attribute step and XPath, its text written back pretty-printed or not, a copy, appendChild, SyntaxError 62"
+covers = ["XML", "XMLList", "toXMLString", "xpath", "children", "text", "elements", "attribute", "descendants", "appendChild", "copy", "prettyPrinting", "prettyIndent"]
+kind = "extendscript"
+script = "script.jsx"
+
+[compare]
+state = false

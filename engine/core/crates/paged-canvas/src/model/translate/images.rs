@@ -60,16 +60,24 @@ impl CanvasModel {
                 bytes,
             } => {
                 // A picture anchored in the text (ADR 208) is a Rectangle the
-                // page-item lookup does not reach.
+                // page-item lookup does not reach, named by its bare id or
+                // its `kind:id` address as every frame argument is.
+                let address = element_id
+                    .contains(':')
+                    .then(|| paged_wire::Address::parse(element_id).ok())
+                    .flatten();
+                let bare = address
+                    .as_ref()
+                    .and_then(|a| a.page_item_id())
+                    .map_or_else(|| element_id.clone(), str::to_string);
                 let anchored = || {
                     self.scene
                         .stories
                         .iter()
                         .any(|s| {
-                            paged_model::anchored_frame_in(&s.story.paragraphs, element_id)
-                                .is_some()
+                            paged_model::anchored_frame_in(&s.story.paragraphs, &bare).is_some()
                         })
-                        .then(|| paged_mutate::NodeId::Rectangle(element_id.clone()))
+                        .then(|| paged_mutate::NodeId::Rectangle(bare.clone()))
                 };
                 let node = self.resolve_frame_node_id(element_id).or_else(anchored)?;
                 let id = match &node {

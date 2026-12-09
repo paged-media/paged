@@ -1,0 +1,56 @@
+{
+  "schema": "paged.ids-conformance-recording/1",
+  "case": "corner-options",
+  "indesign": {
+    "version": "20.0.1.32",
+    "locale": "GERMAN_LOCALE"
+  },
+  "date": "2026-12-09",
+  "inputs": "cf72fca22301c35a41fcdcc5a100496017d594e7a50986461d888a44bb639b73",
+  "result": [
+    "ROUNDED_CORNER 24 BEVEL_CORNER 18 INSET_CORNER 12 INVERSE_ROUNDED_CORNER 30",
+    "ROUNDED_CORNER 9 ROUNDED_CORNER 9 ROUNDED_CORNER 9 ROUNDED_CORNER 9",
+    5,
+    14.173,
+    "NONE",
+    30477,
+    "BEVEL_CORNER",
+    true
+  ],
+  "resultType": "Array",
+  "console": "",
+  "error": null,
+  "state": {
+    "schema": "paged.ids-state/1",
+    "documents": [
+      {
+        "saved": false,
+        "name": null,
+        "pages": 3,
+        "textFrames": [
+          {
+            "page": 0,
+            "bounds": [
+              288,
+              72,
+              432,
+              288
+            ],
+            "contents": "Rounded",
+            "label": ""
+          }
+        ],
+        "stories": [
+          "Rounded"
+        ]
+      }
+    ]
+  },
+  "exports": [
+    {
+      "path": "output/corners.pdf",
+      "bytes": 21576,
+      "sha256": "963597e996c2602b9bf1a18281069ac5028e1319f99d038c0c4b8548b4b7c8c6"
+    }
+  ]
+}
