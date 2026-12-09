@@ -6191,7 +6191,7 @@ export interface CellAddr {
 export type ZOrderTarget = "front" | "back" | "forward" | "backward" | { index: number };
 
 /**
- * v65 — a story\'s grow rule on the read side ([`StorySummary::grow_rule`]).
+ * v65 — a story\'s grow rule on the read side ([`super::StorySummary::grow_rule`]).
  * Mirrors the `setFlowGrowRule` payload so a host can show the rule and
  * send it back unchanged.
  */
@@ -6623,7 +6623,7 @@ export interface ExportPdfWireOptions {
      */
     fontSubsetBelow?: number | null;
     /**
-     * Engine ADR 1355 — a plain PDF\'s header version, \"1.4\" to \"1.7\"
+     * Engine ADR 1355 — a plain PDF\'s header version, \"1.4\" to \"1.7\
      * (the default); the PDF/X levels fix their own.
      */
     pdfVersion?: string | null;
@@ -7181,10 +7181,10 @@ export interface InitOutput {
     readonly dav1d_set_cpu_flags_mask: (a: number) => void;
     readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___js_sys_2c0234b0fce240e5___Function_fn_wasm_bindgen_cb391a3e032f37a7___JsValue_____wasm_bindgen_cb391a3e032f37a7___sys__Undefined___js_sys_2c0234b0fce240e5___Function_fn_wasm_bindgen_cb391a3e032f37a7___JsValue_____wasm_bindgen_cb391a3e032f37a7___sys__Undefined_______true_: (a: number, b: number, c: any, d: any) => void;
     readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___JsValue__core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_c65aabd98c751b29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true_: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_c65aabd98c751b29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true__46: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_c65aabd98c751b29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true__47: (a: number, b: number, c: any) => [number, number];
-    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wgpu_c65aabd98c751b29___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true_: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true__46: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wasm_bindgen_cb391a3e032f37a7___sys__JsNullable_wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuError__GpuError___core_37ee0ce0c4cd57d5___result__Result_____wasm_bindgen_cb391a3e032f37a7___JsError___true__47: (a: number, b: number, c: any) => [number, number];
+    readonly wasm_bindgen_cb391a3e032f37a7___convert__closures_____invoke___wgpu_63bb1e0f7a41ff29___backend__webgpu__webgpu_sys__gen_GpuDeviceLostInfo__GpuDeviceLostInfo______true_: (a: number, b: number, c: any) => void;
     readonly __wbindgen_malloc: (a: number, b: number) => number;
     readonly __wbindgen_realloc: (a: number, b: number, c: number, d: number) => number;
     readonly __wbindgen_exn_store: (a: number) => void;
