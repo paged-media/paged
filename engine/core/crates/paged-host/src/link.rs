@@ -409,7 +409,7 @@ fn place_picture(
     let element_id = frame_address(frame)?;
     let picture = match source {
         Some(uri) => Mutation::RelinkImage {
-            element_id: element_id.raw_id().to_string(),
+            element_id: frame.to_string(),
             uri,
             bytes: Some(bytes.clone().into()),
         },

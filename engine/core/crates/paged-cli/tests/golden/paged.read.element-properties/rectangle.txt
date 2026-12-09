@@ -166,6 +166,9 @@ rows with a value: [
       "type": "framePath",
       "value": {
         "anchors": [],
+        "subpathOpen": [
+          false
+        ],
         "subpathStarts": []
       }
     }
