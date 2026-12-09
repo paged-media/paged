@@ -23,7 +23,16 @@
 //! The child is told where to connect and a token to prove it is the one
 //! started (environment variables of [`crate::child`]); its standard output
 //! and error become `output` events of the instance's log. Standard output
-//! is not the channel, so nothing the child prints can corrupt a call.
+//! is not the channel, so nothing the child prints can corrupt a call. A
+//! connection that does not give the token (another local process that
+//! found the port first) is closed and the supervisor waits on for its
+//! child (engine ADR 1366).
+//!
+//! Warm spares (engine ADR 1365): an instance may keep children started
+//! ahead, ready (their worker built and warmed), beside the one that
+//! answers. When the instance must start again (a crash, a time-out, the
+//! administrator), a spare takes over at once and another is started in
+//! the background; a restart without one starts the child there and then.
 //!
 //! A call ends with what became of its child: a frame (the answer, a
 //! panic), the end of the connection (a crash: the child's descriptors
@@ -34,17 +43,19 @@
 //! crashing process's core holds it, its connection open, until the core
 //! is written, which can outlast the deadline.
 
-use std::collections::hash_map::RandomState;
-use std::hash::{BuildHasher, Hasher};
+use std::collections::VecDeque;
 use std::io::{BufRead, BufReader, Read};
 use std::net::{TcpListener, TcpStream};
 use std::process::{Child, Command, ExitStatus, Stdio};
-use std::sync::mpsc::{channel, Receiver, RecvTimeoutError, SyncSender, TryRecvError};
+use std::sync::mpsc::{
+    channel, sync_channel, Receiver, RecvTimeoutError, SendError, SyncSender, TryRecvError,
+};
 use std::sync::{Arc, Mutex};
 use std::time::{Duration, Instant};
 
 use crate::child::{ENV_ADDR, ENV_GENERATION, ENV_INDEX, ENV_POOL, ENV_TOKEN};
-use crate::frame::{self, read_frame, write_frame};
+use crate::auth::{random_hex, same_secret};
+use crate::frame::{self, read_frame, read_frame_within, write_frame};
 use crate::pool::{CallError, ChildCommand, Next, Shared};
 
 /// A started child: the process, the connection, the frames it sends.
@@ -59,21 +70,13 @@ struct Running {
 /// stops.
 const START_ATTEMPTS: u32 = 5;
 
+/// A child's token: 128 bits from the system's random source.
 fn token() -> String {
-    let mut out = String::new();
-    for salt in 0..2u64 {
-        let mut h = RandomState::new().build_hasher();
-        h.write_u64(salt);
-        h.write_u32(std::process::id());
-        h.write_u128(
-            std::time::SystemTime::now()
-                .duration_since(std::time::UNIX_EPOCH)
-                .map_or(0, |d| d.as_nanos()),
-        );
-        out.push_str(&format!("{:016x}", h.finish()));
-    }
-    out
+    random_hex(16)
 }
+
+/// The largest greeting read: a token, not a call.
+const MAX_HELLO: u32 = 256;
 
 /// What became of a child that ended: its exit status, as text.
 fn ended(process: &Arc<Mutex<Child>>) -> String {
@@ -320,6 +323,41 @@ fn accept_child<S>(
     }
 }
 
+/// The starting child's connection: the first that greets with `token`.
+/// Any other (a local process that found the port first, one that sends
+/// something else or more than a token) is closed and the wait goes on,
+/// to the deadline.
+fn accept_greeted(
+    listener: &TcpListener,
+    token: &str,
+    mut exited: impl FnMut() -> Option<String>,
+    deadline: Instant,
+) -> Result<TcpStream, Unconnected> {
+    loop {
+        let mut stream = accept_child(
+            || listener.accept().map(|(stream, _)| stream),
+            &mut exited,
+            deadline,
+        )?;
+        let left = deadline
+            .saturating_duration_since(Instant::now())
+            .clamp(Duration::from_millis(10), Duration::from_secs(30));
+        let setup = (|| -> std::io::Result<()> {
+            stream.set_nonblocking(false)?;
+            stream.set_nodelay(true)?;
+            stream.set_read_timeout(Some(left))
+        })();
+        if let Err(e) = setup {
+            return Err(Unconnected::Failed(e.to_string()));
+        }
+        if let Ok((frame::HELLO, t)) = read_frame_within(&mut stream, MAX_HELLO) {
+            if same_secret(&t, token.as_bytes()) {
+                return Ok(stream);
+            }
+        }
+    }
+}
+
 /// Start the child of instance `index`, generation `generation`, and wait
 /// until it is ready.
 fn spawn(
@@ -358,15 +396,16 @@ fn spawn(
         Err(why)
     };
     let deadline = Instant::now() + shared.start_timeout;
-    let accepted = accept_child(
-        || listener.accept().map(|(stream, _)| stream),
+    let greeted = accept_greeted(
+        &listener,
+        &token,
         || {
             let mut p = process.lock().unwrap_or_else(|e| e.into_inner());
             p.try_wait().ok().flatten().map(|s| s.to_string())
         },
         deadline,
     );
-    let mut stream = match accepted {
+    let stream = match greeted {
         Ok(stream) => stream,
         Err(Unconnected::Ended(status)) => {
             return Err(format!("the child ended before it connected ({status})"))
@@ -374,19 +413,6 @@ fn spawn(
         Err(Unconnected::Late) => return fail("the child did not connect in time".into()),
         Err(Unconnected::Failed(e)) => return fail(e),
     };
-    let setup = (|| -> std::io::Result<()> {
-        stream.set_nonblocking(false)?;
-        stream.set_nodelay(true)?;
-        stream.set_read_timeout(Some(Duration::from_secs(30)))
-    })();
-    if let Err(e) = setup {
-        return fail(e.to_string());
-    }
-    match read_frame(&mut stream) {
-        Ok((frame::HELLO, t)) if t == token.as_bytes() => {}
-        Ok(_) => return fail("a process that connected did not give the child's token".into()),
-        Err(e) => return fail(format!("the child's greeting: {e}")),
-    }
     let _ = stream.set_read_timeout(None);
     let mut reader = match stream.try_clone() {
         Ok(r) => r,
@@ -429,6 +455,7 @@ fn start(
     index: usize,
     command: &ChildCommand,
     why: Option<&str>,
+    since: Option<Instant>,
 ) -> Result<Running, String> {
     let mut last = String::new();
     // A first start fails at once (the operator sees it); a restart tries
@@ -446,9 +473,10 @@ fn start(
         match spawn(shared, index, generation, command) {
             Ok(running) => {
                 shared.started(index, Some(running.pid), Some(running.process.clone()));
+                let ms = since.map(|t0| t0.elapsed().as_secs_f64() * 1000.0);
                 match why {
-                    None => shared.event(index, "started", None, None),
-                    Some(why) => shared.event(index, "restarted", None, Some(why.to_string())),
+                    None => shared.event(index, "started", ms, None),
+                    Some(why) => shared.event(index, "restarted", ms, Some(why.to_string())),
                 }
                 return Ok(running);
             }
@@ -461,6 +489,132 @@ fn start(
     Err(last)
 }
 
+/// An instance's warm spares (engine ADR 1365): each is started on a
+/// thread of its own and handed over, ready, through its channel.
+struct Spares {
+    shared: Arc<Shared>,
+    index: usize,
+    command: ChildCommand,
+    queue: VecDeque<Receiver<Result<Running, String>>>,
+}
+
+/// Forget a spare in the instance's book (it was taken, or it went).
+fn unlist(shared: &Shared, index: usize, process: &Arc<Mutex<Child>>) {
+    shared.lock().slots[index]
+        .spares
+        .retain(|p| !Arc::ptr_eq(p, process));
+}
+
+impl Spares {
+    fn new(shared: &Arc<Shared>, index: usize, command: &ChildCommand) -> Spares {
+        Spares {
+            shared: shared.clone(),
+            index,
+            command: command.clone(),
+            queue: VecDeque::new(),
+        }
+    }
+
+    /// Start spares until the instance has as many as configured.
+    fn fill(&mut self) {
+        while self.queue.len() < self.shared.spares {
+            let (tx, rx) = sync_channel(1);
+            let (shared, index, command) = (self.shared.clone(), self.index, self.command.clone());
+            // A spare's generation is the one it would have if it took over
+            // next; it tells only the child who it is.
+            let generation =
+                shared.lock().slots[index].status.generation + 1 + self.queue.len() as u64;
+            let started = std::thread::Builder::new()
+                .name(format!("{}-{index}-spare", shared.name))
+                .spawn(move || {
+                    let spawned = spawn(&shared, index, generation, &command);
+                    if let Ok(running) = &spawned {
+                        let mut book = shared.lock();
+                        if book.stopping {
+                            drop(book);
+                            kill(&running.process);
+                            return;
+                        }
+                        book.slots[index].spares.push(running.process.clone());
+                    }
+                    // The instance went meanwhile: the spare goes too.
+                    if let Err(SendError(Ok(running))) = tx.send(spawned) {
+                        unlist(&shared, index, &running.process);
+                        kill(&running.process);
+                    }
+                });
+            if started.is_err() {
+                return;
+            }
+            self.queue.push_back(rx);
+        }
+    }
+
+    /// The oldest spare, once it is ready (it may still be starting); one
+    /// that failed to start or has ended since is passed over.
+    fn take(&mut self) -> Option<Running> {
+        while let Some(rx) = self.queue.pop_front() {
+            match rx.recv() {
+                Ok(Ok(running)) => {
+                    unlist(&self.shared, self.index, &running.process);
+                    let ended = running
+                        .process
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .try_wait()
+                        .ok()
+                        .flatten();
+                    match ended {
+                        None => return Some(running),
+                        Some(status) => {
+                            self.shared.event(
+                                self.index,
+                                "spare-ended",
+                                None,
+                                Some(status.to_string()),
+                            );
+                            kill(&running.process);
+                        }
+                    }
+                }
+                Ok(Err(why)) => self.shared.event(self.index, "spare-failed", None, Some(why)),
+                Err(_) => {}
+            }
+        }
+        None
+    }
+}
+
+/// Start instance `index` again, for `why`: a warm spare takes over when
+/// there is one, else a child is started now. The `restarted` event's
+/// time is the restart's, from here to a child ready for the next call.
+fn restart(
+    shared: &Arc<Shared>,
+    index: usize,
+    command: &ChildCommand,
+    why: &str,
+    spares: &mut Spares,
+) -> Result<Running, String> {
+    let t0 = Instant::now();
+    let restarted = match spares.take() {
+        Some(running) => {
+            shared.started(index, Some(running.pid), Some(running.process.clone()));
+            shared.event(
+                index,
+                "restarted",
+                Some(t0.elapsed().as_secs_f64() * 1000.0),
+                Some(format!("{why} (a warm spare took over)")),
+            );
+            Ok(running)
+        }
+        None => start(shared, index, command, Some(why), Some(t0)),
+    };
+    if restarted.is_ok() {
+        spares.fill();
+    }
+    restarted
+}
+
 /// The supervisor of instance `index`: runs on the instance's thread.
 pub(crate) fn supervise(
     shared: Arc<Shared>,
@@ -468,7 +622,7 @@ pub(crate) fn supervise(
     command: ChildCommand,
     ready: SyncSender<Result<(), String>>,
 ) {
-    let mut running = match start(&shared, index, &command, None) {
+    let mut running = match start(&shared, index, &command, None, Some(Instant::now())) {
         Ok(r) => r,
         Err(e) => {
             shared.stopped(index);
@@ -481,6 +635,8 @@ pub(crate) fn supervise(
     };
     let _ = ready.send(Ok(()));
     drop(ready);
+    let mut spares = Spares::new(&shared, index, &command);
+    spares.fill();
     loop {
         let job = match shared.next(index) {
             Next::Stop => {
@@ -489,11 +645,12 @@ pub(crate) fn supervise(
             }
             Next::Restart => {
                 kill(&running.process);
-                match start(
+                match restart(
                     &shared,
                     index,
                     &command,
-                    Some("restarted by the administrator"),
+                    "restarted by the administrator",
+                    &mut spares,
                 ) {
                     Ok(r) => running = r,
                     Err(e) => {
@@ -514,7 +671,7 @@ pub(crate) fn supervise(
             Ok(()) => answer(&running, shared.call_timeout),
         };
         let ms = t0.elapsed().as_secs_f64() * 1000.0;
-        let (outcome, restart): (Result<Vec<u8>, CallError>, Option<String>) = match answer {
+        let (outcome, restart_for): (Result<Vec<u8>, CallError>, Option<String>) = match answer {
             Outcome::Frame(frame::ANSWER, bytes) => (Ok(bytes), None),
             Outcome::Frame(frame::PANICKED, why) => {
                 let why = String::from_utf8_lossy(&why).into_owned();
@@ -563,7 +720,7 @@ pub(crate) fn supervise(
         if shared.lock().stopping {
             return;
         }
-        if let Some(why) = restart {
+        if let Some(why) = restart_for {
             // A restart the administrator asked for killed the child: this
             // start is that restart.
             let asked = std::mem::take(&mut shared.lock().slots[index].restart);
@@ -572,7 +729,7 @@ pub(crate) fn supervise(
             } else {
                 why
             };
-            match start(&shared, index, &command, Some(&why)) {
+            match restart(&shared, index, &command, &why, &mut spares) {
                 Ok(r) => running = r,
                 Err(e) => {
                     shared.event(index, "stopped", None, Some(e));
@@ -739,6 +896,43 @@ mod tests {
         );
         assert_eq!(
             accept_child(accept, || None, Instant::now()).err(),
+            Some(Unconnected::Late)
+        );
+    }
+
+    /// Connections that do not greet with the child's token are closed,
+    /// whatever they send, and the child's is still taken.
+    #[test]
+    fn only_the_connection_with_the_token_is_the_childs() {
+        use std::io::Write;
+        let listener = TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        listener.set_nonblocking(true).unwrap();
+        let addr = listener.local_addr().unwrap();
+        let token = token();
+        let send = |frame_kind: u8, payload: &[u8]| {
+            let mut s = TcpStream::connect(addr).unwrap();
+            let mut buf = Vec::new();
+            crate::frame::write_frame(&mut buf, frame_kind, payload).unwrap();
+            s.write_all(&buf).unwrap();
+            s
+        };
+        let wrong = send(frame::HELLO, b"not the token");
+        let huge = {
+            let mut s = TcpStream::connect(addr).unwrap();
+            s.write_all(&(1u32 << 29).to_be_bytes()).unwrap();
+            s
+        };
+        let other = send(frame::READY, b"");
+        let mine = send(frame::HELLO, token.as_bytes());
+        let far = Instant::now() + Duration::from_secs(60);
+        let got = accept_greeted(&listener, &token, || None, far).expect("the child's");
+        assert_eq!(got.peer_addr().unwrap(), mine.local_addr().unwrap());
+        drop((wrong, huge, other));
+        // Nobody with the token: late at the deadline.
+        let _stranger = send(frame::HELLO, b"x");
+        let soon = Instant::now() + Duration::from_millis(200);
+        assert_eq!(
+            accept_greeted(&listener, &token, || None, soon).err(),
             Some(Unconnected::Late)
         );
     }

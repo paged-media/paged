@@ -128,6 +128,10 @@ pub struct PoolConfig {
     /// How long an instance may take to start (a child's startup scripts
     /// included).
     pub start_timeout: Duration,
+    /// Warm spares per instance (process isolation only; engine ADR 1365):
+    /// children started ahead and ready, so a restart costs the next call
+    /// no start-up. Each is a process of its own, its memory included.
+    pub spares: usize,
     /// Where the instances' events go.
     pub events: EventLog,
 }
@@ -142,6 +146,7 @@ impl Default for PoolConfig {
             queue: 64,
             call_timeout: None,
             start_timeout: Duration::from_secs(120),
+            spares: 0,
             events: EventLog::off(),
         }
     }
@@ -242,6 +247,8 @@ pub struct InstanceStatus {
     pub queued: usize,
     /// When it last finished a call (milliseconds since the Unix epoch).
     pub last_call_ms: Option<u64>,
+    /// Its warm spares started and ready (engine ADR 1365).
+    pub spares: usize,
 }
 
 /// A call waiting for an instance.
@@ -257,6 +264,8 @@ pub(crate) struct Slot {
     pub restart: bool,
     /// The child, so a restart or the pool's end can kill it.
     pub child: Option<Arc<Mutex<std::process::Child>>>,
+    /// The instance's ready spares, so the pool's end kills them too.
+    pub spares: Vec<Arc<Mutex<std::process::Child>>>,
 }
 
 pub(crate) struct Book {
@@ -274,6 +283,7 @@ pub(crate) struct Shared {
     pub events: EventLog,
     pub call_timeout: Option<Duration>,
     pub start_timeout: Duration,
+    pub spares: usize,
     isolation: &'static str,
 }
 
@@ -401,7 +411,7 @@ impl Drop for Inner {
             book.stopping = true;
             book.slots
                 .iter_mut()
-                .filter_map(|s| s.child.take())
+                .flat_map(|s| s.child.take().into_iter().chain(s.spares.drain(..)))
                 .collect()
         };
         self.shared.cv.notify_all();
@@ -472,6 +482,7 @@ impl Pool {
     /// every instance has started (built its worker, its child answered
     /// ready), or the first one's failure.
     pub fn start(config: PoolConfig, isolation: Isolation) -> Result<Pool, String> {
+        crate::faults::warn_when_on();
         let instances = config.instances.max(1);
         let slots = (0..instances)
             .map(|index| Slot {
@@ -489,9 +500,11 @@ impl Pool {
                     sessions: 0,
                     queued: 0,
                     last_call_ms: None,
+                    spares: 0,
                 },
                 restart: false,
                 child: None,
+                spares: Vec::new(),
             })
             .collect();
         let shared = Arc::new(Shared {
@@ -507,6 +520,7 @@ impl Pool {
             events: config.events.clone(),
             call_timeout: config.call_timeout,
             start_timeout: config.start_timeout,
+            spares: config.spares,
             isolation: isolation.name(),
         });
         let pool = Pool {
@@ -672,7 +686,10 @@ impl Pool {
             .lock()
             .slots
             .iter()
-            .map(|s| s.status.clone())
+            .map(|s| InstanceStatus {
+                spares: s.spares.len(),
+                ..s.status.clone()
+            })
             .collect()
     }
 

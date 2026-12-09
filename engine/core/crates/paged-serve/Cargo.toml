@@ -25,6 +25,10 @@ bytes = { workspace = true }
 tokio = { version = "1.53", default-features = false, features = ["rt", "net", "time", "sync", "io-util"] }
 # The admin endpoint's JSON.
 serde_json = "1"
+# Keys kept as SHA-256 digests and compared in constant time, and the
+# children's tokens from the system's random source (engine ADR 1366): the
+# crate rustls already brings (no new crate in the tree).
+ring = "0.17"
 
 [dev-dependencies]
 tempfile = "3"

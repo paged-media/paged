@@ -44,6 +44,21 @@ fn enabled() -> bool {
     *ON.get_or_init(|| std::env::var(ENV).is_ok_and(|v| v == "1"))
 }
 
+/// Say on standard error, once per process, that injection is on: a call
+/// can then end its instance on purpose, which no production server wants
+/// (engine ADR 1366). A pool calls it as it starts.
+pub fn warn_when_on() {
+    static SAID: OnceLock<()> = OnceLock::new();
+    if enabled() {
+        SAID.get_or_init(|| {
+            eprintln!(
+                "warning: {ENV}=1: a call that names a fault ends its instance on purpose \
+                 (for the tests of isolation only; unset it in production)"
+            );
+        });
+    }
+}
+
 /// The kind a request asks for, if it holds the marker.
 fn kind(request: &[u8]) -> Option<&str> {
     let marker = MARKER.as_bytes();

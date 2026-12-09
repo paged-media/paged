@@ -89,6 +89,7 @@ fn config(instances: usize, events: EventLog) -> PoolConfig {
         queue: 8,
         call_timeout: Some(Duration::from_secs(60)),
         start_timeout: Duration::from_secs(60),
+        spares: 0,
         events,
     }
 }
@@ -297,4 +298,123 @@ fn the_admin_endpoint_reports_restarts_and_stops() {
     assert_eq!(killed, "", "kill answers nothing");
     server.join();
     assert!(TcpStream::connect(addr).is_err(), "the server stopped");
+}
+
+/// Wait until `ready` holds of the pool's status (a condition, not a time:
+/// the bound only ends a test that would otherwise hang).
+fn until(pool: &Pool, ready: impl Fn(&[paged_serve::InstanceStatus]) -> bool) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(120);
+    while !ready(&pool.status()) {
+        assert!(
+            std::time::Instant::now() < deadline,
+            "never: {:?}",
+            pool.status()
+        );
+        std::thread::sleep(Duration::from_millis(5));
+    }
+}
+
+/// Engine ADR 1365: an instance keeps a warm spare; a crash hands the next
+/// call to it (its process already started and ready), and another spare
+/// is started behind it. The `restarted` event says so and how long the
+/// restart took.
+#[test]
+fn a_warm_spare_takes_over_a_crashed_instance() {
+    let (log, events) = collected();
+    let pool = Pool::start(
+        PoolConfig {
+            spares: 1,
+            ..config(1, log)
+        },
+        command(&[]),
+    )
+    .unwrap();
+    until(&pool, |s| s[0].spares == 1);
+    let first = text(pool.call(b"pid".to_vec()));
+    for round in 0..3 {
+        assert!(matches!(
+            pool.call(b"paged-fault:abort".to_vec()),
+            Err(CallError::Crashed(_))
+        ));
+        let next = text(pool.call(b"pid".to_vec()));
+        assert_ne!(next, first, "round {round}: a process of its own");
+        until(&pool, |s| s[0].spares == 1);
+    }
+    assert_eq!(pool.status()[0].generation, 4);
+    let events = events.lock().unwrap();
+    let restarts: Vec<&Event> = events.iter().filter(|e| e.what == "restarted").collect();
+    assert_eq!(restarts.len(), 3);
+    for e in &restarts {
+        assert!(
+            e.detail
+                .as_deref()
+                .is_some_and(|d| d.contains("a warm spare took over")),
+            "{e:?}"
+        );
+        assert!(e.ms.is_some(), "the restart is timed: {e:?}");
+    }
+}
+
+/// Engine ADR 1366: the admin endpoint listens on loopback unless told
+/// otherwise; off loopback it needs a key; a keyed endpoint asks every
+/// request for it and serves no line commands.
+#[test]
+fn the_admin_endpoint_is_loopback_or_keyed() {
+    use paged_serve::{AdminAccess, Keys};
+    let refused = AdminAccess {
+        bind: Some("0.0.0.0".into()),
+        keys: Keys::open(),
+    };
+    let err = refused.check().unwrap_err();
+    assert!(err.contains("the admin endpoint on 0.0.0.0 needs keys"), "{err}");
+    assert!(Server::new(Config::default())
+        .admin(&refused, 0, serde_json::json!({}), Vec::new())
+        .is_err());
+    assert_eq!(AdminAccess::default().bind(), "127.0.0.1");
+
+    let pool = Pool::start(config(1, EventLog::off()), command(&[])).unwrap();
+    const KEY: &str = "admin-key-0123456789";
+    let keyed = AdminAccess {
+        bind: None,
+        keys: Keys::with_keys([KEY.to_string()]).unwrap(),
+    };
+    let (server, admin) = Server::new(Config {
+        log: Log::Off,
+        ..Config::default()
+    })
+    .admin(&keyed, 0, serde_json::json!({ "command": "test" }), vec![pool])
+    .unwrap();
+    let server = server.start().unwrap();
+    admin.stop_with(server.stopper());
+    let addr = server.local_addrs()[0];
+    assert!(addr.ip().is_loopback());
+    let status = |auth: &str| {
+        raw(
+            addr,
+            format!("GET /status HTTP/1.1\r\nhost: x\r\n{auth}connection: close\r\n\r\n").as_bytes(),
+        )
+    };
+    assert!(status("").starts_with("HTTP/1.1 401"), "no key");
+    assert!(
+        status("authorization: Bearer admin-key-wrong-0123\r\n").starts_with("HTTP/1.1 401"),
+        "a wrong key"
+    );
+    assert!(status(&format!("authorization: Bearer {KEY}\r\n")).starts_with("HTTP/1.1 200"));
+    let ping = raw(addr, b"ping");
+    assert!(
+        ping.starts_with("refused: this admin endpoint needs a key"),
+        "a keyed endpoint refuses the line commands: {ping:?}"
+    );
+    assert!(raw(addr, b"kill").starts_with("refused"));
+    let shutdown = raw(
+        addr,
+        b"POST /shutdown HTTP/1.1\r\nhost: x\r\ncontent-length: 0\r\nconnection: close\r\n\r\n",
+    );
+    assert!(shutdown.starts_with("HTTP/1.1 401"), "{shutdown}");
+    let shutdown = raw(
+        addr,
+        format!("POST /shutdown HTTP/1.1\r\nhost: x\r\nauthorization: Bearer {KEY}\r\ncontent-length: 0\r\nconnection: close\r\n\r\n").as_bytes(),
+    );
+    assert!(shutdown.starts_with("HTTP/1.1 202"), "{shutdown}");
+    server.join();
 }

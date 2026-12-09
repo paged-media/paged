@@ -33,15 +33,65 @@
 //! And line commands on the same port ([`Commands`]): a client that sends
 //! `ping` gets the last activity's time stamp, `status` the status as JSON,
 //! and `kill` stops the server; the connection closes after the answer.
+//!
+//! Who may use it (engine ADR 1366, [`AdminAccess`]): the endpoint listens
+//! on loopback unless told otherwise (`--admin-bind`), whatever address the
+//! server's own listeners bind. On any other address it needs a key
+//! (`--admin-key-file`, or `PAGED_ADMIN_KEY`) and refuses to start without
+//! one; a keyed endpoint answers HTTP with `Authorization: Bearer <key>`
+//! only, and refuses the line commands (they carry no key).
 
+use std::path::Path;
 use std::sync::{Arc, OnceLock};
 
 use serde_json::{json, Value};
 
+use crate::auth::Keys;
 use crate::events::now_ms;
 use crate::pool::{InstanceStatus, Pool};
 use crate::server::{Commands, Stopper};
 use crate::{ConnectionCtx, Request, Response, Service};
+
+/// The environment variable that holds the admin endpoint's keys
+/// (comma-separated) when no key file is named.
+pub const ADMIN_KEY_ENV: &str = "PAGED_ADMIN_KEY";
+
+/// Where the admin endpoint listens and who may use it (engine ADR 1366).
+#[derive(Clone, Debug, Default)]
+pub struct AdminAccess {
+    /// The address it binds: loopback (`127.0.0.1`) when none is given.
+    pub bind: Option<String>,
+    /// The keys a request needs; none, only on loopback.
+    pub keys: Keys,
+}
+
+impl AdminAccess {
+    /// The access an operator asked for: an address (loopback when none),
+    /// the keys of `key_file` or else of [`ADMIN_KEY_ENV`]. An address that
+    /// is not loopback without a key is refused.
+    pub fn new(bind: Option<String>, key_file: Option<&Path>) -> Result<AdminAccess, String> {
+        let access = AdminAccess {
+            bind,
+            keys: Keys::from_file_or_env(key_file, ADMIN_KEY_ENV)?,
+        };
+        access.check()?;
+        Ok(access)
+    }
+
+    /// The address the endpoint binds.
+    pub fn bind(&self) -> &str {
+        self.bind.as_deref().unwrap_or("127.0.0.1")
+    }
+
+    /// Refuse an endpoint off loopback without a key.
+    pub fn check(&self) -> Result<(), String> {
+        self.keys.check_exposure(
+            self.bind(),
+            "the admin endpoint",
+            "--admin-key-file, or PAGED_ADMIN_KEY",
+        )
+    }
+}
 
 /// The admin endpoint of a server.
 pub struct Admin {
@@ -49,6 +99,7 @@ pub struct Admin {
     pools: Vec<Pool>,
     started_ms: u64,
     stopper: Arc<OnceLock<Stopper>>,
+    keys: Keys,
 }
 
 /// `ms` since the Unix epoch as `YYYY-MM-DD HH:MM:SS`, in UTC.
@@ -88,6 +139,7 @@ fn instance_json(s: &InstanceStatus) -> Value {
         "sessions": s.sessions,
         "queued": s.queued,
         "lastCall": s.last_call_ms,
+        "spares": s.spares,
     })
 }
 
@@ -104,7 +156,19 @@ impl Admin {
             pools,
             started_ms: now_ms(),
             stopper: Arc::new(OnceLock::new()),
+            keys: Keys::open(),
         }
+    }
+
+    /// The endpoint asks every HTTP request for one of `keys`.
+    pub fn with_keys(mut self, keys: Keys) -> Admin {
+        self.keys = keys;
+        self
+    }
+
+    /// Whether the endpoint asks for a key.
+    pub fn keyed(&self) -> bool {
+        self.keys.required()
     }
 
     /// How `kill` and `POST /shutdown` stop the server: given once it runs
@@ -183,7 +247,16 @@ impl Service for Admin {
         "admin"
     }
 
+    fn max_body(&self) -> usize {
+        // Nothing it answers reads a body.
+        64 * 1024
+    }
+
     fn call(&self, request: Request, _: &mut ConnectionCtx) -> Response {
+        if let Err(e) = self.keys.check(&request) {
+            return json_response(401, &json!({ "error": e.to_string() }))
+                .header("www-authenticate", "Bearer");
+        }
         let parts: Vec<&str> = request.path.split('/').filter(|p| !p.is_empty()).collect();
         match (request.method.as_str(), parts.as_slice()) {
             ("GET", ["status"]) | ("GET", []) => json_response(200, &self.status()),
@@ -215,6 +288,14 @@ impl Commands for Admin {
     }
 
     fn command(&self, word: &str) -> Option<String> {
+        if self.keyed() {
+            // A line carries no key.
+            return Some(
+                "refused: this admin endpoint needs a key; send HTTP with \
+                 `Authorization: Bearer <key>`"
+                    .into(),
+            );
+        }
         match word {
             "ping" => Some(timestamp(self.last_activity_ms())),
             "status" => Some(self.status().to_string()),

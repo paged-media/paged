@@ -493,3 +493,72 @@ fn every_request_is_logged() {
     );
     assert!(lines[0].to_json().starts_with("{\"event\":\"request\""));
 }
+
+/// Engine ADR 1366: a listener holds at most `max_connections`; one more
+/// is answered 503 at once and closed, and a place comes free when one of
+/// the held connections closes.
+#[test]
+fn a_listener_past_its_connections_answers_503_at_once() {
+    let server = start(Config {
+        max_connections: 2,
+        ..quiet()
+    });
+    let addr = server.local_addrs()[0];
+    // Answered, so accepted and counted; kept alive, so still held.
+    let mut a = Client::connect(addr);
+    assert_eq!(a.post("/echo", "a").status, 200);
+    let mut b = Client::connect(addr);
+    assert_eq!(b.post("/echo", "b").status, 200);
+    let mut c = Client::connect(addr);
+    let refused = c.answer();
+    assert_eq!(refused.status, 503, "{refused:?}");
+    assert_eq!(refused.header("connection"), Some("close"));
+    assert!(c.closed());
+    // The held ones still answer.
+    assert_eq!(a.post("/echo", "again").status, 200);
+    drop(b);
+    // The server sees the close in its own time: a place comes free.
+    let deadline = std::time::Instant::now() + Duration::from_secs(30);
+    loop {
+        let mut d = Client::connect(addr);
+        d.send(b"POST /echo HTTP/1.1\r\nhost: x\r\ncontent-length: 1\r\n\r\nd");
+        let answer = d.answer();
+        if answer.status == 200 {
+            break;
+        }
+        assert_eq!(answer.status, 503);
+        assert!(std::time::Instant::now() < deadline, "no place came free");
+        std::thread::yield_now();
+    }
+}
+
+/// A request head larger than `max_head`, or with more fields than
+/// `max_headers`, is answered 431 before any service sees it.
+#[test]
+fn a_request_head_past_the_limits_is_refused() {
+    let server = start(Config {
+        max_head: 16 * 1024,
+        ..quiet()
+    });
+    let addr = server.local_addrs()[0];
+    let mut c = Client::connect(addr);
+    let big = "x".repeat(20 * 1024);
+    c.send(
+        format!("POST /echo HTTP/1.1\r\nhost: x\r\nx-big: {big}\r\ncontent-length: 0\r\n\r\n")
+            .as_bytes(),
+    );
+    let answer = c.answer();
+    assert_eq!(answer.status, 431, "{answer:?}");
+    let mut c = Client::connect(addr);
+    let small = "x".repeat(8 * 1024);
+    c.send(
+        format!("POST /echo HTTP/1.1\r\nhost: x\r\nx-small: {small}\r\ncontent-length: 1\r\n\r\nk")
+            .as_bytes(),
+    );
+    assert_eq!(c.answer().status, 200, "a head within the limit");
+    let mut c = Client::connect(addr);
+    let many: String = (0..150).map(|i| format!("x-h{i}: v\r\n")).collect();
+    c.send(format!("POST /echo HTTP/1.1\r\nhost: x\r\n{many}content-length: 0\r\n\r\n").as_bytes());
+    let answer = c.answer();
+    assert_eq!(answer.status, 431, "more fields than allowed: {answer:?}");
+}

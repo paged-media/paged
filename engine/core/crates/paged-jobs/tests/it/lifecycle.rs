@@ -408,8 +408,8 @@ fn keys_are_asked_for_except_on_a_signed_url() {
     );
     assert_eq!(r.status, 200);
     assert_eq!(json(&r)["jobs"][0]["id"], id.as_str());
-    assert!(Auth::open().check_exposure("0.0.0.0").is_err());
-    assert!(Auth::open().check_exposure("127.0.0.1").is_ok());
+    assert!(paged_jobs::auth::check_exposure(&Auth::open(), "0.0.0.0").is_err());
+    assert!(paged_jobs::auth::check_exposure(&Auth::open(), "127.0.0.1").is_ok());
 }
 
 #[test]
