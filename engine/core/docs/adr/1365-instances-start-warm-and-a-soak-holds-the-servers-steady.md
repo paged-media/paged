@@ -148,5 +148,23 @@ In both runs resident memory stayed within 0.2 % from job 30 to job 300 (job API
 open files, 23 and 20 threads, five processes, no temporary file and 64 stored jobs throughout.
 Further runs lower a target by the rule; none is raised.
 
+The debug column gates where it was measured, on Linux. core-ci's macOS lane, a slower shared
+runner, runs the same soak with its memory and growth checks and prints its latencies without
+gating them: its first measured run (n = 43 an operation, 42 for the SOAP export) had every p50
+about 1.6 times Ubuntu's and the data merge's p95 at 270.9 ms over the 250 ms ceiling, with memory
+and every count flat:
+
+| Operation | p50 | p95 | p99 |
+| --- | --- | --- | --- |
+| job API: export | 110.0 ms | 234.6 ms | 283.1 ms |
+| job API: data merge | 165.9 ms | 270.9 ms | 297.1 ms |
+| job API: script | 176.1 ms | 301.3 ms | 464.3 ms |
+| job API: a failing job | 96.2 ms | 159.9 ms | 349.6 ms |
+| SOAP: script | 199.1 ms | 355.8 ms | 426.3 ms |
+| SOAP: export | 235.7 ms | 403.1 ms | 470.6 ms |
+| SOAP: a failing script | 159.8 ms | 327.2 ms | 429.9 ms |
+
+A release build gates on every platform: its column was measured on one.
+
 **The isolation tests** (`paged-cli` `tests/it/isolation.rs`, five tests): no assertion waits on a
 clock that a loaded runner could miss. They pass in core-ci and in the local release runs.

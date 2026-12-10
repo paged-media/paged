@@ -93,8 +93,8 @@ const OPS: [&str; 7] = [
 /// Each operation's p95 target in milliseconds: on the debug build the
 /// tests run (a CI runner), and on a release build (the 10 000-job soak).
 /// Each is about 1.5 times the worst p95 measured, rounded up to the next
-/// 250 ms (engine ADR 1365): the debug column from core-ci's 300-job runs,
-/// the release column over three runs on a machine other work kept at a
+/// 250 ms (engine ADR 1365): the debug column from core-ci's 300-job runs
+/// on Linux, where it gates (the macOS lane reports), the release column over three runs on a machine other work kept at a
 /// load of 10 to 18 on 16 cores, so its tail is mostly that load's; the
 /// p50 is the operation's own cost.
 const TARGETS: [(&str, f64, f64); 7] = [
@@ -602,10 +602,15 @@ fn the_servers_hold_steady_over_a_soak() {
         );
     }
 
-    // Latency per operation.
+    // Latency per operation. The debug column was measured on core-ci's
+    // Linux runners and gates there; another platform's debug build (core-ci's
+    // macOS lane, a slower shared runner never measured) reports its
+    // latencies without gating them (engine ADR 1365). A release build gates
+    // everywhere.
     let latencies = latencies.into_inner().unwrap();
     let mut percentiles = BTreeMap::new();
     let mut over = Vec::new();
+    let gated = release || cfg!(target_os = "linux");
     for (op, debug_ms, release_ms) in TARGETS {
         let mut ms = latencies.get(op).cloned().unwrap_or_default();
         ms.sort_by(f64::total_cmp);
@@ -615,8 +620,10 @@ fn the_servers_hold_steady_over_a_soak() {
             "soak: {op:12} n={:5} p50 {p50:8.1} ms  p95 {p95:8.1} ms  p99 {p99:8.1} ms  (p95 target {target} ms)",
             ms.len()
         );
-        if p95 > target {
+        if p95 > target && gated {
             over.push(format!("{op}: p95 {p95:.1} ms over {target} ms"));
+        } else if p95 > target {
+            eprintln!("soak: {op}: p95 {p95:.1} ms over {target} ms, reported (not measured here)");
         }
         percentiles.insert(
             op,
