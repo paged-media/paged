@@ -16,6 +16,9 @@ workspace = true
 # paged-color's colour maths.
 kurbo = "0.11.3"
 paged-raster = { path = "../paged-raster" }
+# The DSC header reader (`dsc`), shared with the IDML writer, which sizes an
+# embedded EPS by the same box without linking the interpreter.
+paged-sniff = { path = "../paged-sniff" }
 paged-color = { path = "../paged-color" }
 # The loss report (engine ADR 1097): what the interpreter skipped.
 paged-loss = { path = "../paged-loss" }

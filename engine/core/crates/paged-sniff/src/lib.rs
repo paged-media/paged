@@ -26,6 +26,10 @@
 
 #![forbid(unsafe_code)]
 
+/// The DSC header of an EPS: its PostScript section and bounding boxes
+/// (`paged-ps` re-exports it and places the art by the same box).
+pub mod dsc;
+
 /// A raster container.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Format {

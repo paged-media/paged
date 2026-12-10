@@ -5,7 +5,7 @@ edition.workspace = true
 rust-version.workspace = true
 license.workspace = true
 publish.workspace = true
-description = "Raster format sniffing from the first bytes (the formats paged-raster reads), their file extensions and media types. Leaf crate without dependencies, so a crate that only names a file (idml-export) need not link the decoders."
+description = "Raster format sniffing from the first bytes (the formats paged-raster reads), their file extensions and media types, and an EPS's DSC header (its PostScript section and bounding box). Leaf crate without dependencies, so a crate that only names or sizes a file (idml-export) need not link the decoders or the PostScript interpreter."
 
 [lints]
 workspace = true

@@ -345,7 +345,7 @@ fn link_specs(spread: &Spread, links: &mut LinkCollector) -> HashMap<String, Lin
         // The picture's own box and its placement, in InDesign's
         // spelling (see [`placement`]), whenever the bytes say how big
         // the picture is; a link with no bytes keeps the frame box.
-        let dims = bytes.and_then(image_dimensions);
+        let dims = bytes.and_then(picture_size);
         let (bounds, transform) = match dims {
             Some((w, h)) => placement(bounds, crops, transform, w, h),
             None => (bounds, transform),
@@ -401,7 +401,7 @@ fn link_specs(spread: &Spread, links: &mut LinkCollector) -> HashMap<String, Lin
         // export and the render agree: FillProportionally covers the frame
         // at a uniform scale instead of stretching into it.
         let transform = r.image_item_transform.or_else(|| {
-            let (w, h) = r.image_bytes.as_deref().and_then(image_dimensions)?;
+            let (w, h) = r.image_bytes.as_deref().and_then(picture_size)?;
             named_fit(r.frame_fitting.as_ref(), crops, r.bounds, w, h)
         });
         add(
@@ -447,21 +447,15 @@ fn named_fit(
     fitting: Option<&paged_model::FrameFittingOption>,
     crops: [f32; 4],
     frame: Bounds,
-    w: u32,
-    h: u32,
+    w: f32,
+    h: f32,
 ) -> Option<[f32; 6]> {
     let ff = fitting?;
     let mode = paged_model::fitting::FitMode::from_idml(ff.fitting_on_empty_frame.as_deref()?)?;
     if crops.iter().any(|c| *c != 0.0) {
         return None;
     }
-    paged_model::fitting::fit_transform(
-        mode,
-        ff.reference_point.as_deref(),
-        frame,
-        w as f32,
-        h as f32,
-    )
+    paged_model::fitting::fit_transform(mode, ff.reference_point.as_deref(), frame, w, h)
 }
 
 /// The `<Image>`'s own box and its `ItemTransform`, in InDesign's
@@ -485,24 +479,24 @@ fn placement(
     frame: Bounds,
     crops: [f32; 4],
     transform: Option<[f32; 6]>,
-    w: u32,
-    h: u32,
+    w: f32,
+    h: f32,
 ) -> (Bounds, Option<[f32; 6]>) {
     let pixel_box = Bounds {
         top: 0.0,
         left: 0.0,
-        bottom: h as f32,
-        right: w as f32,
+        bottom: h,
+        right: w,
     };
     let transform = transform.or_else(|| {
         let [left_crop, top_crop, right_crop, bottom_crop] = crops;
         let box_w = (frame.right - frame.left - left_crop - right_crop).max(0.0);
         let box_h = (frame.bottom - frame.top - top_crop - bottom_crop).max(0.0);
-        (w > 0 && h > 0).then_some([
-            box_w / w as f32,
+        (w > 0.0 && h > 0.0).then_some([
+            box_w / w,
             0.0,
             0.0,
-            box_h / h as f32,
+            box_h / h,
             frame.left + left_crop,
             frame.top + top_crop,
         ])
@@ -510,9 +504,22 @@ fn placement(
     (pixel_box, transform)
 }
 
-/// The pixel size a picture's header declares — PNG, JPEG, GIF, BMP and
-/// WebP (VP8 / VP8L / VP8X). `None` for anything else (TIFF, PSD, EPS,
-/// PDF: no cheap header, the frame box stays).
+/// The size a picture is placed at, a pixel a point: a raster's pixel
+/// size ([`image_dimensions`]) or an EPS's box (`paged_sniff::dsc`, the
+/// box the renderer interprets the art into, engine ADR 1330: an embedded
+/// EPS draws from its PostScript). Without one an embedded EPS kept the
+/// frame box and the identity transform, which the importer reads as the
+/// art at the frame's origin: the export's twin drew the frame's own fill
+/// where the document drew the EPS. `None` for PDF and SVG (no cheap
+/// header: the frame box stays).
+fn picture_size(bytes: &[u8]) -> Option<(f32, f32)> {
+    image_dimensions(bytes)
+        .map(|(w, h)| (w as f32, h as f32))
+        .or_else(|| paged_sniff::dsc::eps_size(bytes).map(|(w, h)| (w as f32, h as f32)))
+}
+
+/// The pixel size a picture's header declares — PNG, JPEG, GIF, BMP,
+/// WebP (VP8 / VP8L / VP8X), TIFF and PSD. `None` for anything else.
 pub(crate) fn image_dimensions(bytes: &[u8]) -> Option<(u32, u32)> {
     let be32 = |i: usize| -> Option<u32> {
         bytes
@@ -1176,6 +1183,33 @@ mod tests {
         assert_eq!(image_dimensions(&psd), Some((800, 534)));
     }
 
+    /// An embedded EPS is placed by its header's box, as the renderer
+    /// interprets it: its own box and the frame's fill, not the frame box
+    /// under the identity (which the importer read as the art at the
+    /// frame's origin, clipped away).
+    #[test]
+    fn an_eps_is_placed_by_its_bounding_box() {
+        let eps = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 216 144\n%%EndComments\n0 0 1 setrgbcolor 0 0 216 144 rectfill\n";
+        assert_eq!(picture_size(eps), Some((216.0, 144.0)));
+        let hires = b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 217 145\n%%HiResBoundingBox: 0.5 0.25 216.5 144.75\n%%EndComments\n";
+        assert_eq!(picture_size(hires), Some((216.0, 144.5)));
+        let frame = Bounds {
+            top: 372.0,
+            left: 280.0,
+            bottom: 505.5,
+            right: 480.0,
+        };
+        let (w, h) = picture_size(eps).expect("sized");
+        let (b, t) = placement(frame, [0.0; 4], None, w, h);
+        assert_eq!((b.left, b.top, b.right, b.bottom), (0.0, 0.0, 216.0, 144.0));
+        let t = t.expect("placed");
+        assert_eq!((t[4], t[5]), (280.0, 372.0), "the art starts at the frame");
+        assert!((t[0] * 216.0 - 200.0).abs() < 1e-3 && (t[3] * 144.0 - 133.5).abs() < 1e-3);
+        // A header with no box, or bytes that are not PostScript: no size.
+        assert_eq!(picture_size(b"%!PS-Adobe-3.0\n%%EndComments\n"), None);
+        assert_eq!(picture_size(b"not a picture"), None);
+    }
+
     #[test]
     fn a_named_fill_covers_the_frame_at_one_scale() {
         // The reported case: a portrait 918×1224 picture in a landscape
@@ -1191,16 +1225,16 @@ mod tests {
             fitting_on_empty_frame: Some("FillProportionally".into()),
             ..Default::default()
         };
-        let t = named_fit(Some(&ff), [0.0; 4], frame, 918, 1224).expect("a fill resolves");
+        let t = named_fit(Some(&ff), [0.0; 4], frame, 918.0, 1224.0).expect("a fill resolves");
         assert!((t[0] - t[3]).abs() < 1e-6, "uniform scale, got {t:?}");
         assert!(
             (t[0] - 249.0 / 918.0).abs() < 1e-4,
             "covers the width, got {t:?}"
         );
         // Crops are a resolved placement: they keep the crop-box rule.
-        assert!(named_fit(Some(&ff), [1.0, 0.0, 0.0, 0.0], frame, 918, 1224).is_none());
+        assert!(named_fit(Some(&ff), [1.0, 0.0, 0.0, 0.0], frame, 918.0, 1224.0).is_none());
         // No fit named: nothing to apply.
-        assert!(named_fit(None, [0.0; 4], frame, 918, 1224).is_none());
+        assert!(named_fit(None, [0.0; 4], frame, 918.0, 1224.0).is_none());
     }
 
     #[test]
@@ -1212,15 +1246,15 @@ mod tests {
             right: 250.0,
         };
         // No crops: the picture fills the frame box.
-        let (b, t) = placement(frame, [0.0; 4], None, 20, 10);
+        let (b, t) = placement(frame, [0.0; 4], None, 20.0, 10.0);
         assert_eq!((b.left, b.top, b.right, b.bottom), (0.0, 0.0, 20.0, 10.0));
         assert_eq!(t, Some([10.0, 0.0, 0.0, 5.0, 50.0, 100.0]));
         // Crops move the box (a negative crop overhangs the frame).
-        let (_, t) = placement(frame, [-10.0, 0.0, -10.0, 0.0], None, 20, 10);
+        let (_, t) = placement(frame, [-10.0, 0.0, -10.0, 0.0], None, 20.0, 10.0);
         assert_eq!(t, Some([11.0, 0.0, 0.0, 5.0, 40.0, 100.0]));
         // An explicit transform is kept; only the box becomes the pixel box.
         let own = Some([0.5, 0.0, 0.0, 0.5, 1.0, 2.0]);
-        let (b, t) = placement(frame, [0.0; 4], own, 20, 10);
+        let (b, t) = placement(frame, [0.0; 4], own, 20.0, 10.0);
         assert_eq!((b.right, b.bottom), (20.0, 10.0));
         assert_eq!(t, own);
     }

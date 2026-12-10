@@ -41,7 +41,11 @@ document. `WorkerCore::asset_source` seeds every later load, as the font registr
 kind changes.
 
 An embedded EPS now draws from its PostScript, as a linked one has since ADR 1033 (the inline
-lane decoded only its preview): a link and its embedded copy draw the same.
+lane decoded only its preview): a link and its embedded copy draw the same. The IDML writer places
+it by the same box the interpreter does, its header's `%%HiResBoundingBox` or `%%BoundingBox`
+(`paged_sniff::dsc`, the DSC reader `paged-ps` re-exports): the picture's own box and the frame's
+fit, as for a raster's pixel size. Unsized, it kept the frame box under the identity, which the
+importer reads as the art at the frame's origin, so the export's twin drew the frame's own fill.
 
 ### 2. One link rule, extended
 

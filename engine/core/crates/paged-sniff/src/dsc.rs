@@ -67,6 +67,16 @@ impl Dsc {
     }
 }
 
+/// The size, in points, an EPS is placed at: the width and height of its
+/// header's box ([`Dsc::best_bbox`]), the box the interpreter places the
+/// art by. `None` for bytes that are not PostScript or a header that
+/// names no box (the interpreter then measures what the program draws).
+pub fn eps_size(bytes: &[u8]) -> Option<(f64, f64)> {
+    let [x0, y0, x1, y1] = parse(postscript_section(bytes)?).best_bbox()?;
+    let (w, h) = (x1 - x0, y1 - y0);
+    (w > 0.0 && h > 0.0).then_some((w, h))
+}
+
 /// Read the header comments of `ps` (and, for a box given `(atend)`, the
 /// trailer's), stepping over `%%BeginBinary`/`%%BeginData` sections.
 pub fn parse(ps: &[u8]) -> Dsc {
@@ -156,6 +166,24 @@ fn four(s: &str) -> Option<[f64; 4]> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn an_eps_is_as_large_as_its_best_box() {
+        assert_eq!(
+            eps_size(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 10 20 226 164\n%%EndComments\n"),
+            Some((216.0, 144.0))
+        );
+        assert_eq!(
+            eps_size(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 217 145\n%%HiResBoundingBox: 0.5 0.25 216.5 144.75\n"),
+            Some((216.0, 144.5))
+        );
+        assert_eq!(eps_size(b"%!PS-Adobe-3.0\n%%EndComments\n"), None);
+        assert_eq!(
+            eps_size(b"%!PS-Adobe-3.0 EPSF-3.0\n%%BoundingBox: 0 0 0 144\n"),
+            None
+        );
+        assert_eq!(eps_size(b"GIF89a"), None);
+    }
 
     #[test]
     fn header_boxes_are_read() {

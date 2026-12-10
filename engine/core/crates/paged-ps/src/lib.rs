@@ -47,7 +47,7 @@
 
 pub mod art;
 mod color;
-pub mod dsc;
+pub use paged_sniff::dsc;
 mod encoding;
 mod file;
 mod font;

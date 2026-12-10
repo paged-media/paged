@@ -4997,6 +4997,7 @@ dependencies = [
  "paged-color",
  "paged-loss",
  "paged-raster",
+ "paged-sniff",
  "serde_json",
  "thiserror",
  "ttf-parser",
