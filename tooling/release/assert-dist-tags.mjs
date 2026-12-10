@@ -8,8 +8,10 @@
 //
 // - `<dist-tag>` (latest for a release, next for a prerelease) points at
 //   <version>. The registry can take minutes to show a fresh publish (v0.74.1
-//   and v0.74.2 both read the old `latest` for over two), so this asks again,
-//   past npm's local cache (--prefer-online), for up to six minutes.
+//   and v0.74.2 both read the old `latest` for over two; at v0.90.0 a package
+//   published first read it for over seven, and well under sixteen), so this
+//   asks again, past npm's local cache (--prefer-online), every package in
+//   rounds until one deadline fifteen minutes after it starts.
 // - `latest` never points at a prerelease (a bare `npm install` would hand it
 //   out). A prerelease release publishes under `next` and leaves `latest` as
 //   it found it, so there this is a warning; a release to `latest` sets it,
@@ -59,15 +61,23 @@ function distTags(name) {
   }
 }
 
+// Every package's dist-tags; a release asks again for those not yet at
+// `version`, all of them each round, until one shared deadline.
+const seen = new Map(PACKAGES.map((name) => [name, distTags(name)]));
+if (!audit) {
+  const deadline = Date.now() + 15 * 60_000;
+  let waiting = PACKAGES.filter((n) => seen.get(n)?.[tag] !== version);
+  while (waiting.length && Date.now() < deadline) {
+    console.log(`waiting for ${tag} = ${version}: ${waiting.join(", ")}`);
+    await sleep(15_000);
+    for (const name of waiting) seen.set(name, distTags(name));
+    waiting = waiting.filter((n) => seen.get(n)?.[tag] !== version);
+  }
+}
+
 const failures = [];
 for (const name of PACKAGES) {
-  let tags = distTags(name);
-  if (!audit) {
-    for (let i = 0; i < 36 && tags?.[tag] !== version; i++) {
-      await sleep(10_000);
-      tags = distTags(name);
-    }
-  }
+  const tags = seen.get(name);
   console.log(`${name}: ${JSON.stringify(tags)}`);
   if (tags === null) {
     if (!audit) failures.push(`${name}: npm does not answer for it`);
