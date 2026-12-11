@@ -31,11 +31,13 @@
 //!   or a leading digit).
 //! - f64 literals via Rust `Display` (shortest round-tripping form).
 
+use std::cell::Cell;
 use std::fmt::Write as _;
 
 use sheet_core::ast::{BinOp, Expr, Formula, LitValue, StructuredRef, TableArea, UnOp};
 use sheet_core::{format_a1, CellRef, RangeRef, SheetId};
 
+use crate::lexer::is_name_char;
 use crate::SheetNames;
 
 /// Print `f` to canonical text. `home` is the sheet the formula lives on:
@@ -46,6 +48,7 @@ pub fn print(f: &Formula, home: SheetId, sheets: &dyn SheetNames) -> String {
         home,
         sheets,
         ooxml: false,
+        follow: Cell::new(Prec::TOP),
     }
     .expr(&f.root, &mut out, Prec::TOP, Side::Whole);
     out
@@ -64,6 +67,7 @@ pub fn print_ooxml(f: &Formula, home: SheetId, sheets: &dyn SheetNames) -> Strin
         home,
         sheets,
         ooxml: true,
+        follow: Cell::new(Prec::TOP),
     }
     .expr(&f.root, &mut out, Prec::TOP, Side::Whole);
     out
@@ -74,6 +78,10 @@ struct Printer<'a> {
     sheets: &'a dyn SheetNames,
     /// Emit the OOXML storage prefixes (`_xlfn.` / `_xlpm.`).
     ooxml: bool,
+    /// The precedence of the operator printed right after the expression
+    /// being printed: [`Prec::TOP`] before a delimiter or the end. A bare
+    /// `@` takes into its operand every reference operator that follows it.
+    follow: Cell<Prec>,
 }
 
 /// Precedence level for the printer. Higher = tighter (mirrors the parser's
@@ -116,7 +124,25 @@ impl Printer<'_> {
         // (`(1/0,-100,-1000)` printed as `1/0,(-100,(-1000))` and did not
         // re-parse).
         let bare_union = matches!(e, Expr::Binary(BinOp::Union, _, _)) && parent != Prec::UNION;
-        let needs = bare_union || prec < parent || (prec == parent && needs_assoc_paren(e, side));
+        // `@` right of an intersection needs no parentheses: its token
+        // starts an operand, so `a @b c` parses as `a ∩ @(b ∩ c)`, unless a
+        // reference operator follows, which `@`'s operand would take in.
+        // Parentheses there cost the re-parse a nesting level each, so a
+        // formula just inside the parser's limit printed as one past it
+        // (found by the parse_formula fuzz target; the input is
+        // `fuzz/regressions/parse_formula-implicit-intersection-chain-prints-too-deep.txt`).
+        let bare_at = side == Side::Right
+            && parent == Prec::ISECT
+            && !self.ooxml
+            && matches!(e, Expr::Unary(UnOp::ImplicitIntersect, _))
+            && self.follow.get() < Prec::UNION;
+        let needs = !bare_at
+            && (bare_union || prec < parent || (prec == parent && needs_assoc_paren(e, side)));
+        let follow = self.follow.get();
+        if needs || side == Side::Whole {
+            // A delimiter follows what is inside.
+            self.follow.set(Prec::TOP);
+        }
         if needs {
             out.push('(');
         }
@@ -124,6 +150,7 @@ impl Printer<'_> {
         if needs {
             out.push(')');
         }
+        self.follow.set(follow);
     }
 
     fn expr_inner(&self, e: &Expr, out: &mut String) {
@@ -459,7 +486,9 @@ impl Printer<'_> {
                 self.expr(inner, out, Prec::UNARY, Side::Right);
             }
             UnOp::Percent => {
+                let follow = self.follow.replace(Prec::PERCENT);
                 self.expr(inner, out, Prec::PERCENT, Side::Left);
+                self.follow.set(follow);
                 out.push('%');
             }
             UnOp::ImplicitIntersect => {
@@ -479,7 +508,10 @@ impl Printer<'_> {
     fn binary(&self, op: BinOp, a: &Expr, b: &Expr, out: &mut String) {
         let prec = binop_prec(op);
         let start = out.len();
+        // `op` follows `a`; what follows the whole follows `b`.
+        let follow = self.follow.replace(prec);
         self.expr(a, out, prec, Side::Left);
+        self.follow.set(follow);
         let mut right = String::new();
         self.expr(b, &mut right, prec, Side::Right);
         // `x:x` is the column band X:X (the lexer reads `word:word` as one
@@ -572,13 +604,11 @@ impl Printer<'_> {
     }
 }
 
-/// Wrap `inner` in `[ ]` (a structured-ref bracketed token, e.g. `[#All]` or
-/// `[Col]`). Used for `#`-area keywords (which never need escaping).
-/// Whether printed text ends in a character a name or a sheet name can end in.
+/// Whether printed text ends in a character a name or a sheet name can end
+/// in ([`is_name_char`], the lexer's rule: `\` too, so `a\ :Data!A1` keeps
+/// its space and does not lex as the sheet span `a\:Data!`).
 fn ends_in_identifier(text: &str) -> bool {
-    text.chars()
-        .last()
-        .is_some_and(|c| c.is_alphanumeric() || c == '_' || c == '.')
+    text.chars().last().is_some_and(is_name_char)
 }
 
 /// Whether printed text starts with a sheet prefix (`Sheet!`, `'My sheet'!`).
@@ -586,10 +616,7 @@ fn starts_with_sheet(text: &str) -> bool {
     if text.starts_with('\'') {
         return true;
     }
-    let word: String = text
-        .chars()
-        .take_while(|c| c.is_alphanumeric() || *c == '_' || *c == '.')
-        .collect();
+    let word: String = text.chars().take_while(|c| is_name_char(*c)).collect();
     !word.is_empty() && text[word.len()..].starts_with('!')
 }
 

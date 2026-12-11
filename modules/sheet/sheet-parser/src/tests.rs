@@ -1032,16 +1032,25 @@ fn a_range_after_a_bare_word_keeps_its_space__feat__sheet_parser_dialect() {
 /// `Dtaa:Data!2:2`, which reads back as an unknown sheet span (found by the
 /// parse_formula fuzz target; the input is
 /// `fuzz/regressions/parse_formula-name-range-prints-as-sheet-span.txt`).
+/// A name may end in `\` (the lexer's rule), so `FAL\:\rData!2:2` keeps the
+/// space too (`fuzz/regressions/parse_formula-backslash-name-before-sheet-range-prints-as-sheet-span.txt`).
 #[test]
 fn a_range_of_a_name_and_a_sheet_reference_keeps_its_space__feat__sheet_parser_dialect() {
-    let fuzz =
-        include_str!("../../fuzz/regressions/parse_formula-name-range-prints-as-sheet-span.txt");
-    let f = p(fuzz);
-    let printed = pr(&f);
-    assert_eq!(pr(&p(&printed)), printed, "{printed}");
+    for fuzz in [
+        include_str!("../../fuzz/regressions/parse_formula-name-range-prints-as-sheet-span.txt"),
+        include_str!(
+            "../../fuzz/regressions/parse_formula-backslash-name-before-sheet-range-prints-as-sheet-span.txt"
+        ),
+    ] {
+        let f = p(fuzz);
+        let printed = pr(&f);
+        assert_eq!(pr(&p(&printed)), printed, "{printed}");
+    }
     for (input, canonical) in [
         ("Dtaa :Data!A1", "Dtaa :Data!A1"),
         ("Dtaa:\rData!2:2", "Dtaa :Data!2:2"),
+        ("FAL\\:\rData!2:2", "FAL\\ :Data!2:2"),
+        ("a\\b :Data!A1", "a\\b :Data!A1"),
         ("Brutto :'Sheet 2'!B2", "Brutto :'Sheet 2'!B2"),
         // A sheet span itself prints as it was.
         ("SUM(Sheet1:Data!A1)", "SUM(Sheet1:Data!A1)"),
@@ -1418,6 +1427,37 @@ fn implicit_intersection_parses_prints_and_stores__feat__sheet_calc_model() {
     // The storage form reads back as the operator.
     let back = p(&strip_storage_prefixes("_xlfn.SINGLE(A1:A3)*2"));
     assert_eq!(back.root, f.root);
+}
+
+/// `@` right of an intersection prints bare. `1 @1 @1 …` nests the parser
+/// two levels a `@`; printed `1 (@1 (@1 …))` it took three, so a chain just
+/// inside the limit printed as one past it (found by the parse_formula fuzz
+/// target; the input is
+/// `fuzz/regressions/parse_formula-implicit-intersection-chain-prints-too-deep.txt`).
+/// A reference operator after the `@` keeps its parentheses: `@`'s operand
+/// would take it in.
+#[test]
+fn implicit_intersection_right_of_an_intersection_prints_bare__feat__sheet_calc_model() {
+    for (input, canonical) in [
+        ("A1 @B1 C1", "A1 @B1 C1"),
+        ("A1 (@B1 C1)", "A1 @B1 C1"),
+        ("(A1 @B1) C1", "A1 (@B1) C1"),
+        ("-1 @2 @3", "-1 @2 @3"),
+        ("A1 @B1+1", "A1 @B1+1"),
+        ("(A1 @B1)%", "A1 @B1%"),
+        ("SUM(A1 @B1,C1)", "SUM(A1 @B1,C1)"),
+    ] {
+        assert_eq!(roundtrip(input), canonical, "{input}");
+        assert_eq!(roundtrip(canonical), canonical, "{canonical}");
+        assert_eq!(p(canonical).root, p(input).root, "{input}");
+    }
+    let chain = format!("1{}", " @1".repeat(60));
+    assert_eq!(roundtrip(&chain), chain);
+    let fuzz = include_str!(
+        "../../fuzz/regressions/parse_formula-implicit-intersection-chain-prints-too-deep.txt"
+    );
+    let f = p(fuzz);
+    assert_eq!(p(&pr(&f)).root, f.root);
 }
 
 #[test]

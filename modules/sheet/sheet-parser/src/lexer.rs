@@ -636,8 +636,9 @@ fn is_name_start(c: char) -> bool {
 }
 
 /// Whether `c` may continue a name: a letter or digit of any script, `_`,
-/// `.` or `\` (`a\b` is a name).
-fn is_name_char(c: char) -> bool {
+/// `.` or `\` (`a\b` is a name). The printer asks it too, where a name
+/// must not run into what follows.
+pub(crate) fn is_name_char(c: char) -> bool {
     c.is_alphanumeric() || c == '_' || c == '.' || c == '\\'
 }
 
