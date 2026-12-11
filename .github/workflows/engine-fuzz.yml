@@ -59,8 +59,13 @@ jobs:
     name: build the fuzz targets (nightly, AddressSanitizer)
     runs-on: ubuntu-latest
     timeout-minutes: 150
+    # One crate at a time. With two, the runner stopped answering about an
+    # hour into a build that recompiled most of the engine (2026-12-09 and
+    # 2026-12-11, each after a lockfile change: two instrumented crates the
+    # size of paged-mutate together outgrow its memory and swap), while a
+    # build over a warm cache passed in half an hour.
     env:
-      CARGO_BUILD_JOBS: "2"
+      CARGO_BUILD_JOBS: "1"
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The instrumented build of the whole engine outgrows the hosted

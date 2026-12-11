@@ -61,7 +61,7 @@ impl Header {
     }
 
     fn u16(&self, b: &[u8], at: usize) -> Option<u16> {
-        let s: [u8; 2] = b.get(at..at + 2)?.try_into().ok()?;
+        let s: [u8; 2] = b.get(at..at.checked_add(2)?)?.try_into().ok()?;
         Some(if self.le {
             u16::from_le_bytes(s)
         } else {
@@ -70,7 +70,7 @@ impl Header {
     }
 
     fn u32(&self, b: &[u8], at: usize) -> Option<u32> {
-        let s: [u8; 4] = b.get(at..at + 4)?.try_into().ok()?;
+        let s: [u8; 4] = b.get(at..at.checked_add(4)?)?.try_into().ok()?;
         Some(if self.le {
             u32::from_le_bytes(s)
         } else {
@@ -79,7 +79,7 @@ impl Header {
     }
 
     fn u64(&self, b: &[u8], at: usize) -> Option<u64> {
-        let s: [u8; 8] = b.get(at..at + 8)?.try_into().ok()?;
+        let s: [u8; 8] = b.get(at..at.checked_add(8)?)?.try_into().ok()?;
         Some(if self.le {
             u64::from_le_bytes(s)
         } else {
@@ -258,6 +258,31 @@ mod tests {
     /// A BigTIFF whose first IFD claims 2^62 entries (a fuzzed file): the
     /// entry table cannot fit, so the IFD is not walked and the arithmetic
     /// does not overflow (`first + n * size` panicked under overflow checks).
+    /// A BigTIFF whose IFD offset is near `u64::MAX` (a fuzzed file): the
+    /// offset is read as missing, not added to past the end of the address
+    /// space (`at + 8` panicked under overflow checks; the input is
+    /// `fuzz/regressions/raster-bigtiff-ifd-offset-overflow.tif`).
+    #[test]
+    fn an_ifd_offset_at_the_end_of_the_address_space_is_refused() {
+        for offset in [u64::MAX, u64::MAX - 1, u64::MAX - 7] {
+            let mut b = Vec::new();
+            b.extend_from_slice(b"II");
+            b.extend_from_slice(&43u16.to_le_bytes());
+            b.extend_from_slice(&8u16.to_le_bytes());
+            b.extend_from_slice(&0u16.to_le_bytes());
+            b.extend_from_slice(&offset.to_le_bytes());
+            b.resize(64, 0);
+            let h = Header::read(&b).expect("a BigTIFF header");
+            assert!(h.ifds(&b).is_empty(), "{offset}");
+            assert_eq!(h.entry(&b, offset, 256), None, "{offset}");
+            let at = usize::MAX - 1;
+            assert_eq!(
+                (h.u16(&b, at), h.u32(&b, at), h.u64(&b, at)),
+                (None, None, None)
+            );
+        }
+    }
+
     #[test]
     fn an_ifd_whose_entries_do_not_fit_the_file_is_refused() {
         let mut b = Vec::new();
