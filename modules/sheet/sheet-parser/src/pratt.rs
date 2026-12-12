@@ -117,9 +117,9 @@ const BP_MUL: (u8, u8) = (8, 9);
 // `2^3^2` parses `(2^3)^2`.
 const BP_POW: (u8, u8) = (10, 11);
 // Postfix `%` (a prefix-side binding power; nothing on the right).
-const BP_PERCENT: u8 = 13;
+pub(crate) const BP_PERCENT: u8 = 13;
 // Prefix unary `-`/`+` — binds TIGHTER than `^` (the Excel quirk).
-const BP_UNARY: u8 = 15;
+pub(crate) const BP_UNARY: u8 = 15;
 // Reference union `,` (inside parens only).
 const BP_UNION: (u8, u8) = (17, 18);
 // Reference intersection ` ` (space).
@@ -737,6 +737,21 @@ impl Parser<'_> {
 /// Map an infix token to its `BinOp` and binding powers. `,` is union (only
 /// reached inside `(...)`; in argument lists `parse_args` consumes `,`
 /// directly before `parse_bp` ever sees it).
+/// The (left, right) binding powers of `op`, as this parser reads it: the
+/// printer asks them where it decides on parentheses.
+pub(crate) fn binding_power(op: BinOp) -> (u8, u8) {
+    match op {
+        BinOp::Eq | BinOp::Ne | BinOp::Lt | BinOp::Le | BinOp::Gt | BinOp::Ge => BP_CMP,
+        BinOp::Concat => BP_CONCAT,
+        BinOp::Add | BinOp::Sub => BP_ADD,
+        BinOp::Mul | BinOp::Div => BP_MUL,
+        BinOp::Pow => BP_POW,
+        BinOp::Union => BP_UNION,
+        BinOp::Isect => BP_ISECT,
+        BinOp::Range => BP_RANGE,
+    }
+}
+
 fn infix_op(kind: &TokKind) -> Option<(BinOp, (u8, u8))> {
     Some(match kind {
         TokKind::Eq => (BinOp::Eq, BP_CMP),

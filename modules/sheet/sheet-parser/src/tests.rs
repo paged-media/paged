@@ -1490,6 +1490,41 @@ fn a_union_inside_a_group_prints_bare__feat__sheet_parser_dialect() {
     assert_eq!(p(&pr(&f)).root, f.root);
 }
 
+/// A postfix `%` left of a reference operator prints bare: `-0 @G…% @M…`
+/// parses as `(-0 @G…)% ∩ @M…` (the `%` closes its operand where the parser
+/// reads it), and printed with that operand parenthesised it was a nesting
+/// level deeper (found by the parse_formula fuzz target; the input is
+/// `fuzz/regressions/parse_formula-percent-left-of-an-intersection-prints-too-deep.txt`).
+/// The printer asks the parser's binding powers everywhere now; these hold
+/// the cases the precedence rules of thumb got wrong.
+#[test]
+fn a_percent_left_of_a_reference_operator_prints_bare__feat__sheet_parser_dialect() {
+    for (input, canonical) in [
+        ("A1% B1", "A1% B1"),
+        ("(A1 B1%) C1", "A1 B1% C1"),
+        ("(-A1 @B1)% @C1", "-A1 @B1% @C1"),
+        ("A1 (B1%)", "A1 (B1%)"),
+        ("A1%:B1", "A1%:B1"),
+        ("(A1:B1)%", "A1:B1%"),
+        // `-` binds tighter than `%`: `-A1%` is `(-A1)%`.
+        ("-(A1%)", "-(A1%)"),
+        ("(-A1)%", "-A1%"),
+        ("2^-2", "2^-2"),
+        ("-2^2", "-2^2"),
+        ("1-(2-3)", "1-(2-3)"),
+        ("(1-2)-3", "1-2-3"),
+    ] {
+        assert_eq!(roundtrip(input), canonical, "{input}");
+        assert_eq!(roundtrip(canonical), canonical, "{canonical}");
+        assert_eq!(p(canonical).root, p(input).root, "{input}");
+    }
+    let fuzz = include_str!(
+        "../../fuzz/regressions/parse_formula-percent-left-of-an-intersection-prints-too-deep.txt"
+    );
+    let f = p(fuzz);
+    assert_eq!(p(&pr(&f)).root, f.root);
+}
+
 /// `-` and `+` right of `:` print bare as `@` does right of a space: after
 /// `:` their token can only start the operand. `Dtaa:---…Data!2:2` printed
 /// as `Dtaa:(---…)`, a nesting level more, so a formula just inside the

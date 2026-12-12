@@ -38,6 +38,7 @@ use sheet_core::ast::{BinOp, Expr, Formula, LitValue, StructuredRef, TableArea, 
 use sheet_core::{format_a1, CellRef, RangeRef, SheetId};
 
 use crate::lexer::is_name_char;
+use crate::pratt::{binding_power, BP_PERCENT, BP_UNARY};
 use crate::SheetNames;
 
 /// Print `f` to canonical text. `home` is the sheet the formula lives on:
@@ -48,7 +49,8 @@ pub fn print(f: &Formula, home: SheetId, sheets: &dyn SheetNames) -> String {
         home,
         sheets,
         ooxml: false,
-        follow: Cell::new(Prec::TOP),
+        min_bp: Cell::new(0),
+        follow: Cell::new(0),
         in_group: Cell::new(false),
     }
     .expr(&f.root, &mut out, Prec::TOP, Side::Whole);
@@ -68,7 +70,8 @@ pub fn print_ooxml(f: &Formula, home: SheetId, sheets: &dyn SheetNames) -> Strin
         home,
         sheets,
         ooxml: true,
-        follow: Cell::new(Prec::TOP),
+        min_bp: Cell::new(0),
+        follow: Cell::new(0),
         in_group: Cell::new(false),
     }
     .expr(&f.root, &mut out, Prec::TOP, Side::Whole);
@@ -80,10 +83,12 @@ struct Printer<'a> {
     sheets: &'a dyn SheetNames,
     /// Emit the OOXML storage prefixes (`_xlfn.` / `_xlpm.`).
     ooxml: bool,
-    /// The precedence of the operator printed right after the expression
-    /// being printed: [`Prec::TOP`] before a delimiter or the end. A bare
-    /// `@` takes into its operand every reference operator that follows it.
-    follow: Cell<Prec>,
+    /// Where the parser reads the expression being printed: the binding power
+    /// it reads it at (what binds to its left; 0 at the top).
+    min_bp: Cell<u8>,
+    /// The left binding power of the operator printed right after it (0: a
+    /// delimiter or the end).
+    follow: Cell<u8>,
     /// The expression being printed is inside parentheses the printer
     /// opened, where a `,` is the union (the parser's `in_paren`), not in an
     /// argument list, an array or at the top, where it separates.
@@ -119,64 +124,89 @@ enum Side {
 }
 
 impl Printer<'_> {
-    /// Print `e`. `parent` is the parent's precedence; `side` says whether
-    /// `e` is the left/right operand (for associativity-driven parens).
+    /// Print `e`. `parent` is the parent's precedence and `side` which
+    /// operand of it `e` is; [`Side::Whole`] reads it from the top (the
+    /// formula, an argument, an array element).
+    ///
+    /// Parentheses go exactly where the parser needs them ([`Self::reads_bare`],
+    /// on the parser's own binding powers), so a printed formula nests no
+    /// deeper than any text of the same tree. Rules of thumb on precedence
+    /// levels parenthesised where the grammar did not need it, and the
+    /// re-parse of a formula just inside the parser's nesting limit went past
+    /// it (found by the parse_formula fuzz target; the inputs are
+    /// `fuzz/regressions/parse_formula-*-prints-too-deep.txt`).
     fn expr(&self, e: &Expr, out: &mut String, parent: Prec, side: Side) {
-        let prec = expr_prec(e);
-        // Parenthesize when the child binds looser than the parent, OR equal
-        // precedence on the associativity-disfavored side.
-        // A union (`,`) only parses inside a `(...)` group: outside the
-        // parentheses the printer opened (in an argument list, an array or
-        // at the top) it carries its own unless directly under another union
-        // (`(1/0,-100,-1000)` printed as `1/0,(-100,(-1000))` and did not
-        // re-parse). Inside them it is an operator like the others and takes
-        // parentheses only where its precedence needs them: `x,y-----u:b,c`
-        // printed with every union parenthesised was a nesting level deeper
-        // (the input is
-        // `fuzz/regressions/parse_formula-union-inside-a-group-prints-too-deep.txt`).
-        let bare_union = matches!(e, Expr::Binary(BinOp::Union, _, _))
-            && parent != Prec::UNION
-            && !self.in_group.get();
-        // A prefix operator right of a reference operator needs no
-        // parentheses where its token can only start the operand: `@` after
-        // any of them (`a @b c` parses as `a ∩ @(b ∩ c)`), `-` and `+` after
-        // `:` and `,` (after a space they would subtract or add), unless a
-        // reference operator follows, which the prefix's operand would take
-        // in. Parentheses there cost the re-parse a nesting level each, so a
-        // formula just inside the parser's limit printed as one past it
-        // (found by the parse_formula fuzz target; the inputs are
-        // `fuzz/regressions/parse_formula-implicit-intersection-chain-prints-too-deep.txt`
-        // and `fuzz/regressions/parse_formula-negated-range-operand-prints-too-deep.txt`).
-        let prefix_starts_operand = match e {
-            Expr::Unary(UnOp::ImplicitIntersect, _) => !self.ooxml,
-            Expr::Unary(UnOp::Neg | UnOp::Plus, _) => parent != Prec::ISECT,
-            _ => false,
+        let saved = (self.min_bp.get(), self.follow.get(), self.in_group.get());
+        let (min_bp, follow, in_group) = if side == Side::Whole {
+            (0, 0, false)
+        } else {
+            saved
         };
-        let bare_prefix = prefix_starts_operand
-            && side == Side::Right
-            && matches!(parent, Prec::UNION | Prec::ISECT | Prec::RANGE)
-            && self.follow.get() < Prec::UNION;
-        let needs = !bare_prefix
-            && (bare_union || prec < parent || (prec == parent && needs_assoc_paren(e, side)));
-        let (follow, in_group) = (self.follow.get(), self.in_group.get());
-        if needs || side == Side::Whole {
-            // A delimiter follows what is inside.
-            self.follow.set(Prec::TOP);
-        }
+        let needs = if parent == Prec::ATOM {
+            // A spill's operand: `#` follows an atom.
+            expr_prec(e) < Prec::ATOM
+        } else {
+            !self.reads_bare(e, min_bp, follow, in_group, parent, side)
+        };
         if needs {
+            // Inside them the parser reads from the top, `)` follows, and a
+            // `,` is the union (its `in_paren`).
+            self.min_bp.set(0);
+            self.follow.set(0);
             self.in_group.set(true);
-        } else if side == Side::Whole {
-            self.in_group.set(false);
-        }
-        if needs {
             out.push('(');
+        } else {
+            self.min_bp.set(min_bp);
+            self.follow.set(follow);
+            self.in_group.set(in_group);
         }
         self.expr_inner(e, out);
         if needs {
             out.push(')');
         }
+        let (min_bp, follow, in_group) = saved;
+        self.min_bp.set(min_bp);
         self.follow.set(follow);
         self.in_group.set(in_group);
+    }
+
+    /// Whether `e`, printed without parentheses where the parser reads it at
+    /// `min_bp` with an operator of left binding power `follow` after it,
+    /// reads back as `e`.
+    fn reads_bare(
+        &self,
+        e: &Expr,
+        min_bp: u8,
+        follow: u8,
+        in_group: bool,
+        parent: Prec,
+        side: Side,
+    ) -> bool {
+        match e {
+            // The parser takes the operator in at this level, and its right
+            // operand stops before what follows. A union is one only inside
+            // a group: in an argument list or at the top a `,` separates.
+            Expr::Binary(op, _, _) => {
+                let (left, right) = binding_power(*op);
+                left >= min_bp && follow < right && (*op != BinOp::Union || in_group)
+            }
+            // A postfix `%` is taken in where the parser reads at its level
+            // or looser.
+            Expr::Unary(UnOp::Percent, _) => BP_PERCENT >= min_bp,
+            // The storage form of `@` is a call.
+            Expr::Unary(UnOp::ImplicitIntersect, _) if self.ooxml => true,
+            // A prefix operator starts an operand wherever one starts, and its
+            // operand takes in every operator after it that binds tighter.
+            // Right of a space a `-` or `+` subtracts or adds instead
+            // (`A1 -B1`), so there it keeps its parentheses.
+            Expr::Unary(op, _) => {
+                follow < BP_UNARY
+                    && !(parent == Prec::ISECT
+                        && side == Side::Right
+                        && matches!(op, UnOp::Neg | UnOp::Plus))
+            }
+            _ => true,
+        }
     }
 
     fn expr_inner(&self, e: &Expr, out: &mut String) {
@@ -505,14 +535,15 @@ impl Printer<'_> {
         match op {
             UnOp::Neg => {
                 out.push('-');
-                self.expr(inner, out, Prec::UNARY, Side::Right);
+                self.prefix_operand(inner, out);
             }
             UnOp::Plus => {
                 out.push('+');
-                self.expr(inner, out, Prec::UNARY, Side::Right);
+                self.prefix_operand(inner, out);
             }
             UnOp::Percent => {
-                let follow = self.follow.replace(Prec::PERCENT);
+                // Read at this level, with `%` after it.
+                let follow = self.follow.replace(BP_PERCENT);
                 self.expr(inner, out, Prec::PERCENT, Side::Left);
                 self.follow.set(follow);
                 out.push('%');
@@ -525,21 +556,33 @@ impl Printer<'_> {
                     out.push(')');
                 } else {
                     out.push('@');
-                    self.expr(inner, out, Prec::UNARY, Side::Right);
+                    self.prefix_operand(inner, out);
                 }
             }
         }
     }
 
+    /// A prefix operator's operand: the parser reads it at the prefix's
+    /// binding power, followed by what follows the prefix.
+    fn prefix_operand(&self, inner: &Expr, out: &mut String) {
+        let min_bp = self.min_bp.replace(BP_UNARY);
+        self.expr(inner, out, Prec::UNARY, Side::Right);
+        self.min_bp.set(min_bp);
+    }
+
     fn binary(&self, op: BinOp, a: &Expr, b: &Expr, out: &mut String) {
         let prec = binop_prec(op);
+        let (left, right_bp) = binding_power(op);
         let start = out.len();
-        // `op` follows `a`; what follows the whole follows `b`.
-        let follow = self.follow.replace(prec);
+        // `a` is read at this level with `op` after it; `b` at `op`'s right
+        // binding power with what follows this operator after it.
+        let follow = self.follow.replace(left);
         self.expr(a, out, prec, Side::Left);
         self.follow.set(follow);
+        let min_bp = self.min_bp.replace(right_bp);
         let mut right = String::new();
         self.expr(b, &mut right, prec, Side::Right);
+        self.min_bp.set(min_bp);
         // `x:x` is the column band X:X (the lexer reads `word:word` as one
         // token, as Excel does), so a range whose left operand ends in a bare
         // word — a LET local or a name such as `x` — keeps a space before
@@ -766,43 +809,6 @@ fn binop_text(op: BinOp) -> &'static str {
         BinOp::Union => ",",
         BinOp::Isect => " ",
     }
-}
-
-/// At equal precedence, decide whether the operand on `side` needs parens
-/// for the operator to re-parse the same way (associativity).
-fn needs_assoc_paren(e: &Expr, side: Side) -> bool {
-    match e {
-        // Left-associative binary ops: the RIGHT operand of the same level
-        // needs parens (e.g. `a-(b-c)`, `a/(b/c)`, `2^(3^2)` since `^` is
-        // left-assoc).
-        Expr::Binary(op, _, _) if is_left_assoc(*op) => side == Side::Right,
-        // `&` is associative but we keep it minimal: right operand at equal
-        // level reparses fine, so no parens needed; treat as left-assoc.
-        Expr::Binary(_, _, _) => side == Side::Right,
-        _ => false,
-    }
-}
-
-fn is_left_assoc(op: BinOp) -> bool {
-    // All Excel binary operators are left-associative, including `^` (ruling).
-    matches!(
-        op,
-        BinOp::Add
-            | BinOp::Sub
-            | BinOp::Mul
-            | BinOp::Div
-            | BinOp::Pow
-            | BinOp::Concat
-            | BinOp::Range
-            | BinOp::Union
-            | BinOp::Isect
-            | BinOp::Eq
-            | BinOp::Ne
-            | BinOp::Lt
-            | BinOp::Le
-            | BinOp::Gt
-            | BinOp::Ge
-    )
 }
 
 /// A sheet name needs quoting iff it is empty, starts with a digit, or
