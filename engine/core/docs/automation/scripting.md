@@ -456,7 +456,8 @@ bindings`, `apply` and `batch`. `doc.dataApply({ sources, key: { sku: "P-101" } 
 names the record by its key (`--key sku=P-101`); a binding resolved at a key, or at a
 record of a query that declares its `key` fields, keeps the key, and a later apply
 without `record` or `key` finds that record again wherever the data has moved it
-(PM-0023).
+(PM-0023). `evaluationDate` (`--date`, `YYYY-MM-DD`) is the day `TODAY()` evaluates to,
+else the day of the run, and `locale` (`--locale`) formats the values (engine ADR 1381).
 
 InDesign Server scripts reach the same jobs through `dataMergeProperties`,
 `exportFile(ExportFormat.INDESIGN_SNIPPET, …)`, `place` of an `.idms`,

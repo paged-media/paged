@@ -595,14 +595,14 @@ paged.setPluginMetadata(String(frame), "x-paged:media.paged.data", JSON.stringif
 } }));
 "#;
 
-/// `TODAY()` differs between the lanes: a batch job without `today`
-/// evaluates it at 0, 1970-01-01; `paged data apply` takes the wall clock
-/// (not asserted beyond "not the epoch"). Neither takes the fixture's
-/// evaluation date, 2026-12-12 (expect.json `evaluationDate`).
+/// `TODAY()` is an input of every lane (PM-0023; expect.json
+/// `evaluationDate`): `paged data apply --date` names it, and without it the
+/// day the command runs, which the report names; a batch job without
+/// `today` takes the day it runs, not 0 (1970-01-01). `--locale` formats.
 #[test]
-fn today_is_the_epoch_in_a_batch_job_and_the_wall_clock_in_apply__feat__data_bind_labels_native() {
+fn today_and_the_locale_are_inputs_of_every_lane__feat__data_bind_labels_native() {
     let d = dir("today");
-    let job = serde_json::json!({
+    let mut job = serde_json::json!({
         "payload": {
             "queries": [{ "id": "q", "sql": "", "params": [], "shape": { "shape": "recordStream" } }],
             "templates": [{
@@ -624,18 +624,72 @@ fn today_is_the_epoch_in_a_batch_job_and_the_wall_clock_in_apply__feat__data_bin
     let job_file = d.join("job.json");
     std::fs::write(&job_file, job.to_string()).unwrap();
     let out = ok(paged(&["data", "batch", s(&job_file)]));
-    assert!(out.contains("1970-01-01"), "{out}");
+    assert!(!out.contains("1970-01-01"), "{out}");
+    // 2026-12-12 is day 20799.
+    job["today"] = serde_json::json!(20_799);
+    std::fs::write(&job_file, job.to_string()).unwrap();
+    let out = ok(paged(&["data", "batch", s(&job_file)]));
+    assert!(out.contains("2026-12-12"), "{out}");
 
     let doc = template(&d);
     let script = d.join("stamp.js");
     std::fs::write(&script, STAMP_AUTHOR).unwrap();
     let stamped = d.join("stamped.paged");
     ok(paged(&["script", s(&doc), s(&script), "-o", s(&stamped)]));
+
     let card = d.join("card.paged");
     let (run, report) = apply(&stamped, "rows-v1.csv", Some(0), &card);
     assert!(run.status.success(), "{report:#}");
     let (outcome, stamp) = written(&report, "stamp");
     assert_eq!(outcome, "written", "{report:#}");
-    assert_eq!(stamp.len(), "YYYY-MM-DD".len(), "{stamp}");
-    assert_ne!(stamp, "1970-01-01", "apply's TODAY() is the wall clock");
+    assert_ne!(stamp, "1970-01-01");
+    assert_eq!(report["evaluationDate"], stamp, "{report:#}");
+    assert!(report["locale"].is_null(), "{report:#}");
+
+    let source = file("rows-v1.csv");
+    let dated = d.join("dated.paged");
+    let (run, report) = apply_source(
+        &stamped,
+        &source,
+        &["--record", "1", "--date", "2026-12-12", "--locale", "de"],
+        &dated,
+    );
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(report["evaluationDate"], "2026-12-12", "{report:#}");
+    assert_eq!(report["locale"], "de", "{report:#}");
+    assert_eq!(written(&report, "stamp").1, "12.12.2026", "{report:#}");
+    assert_eq!(written(&report, "price").1, "89,00 €", "{report:#}");
+
+    // A date that is not one, and a locale the data language lacks (the
+    // fixture's en-IE among them), are refused before anything is written.
+    for (flag, value, says) in [
+        (
+            "--date",
+            "12/12/2026",
+            "\"12/12/2026\" is not a date: give YYYY-MM-DD",
+        ),
+        (
+            "--locale",
+            "en-IE",
+            "the data language has no locale \"en-IE\"",
+        ),
+    ] {
+        let out = d.join("refused.paged");
+        let src = format!("products={}", s(&source));
+        let run = paged(&[
+            "data",
+            "apply",
+            s(&stamped),
+            "--source",
+            src.as_str(),
+            flag,
+            value,
+            "-o",
+            s(&out),
+        ]);
+        assert!(!run.status.success(), "{flag} {value}");
+        let stderr = String::from_utf8_lossy(&run.stderr);
+        assert!(stderr.contains(says), "{stderr}");
+        assert!(!out.exists(), "{flag} {value}");
+    }
 }

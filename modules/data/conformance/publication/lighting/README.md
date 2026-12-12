@@ -90,9 +90,11 @@ apply --key sku=P-101`, or `--record 1` over a query that declares `key: ["sku"]
   default locale `en`. The DSL has no `en-IE` locale (its table is `en`, `de`, `en-GB`,
   `de-AT`, `de-CH`, `fr`, `it`, `es`, `nl`), so `expect.json`'s `en-IE` is not reachable
   yet; the symbol is named in the expression instead.
-- `TODAY()` reads the wall clock in `paged data apply` (no flag names an evaluation
-  date); a `paged data batch` job without `today` evaluates it at 0, 1970-01-01. So the
-  two lanes disagree, and only the batch job can be given `expect.json`'s 2026-12-12.
+- `TODAY()` read the wall clock in `paged data apply`, and a `paged data batch` job without
+  `today` evaluated it at 0, 1970-01-01. Both take the evaluation date as an input now
+  (2026-12-12): `--date 2026-12-12` (`evaluationDate` in a script) and the job's `today`;
+  without them both lanes take the day they run, and the apply report names the date.
+  `--locale` formats in one of the data language's locales.
 - The long name is written whole and oversets the title frame (`paged preflight` reports
   `text.overset`). An override today belongs to a binding (its sync status
   `overridden`), not to a record.

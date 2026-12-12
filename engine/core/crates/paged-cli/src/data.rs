@@ -53,7 +53,7 @@ pub fn batch_job(job: &Path) -> Result<()> {
         std::fs::read_to_string(job).with_context(|| format!("cannot read '{}'", job.display()))?
     };
     let job: Value = serde_json::from_str(&input).map_err(|e| anyhow!("invalid job JSON: {e}"))?;
-    let out = paged_host::data::run_batch(job)?;
+    let out = paged_host::data::run_batch(job, paged_host::data::clock_day())?;
     eprintln!(
         "generated {} document(s)",
         out["documentCount"]
@@ -171,7 +171,7 @@ fn parse_key(given: &[String]) -> Result<Option<BTreeMap<String, Value>>> {
 }
 
 /// `paged data apply DOC --source ID=FILE … [--record N] [--key FIELD=VALUE …]
-/// [--allow-origin ORIGIN …] [-o OUT]`.
+/// [--date YYYY-MM-DD] [--locale TAG] [--allow-origin ORIGIN …] [-o OUT]`.
 #[allow(clippy::too_many_arguments)]
 pub fn apply(
     doc: &Path,
@@ -179,6 +179,8 @@ pub fn apply(
     sources: &[String],
     record: Option<usize>,
     keys: &[String],
+    date: Option<&str>,
+    locale: Option<&str>,
     allow_origins: &[String],
     out: Option<&PathBuf>,
     pdf: &PdfOptions,
@@ -199,6 +201,8 @@ pub fn apply(
         &mut ApplyRun {
             record,
             key,
+            today: paged_host::data::evaluation_day(date)?,
+            locale: locale.map(str::to_string),
             sources: given,
             read_image: &mut read_image,
             fetch: &origins,

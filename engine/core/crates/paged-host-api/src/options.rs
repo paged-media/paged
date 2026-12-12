@@ -558,6 +558,12 @@ pub struct DataApplyOptions {
     /// a later apply with neither finds the record again wherever the data
     /// has moved it.
     pub key: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    /// The date `TODAY()` evaluates to, `YYYY-MM-DD` (PM-0023). Absent: the
+    /// day the host runs the apply; the report names the date either way.
+    pub evaluation_date: Option<String>,
+    /// The locale values are formatted in (`de-AT`, `en-GB`, …), for every
+    /// binding without a locale of its own. Absent: `en`.
+    pub locale: Option<String>,
     /// The origins remote images may be fetched from (`scheme://host[:port]`).
     pub allow_origins: Vec<String>,
 }

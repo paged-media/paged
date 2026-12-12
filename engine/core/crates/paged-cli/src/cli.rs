@@ -949,6 +949,14 @@ pub enum DataCommand {
         /// `--record`, and each binding resolved at it keeps it.
         #[arg(long = "key", value_name = "FIELD=VALUE")]
         keys: Vec<String>,
+        /// The date `TODAY()` evaluates to. Without it, the day the command
+        /// runs; the report names the date either way.
+        #[arg(long, value_name = "YYYY-MM-DD")]
+        date: Option<String>,
+        /// The locale values are formatted in (`de-AT`, `en-GB`, …), for every
+        /// binding without a locale of its own. Without it, `en`.
+        #[arg(long)]
+        locale: Option<String>,
         /// An origin remote images may be fetched from, repeatable:
         /// `--allow-origin https://images.example.com`. Exact
         /// `scheme://host[:port]`; redirects (at most 3) only to listed

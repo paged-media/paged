@@ -15,12 +15,12 @@
   "locale": {
     "tag": "en-IE",
     "today": false,
-    "todayGives": "the DSL's locale table has no en-IE (en, de, en-GB, de-AT, de-CH, fr, it, es, nl); the session formats with en and the expression names the symbol: CURRENCY(price, 2, \"€\")"
+    "todayGives": "`paged data apply --locale` takes the data language's locales, and its table has no en-IE (en, de, en-GB, de-AT, de-CH, fr, it, es, nl); the session formats with en and the expression names the symbol: CURRENCY(price, 2, \"€\")"
   },
   "evaluationDate": {
     "date": "2026-12-12",
-    "today": false,
-    "todayGives": "TODAY() is the wall clock in `paged data apply` (no flag names a date); a `paged data batch` job without `today` evaluates it at 0 (1970-01-01); only the batch job's `today` can carry the date"
+    "today": true,
+    "todayNote": "`paged data apply --date 2026-12-12` and a batch job's `today` name it; without them both lanes take the day they run, and the apply report names it (`evaluationDate`)"
   },
   "slots": {
     "title": { "binding": "title", "expr": "name" },

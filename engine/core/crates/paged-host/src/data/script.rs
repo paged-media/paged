@@ -22,7 +22,7 @@ use anyhow::{anyhow, Context, Result};
 use data_session::core::DataSession;
 use serde_json::{json, Value};
 
-use super::{format_of, parse_source, read_recipe, today, Session};
+use super::{clock_day, format_of, parse_source, read_recipe, Session};
 
 /// The data a `paged script` run reads as `paged.data.*` (PM-0015): the
 /// document's recipe, its sources imported from `--source` files, its
@@ -48,7 +48,7 @@ pub fn script_data(session: &mut Session, sources: &[String]) -> Result<Option<S
     if !labelled && sources.is_empty() {
         return Ok(None);
     }
-    let mut data = DataSession::from_payload(payload, today());
+    let mut data = DataSession::from_payload(payload, clock_day());
     let declared = recipe.payload["sources"]
         .as_array()
         .cloned()

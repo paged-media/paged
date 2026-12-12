@@ -47,6 +47,8 @@ use data_lower::{FlowLayoutOpts, FrameCapacity};
 #[serde(rename_all = "camelCase")]
 pub struct Job {
     /// The `today` serial (days since 1970-01-01) for deterministic `TODAY()`.
+    /// The host's surfaces fill it with the day they run when a job omits it
+    /// (PM-0023); a direct caller that leaves it out evaluates at 0.
     #[serde(default)]
     pub today: i32,
     /// The formatting locale for the display kernels (default en).

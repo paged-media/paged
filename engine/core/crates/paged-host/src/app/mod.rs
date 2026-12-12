@@ -884,6 +884,9 @@ impl DocumentHost for App {
             &mut crate::data::ApplyRun {
                 record: options.record,
                 key: options.key.clone(),
+                today: crate::data::evaluation_day(options.evaluation_date.as_deref())
+                    .map_err(data_error)?,
+                locale: options.locale.clone(),
                 sources,
                 read_image: &mut read_image,
                 fetch: fetch.as_ref(),
@@ -897,7 +900,7 @@ impl DocumentHost for App {
         &mut self,
         job: &serde_json::Value,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        crate::data::run_batch(job.clone()).map_err(data_error)
+        crate::data::run_batch(job.clone(), crate::data::clock_day()).map_err(data_error)
     }
 
     fn read(

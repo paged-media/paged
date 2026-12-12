@@ -21,6 +21,12 @@ Options:
       --key <FIELD=VALUE>
           The record the bindings resolve at, by its key, repeatable for a key of several fields: `--key sku=P-101`. It wins over `--record`, and each binding resolved at it keeps it
 
+      --date <YYYY-MM-DD>
+          The date `TODAY()` evaluates to. Without it, the day the command runs; the report names the date either way
+
+      --locale <LOCALE>
+          The locale values are formatted in (`de-AT`, `en-GB`, …), for every binding without a locale of its own. Without it, `en`
+
       --allow-origin <ORIGIN>
           An origin remote images may be fetched from, repeatable: `--allow-origin https://images.example.com`. Exact `scheme://host[:port]`; redirects (at most 3) only to listed origins; plain http only for localhost; 50 MiB and 30 s per image; no cookies, credentials or proxies
 

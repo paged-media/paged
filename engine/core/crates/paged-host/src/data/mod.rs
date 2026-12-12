@@ -50,7 +50,7 @@ use anyhow::{anyhow, bail, Context, Result};
 use std::collections::BTreeMap;
 
 use data_core::{
-    Binding, BindingId, ColorIntent, ImageReference, ImageStatus, ImgFit, PropertyOutcome,
+    Binding, BindingId, ColorIntent, ImageReference, ImageStatus, ImgFit, Locale, PropertyOutcome,
     RecordKey, StyleAction, TargetRef,
 };
 use data_session::core::{DataSession, LoweredOutput};
@@ -141,8 +141,10 @@ fn read_recipe(session: &mut Session) -> Result<RestoredRecipe> {
     Ok(restore_from_labels(&elements, recipe.as_ref()))
 }
 
-/// The days since 1970-01-01, the serial `TODAY()` reads.
-fn today() -> i32 {
+/// The day the clock says it is, in days since 1970-01-01: the evaluation
+/// date of a surface whose caller named none (PM-0023). A surface reads it
+/// once and hands it on; an apply never reads the clock.
+pub fn clock_day() -> i32 {
     std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |d| (d.as_secs() / 86_400) as i32)
@@ -219,11 +221,32 @@ fn rows(recipe: &RestoredRecipe) -> Vec<BindingRow> {
 /// engine the editor uses: the per-document lowered IR, as JSON. `paged data
 /// batch` and a script's `paged.dataBatch(job)` (it was the module's
 /// separate `paged-data-batch` binary, ADR 1059).
-pub fn run_batch(job: Value) -> Result<Value> {
+pub fn run_batch(mut job: Value, today: i32) -> Result<Value> {
+    // A job that names no `today` evaluates `TODAY()` on the day its
+    // surface runs it (PM-0023), not at 0, 1970-01-01.
+    if let Some(fields) = job.as_object_mut() {
+        fields.entry("today").or_insert_with(|| json!(today));
+    }
     let job: data_session::batch::Job =
         serde_json::from_value(job).map_err(|e| anyhow!("invalid job JSON: {e}"))?;
     let out = data_session::batch::run_job(job).map_err(|e| anyhow!(e))?;
     Ok(serde_json::to_value(&out)?)
+}
+
+/// The day `TODAY()` evaluates to: `given` (`YYYY-MM-DD`), else the clock's
+/// ([`clock_day`]).
+pub fn evaluation_day(given: Option<&str>) -> Result<i32> {
+    match given {
+        Some(date) => data_core::temporal::parse_iso_date(date.trim())
+            .ok_or_else(|| anyhow!("{date:?} is not a date: give YYYY-MM-DD")),
+        None => Ok(clock_day()),
+    }
+}
+
+/// A day serial as `YYYY-MM-DD`.
+fn iso_day(day: i32) -> String {
+    let (y, m, d) = data_core::temporal::civil_from_days(day);
+    format!("{y:04}-{m:02}-{d:02}")
 }
 
 /// The bindings the document's labels carry, with the object each writes,
@@ -1799,6 +1822,12 @@ pub struct ApplyRun<'a> {
     /// resolves at, by its key (field → value, typed as the query types
     /// the field). Wins over `record`.
     pub key: Option<BTreeMap<String, Value>>,
+    /// The day `TODAY()` evaluates to (days since 1970-01-01): the caller's
+    /// date, or the one its surface read from the clock ([`evaluation_day`]).
+    pub today: i32,
+    /// The locale values are formatted in (`de-AT`), for every binding
+    /// without one of its own; `None`: `en`.
+    pub locale: Option<String>,
     /// Each source's id, its file's name and its bytes.
     pub sources: Vec<(String, String, Vec<u8>)>,
     /// Reads an image binding's local path.
@@ -1821,7 +1850,13 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     if payload.bindings.is_empty() {
         bail!("no bindings (no {DATA_LABEL_KEY} label in the document)");
     }
-    let mut data = DataSession::from_payload(payload, today());
+    let mut data = DataSession::from_payload(payload, run.today);
+    if let Some(tag) = &run.locale {
+        data.set_locale(
+            Locale::from_tag(tag)
+                .ok_or_else(|| anyhow!("the data language has no locale {tag:?}"))?,
+        );
+    }
 
     let declared = recipe.payload["sources"]
         .as_array()
@@ -2001,6 +2036,8 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         .collect();
     let mut report = json!({
         "record": run.record,
+        "evaluationDate": iso_day(run.today),
+        "locale": run.locale,
         "applied": applied,
         "queries": report,
         "missingSources": missing,
