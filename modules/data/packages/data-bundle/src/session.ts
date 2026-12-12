@@ -3118,10 +3118,8 @@ export function createSession(
     assetColumns: () => self.assetColumns(),
     setAssetColumn: (query, field, def) =>
       self.setAssetColumn(query, field, def),
-    refresh: async () => {
-      await self.refreshData();
-      await self.lowerAll();
-    },
+    // `lowerAll` reads the data first: one ingest per query.
+    refresh: () => self.lowerAll(),
     evaluate: async (query, expr, record) => {
       const e = await ensureEngine();
       if (typeof e.evaluate_at !== "function")

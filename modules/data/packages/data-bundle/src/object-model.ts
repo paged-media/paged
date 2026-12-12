@@ -581,11 +581,12 @@ function commands(
       return session.getState().message;
     }),
     cmd<{ record: number }>("media.paged.data.apply", async (a) => {
-      await session.refreshData();
       if (a.record > 0) {
+        await session.refreshData();
         for (const b of session.listBindings())
           await session.previewRecord(b.id, a.record);
       } else {
+        // `lowerAll` reads the data first.
         await session.lowerAll();
       }
       return session.getState().message;
