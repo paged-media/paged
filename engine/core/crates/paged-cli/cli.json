@@ -10877,10 +10877,8 @@
               ]
             },
             {
-              "defaults": [
-                "0"
-              ],
-              "help": "The record (0-based) the bindings resolve at",
+              "defaults": [],
+              "help": "The record (0-based) every per-record binding resolves at. Without it, each resolves at the record it was placed at, by its key, else at record 0",
               "long": "record",
               "name": "record",
               "positional": false,
@@ -10890,6 +10888,48 @@
               "takesValues": true,
               "valueNames": [
                 "RECORD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The record the bindings resolve at, by its key, repeatable for a key of several fields: `--key sku=P-101`. It wins over `--record`, and each binding resolved at it keeps it",
+              "long": "key",
+              "name": "keys",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FIELD=VALUE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The date `TODAY()` evaluates to. Without it, the day the command runs; the report names the date either way",
+              "long": "date",
+              "name": "date",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "YYYY-MM-DD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The locale values are formatted in (`de-AT`, `en-GB`, …), for every binding without a locale of its own. Without it, `en`",
+              "long": "locale",
+              "name": "locale",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "LOCALE"
               ]
             },
             {
