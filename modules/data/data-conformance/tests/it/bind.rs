@@ -28,6 +28,7 @@ use data_core::{
 
 fn query(id: &str, shape: ResultShape) -> Query {
     Query {
+        key: Vec::new(),
         id: QueryId::from(id),
         sql: String::new(),
         params: vec![],

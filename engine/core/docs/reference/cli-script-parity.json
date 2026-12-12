@@ -1559,6 +1559,12 @@
         },
         {
           "fields": [
+            "key"
+          ],
+          "flag": "key"
+        },
+        {
+          "fields": [
             "allowOrigins"
           ],
           "flag": "allow-origin"

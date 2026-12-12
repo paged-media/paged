@@ -22,6 +22,7 @@
 //! `paged.dataBatch`, `doc.dataBindings()` and `doc.dataApply(options)`
 //! (engine ADR 1350). Here: the files, the consented fetch and the printing.
 
+use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
@@ -147,19 +148,44 @@ pub fn read_image_beside(
         .map_err(|e| format!("read {}: {e}", found.display()))
 }
 
-/// `paged data apply DOC --source ID=FILE … [--record N] [--allow-origin ORIGIN …] [-o OUT]`.
+/// `--key FIELD=VALUE`, repeated: the key as `DataApplyOptions::key` takes
+/// it, each value as text (the apply types it as its field).
+fn parse_key(given: &[String]) -> Result<Option<BTreeMap<String, Value>>> {
+    if given.is_empty() {
+        return Ok(None);
+    }
+    let mut key = BTreeMap::new();
+    for g in given {
+        let (field, value) = g
+            .split_once('=')
+            .filter(|(field, _)| !field.is_empty())
+            .ok_or_else(|| anyhow!("--key {g}: give FIELD=VALUE"))?;
+        if key
+            .insert(field.to_string(), Value::String(value.to_string()))
+            .is_some()
+        {
+            anyhow::bail!("--key names {field} twice");
+        }
+    }
+    Ok(Some(key))
+}
+
+/// `paged data apply DOC --source ID=FILE … [--record N] [--key FIELD=VALUE …]
+/// [--allow-origin ORIGIN …] [-o OUT]`.
 #[allow(clippy::too_many_arguments)]
 pub fn apply(
     doc: &Path,
     assets: &DocumentOptions,
     sources: &[String],
-    record: usize,
+    record: Option<usize>,
+    keys: &[String],
     allow_origins: &[String],
     out: Option<&PathBuf>,
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
     let origins = FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?;
+    let key = parse_key(keys)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
     let (given, dirs) = read_sources(sources)?;
@@ -172,6 +198,7 @@ pub fn apply(
         &mut session,
         &mut ApplyRun {
             record,
+            key,
             sources: given,
             read_image: &mut read_image,
             fetch: &origins,

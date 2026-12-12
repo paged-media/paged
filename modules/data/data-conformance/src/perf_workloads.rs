@@ -64,6 +64,7 @@ fn shuffle(i: usize, rows: usize) -> usize {
 
 fn query(s: &mut DataSession, id: &str) {
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from(id),
         sql: String::new(),
         params: vec![],
@@ -73,6 +74,7 @@ fn query(s: &mut DataSession, id: &str) {
 
 fn table_binding(id: &str, group_by: Vec<String>) -> BindingDef {
     BindingDef {
+        record: None,
         id: BindingId::from(id),
         binding: Binding::Table {
             region: FrameRef::from("region"),
@@ -104,6 +106,7 @@ fn table_binding(id: &str, group_by: Vec<String>) -> BindingDef {
 
 fn variable_binding(id: &str, expr: &str) -> BindingDef {
     BindingDef {
+        record: None,
         id: BindingId::from(id),
         binding: Binding::Variable {
             target: PlaceholderRef::from(id),
@@ -144,6 +147,7 @@ pub fn catalog_session(rows: usize) -> (DataSession, Vec<FrameCapacity>) {
         line_height_pt: 10.0,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("rf"),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("chain"),

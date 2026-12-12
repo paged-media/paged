@@ -58,12 +58,14 @@ fn rows(data: &[(&str, &str, f64)]) -> RecordSet {
 fn session() -> DataSession {
     let mut s = DataSession::new(0);
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: "SELECT * FROM t".into(),
         params: vec![],
         shape: ResultShape::RecordStream,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("v_name"),
         binding: Binding::Variable {
             target: PlaceholderRef::from("v_name"),
@@ -73,6 +75,7 @@ fn session() -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("v_price"),
         binding: Binding::Variable {
             target: PlaceholderRef::from("v_price"),
@@ -82,6 +85,7 @@ fn session() -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("t_all"),
         binding: Binding::Table {
             region: FrameRef::from("r"),
@@ -95,6 +99,7 @@ fn session() -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("rule_cheap"),
         binding: Binding::Rule {
             scope: ScopeRef::from("rule_cheap"),

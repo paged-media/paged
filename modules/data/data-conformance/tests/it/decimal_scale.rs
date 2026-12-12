@@ -48,12 +48,14 @@ fn session(scale: Option<u8>) -> DataSession {
     let q = QueryId::from("q");
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: q.clone(),
         sql: String::new(),
         params: vec![],
         shape: ResultShape::RecordStream,
     });
     let var = |id: &str, expr: &str| BindingDef {
+        record: None,
         id: BindingId::from(id),
         binding: Binding::Variable {
             target: PlaceholderRef::from(id),
@@ -65,6 +67,7 @@ fn session(scale: Option<u8>) -> DataSession {
     s.define_binding(var("bare", "price"));
     s.define_binding(var("calc", "price * 2"));
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("t"),
         binding: Binding::Table {
             region: FrameRef::from("r"),
@@ -89,6 +92,7 @@ fn session(scale: Option<u8>) -> DataSession {
         line_height_pt: 10.0,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("f"),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("c"),

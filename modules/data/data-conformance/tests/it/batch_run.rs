@@ -35,6 +35,7 @@ use data_lower::{FlowLayoutOpts, FrameCapacity};
 fn session() -> DataSession {
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -49,6 +50,7 @@ fn session() -> DataSession {
         line_height_pt: 10.0,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("rf"),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("chain"),
@@ -149,12 +151,14 @@ fn data_automation_run_non_flow_binding_errors() {
     // run on a non-record-flow binding is a typed error.
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
         shape: ResultShape::SingleRecord,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("v1"),
         binding: Binding::Variable {
             target: data_core::PlaceholderRef::from("ph"),

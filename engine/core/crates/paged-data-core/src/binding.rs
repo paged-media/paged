@@ -39,6 +39,14 @@ pub struct BindingDef {
     pub id: BindingId,
     #[serde(flatten)]
     pub binding: Binding,
+    /// The record a per-record binding was placed at, by its key (PM-0023,
+    /// engine ADR 1381; additive amendment): an apply with no record of its
+    /// own resolves the binding at this record wherever the data has moved
+    /// it, and reports it when it is gone or its key is no longer unique.
+    /// `None`: no placement is kept (record 0, as before). Omitted when
+    /// `None`, so a binding written before the amendment keeps its bytes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<crate::record::RecordKey>,
 }
 
 /// The binding kinds (spec §5.1). Expressions are source strings (re-parsed by

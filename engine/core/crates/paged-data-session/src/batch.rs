@@ -205,6 +205,7 @@ mod tests {
         let payload = DocumentPayload {
             sources: vec![],
             queries: vec![Query {
+                key: Vec::new(),
                 id: data_core::QueryId::from("q1"),
                 sql: String::new(),
                 params: vec![],
@@ -219,6 +220,7 @@ mod tests {
                 line_height_pt: 10.0,
             }],
             bindings: vec![BindingDef {
+                record: None,
                 id: data_core::BindingId::from("v1"),
                 binding: Binding::Variable {
                     target: data_core::PlaceholderRef::from("ph"),

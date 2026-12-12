@@ -76,6 +76,7 @@ fn catalog() -> data_core::RecordSet {
 fn engine() -> ResolutionEngine {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: q(),
         sql: String::new(),
         params: vec![],
@@ -98,6 +99,7 @@ fn visibility_binding(expr: &str, options: VisibilityOpts) -> Binding {
 fn session() -> DataSession {
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: q(),
         sql: String::new(),
         params: vec![],
@@ -105,6 +107,7 @@ fn session() -> DataSession {
     });
     s.ingest_result(q(), catalog());
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("Name"),
         binding: Binding::Variable {
             target: PlaceholderRef::from("ph-name"),
@@ -114,6 +117,7 @@ fn session() -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("Photo"),
         binding: Binding::Image {
             target: PlaceholderRef::from("ph-photo"),
@@ -126,6 +130,7 @@ fn session() -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("Badge"),
         binding: visibility_binding("in_stock", VisibilityOpts::default()),
     });
@@ -234,6 +239,7 @@ fn data_bind_visibility_missing_policy_leave_writes_nothing() {
 fn data_bind_visibility_uncoercible_value_takes_the_missing_policy() {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: q(),
         sql: String::new(),
         params: vec![],
@@ -391,6 +397,7 @@ fn data_dataset_capture_every_record_builds_the_whole_palette() {
 fn data_dataset_capture_skips_the_leave_policy_rather_than_inventing_a_value() {
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: q(),
         sql: String::new(),
         params: vec![],
@@ -398,6 +405,7 @@ fn data_dataset_capture_skips_the_leave_policy_rather_than_inventing_a_value() {
     });
     s.ingest_result(q(), catalog());
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("Badge"),
         binding: visibility_binding(
             "in_stock",

@@ -45,6 +45,7 @@ fn image_binding(expr: &str, missing: ImgMissing) -> Binding {
 fn engine_with(field: &str, value: &str) -> ResolutionEngine {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],

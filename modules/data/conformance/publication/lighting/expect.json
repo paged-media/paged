@@ -8,9 +8,9 @@
     },
     "key": ["sku"],
     "placedKeys": ["P-100", "P-101"],
-    "today": false,
+    "today": "partial",
     "phase": 1,
-    "todayGives": "no key: a placed record is a position (`paged data apply --record N`, the editor's `targets.record`)"
+    "todayGives": "headless: a binding applied with `--key sku=…`, or at a record of a query that declares `key`, keeps the key and follows it (publication_fixture.rs); the editor still keeps a placed record as a position (`targets.record`)"
   },
   "locale": {
     "tag": "en-IE",
@@ -82,9 +82,9 @@
           "price": "€89.00"
         },
         "titleOversets": true,
-        "today": false,
+        "today": "partial",
         "phase": 1,
-        "todayGives": "the card placed as record 1 shows the inserted row: title \"Clip-on reading lamp\", price \"€59.00\""
+        "todayGives": "headless: met for a card applied by its key; a card applied as record 1 of a query without a declared key still shows the inserted row (title \"Clip-on reading lamp\", price \"€59.00\"), and so does the editor's"
       }
     ]
   },

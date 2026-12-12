@@ -67,12 +67,14 @@ fn session(sql: &str, order: &[usize]) -> DataSession {
     let q = QueryId::from("q_all");
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: q.clone(),
         sql: sql.to_string(),
         params: vec![],
         shape: ResultShape::RecordStream,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("name"),
         binding: Binding::Variable {
             target: PlaceholderRef::from("p"),
@@ -82,6 +84,7 @@ fn session(sql: &str, order: &[usize]) -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("ean"),
         binding: Binding::Barcode {
             target: FrameRef::from("bc"),
@@ -95,6 +98,7 @@ fn session(sql: &str, order: &[usize]) -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("table"),
         binding: Binding::Table {
             region: FrameRef::from("r"),

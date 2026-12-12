@@ -452,7 +452,11 @@ A data source can also be given whole, `doc.dataMerge({ records: { fields,
 rows } })`, which works inside one document too (the editor's data module merges
 so). paged.data's bindings are the host's as well: `doc.dataBindings()`,
 `doc.dataApply({ sources, record })` and `paged.dataBatch(job)` are `paged data
-bindings`, `apply` and `batch`.
+bindings`, `apply` and `batch`. `doc.dataApply({ sources, key: { sku: "P-101" } })`
+names the record by its key (`--key sku=P-101`); a binding resolved at a key, or at a
+record of a query that declares its `key` fields, keeps the key, and a later apply
+without `record` or `key` finds that record again wherever the data has moved it
+(PM-0023).
 
 InDesign Server scripts reach the same jobs through `dataMergeProperties`,
 `exportFile(ExportFormat.INDESIGN_SNIPPET, …)`, `place` of an `.idms`,

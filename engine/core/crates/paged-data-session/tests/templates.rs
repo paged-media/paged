@@ -39,6 +39,7 @@ fn session() -> DataSession {
     )
     .unwrap();
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: "SELECT * FROM products".into(),
         params: vec![],
@@ -51,6 +52,7 @@ fn session() -> DataSession {
 
 fn flow(s: &mut DataSession, id: &str, template: &str, options: FlowOpts) {
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from(id),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("chain"),

@@ -89,14 +89,22 @@ fn template(dir: &Path) -> PathBuf {
 }
 
 /// `paged data apply DOC --source products=CSV [--record N] -o OUT --json`:
-/// the run and its report.
+/// the run and its report. `csv` is one of the fixture's files.
 fn apply(doc: &Path, csv: &str, record: Option<usize>, out: &Path) -> (Output, Value) {
-    let source = format!("products={}", s(&file(csv)));
     let n = record.map(|r| r.to_string());
-    let mut args = vec!["data", "apply", s(doc), "--source", source.as_str()];
+    let mut extra = Vec::new();
     if let Some(n) = &n {
-        args.extend(["--record", n.as_str()]);
+        extra.extend(["--record", n.as_str()]);
     }
+    apply_source(doc, &file(csv), &extra, out)
+}
+
+/// `paged data apply DOC --source products=SOURCE EXTRA… -o OUT --json`: the
+/// run and its report (printed whether or not the run succeeds).
+fn apply_source(doc: &Path, source: &Path, extra: &[&str], out: &Path) -> (Output, Value) {
+    let source = format!("products={}", s(source));
+    let mut args = vec!["data", "apply", s(doc), "--source", source.as_str()];
+    args.extend(extra);
     args.extend(["-o", s(out), "--json"]);
     let run = paged(&args);
     let report = serde_json::from_slice(&run.stdout).unwrap_or_else(|e| {
@@ -106,6 +114,59 @@ fn apply(doc: &Path, csv: &str, record: Option<usize>, out: &Path) -> (Output, V
         )
     });
     (run, report)
+}
+
+/// The report's row for one binding.
+fn row<'a>(report: &'a Value, binding: &str) -> &'a Value {
+    report["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["binding"] == binding)
+        .unwrap_or_else(|| panic!("no row for {binding}: {report:#}"))
+}
+
+/// `paged data bindings DOC --json`'s row for one binding.
+fn bound(doc: &Path, binding: &str) -> Value {
+    let report: Value =
+        serde_json::from_str(&ok(paged(&["data", "bindings", s(doc), "--json"]))).unwrap();
+    report["bindings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|b| b["id"] == binding)
+        .cloned()
+        .unwrap_or_else(|| panic!("no binding {binding}: {report:#}"))
+}
+
+/// The fixture's template with its query declaring `key: ["sku"]`.
+fn template_with_key(dir: &Path) -> PathBuf {
+    let author = std::fs::read_to_string(file("author.js")).unwrap();
+    let shape = "shape: { shape: \"recordStream\" },";
+    assert_eq!(author.matches(shape).count(), 1, "author.js's query moved");
+    let keyed = dir.join("author-keyed.js");
+    std::fs::write(
+        &keyed,
+        author.replace(shape, &format!("{shape}\n    key: [\"sku\"],")),
+    )
+    .unwrap();
+    let blank = dir.join("blank.paged");
+    ok(paged(&["new", "--size", "a5", "--out", s(&blank)]));
+    let doc = dir.join("template-keyed.paged");
+    ok(paged(&["script", s(&blank), s(&keyed), "-o", s(&doc)]));
+    doc
+}
+
+/// The v1 rows with `edit` applied to their lines, as a file in `dir`.
+fn v1_edited(dir: &Path, name: &str, edit: impl Fn(Vec<String>) -> Vec<String>) -> PathBuf {
+    let lines = std::fs::read_to_string(file("rows-v1.csv"))
+        .unwrap()
+        .lines()
+        .map(str::to_string)
+        .collect();
+    let path = dir.join(name);
+    std::fs::write(&path, edit(lines).join("\n") + "\n").unwrap();
+    path
 }
 
 /// What one binding of an apply wrote: its outcome and its value.
@@ -248,10 +309,10 @@ fn v1_records_0_and_1_write_p100_and_p101__feat__data_bind_labels_native() {
     }
 }
 
-/// Phase 1 fixes this: a record is a position today, so after the
-/// supplier's update `--record 1`, which was P-101, writes the row inserted
-/// above it, and a card applied at P-101 re-applied without `--record`
-/// writes record 0.
+/// Without a key a record number is a position: after the supplier's update
+/// `--record 1`, which was P-101, writes the row inserted above it, and a
+/// card applied as record 1 re-applied without `--record` writes record 0.
+/// The fixture's query declares no key; the tests below give it one.
 #[test]
 fn after_the_update_record_1_writes_the_inserted_row__feat__data_bind_labels_native() {
     let d = dir("v2-positional");
@@ -272,7 +333,8 @@ fn after_the_update_record_1_writes_the_inserted_row__feat__data_bind_labels_nat
     let bare = d.join("card-bare.paged");
     let (run, report) = apply(&card, "rows-v2.csv", None, &bare);
     assert!(run.status.success(), "{report:#}");
-    assert_eq!(report["record"], 0, "{report:#}");
+    assert!(report["record"].is_null(), "{report:#}");
+    assert_eq!(row(&report, "title")["record"], 0, "{report:#}");
     assert_eq!(slots(&report), pair("Desk lamp", "€44.90"));
 
     // P-101 is record 2 in v2. Its long name is written whole and oversets
@@ -287,18 +349,23 @@ fn after_the_update_record_1_writes_the_inserted_row__feat__data_bind_labels_nat
     assert_eq!(oversets(&p101), 1, "the long name oversets the title frame");
 }
 
-/// The keyed behaviour (expect.json `v2.placed[1]`): a card applied at
-/// P-101 and re-applied to the update still shows P-101. How a run names
-/// the record by its key is Phase 1's to decide; adjust the second apply
-/// to it then.
+/// A02 (PM-0023; expect.json `v2.placed[1]`): a card applied at P-101 by
+/// its key keeps the key in its labels and, re-applied to the update with
+/// no record named, still shows P-101, now record 2.
 #[test]
-#[ignore = "phase 1: a placed record is a key, not a position"]
-fn after_the_update_the_card_applied_at_p101_still_shows_p101__feat__data_bind_labels_native() {
+fn a_card_applied_by_its_key_follows_it_through_the_update__feat__data_bind_labels_native() {
     let d = dir("v2-keyed");
     let doc = template(&d);
     let card = d.join("card-p101.paged");
-    let (run, report) = apply(&doc, "rows-v1.csv", Some(1), &card);
+    let (run, report) = apply_source(&doc, &file("rows-v1.csv"), &["--key", "sku=P-101"], &card);
     assert!(run.status.success(), "{report:#}");
+    assert_eq!(slots(&report), pair("Floor lamp", "€89.00"));
+    assert_eq!(row(&report, "title")["record"], 1, "{report:#}");
+    assert_eq!(row(&report, "title")["key"], "sku=P-101", "{report:#}");
+    for binding in ["title", "price"] {
+        assert_eq!(bound(&card, binding)["record"], "sku=P-101");
+    }
+
     let again = d.join("card-again.paged");
     let (run, report) = apply(&card, "rows-v2.csv", None, &again);
     assert!(run.status.success(), "{report:#}");
@@ -306,7 +373,111 @@ fn after_the_update_the_card_applied_at_p101_still_shows_p101__feat__data_bind_l
         slots(&report),
         pair("Brass floor lamp with pleated linen shade", "€89.00")
     );
+    assert_eq!(row(&report, "price")["record"], 2, "{report:#}");
     assert_eq!(frame_text(&again, PRICE), "€89.00");
+    assert_eq!(bound(&again, "title")["record"], "sku=P-101");
+
+    // A record named by number wins, and over a query that declares no key
+    // the binding keeps none: the next apply is positional again.
+    let moved = d.join("card-moved.paged");
+    let (run, report) = apply(&again, "rows-v2.csv", Some(0), &moved);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(slots(&report), pair("Desk lamp", "€44.90"));
+    assert!(bound(&moved, "title").get("record").is_none());
+}
+
+/// A query that declares its key makes a record number a placement too:
+/// `--record 1` keeps P-101's key, and the update finds it again.
+#[test]
+fn a_record_of_a_query_that_declares_its_key_is_kept_by_the_key__feat__data_bind_labels_native() {
+    let d = dir("declared-key");
+    let doc = template_with_key(&d);
+    let card = d.join("card-p101.paged");
+    let (run, report) = apply(&doc, "rows-v1.csv", Some(1), &card);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(row(&report, "title")["key"], "sku=P-101", "{report:#}");
+
+    let again = d.join("card-again.paged");
+    let (run, report) = apply(&card, "rows-v2.csv", None, &again);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(
+        slots(&report),
+        pair("Brass floor lamp with pleated linen shade", "€89.00")
+    );
+}
+
+/// A02: a kept key that is gone from the data, or names two records, fails
+/// its binding and leaves the card as it was: no neighbour stands in.
+#[test]
+fn a_kept_key_that_is_gone_or_not_unique_fails_and_nothing_stands_in__feat__data_bind_labels_native(
+) {
+    let d = dir("key-gone");
+    let doc = template(&d);
+    let card = d.join("card-p101.paged");
+    let (run, report) = apply_source(&doc, &file("rows-v1.csv"), &["--key", "sku=P-101"], &card);
+    assert!(run.status.success(), "{report:#}");
+
+    let gone = v1_edited(&d, "gone.csv", |lines| {
+        lines
+            .into_iter()
+            .filter(|l| !l.starts_with("P-101,"))
+            .collect()
+    });
+    let out = d.join("gone.paged");
+    let (run, report) = apply_source(&card, &gone, &[], &out);
+    assert!(!run.status.success(), "{report:#}");
+    for binding in ["title", "price"] {
+        let r = row(&report, binding);
+        assert_eq!(r["outcome"], "failed", "{report:#}");
+        assert_eq!(
+            r["message"], "no record of lighting has sku=P-101",
+            "{report:#}"
+        );
+    }
+    assert_eq!(frame_text(&out, TITLE), "Floor lamp");
+    assert_eq!(bound(&out, "title")["record"], "sku=P-101");
+
+    let twice = v1_edited(&d, "twice.csv", |mut lines| {
+        lines.push("P-101,Floor lamp (old),Lighting,79.00".to_string());
+        lines
+    });
+    let out = d.join("twice.paged");
+    let (run, report) = apply_source(&card, &twice, &[], &out);
+    assert!(!run.status.success(), "{report:#}");
+    assert_eq!(
+        row(&report, "title")["message"],
+        "2 records of lighting have sku=P-101: the key does not name one record",
+        "{report:#}"
+    );
+    assert_eq!(frame_text(&out, TITLE), "Floor lamp");
+}
+
+/// A key whose fields no query the bindings read has is refused before
+/// anything is written.
+#[test]
+fn a_key_no_query_has_is_refused__feat__data_bind_labels_native() {
+    let d = dir("key-unknown");
+    let doc = template(&d);
+    let out = d.join("out.paged");
+    let source = format!("products={}", s(&file("rows-v1.csv")));
+    let run = paged(&[
+        "data",
+        "apply",
+        s(&doc),
+        "--source",
+        source.as_str(),
+        "--key",
+        "colour=red",
+        "-o",
+        s(&out),
+    ]);
+    assert!(!run.status.success());
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        stderr.contains("no query the bindings read has the key's field(s) colour"),
+        "{stderr}"
+    );
+    assert!(!out.exists());
 }
 
 /// A Data Merge template over the same rows: one text frame holding

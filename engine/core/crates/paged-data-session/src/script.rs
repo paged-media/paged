@@ -160,12 +160,14 @@ mod tests {
         let spec = eval_spec(r#"({ locale: "de" })"#).unwrap();
         let mut s = DataSession::new(0);
         s.define_query(Query {
+            key: Vec::new(),
             id: QueryId::from("q1"),
             sql: String::new(),
             params: vec![],
             shape: ResultShape::SingleRecord,
         });
         s.define_binding(BindingDef {
+            record: None,
             id: BindingId::from("v1"),
             binding: Binding::Variable {
                 target: PlaceholderRef::from("ph"),

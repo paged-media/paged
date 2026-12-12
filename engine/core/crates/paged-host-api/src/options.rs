@@ -547,8 +547,17 @@ pub struct DataApplyOptions {
     /// Each source's file, by the recipe's source id (CSV, TSV, JSON,
     /// Parquet, XLSX).
     pub sources: std::collections::BTreeMap<String, String>,
-    /// The record (0-based) the bindings resolve at.
-    pub record: usize,
+    /// The record (0-based) every per-record binding resolves at. Absent:
+    /// each resolves at the record it was placed at, found by its key
+    /// (PM-0023), else at record 0.
+    pub record: Option<usize>,
+    /// The record every per-record binding resolves at, by its key: field →
+    /// value (`{"sku": "P-101"}`), typed as the query types the field. A
+    /// binding over a query without these fields resolves as if no record
+    /// were given. Wins over `record`. A binding resolved at a key keeps it:
+    /// a later apply with neither finds the record again wherever the data
+    /// has moved it.
+    pub key: Option<std::collections::BTreeMap<String, serde_json::Value>>,
     /// The origins remote images may be fetched from (`scheme://host[:port]`).
     pub allow_origins: Vec<String>,
 }

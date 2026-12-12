@@ -720,6 +720,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
         fields: &[
             ("source", &["sources"]),
             ("record", &["record"]),
+            ("key", &["key"]),
             ("allow-origin", &["allowOrigins"]),
         ],
         unflagged: &[],

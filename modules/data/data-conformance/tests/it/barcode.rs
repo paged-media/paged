@@ -49,6 +49,7 @@ fn barcode_binding(symbology: BarcodeSymbology, expr: &str, missing: BarcodeMiss
 fn engine_with(field: &str, value: &str) -> ResolutionEngine {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -131,6 +132,7 @@ fn data_barcode_bind_round_trips_through_serde() {
     // must JSON round-trip (kind tag + camelCase symbology + options).
     use data_core::BindingDef;
     let def = BindingDef {
+        record: None,
         id: BindingId::from("bc1"),
         binding: barcode_binding(BarcodeSymbology::Qr, "url", BarcodeMissing::Flag),
     };
@@ -225,6 +227,7 @@ fn data_barcode_lower_qr_modules_are_square_cells() {
 fn session_lowered(quiet_zone: u32) -> data_lower::LoweredBarcode {
     let mut s = data_js::core::DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -239,6 +242,7 @@ fn session_lowered(quiet_zone: u32) -> data_lower::LoweredBarcode {
         options.quiet_zone = quiet_zone;
     }
     s.define_binding(data_core::BindingDef {
+        record: None,
         id: BindingId::from("bc"),
         binding,
     });

@@ -67,6 +67,7 @@ fn data_perf_catalog_lower_under_budget() {
 
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -74,6 +75,7 @@ fn data_perf_catalog_lower_under_budget() {
     });
     s.define_template(template());
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("rf"),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("chain"),

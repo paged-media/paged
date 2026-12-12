@@ -883,6 +883,7 @@ impl DocumentHost for App {
             &mut d.session,
             &mut crate::data::ApplyRun {
                 record: options.record,
+                key: options.key.clone(),
                 sources,
                 read_image: &mut read_image,
                 fetch: fetch.as_ref(),

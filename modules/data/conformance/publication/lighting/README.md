@@ -77,7 +77,12 @@ What they found:
 - A record is a **position**. `paged data apply --record 1` and the editor's record
   drop (`placeRecord(…, 1)`, saved as `targets.record`) both store the number. After the
   update, record 1 is P-100A, so the card placed for P-101 shows "Clip-on reading lamp".
-  Phase 1 makes the identity a key.
+  Phase 1 makes the identity a key. Headless, it is one now (2026-12-12): `paged data
+apply --key sku=P-101`, or `--record 1` over a query that declares `key: ["sku"]`,
+  keeps the key in the bindings' labels, and a later apply without `--record` follows it
+  to P-101; a key that is gone or names two records fails its binding instead of showing
+  a neighbour. Without a key a record number is still a position, and the editor's drop
+  still stores one.
 - `paged data merge --records 2` (1-based, file order) and `paged data apply --record 1`
   (0-based, query order) name the same product here, because the Lighting rows lead the
   file in `sku` order. The two lanes count differently and read different orders.

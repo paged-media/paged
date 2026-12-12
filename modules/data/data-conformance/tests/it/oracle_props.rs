@@ -219,7 +219,7 @@ proptest! {
                 capability: CapabilityRef::from("inline"),
                 refresh: RefreshPolicy::Manual,
             });
-            s.define_query(Query {
+            s.define_query(Query { key: Vec::new(),
                 id: QueryId::from(format!("q{i}").as_str()),
                 sql: format!("SELECT * FROM \"{name}\""),
                 params: vec![],
@@ -233,7 +233,7 @@ proptest! {
         });
         for (i, e) in exprs.iter().enumerate() {
             let q = QueryId::from(format!("q{}", i % names.len()).as_str());
-            s.define_binding(BindingDef {
+            s.define_binding(BindingDef { record: None,
                 id: BindingId::from(format!("v{i}").as_str()),
                 binding: Binding::Variable {
                     target: PlaceholderRef::from(format!("ph{i}").as_str()),
@@ -242,7 +242,7 @@ proptest! {
                     missing: MissingPolicy::Blank,
                 },
             });
-            s.define_binding(BindingDef {
+            s.define_binding(BindingDef { record: None,
                 id: BindingId::from(format!("t{i}").as_str()),
                 binding: Binding::Table {
                     region: FrameRef::from("r"),
@@ -252,7 +252,7 @@ proptest! {
                 },
             });
         }
-        s.define_binding(BindingDef {
+        s.define_binding(BindingDef { record: None,
             id: BindingId::from("rf"),
             binding: Binding::RecordFlow {
                 chain: FrameChainRef::from("c"),
@@ -278,8 +278,8 @@ proptest! {
     #[test]
     fn data_prop_refresh_and_resolve_are_idempotent__feat__data_bind_change_report(rows in rows()) {
         let mut s = DataSession::new(today());
-        s.define_query(Query { id: QueryId::from("q"), sql: String::new(), params: vec![], shape: ResultShape::RecordStream });
-        s.define_binding(BindingDef {
+        s.define_query(Query { key: Vec::new(), id: QueryId::from("q"), sql: String::new(), params: vec![], shape: ResultShape::RecordStream });
+        s.define_binding(BindingDef { record: None,
             id: BindingId::from("t"),
             binding: Binding::Table {
                 region: FrameRef::from("r"),
@@ -288,7 +288,7 @@ proptest! {
                 options: TableOpts::default(),
             },
         });
-        s.define_binding(BindingDef {
+        s.define_binding(BindingDef { record: None,
             id: BindingId::from("v"),
             binding: Binding::Variable { target: PlaceholderRef::from("p"), query: QueryId::from("q"), expr: "a".into(), missing: MissingPolicy::Blank },
         });
@@ -668,12 +668,14 @@ fn data_bind_diff_removed_names_old_rows__feat__data_bind_engine() {
 fn data_bind_variable_ignores_delivery_order__feat__data_bind_change_report() {
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: String::new(),
         params: vec![],
         shape: ResultShape::RecordStream,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("v"),
         binding: Binding::Variable {
             target: PlaceholderRef::from("p"),

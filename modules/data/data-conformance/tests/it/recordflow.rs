@@ -51,6 +51,7 @@ fn template() -> Template {
 fn data_bind_record_flow_grouped() {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -187,6 +188,7 @@ fn data_recordflow_e2e_via_session() {
     // resolve → paginate, end-to-end through the DataSession bridge.
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -194,6 +196,7 @@ fn data_recordflow_e2e_via_session() {
     });
     s.define_template(template());
     s.define_binding(data_core::BindingDef {
+        record: None,
         id: BindingId::from("rf"),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("chain1"),
@@ -224,6 +227,7 @@ fn data_bind_record_flow_footer() {
     // substituted; `sum_field` totals a numeric column (locale-aware, 2 dp).
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -310,6 +314,7 @@ fn data_bind_record_flow_nested() {
     // header-only section preceding its leaf sections (§9.4 advanced grouping).
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -428,6 +433,7 @@ fn data_bind_record_flow_footer_agg() {
     let footer_value = |agg: FooterAgg| -> String {
         let mut e = ResolutionEngine::new(today());
         e.add_query(Query {
+            key: Vec::new(),
             id: QueryId::from("q1"),
             sql: String::new(),
             params: vec![],

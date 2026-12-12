@@ -31,6 +31,7 @@ use data_js::core::DataSession;
 
 fn query(id: &str) -> Query {
     Query {
+        key: Vec::new(),
         id: QueryId::from(id),
         sql: String::new(),
         params: vec![],

@@ -919,7 +919,10 @@ pub enum DataCommand {
     /// document's queries are code it carries). Property bindings are
     /// written on the objects their selectors name, variable bindings on
     /// their text variables, as `paged set` writes; tables, local images,
-    /// barcodes and rules in their frames. A record flow is paginated into
+    /// barcodes and rules in their frames. A binding placed at a record by
+    /// its key resolves at that record wherever the data has moved it; a key
+    /// that is gone or names several records fails its binding. A record
+    /// flow is paginated into
     /// one frame per page from the page of its bound frame, adding pages,
     /// and replaces the flow an earlier apply placed; like a rule, it
     /// places every record, so `--record` does not restrict it. A remote
@@ -936,9 +939,16 @@ pub enum DataCommand {
         /// A source's file, repeatable: `--source products=products.csv`.
         #[arg(long = "source", value_name = "ID=FILE")]
         sources: Vec<String>,
-        /// The record (0-based) the bindings resolve at.
-        #[arg(long, default_value_t = 0)]
-        record: usize,
+        /// The record (0-based) every per-record binding resolves at. Without
+        /// it, each resolves at the record it was placed at, by its key, else
+        /// at record 0.
+        #[arg(long)]
+        record: Option<usize>,
+        /// The record the bindings resolve at, by its key, repeatable for a
+        /// key of several fields: `--key sku=P-101`. It wins over
+        /// `--record`, and each binding resolved at it keeps it.
+        #[arg(long = "key", value_name = "FIELD=VALUE")]
+        keys: Vec<String>,
         /// An origin remote images may be fetched from, repeatable:
         /// `--allow-origin https://images.example.com`. Exact
         /// `scheme://host[:port]`; redirects (at most 3) only to listed

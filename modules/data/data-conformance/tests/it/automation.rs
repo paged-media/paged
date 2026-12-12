@@ -41,6 +41,7 @@ fn session() -> DataSession {
 fn session_over(sql: &str) -> DataSession {
     let mut s = DataSession::new(0);
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: sql.into(),
         params: vec![],
@@ -147,6 +148,7 @@ fn data_automation_batch_no_result_errors() {
     // A plan partitions a real result — no ingested result is a typed error.
     let mut s = DataSession::new(0);
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],

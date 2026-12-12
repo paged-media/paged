@@ -49,12 +49,14 @@ fn build() -> DataSession {
         refresh: RefreshPolicy::Manual,
     });
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: "SELECT sku, price FROM pricing".into(),
         params: vec![],
         shape: ResultShape::RecordStream,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("v1"),
         binding: Binding::Variable {
             target: PlaceholderRef::from("ph1"),
@@ -64,6 +66,7 @@ fn build() -> DataSession {
         },
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("t1"),
         binding: Binding::Table {
             region: FrameRef::from("r1"),
@@ -120,6 +123,7 @@ fn data_plugin_load_payload_in_place__feat__data_plugin_persistence() {
     let mut live = DataSession::new(0);
     live.set_locale(data_core::Locale::DE);
     live.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("stale"),
         sql: "SELECT 1".into(),
         params: vec![],
@@ -183,6 +187,7 @@ fn data_plugin_redefine_replaces_in_the_payload__feat__data_plugin_persistence()
     let mut s = build();
     let before = s.payload();
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: "SELECT sku FROM pricing".into(),
         params: vec![],

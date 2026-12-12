@@ -3,7 +3,7 @@ $ paged data apply --help
 --- stdout
 Resolve the bindings at one record and write their values.
 
-Each `--source ID=FILE` is imported into the store under the recipe's source id; every query passes the query guard first (a document's queries are code it carries). Property bindings are written on the objects their selectors name, variable bindings on their text variables, as `paged set` writes; tables, local images, barcodes and rules in their frames. A record flow is paginated into one frame per page from the page of its bound frame, adding pages, and replaces the flow an earlier apply placed; like a rule, it places every record, so `--record` does not restrict it. A remote image is fetched only from an origin `--allow-origin` lists; a document asset id (`asset:<id>`) is placed from the bytes a `.paged` container carries. Bindings the headless lane cannot write (a remote image of an unlisted origin, an asset id the document does not carry) are listed, not skipped. A binding that fails makes the command exit non-zero, after the report is printed and `--out` written, naming each failed binding.
+Each `--source ID=FILE` is imported into the store under the recipe's source id; every query passes the query guard first (a document's queries are code it carries). Property bindings are written on the objects their selectors name, variable bindings on their text variables, as `paged set` writes; tables, local images, barcodes and rules in their frames. A binding placed at a record by its key resolves at that record wherever the data has moved it; a key that is gone or names several records fails its binding. A record flow is paginated into one frame per page from the page of its bound frame, adding pages, and replaces the flow an earlier apply placed; like a rule, it places every record, so `--record` does not restrict it. A remote image is fetched only from an origin `--allow-origin` lists; a document asset id (`asset:<id>`) is placed from the bytes a `.paged` container carries. Bindings the headless lane cannot write (a remote image of an unlisted origin, an asset id the document does not carry) are listed, not skipped. A binding that fails makes the command exit non-zero, after the report is printed and `--out` written, naming each failed binding.
 
 Usage: paged data apply [OPTIONS] <DOC>
 
@@ -16,9 +16,10 @@ Options:
           A source's file, repeatable: `--source products=products.csv`
 
       --record <RECORD>
-          The record (0-based) the bindings resolve at
-          
-          [default: 0]
+          The record (0-based) every per-record binding resolves at. Without it, each resolves at the record it was placed at, by its key, else at record 0
+
+      --key <FIELD=VALUE>
+          The record the bindings resolve at, by its key, repeatable for a key of several fields: `--key sku=P-101`. It wins over `--record`, and each binding resolved at it keeps it
 
       --allow-origin <ORIGIN>
           An origin remote images may be fetched from, repeatable: `--allow-origin https://images.example.com`. Exact `scheme://host[:port]`; redirects (at most 3) only to listed origins; plain http only for localhost; 50 MiB and 30 s per image; no cookies, credentials or proxies

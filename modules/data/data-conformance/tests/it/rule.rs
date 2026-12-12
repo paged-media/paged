@@ -33,6 +33,7 @@ use data_core::{
 fn data_bind_rule_fires_on_matching_records() {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -76,6 +77,7 @@ fn data_bind_rule_non_rule_binding_errors() {
     // evaluate_rule on a non-rule binding is a typed error (it is not a rule).
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],

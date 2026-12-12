@@ -325,6 +325,7 @@ fn property(path: &str, expr: &str, value_type: TargetType) -> Binding {
 fn session() -> DataSession {
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: q(),
         sql: String::new(),
         params: vec![],
@@ -356,6 +357,7 @@ fn session() -> DataSession {
         ),
     ] {
         s.define_binding(BindingDef {
+            record: None,
             id: BindingId::from(id),
             binding: b,
         });

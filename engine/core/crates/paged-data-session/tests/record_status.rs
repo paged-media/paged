@@ -21,10 +21,11 @@
 
 #![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
 
-use data_core::{BindingDef, Query, QueryId, ResultShape};
+use data_core::{BindingDef, BindingId, Query, QueryId, RecordKey, ResultShape, Value};
 use data_session::core::DataSession;
 use data_session::record_status::RecordStatusOptions;
 use data_store::Format;
+use serde_json::json;
 
 const CSV: &[u8] = b"sku,name,price\nA-1,Hammer,9.5\nB-2,Saw,12\nC-3,Rake,7\n";
 
@@ -32,6 +33,7 @@ fn session(sql: &str) -> DataSession {
     let mut s = DataSession::new(0);
     s.store_import("p", Format::Csv, CSV, None).unwrap();
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: sql.into(),
         params: vec![],
@@ -188,6 +190,7 @@ fn without_a_unique_column_the_whole_row_is_the_key__feat__data_bind_record_stat
     s.store_import("p", Format::Csv, b"cat,price\nA,1\nA,2\nB,2\n", None)
         .unwrap();
     s.define_query(Query {
+        key: Vec::new(),
         id: q(),
         sql: "SELECT * FROM p".into(),
         params: vec![],
@@ -472,4 +475,87 @@ fn every_value_reads_back_as_written__feat__data_bind_record_status() {
     let bad: AppliedValues =
         serde_json::from_str(r#"{"schema":{"fields":[]},"columns":[[{"q":1}]]}"#).unwrap();
     assert!(bad.to_record_set().is_none());
+}
+
+/// PM-0023: a record named by its key, typed, in the numbering the result's
+/// records have (as delivered when the query orders them, else stabilized).
+#[test]
+fn a_key_names_its_record_in_either_numbering__feat__data_bind_record_status() {
+    let sku = vec!["sku".to_string()];
+    let s = session("SELECT * FROM p ORDER BY price");
+    assert_eq!(s.record_key(&q(), 0, &sku).unwrap().to_string(), "sku=C-3");
+    let a1 = s.record_key(&q(), 1, &sku).unwrap();
+    assert_eq!(a1, RecordKey::single("sku", Value::Text("A-1".into())));
+    assert_eq!(s.records_with_key(&q(), &a1), vec![1]);
+
+    let s = session("SELECT * FROM p");
+    assert_eq!(s.records_with_key(&q(), &a1), vec![0]);
+    assert_eq!(s.record_key(&q(), 2, &sku).unwrap().to_string(), "sku=C-3");
+    assert!(s.record_key(&q(), 0, &[]).is_none(), "no fields, no key");
+    assert!(s.record_key(&q(), 3, &sku).is_none(), "no such record");
+    let gone = RecordKey::single("sku", Value::Text("Z-9".into()));
+    assert!(s.records_with_key(&q(), &gone).is_empty());
+
+    // A given key is typed as its field: "12" is the number 12 in `price`.
+    let given = |v: serde_json::Value| serde_json::from_value(v).unwrap();
+    let key = s
+        .key_from_json(&q(), &given(json!({ "price": "12" })))
+        .unwrap();
+    assert_eq!(key.values, vec![Value::Number(12.0)]);
+    assert_eq!(s.records_with_key(&q(), &key), vec![1]);
+    let err = s
+        .key_from_json(&q(), &given(json!({ "colour": "red" })))
+        .unwrap_err();
+    assert!(err.contains("no field \"colour\""), "{err}");
+    assert!(s
+        .key_from_json(&q(), &given(json!({ "price": "cheap" })))
+        .is_err());
+}
+
+/// A key the data holds twice names both records; a query's declared key
+/// and a binding's kept record ride in the payload, and only when set.
+#[test]
+fn a_duplicate_key_names_every_record_and_kept_keys_ride_in_the_payload__feat__data_bind_record_status(
+) {
+    let mut s = DataSession::new(0);
+    s.store_import(
+        "p",
+        Format::Csv,
+        b"sku,name\nA-1,Hammer\nA-1,Mallet\n",
+        None,
+    )
+    .unwrap();
+    s.define_query(Query {
+        id: q(),
+        sql: "SELECT * FROM p".into(),
+        params: vec![],
+        shape: ResultShape::RecordStream,
+        key: vec!["sku".into()],
+    });
+    refresh(&mut s);
+    assert_eq!(s.query_key(&q()), vec!["sku".to_string()]);
+    let a1 = RecordKey::single("sku", Value::Text("A-1".into()));
+    assert_eq!(s.records_with_key(&q(), &a1), vec![0, 1]);
+
+    bind(
+        &mut s,
+        json!({ "id": "t", "kind": "variable", "target": "t", "query": "q", "expr": "name" }),
+    );
+    let t = BindingId::from("t");
+    assert!(s.binding_record(&t).is_none());
+    let payload = serde_json::to_value(s.payload()).unwrap();
+    assert!(payload["bindings"][0].get("record").is_none());
+    assert_eq!(payload["queries"][0]["key"], json!(["sku"]));
+
+    assert!(s.set_binding_record(&t, Some(a1.clone())));
+    assert!(!s.set_binding_record(&t, Some(a1.clone())), "unchanged");
+    let payload = serde_json::to_value(s.payload()).unwrap();
+    assert_eq!(
+        payload["bindings"][0]["record"],
+        json!({ "fields": ["sku"], "values": [{ "t": "text", "v": "A-1" }] })
+    );
+    let back = reopen_json(payload);
+    assert_eq!(back.binding_record(&t), Some(&a1));
+    assert!(s.set_binding_record(&t, None));
+    assert!(s.binding_record(&t).is_none());
 }

@@ -168,8 +168,8 @@ proptest! {
     fn data_perf_prop_record_n_is_delivery_order_free(rows in rows_strategy(), seed in any::<u64>()) {
         let session = |rows: &[[Value; 3]]| {
             let mut s = DataSession::new(today());
-            s.define_query(Query { id: QueryId::from("q"), sql: String::new(), params: vec![], shape: ResultShape::RecordStream });
-            s.define_binding(BindingDef {
+            s.define_query(Query { key: Vec::new(), id: QueryId::from("q"), sql: String::new(), params: vec![], shape: ResultShape::RecordStream });
+            s.define_binding(BindingDef { record: None,
                 id: BindingId::from("v"),
                 binding: Binding::Variable {
                     target: PlaceholderRef::from("p"),
@@ -210,7 +210,7 @@ proptest! {
     ) {
         let mut e = ResolutionEngine::new(today());
         let q = QueryId::from("q");
-        e.add_query(Query { id: q.clone(), sql: String::new(), params: vec![], shape: ResultShape::RecordStream });
+        e.add_query(Query { key: Vec::new(), id: q.clone(), sql: String::new(), params: vec![], shape: ResultShape::RecordStream });
         let var = |expr: &str| Binding::Variable {
             target: PlaceholderRef::from("p"),
             query: q.clone(),

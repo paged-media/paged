@@ -39,6 +39,7 @@ pub mod ids;
 pub mod locale;
 pub mod model;
 pub mod property;
+pub mod record;
 pub mod temporal;
 pub mod value;
 
@@ -68,4 +69,5 @@ pub use property::{
     parse_color, parse_length, points_per, CoercePolicy, ColorIntent, ColorLiteral, ColorSpec,
     PropValue, PropertyMissing, PropertyOutcome, TargetRange, TargetRef, TargetSchema, TargetType,
 };
+pub use record::RecordKey;
 pub use value::{fmt_number_scaled, Value, ValueError};

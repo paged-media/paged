@@ -32,6 +32,7 @@ fn engine(locale: Locale) -> ResolutionEngine {
     let mut e = ResolutionEngine::new(0);
     e.set_locale(locale);
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -95,6 +96,7 @@ fn data_i18n_locale_default_is_en() {
     let mut default = ResolutionEngine::new(0);
     // Mirror `engine` without the set_locale call.
     default.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],
@@ -168,6 +170,7 @@ fn data_i18n_locale_min_grouping__feat__data_i18n_locale_table() {
     let mut e = ResolutionEngine::new(0);
     e.set_locale(Locale::from_tag("es").unwrap());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],

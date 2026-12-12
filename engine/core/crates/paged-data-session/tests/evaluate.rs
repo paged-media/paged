@@ -36,6 +36,7 @@ fn an_expression_is_previewed_at_a_record__feat__editor_shell_bind_popover() {
     )
     .unwrap();
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: "SELECT * FROM p ORDER BY sku".into(),
         params: vec![],

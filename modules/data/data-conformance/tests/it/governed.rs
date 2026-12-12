@@ -31,6 +31,7 @@ use data_sources::{CatalogDiagnostic, ColumnMetadata, DatasetMetadata};
 fn session_with_result() -> DataSession {
     let mut s = DataSession::new(0);
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: "SELECT sku, price, secret FROM fct_products".into(),
         params: vec![],
@@ -117,6 +118,7 @@ fn data_governed_catalog_no_result_errors() {
     // A catalog enriches a real schema — no ingested result is a typed error.
     let mut s = DataSession::new(0);
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q1"),
         sql: String::new(),
         params: vec![],

@@ -243,6 +243,14 @@ pub struct Query {
     #[serde(default)]
     pub params: Vec<ParamDecl>,
     pub shape: ResultShape,
+    /// The fields that identify one of its records (PM-0023, engine ADR
+    /// 1381; additive amendment). A binding placed at a record of a query
+    /// with a key keeps the record's key ([`crate::RecordKey`]) and follows
+    /// it when the data changes. Empty: no key is declared, and a placement
+    /// is a record number, as before. Omitted when empty, so a query written
+    /// before the amendment keeps its bytes.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub key: Vec<String>,
 }
 
 /// One field of a result schema (spec §5.1).

@@ -47,14 +47,16 @@
 //! an `asset:<id>` resolves from the container's asset index and part).
 
 use anyhow::{anyhow, bail, Context, Result};
+use std::collections::BTreeMap;
+
 use data_core::{
     Binding, BindingId, ColorIntent, ImageReference, ImageStatus, ImgFit, PropertyOutcome,
-    StyleAction, TargetRef,
+    RecordKey, StyleAction, TargetRef,
 };
 use data_session::core::{DataSession, LoweredOutput};
 use data_session::labels::{
-    document_recipe, label_data, restore_from_labels, sources_to_relink, ElementRef, HostFacts,
-    LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
+    decode_aid, document_recipe, label_data, restore_from_labels, sources_to_relink, ElementRef,
+    HostFacts, LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
 };
 use paged_canvas::channel::{MainToWorkerKind, MintedElement, Mutation, WorkerToMainKind};
 use paged_mutate::{PropertyPath, Value as MutateValue};
@@ -154,6 +156,9 @@ struct BindingRow {
     query: Option<String>,
     /// The object it writes, as the document names it today.
     host: Option<String>,
+    /// The record it is placed at, by its key (`sku=P-101`; PM-0023).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    record: Option<String>,
 }
 
 fn kind_of(v: &Value) -> String {
@@ -201,6 +206,10 @@ fn rows(recipe: &RestoredRecipe) -> Vec<BindingRow> {
                 query: b.get("query").and_then(Value::as_str).map(str::to_string),
                 id,
                 host,
+                record: b
+                    .get("record")
+                    .and_then(|r| serde_json::from_value::<RecordKey>(r.clone()).ok())
+                    .map(|r| r.to_string()),
             }
         })
         .collect()
@@ -245,6 +254,12 @@ pub struct Applied {
     pub value: Option<Value>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub message: Option<String>,
+    /// The record a per-record binding resolved at (PM-0023).
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub record: Option<usize>,
+    /// That record's key (`sku=P-101`), when the binding keeps one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 impl Applied {
@@ -256,6 +271,8 @@ impl Applied {
             path: None,
             value: None,
             message: None,
+            record: None,
+            key: None,
         }
     }
     fn because(mut self, message: impl Into<String>) -> Self {
@@ -1774,8 +1791,14 @@ pub type ReadImage<'a> = dyn FnMut(&str) -> std::result::Result<(Vec<u8>, String
 
 /// One apply's inputs besides the document.
 pub struct ApplyRun<'a> {
-    /// The record (0-based) the bindings resolve at.
-    pub record: usize,
+    /// The record (0-based) every per-record binding resolves at. `None`:
+    /// each resolves at the record it was placed at, by its key (PM-0023),
+    /// else at record 0.
+    pub record: Option<usize>,
+    /// The record every per-record binding over a query with these fields
+    /// resolves at, by its key (field → value, typed as the query types
+    /// the field). Wins over `record`.
+    pub key: Option<BTreeMap<String, Value>>,
     /// Each source's id, its file's name and its bytes.
     pub sources: Vec<(String, String, Vec<u8>)>,
     /// Reads an image binding's local path.
@@ -1827,26 +1850,64 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         }
     }
 
-    let mut applied = Vec::new();
-    for p in data.resolve_properties_at(run.record, true, None) {
-        applied.push(apply_property(
-            session,
-            &p.binding,
-            &p.property.target,
-            &p.property.path,
-            &p.property.outcome,
-        ));
-    }
+    // Where each per-record binding resolves (PM-0023): at the run's key or
+    // record when it names one, else at the record it was placed at, found
+    // by its key wherever the data has moved it, else at record 0. A key
+    // that is gone or names several records leaves its binding unwritten
+    // and says so: no neighbour stands in for it.
     let defs: Vec<(BindingId, Binding)> = data
         .payload()
         .bindings
         .into_iter()
         .map(|d| (d.id, d.binding))
         .collect();
+    let places = placements(&data, &defs, run)?;
+
+    // Property and visibility bindings: one resolve per record they read.
+    let mut applied = Vec::new();
+    let mut by_record: BTreeMap<usize, Vec<BindingId>> = BTreeMap::new();
+    for (id, binding) in &defs {
+        if !matches!(
+            binding,
+            Binding::Property { .. } | Binding::Visibility { .. }
+        ) {
+            continue;
+        }
+        match places.get(id.as_str()) {
+            Some(At::Unresolved(why)) => {
+                applied.push(Applied::new(id.as_str(), "failed").because(why.clone()))
+            }
+            Some(At::Record { record, .. }) => {
+                by_record.entry(*record).or_default().push(id.clone())
+            }
+            None => by_record.entry(0).or_default().push(id.clone()),
+        }
+    }
+    for (record, ids) in &by_record {
+        for p in data.resolve_properties_at(*record, true, Some(ids.as_slice())) {
+            applied.push(apply_property(
+                session,
+                &p.binding,
+                &p.property.target,
+                &p.property.path,
+                &p.property.outcome,
+            ));
+        }
+    }
     let facts = &recipe.facts;
     let mut doc_assets = DocumentAssets::of(run.container);
     let mut rules = Vec::new();
+    // A table reads the whole result: the record does not matter to it.
+    let whole = run.record.unwrap_or(0);
     for (id, binding) in &defs {
+        // Written above: `resolve_properties_at` resolves a visibility
+        // binding as the `elementVisible` property it is (ADR 558 §4).
+        if matches!(
+            binding,
+            Binding::Property { .. } | Binding::Visibility { .. }
+        ) {
+            continue;
+        }
         let lowered = matches!(
             binding,
             Binding::Table { .. }
@@ -1859,25 +1920,31 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             applied.push(kept);
             continue;
         }
+        let record = match places.get(id.as_str()) {
+            Some(At::Unresolved(why)) => {
+                applied.push(Applied::new(id.as_str(), "failed").because(why.clone()));
+                continue;
+            }
+            Some(At::Record { record, .. }) => *record,
+            None => whole,
+        };
         match binding {
-            // Written above: `resolve_properties_at` resolves a visibility
-            // binding as the `elementVisible` property it is (ADR 558 §4).
             Binding::Property { .. } | Binding::Visibility { .. } => {}
             Binding::Table { .. } => {
-                applied.push(apply_table(session, &mut data, id, run.record, facts))
+                applied.push(apply_table(session, &mut data, id, record, facts))
             }
             Binding::Image { .. } => applied.push(apply_image(
                 session,
                 &mut data,
                 id,
-                run.record,
+                record,
                 facts,
                 &mut *run.read_image,
                 run.fetch,
                 &mut doc_assets,
             )),
             Binding::Barcode { .. } => {
-                applied.push(apply_barcode(session, &mut data, id, run.record, facts))
+                applied.push(apply_barcode(session, &mut data, id, record, facts))
             }
             // After everything else: a rule styles content (a table's cells)
             // that this apply may just have replaced.
@@ -1886,7 +1953,7 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             Binding::RecordFlow { .. } => {
                 applied.push(apply_record_flow(session, &mut data, id, facts))
             }
-            Binding::Variable { .. } => match data.resolve_lowered_at(id, run.record) {
+            Binding::Variable { .. } => match data.resolve_lowered_at(id, record) {
                 Ok(LoweredOutput::Variable(v)) => applied.push(apply_variable(
                     session,
                     id.as_str(),
@@ -1904,6 +1971,24 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         applied.push(apply_rule(session, &mut data, id, facts));
     }
 
+    // Each row names the record it resolved at; a binding written at a
+    // record keeps that record's key (or, at a record of a query that
+    // declares no key, no longer keeps one), in its labels, for the next
+    // apply to find it again.
+    let mut moved: BTreeMap<String, Option<RecordKey>> = BTreeMap::new();
+    for row in &mut applied {
+        let Some(At::Record { record, key }) = places.get(row.binding.as_str()) else {
+            continue;
+        };
+        row.record = Some(*record);
+        row.key = key.as_ref().map(ToString::to_string);
+        let id = BindingId::from(row.binding.as_str());
+        if row.outcome == "written" && data.set_binding_record(&id, key.clone()) {
+            moved.insert(row.binding.clone(), key.clone());
+        }
+    }
+    write_placements(session, &moved)?;
+
     // A binding that failed makes the run a failure for a caller that
     // takes the document only whole (the command line exits non-zero).
     let failed: Vec<String> = applied
@@ -1914,11 +1999,197 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             None => a.binding.clone(),
         })
         .collect();
-    Ok(json!({
+    let mut report = json!({
         "record": run.record,
         "applied": applied,
         "queries": report,
         "missingSources": missing,
         "failed": failed,
-    }))
+    });
+    if let Some(key) = &run.key {
+        report["key"] = json!(key);
+    }
+    Ok(report)
+}
+
+/// Where one per-record binding resolves in an apply (PM-0023).
+enum At {
+    /// At this record. `key` is the key the binding keeps once written:
+    /// `None` when its query declares no key and the run named none.
+    Record {
+        record: usize,
+        key: Option<RecordKey>,
+    },
+    /// Nowhere, and why: its key is gone from the data, or names more than
+    /// one record.
+    Unresolved(String),
+}
+
+/// Each per-record binding's [`At`] for `run`, by binding id. Fails when
+/// the run names a key no query of the document has the fields of.
+fn placements(
+    data: &DataSession,
+    defs: &[(BindingId, Binding)],
+    run: &ApplyRun<'_>,
+) -> Result<BTreeMap<String, At>> {
+    let mut out = BTreeMap::new();
+    let mut keyed = false;
+    for (id, binding) in defs {
+        let per_record = matches!(
+            binding,
+            Binding::Property { .. }
+                | Binding::Visibility { .. }
+                | Binding::Variable { .. }
+                | Binding::Image { .. }
+                | Binding::Barcode { .. }
+        );
+        let Some(query) = binding.query().filter(|_| per_record) else {
+            continue;
+        };
+        let declared = data.query_key(query);
+        let given = run
+            .key
+            .as_ref()
+            .filter(|given| data.result_has_fields(query, given.keys()));
+        let at = if let Some(given) = given {
+            keyed = true;
+            match data.key_from_json(query, given) {
+                Ok(key) => at_key(data, query, key),
+                Err(why) => At::Unresolved(why),
+            }
+        } else if let Some(record) = run.record {
+            At::Record {
+                record,
+                key: data.record_key(query, record, &declared),
+            }
+        } else if let Some(kept) = data.binding_record(id) {
+            if data.result_token(query).is_some() {
+                at_key(data, query, kept.clone())
+            } else {
+                // No result to look in (its query failed, its source is
+                // missing): the resolve says why, and the key stays.
+                At::Record {
+                    record: 0,
+                    key: Some(kept.clone()),
+                }
+            }
+        } else {
+            At::Record {
+                record: 0,
+                key: data.record_key(query, 0, &declared),
+            }
+        };
+        out.insert(id.to_string(), at);
+    }
+    if let (Some(given), false) = (&run.key, keyed) {
+        let fields: Vec<&str> = given.keys().map(String::as_str).collect();
+        bail!(
+            "no query the bindings read has the key's field(s) {}",
+            fields.join(", ")
+        );
+    }
+    Ok(out)
+}
+
+/// The record `key` names in `query`'s result, or why there is none.
+fn at_key(data: &DataSession, query: &data_core::QueryId, key: RecordKey) -> At {
+    match data.records_with_key(query, &key).as_slice() {
+        [record] => At::Record {
+            record: *record,
+            key: Some(key),
+        },
+        [] => At::Unresolved(format!("no record of {query} has {key}")),
+        many => At::Unresolved(format!(
+            "{} records of {query} have {key}: the key does not name one record",
+            many.len()
+        )),
+    }
+}
+
+/// Set (or, for `None`, remove) the `record` of each binding of `moved`
+/// in a label's `bind` array; `true` when one was there.
+fn place(bind: &mut Value, moved: &BTreeMap<String, Option<RecordKey>>) -> bool {
+    let mut changed = false;
+    for def in bind.as_array_mut().into_iter().flatten() {
+        let Some(id) = def.get("id").and_then(Value::as_str).map(str::to_string) else {
+            continue;
+        };
+        let (Some(key), Some(def)) = (moved.get(&id), def.as_object_mut()) else {
+            continue;
+        };
+        match key {
+            Some(key) => {
+                def.insert(
+                    "record".to_string(),
+                    serde_json::to_value(key).expect("a record key is JSON"),
+                );
+            }
+            None => {
+                def.remove("record");
+            }
+        }
+        changed = true;
+    }
+    changed
+}
+
+/// Keep in the document where each binding of `moved` is placed now
+/// (PM-0023): its copy in the label of the element that carries it and in
+/// the document label's recipe gets its `record` (or loses it, for `None`).
+fn write_placements(
+    session: &mut Session,
+    moved: &BTreeMap<String, Option<RecordKey>>,
+) -> Result<()> {
+    if moved.is_empty() {
+        return Ok(());
+    }
+    for address in query(session, &format!("frame[label={DATA_LABEL_KEY}]"))? {
+        let Some((kind, raw)) = address.split_once(':') else {
+            continue;
+        };
+        let Some(mut data) = label_of(session, raw).as_deref().and_then(label_data) else {
+            continue;
+        };
+        if !data.get_mut("bind").is_some_and(|bind| place(bind, moved)) {
+            continue;
+        }
+        let element_id: ElementId = serde_json::from_value(json!({ "kind": kind, "id": raw }))
+            .with_context(|| format!("the element {address}"))?;
+        mutate(
+            session,
+            Mutation::SetPluginMetadata {
+                element_id,
+                key: DATA_LABEL_KEY.to_string(),
+                value: Some(ascii_json(&json!({ "v": 1, "data": Value::Object(data) }))),
+                caller: None,
+            },
+        )
+        .with_context(|| format!("the label of {address}"))?;
+    }
+    let label = session
+        .model()?
+        .scene()
+        .designmap
+        .labels
+        .iter()
+        .find(|(k, _)| k == DATA_LABEL_KEY)
+        .map(|(_, v)| v.clone());
+    let envelope = label.and_then(|l| serde_json::from_str::<Value>(&decode_aid(&l)).ok());
+    if let Some(mut envelope) = envelope {
+        if envelope
+            .pointer_mut("/data/recipe/bindings")
+            .is_some_and(|bindings| place(bindings, moved))
+        {
+            mutate(
+                session,
+                Mutation::SetDocumentMetadata {
+                    key: DATA_LABEL_KEY.to_string(),
+                    value: Some(ascii_json(&envelope)),
+                    caller: None,
+                },
+            )
+            .context("the document label")?;
+        }
+    }
+    Ok(())
 }

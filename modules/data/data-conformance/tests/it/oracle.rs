@@ -429,6 +429,7 @@ fn flow_layout(flow: &PaginatedFlow, cap: f64) -> Layout {
 fn session_over_csv(fx: &Fixture) -> DataSession {
     let mut s = DataSession::new(today());
     s.define_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: String::new(),
         params: vec![],
@@ -476,6 +477,7 @@ fn flow_layout_of_engine(fx: &Fixture) -> Layout {
         line_height_pt: fx.leading,
     });
     s.define_binding(BindingDef {
+        record: None,
         id: BindingId::from("rf"),
         binding: Binding::RecordFlow {
             chain: FrameChainRef::from("chain"),

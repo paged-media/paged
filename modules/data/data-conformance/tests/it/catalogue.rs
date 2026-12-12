@@ -31,6 +31,7 @@ use data_core::{FieldType, Query, QueryId, ResultShape};
 fn engine() -> ResolutionEngine {
     let mut e = ResolutionEngine::new(today());
     e.add_query(Query {
+        key: Vec::new(),
         id: QueryId::from("q"),
         sql: "SELECT * FROM products ORDER BY sku".into(),
         params: vec![],
