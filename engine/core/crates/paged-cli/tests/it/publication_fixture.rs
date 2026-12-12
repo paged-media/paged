@@ -326,7 +326,7 @@ fn idml_parts(idml: &Path, prefix: &str) -> String {
     let mut out = String::new();
     for i in 0..zip.len() {
         let mut f = zip.by_index(i).unwrap();
-        if f.name().starts_with(prefix) {
+        if f.name().unwrap().starts_with(prefix) {
             std::io::Read::read_to_string(&mut f, &mut out).unwrap();
         }
     }
