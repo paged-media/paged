@@ -1,7 +1,9 @@
 # ADR PM-0015 — Data and actions are platform layers
 
-- **Status:** Accepted 2026-10-24. Amended 2026-10-25 (headless image actions) and 2026-11-01 by
-  [PM-0017](PM-0017-built-ins-are-part-of-the-core.md) (no isolation between built-ins).
+- **Status:** Accepted 2026-10-24. Amended 2026-10-25 (headless image actions), 2026-11-01 by
+  [PM-0017](PM-0017-built-ins-are-part-of-the-core.md) (no isolation between built-ins) and
+  2026-12-12 by [PM-0023](PM-0023-a-publication-is-reproducible-without-the-editor.md) (composition
+  is the engine's).
 - **Amends:** [PM-0002](PM-0002-built-ins-and-extensions.md) (built-ins and extensions reach data
   and actions through two doors) and applies [PM-0014](PM-0014-capability-layering.md) to data
   binding and to computed steps over assets and tables.
@@ -190,3 +192,14 @@ crates directly (acyclic, declared in `moon.yml`). The layering decided here hol
 the action runner live in the engine, `data@1` and `actions@1` stay the public doors, and
 extensions reach data only through them with `supports("data@1")`. A built-in calls the door
 without probing a flag that is always true.
+
+## Amendment (2026-12-12): composition is the engine's
+
+The L4 row kept "Data Merge, catalogues, record flow and pagination rules, record templates, batch"
+in the module. The merge has been the engine's since engine ADR 1350, and engine ADRs 028 and 1014
+(amendment 4) already make pagination the engine's. [PM-0023](PM-0023-a-publication-is-reproducible-without-the-editor.md)
+moves the rest of the row's **composition** down: merge, record flow, repeat page (catalogues) and
+repeat group are one host operation of the engine, and the data writers are the host's, reached by
+the module through paged's object model. paged.data keeps the authoring of these workflows (its
+panels, the session's choices, the reading of reports), and bindings, the doors and the layering
+above are unchanged.

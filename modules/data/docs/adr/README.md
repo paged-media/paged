@@ -8,7 +8,8 @@ added at the end.
 ADR numbers are unique across the paged-media repositories, so a number names the same
 record wherever it is cited. New records in this repository use 550–599. Records 014 and 015
 predate that scheme and keep their numbers. Records 550–557 were written on 2026-10-02 from
-the code as it stood, for decisions made earlier; their status says so.
+the code as it stood, for decisions made earlier; their status says so. Records 558 and 559 were
+decided on 2026-10-06, shipped on 2026-10-11 and recorded from the code on 2026-12-12.
 
 | ADR | Title | Status |
 |---|---|---|
@@ -16,28 +17,31 @@ the code as it stood, for decisions made earlier; their status says so.
 | [015](015-duckdb-wasm-vendored.md) | DuckDB-WASM 1.29 vendored as paged.data's query engine | Superseded by 561 (2026-10-24) |
 | [550](550-own-binding-language.md) | The binding language is the plugin's own, stored as source text | Accepted, recorded retroactively 2026-10-02 |
 | [551](551-compiled-to-native-content.md) | Bound content is compiled to native document content through a pure intermediate form | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-18: content is placed on its frame's page) |
-| [552](552-binding-is-a-recipe.md) | A binding is a recipe stored in the document; resolved values are committed content | Accepted, recorded retroactively 2026-10-02 |
-| [553](553-non-destructive-refresh.md) | Refresh is non-destructive: five sync states over content hashes | Accepted, recorded retroactively 2026-10-02 |
-| [554](554-record-flow-pagination.md) | Record flow is paginated by the plugin over a host-supplied frame chain | Accepted, recorded retroactively 2026-10-02 |
-| [555](555-batch-reuses-the-engine.md) | Batch generation reuses the interactive engine | Accepted, recorded retroactively 2026-10-02 |
+| [552](552-binding-is-a-recipe.md) | A binding is a recipe stored in the document; resolved values are committed content | Accepted, recorded retroactively 2026-10-02 (its 2026-10-06 amendment in effect, ADR 559) |
+| [553](553-non-destructive-refresh.md) | Refresh is non-destructive: five sync states over content hashes | Accepted, recorded retroactively 2026-10-02 (amended 2026-12-12: review before refresh, PM-0023) |
+| [554](554-record-flow-pagination.md) | Record flow is paginated by the plugin over a host-supplied frame chain | Accepted, recorded retroactively 2026-10-02 (amended 2026-12-12: composition is the engine's, PM-0023) |
+| [555](555-batch-reuses-the-engine.md) | Batch generation reuses the interactive engine | Accepted, recorded retroactively 2026-10-02 (amended 2026-12-12: documents from composition and runs, PM-0023) |
 | [556](556-secrets-never-enter-the-plugin.md) | Secrets never enter the plugin | Accepted, recorded retroactively 2026-10-02 |
-| [557](557-variables-and-data-sets.md) | Variables and data sets are a projection over bindings | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-01: the isolation reason is retired, PM-0017) |
+| [557](557-variables-and-data-sets.md) | Variables and data sets are a projection over bindings | Accepted, recorded retroactively 2026-10-02 (amended 2026-11-01: the isolation reason is retired, PM-0017; its 2026-10-06 amendment in effect, ADR 558) |
+| [558](558-universal-property-binding.md) | One universal binding: `Binding::Property` over any addressable property | Accepted, recorded retroactively 2026-12-12 |
+| [559](559-bindings-stay-indesign-compatible.md) | Bindings in the `.paged` file stay InDesign-compatible: native forms first, labels for the rest, parts are a cache | Accepted, recorded retroactively 2026-12-12 |
 | [560](560-template-fields-are-binding-targets.md) | Template fields are binding targets | Accepted 2026-10-23 |
 | [561](561-turso-is-the-data-engine.md) | Turso is the data engine: the store inside data-js, files read in Rust | Accepted 2026-10-24 |
 | [562](562-transforms-are-javascript-over-tables.md) | Transforms are JavaScript over tables, stored in the document, run in the sandboxed interpreter | Accepted 2026-10-24 |
 | [563](563-asset-columns.md) | Asset columns: fetched for a consented origin, kept by content hash, run through an action chain | Accepted 2026-10-24 |
 | [564](564-data-issues.md) | Data issues: what may be wrong with the placed content, named where it is | Accepted 2026-10-24 |
 | [565](565-graph-data-stays-carried.md) | Illustrator graph data stays carried: no chart item in the engine to bind to, an opaque payload, no charts in doc yet | Accepted 2026-11-08 |
-| [566](566-the-variable-data-workflow-is-legible.md) | The variable-data workflow is legible: six steps, a record scrubber, an outlier finder (missing, long, odd picture ratios, overflow when rendered), the binding badges as an editing aid; F-46 wording | Accepted 2026-11-14 (amended 2026-11-18: the merge leaves none of the template's stories; plural counts) |
+| [566](566-the-variable-data-workflow-is-legible.md) | The variable-data workflow is legible: six steps, a record scrubber, an outlier finder (missing, long, odd picture ratios, overflow when rendered), the binding badges as an editing aid; F-46 wording | Accepted 2026-11-14 (amended 2026-11-18: the merge leaves none of the template's stories; plural counts; 2026-11-29: pictures through the network wall; 2026-12-12: Preview record will be a read, PM-0023) |
 | [567](567-the-merge-is-the-engines.md) | The merge is the engine's: the module hands `doc.dataMerge` (engine ADR 1350) the query's records and its choices and reads the report; the TypeScript writer leaves | Accepted 2026-12-07 |
 
 Reserved by [PM-0015](../../../../docs/adr/PM-0015-data-and-actions-are-platform-layers.md)
 (2026-10-24), each written when its code lands: **562** (transforms) and **563** (asset
 columns).
 
-Proposed, not yet accepted (in the thoughts register): **558** (one universal binding,
-`Binding::Property`) and **559** (bindings in the `.paged` file stay InDesign-compatible).
-Both are implemented on branch `om/universal-binding`; they move here when accepted.
+Reserved by [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md)
+(2026-12-12), each written when its code lands: **568** (output scope is a view; a placement
+follows its record's key), **569** (preview is a read; Place this record commits), **570** (a
+refresh is reviewed before it is committed) and **571** (Repeat with data).
 
 Decisions made in other repositories that this plugin's code rests on are listed in
 [`../README.md`](../README.md).

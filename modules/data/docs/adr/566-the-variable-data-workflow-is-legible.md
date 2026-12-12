@@ -1,6 +1,6 @@
 # ADR 566 — The variable-data workflow is legible: six steps, a record scrubber, an outlier finder, badges as an editing aid
 
-- **Status:** Accepted, 2026-11-14; amended 2026-11-18 (the merge leaves none of the template's stories; its message counts in plurals) and 2026-11-29 (a picture is read through the network wall).
+- **Status:** Accepted, 2026-11-14; amended 2026-11-18 (the merge leaves none of the template's stories; its message counts in plurals) 2026-11-29 (a picture is read through the network wall) and 2026-12-12 (PM-0023: Preview record will be a read).
 - **Scope:** `data-bundle/src/workflow.ts` (new: the steps' states), `src/outliers.ts` (new: the
   ranking), `src/panels/data-workflow.tsx` (new: `WorkflowSteps`, `RecordScrubber`,
   `OutlierFinder`, `measureImageRatio`), `src/panels/bindings-panel.tsx`, `src/session.ts`
@@ -124,3 +124,12 @@ policy does not admit {origin}", or "… {origin} did not give the picture" (`ou
 Tests: `test/data-workflow.dom.test.tsx` (a consented picture is decoded from a `blob:` URL that
 is released; no consent fetches nothing; the wall's refusal and an HTTP error are missing; the
 finder lists each with its cause).
+
+## Amendment 2026-12-12 (PM-0023)
+
+[PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md) reverses decision 2's "each preview writes the document": **Preview record** will
+apply the record's batch to a copy of the document (a candidate, engine ADR 1310's sandbox) and
+show that, leaving the document, its history, the sync states and the saved session as they are;
+**Place this record** keeps today's behaviour, persisted and undoable. The overflow check will
+compare the overset stories of each candidate, story by story, without writing. Data ADR 569
+records it when it lands; until then this record describes the code.

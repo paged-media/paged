@@ -97,3 +97,8 @@ is also written into that item's label (`x-paged:media.paged.data`, `data.bind`)
 document label carries the whole recipe. The `session` part becomes a cache: a document whose
 part is missing (an InDesign save) is rebuilt from the labels. Effective when ADR 559 is
 accepted.
+
+## Amendment 2026-12-12
+
+ADR 559 is accepted (recorded 2026-12-12 from the code), so the amendment of 2026-10-06 above is in
+effect; it has been since the code shipped on 2026-10-11.

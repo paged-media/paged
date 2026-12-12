@@ -272,7 +272,8 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
 On `main` and published since 0.1.0-canary.11 (2026-10-11): built against plugin-api /
 plugin-sdk 0.2.45-canary.0 and tested on canvas-wasm 0.71.1. Everything protocol 71 adds is
 feature-detected (the engine's `textVariable` object kind); on 0.70 the bundle behaves as
-before. ADR 558 and 559 are proposed and not yet recorded in [`adr/`](adr/).
+before. The decisions are recorded as [ADR 558](adr/558-universal-property-binding.md) and
+[ADR 559](adr/559-bindings-stay-indesign-compatible.md) (accepted, recorded 2026-12-12).
 
 - **Property bindings** (ADR 558): any property `host.objects` can set, bound to an
   expression over a query, coerced in Rust against the target's schema row. One apply is
