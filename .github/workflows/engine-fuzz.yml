@@ -105,7 +105,31 @@ jobs:
         run: command -v cargo-fuzz >/dev/null || cargo install cargo-fuzz --locked
       - name: build every target
         run: |
+          # A watchdog: every minute free memory and the largest rustc (its
+          # crate); when memory and swap are nearly gone, that rustc is
+          # killed and named, so the step fails with a reason instead of the
+          # runner going silent.
+          (
+            while sleep 15; do
+              avail=$(awk '/MemAvailable/ {print $2}' /proc/meminfo)
+              swap=$(awk '/SwapFree/ {print $2}' /proc/meminfo)
+              top=$(ps -eo pid=,rss=,args= --sort=-rss | awk '$3 ~ /rustc/ {print; exit}')
+              pid=$(echo "$top" | awk '{print $1}')
+              crate=$(echo "$top" | grep -o -- '--crate-name [^ ]*' | cut -d' ' -f2)
+              rss=$(echo "$top" | awk '{print int($2/1024)}')
+              n=$((${n:-0} + 1))
+              if [ $((n % 4)) -eq 0 ]; then
+                echo "watchdog $(date -u +%H:%M:%S): available $((avail / 1024)) MiB, swap free $((swap / 1024)) MiB, largest rustc ${crate:-none} ${rss:-0} MiB"
+              fi
+              if [ -n "$pid" ] && [ $((avail + swap)) -lt $((2 * 1024 * 1024)) ]; then
+                echo "::error::memory and swap nearly gone: killing rustc of ${crate} at ${rss} MiB"
+                kill -9 "$pid"
+              fi
+            done
+          ) &
+          watchdog=$!
           cargo +nightly fuzz build --release --fuzz-dir .
+          kill "$watchdog"
           df -h /
           du -sh target
       - name: collect the binaries
