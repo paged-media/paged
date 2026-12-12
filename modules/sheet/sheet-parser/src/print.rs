@@ -49,6 +49,7 @@ pub fn print(f: &Formula, home: SheetId, sheets: &dyn SheetNames) -> String {
         sheets,
         ooxml: false,
         follow: Cell::new(Prec::TOP),
+        in_group: Cell::new(false),
     }
     .expr(&f.root, &mut out, Prec::TOP, Side::Whole);
     out
@@ -68,6 +69,7 @@ pub fn print_ooxml(f: &Formula, home: SheetId, sheets: &dyn SheetNames) -> Strin
         sheets,
         ooxml: true,
         follow: Cell::new(Prec::TOP),
+        in_group: Cell::new(false),
     }
     .expr(&f.root, &mut out, Prec::TOP, Side::Whole);
     out
@@ -82,6 +84,10 @@ struct Printer<'a> {
     /// being printed: [`Prec::TOP`] before a delimiter or the end. A bare
     /// `@` takes into its operand every reference operator that follows it.
     follow: Cell<Prec>,
+    /// The expression being printed is inside parentheses the printer
+    /// opened, where a `,` is the union (the parser's `in_paren`), not in an
+    /// argument list, an array or at the top, where it separates.
+    in_group: Cell<bool>,
 }
 
 /// Precedence level for the printer. Higher = tighter (mirrors the parser's
@@ -119,11 +125,18 @@ impl Printer<'_> {
         let prec = expr_prec(e);
         // Parenthesize when the child binds looser than the parent, OR equal
         // precedence on the associativity-disfavored side.
-        // A union (`,`) only parses inside a `(...)` group: anywhere but
-        // directly under another union it carries its own parentheses
+        // A union (`,`) only parses inside a `(...)` group: outside the
+        // parentheses the printer opened (in an argument list, an array or
+        // at the top) it carries its own unless directly under another union
         // (`(1/0,-100,-1000)` printed as `1/0,(-100,(-1000))` and did not
-        // re-parse).
-        let bare_union = matches!(e, Expr::Binary(BinOp::Union, _, _)) && parent != Prec::UNION;
+        // re-parse). Inside them it is an operator like the others and takes
+        // parentheses only where its precedence needs them: `x,y-----u:b,c`
+        // printed with every union parenthesised was a nesting level deeper
+        // (the input is
+        // `fuzz/regressions/parse_formula-union-inside-a-group-prints-too-deep.txt`).
+        let bare_union = matches!(e, Expr::Binary(BinOp::Union, _, _))
+            && parent != Prec::UNION
+            && !self.in_group.get();
         // A prefix operator right of a reference operator needs no
         // parentheses where its token can only start the operand: `@` after
         // any of them (`a @b c` parses as `a ∩ @(b ∩ c)`), `-` and `+` after
@@ -145,10 +158,15 @@ impl Printer<'_> {
             && self.follow.get() < Prec::UNION;
         let needs = !bare_prefix
             && (bare_union || prec < parent || (prec == parent && needs_assoc_paren(e, side)));
-        let follow = self.follow.get();
+        let (follow, in_group) = (self.follow.get(), self.in_group.get());
         if needs || side == Side::Whole {
             // A delimiter follows what is inside.
             self.follow.set(Prec::TOP);
+        }
+        if needs {
+            self.in_group.set(true);
+        } else if side == Side::Whole {
+            self.in_group.set(false);
         }
         if needs {
             out.push('(');
@@ -158,6 +176,7 @@ impl Printer<'_> {
             out.push(')');
         }
         self.follow.set(follow);
+        self.in_group.set(in_group);
     }
 
     fn expr_inner(&self, e: &Expr, out: &mut String) {

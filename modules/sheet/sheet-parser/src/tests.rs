@@ -1460,6 +1460,36 @@ fn implicit_intersection_right_of_an_intersection_prints_bare__feat__sheet_calc_
     assert_eq!(p(&pr(&f)).root, f.root);
 }
 
+/// Inside parentheses the printer opens a union takes parentheses only
+/// where its precedence needs them: `x,y-----u:b,c` there parses as
+/// `(x,y)-(-…(u:b,c))`, and printed with both unions parenthesised it was a
+/// nesting level deeper, so a formula just inside the parser's limit printed
+/// as one past it (found by the parse_formula fuzz target; the input is
+/// `fuzz/regressions/parse_formula-union-inside-a-group-prints-too-deep.txt`).
+/// Outside them (at the top, in an argument list) a union keeps its own.
+#[test]
+fn a_union_inside_a_group_prints_bare__feat__sheet_parser_dialect() {
+    for (input, canonical) in [
+        ("(B1,C1-D1,E1)*2", "(B1,C1-D1,E1)*2"),
+        ("((B1,C1)-(D1,E1))*2", "(B1,C1-D1,E1)*2"),
+        ("(B1,C1-----D1,E1)*2", "(B1,C1-----D1,E1)*2"),
+        ("(B1,C1)-D1", "(B1,C1)-D1"),
+        ("-(A1,B1)", "-(A1,B1)"),
+        ("SUM((B1,C1))", "SUM((B1,C1))"),
+        ("((A1,B1) C1)", "(A1,B1) C1"),
+        ("SUM((B1,C1-D1,E1)*2)", "SUM((B1,C1-D1,E1)*2)"),
+    ] {
+        assert_eq!(roundtrip(input), canonical, "{input}");
+        assert_eq!(roundtrip(canonical), canonical, "{canonical}");
+        assert_eq!(p(canonical).root, p(input).root, "{input}");
+    }
+    let fuzz = include_str!(
+        "../../fuzz/regressions/parse_formula-union-inside-a-group-prints-too-deep.txt"
+    );
+    let f = p(fuzz);
+    assert_eq!(p(&pr(&f)).root, f.root);
+}
+
 /// `-` and `+` right of `:` print bare as `@` does right of a space: after
 /// `:` their token can only start the operand. `Dtaa:---…Data!2:2` printed
 /// as `Dtaa:(---…)`, a nesting level more, so a formula just inside the
