@@ -32,6 +32,7 @@ mod object_surface;
 mod package_folder;
 mod pdf_flags;
 mod place_image;
+mod publication_fixture;
 mod query_cli;
 mod read_surface;
 mod repo_digest;

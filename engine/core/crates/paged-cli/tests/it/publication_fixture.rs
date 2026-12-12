@@ -1,0 +1,470 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The lighting publication fixture (`modules/data/conformance/publication/
+//! lighting`, its README), held headless: its template is authored by its
+//! own `author.js` and filled by `paged data apply` from `rows-v1.csv` and
+//! `rows-v2.csv`.
+//!
+//! These tests CHARACTERISE today's behaviour: they pass on today's code.
+//! Where today's behaviour is the defect the programme removes, the correct
+//! behaviour is an ignored test naming the phase that fixes it, beside the
+//! test that pins what happens now.
+
+#![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+fn paged(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_paged"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn ok(out: Output) -> String {
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+fn s(p: &Path) -> &str {
+    p.to_str().unwrap()
+}
+
+/// The fixture's folder.
+fn fixture() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/publication/lighting")
+}
+
+/// One of the fixture's files.
+fn file(name: &str) -> PathBuf {
+    let p = fixture().join(name);
+    assert!(p.is_file(), "the fixture has no {}", p.display());
+    p
+}
+
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("paged-publication-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// The fixture's template, authored as its README says.
+fn template(dir: &Path) -> PathBuf {
+    let blank = dir.join("blank.paged");
+    ok(paged(&["new", "--size", "a5", "--out", s(&blank)]));
+    let doc = dir.join("template.paged");
+    ok(paged(&[
+        "script",
+        s(&blank),
+        s(&file("author.js")),
+        "-o",
+        s(&doc),
+    ]));
+    doc
+}
+
+/// `paged data apply DOC --source products=CSV [--record N] -o OUT --json`:
+/// the run and its report.
+fn apply(doc: &Path, csv: &str, record: Option<usize>, out: &Path) -> (Output, Value) {
+    let source = format!("products={}", s(&file(csv)));
+    let n = record.map(|r| r.to_string());
+    let mut args = vec!["data", "apply", s(doc), "--source", source.as_str()];
+    if let Some(n) = &n {
+        args.extend(["--record", n.as_str()]);
+    }
+    args.extend(["-o", s(out), "--json"]);
+    let run = paged(&args);
+    let report = serde_json::from_slice(&run.stdout).unwrap_or_else(|e| {
+        panic!(
+            "no JSON report ({e}): {}",
+            String::from_utf8_lossy(&run.stderr)
+        )
+    });
+    (run, report)
+}
+
+/// What one binding of an apply wrote: its outcome and its value.
+fn written<'a>(report: &'a Value, binding: &str) -> (&'a str, &'a str) {
+    let row = report["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["binding"] == binding)
+        .unwrap_or_else(|| panic!("no row for {binding}: {report:#}"));
+    (
+        row["outcome"].as_str().unwrap_or_default(),
+        row["value"].as_str().unwrap_or_default(),
+    )
+}
+
+/// The card's two slots as the apply wrote them, each `written`.
+fn slots(report: &Value) -> (String, String) {
+    let (title_outcome, title) = written(report, "title");
+    let (price_outcome, price) = written(report, "price");
+    assert_eq!(title_outcome, "written", "{report:#}");
+    assert_eq!(price_outcome, "written", "{report:#}");
+    (title.to_string(), price.to_string())
+}
+
+/// A card's expected `(title, price)`.
+fn pair(title: &str, price: &str) -> (String, String) {
+    (title.to_string(), price.to_string())
+}
+
+/// Every string under the key `key`, anywhere in `v`.
+fn strings_at(v: &Value, key: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m {
+                match x {
+                    Value::String(t) if k == key => out.push(t.clone()),
+                    _ => strings_at(x, key, out),
+                }
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| strings_at(x, key, out)),
+        _ => {}
+    }
+}
+
+/// The text of the frame whose label carries `oid`, as the document holds
+/// it (the story's runs, the text variable instance's included).
+fn frame_text(doc: &Path, oid: &str) -> String {
+    let selector = format!(r#"textFrame[label.x-paged:media.paged.data*="{oid}"]"#);
+    let frames = ok(paged(&["query", s(doc), selector.as_str()]));
+    let frame = frames.lines().next().unwrap_or_else(|| {
+        panic!("no frame carries {oid} in {}", doc.display());
+    });
+    let geometry: Value =
+        serde_json::from_str(&ok(paged(&["read", "element-geometry", s(doc), frame]))).unwrap();
+    let mut stories = Vec::new();
+    strings_at(&geometry, "storyId", &mut stories);
+    let story = stories
+        .first()
+        .unwrap_or_else(|| panic!("{frame} has no story: {geometry:#}"));
+    let content: Value = serde_json::from_str(&ok(paged(&[
+        "read",
+        "story-content",
+        s(doc),
+        story.as_str(),
+    ])))
+    .unwrap();
+    let mut runs = Vec::new();
+    strings_at(&content, "text", &mut runs);
+    runs.concat()
+}
+
+/// The title frame's and the price frame's oids (`author.js`).
+const TITLE: &str = "pd-0000a101";
+const PRICE: &str = "pd-0000a102";
+
+/// The `text.overset` findings `paged preflight` reports.
+fn oversets(doc: &Path) -> usize {
+    let out = paged(&["preflight", s(doc), "--json"]);
+    let report: Value = serde_json::from_slice(&out.stdout).unwrap_or_else(|e| {
+        panic!(
+            "no preflight report ({e}): {}",
+            String::from_utf8_lossy(&out.stderr)
+        )
+    });
+    report["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] == "text.overset")
+        .count()
+}
+
+#[test]
+fn the_template_binds_title_and_price_over_the_lighting_query__feat__data_bind_labels_native() {
+    let d = dir("bindings");
+    let doc = template(&d);
+    let out: Value =
+        serde_json::from_str(&ok(paged(&["data", "bindings", s(&doc), "--json"]))).unwrap();
+    let mut ids: Vec<&str> = out["bindings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|b| b["id"].as_str().unwrap())
+        .collect();
+    ids.sort_unstable();
+    assert_eq!(ids, ["price", "title"], "{out:#}");
+    for b in out["bindings"].as_array().unwrap() {
+        assert_eq!(b["kind"], "variable", "{out:#}");
+        assert_eq!(b["query"], "lighting", "{out:#}");
+    }
+    assert_eq!(out["sources"][0]["id"], "products", "{out:#}");
+    assert_eq!(out["sources"][0]["file"], "products.csv", "{out:#}");
+    let sql = out["queries"][0]["sql"].as_str().unwrap();
+    assert_eq!(
+        sql,
+        "SELECT sku, name, category, price FROM products WHERE category = 'Lighting' ORDER BY sku"
+    );
+    // Before any apply the frames show the variables' placeholders.
+    assert_eq!(frame_text(&doc, TITLE), "<title>");
+    assert_eq!(frame_text(&doc, PRICE), "<price>");
+}
+
+#[test]
+fn v1_records_0_and_1_write_p100_and_p101__feat__data_bind_labels_native() {
+    let d = dir("v1");
+    let doc = template(&d);
+    for (record, title, price) in [(0, "Desk lamp", "€39.90"), (1, "Floor lamp", "€89.00")] {
+        let out = d.join(format!("card-{record}.paged"));
+        let (run, report) = apply(&doc, "rows-v1.csv", Some(record), &out);
+        assert!(run.status.success(), "{report:#}");
+        assert_eq!(report["record"], record, "{report:#}");
+        assert_eq!(slots(&report), pair(title, price));
+        // The frames show them, read back from the saved document.
+        assert_eq!(frame_text(&out, TITLE), title);
+        assert_eq!(frame_text(&out, PRICE), price);
+        // "Floor lamp" fits the one-line title frame.
+        assert_eq!(oversets(&out), 0, "record {record}");
+    }
+}
+
+/// Phase 1 fixes this: a record is a position today, so after the
+/// supplier's update `--record 1`, which was P-101, writes the row inserted
+/// above it, and a card applied at P-101 re-applied without `--record`
+/// writes record 0.
+#[test]
+fn after_the_update_record_1_writes_the_inserted_row__feat__data_bind_labels_native() {
+    let d = dir("v2-positional");
+    let doc = template(&d);
+    let card = d.join("card-p101.paged");
+    let (run, report) = apply(&doc, "rows-v1.csv", Some(1), &card);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(slots(&report).0, "Floor lamp");
+
+    // The same instruction over v2: the inserted P-100A, not P-101.
+    let again = d.join("card-again.paged");
+    let (run, report) = apply(&card, "rows-v2.csv", Some(1), &again);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(slots(&report), pair("Clip-on reading lamp", "€59.00"));
+    assert_eq!(frame_text(&again, TITLE), "Clip-on reading lamp");
+
+    // Without --record the card applied at P-101 takes record 0, P-100.
+    let bare = d.join("card-bare.paged");
+    let (run, report) = apply(&card, "rows-v2.csv", None, &bare);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(report["record"], 0, "{report:#}");
+    assert_eq!(slots(&report), pair("Desk lamp", "€44.90"));
+
+    // P-101 is record 2 in v2. Its long name is written whole and oversets
+    // the one-line title frame (no override reaches the headless lane).
+    let p101 = d.join("card-p101-v2.paged");
+    let (run, report) = apply(&card, "rows-v2.csv", Some(2), &p101);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(
+        slots(&report),
+        pair("Brass floor lamp with pleated linen shade", "€89.00")
+    );
+    assert_eq!(oversets(&p101), 1, "the long name oversets the title frame");
+}
+
+/// The keyed behaviour (expect.json `v2.placed[1]`): a card applied at
+/// P-101 and re-applied to the update still shows P-101. How a run names
+/// the record by its key is Phase 1's to decide; adjust the second apply
+/// to it then.
+#[test]
+#[ignore = "phase 1: a placed record is a key, not a position"]
+fn after_the_update_the_card_applied_at_p101_still_shows_p101__feat__data_bind_labels_native() {
+    let d = dir("v2-keyed");
+    let doc = template(&d);
+    let card = d.join("card-p101.paged");
+    let (run, report) = apply(&doc, "rows-v1.csv", Some(1), &card);
+    assert!(run.status.success(), "{report:#}");
+    let again = d.join("card-again.paged");
+    let (run, report) = apply(&card, "rows-v2.csv", None, &again);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(
+        slots(&report),
+        pair("Brass floor lamp with pleated linen shade", "€89.00")
+    );
+    assert_eq!(frame_text(&again, PRICE), "€89.00");
+}
+
+/// A Data Merge template over the same rows: one text frame holding
+/// `<<sku>> <<name>>`.
+const MERGE_AUTHOR: &str = r#"
+const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+const pid = parse(paged.pages())[0].selfId;
+const before = new Set(parse(paged.stories()).map((s) => s.selfId));
+paged.insertTextFrame(pid, [72, 72, 120, 340]);
+const story = parse(paged.stories()).map((s) => s.selfId).find((s) => !before.has(s));
+paged.insertText(story, 0, "<<sku>> <<name>>");
+"#;
+
+/// Every file of an IDML package whose name starts with `prefix`, joined.
+fn idml_parts(idml: &Path, prefix: &str) -> String {
+    let mut zip = zip::ZipArchive::new(std::fs::File::open(idml).unwrap()).unwrap();
+    let mut out = String::new();
+    for i in 0..zip.len() {
+        let mut f = zip.by_index(i).unwrap();
+        if f.name().starts_with(prefix) {
+            std::io::Read::read_to_string(&mut f, &mut out).unwrap();
+        }
+    }
+    out
+}
+
+/// A09's baseline: the merge counts records from 1 in the file's order,
+/// apply from 0 in the query's. Over this fixture they name the same
+/// product (the Lighting rows lead both files, in sku order), before and
+/// after the update.
+#[test]
+fn merge_record_2_and_apply_record_1_name_the_same_product__feat__data_bind_labels_native() {
+    let d = dir("merge");
+    let doc = template(&d);
+    let blank = d.join("blank.paged");
+    let script = d.join("merge-author.js");
+    std::fs::write(&script, MERGE_AUTHOR).unwrap();
+    let merge_template = d.join("merge-template.paged");
+    ok(paged(&[
+        "script",
+        s(&blank),
+        s(&script),
+        "-o",
+        s(&merge_template),
+    ]));
+    for (csv, sku, name) in [
+        ("rows-v1.csv", "P-101", "Floor lamp"),
+        ("rows-v2.csv", "P-100A", "Clip-on reading lamp"),
+    ] {
+        let merged = d.join(format!("merged-{csv}.idml"));
+        let report: Value = serde_json::from_str(&ok(paged(&[
+            "data",
+            "merge",
+            s(&merge_template),
+            "--source",
+            s(&file(csv)),
+            "--records",
+            "2",
+            "-o",
+            s(&merged),
+            "--json",
+        ])))
+        .unwrap();
+        assert_eq!(report["records"].as_array().unwrap().len(), 1, "{report:#}");
+        assert_eq!(report["records"][0]["number"], 2, "{report:#}");
+        let stories = idml_parts(&merged, "Stories/");
+        assert!(
+            stories.contains(&format!("{sku} {name}")),
+            "merge record 2 of {csv} is not {sku}: {stories}"
+        );
+
+        let card = d.join(format!("card-{csv}.paged"));
+        let (run, report) = apply(&doc, csv, Some(1), &card);
+        assert!(run.status.success(), "{report:#}");
+        assert_eq!(slots(&report).0, name, "apply --record 1 of {csv}");
+    }
+}
+
+/// A failed binding fails the run, and `-o` is written all the same, with
+/// the content the apply could not replace (kept by the owner's decision;
+/// a later `--strict` withholds the file).
+#[test]
+fn a_failed_apply_exits_non_zero_and_still_writes_its_output__feat__data_bind_labels_native() {
+    let d = dir("failed");
+    let doc = template(&d);
+    let out = d.join("card.paged");
+    let run = paged(&["data", "apply", s(&doc), "-o", s(&out), "--json"]);
+    assert!(!run.status.success(), "an apply with no source must fail");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("2 binding(s) failed"), "{stderr}");
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(report["missingSources"][0], "products", "{report:#}");
+    assert_eq!(report["saved"], s(&out), "{report:#}");
+    assert!(out.is_file(), "-o was not written");
+    // The written document is whole, and shows what it showed before.
+    assert_eq!(frame_text(&out, TITLE), "<title>");
+    assert_eq!(frame_text(&out, PRICE), "<price>");
+}
+
+/// A third slot on the template: `stamp`, `DATEFMT(TODAY())`.
+const STAMP_AUTHOR: &str = r#"
+const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);
+const pid = parse(paged.pages())[0].selfId;
+const before = new Set(parse(paged.stories()).map((s) => s.selfId));
+const frame = paged.insertTextFrame(pid, [260, 72, 280, 212]);
+const story = parse(paged.stories()).map((s) => s.selfId).find((s) => !before.has(s));
+paged.createTextVariable("paged:stamp", "<stamp>");
+paged.insertField(story, 0, { textVariable: { variableId: "dTextVariablenpaged:stamp" } });
+paged.setPluginMetadata(String(frame), "x-paged:media.paged.data", JSON.stringify({ v: 1, data: {
+  oid: "pd-0000a103",
+  bind: [{ id: "stamp", kind: "variable", target: "stamp", query: "lighting", expr: "DATEFMT(TODAY())" }],
+  queries: [{ id: "lighting", sql: "SELECT sku, name, category, price FROM products WHERE category = 'Lighting' ORDER BY sku", params: [], shape: { shape: "recordStream" } }],
+  sources: [{ id: "products", kind: { kind: "file", format: "csv", name: "products.csv" }, capability: "fs.read" }],
+  extra: { stamp: { variable: "stamp" } },
+} }));
+"#;
+
+/// `TODAY()` differs between the lanes: a batch job without `today`
+/// evaluates it at 0, 1970-01-01; `paged data apply` takes the wall clock
+/// (not asserted beyond "not the epoch"). Neither takes the fixture's
+/// evaluation date, 2026-12-12 (expect.json `evaluationDate`).
+#[test]
+fn today_is_the_epoch_in_a_batch_job_and_the_wall_clock_in_apply__feat__data_bind_labels_native() {
+    let d = dir("today");
+    let job = serde_json::json!({
+        "payload": {
+            "queries": [{ "id": "q", "sql": "", "params": [], "shape": { "shape": "recordStream" } }],
+            "templates": [{
+                "id": "t",
+                "fields": [{ "label": "", "expr": "DATEFMT(TODAY())" }],
+                "lineHeightPt": 10.0
+            }],
+            "bindings": [{ "id": "rf", "kind": "recordFlow", "chain": "chain", "query": "q", "template": "t" }]
+        },
+        "results": { "q": {
+            "schema": { "fields": [{ "name": "sku", "ty": "text", "nullable": true }] },
+            "columns": [[{ "t": "text", "v": "P-100" }]],
+            "row_count": 1
+        } },
+        "binding": "rf",
+        "mode": { "mode": "oneCatalog" },
+        "chain": [{ "frame": "f0", "page": "p0", "heightPt": 200.0 }]
+    });
+    let job_file = d.join("job.json");
+    std::fs::write(&job_file, job.to_string()).unwrap();
+    let out = ok(paged(&["data", "batch", s(&job_file)]));
+    assert!(out.contains("1970-01-01"), "{out}");
+
+    let doc = template(&d);
+    let script = d.join("stamp.js");
+    std::fs::write(&script, STAMP_AUTHOR).unwrap();
+    let stamped = d.join("stamped.paged");
+    ok(paged(&["script", s(&doc), s(&script), "-o", s(&stamped)]));
+    let card = d.join("card.paged");
+    let (run, report) = apply(&stamped, "rows-v1.csv", Some(0), &card);
+    assert!(run.status.success(), "{report:#}");
+    let (outcome, stamp) = written(&report, "stamp");
+    assert_eq!(outcome, "written", "{report:#}");
+    assert_eq!(stamp.len(), "YYYY-MM-DD".len(), "{stamp}");
+    assert_ne!(stamp, "1970-01-01", "apply's TODAY() is the wall clock");
+}
