@@ -23,8 +23,28 @@
 use std::collections::BTreeMap;
 
 use data_core::{BindingId, QueryId, RecordKey, Value};
+use serde::{Deserialize, Serialize};
 
 use super::DataSession;
+
+/// Where a per-record binding resolves (engine ADR 1381). Every surface
+/// takes it from here: the headless apply and the editor's refresh alike.
+#[derive(Debug, Clone, PartialEq, Serialize, Deserialize)]
+#[serde(tag = "kind", rename_all = "camelCase")]
+pub enum Placement {
+    /// At this record. `key` is the key the binding keeps: `None` when its
+    /// query declares no key and the caller named none.
+    #[serde(rename_all = "camelCase")]
+    At {
+        record: usize,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        key: Option<RecordKey>,
+    },
+    /// Nowhere, and why: its key is gone from the data, or names more than
+    /// one record. Nothing stands in for it.
+    #[serde(rename_all = "camelCase")]
+    Unresolved { reason: String },
+}
 
 impl DataSession {
     /// The number of records ingested for a query — the record-preview stepper's
@@ -211,5 +231,95 @@ impl DataSession {
             }
             _ => false,
         }
+    }
+
+    /// Where the record `key` names in `query`'s result is, or why there is
+    /// none: the key is gone, or more than one record has it.
+    pub fn placement_of_key(&self, query: &QueryId, key: RecordKey) -> Placement {
+        match self.records_with_key(query, &key).as_slice() {
+            [record] => Placement::At {
+                record: *record,
+                key: Some(key),
+            },
+            [] => Placement::Unresolved {
+                reason: format!("no record of {query} has {key}"),
+            },
+            many => Placement::Unresolved {
+                reason: format!(
+                    "{} records of {query} have {key}: the key does not name one record",
+                    many.len()
+                ),
+            },
+        }
+    }
+
+    /// Where a binding that keeps a record key resolves: at the one record
+    /// of its query's result with that key, or nowhere when none or several
+    /// have it. With no result to look in (its query failed, its source is
+    /// missing), at record 0 keeping the key, so the resolve says why. `None`
+    /// when the binding keeps no key.
+    pub fn kept_placement(&self, id: &BindingId) -> Option<Placement> {
+        let def = self.bindings.iter().find(|d| &d.id == id)?;
+        let kept = def.record.clone()?;
+        let query = def.binding.query()?;
+        Some(if self.engine.result(query).is_some() {
+            self.placement_of_key(query, kept)
+        } else {
+            Placement::At {
+                record: 0,
+                key: Some(kept),
+            }
+        })
+    }
+
+    /// The fields a record of `query` could be named by, for the user to
+    /// confirm as its key: the first field whose values are present and
+    /// unique in the current result. Empty when none is, or there is no
+    /// result yet.
+    pub fn suggest_key(&self, query: &QueryId) -> Vec<String> {
+        self.engine
+            .result(query)
+            .map(|rs| crate::review::default_key(rs, rs))
+            .unwrap_or_default()
+    }
+
+    /// Declare the fields `query`'s records are named by ([`data_core::Query::key`];
+    /// empty forgets the key). Refused when there is no such query, a field
+    /// is named twice, or the query's result lacks a field.
+    pub fn set_query_key(&mut self, query: &QueryId, fields: Vec<String>) -> Result<(), String> {
+        for (i, f) in fields.iter().enumerate() {
+            if fields[..i].contains(f) {
+                return Err(format!("the key names the field {f:?} twice"));
+            }
+        }
+        if let Some(rs) = self.engine.result(query) {
+            if let Some(f) = fields.iter().find(|f| rs.schema.index_of(f).is_none()) {
+                return Err(format!("query {query} has no field {f:?}"));
+            }
+        }
+        let q = self
+            .queries
+            .iter_mut()
+            .find(|q| &q.id == query)
+            .ok_or_else(|| format!("no query {query}"))?;
+        q.key = fields;
+        Ok(())
+    }
+
+    /// Place a binding at record `record` of its query: it keeps that
+    /// record's key by the fields its query declares, and follows it from
+    /// then on. Returns the key; `None` (and the binding keeps no key) when
+    /// the query declares none, or the record cannot be named by it.
+    pub fn place_binding_at(&mut self, id: &BindingId, record: usize) -> Option<RecordKey> {
+        let query = self
+            .bindings
+            .iter()
+            .find(|d| &d.id == id)?
+            .binding
+            .query()?
+            .clone();
+        let key = self.record_key(&query, record, &self.query_key(&query));
+        self.set_binding_record(id, key.clone());
+        key
     }
 }

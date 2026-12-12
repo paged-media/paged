@@ -26,6 +26,8 @@ use std::collections::BTreeMap;
 use data_core::Locale;
 use data_session::labels::decode_aid;
 
+use data_session::core::keys::Placement;
+
 use super::*;
 
 /// The day `TODAY()` evaluates to: `given` (`YYYY-MM-DD`), else the clock's
@@ -141,10 +143,10 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             continue;
         }
         match places.get(id.as_str()) {
-            Some(At::Unresolved(why)) => {
-                applied.push(Applied::new(id.as_str(), "failed").because(why.clone()))
+            Some(Placement::Unresolved { reason }) => {
+                applied.push(Applied::new(id.as_str(), "failed").because(reason.clone()))
             }
-            Some(At::Record { record, .. }) => {
+            Some(Placement::At { record, .. }) => {
                 by_record.entry(*record).or_default().push(id.clone())
             }
             None => by_record.entry(0).or_default().push(id.clone()),
@@ -188,11 +190,11 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             continue;
         }
         let record = match places.get(id.as_str()) {
-            Some(At::Unresolved(why)) => {
-                applied.push(Applied::new(id.as_str(), "failed").because(why.clone()));
+            Some(Placement::Unresolved { reason }) => {
+                applied.push(Applied::new(id.as_str(), "failed").because(reason.clone()));
                 continue;
             }
-            Some(At::Record { record, .. }) => *record,
+            Some(Placement::At { record, .. }) => *record,
             None => whole,
         };
         match binding {
@@ -244,7 +246,7 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     // apply to find it again.
     let mut moved: BTreeMap<String, Option<RecordKey>> = BTreeMap::new();
     for row in &mut applied {
-        let Some(At::Record { record, key }) = places.get(row.binding.as_str()) else {
+        let Some(Placement::At { record, key }) = places.get(row.binding.as_str()) else {
             continue;
         };
         row.record = Some(*record);
@@ -281,26 +283,13 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     Ok(report)
 }
 
-/// Where one per-record binding resolves in an apply (PM-0023).
-enum At {
-    /// At this record. `key` is the key the binding keeps once written:
-    /// `None` when its query declares no key and the run named none.
-    Record {
-        record: usize,
-        key: Option<RecordKey>,
-    },
-    /// Nowhere, and why: its key is gone from the data, or names more than
-    /// one record.
-    Unresolved(String),
-}
-
-/// Each per-record binding's [`At`] for `run`, by binding id. Fails when
+/// Each per-record binding's [`Placement`] for `run`, by binding id. Fails when
 /// the run names a key no query of the document has the fields of.
 fn placements(
     data: &DataSession,
     defs: &[(BindingId, Binding)],
     run: &ApplyRun<'_>,
-) -> Result<BTreeMap<String, At>> {
+) -> Result<BTreeMap<String, Placement>> {
     let mut out = BTreeMap::new();
     let mut keyed = false;
     for (id, binding) in defs {
@@ -323,27 +312,18 @@ fn placements(
         let at = if let Some(given) = given {
             keyed = true;
             match data.key_from_json(query, given) {
-                Ok(key) => at_key(data, query, key),
-                Err(why) => At::Unresolved(why),
+                Ok(key) => data.placement_of_key(query, key),
+                Err(reason) => Placement::Unresolved { reason },
             }
         } else if let Some(record) = run.record {
-            At::Record {
+            Placement::At {
                 record,
                 key: data.record_key(query, record, &declared),
             }
-        } else if let Some(kept) = data.binding_record(id) {
-            if data.result_token(query).is_some() {
-                at_key(data, query, kept.clone())
-            } else {
-                // No result to look in (its query failed, its source is
-                // missing): the resolve says why, and the key stays.
-                At::Record {
-                    record: 0,
-                    key: Some(kept.clone()),
-                }
-            }
+        } else if let Some(kept) = data.kept_placement(id) {
+            kept
         } else {
-            At::Record {
+            Placement::At {
                 record: 0,
                 key: data.record_key(query, 0, &declared),
             }
@@ -358,21 +338,6 @@ fn placements(
         );
     }
     Ok(out)
-}
-
-/// The record `key` names in `query`'s result, or why there is none.
-fn at_key(data: &DataSession, query: &data_core::QueryId, key: RecordKey) -> At {
-    match data.records_with_key(query, &key).as_slice() {
-        [record] => At::Record {
-            record: *record,
-            key: Some(key),
-        },
-        [] => At::Unresolved(format!("no record of {query} has {key}")),
-        many => At::Unresolved(format!(
-            "{} records of {query} have {key}: the key does not name one record",
-            many.len()
-        )),
-    }
 }
 
 /// Set (or, for `None`, remove) the `record` of each binding of `moved`

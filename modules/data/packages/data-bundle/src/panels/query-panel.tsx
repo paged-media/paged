@@ -92,6 +92,85 @@ export function describeDiagnostic(d: SqlDiagnostic): string {
   return `${d.kind}${at}: ${d.message}`;
 }
 
+/** How a query's records are named (engine ADR 1381): by the key the user
+ *  confirmed from the session's suggestion, else by their position. A
+ *  record placed over a query with a key follows it through the data's
+ *  updates; one placed by position shows whatever row is there. */
+function QueryKey({
+  session,
+  query,
+  keyFields,
+  onChange,
+}: {
+  session: DataSourceSession;
+  query: string;
+  keyFields: string[] | undefined;
+  onChange: () => void;
+}): ReactElement {
+  const { t } = useStrings();
+  const [proposal, setProposal] = useState<string[] | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  function declare(fields: string[]): void {
+    setError(session.setQueryKey(query, fields));
+    setProposal(null);
+    onChange();
+  }
+  const refused = error ? (
+    <span role="alert" style={errorStyle}>
+      {" "}
+      {error}
+    </span>
+  ) : null;
+  if (keyFields && keyFields.length > 0)
+    return (
+      <span data-data-query-key={query}>
+        <span style={note}>
+          {t(M.recordsNamedBy, { fields: keyFields.join(", ") })}
+        </span>{" "}
+        <button
+          type="button"
+          data-data-query-key-forget
+          onClick={() => declare([])}
+        >
+          {t(M.forgetKey)}
+        </button>
+        {refused}
+      </span>
+    );
+  return (
+    <span data-data-query-key={query}>
+      <span style={note}>{t(M.recordsByPosition)}</span>{" "}
+      {proposal === null ? (
+        <button
+          type="button"
+          data-data-query-key-propose
+          onClick={() => setProposal(session.suggestKey(query))}
+        >
+          {t(M.nameRecords)}
+        </button>
+      ) : (
+        <>
+          {proposal.length > 0 ? (
+            <button
+              type="button"
+              data-data-query-key-confirm
+              onClick={() => declare(proposal)}
+            >
+              {t(M.nameRecordsBy, { fields: proposal.join(", ") })}
+            </button>
+          ) : (
+            <span style={note}>{t(M.noUniqueField)}</span>
+          )}{" "}
+          <button type="button" onClick={() => setProposal(null)}>
+            {t(M.cancel)}
+          </button>
+        </>
+      )}
+      {refused}
+    </span>
+  );
+}
+
 export function makeQueryPanel(
   _host: BundleHost,
   session: DataSourceSession,
@@ -512,7 +591,13 @@ export function makeQueryPanel(
                     style={mono}
                   >
                     {id}
-                  </button>
+                  </button>{" "}
+                  <QueryKey
+                    session={session}
+                    query={id}
+                    keyFields={snapshot.keys?.[id]}
+                    onChange={refresh}
+                  />
                 </li>
               ))}
             </ul>

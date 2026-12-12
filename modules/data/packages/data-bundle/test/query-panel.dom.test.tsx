@@ -252,3 +252,61 @@ describe("sources panel — files, worksheets, refresh policy [data.source.adapt
     expect(p.find("data-data-import-file")).not.toBeNull();
   });
 });
+
+describe("data query panel — records named by a key [data.bind.record-status]", () => {
+  it("proposes the session's suggested key, declares it once confirmed, and forgets it [data.bind.record-status]", async () => {
+    const declared: [string, string[]][] = [];
+    const keys: Record<string, string[]> = {};
+    const session = stubSession(
+      {
+        suggestKey: () => ["sku"],
+        setQueryKey: (query: string, fields: readonly string[]) => {
+          declared.push([query, [...fields]]);
+          if (fields.length > 0) keys[query] = [...fields];
+          else delete keys[query];
+          return null;
+        },
+      },
+      { sources: ["products"], queries: ["lighting"], keys },
+    );
+    const p = await mount(makeQueryPanel(host, session));
+    const key = () => p.need("data-data-query-key", "lighting").textContent;
+    expect(key()).toContain("records by position");
+    // Nothing is declared until the user confirms the proposal.
+    await click(p.need("data-data-query-key-propose"));
+    expect(declared).toEqual([]);
+    expect(p.need("data-data-query-key-confirm").textContent).toBe(
+      "Name by sku",
+    );
+    await click(p.need("data-data-query-key-confirm"));
+    expect(declared).toEqual([["lighting", ["sku"]]]);
+    expect(key()).toContain("records named by sku");
+    await click(p.need("data-data-query-key-forget"));
+    expect(declared.at(-1)).toEqual(["lighting", []]);
+    expect(key()).toContain("records by position");
+  });
+
+  it("says when no field names one record, and shows why a key is refused [data.bind.record-status]", async () => {
+    let suggestion: string[] = [];
+    const session = stubSession(
+      {
+        suggestKey: () => suggestion,
+        setQueryKey: () => 'query lighting has no field "sku"',
+      },
+      { sources: ["products"], queries: ["lighting"], keys: {} },
+    );
+    const p = await mount(makeQueryPanel(host, session));
+    await click(p.need("data-data-query-key-propose"));
+    expect(p.need("data-data-query-key", "lighting").textContent).toContain(
+      "no field names one record",
+    );
+    expect(p.all("[data-data-query-key-confirm]")).toEqual([]);
+    suggestion = ["sku"];
+    await click(p.button("Cancel"));
+    await click(p.need("data-data-query-key-propose"));
+    await click(p.need("data-data-query-key-confirm"));
+    expect(p.need("data-data-query-key", "lighting").textContent).toContain(
+      'query lighting has no field "sku"',
+    );
+  });
+});

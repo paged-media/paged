@@ -308,6 +308,49 @@ mod wasm {
             self.session.query_record_count(&QueryId::from(query))
         }
 
+        /// The key fields a query declares (`string[]`, engine ADR 1381):
+        /// empty when it declares none.
+        pub fn query_key(&self, query: &str) -> Result<JsValue, JsValue> {
+            to_js(&self.session.query_key(&QueryId::from(query)))
+        }
+
+        /// The fields a query's records could be named by, for the user to
+        /// confirm as its key (`string[]`, empty when no field is unique).
+        pub fn suggest_key(&self, query: &str) -> Result<JsValue, JsValue> {
+            to_js(&self.session.suggest_key(&QueryId::from(query)))
+        }
+
+        /// Declare the fields a query's records are named by (`string[]`;
+        /// empty forgets the key). Throws why when it is refused.
+        pub fn set_query_key(&mut self, query: &str, fields: JsValue) -> Result<(), JsValue> {
+            let fields: Vec<String> = from_js(fields)?;
+            self.session
+                .set_query_key(&QueryId::from(query), fields)
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        /// Place a binding at a record: it keeps that record's key (by its
+        /// query's declared key) and follows it. Returns the key
+        /// (`{fields, values}`), or `null` when the query declares none.
+        pub fn place_binding_at(
+            &mut self,
+            binding: &str,
+            record: usize,
+        ) -> Result<JsValue, JsValue> {
+            to_js_json(
+                &self
+                    .session
+                    .place_binding_at(&BindingId::from(binding), record),
+            )
+        }
+
+        /// Where a binding that keeps a record key resolves now
+        /// (`{kind: "at", record, key}` or `{kind: "unresolved", reason}`),
+        /// or `null` when it keeps no key.
+        pub fn kept_placement(&self, binding: &str) -> Result<JsValue, JsValue> {
+            to_js_json(&self.session.kept_placement(&BindingId::from(binding)))
+        }
+
         /// The §9 field-mapping wizard's column suggestions for a query's
         /// ingested result: `ColumnMapping[]` (`{column, header, expr, fieldType,
         /// mappable}`). The bundle renders the header → variable-binding mapping

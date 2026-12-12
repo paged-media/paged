@@ -338,6 +338,13 @@ export const QUERY = defineMessages("data.query", {
   rowsOf: "{shown} of {total} row(s)",
   queries: "Queries",
   noQueries: "No saved queries. Bindings read a query by its id.",
+  recordsNamedBy: "records named by {fields}",
+  recordsByPosition: "records by position",
+  nameRecords: "Name records…",
+  nameRecordsBy: "Name by {fields}",
+  cancel: "Cancel",
+  noUniqueField: "no field names one record (refresh the data first)",
+  forgetKey: "Forget key",
 });
 
 /** The Dataset preview panel. */

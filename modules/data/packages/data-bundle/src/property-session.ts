@@ -87,6 +87,8 @@ export interface PropertyContext {
   hostElements: Map<string, ElementId>;
   /** File sources whose bytes must be imported again (restored from labels). */
   relink: string[];
+  /** The bindings that keep a record key (engine ADR 1381). */
+  keyed: ReadonlySet<string>;
 }
 
 /** What defining a property binding needs. */
@@ -660,16 +662,64 @@ export function propertyMethods(ctx: PropertyContext) {
           alongside: "unsent",
         };
       }
-      const applies = (e.resolve_properties_at(
-        opts.record ?? 0,
-        opts.withVisibility ?? false,
-        opts.ids ? [...opts.ids] : undefined,
-      ) ?? []) as PropertyApply[];
+      const withVisibility = opts.withVisibility ?? false;
+      // Without a record, a binding that keeps a record key resolves at the
+      // record with that key (engine ADR 1381), the others at the first; one
+      // whose key is gone or held twice is not written, and says why. Still
+      // one batch.
+      const unresolved: Record<string, string> = {};
+      const ids =
+        opts.record === undefined &&
+        ctx.keyed.size > 0 &&
+        typeof e.kept_placement === "function"
+          ? (opts.ids ??
+            (((e.payload() ?? {}) as PayloadJson).bindings ?? [])
+              .filter(
+                (b) =>
+                  b.kind === "property" ||
+                  (withVisibility && b.kind === "visibility"),
+              )
+              .map((b) => b.id))
+          : [];
+      let applies: PropertyApply[];
+      if (ids.some((id) => ctx.keyed.has(id))) {
+        const byRecord = new Map<number, string[]>();
+        for (const id of ids) {
+          const at = ctx.keyed.has(id) ? e.kept_placement!(id) : null;
+          if (at?.kind === "unresolved") {
+            unresolved[id] = at.reason;
+            continue;
+          }
+          const record = at?.record ?? 0;
+          byRecord.set(record, [...(byRecord.get(record) ?? []), id]);
+        }
+        applies = [];
+        for (const [record, group] of byRecord)
+          applies.push(
+            ...((e.resolve_properties_at(record, withVisibility, group) ??
+              []) as PropertyApply[]),
+          );
+      } else {
+        applies = (e.resolve_properties_at(
+          opts.record ?? 0,
+          withVisibility,
+          opts.ids ? [...opts.ids] : undefined,
+        ) ?? []) as PropertyApply[];
+      }
       const result = await commitProperties(
         host,
         applies,
         Object.fromEntries(ctx.hostOids),
       );
+      for (const [binding, reason] of Object.entries(unresolved)) {
+        result.skipped[binding] = reason;
+        ctx.report({
+          level: "error",
+          source: "binding",
+          binding,
+          message: reason,
+        });
+      }
       for (const [binding, reason] of Object.entries(result.skipped)) {
         const failed =
           applies.find((a) => a.binding === binding)?.property.outcome

@@ -22,6 +22,7 @@
 #![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
 
 use data_core::{BindingDef, BindingId, Query, QueryId, RecordKey, ResultShape, Value};
+use data_session::core::keys::Placement;
 use data_session::core::DataSession;
 use data_session::record_status::RecordStatusOptions;
 use data_store::Format;
@@ -558,4 +559,78 @@ fn a_duplicate_key_names_every_record_and_kept_keys_ride_in_the_payload__feat__d
     assert_eq!(back.binding_record(&t), Some(&a1));
     assert!(s.set_binding_record(&t, None));
     assert!(s.binding_record(&t).is_none());
+}
+
+/// A declared key is confirmed by the user, from a suggestion: the first
+/// field unique and present in the result. A binding placed at a record
+/// keeps that record's key and follows it through inserts and reorders;
+/// a key that is gone, or held twice, places it nowhere and says why.
+#[test]
+fn a_placed_binding_follows_its_key_and_nothing_stands_in_when_it_is_gone__feat__data_bind_record_status(
+) {
+    let mut s = session("SELECT * FROM p ORDER BY sku");
+    assert_eq!(s.suggest_key(&q()), vec!["sku".to_string()]);
+    assert!(s.set_query_key(&q(), vec!["colour".into()]).is_err());
+    assert!(s
+        .set_query_key(&q(), vec!["sku".into(), "sku".into()])
+        .is_err());
+    assert!(s.set_query_key(&QueryId::from("nope"), vec![]).is_err());
+
+    bind(
+        &mut s,
+        json!({ "id": "t", "kind": "variable", "target": "t", "query": "q", "expr": "name" }),
+    );
+    let t = BindingId::from("t");
+    // No key declared: a placement is a position, and keeps no key.
+    assert_eq!(s.place_binding_at(&t, 1), None);
+    assert!(s.kept_placement(&t).is_none());
+
+    s.set_query_key(&q(), vec!["sku".into()]).unwrap();
+    let b2 = RecordKey::single("sku", Value::Text("B-2".into()));
+    assert_eq!(s.place_binding_at(&t, 1), Some(b2.clone()));
+    assert_eq!(
+        s.kept_placement(&t),
+        Some(Placement::At {
+            record: 1,
+            key: Some(b2.clone())
+        })
+    );
+
+    // A row sorted before B-2: the record moves to 2, the binding with it.
+    edit(
+        &mut s,
+        json!([{"op": "insert", "values": {"sku": "A-9", "name": "Level", "price": 30}}]),
+    );
+    assert_eq!(
+        s.kept_placement(&t),
+        Some(Placement::At {
+            record: 2,
+            key: Some(b2.clone())
+        })
+    );
+    let wire = serde_json::to_value(s.kept_placement(&t)).unwrap();
+    assert_eq!(wire["kind"], "at");
+    assert_eq!(wire["record"], 2);
+
+    // Held twice: nowhere, and why.
+    edit(
+        &mut s,
+        json!([{"op": "insert", "values": {"sku": "B-2", "name": "Copy", "price": 1}}]),
+    );
+    let Some(Placement::Unresolved { reason }) = s.kept_placement(&t) else {
+        panic!("a duplicate key places the binding nowhere");
+    };
+    assert!(reason.contains("2 records of q have sku=B-2"), "{reason}");
+
+    // Gone: nowhere, and why.
+    let mut s = session("SELECT * FROM p WHERE sku <> 'B-2'");
+    s.set_query_key(&q(), vec!["sku".into()]).unwrap();
+    bind(
+        &mut s,
+        json!({ "id": "t", "kind": "variable", "target": "t", "query": "q", "expr": "name" }),
+    );
+    s.set_binding_record(&t, Some(b2));
+    let wire = serde_json::to_value(s.kept_placement(&t)).unwrap();
+    assert_eq!(wire["kind"], "unresolved");
+    assert_eq!(wire["reason"], "no record of q has sku=B-2");
 }

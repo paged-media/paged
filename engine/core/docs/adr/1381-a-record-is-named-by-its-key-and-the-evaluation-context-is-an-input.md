@@ -1,6 +1,7 @@
 # ADR 1381 — A record is named by its key, and the evaluation date and locale are inputs
 
-- **Status:** Accepted 2026-12-12.
+- **Status:** Accepted 2026-12-12. Amended 2026-12-13: the placement rule is the session's, and
+  the editor follows it (data ADR 568).
 - **Scope:** `paged-data-core` (`RecordKey`, `Query::key`, `BindingDef::record`: an additive
   amendment of the frozen contract), `paged-data-session` (`DataSession::record_key`,
   `records_with_key`, `key_from_json`, `binding_record`, `set_binding_record`; `batch::Job`),
@@ -60,3 +61,16 @@ result on another day. The headless lanes had no way to name a locale.
   ranges) are added to this record when the output scope lands.
 - The data language's locale table is unchanged: a locale it lacks (`en-IE`) is refused by
   name.
+
+## Amendment (2026-12-13): one placement rule, and the editor follows it
+
+Where a kept key is now moved from the headless apply into the session:
+`DataSession::kept_placement` (with `placement_of_key` and the `Placement` it returns, in
+`paged-data-session`'s `core/keys.rs`) answers it for the apply and, through `data-js`, for the
+editor (data [ADR 568](../../../../modules/data/docs/adr/568-a-placed-record-follows-its-key.md)).
+The session also suggests a key (`suggest_key`: the first field present and unique), declares one
+(`set_query_key`) and places a binding at a record by it (`place_binding_at`). The editor's record
+drop keeps the key over a query that declares one, and every editor resolve follows a kept key,
+also one a headless apply set; the consequence above that the editor keeps only a position holds
+for a query without a key.
+

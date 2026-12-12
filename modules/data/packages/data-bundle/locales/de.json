@@ -530,5 +530,12 @@
   "data.workflow.recordShort": "#{n}",
   "data.workflow.badgesHint": "Bindungsmarken auf der Seite: Ansicht ▸ Bearbeitungshilfen ▸ Datenbindungen",
   "menu.Data query…": "Datenabfrage…",
-  "data.sources.intervalSeconds": "Intervall in Sekunden"
+  "data.sources.intervalSeconds": "Intervall in Sekunden",
+  "data.query.recordsNamedBy": "Datensätze benannt nach {fields}",
+  "data.query.recordsByPosition": "Datensätze nach Position",
+  "data.query.nameRecords": "Datensätze benennen…",
+  "data.query.nameRecordsBy": "Nach {fields} benennen",
+  "data.query.cancel": "Abbrechen",
+  "data.query.noUniqueField": "kein Feld benennt genau einen Datensatz (zuerst die Daten aktualisieren)",
+  "data.query.forgetKey": "Schlüssel vergessen"
 }

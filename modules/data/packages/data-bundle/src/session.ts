@@ -118,6 +118,7 @@ import {
   withBase,
 } from "./doc-label";
 import { propertyMethods, type PropertyMethods } from "./property-session";
+import { placementState, type RecordKeyMethods } from "./placement";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -233,6 +234,10 @@ export interface SessionState {
   message: string;
   sources: string[];
   queries: string[];
+  /** The fields each query's records are named by, where one is declared
+   *  (engine ADR 1381); a query not named here places records by position.
+   *  Absent in a state built before keys. */
+  keys?: Record<string, string[]>;
   bindings: string[];
   /** Remote sources (M1, D-03) — each INERT until its origin is consented. */
   remote: RemoteSourceState[];
@@ -525,6 +530,7 @@ export interface DataSourceSession
   extends
     ReviewSession,
     PropertyMethods,
+    RecordKeyMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -645,7 +651,7 @@ export interface DataSourceSession
     shape?: "recordStream" | "singleRecord" | "scalar",
   ): Promise<SqlDiagnostic | null>;
   /** The defined queries and their SQL, in definition order. */
-  listQueries(): { id: string; sql: string }[];
+  listQueries(): { id: string; sql: string; key?: string[] }[];
   /** Set a source's refresh policy (src/refresh.ts says what each does).
    *  Returns why it was refused, or null. */
   setRefreshPolicy(source: string, policy: RefreshPolicy): string | null;
@@ -975,6 +981,8 @@ export interface DataSourceSession
 interface QueryDef {
   id: string;
   sql: string;
+  /** The fields its records are named by (engine ADR 1381), when declared. */
+  key?: string[];
 }
 
 /** Create a session bound to a host. Construction is synchronous + side-effect
@@ -1096,15 +1104,16 @@ export function createSession(
   // never deleted by a re-lower), and the record a binding placed by a
   // dropped record shows (every refresh resolves it at that record).
   const tableInto = new Map<string, { frame: ElementId; storyId: string }>();
-  const recordOf = new Map<string, number>();
-  // Editor ADR 291: the record the record preview stepped a binding to, where
-  // it is not the record the binding shows otherwise (the first, or its
-  // dropped record). A field refresh keeps it; Lower writes the document from
-  // the data again and drops it.
-  const steppedAt = new Map<string, number>();
-  /** The record a binding shows in the document, when it is not the first. */
-  const shownRecord = (id: string): number | undefined =>
-    steppedAt.get(id) ?? recordOf.get(id);
+  // Editor ADR 291, data ADR 568: where each binding resolves (placement.ts).
+  const placement = placementState({
+    engine: () => engine,
+    queries,
+    markDirty: () => markDirty(),
+    settleLabel: () => settleLabel(),
+    emit: () => emit(),
+  });
+  const { recordOf, steppedAt, keyed, shownRecord } = placement;
+  const { noteKeyed, steppedTo, resolveFor, placedAt } = placement;
   const barcodeMinted = new Map<string, ElementId[]>();
   // Data ADR 564 — what the last placements left to check for issues: each
   // image binding's outcome, each record flow's frames and unplaced records,
@@ -1327,51 +1336,6 @@ export function createSession(
   function elementOfAddress(address: string): ElementId {
     const [kind, ...rest] = address.split(":");
     return { kind, id: rest.join(":") } as ElementId;
-  }
-
-  /** The record preview is about to write `record` into the document for
-   *  `id`: from then on it shows that record (editor ADR 291), so the
-   *  per-record status counts it placed, its placements name it, and a field
-   *  refresh keeps it there (Lower goes back to the binding's own record).
-   *  Recorded BEFORE the write, with the session version written, so the
-   *  label the write carries names the version that holds the record (as
-   *  the applied snapshot, `markAppliedBeforeWrite`). Returns what takes it
-   *  back when nothing was written. */
-  async function steppedTo(
-    id: string,
-    record: number,
-    atRecord: boolean,
-  ): Promise<() => void> {
-    // An engine without the record lane writes the first record.
-    const at = atRecord ? record : 0;
-    const before = steppedAt.get(id);
-    const set = (n: number | undefined) => {
-      if (n === undefined || n === (recordOf.get(id) ?? 0))
-        steppedAt.delete(id);
-      else steppedAt.set(id, n);
-    };
-    set(at);
-    if (steppedAt.get(id) === before) return () => {};
-    markDirty();
-    await settleLabel();
-    return () => {
-      set(before);
-      markDirty();
-    };
-  }
-
-  /** Resolve a binding at the record it shows: the record the preview
-   *  stepped it to, else the record a dropped record fixed (editor ADR 291),
-   *  else the first. A lower (`lowering`) writes the binding's own record. */
-  function resolveFor(
-    e: DataEngineLike,
-    id: string,
-    lowering = false,
-  ): unknown {
-    const at = lowering ? recordOf.get(id) : shownRecord(id);
-    return at !== undefined && typeof e.resolve_lowered_at === "function"
-      ? e.resolve_lowered_at(id, at)
-      : e.resolve_lowered(id);
   }
 
   /** The page a lowering starts on: the active page, else the first. */
@@ -2063,6 +2027,7 @@ export function createSession(
         // the locale is reported where the session applies it
       }
       engine.load_payload(saved);
+      noteKeyed(saved);
     }
     if (engine) return engine;
     try {
@@ -2086,6 +2051,7 @@ export function createSession(
         bootPayload = null;
         if (typeof e.load_payload === "function") {
           e.load_payload(saved);
+          noteKeyed(saved);
         } else {
           report({
             level: "error",
@@ -2343,6 +2309,7 @@ export function createSession(
     loweredInto.clear();
     tableInto.clear();
     recordOf.clear();
+    keyed.clear();
     steppedAt.clear();
     hostOids.clear();
     hostElements.clear();
@@ -2486,11 +2453,15 @@ export function createSession(
 
     // The session's own view of the recipe, derived from what the engine holds.
     const recipe = (e.payload() ?? {}) as {
-      queries?: { id: string; sql: string }[];
-      bindings?: { id: string; kind: string }[];
+      queries?: { id: string; sql: string; key?: string[] }[];
+      bindings?: { id: string; kind: string; record?: unknown }[];
     };
     for (const q of recipe.queries ?? [])
-      queries.set(q.id, { id: q.id, sql: q.sql });
+      queries.set(q.id, {
+        id: q.id,
+        sql: q.sql,
+        ...(q.key && q.key.length > 0 ? { key: q.key } : {}),
+      });
     for (const b of recipe.bindings ?? []) {
       bindingKinds.set(b.id, b.kind as never);
       if (!bindingIds.includes(b.id)) bindingIds.push(b.id);
@@ -2518,6 +2489,9 @@ export function createSession(
       if (Number.isInteger(n) && n >= 0) recordOf.set(id, n);
     for (const [id, n] of Object.entries(saved.targets.stepped ?? {}))
       if (Number.isInteger(n) && n >= 0) steppedAt.set(id, n);
+    // A binding that keeps a record key (engine ADR 1381: placed here, or
+    // applied headless) resolves at its record, never at the first.
+    placement.restoreKeyed(e, recipe.bindings ?? []);
 
     // Imported data: back into the store when it is first used.
     for (const d of saved.data) {
@@ -2748,6 +2722,7 @@ export function createSession(
     hostOids,
     hostElements,
     relink: relinkSources,
+    keyed,
   });
 
   // ── data issues (data ADR 564) ──────────────────────────────────────────
@@ -3358,6 +3333,7 @@ export function createSession(
   let preObjectWrite: string | null = null;
   const self: DataSourceSession = {
     ...props,
+    ...placement.methods,
     dataDoor: () => door,
     boundFields() {
       const all = ((engine?.payload() as { bindings?: unknown[] } | undefined)
@@ -3464,6 +3440,7 @@ export function createSession(
           addImageBinding: (id, t, q, x) => self.addImageBinding(id, t, q, x),
           fixRecord: (id, n) => {
             recordOf.set(id, n);
+            defineOnEngine((e) => placement.place(e, id, n), id);
             markDirty();
           },
           placed: (id, storyId) => variablePlaced(id, storyId),
@@ -3492,8 +3469,7 @@ export function createSession(
     recordOfBinding: (id) => recordOf.get(id),
     async removeBinding(id, mode) {
       tableInto.delete(id);
-      recordOf.delete(id);
-      steppedAt.delete(id);
+      placement.forget(id);
       variableStories.delete(id);
       return props.removeBinding(id, mode);
     },
@@ -3599,6 +3575,11 @@ export function createSession(
         ...state,
         sources: [...sourceNames],
         queries: Array.from(queries.keys()),
+        keys: Object.fromEntries(
+          Array.from(queries.values())
+            .filter((q) => q.key && q.key.length > 0)
+            .map((q) => [q.id, [...q.key!]]),
+        ),
         bindings: [...bindingIds],
         remote: remoteSnapshot(),
         diagnostics: diagnostics.map((d) => ({ ...d })),
@@ -3699,9 +3680,12 @@ export function createSession(
     },
 
     addQuery(id, sql, shape) {
-      queries.set(id, { id, sql });
+      // A query redefined keeps the key its records are named by: a field
+      // the new SQL no longer has fails the bindings that follow it.
+      const key = queries.get(id)?.key ?? [];
+      queries.set(id, { id, sql, ...(key.length > 0 ? { key } : {}) });
       defineOnEngine((e) =>
-        e.define_query({ id, sql, params: [], shape: { shape } }),
+        e.define_query({ id, sql, params: [], shape: { shape }, key }),
       );
       sync();
       markDirty();
@@ -3876,7 +3860,11 @@ export function createSession(
     },
 
     listQueries() {
-      return Array.from(queries.values(), (q) => ({ id: q.id, sql: q.sql }));
+      return Array.from(queries.values(), (q) => ({
+        id: q.id,
+        sql: q.sql,
+        ...(q.key ? { key: [...q.key] } : {}),
+      }));
     },
 
     setRefreshPolicy(source, policy) {
@@ -4505,9 +4493,9 @@ export function createSession(
               boxH = Math.max(1, bottom - top);
             }
           }
-          // At the record it shows (a record stepped to or dropped), else
-          // the first.
-          const at = recordOf.get(id);
+          // At the record it is placed at (its key's, or a dropped
+          // record's), else the first.
+          const at = placedAt(e, id);
           const lowerAt = (
             e as {
               lower_barcode_at?: (

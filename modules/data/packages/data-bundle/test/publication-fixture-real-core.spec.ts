@@ -2,19 +2,20 @@
 // lighting, its README) on the editor's path, over the REAL stack: real core
 // (canvas-wasm in the headless host) and the real data-js engine.
 //
-// CHARACTERISATION: these tests pin what the record drop does today. A
-// record dropped on a design (editor ADR 291) is stored as its POSITION in
-// the query's result (`targets.record`), so after the supplier's update
-// (rows-v2.csv inserts P-100A above P-101) and Update, the card placed for
-// P-101 shows the inserted row. The keyed behaviour the programme's Phase 1
-// brings is written as `test.failing` below, and must be turned into a plain
-// test when Phase 1 lands.
+// A record dropped on a design (editor ADR 291) over a query that declares
+// its key (`sku`, the fixture's key; engine ADR 1381) keeps the record's key
+// and follows it: after the supplier's update (rows-v2.csv inserts P-100A
+// above P-101) and Update, the card placed for P-101 still shows P-101. A
+// key that is gone, or held twice, fails the card's fields, which keep what
+// they showed: nothing stands in. Over a query that declares no key a
+// dropped record is still its POSITION (`targets.record`), and the card
+// shows whatever row is there after the update: the characterisation below.
 //
 // Gate: the real-stack tests skip without canvas-wasm or the built data-js
 // wasm, EXCEPT under REQUIRE_REAL_CORE=1 / REQUIRE_REAL_ENGINE=1. The
 // fixture's own check (rows-v1.csv is the bundled sample) always runs.
 
-import { afterEach, describe, expect, it, mock, test } from "bun:test";
+import { afterEach, describe, expect, it, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -49,7 +50,7 @@ const read = (name: string) => readFileSync(join(FIXTURE, name), "utf8");
 const V1 = read("rows-v1.csv");
 const V2 = read("rows-v2.csv");
 const EXPECT = JSON.parse(read("expect.json")) as {
-  scope: { query: { id: string; sql: string } };
+  scope: { query: { id: string; sql: string }; key: string[] };
 };
 const QUERY = EXPECT.scope.query.id;
 
@@ -120,7 +121,9 @@ describe.skipIf(!ready && !required)(
      *  `<<sku>>|<<name>>|<<price>>` filled by the record drop. Then the
      *  supplier's update is imported and Update runs (the data door's
      *  refresh: refresh the data, write the document from it). */
-    async function designedThenUpdated() {
+    async function designedThenUpdated(
+      opts: { key?: "before" | "after"; update?: string } = {},
+    ) {
       expect(
         ready,
         "real core and the data-js wasm must both be available",
@@ -149,6 +152,9 @@ describe.skipIf(!ready && !required)(
       await s.registerCsvSource("products", V1);
       s.addQuery(QUERY, EXPECT.scope.query.sql, "recordStream");
       await s.refreshData();
+      expect(s.suggestKey(QUERY)).toEqual(EXPECT.scope.key);
+      if (opts.key === "before")
+        expect(s.setQueryKey(QUERY, EXPECT.scope.key)).toBeNull();
       const data = consumer.data;
 
       const fill = async (record: number, top: number) => {
@@ -171,6 +177,8 @@ describe.skipIf(!ready && !required)(
       };
       const p100 = await fill(0, 204);
       const p101 = await fill(1, 240);
+      if (opts.key === "after")
+        expect(s.setQueryKey(QUERY, EXPECT.scope.key)).toBeNull();
       const shown = async (bindings: string[]) => {
         const fields = await dataFields(dataHost as never);
         return bindings.map((b) => fields.find((f) => f.key === b)?.value);
@@ -184,21 +192,44 @@ describe.skipIf(!ready && !required)(
       await h.willSave.fire();
       const part = JSON.parse(
         new TextDecoder().decode((await dataHost.parts.read("session.json"))!),
-      ) as { targets: { record?: Record<string, unknown> } };
+      ) as {
+        targets: { record?: Record<string, unknown> };
+        engine: {
+          queries: { id: string; key?: string[] }[];
+          bindings: { id: string; record?: unknown }[];
+        };
+      };
       const saved = p101.map((b) => part.targets.record?.[b]);
+      const kept = p101.map(
+        (b) => part.engine.bindings.find((d) => d.id === b)?.record,
+      );
 
       // The supplier's update, imported over the same source; then Update.
-      await s.registerCsvSource("products", V2);
+      const before = s.getState().diagnostics.length;
+      await s.registerCsvSource("products", opts.update ?? V2);
       await data.refresh();
       return {
         designed,
         stored,
         saved,
+        kept,
+        queryKey: part.engine.queries.find((q) => q.id === QUERY)?.key,
         updated: { p100: await shown(p100), p101: await shown(p101) },
+        positions: p101.map((b) => s.recordOfBinding(b)),
+        reported: s
+          .getState()
+          .diagnostics.slice(before)
+          .filter((d) => d.binding && p101.includes(d.binding))
+          .map((d) => d.message),
       };
     }
 
-    it("a dropped record is stored as its position; after the update the P-101 card shows the inserted row", async () => {
+    const P101_KEY = {
+      fields: ["sku"],
+      values: [{ t: "text", v: "P-101" }],
+    };
+
+    it("over a query without a key, a dropped record is its position; after the update the P-101 card shows the inserted row", async () => {
       const r = await designedThenUpdated();
       expect(r.designed.p100.slice(0, 2)).toEqual(["P-100", "Desk lamp"]);
       expect(r.designed.p101.slice(0, 2)).toEqual(["P-101", "Floor lamp"]);
@@ -208,26 +239,62 @@ describe.skipIf(!ready && !required)(
       // P-100 is still record 0: its price follows the data.
       expect(r.updated.p100.slice(0, 2)).toEqual(["P-100", "Desk lamp"]);
       expect(String(r.updated.p100[2])).toContain("44.9");
-      // TODAY'S DEFECT (Phase 1): record 1 is P-100A now, so the card placed
-      // for P-101 shows the inserted row.
+      // No key: record 1 is P-100A now, so the card placed for P-101 shows
+      // the inserted row.
+      expect(r.kept).toEqual([undefined, undefined, undefined]);
       expect(r.updated.p101.slice(0, 2)).toEqual([
         "P-100A",
         "Clip-on reading lamp",
       ]);
     });
 
-    // Phase 1: a placed record is a key (`{ sku: "P-101" }`), so the P-101
-    // card shows P-101's new name after the update (expect.json
-    // `v2.placed[1]`). Expected to fail until Phase 1 lands.
-    test.failing(
-      "phase 1: after the update the P-101 card still shows P-101",
-      async () => {
-        const r = await designedThenUpdated();
-        expect(r.updated.p101.slice(0, 2)).toEqual([
-          "P-101",
-          "Brass floor lamp with pleated linen shade",
-        ]);
-      },
-    );
+    it("over a query that declares its key, the P-101 card follows P-101 through the update", async () => {
+      const r = await designedThenUpdated({ key: "before" });
+      expect(r.designed.p101.slice(0, 2)).toEqual(["P-101", "Floor lamp"]);
+      // The key is saved with the query and each field keeps P-101's key;
+      // the position stays for a reader that knows only positions.
+      expect(r.queryKey).toEqual(["sku"]);
+      expect(r.kept).toEqual([P101_KEY, P101_KEY, P101_KEY]);
+      expect(r.saved).toEqual([1, 1, 1]);
+      // expect.json `v2.placed[1]`: P-101 with its new name, now record 2.
+      expect(r.updated.p101.slice(0, 2)).toEqual([
+        "P-101",
+        "Brass floor lamp with pleated linen shade",
+      ]);
+      expect(r.positions).toEqual([2, 2, 2]);
+      expect(r.updated.p100.slice(0, 2)).toEqual(["P-100", "Desk lamp"]);
+      expect(r.reported).toEqual([]);
+    });
+
+    it("a key declared after the drop is kept by the records already placed", async () => {
+      const r = await designedThenUpdated({ key: "after" });
+      expect(r.kept).toEqual([P101_KEY, P101_KEY, P101_KEY]);
+      expect(r.updated.p101.slice(0, 2)).toEqual([
+        "P-101",
+        "Brass floor lamp with pleated linen shade",
+      ]);
+    });
+
+    it("a key gone from the data, or held twice, fails the card's fields and they keep what they showed", async () => {
+      const header = V2.split("\n")[0]!;
+      const rows = V2.trimEnd().split("\n").slice(1);
+      const gone = [header, ...rows.filter((r) => !r.startsWith("P-101,"))];
+      const twice = [
+        header,
+        ...rows,
+        rows.find((r) => r.startsWith("P-101,"))!,
+      ];
+      for (const update of [gone, twice]) {
+        const r = await designedThenUpdated({
+          key: "before",
+          update: update.join("\n") + "\n",
+        });
+        expect(r.updated.p101.slice(0, 2)).toEqual(["P-101", "Floor lamp"]);
+        expect(r.reported.length).toBeGreaterThan(0);
+        expect(r.reported.join("\n")).toContain("sku=P-101");
+        // P-100 follows its key as before.
+        expect(r.updated.p100.slice(0, 2)).toEqual(["P-100", "Desk lamp"]);
+      }
+    });
   },
 );

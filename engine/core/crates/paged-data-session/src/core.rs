@@ -56,7 +56,7 @@ use data_sources::{
 };
 
 // A query's records: their count and their keys (engine ADR 1381).
-mod keys;
+pub mod keys;
 // Data Merge (engine ADR 1350): what a merge takes of a query.
 mod merge;
 

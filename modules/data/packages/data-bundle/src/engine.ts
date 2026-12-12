@@ -34,6 +34,18 @@ export const ENGINE_NOT_BUILT =
 
 /** The wasm class surface (`data-js` `DataEngine`) the bundle consumes. The
  *  method names + JSON shapes match the Rust `#[wasm_bindgen]` impl exactly. */
+/** A record named by its key (engine ADR 1381): its key fields and their
+ *  typed values (`{ t: "text", v: "P-101" }`). */
+export interface RecordKeyJson {
+  fields: string[];
+  values: unknown[];
+}
+
+/** Where a binding that keeps a record key resolves (engine ADR 1381). */
+export type KeptPlacement =
+  | { kind: "at"; record: number; key?: RecordKeyJson }
+  | { kind: "unresolved"; reason: string };
+
 export interface DataEngineLike {
   define_source(source: unknown): void;
   define_query(query: unknown): void;
@@ -89,6 +101,20 @@ export interface DataEngineLike {
    *  stepper's "of N" upper bound (0 before a refresh). Optional: a wasm
    *  artifact built before the preview lane lacks it. */
   query_record_count?(query: string): number;
+  /** Engine ADR 1381: the key fields a query declares (empty: none). */
+  query_key?(query: string): string[];
+  /** The fields a query's records could be named by, for the user to
+   *  confirm as its key (empty when no field is unique). */
+  suggest_key?(query: string): string[];
+  /** Declare the fields a query's records are named by (empty forgets the
+   *  key); throws why when refused. */
+  set_query_key?(query: string, fields: string[]): void;
+  /** Place a binding at a record: it keeps that record's key and follows
+   *  it. The key, or null when its query declares none. */
+  place_binding_at?(binding: string, record: number): RecordKeyJson | null;
+  /** Where a binding that keeps a record key resolves now, or null when it
+   *  keeps none. */
+  kept_placement?(binding: string): KeptPlacement | null;
   /** §9 field-mapping wizard: the column → variable-binding suggestions for a
    *  query's ingested result (`ColumnMapping[]`). Optional: absent on a wasm
    *  artifact built before the wizard lane (the panel degrades honestly). */

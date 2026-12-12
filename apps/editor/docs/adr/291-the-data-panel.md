@@ -1,6 +1,7 @@
 # ADR 291 — The Data panel: the document's data as a grid, over the data door
 
-- **Status:** Accepted 2026-10-24; amended 2026-12-12 (PM-0023: preview is a read; the output scope).
+- **Status:** Accepted 2026-10-24; amended 2026-12-12 (PM-0023: preview is a read; the output scope)
+  and 2026-12-13 (a dropped record is its key over a query that declares one).
 - **Scope:** `apps/canvas/src/panels/data-panel.tsx` and `data-grid-model.ts` (panel
   `paged.data`, registered in `built-in-panels.tsx`); `packages/shell/src/state/data-door.ts`
   (`setDataDoorSource`, `useDataService`, `useDataRevision`, the drop handler);
@@ -236,3 +237,12 @@ an output scope (all records, this view, selected records) that shows the visibl
 counts, a view compiled to SQL by the engine, and drops that carry record keys rather than
 positions (data ADR 568, extensions ADR 1113). Until they land this record describes the code.
 
+## Amendment 2026-12-13 (data ADR 568)
+
+A record dropped on a design over a query that declares its key keeps that record's key, not its
+position, and follows it through the data's updates (data
+[ADR 568](../../../../modules/data/docs/adr/568-a-placed-record-follows-its-key.md)); a key the data
+no longer holds, or holds twice, leaves the design as it was and says why. The key is declared in
+the data module's query panel, from the field it suggests. Over a query without a key a dropped
+record is still its position. The output scope and drops that carry keys from the grid are still
+to come.

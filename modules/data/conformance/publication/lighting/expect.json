@@ -8,9 +8,8 @@
     },
     "key": ["sku"],
     "placedKeys": ["P-100", "P-101"],
-    "today": "partial",
-    "phase": 1,
-    "todayGives": "headless: a binding applied with `--key sku=…`, or at a record of a query that declares `key`, keeps the key and follows it (publication_fixture.rs); the editor still keeps a placed record as a position (`targets.record`)"
+    "today": true,
+    "todayGives": "met on both surfaces for a query that declares its key: headless (`--key sku=…`, or a record of a query with `key`; publication_fixture.rs) and the editor (the query panel's confirmed key; a dropped record keeps its key; publication-fixture-real-core.spec.ts). Without a key a placed record is still a position"
   },
   "locale": {
     "tag": "en-IE",
@@ -82,9 +81,8 @@
           "price": "€89.00"
         },
         "titleOversets": true,
-        "today": "partial",
-        "phase": 1,
-        "todayGives": "headless: met for a card applied by its key; a card applied as record 1 of a query without a declared key still shows the inserted row (title \"Clip-on reading lamp\", price \"€59.00\"), and so does the editor's"
+        "today": true,
+        "todayGives": "met for a card placed by its key, headless and in the editor; a card placed as record 1 of a query without a declared key still shows the inserted row (title \"Clip-on reading lamp\", price \"€59.00\")"
       }
     ]
   },

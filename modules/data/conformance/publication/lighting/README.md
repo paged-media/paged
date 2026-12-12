@@ -81,8 +81,10 @@ What they found:
 apply --key sku=P-101`, or `--record 1` over a query that declares `key: ["sku"]`,
   keeps the key in the bindings' labels, and a later apply without `--record` follows it
   to P-101; a key that is gone or names two records fails its binding instead of showing
-  a neighbour. Without a key a record number is still a position, and the editor's drop
-  still stores one.
+  a neighbour. The editor follows the key too (2026-12-13, data ADR 568): its query
+  panel suggests `sku` and declares it once the user confirms, a dropped record keeps its
+  key, and Update follows it; a key that is gone or held twice keeps the card as it was and
+  says why. Without a key a record number is still a position, on both surfaces.
 - `paged data merge --records 2` (1-based, file order) and `paged data apply --record 1`
   (0-based, query order) name the same product here, because the Lighting rows lead the
   file in `sku` order. The two lanes count differently and read different orders.
