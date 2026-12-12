@@ -1,6 +1,6 @@
 # ADR 555 — Batch generation reuses the interactive engine
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`.
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: documents come from composition and the production run).
 - **Amendment (2026-11-08, engine ADR 1059):** `data-cli` and `data-script` are modules of `paged-data-session` (`batch`, `script`); the `paged-data-batch` binary is `paged data batch` in the engine's `paged` CLI. The file references below name their former places.
 - **Scope:** `data-automation`, `DataSession::run_record_flow_batch` in `data-js`, `data-cli`,
   `data-script`
@@ -89,3 +89,10 @@ and `packages/data-bundle/src/session.ts:523-530` name a napi-rs binding as the 
 - [ADR 552](552-binding-is-a-recipe.md) — the payload a job carries
 - [ADR 015](015-duckdb-wasm-vendored.md) — the query engine used in the editor
 - [ADR 315](https://github.com/paged-media/plugin-sdk/blob/main/docs/adr/315-isolation-contract.md) — the isolation rules for plugins
+
+## Amendment 2026-12-12 (PM-0023)
+
+The batch still returns paginated flows, not documents. [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md) adds the documents: a
+composition operation on the host (engine ADR 1385) and a staged production run, `paged data
+publish` and the job operation `dataPublish` (engine ADR 1386). A batch's `today` becomes an
+explicit evaluation date on every data operation (engine ADR 1381).

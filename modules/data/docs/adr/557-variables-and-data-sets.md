@@ -107,3 +107,8 @@ built-in may depend on another. The decision stands: a variable is a projection 
 lives with the binding engine, and graph data is carried and not resolved. Resolving it through
 the chart surface is now a choice of ownership (PM-0014, `docs/development/capability-register.md`),
 not a prohibition; it is not built.
+
+## Amendment 2026-12-12
+
+ADR 558 is accepted (recorded 2026-12-12 from the code), so the amendment of 2026-10-06 above is in
+effect; it has been since the code shipped on 2026-10-11.

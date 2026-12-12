@@ -1,6 +1,6 @@
 # ADR 553 — Refresh is non-destructive: five sync states over content hashes
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`.
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: a refresh will be reviewed before it is committed).
 - **Scope:** `data-bind`, the sync types in `data-core/src/binding.rs`, ordering and hashing
   in `data-query`
 
@@ -120,3 +120,11 @@ Sync state is not in the saved payload; a session rebuilt from one starts every 
 - The protection the content numbering gave is kept where it is needed: the same rows
   delivered in another order are no change for a query whose order is undefined. For a query
   that defines its order, another order is another result.
+
+## Amendment 2026-12-12 (PM-0023)
+
+[PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md) decides that a refresh is reviewed before it is committed: each placement's last
+applied typed value, its value in the document and the incoming value are compared, and the
+decision (accept, keep the local value, override, defer) is saved with the recipe, keyed by record
+key, template slot and binding; the applied baseline moves only after the write succeeds. Data ADR
+570 records it when it lands. Until then this record describes the code.

@@ -1,6 +1,6 @@
 # ADR 554 — Record flow is paginated by the plugin over a host-supplied frame chain
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`.
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: composition becomes the engine's, heights measured).
 - **Scope:** `resolve_record_flow` in `data-bind`, `paginate_flow` in `data-lower`, the chain
   reader in `packages/data-bundle/src/session.ts`
 
@@ -88,3 +88,10 @@ Comments in `data-js/src/core.rs:448-450` and `:505-506` still call the host cha
 - [ADR 555](555-batch-reuses-the-engine.md) — batch runs call the same paginator
 - [ADR 551](551-compiled-to-native-content.md) — the lowering path that has no record-flow arm
 - [ADR 550](550-own-binding-language.md) — template fields are binding expressions
+
+## Amendment 2026-12-12 (PM-0023)
+
+[PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md) makes composition, record flow included, one host operation of the engine, and
+introduces the repeat group, whose instances are measured by the engine's composer at their real
+width. The height model above ("a model, not a measurement") is superseded for measured layouts
+when engine ADR 1385 lands; until then this record describes the code.

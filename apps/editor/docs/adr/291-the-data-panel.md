@@ -1,6 +1,6 @@
 # ADR 291 — The Data panel: the document's data as a grid, over the data door
 
-- **Status:** Accepted 2026-10-24.
+- **Status:** Accepted 2026-10-24; amended 2026-12-12 (PM-0023: preview is a read; the output scope).
 - **Scope:** `apps/canvas/src/panels/data-panel.tsx` and `data-grid-model.ts` (panel
   `paged.data`, registered in `built-in-panels.tsx`); `packages/shell/src/state/data-door.ts`
   (`setDataDoorSource`, `useDataService`, `useDataRevision`, the drop handler);
@@ -225,3 +225,14 @@ Query), place (drag a field header onto a frame, or right-click any property).
   (`setRegisteredActionsSource`, `useRegisteredActions`), which the app points at the one shared
   registry. The registry announces no registrations, so the store reads the list at each render
   and keeps it while it is unchanged. The pipeline view stays for later.
+
+## Amendment 2026-12-12 (PM-0023)
+
+[PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md) changes
+two things this record decided. The amendment of 2026-10-25 tracks a record stepped to in the
+preview as placed and saves it: a preview will become a read (data ADR 569) and only **Place this
+record** places. And the grid's sort and filter will be able to become the output: the panel gains
+an output scope (all records, this view, selected records) that shows the visible and the output
+counts, a view compiled to SQL by the engine, and drops that carry record keys rather than
+positions (data ADR 568, extensions ADR 1113). Until they land this record describes the code.
+
