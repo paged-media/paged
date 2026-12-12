@@ -1,0 +1,132 @@
+{
+  "about": "The lighting publication's intended results (README.md). `today` says whether today's code meets an entry: true (met, a characterisation test holds it), false (not met; `phase` names the phase that brings it, `todayGives` what happens instead) or \"partial\".",
+  "scope": {
+    "source": { "id": "products", "format": "csv", "name": "products.csv" },
+    "query": {
+      "id": "lighting",
+      "sql": "SELECT sku, name, category, price FROM products WHERE category = 'Lighting' ORDER BY sku"
+    },
+    "key": ["sku"],
+    "placedKeys": ["P-100", "P-101"],
+    "today": false,
+    "phase": 1,
+    "todayGives": "no key: a placed record is a position (`paged data apply --record N`, the editor's `targets.record`)"
+  },
+  "locale": {
+    "tag": "en-IE",
+    "today": false,
+    "todayGives": "the DSL's locale table has no en-IE (en, de, en-GB, de-AT, de-CH, fr, it, es, nl); the session formats with en and the expression names the symbol: CURRENCY(price, 2, \"€\")"
+  },
+  "evaluationDate": {
+    "date": "2026-12-12",
+    "today": false,
+    "todayGives": "TODAY() is the wall clock in `paged data apply` (no flag names a date); a `paged data batch` job without `today` evaluates it at 0 (1970-01-01); only the batch job's `today` can carry the date"
+  },
+  "slots": {
+    "title": { "binding": "title", "expr": "name" },
+    "price": { "binding": "price", "expr": "CURRENCY(price, 2, \"€\")" }
+  },
+  "v1": {
+    "csv": "rows-v1.csv",
+    "orderedKeys": ["P-100", "P-101"],
+    "today": true,
+    "records": [
+      {
+        "key": { "sku": "P-100" },
+        "values": {
+          "sku": "P-100",
+          "name": "Desk lamp",
+          "category": "Lighting",
+          "price": 39.9
+        },
+        "slots": { "title": "Desk lamp", "price": "€39.90" },
+        "today": true
+      },
+      {
+        "key": { "sku": "P-101" },
+        "values": {
+          "sku": "P-101",
+          "name": "Floor lamp",
+          "category": "Lighting",
+          "price": 89.0
+        },
+        "slots": { "title": "Floor lamp", "price": "€89.00" },
+        "today": true
+      }
+    ]
+  },
+  "v2": {
+    "csv": "rows-v2.csv",
+    "orderedKeys": ["P-100", "P-100A", "P-101"],
+    "added": [{ "sku": "P-100A" }],
+    "changed": [
+      { "key": { "sku": "P-100" }, "column": "price", "before": 39.9, "after": 44.9 },
+      {
+        "key": { "sku": "P-101" },
+        "column": "name",
+        "before": "Floor lamp",
+        "after": "Brass floor lamp with pleated linen shade"
+      }
+    ],
+    "placed": [
+      {
+        "key": { "sku": "P-100" },
+        "slots": { "title": "Desk lamp", "price": "€44.90" },
+        "today": true,
+        "todayNote": "met because P-100 is still record 0"
+      },
+      {
+        "key": { "sku": "P-101" },
+        "slots": {
+          "title": "Brass floor lamp with pleated linen shade",
+          "price": "€89.00"
+        },
+        "titleOversets": true,
+        "today": false,
+        "phase": 1,
+        "todayGives": "the card placed as record 1 shows the inserted row: title \"Clip-on reading lamp\", price \"€59.00\""
+      }
+    ]
+  },
+  "approved": {
+    "overrides": [
+      {
+        "key": { "sku": "P-101" },
+        "slot": "title",
+        "value": "Brass floor lamp",
+        "today": false,
+        "todayGives": "an override belongs to a binding (sync status `overridden`), not to a record key"
+      }
+    ],
+    "cards": [
+      {
+        "key": { "sku": "P-100" },
+        "slots": { "title": "Desk lamp", "price": "€44.90" },
+        "priceLinked": true,
+        "overset": false
+      },
+      {
+        "key": { "sku": "P-101" },
+        "slots": { "title": "Brass floor lamp", "price": "€89.00" },
+        "priceLinked": true,
+        "overset": false
+      }
+    ],
+    "pageCount": 1,
+    "pageCountToday": true,
+    "pageCountNote": "the template is one page and applying it adds none (no record flow)",
+    "today": false
+  },
+  "lanes": {
+    "mergeVsApply": {
+      "about": "`paged data merge --records 2` (1-based, the file's order) and `paged data apply --record 1` (0-based, the query's order) name the same product here, because the Lighting rows lead both files in sku order",
+      "v1": "P-101",
+      "v2": "P-100A",
+      "today": true
+    },
+    "applyWritesOnFailure": {
+      "about": "a failed binding makes `paged data apply` exit non-zero and still write -o (kept, owner decision; a later --strict withholds it)",
+      "today": true
+    }
+  }
+}
