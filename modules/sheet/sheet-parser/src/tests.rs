@@ -1460,6 +1460,38 @@ fn implicit_intersection_right_of_an_intersection_prints_bare__feat__sheet_calc_
     assert_eq!(p(&pr(&f)).root, f.root);
 }
 
+/// `-` and `+` right of `:` print bare as `@` does right of a space: after
+/// `:` their token can only start the operand. `Dtaa:---…Data!2:2` printed
+/// as `Dtaa:(---…)`, a nesting level more, so a formula just inside the
+/// parser's limit printed as one past it (found by the parse_formula fuzz
+/// target; the input is
+/// `fuzz/regressions/parse_formula-negated-range-operand-prints-too-deep.txt`).
+/// Right of a space they keep their parentheses: `A1 -B1` subtracts.
+#[test]
+fn a_negated_range_operand_prints_bare__feat__sheet_parser_dialect() {
+    for (input, canonical) in [
+        ("A1:-B1", "A1:-B1"),
+        ("A1:(-B1)", "A1:-B1"),
+        ("A1:+B1", "A1:+B1"),
+        ("A1:@B1", "A1:@B1"),
+        ("(A1:-B1) C1", "A1:(-B1) C1"),
+        ("A1:-B1&C1", "A1:-B1&C1"),
+        ("A1 (-B1)", "A1 (-B1)"),
+        ("(A1,-B1)", "(A1,-B1)"),
+    ] {
+        assert_eq!(roundtrip(input), canonical, "{input}");
+        assert_eq!(roundtrip(canonical), canonical, "{canonical}");
+        assert_eq!(p(canonical).root, p(input).root, "{input}");
+    }
+    let chain = format!("A1:{}B1", "-".repeat(120));
+    assert_eq!(roundtrip(&chain), chain);
+    let fuzz = include_str!(
+        "../../fuzz/regressions/parse_formula-negated-range-operand-prints-too-deep.txt"
+    );
+    let f = p(fuzz);
+    assert_eq!(p(&pr(&f)).root, f.root);
+}
+
 #[test]
 fn three_d_references_parse_and_print__feat__sheet_calc_model() {
     use sheet_core::ast::{Range3D, Ref3D, SheetSpan};

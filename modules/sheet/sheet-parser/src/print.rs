@@ -124,19 +124,26 @@ impl Printer<'_> {
         // (`(1/0,-100,-1000)` printed as `1/0,(-100,(-1000))` and did not
         // re-parse).
         let bare_union = matches!(e, Expr::Binary(BinOp::Union, _, _)) && parent != Prec::UNION;
-        // `@` right of an intersection needs no parentheses: its token
-        // starts an operand, so `a @b c` parses as `a ∩ @(b ∩ c)`, unless a
-        // reference operator follows, which `@`'s operand would take in.
-        // Parentheses there cost the re-parse a nesting level each, so a
+        // A prefix operator right of a reference operator needs no
+        // parentheses where its token can only start the operand: `@` after
+        // any of them (`a @b c` parses as `a ∩ @(b ∩ c)`), `-` and `+` after
+        // `:` and `,` (after a space they would subtract or add), unless a
+        // reference operator follows, which the prefix's operand would take
+        // in. Parentheses there cost the re-parse a nesting level each, so a
         // formula just inside the parser's limit printed as one past it
-        // (found by the parse_formula fuzz target; the input is
-        // `fuzz/regressions/parse_formula-implicit-intersection-chain-prints-too-deep.txt`).
-        let bare_at = side == Side::Right
-            && parent == Prec::ISECT
-            && !self.ooxml
-            && matches!(e, Expr::Unary(UnOp::ImplicitIntersect, _))
+        // (found by the parse_formula fuzz target; the inputs are
+        // `fuzz/regressions/parse_formula-implicit-intersection-chain-prints-too-deep.txt`
+        // and `fuzz/regressions/parse_formula-negated-range-operand-prints-too-deep.txt`).
+        let prefix_starts_operand = match e {
+            Expr::Unary(UnOp::ImplicitIntersect, _) => !self.ooxml,
+            Expr::Unary(UnOp::Neg | UnOp::Plus, _) => parent != Prec::ISECT,
+            _ => false,
+        };
+        let bare_prefix = prefix_starts_operand
+            && side == Side::Right
+            && matches!(parent, Prec::UNION | Prec::ISECT | Prec::RANGE)
             && self.follow.get() < Prec::UNION;
-        let needs = !bare_at
+        let needs = !bare_prefix
             && (bare_union || prec < parent || (prec == parent && needs_assoc_paren(e, side)));
         let follow = self.follow.get();
         if needs || side == Side::Whole {
