@@ -198,6 +198,45 @@ describe("host.data — the data door (extensions ADR 343) [plugin-platform.data
       /does not offer placements/,
     );
   });
+
+  it("a table that names its records by a key says so, and a record is placed by its key (data ADR 568)", async () => {
+    const backend = createDataRegistry();
+    const fake = fakeDataService({
+      products: {
+        fields: [
+          { name: "sku", ty: "text" },
+          { name: "price", ty: "float" },
+        ],
+        rows: [
+          { sku: "A-1", price: 9.5 },
+          { sku: "B-2", price: 12 },
+        ],
+        kind: "query",
+        key: ["sku"],
+      },
+    });
+    host(SERVER, backend).data.serve(fake);
+    const sheet = host(SHEET, backend);
+    const [t] = await sheet.data.tables();
+    expect(t?.key).toEqual(["sku"]);
+    const [placed] = await sheet.data.placeRecord("group:u1", "products", {
+      key: { sku: "B-2" },
+    });
+    expect(placed?.kind).toBe("record");
+    const [binding] = await sheet.data.bindings();
+    expect(binding?.expr).toBe("1");
+    await expect(
+      sheet.data.placeRecord("group:u1", "products", { key: { sku: "Z-9" } }),
+    ).rejects.toThrow(/0 records of products have that key/);
+    await expect(
+      sheet.data.placeRecord("group:u1", "products", { key: { price: 12 } }),
+    ).rejects.toThrow(/no such key/);
+    // A table without a key says none.
+    const other = createDataRegistry();
+    host(SERVER, other).data.serve(products());
+    const [plain] = await host(READER, other).data.tables();
+    expect(plain?.key).toBeUndefined();
+  });
 });
 
 const PAINTER = manifest("media.paged.image", { actions: { register: true } });

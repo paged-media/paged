@@ -633,4 +633,19 @@ fn a_placed_binding_follows_its_key_and_nothing_stands_in_when_it_is_gone__feat_
     let wire = serde_json::to_value(s.kept_placement(&t)).unwrap();
     assert_eq!(wire["kind"], "unresolved");
     assert_eq!(wire["reason"], "no record of q has sku=B-2");
+
+    // A key given as JSON names its one record, or says why it does not.
+    let given = |v: serde_json::Value| serde_json::from_value(v).unwrap();
+    assert_eq!(
+        s.record_for_key(&q(), &given(json!({ "sku": "C-3" }))),
+        Ok(1)
+    );
+    assert_eq!(
+        s.record_for_key(&q(), &given(json!({ "sku": "B-2" }))),
+        Err("no record of q has sku=B-2".to_string())
+    );
+    assert!(s
+        .record_for_key(&q(), &given(json!({ "colour": "red" })))
+        .unwrap_err()
+        .contains("no field"));
 }

@@ -64,7 +64,7 @@ and each one names the plugins that follow it and those that do not.
 | [340](340-the-workspace-and-readout-lanes.md) | The workspace and readout lanes: an edit context's rulers, guides, grid and Info rows | Accepted 2026-10-27 |
 | [341](341-the-clipboard-carries-svg.md) | The clipboard carries SVG: `ClipboardPayload.svg`, `clipboard.svg@1` | Accepted 2026-10-28 |
 | [342](342-a-story-the-document-does-not-hold.md) | A story the document does not hold, laid out and drawn by the engine | Accepted 2026-10-27 |
-| [343](343-the-data-door.md) | The data door: one bundle serves the document's data, any bundle reads, writes and binds it | Accepted 2026-10-24 |
+| [343](343-the-data-door.md) | The data door: one bundle serves the document's data, any bundle reads, writes and binds it | Accepted 2026-10-24 (amended 2026-12-13: a record by its key, ADR 1113) |
 | [344](344-the-actions-door.md) | The actions door: named pure steps, registered by any bundle, run and cached by any | Accepted 2026-10-24 |
 | [345](345-presentations-and-module-views.md) | Presentations and module views: a bundle's surface on the screen, a second window, in place of the canvas | Accepted 2026-10-25; amended 2026-10-30 (the media door, C6) |
 | [346](346-page-layers.md) | A page as layers: the background and each item alone, at one scale | Accepted 2026-10-25; amended 2026-10-28 (paragraph layers) |
@@ -84,6 +84,7 @@ and each one names the plugins that follow it and those that do not.
 | [1110](1110-an-edit-context-names-its-verbs.md) | An edit context names its verbs (`verbs`, `ObjectVerb`): the module's own command for the host's universal object verbs (editor ADR 1242) | Accepted 2026-11-14 |
 | [1111](1111-a-document-names-its-pages.md) | A document names its pages (`pageNoun`, `PageNoun`): while its context holds the document context, the document map, the page lenses, the captions and Go to say "Slide 3" | Accepted 2026-11-14 |
 | [1112](1112-plugins-hold-pageds-object-model.md) | Plug-ins hold paged's object model (`host.model`, `model@1`), answered by the engine's own: every call is one `paged.*` script run, the types are generated from `object-model.json`; a call is a host operation, its run without a wall clock | Accepted 2026-12-06 (amended 2026-12-08) |
+| [1113](1113-a-data-record-is-placed-by-its-key.md) | `data@1` names a record by its key: `DataTableInfo.key`, `placeRecord` by number or `{ key }`; a key no record or several hold is refused (PM-0023) | Accepted 2026-12-13 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

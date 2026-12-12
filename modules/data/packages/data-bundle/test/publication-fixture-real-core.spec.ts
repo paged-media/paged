@@ -122,7 +122,12 @@ describe.skipIf(!ready && !required)(
      *  supplier's update is imported and Update runs (the data door's
      *  refresh: refresh the data, write the document from it). */
     async function designedThenUpdated(
-      opts: { key?: "before" | "after"; update?: string } = {},
+      opts: {
+        key?: "before" | "after";
+        update?: string;
+        /** Place each card by its key, not its number (data ADR 568). */
+        byKey?: boolean;
+      } = {},
     ) {
       expect(
         ready,
@@ -166,7 +171,7 @@ describe.skipIf(!ready && !required)(
         const placed = await data.placeRecord!(
           `textFrame:${frame}`,
           QUERY,
-          record,
+          opts.byKey ? { key: { sku: ["P-100", "P-101"][record]! } } : record,
         );
         expect(placed.map((p) => p.kind)).toEqual([
           "variable",
@@ -264,6 +269,22 @@ describe.skipIf(!ready && !required)(
       expect(r.positions).toEqual([2, 2, 2]);
       expect(r.updated.p100.slice(0, 2)).toEqual(["P-100", "Desk lamp"]);
       expect(r.reported).toEqual([]);
+    });
+
+    it("a record placed by its key is that record and follows it", async () => {
+      const r = await designedThenUpdated({ key: "before", byKey: true });
+      expect(r.designed.p101.slice(0, 2)).toEqual(["P-101", "Floor lamp"]);
+      expect(r.kept).toEqual([P101_KEY, P101_KEY, P101_KEY]);
+      expect(r.updated.p101.slice(0, 2)).toEqual([
+        "P-101",
+        "Brass floor lamp with pleated linen shade",
+      ]);
+    });
+
+    it("a key over a query that names its records by none is refused", async () => {
+      await expect(designedThenUpdated({ byKey: true })).rejects.toThrow(
+        'the query "lighting" names its records by no key',
+      );
     });
 
     it("a key declared after the drop is kept by the records already placed", async () => {

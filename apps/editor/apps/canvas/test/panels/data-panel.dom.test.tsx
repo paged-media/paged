@@ -448,6 +448,35 @@ describe("Data panel", () => {
     ).toBe("false");
   });
 
+  test("over a query that names its records by a key, a row drags its key whatever the order [editor-shell.data-panel]", async () => {
+    covers("panel:paged.data");
+    const { scope } = serve([
+      { ...TABLE, kind: "query", writable: false, key: ["sku"] },
+    ]);
+    const h = await mountPanel(DataPanel, {
+      id: "paged.data",
+      document: "none",
+      scope,
+    });
+    await settle();
+    // Sorted by price, row 1 is C-3 (either way round): its key says so.
+    fireEvent.click(h.root.querySelector("[data-data-header='price']")!);
+    await settle();
+    const row = h.root.querySelector("[data-data-row='1']")!;
+    expect(row.getAttribute("draggable")).toBe("true");
+    const data: Record<string, string> = {};
+    fireEvent.dragStart(row, {
+      dataTransfer: {
+        setData: (type: string, value: string) => void (data[type] = value),
+      },
+    });
+    expect(JSON.parse(data[DATA_RECORD_DRAG_TYPE]!)).toEqual({
+      query: "products",
+      record: 1,
+      key: { sku: "C-3" },
+    });
+  });
+
   test("the first run offers the sample data; loaded, its query's tab shows [editor-shell.data-panel]", async () => {
     covers("panel:paged.data");
     const backend = createDataRegistry();

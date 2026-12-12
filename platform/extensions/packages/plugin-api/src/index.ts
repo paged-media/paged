@@ -259,10 +259,6 @@ export type {
   DataSurface,
   DataService,
   DataServiceHandle,
-  DataTableInfo,
-  DataRange,
-  DataRowEdit,
-  DataWriteResult,
   DataBindingSpec,
   DataBindingInfo,
   DataChange,
@@ -315,6 +311,13 @@ export type {
   BakeContext,
   MenuContribution,
 } from "./host.js";
+export type {
+  DataRange,
+  DataRecordRef,
+  DataRowEdit,
+  DataTableInfo,
+  DataWriteResult,
+} from "./data-tables.js";
 
 export type {
   PanelSchema,

@@ -1,6 +1,6 @@
 # ADR 343 — The data door: one bundle serves the document's data, any bundle reads, writes and binds it
 
-- **Status:** Accepted 2026-10-24.
+- **Status:** Accepted 2026-10-24. Amended 2026-12-13: a record is placed by its number or its key (ADR 1113).
 - **Scope:** `DataSurface`, `DataService` and their types in `packages/plugin-api/src/host.ts`;
   `capabilities.data` (`manifest.ts`, `manifest.schema.json`, `bin/paged-plugin.mjs`);
   `packages/plugin-sdk/src/doors-data-actions.ts` (`createDataRegistry`, the gated surface),
@@ -97,3 +97,8 @@ path PM-0015 names.
   what the door has no member for (Data Merge, batch plans). The engine's `paged data` verbs
   (core ADR 1014) read and apply a document's bindings without the module.
 - plugin-sdk and plugin-api 0.74.3-canary.18.
+
+## Amendment (2026-12-13): a record by its key
+
+`placeRecord` takes a record's number or its key, and a query table says which fields name its
+records (`DataTableInfo.key`): [ADR 1113](1113-a-data-record-is-placed-by-its-key.md).

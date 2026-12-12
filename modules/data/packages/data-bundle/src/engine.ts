@@ -112,6 +112,12 @@ export interface DataEngineLike {
   /** Place a binding at a record: it keeps that record's key and follows
    *  it. The key, or null when its query declares none. */
   place_binding_at?(binding: string, record: number): RecordKeyJson | null;
+  /** The one record a key (`{field: value}`) names in a query's result;
+   *  throws why there is none or more than one. */
+  record_for_key?(
+    query: string,
+    key: Readonly<Record<string, unknown>>,
+  ): number;
   /** Where a binding that keeps a record key resolves now, or null when it
    *  keeps none. */
   kept_placement?(binding: string): KeptPlacement | null;

@@ -116,7 +116,14 @@ export async function placeDropped(
         ? t(M.placeFailed, { field: drop.field, reason })
         : drop.kind === "table"
           ? t(M.tableFailed, { query: drop.query, reason })
-          : t(M.recordFailed, { record: drop.record + 1, reason }),
+          : t(M.recordFailed, {
+              record: drop.key
+                ? Object.entries(drop.key)
+                    .map(([f, v]) => `${f}=${String(v)}`)
+                    .join(", ")
+                : drop.record + 1,
+              reason,
+            }),
   });
   const can =
     drop.kind === "field"
@@ -144,7 +151,7 @@ export async function placeDropped(
     return await service.placeRecord!(
       hit.group ?? hit.item,
       drop.query,
-      drop.record,
+      drop.key ? { key: drop.key } : drop.record,
     );
   } catch (e) {
     return fail(reasonOf(e));

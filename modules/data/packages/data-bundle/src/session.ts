@@ -45,6 +45,7 @@ import { readLiveChain } from "./live-chain";
 import type {
   BundleHost,
   DataIssue,
+  DataRecordRef,
   DataProviderHandle,
   DataProviderRegistration,
   ElementId,
@@ -555,13 +556,12 @@ export interface DataSourceSession
     fields: readonly string[],
     target: ElementId,
   ): Promise<{ binding: string; kind: string }>;
-  /** Editor ADR 291: a record dropped on a design (a group or a frame):
-   *  each `<<field>>` of its text frames becomes a variable showing that
-   *  record's field, a graphic frame named `<<@field>>` its picture
-   *  (`drop-place.ts`). Refused when the design holds no `<<field>>`. */
+  /** Editor ADR 291: a record (its number, or its key: data ADR 568) dropped
+   *  on a design fills each `<<field>>` of its text frames and each graphic
+   *  frame named `<<@field>>` (`drop-place.ts`); refused when there is none. */
   placeRecord(
     query: string,
-    record: number,
+    record: number | DataRecordRef,
     target: ElementId,
   ): Promise<{ binding: string; kind: string }[]>;
   /** Editor ADR 291's first run: a small product list as a source and a

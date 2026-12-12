@@ -64,10 +64,13 @@ export interface DataTableDrag {
  *  JSON, filling the design (a group, a frame) it is dropped on. */
 export const DATA_RECORD_DRAG_TYPE = "application/x-paged-data-record";
 
-/** One record dragged out of the Data panel (0-based). */
+/** One record dragged out of the Data panel (0-based), with its key where
+ *  the query names its records by one (data ADR 568): then the key, not the
+ *  row's place, says which record it is. */
 export interface DataRecordDrag {
   query: string;
   record: number;
+  key?: Readonly<Record<string, string | number | boolean>>;
 }
 
 /** What was dropped on the document viewport. */
@@ -109,8 +112,19 @@ function dropOf(type: string, data: string): DataDrop | null {
       raw.fields.every((f) => typeof f === "string")
       ? { kind: "table", query, fields: raw.fields as string[] }
       : null;
-  return Number.isInteger(raw.record) && (raw.record as number) >= 0
-    ? { kind: "record", query, record: raw.record as number }
+  if (!Number.isInteger(raw.record) || (raw.record as number) < 0) return null;
+  const record = raw.record as number;
+  if (raw.key === undefined) return { kind: "record", query, record };
+  const key = raw.key as Record<string, unknown> | null;
+  const values = key && typeof key === "object" ? Object.values(key) : [];
+  return values.length > 0 &&
+    values.every((v) => ["string", "number", "boolean"].includes(typeof v))
+    ? {
+        kind: "record",
+        query,
+        record,
+        key: key as Record<string, string | number | boolean>,
+      }
     : null;
 }
 

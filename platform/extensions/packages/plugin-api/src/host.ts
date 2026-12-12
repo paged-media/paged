@@ -90,6 +90,13 @@ import type {
 import type { ClipboardSurface } from "./clipboard.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
+import type {
+  DataRange,
+  DataRecordRef,
+  DataRowEdit,
+  DataTableInfo,
+  DataWriteResult,
+} from "./data-tables.js";
 import type { CommentAnchorContribution, CommentsSurface } from "./comments.js";
 import type {
   WorkbookEditorContribution,
@@ -3411,37 +3418,6 @@ export interface LossReport {
 // fans out changes. The record shape is the provider shape above, so a
 // consumer of `dataProviders@1` reads `data@1` with the same code.
 
-/** One table of the document's data: an imported source or a query. */
-export interface DataTableInfo {
-  name: string;
-  kind: "source" | "query";
-  schema: ProviderSchema;
-  rowCount: number;
-  /** An opaque content etag; it changes whenever the rows do. */
-  revision: string;
-  /** Whether `write` accepts edits to it (a source table, not a query). */
-  writable: boolean;
-}
-
-/** A window of a table's rows (`offset` from 0, at most `limit`). */
-export interface DataRange {
-  offset?: number;
-  limit?: number;
-}
-
-/** One edit of a table's rows. `row` is the 0-based row of the table as
- *  `records` returned it at the revision the edit was made against. */
-export type DataRowEdit =
-  | { op: "set"; row: number; field: string; value: unknown }
-  | { op: "insert"; values: Readonly<Record<string, unknown>> }
-  | { op: "delete"; row: number };
-
-/** What a write left behind. */
-export interface DataWriteResult {
-  revision: string;
-  rowCount: number;
-}
-
 /** A binding of one object property to data: `target` is an address or a
  *  selector (ADR 131), `path` a property path of it (ADR 132), `expr` an
  *  expression of the binding language over `query`'s fields. */
@@ -3507,11 +3483,14 @@ export interface DataService {
   ): Promise<DataPlaced>;
   /** Fill a design with one record (a grid row dropped on a group or a
    *  frame): every `<<field>>` written in its text frames, as Data Merge
-   *  reads them, becomes that record's field. */
+   *  reads them, becomes that record's field. The record is its 0-based
+   *  number, or its key where the table names one (`DataTableInfo.key`):
+   *  placed by its key, it follows that key; a key no record or several
+   *  hold is refused. */
   placeRecord?(
     target: string,
     query: string,
-    record: number,
+    record: number | DataRecordRef,
   ): Promise<readonly DataPlaced[]>;
   /** How the data is made: each source, query and transform with what it
    *  reads, in the order a refresh runs them (the Data panel's pipeline). */
@@ -3703,11 +3682,12 @@ export interface DataSurface {
     query: string,
     fields?: readonly string[],
   ): Promise<DataPlaced>;
-  /** Fill a design's `<<field>>`s with one record (`bind`). */
+  /** Fill a design's `<<field>>`s with one record, by its number or its
+   *  key (`bind`). */
   placeRecord(
     target: string,
     query: string,
-    record: number,
+    record: number | DataRecordRef,
   ): Promise<readonly DataPlaced[]>;
   /** The sources, queries and transforms, in refresh order (`read`). */
   pipeline(): Promise<readonly DataPipelineStep[]>;

@@ -22,6 +22,7 @@ paged-data-query = { path = "../../../engine/core/crates/paged-data-query" }
 paged-data-store = { path = "../../../engine/core/crates/paged-data-store" }
 paged-data-session = { path = "../../../engine/core/crates/paged-data-session" }
 serde.workspace = true
+serde_json = { version = "1", features = ["float_roundtrip"] }
 
 [target.'cfg(target_arch = "wasm32")'.dependencies]
 wasm-bindgen.workspace = true

@@ -344,6 +344,15 @@ mod wasm {
             )
         }
 
+        /// The one record a key (`{field: value}`) names in a query's
+        /// result; throws why there is none or more than one.
+        pub fn record_for_key(&self, query: &str, key: JsValue) -> Result<usize, JsValue> {
+            let given: std::collections::BTreeMap<String, serde_json::Value> = from_js(key)?;
+            self.session
+                .record_for_key(&QueryId::from(query), &given)
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
         /// Where a binding that keeps a record key resolves now
         /// (`{kind: "at", record, key}` or `{kind: "unresolved", reason}`),
         /// or `null` when it keeps no key.

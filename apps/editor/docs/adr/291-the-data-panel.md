@@ -244,5 +244,6 @@ position, and follows it through the data's updates (data
 [ADR 568](../../../../modules/data/docs/adr/568-a-placed-record-follows-its-key.md)); a key the data
 no longer holds, or holds twice, leaves the design as it was and says why. The key is declared in
 the data module's query panel, from the field it suggests. Over a query without a key a dropped
-record is still its position. The output scope and drops that carry keys from the grid are still
-to come.
+record is still its position. Over a query with a key, a grid row drags in any sort or filter and
+carries its record's key (`DataRecordDrag.key`), and the drop places the record by it
+(extensions ADR 1113). The output scope is still to come.

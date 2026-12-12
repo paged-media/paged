@@ -94,6 +94,9 @@ export interface FakeDataTable {
   rows: readonly Readonly<Record<string, unknown>>[];
   /** A query table is read-only (`write` refuses it). Default `"source"`. */
   kind?: "source" | "query";
+  /** The fields its records are named by: `placeRecord` then takes a
+   *  record by its key. */
+  key?: readonly string[];
 }
 
 /**
@@ -161,6 +164,7 @@ export function fakeDataService(
       rowCount: t.rows.length,
       revision: String(t.revision),
       writable: (t.kind ?? "source") === "source",
+      ...(t.key && t.key.length > 0 ? { key: [...t.key] } : {}),
     };
   };
   return {
@@ -255,10 +259,25 @@ export function fakeDataService(
       });
       return { binding: b.id, kind: "table" };
     },
-    async placeRecord(address, query, row) {
+    async placeRecord(address, query, which) {
       target(address);
-      if (!table(query).rows[row])
-        throw new Error(`${query} has no record ${row}`);
+      const t = table(query);
+      let row: number;
+      if (typeof which === "number") row = which;
+      else {
+        const named = Object.entries(which.key);
+        const fields = new Set(named.map(([f]) => f));
+        const keyed = (t.key ?? []).length === fields.size;
+        if (!keyed || !(t.key ?? []).every((f) => fields.has(f)))
+          throw new Error(`${query} names its records by no such key`);
+        const rows = t.rows.flatMap((r, i) =>
+          named.every(([f, v]) => r[f] === v) ? [i] : [],
+        );
+        if (rows.length !== 1)
+          throw new Error(`${rows.length} records of ${query} have that key`);
+        row = rows[0]!;
+      }
+      if (!t.rows[row]) throw new Error(`${query} has no record ${row}`);
       const b = record({
         target: address,
         path: "record",
