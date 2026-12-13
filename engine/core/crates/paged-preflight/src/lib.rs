@@ -163,6 +163,11 @@ pub struct Finding {
     /// the binding, its query, the record and the record's key.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub context: Option<FindingContext>,
+    /// The values its message is made of, by name (editor ADR 1244), for a
+    /// surface that words the finding in its own language: a contract
+    /// finding's pages, sizes, profiles, fonts and resolutions.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub detail: Option<serde_json::Value>,
 }
 
 /// What a data finding is about.
@@ -295,6 +300,7 @@ pub fn preflight(
             page: drawn_on.get(frame).copied(),
             subject: Some(l.uri.clone()),
             context: None,
+            detail: None,
         });
     }
     // Fonts, as the missing-font report has them: a face of the family in
@@ -326,6 +332,7 @@ pub fn preflight(
             page: None,
             subject: Some(f.family.clone()),
             context: None,
+            detail: None,
         });
     }
     // The build's findings.
@@ -376,6 +383,7 @@ pub fn preflight(
             page: page_of_index(d.page_index),
             subject: d.uri.clone(),
             context: None,
+            detail: None,
         });
     }
     // A template's own findings (engine ADR 1001).
@@ -392,6 +400,7 @@ pub fn preflight(
             page: None,
             subject: t.field,
             context: None,
+            detail: None,
         });
     }
     // Errors first, then by rule as the profile lists them, then by page.

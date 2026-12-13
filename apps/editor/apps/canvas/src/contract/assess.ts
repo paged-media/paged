@@ -34,6 +34,11 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
+import {
+  elementOfItem,
+  type EngineContractCheck,
+  type EngineFinding,
+} from "./engine-check";
 import type { PublicationContract } from "./model";
 
 export type ContractLevel = "blocker" | "warning" | "info" | "ok";
@@ -126,16 +131,181 @@ export const CONTRACT_WORDS = defineMessages("app.contractCheck", {
   dataPanel: "Data",
   templatePanel: "Template",
   contractPanel: "Publication contract",
+  checking: "Checking the document against its contract…",
+  engineFailed: "The engine could not check the contract: {error}",
 });
 
 const W = CONTRACT_WORDS;
 
-const near = (a: number, b: number) => Math.abs(a - b) <= 0.5;
+const round2 = (n: number) => Math.round(n * 100) / 100;
+
+/** A detail value as a list (of numbers, names). */
+function list(v: unknown): unknown[] {
+  return Array.isArray(v) ? v : [];
+}
+
+/** The engine's findings of `rule`, none while it has not answered. */
+function engineFindings(
+  engine: EngineContractCheck | null,
+  rule: string,
+): EngineFinding[] {
+  return engine && "findings" in engine
+    ? engine.findings.filter((f) => f.rule === rule)
+    : [];
+}
+
+/** The contract's requirements on the document, from the engine's findings. */
+function engineChecks(
+  contract: PublicationContract,
+  facts: ContractFacts,
+  findings: readonly EngineFinding[],
+): ContractCheck[] {
+  const of = (rule: string) => findings.filter((f) => f.rule === rule);
+  const items = (fs: readonly EngineFinding[]) =>
+    fs.flatMap((f) => {
+      const el = elementOfItem(f.item);
+      return el ? [el] : [];
+    });
+  const setup = { label: t(W.documentSetup), panel: "paged.document-setup" };
+  const linksFix = { label: t(W.linksPanel), panel: "paged.links" };
+  const checks: ContractCheck[] = [];
+  if (contract.page) {
+    const w = round2(contract.page.widthPt);
+    const h = round2(contract.page.heightPt);
+    const off = of("contract.page")
+      .flatMap((f) => list(f.detail?.["pages"]))
+      .filter((n): n is number => typeof n === "number")
+      .map((n) => n - 1);
+    checks.push(
+      off.length
+        ? {
+            id: "page-size",
+            level: "blocker",
+            text: t(W.pageSize, {
+              count: off.length,
+              pages: off
+                .slice(0, 6)
+                .map((i) => i + 1)
+                .join(", "),
+              w,
+              h,
+            }),
+            fix: setup,
+            pages: off,
+          }
+        : { id: "page-size", level: "ok", text: t(W.pageSizeOk, { w, h }) },
+    );
+  }
+  if (contract.bleedPt !== undefined && contract.bleedPt > 0) {
+    const want = contract.bleedPt;
+    const short = of("contract.bleed")[0];
+    checks.push(
+      short
+        ? {
+            id: "bleed",
+            level: "blocker",
+            text: t(W.bleed, {
+              have: round2(Number(short.detail?.["havePt"] ?? 0)),
+              want,
+            }),
+            fix: setup,
+          }
+        : { id: "bleed", level: "ok", text: t(W.bleedOk, { want }) },
+    );
+  }
+  if (contract.outputIntent?.required || contract.outputIntent?.profile) {
+    const wrong = of("contract.outputIntent")[0];
+    const have = wrong?.detail?.["have"];
+    const fix = { label: t(W.colorSettings), panel: "paged.color-settings" };
+    checks.push(
+      !wrong
+        ? {
+            id: "output-intent",
+            level: "ok",
+            text: t(W.intentOk, { have: workingProfileLabel(facts.print) }),
+          }
+        : typeof have === "string"
+          ? {
+              id: "output-intent",
+              level: "blocker",
+              text: t(W.intentWrong, {
+                have,
+                want: String(wrong.detail?.["want"] ?? ""),
+              }),
+              fix,
+            }
+          : {
+              id: "output-intent",
+              level: "blocker",
+              text: t(W.intentMissing),
+              fix,
+            },
+    );
+  }
+  if (contract.noRgbImages) {
+    const rgb = of("contract.rgb");
+    checks.push(
+      rgb.length
+        ? {
+            id: "rgb",
+            level: "blocker",
+            text: t(W.rgb, { count: rgb.length }),
+            fix: linksFix,
+            items: items(rgb),
+          }
+        : { id: "rgb", level: "ok", text: t(W.rgbOk) },
+    );
+  }
+  if (contract.fonts?.allowed?.length) {
+    const outside = of("contract.fonts").flatMap((f) =>
+      list(f.detail?.["outside"]),
+    );
+    checks.push(
+      outside.length
+        ? {
+            id: "fonts-allowed",
+            level: "blocker",
+            text: t(W.fontsNotAllowed, { families: outside.join(", ") }),
+            fix: { label: t(W.fontsPanel), panel: "paged.fonts" },
+          }
+        : { id: "fonts-allowed", level: "ok", text: t(W.fontsAllowedOk) },
+    );
+  }
+  const minPpi = contract.minImagePpi;
+  if (minPpi !== undefined) {
+    const ppi = of("contract.ppi");
+    const low = ppi.filter((f) => typeof f.detail?.["ppi"] === "number");
+    const unknown = ppi.reduce(
+      (n, f) => n + Number(f.detail?.["unknown"] ?? 0),
+      0,
+    );
+    checks.push(
+      low.length
+        ? {
+            id: "image-ppi",
+            level: "blocker",
+            text: t(W.ppi, { count: low.length, ppi: minPpi }),
+            fix: linksFix,
+            // Below 150 ppi Publication health says so already.
+            items: items(low.filter((f) => Number(f.detail?.["ppi"]) >= 150)),
+          }
+        : { id: "image-ppi", level: "ok", text: t(W.ppiOk, { ppi: minPpi }) },
+    );
+    if (unknown > 0)
+      checks.push({
+        id: "image-ppi-unknown",
+        level: "info",
+        text: t(W.ppiUnknown, { count: unknown }),
+      });
+  }
+  return checks;
+}
 
 /** Assess `facts` against `contract`: blockers first. */
 export function assessContract(
   contract: PublicationContract,
   facts: ContractFacts,
+  engine: EngineContractCheck | null,
 ): ContractAssessment {
   if (!facts.loaded)
     return {
@@ -143,6 +313,10 @@ export function assessContract(
       checks: [{ id: "document", level: "blocker", text: t(W.noDocument) }],
     };
   const checks: ContractCheck[] = [];
+  const missingFonts = engineFindings(engine, "contract.fonts").reduce(
+    (n, f) => n + list(f.detail?.["missing"]).length,
+    0,
+  );
   // The export's own check, on the contract's standard and the document's
   // bleed: its blockers and warnings, as it words them.
   const minPpi = contract.minImagePpi;
@@ -172,9 +346,10 @@ export function assessContract(
   )) {
     // The contract's own resolution floor replaces the export's 150 ppi.
     if (c.id === "resolution" && minPpi !== undefined) continue;
-    // Missing fonts: a blocker when the contract needs every font.
+    // Missing fonts: a blocker when the engine says the contract needs
+    // every font and one is missing.
     const level =
-      c.id === "fonts" && c.level === "warning" && contract.fonts?.available
+      c.id === "fonts" && c.level === "warning" && missingFonts > 0
         ? "blocker"
         : c.level;
     checks.push({
@@ -182,9 +357,7 @@ export function assessContract(
       level,
       text:
         c.id === "fonts" && level === "blocker"
-          ? t(W.fontsMissing, {
-              count: (facts.fonts ?? []).filter((f) => f.isMissing).length,
-            })
+          ? t(W.fontsMissing, { count: missingFonts })
           : c.text,
       ...(c.fix ? { fix: c.fix } : {}),
       // Fonts, links, resolution and overset are Publication health's own.
@@ -192,151 +365,18 @@ export function assessContract(
     });
   }
 
-  const pages = facts.pages ?? [];
-  if (contract.page) {
-    const { widthPt: w, heightPt: h } = contract.page;
-    const off = pages
-      .map((p, i) => (near(p.sizePt[0], w) && near(p.sizePt[1], h) ? -1 : i))
-      .filter((i) => i >= 0);
-    checks.push(
-      off.length
-        ? {
-            id: "page-size",
-            level: "blocker",
-            text: t(W.pageSize, {
-              count: off.length,
-              pages: off
-                .slice(0, 6)
-                .map((i) => i + 1)
-                .join(", "),
-              w: Math.round(w * 100) / 100,
-              h: Math.round(h * 100) / 100,
-            }),
-            fix: { label: t(W.documentSetup), panel: "paged.document-setup" },
-            pages: off,
-          }
-        : {
-            id: "page-size",
-            level: "ok",
-            text: t(W.pageSizeOk, {
-              w: Math.round(w * 100) / 100,
-              h: Math.round(h * 100) / 100,
-            }),
-          },
-    );
-  }
-  if (contract.bleedPt !== undefined && contract.bleedPt > 0) {
-    const want = contract.bleedPt;
-    const have = pages.length
-      ? Math.min(
-          ...pages.map((p) =>
-            Math.min(
-              p.bleedTopPt ?? 0,
-              p.bleedLeftPt ?? 0,
-              p.bleedBottomPt ?? 0,
-              p.bleedRightPt ?? 0,
-            ),
-          ),
-        )
-      : 0;
-    checks.push(
-      have + 0.01 < want
-        ? {
-            id: "bleed",
-            level: "blocker",
-            text: t(W.bleed, { have: Math.round(have * 100) / 100, want }),
-            fix: { label: t(W.documentSetup), panel: "paged.document-setup" },
-          }
-        : { id: "bleed", level: "ok", text: t(W.bleedOk, { want }) },
-    );
-  }
-  if (contract.outputIntent?.required) {
-    const have = workingProfileLabel(facts.print);
-    const want = contract.outputIntent.profile;
-    if (!facts.print.profileActive)
-      checks.push({
-        id: "output-intent",
-        level: "blocker",
-        text: t(W.intentMissing),
-        fix: { label: t(W.colorSettings), panel: "paged.color-settings" },
-      });
-    else if (want && !have.toLowerCase().includes(want.toLowerCase()))
-      checks.push({
-        id: "output-intent",
-        level: "blocker",
-        text: t(W.intentWrong, { have, want }),
-        fix: { label: t(W.colorSettings), panel: "paged.color-settings" },
-      });
-    else
-      checks.push({
-        id: "output-intent",
-        level: "ok",
-        text: t(W.intentOk, { have }),
-      });
-  }
-  const links = facts.links ?? [];
-  if (contract.noRgbImages) {
-    const rgb = links.filter(
-      (l) => (l.colorspace ?? "").toUpperCase() === "RGB",
-    );
-    checks.push(
-      rgb.length
-        ? {
-            id: "rgb",
-            level: "blocker",
-            text: t(W.rgb, { count: rgb.length }),
-            fix: { label: t(W.linksPanel), panel: "paged.links" },
-            items: rgb.flatMap((l) => (l.element ? [l.element] : [])),
-          }
-        : { id: "rgb", level: "ok", text: t(W.rgbOk) },
-    );
-  }
-  if (contract.fonts?.allowed?.length) {
-    const allowed = new Set(contract.fonts.allowed.map((f) => f.toLowerCase()));
-    const outside = [
-      ...new Set(
-        (facts.fonts ?? [])
-          .map((f) => f.family)
-          .filter((f) => !allowed.has(f.toLowerCase())),
-      ),
-    ];
-    checks.push(
-      outside.length
-        ? {
-            id: "fonts-allowed",
-            level: "blocker",
-            text: t(W.fontsNotAllowed, { families: outside.join(", ") }),
-            fix: { label: t(W.fontsPanel), panel: "paged.fonts" },
-          }
-        : { id: "fonts-allowed", level: "ok", text: t(W.fontsAllowedOk) },
-    );
-  }
-  if (minPpi !== undefined) {
-    const placed = links.filter((l) => l.status !== "missing");
-    const low = placed.filter(
-      (l) => l.effectivePpi != null && l.effectivePpi < minPpi,
-    );
-    const unknown = placed.filter((l) => l.effectivePpi == null).length;
-    checks.push(
-      low.length
-        ? {
-            id: "image-ppi",
-            level: "blocker",
-            text: t(W.ppi, { count: low.length, ppi: minPpi }),
-            fix: { label: t(W.linksPanel), panel: "paged.links" },
-            // Below 150 ppi Publication health says so already.
-            items: low
-              .filter((l) => (l.effectivePpi ?? 0) >= 150)
-              .flatMap((l) => (l.element ? [l.element] : [])),
-          }
-        : { id: "image-ppi", level: "ok", text: t(W.ppiOk, { ppi: minPpi }) },
-    );
-    if (unknown > 0)
-      checks.push({
-        id: "image-ppi-unknown",
-        level: "info",
-        text: t(W.ppiUnknown, { count: unknown }),
-      });
+  // The document's own requirements are the engine's to check (editor ADR
+  // 1244): its findings, worded here; nothing below re-checks the facts.
+  if (engine === null) {
+    checks.push({ id: "engine", level: "info", text: t(W.checking) });
+  } else if ("error" in engine) {
+    checks.push({
+      id: "engine",
+      level: "warning",
+      text: t(W.engineFailed, { error: engine.error }),
+    });
+  } else {
+    checks.push(...engineChecks(contract, facts, engine.findings));
   }
   if (contract.dataComplete) {
     if (facts.emptyRequiredFields > 0)
@@ -387,7 +427,7 @@ export function assessContract(
   checks.sort((x, y) => rank[x.level] - rank[y.level]);
   const readiness: Readiness = checks.some((c) => c.level === "blocker")
     ? "blocked"
-    : checks.some((c) => c.level === "warning")
+    : checks.some((c) => c.level === "warning") || engine === null
       ? "attention"
       : approvedFresh
         ? "approved"

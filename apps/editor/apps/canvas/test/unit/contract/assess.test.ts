@@ -19,8 +19,8 @@
 
 // The living publication contract (editor ADR 1236): the contract is read
 // field by field; the assessment reuses the export's own readiness check
-// (one checker, not two) and adds what the contract promises beyond it;
-// its readiness reacts to the document's facts.
+// and words what the engine's contract check found (editor ADR 1244): one
+// checker, not two.
 
 import { describe, expect, test } from "bun:test";
 
@@ -30,6 +30,10 @@ import {
   assessContract,
   type ContractFacts,
 } from "../../../src/contract/assess";
+import type {
+  EngineContractCheck,
+  EngineFinding,
+} from "../../../src/contract/engine-check";
 import {
   CONTRACT_LABEL,
   contractMutation,
@@ -76,6 +80,22 @@ function facts(over: Partial<ContractFacts> = {}): ContractFacts {
   };
 }
 
+/** A finding of the engine's contract check, as it answers one. */
+const found = (
+  rule: string,
+  detail: Record<string, unknown>,
+  item?: string,
+): EngineFinding => ({
+  rule,
+  severity: "error",
+  message: rule,
+  detail,
+  ...(item ? { item } : {}),
+});
+
+/** The engine found nothing. */
+const clean: EngineContractCheck = { findings: [] };
+
 const contract: PublicationContract = {
   standard: "pdfx4",
   page: { widthPt: 612, heightPt: 792 },
@@ -117,7 +137,7 @@ describe("the publication contract", () => {
   });
 
   test("a document that meets it is ready; approved, it is approved", () => {
-    const ready = assessContract(contract, facts());
+    const ready = assessContract(contract, facts(), clean);
     expect(ready.readiness).toBe("ready");
     expect(ready.checks.filter((c) => c.level === "blocker")).toEqual([]);
     expect(ready.checks.find((c) => c.id === "approval")?.level).toBe("info");
@@ -127,6 +147,7 @@ describe("the publication contract", () => {
         approval: { status: "approved", reviewers: [], by: "Kim", at: 1 },
       },
       facts(),
+      clean,
     );
     expect(approved.readiness).toBe("approved");
     // Edited after the approval: the approval is for an earlier state.
@@ -136,8 +157,21 @@ describe("the publication contract", () => {
         approval: { status: "approved", reviewers: [], by: "Kim", at: 1 },
       },
       facts({ editedSinceApproval: true }),
+      clean,
     );
     expect(stale.readiness).toBe("attention");
+  });
+
+  test("until the engine answers the document is not ready; a failed check says why", () => {
+    const pending = assessContract(contract, facts(), null);
+    expect(pending.readiness).toBe("attention");
+    expect(pending.checks.find((c) => c.id === "engine")?.level).toBe("info");
+    expect(pending.checks.some((c) => c.id === "page-size")).toBe(false);
+    const failed = assessContract(contract, facts(), { error: "no document" });
+    expect(failed.checks.find((c) => c.id === "engine")).toMatchObject({
+      level: "warning",
+    });
+    expect(failed.readiness).toBe("attention");
   });
 
   test("each requirement it promises is checked against the document", () => {
@@ -166,16 +200,30 @@ describe("the publication contract", () => {
         ],
         emptyRequiredFields: 2,
       }),
+      {
+        findings: [
+          found("contract.page", { pages: [2], widthPt: 612, heightPt: 792 }),
+          found("contract.bleed", { havePt: 3, wantPt: 9 }),
+          found("contract.outputIntent", { have: null, want: "Coated" }),
+          found("contract.rgb", {}, "rectangle:r1"),
+          found("contract.fonts", { missing: ["Comic Sans"] }),
+          found("contract.fonts", { outside: ["Comic Sans"] }),
+          found("contract.ppi", { ppi: 200, min: 300 }, "rectangle:r1"),
+          found("contract.ppi", { ppi: 120, min: 300 }, "rectangle:r2"),
+        ],
+      },
     );
     expect(a.readiness).toBe("blocked");
     const level = (id: string) => a.checks.find((c) => c.id === id)?.level;
     // The export's own check: PDF/X-4 cannot be met without an intent.
     expect(level("export-standard")).toBe("blocker");
-    // The contract needs every font: the export's warning is a blocker.
+    // The engine says the contract needs every font: the export's warning
+    // is a blocker.
     expect(level("export-fonts")).toBe("blocker");
     expect(level("page-size")).toBe("blocker");
     expect(a.checks.find((c) => c.id === "page-size")?.pages).toEqual([1]);
     expect(level("bleed")).toBe("blocker");
+    expect(a.checks.find((c) => c.id === "bleed")?.text).toContain("3 pt");
     expect(level("output-intent")).toBe("blocker");
     expect(level("rgb")).toBe("blocker");
     expect(level("fonts-allowed")).toBe("blocker");
@@ -183,6 +231,9 @@ describe("the publication contract", () => {
       "Comic Sans",
     );
     expect(level("image-ppi")).toBe("blocker");
+    expect(a.checks.find((c) => c.id === "rgb")?.items).toEqual([
+      { kind: "rectangle", id: "r1" },
+    ]);
     // The contract's own floor replaces the export's 150 ppi check.
     expect(a.checks.some((c) => c.id === "export-resolution")).toBe(false);
     expect(level("data-fields")).toBe("blocker");
@@ -212,6 +263,15 @@ describe("the publication contract", () => {
           },
         ],
       }),
+      {
+        findings: [
+          found("contract.page", { pages: [2], widthPt: 612, heightPt: 792 }),
+          found("contract.fonts", { missing: ["Comic Sans"] }),
+          found("contract.fonts", { outside: ["Comic Sans"] }),
+          found("contract.ppi", { ppi: 200, min: 300 }, "rectangle:r1"),
+          found("contract.ppi", { ppi: 100, min: 300 }, "rectangle:r2"),
+        ],
+      },
     );
     const issues = contractIssues(a, ["p1", "p2"]);
     expect(issues.map((i) => [i.id, i.severity, i.pageIndex ?? null])).toEqual([

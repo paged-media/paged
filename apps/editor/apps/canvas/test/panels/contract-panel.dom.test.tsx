@@ -57,9 +57,13 @@ describe("Publication contract", () => {
     await h.settle();
     const before = await undoLen(h.client);
     await h.user.click(h.root.querySelector("[data-contract-create]")!);
+    // The engine checks it (editor ADR 1244): ready once it has answered.
     await until(
       h,
-      () => h.root.querySelector("[data-contract-readiness]") !== null,
+      () =>
+        h.root
+          .querySelector("[data-contract-panel]")
+          ?.getAttribute("data-contract-readiness") === "ready",
     );
     expect(await undoLen(h.client)).toBe(before + 1);
     const panel = h.root.querySelector("[data-contract-panel]")!;

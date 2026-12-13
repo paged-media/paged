@@ -203,7 +203,10 @@ What landed, and how it departs from section 5 where the code showed a better wa
   (engine ADR 1360, amendment): a retry answers the job it made, another request under the id is
   refused.
 
+The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the
+`contract` profile after each change and the editor words its findings from their `detail`.
+The data door's fields read are the engine's parse.
+
 Not yet: moving the module's writers to the engine (D9); kept text per record for a binding that
-shows many records; the editor's contract panel reading the engine's
-report (editor ADR 1244); composition and Repeat with data (engine ADR 1385, data ADR 571,
+shows many records; composition and Repeat with data (engine ADR 1385, data ADR 571,
 editor ADR 1245); sign-off in the editor and run inputs as a repository release (D7).

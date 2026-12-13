@@ -3851,6 +3851,8 @@
   "app.contractCheck.dataPanel": "Daten",
   "app.contractCheck.templatePanel": "Vorlage",
   "app.contractCheck.contractPanel": "Publikationsvertrag",
+  "app.contractCheck.checking": "Das Dokument wird gegen seinen Vertrag geprüft …",
+  "app.contractCheck.engineFailed": "Die Engine konnte den Vertrag nicht prüfen: {error}",
   "app.contractActions.write": "den Publikationsvertrag ändern",
   "app.contractActions.refused": "die Engine hat die Änderung abgelehnt",
   "app.contractActions.approve": "die Publikation freigeben",

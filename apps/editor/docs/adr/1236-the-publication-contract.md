@@ -76,5 +76,6 @@ work, with approval as part of the record.
 
 The engine reads the `x-paged:contract` label and checks its promises in preflight's `contract`
 profile (engine ADR 1384, with this panel's levels), so a production run and a headless check
-read the same answer; a candidate checks complete data from its data run. The panel still
-assesses in TypeScript until it reads the engine's report (editor ADR 1244).
+read the same answer; a candidate checks complete data from its data run. The panel reads the
+engine's report since [ADR 1244](1244-the-publication-contract-is-checked-by-the-engine.md): it
+words the engine's findings and no longer checks the document's facts itself.

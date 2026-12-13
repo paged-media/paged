@@ -66,6 +66,10 @@ import {
   type ContractAssessment,
   type ContractFacts,
 } from "./assess";
+import {
+  checkContractOnEngine,
+  type EngineContractCheck,
+} from "./engine-check";
 import { contractOfMeta, type PublicationContract } from "./model";
 
 /** The panel the badge and the issues open. */
@@ -242,6 +246,35 @@ export function usePublicationContractSource(): void {
     [client],
   );
   const edited = watch.key !== null && watch.key === approval && watch.edited;
+  // The engine checks the document against its contract (editor ADR 1244)
+  // after each change of either; a script that wrote nothing, as the check
+  // itself, is no change.
+  const [revision, setRevision] = useState(0);
+  useEffect(
+    () =>
+      client.subscribe((msg) => {
+        if (!changesTheDocument(msg)) return;
+        if (msg.kind === "scriptResult" && !msg.payload.writes) return;
+        setRevision((r) => r + 1);
+      }),
+    [client],
+  );
+  const checkKey = contract ? `${revision}|${JSON.stringify(contract)}` : null;
+  const [engine, setEngine] = useState<EngineContractCheck | null>(null);
+  useEffect(() => {
+    if (checkKey === null) return;
+    let live = true;
+    const timer = setTimeout(() => {
+      checkContractOnEngine(client).then(
+        (check) => live && setEngine(check),
+        (e: unknown) => live && setEngine({ error: String(e) }),
+      );
+    }, 150);
+    return () => {
+      live = false;
+      clearTimeout(timer);
+    };
+  }, [client, checkKey]);
   const dataIssues = problems.filter(
     (p) => p.bundleId === "media.paged.data" && p.severity !== "info",
   ).length;
@@ -255,7 +288,7 @@ export function usePublicationContractSource(): void {
     dataIssues,
     editedSinceApproval: edited,
   });
-  const assessment = contract ? assessContract(contract, facts) : null;
+  const assessment = contract ? assessContract(contract, facts, engine) : null;
   const pageIds = (pages ?? []).map((p) => p.selfId);
   const published = JSON.stringify({ contract, assessment, pageIds });
   useEffect(() => {

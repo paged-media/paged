@@ -124,6 +124,7 @@ fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
         page: None,
         subject: None,
         context: None,
+        detail: None,
     }
 }
 
@@ -169,6 +170,9 @@ pub fn contract_findings(
                 ),
             );
             f.page = off.first().copied();
+            f.detail = Some(serde_json::json!({
+                "pages": off, "widthPt": want.width_pt, "heightPt": want.height_pt,
+            }));
             out.push(f);
         }
     }
@@ -186,30 +190,38 @@ pub fn contract_findings(
             })
             .fold(f32::INFINITY, f32::min);
         if have.is_finite() && have + 0.5 < want {
-            out.push(finding(
+            let mut f = finding(
                 "contract.bleed",
                 FindingSeverity::Error,
                 format!("the bleed is {have} pt; the contract asks for {want} pt on every side"),
-            ));
+            );
+            f.detail = Some(serde_json::json!({ "havePt": have, "wantPt": want }));
+            out.push(f);
         }
     }
     state("contract.bleed", true, None);
     if let Some(intent) = &contract.output_intent {
         let meta = model.document_meta();
         let have = meta.cmyk_profile_name.filter(|_| meta.cmyk_profile_active);
-        match (&have, &intent.profile) {
-            (None, _) if intent.required => out.push(finding(
+        let detail = serde_json::json!({ "have": have, "want": intent.profile });
+        let found = match (&have, &intent.profile) {
+            (None, _) if intent.required => Some(finding(
                 "contract.outputIntent",
                 FindingSeverity::Error,
                 "the contract needs an output intent and none is loaded".into(),
             )),
-            (Some(name), Some(want)) if !name.to_lowercase().contains(&want.to_lowercase()) => out
-                .push(finding(
+            (Some(name), Some(want)) if !name.to_lowercase().contains(&want.to_lowercase()) => {
+                Some(finding(
                     "contract.outputIntent",
                     FindingSeverity::Error,
                     format!("the output intent is {name}; the contract asks for {want}"),
-                )),
-            _ => {}
+                ))
+            }
+            _ => None,
+        };
+        if let Some(mut f) = found {
+            f.detail = Some(detail);
+            out.push(f);
         }
     }
     state("contract.outputIntent", true, None);
@@ -226,6 +238,7 @@ pub fn contract_findings(
                 format!("{} is RGB; the contract allows none", l.uri),
             );
             f.item = Some(format!("{}:{}", l.host_kind, l.host_self_id));
+            f.subject = Some(l.uri.clone());
             out.push(f);
         }
     }
@@ -239,14 +252,16 @@ pub fn contract_findings(
                 .map(|f| f.family.as_str())
                 .collect();
             if !missing.is_empty() {
-                out.push(finding(
+                let mut f = finding(
                     "contract.fonts",
                     FindingSeverity::Error,
                     format!(
                         "missing fonts, the contract needs every font: {}",
                         missing.join(", ")
                     ),
-                ));
+                );
+                f.detail = Some(serde_json::json!({ "missing": missing }));
+                out.push(f);
             }
         }
         if let Some(allowed) = fonts.allowed.as_ref().filter(|a| !a.is_empty()) {
@@ -260,11 +275,13 @@ pub fn contract_findings(
             outside.sort_unstable();
             outside.dedup();
             if !outside.is_empty() {
-                out.push(finding(
+                let mut f = finding(
                     "contract.fonts",
                     FindingSeverity::Error,
                     format!("fonts outside the contract: {}", outside.join(", ")),
-                ));
+                );
+                f.detail = Some(serde_json::json!({ "outside": outside }));
+                out.push(f);
             }
         }
     }
@@ -280,6 +297,8 @@ pub fn contract_findings(
                         format!("{} is {} ppi, below {min} ppi", l.uri, ppi.round()),
                     );
                     f.item = Some(format!("{}:{}", l.host_kind, l.host_self_id));
+                    f.subject = Some(l.uri.clone());
+                    f.detail = Some(serde_json::json!({ "ppi": ppi.round(), "min": min }));
                     out.push(f);
                 }
                 Some(_) => {}
@@ -287,11 +306,13 @@ pub fn contract_findings(
             }
         }
         if unknown > 0 {
-            out.push(finding(
+            let mut f = finding(
                 "contract.ppi",
                 FindingSeverity::Info,
                 format!("{unknown} picture(s) have no measured resolution"),
-            ));
+            );
+            f.detail = Some(serde_json::json!({ "unknown": unknown, "min": min }));
+            out.push(f);
         }
     }
     state("contract.ppi", true, None);
@@ -299,11 +320,13 @@ pub fn contract_findings(
         match data_errors {
             Some(0) => state("contract.data", true, None),
             Some(n) => {
-                out.push(finding(
+                let mut f = finding(
                     "contract.data",
                     FindingSeverity::Error,
                     format!("the data has {n} issue(s); the contract asks for complete data"),
-                ));
+                );
+                f.detail = Some(serde_json::json!({ "issues": n }));
+                out.push(f);
                 state("contract.data", true, None);
             }
             None => state(
@@ -330,7 +353,9 @@ pub fn contract_findings(
         _ => (Some(FindingSeverity::Info), "not approved yet".to_string()),
     };
     if let Some(severity) = severity {
-        out.push(finding("contract.approval", severity, message));
+        let mut f = finding("contract.approval", severity, message);
+        f.detail = Some(serde_json::json!({ "status": a.status, "reviewers": a.reviewers }));
+        out.push(f);
     }
     state("contract.approval", true, None);
     (out, states)

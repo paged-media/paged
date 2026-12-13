@@ -57,3 +57,14 @@ read the run its own way.
   values, pictures' resolution per record, records left unplaced) follow.
 - A check of many records makes as many copies of the document: it is a job's work, not a
   keystroke's.
+
+## Amendment — 2026-12-13: a finding carries its values
+
+A finding gains `detail`, the values its message is made of, by name, for a surface that words it
+in its own language. Each `contract.*` finding fills it: `contract.page` the 1-based `pages` off
+size with `widthPt` and `heightPt`; `contract.bleed` `havePt` and `wantPt`;
+`contract.outputIntent` `have` (null when none is loaded) and `want`; `contract.rgb` and
+`contract.ppi` name their picture as `subject` and its frame as `item`, `contract.ppi` with `ppi`
+and `min` (or `unknown`, the pictures with no measured resolution); `contract.fonts` `missing` or
+`outside`; `contract.data` `issues`; `contract.approval` `status` and `reviewers`. The editor's
+contract panel words these ([editor ADR 1244](../../../../apps/editor/docs/adr/1244-the-publication-contract-is-checked-by-the-engine.md)).
