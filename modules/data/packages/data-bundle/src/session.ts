@@ -41,7 +41,13 @@ import {
   SAMPLE_SQL,
 } from "./drop-place";
 import type { TransformDefJson } from "./engine";
-import { readLiveChain } from "./live-chain";
+import { flowChain, readLiveChain } from "./live-chain";
+import type {
+  BatchMode,
+  BatchPlan,
+  BatchRun,
+  FrameCapacity,
+} from "./batch-types";
 import type {
   BundleHost,
   DataIssue,
@@ -351,37 +357,12 @@ export interface ColumnMapping {
  *  Rust `BarcodeSymbology` wire enum. */
 export type BarcodeSymbology = "ean13" | "upca" | "code128" | "qr";
 
-/** How a §10 batch run partitions a dataset into generation units: one document
- *  per record, per group, or one paginated catalog. */
-export type BatchMode =
-  | { mode: "perRecord"; key?: string }
-  | { mode: "perGroup"; by: string[] }
-  | { mode: "oneCatalog" };
-
-/** A §10 batch plan: the deterministic sequence of generation units (which
- *  records feed which output document). The executor lowers each unit through
- *  the normal pipeline — nothing renders at plan time. */
-export interface BatchPlan {
-  mode: "perRecord" | "perGroup" | "oneCatalog";
-  units: { label: string; recordIndices: number[] }[];
-  totalRecords: number;
-}
-
-/** A frame's content-box capacity in a chain (the host frame-chain read is D-12;
- *  caller-supplied until then). The engine deserializes camelCase — `heightPt`,
- *  not `height_pt` (verified by the e2e harness). */
-export interface FrameCapacity {
-  frame: string;
-  page: string;
-  heightPt: number;
-}
-
-/** One executed §10 batch unit: a label + the paginated flow IR for that
- *  document (the same IR the live lower produces). */
-export interface BatchRun {
-  label: string;
-  flow: unknown;
-}
+export type {
+  BatchMode,
+  BatchPlan,
+  BatchRun,
+  FrameCapacity,
+} from "./batch-types";
 
 /** A governed dataset's column-metadata sidecar (§7): the JSON the bundle reads
  *  from a `GovernedExtract.metadata_sidecar` location and hands to the engine. */
@@ -909,13 +890,12 @@ export interface DataSourceSession
   planBatch(queryId: string, mode: BatchMode): Promise<BatchPlan>;
   /** §10 batch RUN: execute a plan over a record-flow binding — resolve, partition
    *  by `mode`, and paginate each unit. Returns one `BatchRun` per output
-   *  document. `chain` is caller-supplied until the host frame-chain read (D-12).
-   *  Native server/CI execution is the napi-rs binding (`data.automation.native`,
-   *  M2); this is the in-app executor. */
+   *  document. Without `chain`, over the live chain the placed flow fills
+   *  (`flowChain`; refused when the flow is not placed). */
   runRecordFlowBatch(
     bindingId: string,
     mode: BatchMode,
-    chain: FrameCapacity[],
+    chain?: FrameCapacity[],
   ): Promise<BatchRun[]>;
   /** §9.4: define a RECORD-FLOW binding — the catalog flow. Each record of
    *  `query` renders through a template of `fields` (one line per field: a
@@ -5402,13 +5382,19 @@ export function createSession(
     },
 
     async runRecordFlowBatch(bindingId, mode, chain) {
-      // §10: resolve the flow, partition by mode, paginate each unit — the same
-      // data-lower path the live document uses, so headless == interactive.
+      // §10: each unit paginated by data-lower over the flow's live chain.
       const e = await ensureEngine();
+      const frames =
+        chain ??
+        (await flowChain(
+          host,
+          loweredInto.get(bindingId),
+          flowNotes.get(bindingId)?.storyId,
+        ));
       return e.run_record_flow_batch(
         bindingId,
         mode,
-        chain,
+        frames,
         undefined,
       ) as BatchRun[];
     },

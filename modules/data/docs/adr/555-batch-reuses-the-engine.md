@@ -1,6 +1,6 @@
 # ADR 555 — Batch generation reuses the interactive engine
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: documents come from composition and the production run).
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: documents come from composition and the production run); 2026-12-13 (the editor's batch takes its group and chain from the user and the document).
 - **Amendment (2026-11-08, engine ADR 1059):** `data-cli` and `data-script` are modules of `paged-data-session` (`batch`, `script`); the `paged-data-batch` binary is `paged data batch` in the engine's `paged` CLI. The file references below name their former places.
 - **Scope:** `data-automation`, `DataSession::run_record_flow_batch` in `data-js`, `data-cli`,
   `data-script`
@@ -96,3 +96,12 @@ The batch still returns paginated flows, not documents. [PM-0023](../../../../do
 composition operation on the host (engine ADR 1385) and a staged production run, `paged data
 publish` and the job operation `dataPublish` (engine ADR 1386). A batch's `today` becomes an
 explicit evaluation date on every data operation (engine ADR 1381).
+
+## Amendment (2026-12-13): no column and no frame taken for one
+
+The Dataset panel's batch grouped by the result's first column and paginated over one nominal
+700 pt frame. A per-group batch now groups by the field the user chooses (the button waits for
+the choice); a per-record batch names its outputs by the query's key when it declares one field
+(engine ADR 1381), else by record number; and the run paginates over the live chain the placed
+record flow fills (`flowChain`: the story its frames hold, read from the document), refused with
+the reason when the flow is not placed. A caller may still pass a chain.

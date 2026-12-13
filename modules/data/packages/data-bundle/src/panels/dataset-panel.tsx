@@ -99,6 +99,9 @@ export function makeDatasetPanel(
     const [plan, setPlan] = useState<BatchPlan | null>(null);
     const [planMode, setPlanMode] = useState<BatchMode | null>(null);
     const [runs, setRuns] = useState<BatchRun[] | null>(null);
+    // The field a per-group batch groups by: the user's choice, never a
+    // column taken for one (PM-0023).
+    const [groupBy, setGroupBy] = useState<string>("");
     const [providerNote, setProviderNote] = useState<string>("");
     const [error, setError] = useState<string>("");
     const [locale, setLocaleState] = useState<string>(session.getLocale());
@@ -123,6 +126,12 @@ export function makeDatasetPanel(
 
     const queries = snapshot.queries;
     const selected = query || queries[0] || "";
+    // The fields a batch can group by: the catalog's, else the preview's.
+    const groupFields = (
+      catalog?.columns.map((c) => c.name) ??
+      rows?.columns.map((c) => c.name) ??
+      []
+    ).filter((f) => f !== "");
 
     async function showCatalog(): Promise<void> {
       setError("");
@@ -152,12 +161,17 @@ export function makeDatasetPanel(
     async function showPlan(kind: ModeKind): Promise<void> {
       setError("");
       try {
-        const by = catalog?.columns[0]?.name;
+        // A record is named by the query's key when it declares one field
+        // (engine ADR 1381); otherwise each output is its record's number.
+        const key = session.queryKey(selected);
         const mode: BatchMode =
-          kind === "perGroup" && by
-            ? { mode: "perGroup", by: [by] }
+          kind === "perGroup"
+            ? { mode: "perGroup", by: [groupBy] }
             : kind === "perRecord"
-              ? { mode: "perRecord", key: by }
+              ? {
+                  mode: "perRecord",
+                  ...(key.length === 1 ? { key: key[0] } : {}),
+                }
               : { mode: "oneCatalog" };
         setPlan(await session.planBatch(selected, mode));
         setPlanMode(mode);
@@ -169,10 +183,10 @@ export function makeDatasetPanel(
       }
     }
 
-    // §10 batch RUN — the in-app executor over the current plan. The chain is
-    // caller-supplied until the host frame-chain read (D-12): one nominal
-    // page-height frame, so pagination counts are REAL engine output while the
-    // readout says plainly that documents materialize via the automation lane.
+    // §10 batch RUN — the in-app executor over the current plan, over the live
+    // chain the placed record flow fills (the session reads it); a flow not
+    // placed yet is refused with the reason. Documents materialize through the
+    // automation lane, as the readout says.
     async function runBatch(): Promise<void> {
       if (!planMode) return;
       const rf = session.listBindings().find((b) => b.kind === "recordFlow");
@@ -182,9 +196,7 @@ export function makeDatasetPanel(
       }
       setError("");
       try {
-        const out = await session.runRecordFlowBatch(rf.id, planMode, [
-          { frame: "batch-frame", page: "batch-page", heightPt: 700 },
-        ]);
+        const out = await session.runRecordFlowBatch(rf.id, planMode);
         setRuns(out);
       } catch (e) {
         setError(String(e));
@@ -467,9 +479,28 @@ export function makeDatasetPanel(
               <button type="button" onClick={() => void showPlan("perRecord")}>
                 {t(M.perRecord)}
               </button>
-              <button type="button" onClick={() => void showPlan("perGroup")}>
+              <button
+                type="button"
+                data-data-batch-per-group=""
+                disabled={groupBy === ""}
+                title={groupBy === "" ? t(M.chooseGroup) : undefined}
+                onClick={() => void showPlan("perGroup")}
+              >
                 {t(M.perGroup)}
               </button>
+              <select
+                aria-label={t(M.groupBy)}
+                data-data-batch-group=""
+                value={groupBy}
+                onChange={(e) => setGroupBy(e.target.value)}
+              >
+                <option value="">{t(M.groupBy)}</option>
+                {groupFields.map((f) => (
+                  <option key={f} value={f}>
+                    {f}
+                  </option>
+                ))}
+              </select>
               <button type="button" onClick={() => void showPlan("oneCatalog")}>
                 {t(M.oneCatalog)}
               </button>
@@ -489,9 +520,9 @@ export function makeDatasetPanel(
                     .join(", ")}
                 </span>
                 <div style={{ marginTop: 4 }}>
-                  {/* The §10 in-app batch executor: real pagination over a
-                      nominal frame chain. It writes no pages in this editor,
-                      so it is labelled as the plan it is. */}
+                  {/* The §10 in-app batch executor: real pagination over the
+                      placed flow's live chain. It writes no pages in this
+                      editor, so it is labelled as the plan it is. */}
                   <button
                     type="button"
                     data-data-batch-run
@@ -535,11 +566,9 @@ export function makeDatasetPanel(
                     </li>
                   )}
                 </ul>
-                {/* Developer knowledge (was user-facing copy): real
-                    pagination over a nominal one-frame chain (the live
-                    frame-chain read is D-12); output documents materialize
-                    via the automation lane (data-cli / napi), not in this
-                    editor. */}
+                {/* Real pagination over the placed flow's live chain; output
+                    documents materialize through the automation lane, not in
+                    this editor. */}
                 <span style={note}>{t(M.outputNote)}</span>
               </div>
             )}

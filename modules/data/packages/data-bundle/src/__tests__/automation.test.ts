@@ -89,4 +89,11 @@ describe("session.planBatch (§10)", () => {
     expect(runs).toHaveLength(1);
     expect(runs[0].label).toBe("perGroup");
   });
+
+  it("without a chain, a flow not placed is refused: a batch fills the frames it flows through", async () => {
+    const session = createSession(fakeHost(), 0);
+    await expect(
+      session.runRecordFlowBatch("rf", { mode: "oneCatalog" }),
+    ).rejects.toThrow("place the record flow first");
+  });
 });

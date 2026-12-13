@@ -233,6 +233,8 @@
   "data.dataset.openSources": "Datenquellen öffnen",
   "data.dataset.outputNote": "Ausgabedokumente werden von den Werkzeugen der Stapelautomatisierung erzeugt, nicht in diesem Editor.",
   "data.dataset.perGroup": "Pro Gruppe",
+  "data.dataset.groupBy": "gruppieren nach …",
+  "data.dataset.chooseGroup": "Zuerst das Feld wählen, nach dem gruppiert wird",
   "data.dataset.perRecord": "Pro Datensatz",
   "data.dataset.pickDataSet": "– Datenset wählen –",
   "data.dataset.planBatch": "Stapel planen",
