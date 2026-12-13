@@ -283,6 +283,7 @@ is not written yet.
 | [1382](1382-a-candidate-is-a-data-apply-on-a-copy-of-the-document.md) | A candidate is a data apply on a copy of the document: the sandbox session, the apply's report, overset, preflight and digest; `data_candidate`, `paged.dataCandidate`, `paged data candidate` (PM-0023) | Accepted 2026-12-13 |
 | [1383](1383-a-data-run-is-released-whole-or-withheld.md) | A data run is released whole or withheld, and says which: one undo step taken back on error, outputs written whole, `--strict` and the report's `disposition` (PM-0023) | Accepted 2026-12-13 |
 | [1384](1384-a-data-runs-findings-are-preflight-findings.md) | A data run's findings are preflight findings, with the data they are about: `data.*` rules, `Finding::context`, the unresolved cause; the strict rule and the candidate read them (PM-0023) | Accepted 2026-12-13 |
+| [1386](1386-a-production-run-releases-what-was-approved.md) | A production run releases what was approved, or withholds it and says why: a candidate, its verdict, the proof's digest, the output whole and its manifest last; `paged data publish` (PM-0023) | Accepted 2026-12-13 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

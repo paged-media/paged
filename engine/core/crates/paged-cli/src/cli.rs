@@ -1029,6 +1029,55 @@ pub enum DataCommand {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// The production run (engine ADR 1386): a candidate of the apply,
+    /// checked as it would be published (its preflight, the run's data
+    /// findings and the document's contract) and, with `--proof`, compared
+    /// with an approved proof (a `paged data candidate --json` answer: its
+    /// pages must draw the same). Released, the apply is written whole to
+    /// `--out` and a manifest after it (the output's SHA-256, the sources',
+    /// the engine version, the evaluation date and locale, the digest);
+    /// withheld, nothing is written, the reasons are printed and the command
+    /// exits non-zero.
+    Publish {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// A source's file, repeatable: `--source products=products.csv`.
+        #[arg(long = "source", value_name = "ID=FILE")]
+        sources: Vec<String>,
+        /// The record (0-based), as `paged data apply --record`.
+        #[arg(long)]
+        record: Option<usize>,
+        /// The record by its key, as `paged data apply --key`.
+        #[arg(long = "key", value_name = "FIELD=VALUE")]
+        keys: Vec<String>,
+        /// The date `TODAY()` evaluates to, as `paged data apply --date`.
+        #[arg(long, value_name = "YYYY-MM-DD")]
+        date: Option<String>,
+        /// The locale values are formatted in, as `paged data apply --locale`.
+        #[arg(long)]
+        locale: Option<String>,
+        /// An origin remote images may be fetched from, repeatable.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        /// The approved proof the run must reproduce: a `paged data candidate
+        /// --json` answer. Without it the run is recurring: its checks alone
+        /// decide.
+        #[arg(long, value_name = "FILE")]
+        proof: Option<PathBuf>,
+        /// The published document. The format follows the extension.
+        #[arg(short, long)]
+        out: PathBuf,
+        /// The manifest, written last. Default: `<out>.manifest.json`.
+        #[arg(long, value_name = "FILE")]
+        manifest: Option<PathBuf>,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
     /// Data merge (engine ADR 1350): fill the document's record template —
     /// a page whose text frames hold `<<field>>` placeholders and whose
     /// image placeholders an `@field` — once per record of a data source,

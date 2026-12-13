@@ -605,6 +605,13 @@
       }
     },
     {
+      "command": "data publish",
+      "counterpart": {
+        "kind": "pending",
+        "reason": "the production run (engine ADR 1386) is the command line's first; a script composes it from paged.dataCandidate, paged.dataApply and doc.save, and doc.dataPublish with the job operation dataPublish follow"
+      }
+    },
+    {
       "command": "data merge",
       "counterpart": {
         "conformance": "data_merge",
@@ -1896,9 +1903,9 @@
   "summary": {
     "capabilities": 31,
     "capabilitiesWithACommand": 25,
-    "commands": 77,
+    "commands": 78,
     "pairs": 53,
-    "pending": 2,
+    "pending": 3,
     "process": 22
   }
 }

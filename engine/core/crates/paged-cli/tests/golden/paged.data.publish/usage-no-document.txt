@@ -1,0 +1,12 @@
+$ paged data publish
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --out <OUT>
+  <DOC>
+
+Usage: paged data publish --out <OUT> <DOC>
+
+For more information, try '--help'.

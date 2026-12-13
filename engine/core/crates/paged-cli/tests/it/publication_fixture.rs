@@ -754,6 +754,109 @@ fn every_record_checked_names_the_one_that_overflows__feat__data_bind_labels_nat
     );
 }
 
+/// Engine ADR 1386: the production run. A card for P-100 is proofed and
+/// published as its proof drew it, with a manifest after the output. When
+/// the supplier's update changes P-100's price, the approved run is stale
+/// and withheld; a recurring run of P-101 is withheld for its overflowing
+/// title. A withheld run writes nothing.
+#[test]
+fn a_publication_is_released_as_its_proof_and_withheld_when_it_is_not__feat__data_bind_labels_native(
+) {
+    let d = dir("publish");
+    let doc = template(&d);
+    let v1 = format!("products={}", s(&file("rows-v1.csv")));
+    let v2 = format!("products={}", s(&file("rows-v2.csv")));
+    let proof = d.join("proof.json");
+    let date = ["--date", "2026-12-12"];
+    let mut args = vec![
+        "data",
+        "candidate",
+        s(&doc),
+        "--source",
+        v1.as_str(),
+        "--key",
+        "sku=P-100",
+        "--json",
+    ];
+    args.extend(date);
+    std::fs::write(&proof, ok(paged(&args))).unwrap();
+    let publish = |source: &str, key: &str, proof: Option<&Path>, out: &Path| {
+        let mut args = vec![
+            "data",
+            "publish",
+            s(&doc),
+            "--source",
+            source,
+            "--key",
+            key,
+            "-o",
+            s(out),
+            "--json",
+        ];
+        args.extend(date);
+        if let Some(p) = proof {
+            args.extend(["--proof", s(p)]);
+        }
+        let run = paged(&args);
+        let report: Value = serde_json::from_slice(&run.stdout)
+            .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&run.stderr)));
+        (run, report)
+    };
+
+    // Approved, and as its proof drew it: released, the manifest last.
+    let out = d.join("card.paged");
+    let (run, report) = publish(&v1, "sku=P-100", Some(&proof), &out);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(report["disposition"], "released", "{report:#}");
+    assert_eq!(report["mode"], "approved");
+    assert_eq!(report["reproduced"], true, "{report:#}");
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(d.join("card.paged.manifest.json")).unwrap())
+            .unwrap();
+    let written = std::fs::read(&out).unwrap();
+    use sha2::Digest as _;
+    let sha: String = sha2::Sha256::digest(&written)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect();
+    assert_eq!(manifest["output"]["sha256"], sha);
+    assert_eq!(manifest["output"]["bytes"], written.len());
+    assert_eq!(manifest["evaluationDate"], "2026-12-12");
+    assert_eq!(manifest["sources"][0]["id"], "products");
+    assert_eq!(frame_text(&out, PRICE), "€39.90");
+
+    // The update changed P-100's price: the approved run is stale.
+    let stale = d.join("stale.paged");
+    let (run, report) = publish(&v2, "sku=P-100", Some(&proof), &stale);
+    assert!(!run.status.success());
+    assert_eq!(report["disposition"], "withheld");
+    assert!(
+        report["reasons"][0]
+            .as_str()
+            .unwrap()
+            .contains("differs from its approved proof"),
+        "{report:#}"
+    );
+    assert!(!stale.exists() && !d.join("stale.paged.manifest.json").exists());
+
+    // Recurring: the checks alone decide. P-101's long title is overset.
+    let (run, report) = publish(&v2, "sku=P-101", None, &stale);
+    assert!(!run.status.success());
+    assert_eq!(report["mode"], "recurring");
+    assert!(
+        report["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r.as_str().unwrap().starts_with("text.overset")),
+        "{report:#}"
+    );
+    assert!(!stale.exists());
+    let (run, report) = publish(&v2, "sku=P-100", None, &stale);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(frame_text(&stale, PRICE), "€44.90");
+}
+
 /// A third slot on the template: `stamp`, `DATEFMT(TODAY())`.
 const STAMP_AUTHOR: &str = r#"
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);

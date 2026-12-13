@@ -236,6 +236,14 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "data publish",
+        Counterpart::Pending {
+            reason: "the production run (engine ADR 1386) is the command line's first; a script \
+                     composes it from paged.dataCandidate, paged.dataApply and doc.save, and \
+                     doc.dataPublish with the job operation dataPublish follow",
+        },
+    ),
+    (
         "data merge",
         script(
             &["document.dataMerge", "paged.dataMerge"],

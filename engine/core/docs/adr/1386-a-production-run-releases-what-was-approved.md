@@ -1,0 +1,42 @@
+# ADR 1386 — A production run releases what was approved, or withholds it and says why
+
+- **Status:** Accepted 2026-12-13.
+- **Scope:** `paged-host` (`data::publish`, `data::verdict`, `data/publish.rs`), `paged-cli`
+  (`paged data publish`, its manifest). Reserved by
+  [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md);
+  builds on the candidate ([ADR 1382](1382-a-candidate-is-a-data-apply-on-a-copy-of-the-document.md)),
+  the staged run ([ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md)) and the one
+  report ([ADR 1384](1384-a-data-runs-findings-are-preflight-findings.md)).
+
+## Context
+
+A publication from data was made by applying the data and exporting the result; whether it was
+the publication someone approved, or one that a changed supplier file, a missing font or an
+overflowing title had quietly made different, nobody could tell from the output. The briefing
+behind PM-0023 asks for two modes: reproduce an approved snapshot, or run a recurring
+publication whose checks alone decide.
+
+## Decision
+
+1. **A run is a candidate first.** `data::publish` makes the run's candidate and decides on it
+   (`verdict`): each error of its preflight (the copy's, the run's data findings and the
+   document's contract) stands in the way.
+2. **Approved mode reproduces its proof.** Given a proof (a candidate's answer, saved when the
+   publication was approved, or its `digest`), the run's pages must draw as the proof's did
+   (`digest_report`): a changed record, price, font or template withholds it, naming the pages
+   that differ. Without a proof the run is recurring: its checks alone decide.
+3. **Released, it is written whole; the manifest comes last.** The apply is written to the
+   document (one undo step) and the report says whether the written document draws as its
+   candidate did (`reproduced`). `paged data publish` writes the output whole (ADR 1383), reads
+   it back and then writes a manifest beside it: the output's size and SHA-256, the sources'
+   SHA-256, the engine version, the mode, the digest, the evaluation date, the locale, the record
+   or key and the proof's SHA-256. A consumer that sees the manifest sees a complete output.
+4. **Withheld, nothing is written.** The reasons are printed and the command exits non-zero.
+5. The disposition is its own field, beside the job state (ADR 1383).
+
+## Consequences
+
+- A script composes the same run from `paged.dataCandidate`, `paged.dataApply` and `doc.save`;
+  `doc.dataPublish` and the job operation `dataPublish` are pending (the parity table says so).
+- A sign-off in the editor (the contract's approval, a library release holding the template, the
+  recipe and the proof) is what produces the proof a run reproduces.

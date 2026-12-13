@@ -1,0 +1,7 @@
+$ paged data publish bound.paged --source products=products.csv --record 1 --date 2026-12-12 -o out.paged
+--- exit: 1
+--- stdout
+withheld	1 page(s)	1 error(s), 0 warning(s)
+--- stderr
+data.query.failed: query leak did not run: not run: the table function read_csv() reads files or URLs — import the data as a source and query its table
+Error: withheld (1 reason(s)): nothing written to out.paged

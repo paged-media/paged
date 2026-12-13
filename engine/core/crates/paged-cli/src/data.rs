@@ -401,3 +401,138 @@ pub fn candidate(
     }
     Ok(())
 }
+
+/// `paged data publish`'s arguments.
+pub struct PublishArgs<'a> {
+    pub sources: &'a [String],
+    pub record: Option<usize>,
+    pub keys: &'a [String],
+    pub date: Option<&'a str>,
+    pub locale: Option<&'a str>,
+    pub allow_origins: &'a [String],
+    pub proof: Option<&'a Path>,
+    pub out: &'a Path,
+    pub manifest: Option<&'a Path>,
+}
+
+fn sha256(bytes: &[u8]) -> String {
+    use sha2::Digest as _;
+    sha2::Sha256::digest(bytes)
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect()
+}
+
+/// `paged data publish DOC --source ID=FILE … [--record N | --key FIELD=VALUE]
+/// [--proof PROOF.json] -o OUT [--manifest FILE]` (engine ADR 1386).
+pub fn publish(
+    doc: &Path,
+    assets: &DocumentOptions,
+    a: &PublishArgs<'_>,
+    pdf: &PdfOptions,
+    json: bool,
+) -> Result<()> {
+    let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
+    let key = parse_key(a.keys)?;
+    let proof_bytes = match a.proof {
+        Some(p) => Some(std::fs::read(p).with_context(|| format!("read {}", p.display()))?),
+        None => None,
+    };
+    let proof: Option<Value> = match &proof_bytes {
+        Some(b) => Some(serde_json::from_slice(b).context("the proof is not a candidate's JSON")?),
+        None => None,
+    };
+    let format = crate::export::format_for(a.out)?;
+    let mut session = Session::new();
+    assets.open(&mut session, doc)?;
+    let (given, dirs) = read_sources(a.sources)?;
+    let source_hashes: Vec<Value> = given
+        .iter()
+        .map(|(id, file, bytes)| {
+            serde_json::json!({ "id": id, "file": file, "sha256": sha256(bytes) })
+        })
+        .collect();
+    let mut read_image = |given: &str| read_image_beside(&dirs, given);
+    let container = !doc
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+    let today = paged_host::data::evaluation_day(a.date)?;
+    let mut report = paged_host::data::publish(
+        &mut session,
+        &mut ApplyRun {
+            record: a.record,
+            key,
+            today,
+            locale: a.locale.map(str::to_string),
+            sources: given,
+            read_image: &mut read_image,
+            fetch: &origins,
+            container,
+        },
+        proof.as_ref(),
+    )?;
+    let released = report["disposition"] == "released";
+    if released {
+        // The output whole, then read back: the manifest names what is
+        // there, and comes last, so a consumer that sees it sees the output.
+        let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+        crate::export::write_whole(a.out, &bytes)?;
+        let written = std::fs::read(a.out).with_context(|| format!("read {}", a.out.display()))?;
+        let manifest_path = a.manifest.map(Path::to_path_buf).unwrap_or_else(|| {
+            let mut name = a.out.as_os_str().to_owned();
+            name.push(".manifest.json");
+            PathBuf::from(name)
+        });
+        let apply = &report["apply"];
+        let manifest = serde_json::json!({
+            "v": 1,
+            "output": {
+                "file": a.out.file_name().map(|n| n.to_string_lossy().into_owned()),
+                "bytes": written.len(),
+                "sha256": sha256(&written),
+            },
+            "engine": crate::VERSION,
+            "mode": report["mode"],
+            "digest": report["candidate"]["digest"]["combined"],
+            "evaluationDate": apply["evaluationDate"],
+            "locale": apply["locale"],
+            "record": apply["record"],
+            "key": apply["key"],
+            "sources": source_hashes,
+            "proof": proof_bytes.as_deref().map(|b| serde_json::json!({ "sha256": sha256(b) })),
+        });
+        crate::export::write_whole(&manifest_path, &serde_json::to_vec_pretty(&manifest)?)?;
+        report["saved"] = a.out.display().to_string().into();
+        report["manifest"] = manifest_path.display().to_string().into();
+    }
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        println!(
+            "{}\t{} page(s)\t{} error(s), {} warning(s)",
+            report["disposition"].as_str().unwrap_or_default(),
+            report["candidate"]["pages"],
+            report["candidate"]["preflight"]["errors"],
+            report["candidate"]["preflight"]["warnings"]
+        );
+        for r in report["reasons"].as_array().into_iter().flatten() {
+            eprintln!("{}", r.as_str().unwrap_or_default());
+        }
+        if released {
+            println!(
+                "{}\n{}",
+                report["saved"].as_str().unwrap_or_default(),
+                report["manifest"].as_str().unwrap_or_default()
+            );
+        }
+    }
+    if !released {
+        let reasons = report["reasons"].as_array().map_or(0, Vec::len);
+        anyhow::bail!(
+            "withheld ({reasons} reason(s)): nothing written to {}",
+            a.out.display()
+        );
+    }
+    Ok(())
+}

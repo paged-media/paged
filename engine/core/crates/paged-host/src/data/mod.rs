@@ -68,9 +68,11 @@ use crate::session::DocSession as Session;
 
 mod apply;
 mod candidate;
+mod publish;
 mod script;
 pub use apply::{apply, evaluation_day, problems, ApplyRun};
 pub use candidate::{candidate, check, parse_records};
+pub use publish::{publish, verdict};
 pub use script::{script_data, ScriptDataSession};
 
 /// What a fetch of a remote image brought back.

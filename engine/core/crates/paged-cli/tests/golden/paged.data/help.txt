@@ -10,6 +10,7 @@ Commands:
   bindings   The bindings the document's labels carry, with the object each writes and the source files the recipe asks for
   apply      Resolve the bindings at one record and write their values
   candidate  What `paged data apply` with the same options would make, made on a copy of the document (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the publication check on it (preflight's `basic` profile) and its digest, which a later run can be compared with. Nothing is written but the `--png` images: the document is read, not changed
+  publish    The production run (engine ADR 1386): a candidate of the apply, checked as it would be published (its preflight, the run's data findings and the document's contract) and, with `--proof`, compared with an approved proof (a `paged data candidate --json` answer: its pages must draw the same). Released, the apply is written whole to `--out` and a manifest after it (the output's SHA-256, the sources', the engine version, the evaluation date and locale, the digest); withheld, nothing is written, the reasons are printed and the command exits non-zero
   merge      Data merge (engine ADR 1350): fill the document's record template — a page whose text frames hold `<<field>>` placeholders and whose image placeholders an `@field` — once per record of a data source, and write the merged document
   help       Print this message or the help of the given subcommand(s)
 

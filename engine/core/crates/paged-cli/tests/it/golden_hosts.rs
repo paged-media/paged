@@ -960,6 +960,43 @@ fn data_candidate() {
 }
 
 #[test]
+fn data_publish() {
+    covers!("cli:paged data publish");
+    let fx = data_fixture("data-publish");
+    fx.help("paged data publish");
+    fx.run(&["data", "publish"])
+        .code(2)
+        .golden("paged data publish", "usage-no-document");
+    fx.run(&[
+        "data",
+        "publish",
+        "bound.paged",
+        "--source",
+        "nope",
+        "-o",
+        "out.paged",
+    ])
+    .code(1)
+    .golden("paged data publish", "input-bad-source");
+    // Its query reaches for a file: the run is withheld, nothing written.
+    fx.run(&[
+        "data",
+        "publish",
+        "bound.paged",
+        "--source",
+        "products=products.csv",
+        "--record",
+        "1",
+        "--date",
+        "2026-12-12",
+        "-o",
+        "out.paged",
+    ])
+    .code(1)
+    .golden("paged data publish", "withheld");
+}
+
+#[test]
 fn snippet() {
     covers!("cli:paged snippet");
     covers!("cli:paged snippet export");
