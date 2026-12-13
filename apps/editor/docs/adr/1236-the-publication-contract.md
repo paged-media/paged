@@ -1,6 +1,6 @@
 # ADR 1236 — The publication contract
 
-- **Status:** Accepted 2026-11-14.
+- **Status:** Accepted 2026-11-14. Amended 2026-12-13: the engine checks the contract too.
 - **Scope:** `apps/canvas/src/contract/` (new: `model.ts` the record and its label, `assess.ts`
   the assessment, `source.ts` when it runs, the readiness and the issues, `actions.ts` writing
   it and the approval), `panels/contract-panel.tsx` (new: Publication contract),
@@ -71,3 +71,10 @@ work, with approval as part of the record.
   (the header's readiness; a page resized blocks it with an issue on that page, Undo makes it
   ready; Approve is one undo step and keeps the "Approved" checkpoint; an edit after it needs
   attention).
+
+## Amendment (2026-12-13): the engine checks the contract too
+
+The engine reads the `x-paged:contract` label and checks its promises in preflight's `contract`
+profile (engine ADR 1384, with this panel's levels), so a production run and a headless check
+read the same answer; a candidate checks complete data from its data run. The panel still
+assesses in TypeScript until it reads the engine's report (editor ADR 1244).

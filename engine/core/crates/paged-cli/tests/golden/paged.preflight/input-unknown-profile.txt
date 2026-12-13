@@ -3,4 +3,4 @@ $ paged preflight blank.paged --profile press
 --- stdout
 (empty)
 --- stderr
-Error: no preflight profile "press": basic
+Error: no preflight profile "press": basic, contract

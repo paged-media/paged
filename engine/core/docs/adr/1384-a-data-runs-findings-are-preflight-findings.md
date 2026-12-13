@@ -1,8 +1,9 @@
 # ADR 1384 — A data run's findings are preflight findings, with the data they are about
 
 - **Status:** Accepted 2026-12-13.
-- **Scope:** `paged-preflight` (`Finding::context`, `FindingContext`; `data`: `DATA_RULES`,
-  `data_findings`, `add_data`), `paged-data-session` (`Placement::Unresolved::cause`,
+- **Scope:** `paged-preflight` (`Finding::context`, `FindingContext`, the `info` severity,
+  `PreflightReport::recount`; `data`: `DATA_RULES`, `data_findings`, `add_data`; `contract`: the
+  profile `contract`, `contract_of`, `contract_findings`, `add_contract`), `paged-data-session` (`Placement::Unresolved::cause`,
   `keys::Unresolved`), `paged-host` (the apply row's `code` and the report's `recordCounts`;
   `data::problems` and the candidate's preflight read the data findings; `data::check`,
   `parse_records`), `paged-host-api` (`DataApplyOptions::records`), `paged-cli` (`paged data
@@ -34,7 +35,15 @@ read the run its own way.
    reads the reason.
 4. A candidate's `preflight` is the copy's preflight with the run's findings added; its `ok`,
    `errors` and `warnings` count both.
-5. **The full check is a candidate of every record.** A candidate asked for `records` (a range as
+5. **The contract is checked by the engine.** The profile `contract` is `basic` and the promises
+   the document's `x-paged:contract` label makes (editor ADR 1236): `contract.page`,
+   `contract.bleed`, `contract.outputIntent`, `contract.rgb`, `contract.fonts`, `contract.ppi`,
+   `contract.data` and `contract.approval`, with the editor's levels (a broken promise is an
+   error; changes requested a warning; not yet approved, and a picture of unknown resolution,
+   information, a new `info` severity that counts as neither). Complete data is a data run's to
+   say: unavailable in a plain preflight, checked in a candidate, which runs the contract when the
+   document has one. A document without a contract says so (`contract` unavailable).
+6. **The full check is a candidate of every record.** A candidate asked for `records` (a range as
    Data Merge writes it, `1-3, 7`, or `all`) is made once per record, and answers each record's
    outcome, the findings of all of them (the copy's document-wide findings once; overset text and
    the data findings per record, each naming its record) and its coverage (`checked` of `of`
@@ -44,7 +53,7 @@ read the run its own way.
 ## Consequences
 
 - The data module's issues (data ADR 564) and the editor's publication health can become views
-  of this report; the `contract` profile and the remaining data rules (missing values, pictures'
-  resolution, records left unplaced) follow.
+  of this report (the contract panel through editor ADR 1244); the remaining data rules (missing
+  values, pictures' resolution per record, records left unplaced) follow.
 - A check of many records makes as many copies of the document: it is a job's work, not a
   keystroke's.

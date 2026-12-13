@@ -145,13 +145,7 @@ pub fn add_data(report: &mut PreflightReport, apply: &Value) {
         }
     }
     report.findings.extend(data_findings(apply));
-    report.errors = report
-        .findings
-        .iter()
-        .filter(|f| f.severity == FindingSeverity::Error)
-        .count();
-    report.warnings = report.findings.len() - report.errors;
-    report.ok = report.errors == 0;
+    report.recount();
     report.rules.extend(DATA_RULES.iter().map(|r| RuleState {
         rule: r.to_string(),
         state: "checked".into(),

@@ -45,8 +45,24 @@ pub fn candidate(session: &Session, run: &mut ApplyRun<'_>) -> Result<(Value, Se
         &paged_preflight::Reports::of_model(model),
     )
     .map_err(anyhow::Error::msg)?;
-    // The run's own findings beside the copy's (engine ADR 1384).
+    // The run's own findings beside the copy's (engine ADR 1384), and the
+    // document's publication contract when it has one: the candidate is the
+    // copy a run would publish, so complete data is known here.
     paged_preflight::data::add_data(&mut preflight, &report);
+    if let Ok(Some(_)) = paged_preflight::contract::contract_of(model) {
+        let data_errors = paged_preflight::data::data_findings(&report)
+            .iter()
+            .filter(|f| f.severity == paged_preflight::FindingSeverity::Error)
+            .count();
+        paged_preflight::contract::add_contract(
+            &mut preflight,
+            model,
+            &paged_preflight::Reports::of_model(model),
+            Some(data_errors),
+        );
+        preflight.profile = "contract".into();
+        preflight.recount();
+    }
     let overset: Vec<&str> = preflight
         .findings
         .iter()

@@ -1,0 +1,471 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! The publication contract's checks (editor ADR 1236, engine ADR 1384): the
+//! promises a document's `x-paged:contract` label makes — its page size and
+//! bleed, its output intent, no RGB picture, its fonts, its pictures'
+//! resolution, complete data, an approval — checked by the engine, so the
+//! editor's contract panel, a production run and a headless check read one
+//! answer. The `contract` profile is `basic` with these rules.
+
+use paged_canvas::CanvasModel;
+use paged_host_api::FontStatus;
+use serde::Deserialize;
+
+use crate::{Finding, FindingSeverity, PreflightReport, Reports, RuleState};
+
+/// The label the contract is stored in, as a `{ v, data }` envelope.
+pub const CONTRACT_KEY: &str = "x-paged:contract";
+
+/// The contract rules, in report order.
+pub const CONTRACT_RULES: &[&str] = &[
+    "contract.page",
+    "contract.bleed",
+    "contract.outputIntent",
+    "contract.rgb",
+    "contract.fonts",
+    "contract.ppi",
+    "contract.data",
+    "contract.approval",
+];
+
+/// What a publication promises to be (the editor's `PublicationContract`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Contract {
+    pub standard: String,
+    pub page: Option<PageSize>,
+    pub bleed_pt: Option<f32>,
+    pub output_intent: Option<OutputIntent>,
+    pub no_rgb_images: bool,
+    pub fonts: Option<FontsRule>,
+    pub min_image_ppi: Option<f32>,
+    pub data_complete: bool,
+    pub approval: Approval,
+}
+
+#[derive(Debug, Clone, Copy, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct PageSize {
+    pub width_pt: f32,
+    pub height_pt: f32,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct OutputIntent {
+    pub required: bool,
+    pub profile: Option<String>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct FontsRule {
+    pub available: bool,
+    pub allowed: Option<Vec<String>>,
+}
+
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(rename_all = "camelCase", default)]
+pub struct Approval {
+    pub status: String,
+    pub reviewers: Vec<String>,
+    pub by: Option<String>,
+}
+
+#[derive(Deserialize)]
+struct Envelope {
+    v: u32,
+    data: Contract,
+}
+
+/// The document's contract: `None` when it has none, why when its label
+/// cannot be read.
+pub fn contract_of(model: &CanvasModel) -> Result<Option<Contract>, String> {
+    let Some((_, raw)) = model
+        .scene()
+        .designmap
+        .labels
+        .iter()
+        .find(|(k, _)| k == CONTRACT_KEY)
+    else {
+        return Ok(None);
+    };
+    let e: Envelope = serde_json::from_str(raw)
+        .map_err(|e| format!("the publication contract cannot be read: {e}"))?;
+    if e.v < 1 {
+        return Err("the publication contract has no version".into());
+    }
+    Ok(Some(e.data))
+}
+
+fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
+    Finding {
+        rule: rule.into(),
+        severity,
+        message,
+        item: None,
+        story: None,
+        page: None,
+        subject: None,
+        context: None,
+    }
+}
+
+/// The contract's findings on `model`. `data_errors` is how many errors a
+/// data run found (`None`: no data run was made, so complete data cannot be
+/// checked). Answers the findings and each contract rule's state.
+pub fn contract_findings(
+    model: &CanvasModel,
+    contract: &Contract,
+    reports: &Reports,
+    data_errors: Option<usize>,
+) -> (Vec<Finding>, Vec<RuleState>) {
+    let mut out = Vec::new();
+    let mut states = Vec::new();
+    let mut state = |rule: &str, checked: bool, why: Option<&str>| {
+        states.push(RuleState {
+            rule: rule.into(),
+            state: if checked { "checked" } else { "unavailable" }.into(),
+            why: why.map(str::to_string),
+        })
+    };
+    let pages = model.pages();
+    let near = |a: f32, b: f32| (a - b).abs() <= 0.5;
+    if let Some(want) = contract.page {
+        let off: Vec<usize> = pages
+            .iter()
+            .enumerate()
+            .filter(|(_, p)| {
+                !(near(p.size_pt[0], want.width_pt) && near(p.size_pt[1], want.height_pt))
+            })
+            .map(|(i, _)| i + 1)
+            .collect();
+        if !off.is_empty() {
+            let list: Vec<String> = off.iter().map(usize::to_string).collect();
+            let mut f = finding(
+                "contract.page",
+                FindingSeverity::Error,
+                format!(
+                    "page(s) {} are not {} × {} pt",
+                    list.join(", "),
+                    want.width_pt,
+                    want.height_pt
+                ),
+            );
+            f.page = off.first().copied();
+            out.push(f);
+        }
+    }
+    state("contract.page", true, None);
+    if let Some(want) = contract.bleed_pt {
+        let have = pages
+            .iter()
+            .flat_map(|p| {
+                [
+                    p.bleed_top_pt,
+                    p.bleed_left_pt,
+                    p.bleed_bottom_pt,
+                    p.bleed_right_pt,
+                ]
+            })
+            .fold(f32::INFINITY, f32::min);
+        if have.is_finite() && have + 0.5 < want {
+            out.push(finding(
+                "contract.bleed",
+                FindingSeverity::Error,
+                format!("the bleed is {have} pt; the contract asks for {want} pt on every side"),
+            ));
+        }
+    }
+    state("contract.bleed", true, None);
+    if let Some(intent) = &contract.output_intent {
+        let meta = model.document_meta();
+        let have = meta.cmyk_profile_name.filter(|_| meta.cmyk_profile_active);
+        match (&have, &intent.profile) {
+            (None, _) if intent.required => out.push(finding(
+                "contract.outputIntent",
+                FindingSeverity::Error,
+                "the contract needs an output intent and none is loaded".into(),
+            )),
+            (Some(name), Some(want)) if !name.to_lowercase().contains(&want.to_lowercase()) => out
+                .push(finding(
+                    "contract.outputIntent",
+                    FindingSeverity::Error,
+                    format!("the output intent is {name}; the contract asks for {want}"),
+                )),
+            _ => {}
+        }
+    }
+    state("contract.outputIntent", true, None);
+    let links = model.links();
+    if contract.no_rgb_images {
+        for l in links.iter().filter(|l| {
+            l.colorspace
+                .as_deref()
+                .is_some_and(|c| c.eq_ignore_ascii_case("rgb"))
+        }) {
+            let mut f = finding(
+                "contract.rgb",
+                FindingSeverity::Error,
+                format!("{} is RGB; the contract allows none", l.uri),
+            );
+            f.item = Some(format!("{}:{}", l.host_kind, l.host_self_id));
+            out.push(f);
+        }
+    }
+    state("contract.rgb", true, None);
+    if let Some(fonts) = &contract.fonts {
+        if fonts.available {
+            let missing: Vec<&str> = reports
+                .fonts
+                .iter()
+                .filter(|f| f.status == FontStatus::Missing)
+                .map(|f| f.family.as_str())
+                .collect();
+            if !missing.is_empty() {
+                out.push(finding(
+                    "contract.fonts",
+                    FindingSeverity::Error,
+                    format!(
+                        "missing fonts, the contract needs every font: {}",
+                        missing.join(", ")
+                    ),
+                ));
+            }
+        }
+        if let Some(allowed) = fonts.allowed.as_ref().filter(|a| !a.is_empty()) {
+            let allowed: Vec<String> = allowed.iter().map(|a| a.to_lowercase()).collect();
+            let mut outside: Vec<&str> = reports
+                .fonts
+                .iter()
+                .map(|f| f.family.as_str())
+                .filter(|f| !allowed.contains(&f.to_lowercase()))
+                .collect();
+            outside.sort_unstable();
+            outside.dedup();
+            if !outside.is_empty() {
+                out.push(finding(
+                    "contract.fonts",
+                    FindingSeverity::Error,
+                    format!("fonts outside the contract: {}", outside.join(", ")),
+                ));
+            }
+        }
+    }
+    state("contract.fonts", true, None);
+    if let Some(min) = contract.min_image_ppi {
+        let mut unknown = 0;
+        for l in &links {
+            match l.effective_ppi {
+                Some(ppi) if ppi + 0.5 < min => {
+                    let mut f = finding(
+                        "contract.ppi",
+                        FindingSeverity::Error,
+                        format!("{} is {} ppi, below {min} ppi", l.uri, ppi.round()),
+                    );
+                    f.item = Some(format!("{}:{}", l.host_kind, l.host_self_id));
+                    out.push(f);
+                }
+                Some(_) => {}
+                None => unknown += 1,
+            }
+        }
+        if unknown > 0 {
+            out.push(finding(
+                "contract.ppi",
+                FindingSeverity::Info,
+                format!("{unknown} picture(s) have no measured resolution"),
+            ));
+        }
+    }
+    state("contract.ppi", true, None);
+    if contract.data_complete {
+        match data_errors {
+            Some(0) => state("contract.data", true, None),
+            Some(n) => {
+                out.push(finding(
+                    "contract.data",
+                    FindingSeverity::Error,
+                    format!("the data has {n} issue(s); the contract asks for complete data"),
+                ));
+                state("contract.data", true, None);
+            }
+            None => state(
+                "contract.data",
+                false,
+                Some("complete data is checked by a data run (paged data candidate)"),
+            ),
+        }
+    } else {
+        state("contract.data", true, None);
+    }
+    let a = &contract.approval;
+    let (severity, message) = match a.status.as_str() {
+        "approved" => (None, String::new()),
+        "changes-requested" => (
+            Some(FindingSeverity::Warning),
+            "changes requested".to_string(),
+        ),
+        "in-review" if !a.reviewers.is_empty() => (
+            Some(FindingSeverity::Info),
+            format!("in review by {}", a.reviewers.join(", ")),
+        ),
+        "in-review" => (Some(FindingSeverity::Info), "in review".to_string()),
+        _ => (Some(FindingSeverity::Info), "not approved yet".to_string()),
+    };
+    if let Some(severity) = severity {
+        out.push(finding("contract.approval", severity, message));
+    }
+    state("contract.approval", true, None);
+    (out, states)
+}
+
+/// Add the document's contract findings to `report` (its counts are left to
+/// the caller's `recount`): the rule `contract` is unavailable when the
+/// document has none, an error when its label cannot be read.
+pub fn add_contract(
+    report: &mut PreflightReport,
+    model: &CanvasModel,
+    reports: &Reports,
+    data_errors: Option<usize>,
+) {
+    match contract_of(model) {
+        Ok(Some(c)) => {
+            let (findings, states) = contract_findings(model, &c, reports, data_errors);
+            report.findings.extend(findings);
+            report.rules.extend(states);
+        }
+        Ok(None) => report.rules.push(RuleState {
+            rule: "contract".into(),
+            state: "unavailable".into(),
+            why: Some("the document has no publication contract".into()),
+        }),
+        Err(why) => report
+            .findings
+            .push(finding("contract", FindingSeverity::Error, why)),
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::{preflight, PreflightOptions};
+    use paged_canvas::{CanvasOptions, Mutation};
+
+    fn with_contract(contract: serde_json::Value) -> CanvasModel {
+        let s = paged_gen::samples::build("geometry").expect("a sample");
+        let bytes = paged_gen::write_idml(&s).expect("writes");
+        let mut m = CanvasModel::load("contract", &bytes, CanvasOptions::default()).expect("loads");
+        m.apply_mutation(&Mutation::SetDocumentMetadata {
+            key: CONTRACT_KEY.into(),
+            value: Some(serde_json::json!({ "v": 1, "data": contract }).to_string()),
+            caller: None,
+        })
+        .expect("the contract label");
+        m
+    }
+
+    fn rules(r: &PreflightReport, prefix: &str) -> Vec<(String, FindingSeverity)> {
+        r.findings
+            .iter()
+            .filter(|f| f.rule.starts_with(prefix))
+            .map(|f| (f.rule.clone(), f.severity))
+            .collect()
+    }
+
+    fn contract_profile(m: &CanvasModel) -> PreflightReport {
+        preflight(
+            m,
+            &PreflightOptions {
+                profile: Some("contract".into()),
+            },
+            &Reports::of_model(m),
+        )
+        .expect("preflight")
+    }
+
+    #[test]
+    fn a_contract_the_document_breaks_is_a_list_of_errors() {
+        let size = CanvasModel::pages(&with_contract(serde_json::json!({})))[0].size_pt;
+        let m = with_contract(serde_json::json!({
+            "standard": "pdfx4",
+            "page": { "widthPt": size[0] + 10.0, "heightPt": size[1] },
+            "bleedPt": 9,
+            "outputIntent": { "required": true },
+            "dataComplete": true,
+            "approval": { "status": "changes-requested", "reviewers": [] },
+        }));
+        let r = contract_profile(&m);
+        assert_eq!(r.profile, "contract");
+        assert_eq!(
+            rules(&r, "contract"),
+            [
+                ("contract.page".to_string(), FindingSeverity::Error),
+                ("contract.bleed".to_string(), FindingSeverity::Error),
+                ("contract.outputIntent".to_string(), FindingSeverity::Error),
+                ("contract.approval".to_string(), FindingSeverity::Warning),
+            ]
+        );
+        assert!(!r.ok);
+        // Complete data is a data run's to check: unavailable here.
+        let data = r.rules.iter().find(|s| s.rule == "contract.data").unwrap();
+        assert_eq!(data.state, "unavailable");
+    }
+
+    #[test]
+    fn a_kept_contract_not_yet_approved_is_information() {
+        let size = CanvasModel::pages(&with_contract(serde_json::json!({})))[0].size_pt;
+        let m = with_contract(serde_json::json!({
+            "standard": "pdf17",
+            "page": { "widthPt": size[0], "heightPt": size[1] },
+            "approval": { "status": "in-review", "reviewers": ["Production"] },
+        }));
+        let r = contract_profile(&m);
+        assert_eq!(
+            rules(&r, "contract"),
+            [("contract.approval".to_string(), FindingSeverity::Info)]
+        );
+        assert_eq!(
+            r.findings
+                .iter()
+                .find(|f| f.rule == "contract.approval")
+                .unwrap()
+                .message,
+            "in review by Production"
+        );
+        // Information is neither an error nor a warning.
+        let warnings = r
+            .findings
+            .iter()
+            .filter(|f| f.severity == FindingSeverity::Warning)
+            .count();
+        assert_eq!(r.warnings, warnings);
+    }
+
+    #[test]
+    fn a_document_without_a_contract_says_so() {
+        let s = paged_gen::samples::build("geometry").expect("a sample");
+        let bytes = paged_gen::write_idml(&s).expect("writes");
+        let m = CanvasModel::load("none", &bytes, CanvasOptions::default()).expect("loads");
+        let r = contract_profile(&m);
+        let state = r.rules.iter().find(|s| s.rule == "contract").unwrap();
+        assert_eq!(state.state, "unavailable");
+        assert!(rules(&r, "contract").is_empty());
+    }
+}

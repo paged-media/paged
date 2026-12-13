@@ -59,6 +59,7 @@ pub fn run(
         let severity = match f.severity {
             paged_preflight::FindingSeverity::Error => "error",
             paged_preflight::FindingSeverity::Warning => "warning",
+            paged_preflight::FindingSeverity::Info => "info",
         };
         let at = match (f.page, f.item.as_deref().or(f.story.as_deref())) {
             (Some(p), Some(i)) => format!(" (page {p}, {i})"),

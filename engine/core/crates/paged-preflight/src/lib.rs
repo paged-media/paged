@@ -52,14 +52,22 @@ use serde::{Deserialize, Serialize};
 
 pub use paged_host_api::PreflightOptions;
 
+pub mod contract;
 pub mod data;
 
 /// The profiles paged offers, by name.
-pub const PROFILES: &[(&str, &str)] = &[(
-    "basic",
-    "InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, \
-     unresolved variables) and the engine's own render findings and a template's findings",
-)];
+pub const PROFILES: &[(&str, &str)] = &[
+    (
+        "basic",
+        "InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, \
+         unresolved variables) and the engine's own render findings and a template's findings",
+    ),
+    (
+        "contract",
+        "basic, and the document's publication contract (editor ADR 1236, engine ADR 1384): \
+         page size, bleed, output intent, RGB pictures, fonts, resolution, complete data, approval",
+    ),
+];
 
 /// What the link and font checks read: the document's link report and its
 /// missing-font report.
@@ -125,6 +133,8 @@ pub fn on_host<H: DocumentHost + ?Sized>(
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum FindingSeverity {
+    /// Worth knowing, nothing to fix (a contract not approved yet).
+    Info,
     Warning,
     Error,
 }
@@ -392,18 +402,30 @@ pub fn preflight(
             .then(order(&a.rule).cmp(&order(&b.rule)))
             .then(a.page.cmp(&b.page))
     });
-    let errors = findings
-        .iter()
-        .filter(|f| f.severity == FindingSeverity::Error)
-        .count();
-    Ok(PreflightReport {
+    let mut report = PreflightReport {
         profile: profile.to_string(),
-        ok: errors == 0,
-        errors,
-        warnings: findings.len() - errors,
+        ok: true,
+        errors: 0,
+        warnings: 0,
         findings,
         rules,
-    })
+    };
+    if profile == "contract" {
+        // Complete data is the data run's to say (a candidate adds it).
+        contract::add_contract(&mut report, model, reports, None);
+    }
+    report.recount();
+    Ok(report)
+}
+
+impl PreflightReport {
+    /// Count the errors and warnings again, and whether it is ok.
+    pub fn recount(&mut self) {
+        let count = |s| self.findings.iter().filter(|f| f.severity == s).count();
+        self.errors = count(FindingSeverity::Error);
+        self.warnings = count(FindingSeverity::Warning);
+        self.ok = self.errors == 0;
+    }
 }
 
 #[cfg(test)]
