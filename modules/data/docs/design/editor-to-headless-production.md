@@ -209,7 +209,8 @@ What landed, and how it departs from section 5 where the code showed a better wa
   data in the Bindings panel (data ADR 571) hands the composition the query's records. The
   layout is kept in the recipe: every `paged data apply`, candidate and publish composes it
   again over the run's records (`data.layout.failed` when it cannot). A preview measures the
-  copies in a copy of the document and lists their pages and heights before a run.
+  copies in a copy of the document and lists their pages and heights before a run. A copy's
+  picture placeholders are linked to its record's picture, as Data Merge links them.
 
 The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the
 `contract` profile after each change and the editor words its findings from their `detail`.

@@ -44,6 +44,14 @@ export interface RepeatOptions {
   /** Measure the copies in a copy of the document and answer only: each
    *  copy's height and page before anything is written or kept. */
   preview?: boolean;
+  /** Picture placeholders beyond the template's own (`IMG_<field>`
+   *  hyperlinks): template frame id → field. Kept with the layout. */
+  imageFields?: Record<string, string>;
+  /** How pictures fit their frames (an IDML fitting; default
+   *  `Proportionally`). Kept with the layout. */
+  fit?: string;
+  /** The base relative picture references resolve against. */
+  imageBase?: string;
 }
 
 export interface RepeatPlacement {
@@ -55,6 +63,8 @@ export interface RepeatPlacement {
   /** The copy's height as the composer laid it out, pt. */
   height: number;
   key?: Record<string, string>;
+  /** The pictures linked into the copy's placeholders. */
+  images?: string[];
 }
 
 export interface RepeatResult {
@@ -142,6 +152,11 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
             : {}),
           ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
           ...(o.preview ? { preview: true } : {}),
+          ...(o.imageFields && Object.keys(o.imageFields).length
+            ? { imageFields: o.imageFields }
+            : {}),
+          ...(o.fit ? { fit: o.fit } : {}),
+          ...(o.imageBase ? { imageBase: o.imageBase } : {}),
         })) as Omit<RepeatResult, "ok" | "error">;
         if (o.preview) return { ok: true, ...r, preview: true };
         // The layout is kept in the recipe, so a data run composes it again
@@ -152,6 +167,10 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
           columns: o.columns ?? 1,
           columnGapPt: o.columnGapPt ?? 0,
           rowGapPt: o.rowGapPt ?? 0,
+          ...(o.imageFields && Object.keys(o.imageFields).length
+            ? { imageFields: o.imageFields }
+            : {}),
+          ...(o.fit ? { fit: o.fit } : {}),
         });
         await ctx.session().flushPersist();
         return { ok: true, ...r };

@@ -25,7 +25,9 @@
 //!
 //! The copies are filled the way Data Merge fills a template (engine ADR
 //! 1350): every `<<field>>` placeholder of the group's text frames becomes
-//! the record's field, in place, so it keeps the placeholder's style. Each
+//! the record's field, in place, so it keeps the placeholder's style, and
+//! each picture placeholder (a frame Data Merge marks, or one the caller
+//! names) is linked to the record's picture, fitted as Data Merge fits it. Each
 //! copy is laid out in a sandbox first (engine ADR 1310): an auto-sizing
 //! frame grows to its record's text, what sits below it moves with it and a
 //! background stretches (`data_lower::repeat::settle_copy`); the copies'
@@ -52,11 +54,11 @@ use paged_mutate::{PropertyPath, Value as MutateValue};
 use paged_wire::ElementId;
 use serde_json::{json, Map, Value};
 
-use crate::template::{page_items, story_text, transform_bounds};
-use crate::write::LABEL_KEY;
+use crate::template::{image_placeholders, page_items, story_text, transform_bounds};
+use crate::write::{image_uri, LABEL_KEY};
 
 /// What to repeat and how the copies are set.
-#[derive(Debug, Clone)]
+#[derive(Debug, Clone, Default)]
 pub struct ComposeSpec {
     /// The template group's id; it names the layout, so a later run finds
     /// the copies this one made.
@@ -72,6 +74,15 @@ pub struct ComposeSpec {
     /// Compose in a copy of the document and answer the report only: each
     /// copy's measured height and place before anything is written.
     pub preview: bool,
+    /// Picture placeholders beyond the template's own (a frame a hyperlink
+    /// to `IMG_<field>` starts from, as InDesign's Data Merge marks them):
+    /// template frame id → field.
+    pub image_fields: std::collections::BTreeMap<String, String>,
+    /// How pictures fit their frames (an IDML fitting; default
+    /// `Proportionally`, as Data Merge's).
+    pub fit: Option<String>,
+    /// The base relative picture references resolve against.
+    pub image_base: Option<String>,
 }
 
 /// Compose `spec` over `records`, in their order, each copy stamped with
@@ -264,7 +275,8 @@ fn value_of(records: &RecordSet, row: usize, field: &str) -> String {
 }
 
 /// Fill one copy: every text placeholder of its stories replaced in place,
-/// last first so the earlier offsets hold. Image placeholders are left.
+/// last first so the earlier offsets hold. An image placeholder inside text
+/// is left; picture frames are filled by the caller.
 fn fill_ops(
     model: &CanvasModel,
     leaves: &[Leaf],
@@ -482,6 +494,19 @@ fn write(
         .filter(|l| !l.is_empty())
         .ok_or_else(|| format!("no group {} with members in the document", spec.group))?;
     let at = placed(model, &template)?;
+    // Each template member's picture field, if it is a picture placeholder.
+    let marked = image_placeholders(model);
+    let pictures: Vec<Option<String>> = template
+        .iter()
+        .map(|l| {
+            let raw = l.id.raw_id();
+            spec.image_fields
+                .get(raw)
+                .or_else(|| marked.get(raw))
+                .cloned()
+        })
+        .collect();
+    let fit = spec.fit.as_deref().unwrap_or("Proportionally");
     let page = at[0].page.clone();
     let pages = model.pages();
     let index = pages
@@ -605,6 +630,25 @@ fn write(
             });
         }
         ops.extend(fill_ops(model, &leaves, records, row));
+        // A copy's members are the template's, in its order: each picture
+        // placeholder takes its record's reference, linked as Data Merge
+        // links it. An empty reference leaves the frame as designed.
+        let mut images = Vec::new();
+        for (leaf, field) in leaves.iter().zip(&pictures) {
+            let Some(field) = field else { continue };
+            let reference = value_of(records, row, field);
+            let reference = reference.trim();
+            if reference.is_empty() {
+                continue;
+            }
+            let uri = image_uri(reference, spec.image_base.as_deref());
+            ops.push(Mutation::PlaceImage {
+                element_id: leaf.id.raw_id().to_string(),
+                uri: uri.clone(),
+                fit: Some(fit.to_string()),
+            });
+            images.push(uri);
+        }
         let mut placement = json!({
             "record": row,
             "page": page_ids[place.page],
@@ -613,6 +657,9 @@ fn write(
         });
         if !key.is_empty() {
             placement["key"] = Value::Object(key);
+        }
+        if !images.is_empty() {
+            placement["images"] = json!(images);
         }
         placements.push(placement);
     }

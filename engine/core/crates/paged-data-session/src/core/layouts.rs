@@ -23,6 +23,8 @@
 //! candidate and production run read the same layouts. A layout is named by
 //! its group; setting one for a group replaces the group's earlier one.
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use super::DataSession;
@@ -44,6 +46,12 @@ pub struct RepeatLayout {
     /// Between rows, pt.
     #[serde(default)]
     pub row_gap_pt: f64,
+    /// Picture placeholders beyond the template's own: frame id → field.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub image_fields: BTreeMap<String, String>,
+    /// How pictures fit their frames (an IDML fitting).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub fit: Option<String>,
 }
 
 fn one() -> u32 {
@@ -83,6 +91,8 @@ mod tests {
             columns,
             column_gap_pt: 12.0,
             row_gap_pt: 0.0,
+            image_fields: BTreeMap::new(),
+            fit: None,
         }
     }
 

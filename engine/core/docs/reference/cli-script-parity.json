@@ -1866,6 +1866,24 @@
         },
         {
           "fields": [
+            "imageFields"
+          ],
+          "flag": "image-field"
+        },
+        {
+          "fields": [
+            "fit"
+          ],
+          "flag": "fit"
+        },
+        {
+          "fields": [
+            "imageBase"
+          ],
+          "flag": "image-base"
+        },
+        {
+          "fields": [
             "sources"
           ],
           "flag": "source"

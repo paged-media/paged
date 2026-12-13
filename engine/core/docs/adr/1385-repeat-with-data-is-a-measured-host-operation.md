@@ -107,7 +107,22 @@ page by index too (`pageIndex`), since a preview's added pages have no id in the
 is written and no layout is kept; the editor's Repeat section lists each copy's page and height
 from it before a run.
 
-The consequence "the layout is given on each run, not stored" no longer holds. Tests:
+**Pictures.** A copy's picture placeholders are filled as Data Merge fills them: a member of the
+template that a hyperlink to `IMG_<field>` starts from (InDesign's mark, `template::
+image_placeholders`), or one the caller names (`ComposeSpec::image_fields`, frame id → field;
+`--image-field FRAME=FIELD`, `imageFields`), is linked to its record's reference (`PlaceImage`,
+fitted by `fit`, default `Proportionally`), a relative reference resolved against `image_base`
+(`--image-base`, `imageBase`; on a host run, by default beside the first source's file). A copy's
+members are the template's, in its order, so the template's placeholder names its copies'. An
+empty reference leaves the frame as designed; each placement lists the pictures it linked
+(`images`). The fields and the fitting are kept with the layout, the base is the run's. An image
+placeholder inside text (`<<@photo>>` in a story) is still left as it is.
+
+The consequence "the layout is given on each run, not stored" no longer holds, and decision 2's
+"Image placeholders are not filled yet" holds only for placeholders inside text. Tests:
 `core::layouts::tests` (kept by group, saved, restored, omitted when empty),
 `repeat_group.rs`'s `a_kept_layout_is_composed_again_by_apply_and_by_compose` (with a preview of
-nine copies on two pages) and `data_compose.rs`'s `a_preview_measures_the_copies_and_writes_nothing`.
+nine copies on two pages), `each_copys_picture_is_linked_from_its_record` (the link resolves beside
+the source; an apply places the pictures again) and `data_compose.rs`'s
+`a_preview_measures_the_copies_and_writes_nothing` and
+`a_copys_picture_placeholder_is_linked_to_its_records_picture`.

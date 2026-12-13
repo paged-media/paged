@@ -368,3 +368,116 @@ fn a_kept_layout_is_composed_again_by_apply_and_by_compose__feat__data_compose_r
     assert!(!none.status.success());
     assert!(String::from_utf8_lossy(&none.stderr).contains("keeps no repeat layout"));
 }
+
+/// A one-pixel PNG.
+const PNG: [u8; 70] = [
+    137, 80, 78, 71, 13, 10, 26, 10, 0, 0, 0, 13, 73, 72, 68, 82, 0, 0, 0, 1, 0, 0, 0, 1, 8, 6, 0,
+    0, 0, 31, 21, 196, 137, 0, 0, 0, 13, 73, 68, 65, 84, 120, 218, 99, 252, 207, 192, 240, 31, 0,
+    5, 5, 2, 0, 95, 200, 241, 210, 0, 0, 0, 0, 73, 69, 78, 68, 174, 66, 96, 130,
+];
+
+/// The card's background as a picture placeholder (`--image-field`): each
+/// copy's is linked to its record's photo, read beside the source file, and
+/// the link resolves; a record with no photo leaves its frame as designed.
+/// The picture field is kept with the layout, so an apply places them too.
+#[test]
+fn each_copys_picture_is_linked_from_its_record__feat__data_compose_repeat_group() {
+    let d = dir("pictures");
+    // The fixture's card, its catalogue query reading every column.
+    let script = std::fs::read_to_string(file("author-cards.js"))
+        .unwrap()
+        .replace(
+            "SELECT sku, name, category, price FROM products ORDER BY sku",
+            "SELECT * FROM products ORDER BY sku",
+        );
+    let script_file = d.join("cards.js");
+    std::fs::write(&script_file, script).unwrap();
+    let blank = d.join("blank.paged");
+    ok(paged(&["new", "--out", s(&blank), "--size", "a5"]));
+    let doc = d.join("cards.paged");
+    let printed = ok(paged(&[
+        "script",
+        s(&blank),
+        s(&script_file),
+        "-o",
+        s(&doc),
+    ]));
+    let group = printed
+        .lines()
+        .find_map(|l| l.split("group:").nth(1))
+        .unwrap()
+        .trim()
+        .to_string();
+    let background = ok(paged(&["query", s(&doc), "rectangle"]))
+        .lines()
+        .next()
+        .and_then(|l| l.split(':').nth(1))
+        .unwrap()
+        .trim()
+        .to_string();
+    std::fs::write(d.join("p100.png"), PNG).unwrap();
+    let csv = d.join("products.csv");
+    std::fs::write(
+        &csv,
+        "sku,name,category,price,photo\nP-100,Desk lamp,Lighting,39.90,p100.png\n\
+         P-101,Floor lamp,Lighting,89.00,\n",
+    )
+    .unwrap();
+    let source = format!("products={}", s(&csv));
+    let field = format!("{background}=photo");
+    let out = d.join("out.paged");
+    let report: Value = serde_json::from_str(&ok(paged(&[
+        "data",
+        "compose",
+        s(&doc),
+        "--group",
+        group.as_str(),
+        "--query",
+        "catalogue",
+        "--image-field",
+        field.as_str(),
+        "--source",
+        source.as_str(),
+        "-o",
+        s(&out),
+        "--json",
+    ])))
+    .unwrap();
+    let linked = d.join("p100.png");
+    assert_eq!(
+        report["placements"][0]["images"],
+        serde_json::json!([s(&linked)]),
+        "{report:#}"
+    );
+    assert!(
+        report["placements"][1].get("images").is_none(),
+        "{report:#}"
+    );
+    let links: Value =
+        serde_json::from_str(&ok(paged(&["links", "list", s(&out), "--json"]))).unwrap();
+    let text = links.to_string();
+    assert!(text.contains("p100.png"), "{links:#}");
+    assert!(
+        !text.contains("\"missing\""),
+        "the link resolves: {links:#}"
+    );
+
+    // Kept with the layout: an apply places the pictures again.
+    let applied = d.join("applied.paged");
+    let report: Value = serde_json::from_str(&ok(paged(&[
+        "data",
+        "apply",
+        s(&out),
+        "--source",
+        source.as_str(),
+        "-o",
+        s(&applied),
+        "--json",
+    ])))
+    .unwrap();
+    assert_eq!(
+        report["layouts"][0]["placements"][0]["images"],
+        serde_json::json!([s(&linked)]),
+        "{report:#}"
+    );
+}

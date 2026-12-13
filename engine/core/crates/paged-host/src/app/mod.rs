@@ -967,6 +967,7 @@ impl DocumentHost for App {
         let what = if options.group.is_empty() && options.query.is_empty() {
             crate::data::Compose::Kept {
                 preview: options.preview,
+                image_base: options.image_base.clone(),
             }
         } else {
             crate::data::Compose::One(options.spec().map_err(invalid)?)

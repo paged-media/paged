@@ -521,6 +521,9 @@ pub struct ComposeArgs<'a> {
     pub columns: Option<u32>,
     pub column_gap: Option<f64>,
     pub row_gap: Option<f64>,
+    pub image_fields: &'a [String],
+    pub fit: Option<&'a str>,
+    pub image_base: Option<&'a Path>,
     pub sources: &'a [String],
     pub date: Option<&'a str>,
     pub locale: Option<&'a str>,
@@ -544,8 +547,19 @@ pub fn compose(
     if !(column_gap.is_finite() && column_gap >= 0.0 && row_gap.is_finite() && row_gap >= 0.0) {
         anyhow::bail!("--column-gap and --row-gap are zero or more points");
     }
+    let mut image_fields = std::collections::BTreeMap::new();
+    for spec in a.image_fields {
+        let (frame, field) = spec
+            .split_once('=')
+            .ok_or_else(|| anyhow!("--image-field wants FRAME=FIELD, got {spec:?}"))?;
+        image_fields.insert(frame.to_string(), field.to_string());
+    }
+    let image_base = a.image_base.map(|d| d.to_string_lossy().into_owned());
     let what = match a.group {
-        None => paged_host::data::Compose::Kept { preview: a.preview },
+        None => paged_host::data::Compose::Kept {
+            preview: a.preview,
+            image_base,
+        },
         Some(group) => paged_host::data::Compose::One(paged_host::data::ComposeSpec {
             group: group.to_string(),
             query: a.query.unwrap_or_default().to_string(),
@@ -553,6 +567,9 @@ pub fn compose(
             column_gap,
             row_gap,
             preview: a.preview,
+            image_fields,
+            fit: a.fit.map(str::to_string),
+            image_base,
         }),
     };
     let format = out.map(crate::export::format_for).transpose()?;

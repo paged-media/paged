@@ -25,6 +25,15 @@ Options:
       --row-gap <PT>
           Between rows, in points (default 0)
 
+      --image-field <FRAME=FIELD>
+          A frame of the group that is a picture placeholder beyond the document's own (`IMG_<field>` hyperlinks), repeatable: `--image-field u12=photo`. Kept with the layout
+
+      --fit <FITTING>
+          How pictures fit their frames (an IDML fitting; default `Proportionally`). Kept with the layout
+
+      --image-base <DIR>
+          The directory relative picture references resolve against (default: beside the first `--source` file)
+
       --source <ID=FILE>
           A source's file, repeatable: `--source products=products.csv`
 

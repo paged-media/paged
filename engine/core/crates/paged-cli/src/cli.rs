@@ -1110,6 +1110,19 @@ pub enum DataCommand {
         /// Between rows, in points (default 0).
         #[arg(long, value_name = "PT", requires = "query")]
         row_gap: Option<f64>,
+        /// A frame of the group that is a picture placeholder beyond the
+        /// document's own (`IMG_<field>` hyperlinks), repeatable: `--image-field
+        /// u12=photo`. Kept with the layout.
+        #[arg(long = "image-field", value_name = "FRAME=FIELD", requires = "query")]
+        image_fields: Vec<String>,
+        /// How pictures fit their frames (an IDML fitting; default
+        /// `Proportionally`). Kept with the layout.
+        #[arg(long, value_name = "FITTING", requires = "query")]
+        fit: Option<String>,
+        /// The directory relative picture references resolve against
+        /// (default: beside the first `--source` file).
+        #[arg(long, value_name = "DIR")]
+        image_base: Option<PathBuf>,
         /// A source's file, repeatable: `--source products=products.csv`.
         #[arg(long = "source", value_name = "ID=FILE")]
         sources: Vec<String>,

@@ -580,6 +580,21 @@
               "preview": {
                 "kind": "bool",
                 "optional": true
+              },
+              "imageFields": {
+                "kind": "map",
+                "of": {
+                  "kind": "text"
+                },
+                "optional": true
+              },
+              "fit": {
+                "kind": "text",
+                "optional": true
+              },
+              "imageBase": {
+                "kind": "text",
+                "optional": true
               }
             }
           }

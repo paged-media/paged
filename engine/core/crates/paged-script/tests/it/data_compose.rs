@@ -193,3 +193,39 @@ fn a_preview_measures_the_copies_and_writes_nothing__feat__data_compose_repeat_g
         "{r:#}"
     );
 }
+
+/// A frame of the card named a picture placeholder: each copy's is linked
+/// to its record's reference against the base given; an empty one leaves
+/// the frame as designed.
+#[test]
+fn a_copys_picture_placeholder_is_linked_to_its_records_picture__feat__data_compose_repeat_group() {
+    let mut model = blank();
+    let out = run(
+        &mut model,
+        r#"
+        const records = { fields: ["sku", "name", "photo"], rows: [
+          ["P-100", "Desk lamp", "p100.png"],
+          ["P-101", "Floor lamp", ""],
+          ["P-102", "Clip-on lamp", "https://example.com/p102.png"],
+        ] };
+        const imageFields = {};
+        imageFields[String(card).split(":")[1]] = "photo";
+        console.log(JSON.stringify(paged.dataCompose({ records, key: ["sku"], group,
+          query: "lighting", imageFields, imageBase: "/data", fit: "FillProportionally" })));
+        "#,
+    );
+    let r = report(&out);
+    assert_eq!(r["copies"], 3, "{r:#}");
+    assert_eq!(
+        r["placements"][0]["images"],
+        serde_json::json!(["/data/p100.png"])
+    );
+    assert!(r["placements"][1].get("images").is_none(), "{r:#}");
+    assert_eq!(
+        r["placements"][2]["images"],
+        serde_json::json!(["https://example.com/p102.png"]),
+        "a URI passes through"
+    );
+    let uris: Vec<String> = model.links().into_iter().map(|l| l.uri).collect();
+    assert!(uris.iter().any(|u| u == "/data/p100.png"), "{uris:?}");
+}

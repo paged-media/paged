@@ -46,7 +46,9 @@ fn key_fields(payload: &Value, query: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-fn spec_of(l: &RepeatLayout) -> ComposeSpec {
+/// The composition a kept layout asks for, its pictures resolved against
+/// `base`.
+fn spec_of(l: &RepeatLayout, base: Option<&str>) -> ComposeSpec {
     ComposeSpec {
         group: l.group.clone(),
         query: l.query.clone(),
@@ -54,9 +56,14 @@ fn spec_of(l: &RepeatLayout) -> ComposeSpec {
         column_gap: l.column_gap_pt,
         row_gap: l.row_gap_pt,
         preview: false,
+        image_fields: l.image_fields.clone(),
+        fit: l.fit.clone(),
+        image_base: base.map(str::to_string),
     }
 }
 
+/// What the recipe keeps of a run: not its preview or its picture base,
+/// which are the run's.
 fn layout_of(spec: &ComposeSpec) -> RepeatLayout {
     RepeatLayout {
         group: spec.group.clone(),
@@ -64,7 +71,17 @@ fn layout_of(spec: &ComposeSpec) -> RepeatLayout {
         columns: spec.columns,
         column_gap_pt: spec.column_gap,
         row_gap_pt: spec.row_gap,
+        image_fields: spec.image_fields.clone(),
+        fit: spec.fit.clone(),
     }
+}
+
+/// Where a run's relative picture references resolve: beside its first
+/// source's file, as a Data Merge source run resolves them.
+pub(super) fn source_base(run: &ApplyRun<'_>) -> Option<String> {
+    let (_, file, _) = run.sources.first()?;
+    let dir = std::path::Path::new(file).parent()?.to_string_lossy();
+    (!dir.is_empty()).then(|| dir.into_owned())
 }
 
 /// Compose `spec` over `data`'s records of its query.
@@ -90,13 +107,14 @@ pub(super) fn compose_kept(
     data: &DataSession,
     payload: &Value,
     preview: bool,
+    base: Option<&str>,
 ) -> Vec<Value> {
     data.layouts()
         .iter()
         .map(|l| {
             let spec = ComposeSpec {
                 preview,
-                ..spec_of(l)
+                ..spec_of(l, base)
             };
             compose_one(session, data, payload, &spec).unwrap_or_else(
                 |e| json!({ "layout": l.group, "query": l.query, "error": e.to_string() }),
@@ -107,27 +125,37 @@ pub(super) fn compose_kept(
 
 /// What a compose run asks for: `spec` composed and kept in the recipe; or,
 /// with no spec, the layouts the recipe keeps composed again. A preview
-/// writes and keeps nothing.
+/// writes and keeps nothing. Relative picture references resolve against
+/// `image_base` when given, else beside the run's first source.
 pub enum Compose {
     /// One layout, given whole or completed from the one the recipe keeps
-    /// for its group (`query` empty; the spec's `preview` stands).
+    /// for its group (`query` empty; the spec's `preview` and `image_base`
+    /// stand).
     One(ComposeSpec),
     /// Every layout the recipe keeps; `preview`: in a copy only.
-    Kept { preview: bool },
+    Kept {
+        preview: bool,
+        image_base: Option<String>,
+    },
 }
 
 /// Run `what` over the run's records: one undo step, or nothing.
 pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) -> Result<Value> {
     let mark = session.model_mut()?.last_applied_seq();
+    let beside = source_base(run);
     let result = (|| -> Result<Value> {
         let mut loaded = load(session, run, false)?;
         let payload = loaded.recipe.payload.clone();
         match what {
-            Compose::Kept { preview } => {
+            Compose::Kept {
+                preview,
+                image_base,
+            } => {
                 if loaded.data.layouts().is_empty() {
                     bail!("the document keeps no repeat layout: name --group and --query");
                 }
-                let layouts = compose_kept(session, &loaded.data, &payload, *preview);
+                let base = image_base.as_deref().or(beside.as_deref());
+                let layouts = compose_kept(session, &loaded.data, &payload, *preview, base);
                 if let Some(e) = layouts.iter().find_map(|l| l["error"].as_str()) {
                     bail!("{e}");
                 }
@@ -148,11 +176,15 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
                         })?;
                     ComposeSpec {
                         preview: given.preview,
-                        ..spec_of(kept)
+                        ..spec_of(kept, given.image_base.as_deref())
                     }
                 } else {
                     given.clone()
                 };
+                let mut spec = spec;
+                if spec.image_base.is_none() {
+                    spec.image_base = beside.clone();
+                }
                 let report = compose_one(session, &loaded.data, &payload, &spec)?;
                 if !spec.preview {
                     loaded.data.set_layout(layout_of(&spec));

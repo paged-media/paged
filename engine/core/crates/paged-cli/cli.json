@@ -12810,6 +12810,48 @@
             },
             {
               "defaults": [],
+              "help": "A frame of the group that is a picture placeholder beyond the document's own (`IMG_<field>` hyperlinks), repeatable: `--image-field u12=photo`. Kept with the layout",
+              "long": "image-field",
+              "name": "image_fields",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FRAME=FIELD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "How pictures fit their frames (an IDML fitting; default `Proportionally`). Kept with the layout",
+              "long": "fit",
+              "name": "fit",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FITTING"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The directory relative picture references resolve against (default: beside the first `--source` file)",
+              "long": "image-base",
+              "name": "image_base",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "A source's file, repeatable: `--source products=products.csv`",
               "long": "source",
               "name": "sources",

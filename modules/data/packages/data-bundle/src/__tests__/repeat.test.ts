@@ -116,6 +116,37 @@ describe("repeat with data", () => {
     expect(flushed()).toBe(0);
   });
 
+  it("hands picture placeholders over and keeps them with the layout", async () => {
+    const { methods, calls, layouts } = lane();
+    const r = await methods.repeatWithData({
+      group: "u4",
+      query: "lighting",
+      imageFields: { u9: "photo" },
+      fit: "FillProportionally",
+      imageBase: "/data",
+    });
+    expect(r.ok).toBe(true);
+    expect(calls).toMatchObject([
+      {
+        imageFields: { u9: "photo" },
+        fit: "FillProportionally",
+        imageBase: "/data",
+      },
+    ]);
+    // The base is the run's; the fields and the fitting are the layout's.
+    expect(layouts).toEqual([
+      {
+        group: "u4",
+        query: "lighting",
+        columns: 1,
+        columnGapPt: 0,
+        rowGapPt: 0,
+        imageFields: { u9: "photo" },
+        fit: "FillProportionally",
+      },
+    ]);
+  });
+
   it("runs a query with no result first", async () => {
     const { methods, refreshed } = lane({ count: 0 });
     const r = await methods.repeatWithData({ group: "u4", query: "lighting" });

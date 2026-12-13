@@ -658,6 +658,15 @@ pub struct DataComposeOptions {
     /// Compose in a copy of the document and answer the report only (each
     /// copy's measured height and page); nothing is written or kept.
     pub preview: bool,
+    /// Picture placeholders beyond the template's own (`IMG_<field>`
+    /// hyperlinks): template frame id → field. Kept with the layout.
+    pub image_fields: std::collections::BTreeMap<String, String>,
+    /// How pictures fit their frames (an IDML fitting; default
+    /// `Proportionally`). Kept with the layout.
+    pub fit: Option<String>,
+    /// The base relative picture references resolve against (default:
+    /// beside the first source; with `records`, none).
+    pub image_base: Option<String>,
 }
 
 impl DataComposeOptions {
@@ -684,6 +693,9 @@ impl DataComposeOptions {
             column_gap: gap(self.column_gap_pt, "column")?,
             row_gap: gap(self.row_gap_pt, "row")?,
             preview: self.preview,
+            image_fields: self.image_fields.clone(),
+            fit: self.fit.clone(),
+            image_base: self.image_base.clone(),
         })
     }
 
