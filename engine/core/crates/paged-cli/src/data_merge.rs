@@ -169,7 +169,7 @@ pub fn run(
         .map_err(paged_host::app::host_error)?;
     let report: paged_merge::MergeReport = serde_json::from_value(report)?;
     let written = export_bytes(app.session(handle)?, format, pdf)?;
-    std::fs::write(out, &written).with_context(|| format!("write {}", out.display()))?;
+    crate::export::write_whole(out, &written)?;
     if json_out {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {

@@ -123,14 +123,8 @@ fn place_link(session: &mut DocSession, frame: &str, file: &Path) -> Result<()> 
     crate::link::applied(reply, &format!("place {}", file.display()))
 }
 
-/// Undo what was written since `mark`, as one step.
 fn take_back(session: &mut DocSession, mark: u64) {
-    if let Ok(model) = session.model_mut() {
-        model.group_undo_runs_since(mark, |_| true);
-        if model.last_applied_seq() != mark {
-            model.undo();
-        }
-    }
+    session.take_back(mark);
 }
 
 /// An `href` as a native path: a `file:` URL or a path; a relative one

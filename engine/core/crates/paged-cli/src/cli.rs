@@ -932,7 +932,9 @@ pub enum DataCommand {
     /// remote image of an unlisted origin, an asset id the document does
     /// not carry) are listed, not skipped. A binding that fails makes the
     /// command exit non-zero, after the report is printed and `--out`
-    /// written, naming each failed binding.
+    /// written, naming each failed binding. `--out` is written whole or not
+    /// at all (a temporary file renamed over it); `--strict` withholds it
+    /// when anything the report lists went wrong.
     Apply {
         /// IDML or `.paged` document.
         doc: PathBuf,
@@ -967,6 +969,13 @@ pub enum DataCommand {
         /// Write the result here. The format follows the extension.
         #[arg(short, long)]
         out: Option<PathBuf>,
+        /// Withhold `--out` when a binding failed or cannot be written
+        /// headless, a query did not run or a source was not given: nothing
+        /// is written, the report's `disposition` is `withheld` with the
+        /// reasons, and the command exits non-zero; else it is `released`.
+        /// Without it the output is written whatever happened.
+        #[arg(long)]
+        strict: bool,
         /// Answer JSON.
         #[arg(long)]
         json: bool,

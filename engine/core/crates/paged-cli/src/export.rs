@@ -239,12 +239,31 @@ pub fn run(
     let mut session = Session::new();
     opts.open(&mut session, doc)?;
     let bytes = export_bytes(&mut session, format, pdf)?;
-    std::fs::write(out, &bytes).with_context(|| format!("write {}", out.display()))?;
+    write_whole(out, &bytes)?;
     println!("{} — {format}, {} bytes", out.display(), bytes.len());
     Ok(())
 }
 
 /// The format a path names, so `-o out.pdf` needs no second flag.
+/// Write `bytes` to `dest` whole or not at all: a temporary file beside it,
+/// renamed over it, so a reader never sees a partial file and a failed
+/// write leaves what was there (engine ADR 1383).
+pub fn write_whole(dest: &Path, bytes: &[u8]) -> Result<()> {
+    let name = dest
+        .file_name()
+        .ok_or_else(|| anyhow::anyhow!("{} names no file", dest.display()))?;
+    let temp = dest.with_file_name(format!(
+        ".{}.{}.partial",
+        name.to_string_lossy(),
+        std::process::id()
+    ));
+    let written = std::fs::write(&temp, bytes).and_then(|()| std::fs::rename(&temp, dest));
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    written.with_context(|| format!("write {}", dest.display()))
+}
+
 pub fn format_for(path: &Path) -> Result<&'static str> {
     Ok(ExportFormat::for_path(path)?.as_str())
 }

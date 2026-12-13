@@ -577,6 +577,69 @@ fn a_failed_apply_exits_non_zero_and_still_writes_its_output__feat__data_bind_la
     assert_eq!(frame_text(&out, PRICE), "<price>");
 }
 
+/// Engine ADR 1383: `--strict` withholds the output for anything the report
+/// lists as gone wrong, and says why; a released output is written whole
+/// (no temporary file stays beside it).
+#[test]
+fn a_strict_run_withholds_its_output_and_says_why__feat__data_bind_labels_native() {
+    let d = dir("strict");
+    let doc = template(&d);
+    let out = d.join("card.paged");
+    let run = paged(&[
+        "data",
+        "apply",
+        s(&doc),
+        "-o",
+        s(&out),
+        "--strict",
+        "--json",
+    ]);
+    assert!(
+        !run.status.success(),
+        "a strict run with problems must fail"
+    );
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    assert_eq!(report["disposition"], "withheld", "{report:#}");
+    assert_eq!(report["saved"], Value::Null, "{report:#}");
+    let problems: Vec<&str> = report["problems"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter_map(Value::as_str)
+        .collect();
+    assert!(
+        problems.contains(&"source products was not given"),
+        "{problems:?}"
+    );
+    assert!(
+        problems
+            .iter()
+            .any(|p| p.starts_with("binding ") && p.contains(" failed")),
+        "{problems:?}"
+    );
+    assert!(!out.exists(), "a withheld output was written");
+    let stderr = String::from_utf8_lossy(&run.stderr);
+    assert!(stderr.contains("withheld"), "{stderr}");
+
+    // With its source, the same strict run is released, written whole.
+    let (run, report) = apply_source(&doc, &file("rows-v1.csv"), &["--strict"], &out);
+    assert!(
+        run.status.success(),
+        "{}",
+        String::from_utf8_lossy(&run.stderr)
+    );
+    assert_eq!(report["disposition"], "released", "{report:#}");
+    assert_eq!(report["problems"], serde_json::json!([]), "{report:#}");
+    assert!(out.is_file());
+    let left: Vec<String> = std::fs::read_dir(&d)
+        .unwrap()
+        .filter_map(|e| e.ok())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .filter(|n| n.ends_with(".partial"))
+        .collect();
+    assert!(left.is_empty(), "{left:?}");
+}
+
 /// A third slot on the template: `stamp`, `DATEFMT(TODAY())`.
 const STAMP_AUTHOR: &str = r#"
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);

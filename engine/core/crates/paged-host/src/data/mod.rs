@@ -67,7 +67,7 @@ use crate::session::DocSession as Session;
 
 mod apply;
 mod script;
-pub use apply::{apply, evaluation_day, ApplyRun};
+pub use apply::{apply, evaluation_day, problems, ApplyRun};
 pub use script::{script_data, ScriptDataSession};
 
 /// What a fetch of a remote image brought back.

@@ -280,6 +280,7 @@ is not written yet.
 | [1379](1379-the-pdfx-1a-pages-below-the-bar.md) | The PDF/X-1a pages below the bar: a ramp written in device CMYK is cut where its ends lie far apart in sRGB, so it follows the drawn ramp; the causes of the pages that stay below are named | Accepted 2026-12-09 |
 | [1380](1380-a-cmyk-colour-keeps-its-inks-without-a-profile.md) | A CMYK colour keeps its inks without a profile: the naive conversion stands in for the profile in the colour shown, an export writes the document's numbers, and a declared profile the host lacks is a finding of the PDF export (`cmyk_profile_unavailable`) | Accepted 2026-12-09 |
 | [1381](1381-a-record-is-named-by-its-key-and-the-evaluation-context-is-an-input.md) | A record is named by its key, and the evaluation date and locale are inputs: `RecordKey`, `Query::key`, `BindingDef::record`; `paged data apply --key`, `--date`, `--locale`; a kept key that is gone or not unique fails its binding (PM-0023) | Accepted 2026-12-12 (amended 2026-12-13: one placement rule in the session; the editor follows it, data ADR 568); amended 2026-12-13 (a view is a query) |
+| [1383](1383-a-data-run-is-released-whole-or-withheld.md) | A data run is released whole or withheld, and says which: one undo step taken back on error, outputs written whole, `--strict` and the report's `disposition` (PM-0023) | Accepted 2026-12-13 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

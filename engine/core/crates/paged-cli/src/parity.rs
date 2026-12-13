@@ -730,6 +730,10 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("doc", "the document: paged.open's path"),
             ("out", "the file written: doc.save's path"),
             (
+                "strict",
+                "whether --out is written: a script reads its report's failed bindings, queries and sources (the rule --strict applies, engine ADR 1383) and saves or not",
+            ),
+            (
                 "json",
                 "how the command prints its report; a script receives it as a value",
             ),

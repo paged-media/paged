@@ -171,7 +171,8 @@ fn parse_key(given: &[String]) -> Result<Option<BTreeMap<String, Value>>> {
 }
 
 /// `paged data apply DOC --source ID=FILE … [--record N] [--key FIELD=VALUE …]
-/// [--date YYYY-MM-DD] [--locale TAG] [--allow-origin ORIGIN …] [-o OUT]`.
+/// [--date YYYY-MM-DD] [--locale TAG] [--allow-origin ORIGIN …] [-o OUT]
+/// [--strict]`.
 #[allow(clippy::too_many_arguments)]
 pub fn apply(
     doc: &Path,
@@ -183,6 +184,7 @@ pub fn apply(
     locale: Option<&str>,
     allow_origins: &[String],
     out: Option<&PathBuf>,
+    strict: bool,
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
@@ -209,10 +211,22 @@ pub fn apply(
             container,
         },
     )?;
+    // Engine ADR 1383: the output is released whole or withheld; a strict
+    // run withholds it for anything the report lists as gone wrong.
+    let problems = paged_host::data::problems(&report);
+    let withheld = strict && !problems.is_empty();
     if let Some(dest) = out {
-        let format = crate::export::format_for(dest)?;
-        let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
-        std::fs::write(dest, &bytes).with_context(|| format!("write {}", dest.display()))?;
+        if !withheld {
+            let format = crate::export::format_for(dest)?;
+            let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+            crate::export::write_whole(dest, &bytes)?;
+        }
+    }
+    // Only a strict run's report names its disposition: the default report
+    // keeps its bytes.
+    if strict {
+        report["disposition"] = (if withheld { "withheld" } else { "released" }).into();
+        report["problems"] = problems.clone().into();
     }
     let failed: Vec<String> = report["failed"]
         .as_array()
@@ -223,7 +237,8 @@ pub fn apply(
     if json {
         let fields = report.as_object_mut().expect("the report is an object");
         fields.remove("failed");
-        fields.insert("saved".into(), out.map(|p| p.display().to_string()).into());
+        let saved = out.filter(|_| !withheld).map(|p| p.display().to_string());
+        fields.insert("saved".into(), saved.into());
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         let applied = report["applied"].as_array().cloned().unwrap_or_default();
@@ -257,6 +272,12 @@ pub fn apply(
             let id = id.as_str().unwrap_or_default();
             eprintln!("source {id}: not given (--source {id}=FILE)");
         }
+        if withheld {
+            eprintln!(
+                "withheld: nothing written to {}",
+                out.map_or("--out".into(), |p| p.display().to_string())
+            );
+        }
         if out.is_none() {
             let written = applied.iter().filter(|a| a["outcome"] == "written").count();
             eprintln!("{written} binding(s) written in the loaded document. Nothing saved — pass -o to write the result.");
@@ -265,6 +286,9 @@ pub fn apply(
     // The report above is complete either way; a binding that failed makes
     // the run a failure, so a script or a build does not take a document
     // with stale content for an applied one.
+    if withheld {
+        anyhow::bail!("withheld ({}): {}", problems.len(), problems.join("; "));
+    }
     if !failed.is_empty() {
         anyhow::bail!("{} binding(s) failed: {}", failed.len(), failed.join("; "));
     }

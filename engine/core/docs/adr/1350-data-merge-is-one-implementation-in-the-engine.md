@@ -165,3 +165,10 @@ at 5.4 s. Two causes, one of each kind.
 **Consequences.** W8's counts do not move. Every batch the canvas applies child by child (a pour,
 a paste with text, the editor's own compound edits) gets the cheaper rebuild. `frame_for` reads the
 frame as it is: no copy of it goes stale between a write and the next rebuild.
+
+## Amendment (2026-12-13): a run is released whole or withheld
+
+What a data run reports gains a `disposition` ([ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md)):
+`paged data apply --strict` withholds its output for anything `paged_host::data::problems` lists,
+and the outputs of `paged data apply` and `paged data merge` are written whole (a temporary file
+renamed over the destination).

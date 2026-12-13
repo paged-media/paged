@@ -197,6 +197,24 @@ impl DocSession {
             .ok_or_else(|| Error::invalid("no document loaded"))
     }
 
+    /// Make everything written since `mark` (the model's last applied seq)
+    /// one undo step.
+    pub fn group_since(&mut self, mark: u64) -> Result<()> {
+        self.model_mut()?.group_undo_runs_since(mark, |_| true);
+        Ok(())
+    }
+
+    /// Undo what was written since `mark`, as one step: a host operation
+    /// that stopped on an error leaves nothing partial.
+    pub fn take_back(&mut self, mark: u64) {
+        if let Ok(model) = self.model_mut() {
+            model.group_undo_runs_since(mark, |_| true);
+            if model.last_applied_seq() != mark {
+                model.undo();
+            }
+        }
+    }
+
     /// The face registry the session seeds every load with: what
     /// `RegisterFont` has given it.
     pub fn registered_fonts(&self) -> &[paged_canvas::FontEntry] {

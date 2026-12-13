@@ -151,3 +151,8 @@ failure) is `package::into_folder`; `paged new` creates through `App`.
   `AppOptions::console` says where what scripts print through the host goes: kept for a command,
   echoed or dropped by a server. `export::export_wire` is the export with the wire's PDF options,
   which `export` reaches after resolving paged's; `template::fill_as` the fill in a named role.
+
+## Amendment (2026-12-13): a data apply is one step
+
+A host session's data apply is one undo step, and an apply that stops on an error takes back what
+it wrote ([ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md)), as the XML import does.
