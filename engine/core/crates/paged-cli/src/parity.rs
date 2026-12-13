@@ -244,6 +244,14 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "data compose",
+        noted(
+            &["document.dataCompose", "paged.dataCompose"],
+            None,
+            "the command line writes the document after; a script saves it (doc.save)",
+        ),
+    ),
+    (
         "data publish",
         noted(
             &["document.dataPublish", "paged.dataPublish"],
@@ -512,6 +520,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.dataCandidate", Ok("data candidate")),
     ("paged.dataPublish", Ok("data publish")),
     ("paged.dataOverride", Ok("data override")),
+    ("paged.dataCompose", Ok("data compose")),
     ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
     ("paged.documentLinks", Ok("links list")),
@@ -814,6 +823,30 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("source", &["sources"]),
             ("record", &["record"]),
             ("key", &["key"]),
+            ("date", &["evaluationDate"]),
+            ("locale", &["locale"]),
+            ("allow-origin", &["allowOrigins"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: doc.save's path"),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "data compose",
+        host_type: "DataComposeOptions",
+        fields: &[
+            ("group", &["group"]),
+            ("query", &["query"]),
+            ("columns", &["columns"]),
+            ("column-gap", &["columnGapPt"]),
+            ("row-gap", &["rowGapPt"]),
+            ("source", &["sources"]),
             ("date", &["evaluationDate"]),
             ("locale", &["locale"]),
             ("allow-origin", &["allowOrigins"]),

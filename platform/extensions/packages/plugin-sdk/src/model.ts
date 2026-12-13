@@ -500,6 +500,10 @@ export function createModelSurface(deps: {
         gate.write("model.document.dataOverride");
         return evaluate(`${self}.dataOverride(${encode(options)})`);
       },
+      async dataCompose(options: unknown) {
+        gate.write("model.document.dataCompose");
+        return evaluate(`${self}.dataCompose(${encode(options)})`);
+      },
       async preflight(options?: unknown) {
         gate.read("model.document.preflight");
         return evaluate(`${self}.preflight(${encode(options)})`);

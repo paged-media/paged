@@ -1002,6 +1002,31 @@ fn data_override() {
 }
 
 #[test]
+fn data_compose() {
+    covers!("cli:paged data compose");
+    let fx = data_fixture("data-compose");
+    fx.help("paged data compose");
+    fx.run(&["data", "compose"])
+        .code(2)
+        .golden("paged data compose", "usage-no-document");
+    fx.run(&[
+        "data",
+        "compose",
+        "bound.paged",
+        "--group",
+        "g",
+        "--query",
+        "q",
+        "--source",
+        "nope",
+        "-o",
+        "out.paged",
+    ])
+    .code(1)
+    .golden("paged data compose", "input-bad-source");
+}
+
+#[test]
 fn data_publish() {
     covers!("cli:paged data publish");
     let fx = data_fixture("data-publish");

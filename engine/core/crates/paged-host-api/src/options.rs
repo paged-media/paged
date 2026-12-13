@@ -623,6 +623,45 @@ impl DataOverrideOptions {
     }
 }
 
+/// Repeat a group once per record (engine ADR 1385): `paged data compose`'s
+/// flags fill it; a script's `doc.dataCompose(options)` object deserialises
+/// into it.
+#[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataComposeOptions {
+    /// Each source's file, by the recipe's source id.
+    pub sources: std::collections::BTreeMap<String, String>,
+    /// The date `TODAY()` evaluates to, `YYYY-MM-DD`.
+    pub evaluation_date: Option<String>,
+    /// The locale values are formatted in.
+    pub locale: Option<String>,
+    /// The origins remote images may be fetched from.
+    pub allow_origins: Vec<String>,
+    /// The template group's id.
+    pub group: String,
+    /// The query whose records the copies show, in its order.
+    pub query: String,
+    /// Copies in a row (default 1).
+    pub columns: Option<u32>,
+    /// Between the copies of a row, pt (default 0).
+    pub column_gap_pt: Option<f64>,
+    /// Between rows, pt (default 0).
+    pub row_gap_pt: Option<f64>,
+}
+
+impl DataComposeOptions {
+    /// The data run the composition reads its records in.
+    pub fn run(&self) -> DataApplyOptions {
+        DataApplyOptions {
+            sources: self.sources.clone(),
+            evaluation_date: self.evaluation_date.clone(),
+            locale: self.locale.clone(),
+            allow_origins: self.allow_origins.clone(),
+            ..DataApplyOptions::default()
+        }
+    }
+}
+
 /// How to preflight a document (engine ADR 1352): `paged preflight`'s flags
 /// fill them, a script's `doc.preflight(options)` object deserialises into
 /// them. Every field has a default.

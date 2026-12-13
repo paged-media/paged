@@ -371,6 +371,10 @@ export interface ModelDocumentLifecycle {
   /** Keep a binding's text instead of the data's, or stop keeping it
    *  (engine ADR 1387, `paged data override`), saved in the recipe. */
   dataOverride(options: unknown): Promise<unknown>;
+  /** Repeat a group once per record of a query (engine ADR 1385, `paged
+   *  data compose`): each copy filled, measured and set in columns and rows
+   *  onto the pages it takes; a previous run's copies replaced. */
+  dataCompose(options: unknown): Promise<unknown>;
   /** Preflight against a profile (engine ADR 1352, `paged preflight`). */
   preflight(options?: { profile?: string }): Promise<unknown>;
   /** Page items as an IDML snippet (engine ADR 1351): its text, or with

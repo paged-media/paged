@@ -466,6 +466,20 @@ fn data_override() {
 }
 
 #[test]
+fn data_compose() {
+    covers!("script:paged.dataCompose");
+    assert_eq!(
+        data_call("a.dataCompose({ group: \"g\", query: \"q\" })"),
+        ["[log] unsupported"]
+    );
+    assert_eq!(
+        data_call("a.dataCompose({ grup: \"g\" })"),
+        ["[log] invalidOptions"]
+    );
+    needs_a_host("paged.dataCompose({ group: \"g\", query: \"q\" })");
+}
+
+#[test]
 fn data_batch() {
     covers!("script:paged.dataBatch");
     assert_eq!(data_call("paged.dataBatch({})"), ["[log] unsupported"]);

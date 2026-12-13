@@ -242,6 +242,9 @@
     dataOverride(options) {
       return within(this, () => paged.dataOverride(options));
     }
+    dataCompose(options) {
+      return within(this, () => paged.dataCompose(options));
+    }
     preflight(options) {
       return within(this, () => paged.preflight(options));
     }

@@ -38,10 +38,10 @@ pub use mounts::{Mount, MountFs};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::CanvasModel;
 use paged_host_api::{
-    ConsoleChannel, DataApplyOptions, DataOverrideOptions, DocHandle, DocumentFont, DocumentHost,
-    DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo, FontSource, HostError,
-    HostErrorKind, HostInfo, HostState, LinkInfo, NewDocument, PageRange, ProfileKind, SandboxFs,
-    SaveChoice, TemplateFieldValue, VPath,
+    ConsoleChannel, DataApplyOptions, DataComposeOptions, DataOverrideOptions, DocHandle,
+    DocumentFont, DocumentHost, DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo,
+    FontSource, HostError, HostErrorKind, HostInfo, HostState, LinkInfo, NewDocument, PageRange,
+    ProfileKind, SandboxFs, SaveChoice, TemplateFieldValue, VPath,
 };
 use paged_script::{ScriptBudget, ScriptResult};
 
@@ -955,6 +955,36 @@ impl DocumentHost for App {
         };
         self.data_run(doc, &options.run(), |session, run| {
             crate::data::set_override(session, run, &spec)
+        })
+    }
+
+    fn data_compose(
+        &mut self,
+        doc: DocHandle,
+        options: &DataComposeOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        let invalid = |m: &str| HostError::new(HostErrorKind::Invalid, m.to_string());
+        if options.group.is_empty() || options.query.is_empty() {
+            return Err(invalid("name the group to repeat and the query"));
+        }
+        let gap = |v: Option<f64>, what: &str| match v {
+            Some(g) if !(g.is_finite() && g >= 0.0) => Err(invalid(&format!(
+                "the {what} gap must be zero or more points"
+            ))),
+            other => Ok(other.unwrap_or(0.0)),
+        };
+        let spec = crate::data::ComposeSpec {
+            group: options.group.clone(),
+            query: options.query.clone(),
+            columns: match options.columns {
+                Some(0) => return Err(invalid("a row holds one copy or more")),
+                c => c.unwrap_or(1),
+            },
+            column_gap: gap(options.column_gap_pt, "column")?,
+            row_gap: gap(options.row_gap_pt, "row")?,
+        };
+        self.data_run(doc, &options.run(), |session, run| {
+            crate::data::compose(session, run, &spec)
         })
     }
 

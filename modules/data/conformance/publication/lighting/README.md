@@ -18,6 +18,10 @@ phase that fixes it.
   sorts before `P-101` (`ORDER BY sku`), so record 1 of the Lighting query is P-101 in v1
   and P-100A in v2: a record's position and its key no longer agree.
 - `author.js`: a `paged.*` script that turns a blank document into the template (below).
+- `author-cards.js`: a `paged.*` script that turns a blank document into a product card of Data
+  Merge placeholders (a background, a title that grows to its text, a price) for Repeat with
+  data, `paged data compose` (engine ADR 1385); it prints the card's group. Its own queries
+  `lighting` and `catalogue` (every product) name `sku` as their key.
 - `expect.json`: the intended results the later phases are held to, each marked with
   whether today's code already meets it.
 

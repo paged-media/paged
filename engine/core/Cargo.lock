@@ -4694,6 +4694,7 @@ dependencies = [
  "paged-color",
  "paged-compose",
  "paged-data-core",
+ "paged-data-lower",
  "paged-data-session",
  "paged-data-store",
  "paged-fmt",

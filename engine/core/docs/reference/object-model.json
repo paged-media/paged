@@ -86,6 +86,11 @@
           "name": "dataOverride"
         },
         {
+          "args": "(options)",
+          "calls": "paged.dataCompose",
+          "name": "dataCompose"
+        },
+        {
           "args": "(options?)",
           "calls": "paged.preflight",
           "name": "preflight"

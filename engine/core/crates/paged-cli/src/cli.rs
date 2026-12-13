@@ -1081,6 +1081,55 @@ pub enum DataCommand {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// Repeat a group once per record of a query (engine ADR 1385): each
+    /// copy's `<<field>>` placeholders filled from its record, each copy laid
+    /// out by the composer (an auto-sizing frame grows to its text, what is
+    /// below it moves, a background stretches), the copies set in `--columns`
+    /// across and rows down from the template's place, onto as many pages
+    /// as they take. The template stays, hidden; a second run replaces what
+    /// the first one made. A copy taller than a page is refused, nothing
+    /// written. One undo step.
+    Compose {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The template group's id.
+        #[arg(long)]
+        group: String,
+        /// The query whose records the copies show, in its order.
+        #[arg(long)]
+        query: String,
+        /// Copies in a row.
+        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..))]
+        columns: u32,
+        /// Between the copies of a row, in points.
+        #[arg(long, value_name = "PT", default_value_t = 0.0)]
+        column_gap: f64,
+        /// Between rows, in points.
+        #[arg(long, value_name = "PT", default_value_t = 0.0)]
+        row_gap: f64,
+        /// A source's file, repeatable: `--source products=products.csv`.
+        #[arg(long = "source", value_name = "ID=FILE")]
+        sources: Vec<String>,
+        /// The date `TODAY()` evaluates to, as `paged data apply --date`.
+        #[arg(long, value_name = "YYYY-MM-DD")]
+        date: Option<String>,
+        /// The locale values are formatted in, as `paged data apply --locale`.
+        #[arg(long)]
+        locale: Option<String>,
+        /// An origin remote images may be fetched from, repeatable.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        /// Write the result here. The format follows the extension.
+        #[arg(short, long)]
+        out: PathBuf,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
     /// The production run (engine ADR 1386): a candidate of the apply,
     /// checked as it would be published (its preflight, the run's data
     /// findings and the document's contract) and, with `--proof`, compared

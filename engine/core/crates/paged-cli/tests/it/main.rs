@@ -35,6 +35,7 @@ mod place_image;
 mod publication_fixture;
 mod query_cli;
 mod read_surface;
+mod repeat_group;
 mod repo_digest;
 mod script_conformance;
 mod session_compat;

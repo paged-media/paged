@@ -1,0 +1,14 @@
+$ paged data compose
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --group <GROUP>
+  --query <QUERY>
+  --out <OUT>
+  <DOC>
+
+Usage: paged data compose --group <GROUP> --query <QUERY> --out <OUT> <DOC>
+
+For more information, try '--help'.

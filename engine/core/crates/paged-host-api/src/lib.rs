@@ -63,8 +63,8 @@ pub mod xpath;
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    DataApplyOptions, DataMergeOptions, DataOverrideOptions, FontBinding, OpenOptions,
-    PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions, RenderOptions,
+    DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, FontBinding,
+    OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions, RenderOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
@@ -285,6 +285,19 @@ pub trait DocumentHost {
     ) -> Result<serde_json::Value, HostError> {
         let _ = (doc, options);
         Err(unsupported("keep a binding's text"))
+    }
+
+    /// Repeat a group once per record of a query (engine ADR 1385): each copy
+    /// filled from its record, measured by the composer, set in columns and
+    /// rows onto the pages it takes; a previous run's copies replaced. One
+    /// undo step. Answers what it placed.
+    fn data_compose(
+        &mut self,
+        doc: DocHandle,
+        options: &DataComposeOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, options);
+        Err(unsupported("repeat a group with data"))
     }
 
     /// Run a headless data batch job (paged.data's batch runner): the

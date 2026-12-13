@@ -1,0 +1,255 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+//! Repeat with data (engine ADR 1385), held headless on the lighting
+//! publication fixture: `author-cards.js` makes a product card of Data
+//! Merge placeholders whose title grows to its text, and `paged data
+//! compose` repeats it once per record.
+
+#![allow(non_snake_case)] // the `__feat__<id>` suffix links each test to its cockpit feature
+
+use std::path::{Path, PathBuf};
+use std::process::{Command, Output};
+
+use serde_json::Value;
+
+fn paged(args: &[&str]) -> Output {
+    Command::new(env!("CARGO_BIN_EXE_paged"))
+        .args(args)
+        .output()
+        .unwrap()
+}
+
+fn ok(out: Output) -> String {
+    assert!(
+        out.status.success(),
+        "{}",
+        String::from_utf8_lossy(&out.stderr)
+    );
+    String::from_utf8(out.stdout).unwrap()
+}
+
+fn s(p: &Path) -> &str {
+    p.to_str().unwrap()
+}
+
+fn file(name: &str) -> PathBuf {
+    let p = Path::new(env!("CARGO_MANIFEST_DIR"))
+        .join("../../../../modules/data/conformance/publication/lighting")
+        .join(name);
+    assert!(p.is_file(), "the fixture has no {}", p.display());
+    p
+}
+
+fn dir(name: &str) -> PathBuf {
+    let d = std::env::temp_dir().join(format!("paged-repeat-{name}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&d);
+    std::fs::create_dir_all(&d).unwrap();
+    d
+}
+
+/// The card document on a blank page made with `new` (its flags), and the
+/// card's group id as the script prints it (`group:u4` → `u4`).
+fn cards(d: &Path, new: &[&str]) -> (PathBuf, String) {
+    let blank = d.join("blank.paged");
+    let mut args = vec!["new", "--out", s(&blank)];
+    args.extend_from_slice(new);
+    ok(paged(&args));
+    let doc = d.join("cards.paged");
+    let printed = ok(paged(&[
+        "script",
+        s(&blank),
+        s(&file("author-cards.js")),
+        "-o",
+        s(&doc),
+    ]));
+    let group = printed
+        .lines()
+        .find_map(|l| l.split("group:").nth(1))
+        .unwrap_or_else(|| panic!("the script printed no group: {printed}"))
+        .trim()
+        .to_string();
+    (doc, group)
+}
+
+fn compose(doc: &Path, group: &str, query: &str, csv: &str, extra: &[&str], out: &Path) -> Output {
+    let source = format!("products={}", s(&file(csv)));
+    let mut args = vec![
+        "data",
+        "compose",
+        s(doc),
+        "--group",
+        group,
+        "--query",
+        query,
+        "--source",
+        source.as_str(),
+        "-o",
+        s(out),
+        "--json",
+    ];
+    args.extend_from_slice(extra);
+    paged(&args)
+}
+
+/// The texts of the copy of `sku`'s card, frame by frame.
+fn copy_texts(doc: &Path, sku: &str) -> Vec<String> {
+    let selector = format!(r#"textFrame[label.x-paged:media.paged.data*="{sku}\""]"#);
+    let frames = ok(paged(&["query", s(doc), selector.as_str()]));
+    frames
+        .lines()
+        .map(|frame| {
+            let geometry: Value =
+                serde_json::from_str(&ok(paged(&["read", "element-geometry", s(doc), frame])))
+                    .unwrap();
+            let mut stories = Vec::new();
+            strings_at(&geometry, "storyId", &mut stories);
+            let story = stories
+                .first()
+                .unwrap_or_else(|| panic!("{frame} has no story: {geometry:#}"))
+                .clone();
+            let content = ok(paged(&["read", "story-content", s(doc), story.as_str()]));
+            let content: Value = serde_json::from_str(&content).unwrap();
+            let mut runs = Vec::new();
+            strings_at(&content, "text", &mut runs);
+            runs.concat()
+        })
+        .collect()
+}
+
+/// Every string under the key `key`, anywhere in `v`.
+fn strings_at(v: &Value, key: &str, out: &mut Vec<String>) {
+    match v {
+        Value::Object(m) => {
+            for (k, x) in m {
+                match x {
+                    Value::String(t) if k == key => out.push(t.clone()),
+                    _ => strings_at(x, key, out),
+                }
+            }
+        }
+        Value::Array(a) => a.iter().for_each(|x| strings_at(x, key, out)),
+        _ => {}
+    }
+}
+
+fn page_count(doc: &Path) -> usize {
+    ok(paged(&["query", s(doc), "page"])).lines().count()
+}
+
+/// The supplier's update over the Lighting query, two cards to a row: one
+/// copy per record in key order, each filled from its record; the long
+/// title of P-101 grows its card, which is set in the next row.
+#[test]
+fn a_card_repeats_once_per_record_and_a_long_title_grows_its_copy__feat__data_compose_repeat_group()
+{
+    let d = dir("lighting");
+    let (doc, group) = cards(&d, &["--size", "a5"]);
+    let out = d.join("out.paged");
+    let run = compose(
+        &doc,
+        &group,
+        "lighting",
+        "rows-v2.csv",
+        &["--columns", "2", "--column-gap", "12", "--row-gap", "12"],
+        &out,
+    );
+    let report: Value = serde_json::from_str(&ok(run)).unwrap();
+    assert_eq!(report["copies"], 3, "{report:#}");
+    assert_eq!(report["pages"].as_array().map(Vec::len), Some(1));
+    let skus: Vec<&str> = report["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| p["key"]["sku"].as_str().unwrap())
+        .collect();
+    assert_eq!(skus, ["P-100", "P-100A", "P-101"]);
+    let height = |i: usize| report["placements"][i]["height"].as_f64().unwrap();
+    assert!((height(0) - 60.0).abs() < 0.5, "{report:#}");
+    assert!(
+        height(2) > height(0) + 5.0,
+        "the long title grows its card: {report:#}"
+    );
+    assert_eq!(
+        copy_texts(&out, "P-101"),
+        ["Brass floor lamp with pleated linen shade", "89 EUR"]
+    );
+    assert_eq!(copy_texts(&out, "P-100"), ["Desk lamp", "44.9 EUR"]);
+}
+
+/// Every product, one card to a row: the copies continue on a page added
+/// after the template's; a second run over the first delivery replaces the
+/// copies and the page, leaving no duplicate.
+#[test]
+fn copies_continue_on_added_pages_and_a_second_run_replaces_them__feat__data_compose_repeat_group()
+{
+    let d = dir("catalogue");
+    let (doc, group) = cards(&d, &["--size", "a5"]);
+    let first = d.join("first.paged");
+    let report: Value = serde_json::from_str(&ok(compose(
+        &doc,
+        &group,
+        "catalogue",
+        "rows-v2.csv",
+        &["--row-gap", "12"],
+        &first,
+    )))
+    .unwrap();
+    assert_eq!(report["copies"], 9, "{report:#}");
+    assert_eq!(report["pages"].as_array().map(Vec::len), Some(2));
+    assert_eq!(page_count(&first), 2);
+    let again = d.join("again.paged");
+    let report: Value = serde_json::from_str(&ok(compose(
+        &first,
+        &group,
+        "catalogue",
+        "rows-v1.csv",
+        &["--row-gap", "12"],
+        &again,
+    )))
+    .unwrap();
+    assert_eq!(report["copies"], 8, "{report:#}");
+    assert_eq!(report["removed"]["copies"], 9);
+    assert_eq!(report["removed"]["pages"], 1);
+    assert_eq!(
+        page_count(&again),
+        2,
+        "the added page was replaced, not kept"
+    );
+    assert!(
+        copy_texts(&again, "P-100A").is_empty(),
+        "no copy of a row v1 lacks"
+    );
+}
+
+/// A page with room for less than a card: the composition is refused by
+/// name and nothing is written.
+#[test]
+fn a_copy_taller_than_a_page_is_refused_and_nothing_is_written__feat__data_compose_repeat_group() {
+    let d = dir("tall");
+    let (doc, group) = cards(&d, &["--size", "420x200", "--margins", "72,36,90,36"]);
+    let out = d.join("out.paged");
+    let run = compose(&doc, &group, "lighting", "rows-v1.csv", &[], &out);
+    assert!(!run.status.success());
+    let err = String::from_utf8_lossy(&run.stderr);
+    assert!(
+        err.contains("copy 1 is 60.0 pt tall; a page holds 38.0 pt"),
+        "{err}"
+    );
+    assert!(!out.exists(), "nothing written");
+}

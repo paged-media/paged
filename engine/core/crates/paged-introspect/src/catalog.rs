@@ -16,22 +16,19 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-//! Machine-readable description of the `paged.*` scripting surface — and the
-//! **single source** for the JS-name → `PropertyPath` mapping.
+//! Machine-readable description of the `paged.*` scripting surface — and the **single source** for
+//! the JS-name → `PropertyPath` mapping.
 //!
-//! [`PROPERTY_PATHS`] is the one table that both [`lookup_path`] (which backs
-//! `paged-script`'s `parse_property_path`, across the crate boundary) and
-//! [`api_catalog`] read from. There is no second hand-list to drift: the parser
-//! and the catalog cannot disagree about which paths are settable, by
-//! construction. Lives here (the neutral, published introspection crate) rather
-//! than in `paged-script` so every surface — the Boa bridge, the published
-//! `introspect-wasm` `describeCatalog`, the plugin SDK, `state` — projects the
-//! one contract. This realizes ADR 005's "one descriptor source feeds introspect
-//! + script" for the property surface (ADR 019).
+//! [`PROPERTY_PATHS`] is the one table that both [`lookup_path`] (which backs `paged-script`'s
+//! `parse_property_path`, across the crate boundary) and [`api_catalog`] read from. There is no
+//! second hand-list to drift: the parser and the catalog cannot disagree about which paths are
+//! settable, by construction. Lives here (the neutral, published introspection crate) rather than
+//! in `paged-script` so every surface — the Boa bridge, the published `introspect-wasm`
+//! `describeCatalog`, the plugin SDK, `state` — projects the one contract. This realizes ADR 005's
+//! "one descriptor source feeds introspect + script" for the property surface (ADR 019).
 //!
-//! This is the API *vocabulary* (layer 1). The conceptual mental model + DTP
-//! recipes (layers 2/3) live in the consumer's authoring guide, which refers
-//! back to this catalog for exact names.
+//! This is the API *vocabulary* (layer 1). The conceptual mental model + DTP recipes (layers 2/3)
+//! live in the consumer's authoring guide, which refers back to this catalog for exact names.
 
 use crate::schema::*;
 use paged_mutate::PropertyPath as P;
@@ -754,6 +751,8 @@ fn host_functions() -> Vec<HostFn> {
            "The production run (engine ADR 1386) of the document the call acts on, with DataApplyOptions and proof (a path to a candidate's JSON answer the run must reproduce; absent: recurring, its checks alone decide): the candidate checked as it would be published; released, applied (one undo step) and the script saves it; withheld, nothing is written and reasons says why. What `paged data publish` does, which also writes the output and its manifest. Needs a document host."),
         f!("paged.dataOverride", "(options)", "{binding, record, override, cleared, overrides} JSON", "document",
            "Keep a binding's text instead of what the data says, or stop keeping it (engine ADR 1387), in the document the call acts on, with DataOverrideOptions: binding, value or clear, onSourceChange (review, keep or follow), and the data run's sources, record or key (else where the binding is placed). Saved in the document's recipe, so every apply, candidate and production run writes the kept text; one undo step. What `paged data override` does. Needs a document host."),
+        f!("paged.dataCompose", "(options)", "{layout, query, copies, pages, removed, placements} JSON", "document",
+           "Repeat a group once per record of a query (engine ADR 1385) in the document the call acts on, with DataComposeOptions: group, query, columns, columnGapPt, rowGapPt and the data run's sources. Each copy's <<field>> placeholders are filled from its record, each copy is laid out by the composer (an auto-sizing frame grows, what is below it moves, a background stretches) and the copies are set in columns and rows onto the pages they take; a previous run's copies and added pages are replaced, the template stays hidden. A copy taller than a page is refused. One undo step. What `paged data compose` does. Needs a document host."),
         f!("paged.dataBatch", "(job)", "lowered IR JSON", "document",
            "Run a headless data batch job (paged.data's batch runner: the recipe, the materialized results, the run mode and the frame chain) and answer the per-document lowered IR. What `paged data batch` prints. Needs a document host."),
         f!("paged.paragraphs", "(storyId)", "string[] (storyRange addresses) JSON | null", "read",

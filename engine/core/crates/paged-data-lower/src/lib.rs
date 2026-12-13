@@ -38,6 +38,7 @@
 
 pub mod merge;
 pub mod merge_source;
+pub mod repeat;
 
 use serde::{Deserialize, Serialize};
 

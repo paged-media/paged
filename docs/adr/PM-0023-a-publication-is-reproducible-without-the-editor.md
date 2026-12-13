@@ -115,7 +115,7 @@ Each record is written when its code lands.
 | engine 1384 | Data rules, record context and coverage in the preflight report; the contract profile |
 | data 570 | A refresh is reviewed before it is committed; decisions are kept by record, slot and binding |
 | editor 1244 | The publication contract is assessed by the engine (amends editor 1236) |
-| engine 1385 | Data composition is one host operation; the repeat group is measured |
+| engine 1385 | Data composition is one host operation; the repeat group is measured (written 2026-12-13 for the repeat group, `paged data compose`; the catalogue and the record flow move onto it with D9) |
 | data 571, editor 1245 | Repeat with data; the data workspace (scope and counts, record navigator, binding inspector, review, output dialog) |
 | engine 1386 | The production run: approved snapshot or recurring, inputs as a projection recipe, `dataPublish` |
 | engine 1387 | Overrides keyed by record in the recipe, reviewed when the data changes (added 2026-12-13: D1's overrides, the milestone's keyed fix, a record of its own) |

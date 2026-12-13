@@ -203,10 +203,16 @@ What landed, and how it departs from section 5 where the code showed a better wa
   (engine ADR 1360, amendment): a retry answers the job it made, another request under the id is
   refused.
 
+- **Phase 4 (core).** The repeat group (engine ADR 1385): `paged data compose`,
+  `doc.dataCompose`; a group's copies filled from Data Merge placeholders, measured by the
+  composer, set in columns and rows onto added pages, a run replacing the last.
+
 The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the
 `contract` profile after each change and the editor words its findings from their `detail`.
-The data door's fields read are the engine's parse.
+The data door's fields read are the engine's parse. The Data panel's grid selects records and
+saves them as a view's keys (data ADR 568).
 
-Not yet: moving the module's writers to the engine (D9); kept text per record for a binding that
-shows many records; composition and Repeat with data (engine ADR 1385, data ADR 571,
-editor ADR 1245); sign-off in the editor and run inputs as a repository release (D7).
+Not yet: moving the module's writers to the engine (D9), the catalogue and record flow onto the
+composition among them; kept text per record for a binding that shows many records; Repeat
+with data in the editor, with its layout kept in the recipe (data ADR 571, editor ADR 1245);
+sign-off in the editor and run inputs as a repository release (D7).

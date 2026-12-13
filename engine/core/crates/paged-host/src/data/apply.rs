@@ -109,9 +109,9 @@ pub fn problems(report: &Value) -> Vec<String> {
 
 /// A document's recipe loaded for a run: its data session with the run's
 /// sources imported and its queries run.
-struct Loaded {
-    recipe: RestoredRecipe,
-    data: DataSession,
+pub(super) struct Loaded {
+    pub(super) recipe: RestoredRecipe,
+    pub(super) data: DataSession,
     /// The sources the recipe asks for that the run did not give.
     missing: Vec<String>,
     /// The queries that did not run.
@@ -120,10 +120,13 @@ struct Loaded {
     counts: serde_json::Map<String, Value>,
 }
 
-fn load(session: &mut Session, run: &ApplyRun<'_>) -> Result<Loaded> {
+/// The document's recipe and a data session over it with the run's
+/// sources, its queries run. `bindings`: refuse a recipe that binds nothing
+/// (an apply); a composition reads records only.
+pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) -> Result<Loaded> {
     let recipe = read_recipe(session)?;
     let payload = recipe.document_payload().context("the document's recipe")?;
-    if payload.bindings.is_empty() {
+    if bindings && payload.bindings.is_empty() {
         bail!("no bindings (no {DATA_LABEL_KEY} label in the document)");
     }
     let mut data = DataSession::from_payload(payload, run.today);
@@ -183,7 +186,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         missing,
         report,
         counts,
-    } = load(session, run)?;
+    } = load(session, run, true)?;
 
     // Where each per-record binding resolves (PM-0023): at the run's key or
     // record when it names one, else at the record it was placed at, found
@@ -536,7 +539,7 @@ pub fn set_override(
     spec: &OverrideSpec,
 ) -> Result<Value> {
     let mark = session.model_mut()?.last_applied_seq();
-    let Loaded { mut data, .. } = load(session, run)?;
+    let Loaded { mut data, .. } = load(session, run, true)?;
     let id = BindingId::from(spec.binding.as_str());
     let defs: Vec<(BindingId, Binding)> = data
         .payload()

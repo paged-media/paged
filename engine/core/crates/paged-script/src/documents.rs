@@ -396,13 +396,14 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 10] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 11] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
         ("dataCandidate", on_document(data_candidate), 1),
         ("dataPublish", on_document(data_publish), 1),
         ("dataOverride", on_document(data_override), 1),
+        ("dataCompose", on_document(data_compose), 1),
         ("dataBatch", anywhere(data_batch), 1),
         ("preflight", on_document(preflight), 1),
         ("exportSnippet", on_document(export_snippet), 2),
@@ -611,6 +612,20 @@ pub(crate) fn data_override(_: &JsValue, args: &[JsValue], ctx: &mut Context) ->
     host::touch_doc(doc);
     let out = on_host("keeping a binding's text", ctx, |h| {
         h.data_override(doc, &opts)
+    })?;
+    json_value(&out, ctx)
+}
+
+/// `paged.dataCompose(options)` → repeat a group once per record of a query
+/// (engine ADR 1385): each copy filled, measured and set in columns and rows
+/// onto the pages it takes; one undo step.
+pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let opts: paged_host_api::DataComposeOptions =
+        options(args.get_or_undefined(0), "dataCompose", ctx)?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let out = on_host("repeating a group with data", ctx, |h| {
+        h.data_compose(doc, &opts)
     })?;
     json_value(&out, ctx)
 }

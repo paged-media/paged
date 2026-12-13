@@ -227,6 +227,7 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         }
         "PreflightOptions" => serde_json::to_value(paged_host_api::PreflightOptions::default()),
         "DataApplyOptions" => serde_json::to_value(paged_host_api::DataApplyOptions::default()),
+        "DataComposeOptions" => serde_json::to_value(paged_host_api::DataComposeOptions::default()),
         "DataOverrideOptions" => {
             serde_json::to_value(paged_host_api::DataOverrideOptions::default())
         }

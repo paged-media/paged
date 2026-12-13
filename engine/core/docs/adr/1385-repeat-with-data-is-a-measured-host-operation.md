@@ -1,0 +1,74 @@
+# ADR 1385 — Repeat with data is a host operation: copies filled, measured by the composer, set in columns and rows
+
+- **Status:** Accepted 2026-12-13.
+- **Scope:** `paged-renderer` (`BuiltDocument::fitted_bounds`), `paged-canvas`
+  (`CanvasModel::laid_out_bounds`), `paged-data-lower` (`repeat`: `plan_repeat`, `settle_copy`;
+  `merge::field_text`), `paged-host` (`data::compose`, `ComposeSpec`), `paged-host-api`
+  (`DocumentHost::data_compose`, `DataComposeOptions`), `paged-script` (`paged.dataCompose`,
+  `doc.dataCompose`), `paged-cli` (`paged data compose`); plug-ins reach it through `host.model` (a
+  write). Named by [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md)
+  (D5: composition is a host operation); supersedes, for a repeat group, [data ADR
+  554](../../../../modules/data/docs/adr/554-record-flow-pagination.md)'s "height is a model, not a
+  measurement".
+
+## Context
+
+A catalogue of product cards has cards of different heights: a long name wraps, a short one does
+not. The data module's catalogue repeats whole pages; its record flow estimates a record's height
+as its field count times a line height; Data Merge's Multiple Records sets fixed cells. None of
+them measures a card, and none runs headless from the document alone except Data Merge. The
+build fitted every auto-sizing text frame to its text, but kept the fitted boxes to itself: no
+read answered how tall a frame came out.
+
+## Decision
+
+1. **The composer's heights are readable.** The build keeps the boxes it fitted auto-sizing text
+   frames to (`BuiltDocument::fitted_bounds`), and `CanvasModel::laid_out_bounds(id)` answers an
+   item's spread-space box as laid out: an auto-sizing frame at its fit, a group as the union of
+   its members, anything else as authored.
+2. **A repeat group is a group and a query.** The template is a group on a page; its text
+   frames hold Data Merge placeholders (`<<field>>`, engine ADR 1350). Each record of the query, in
+   the query's order, gets a copy of the whole group (every member: a background, a rule, a
+   picture keep their design), and each placeholder of the copy is replaced in place by the
+   record's field as Data Merge prints it (`merge::field_text`), so it keeps the placeholder's
+   style. Image placeholders are not filled yet.
+3. **Each copy is measured, in a sandbox.** All copies are pasted and filled in a copy of the
+   document (engine ADR 1310) and built once. Inside a copy (`settle_copy`): a text frame the
+   composer fitted keeps its authored top (it grew about its reference point and is moved back),
+   what sits below it, across from it, moves by the change in its height, and a member that
+   encloses others (a card's background) stretches to keep them inside. The copy is as tall as
+   its members then reach.
+4. **Copies are set in rows.** `columns` copies to a row, `columnGap` between them; a row is as
+   tall as its tallest copy and the next starts `rowGap` below it. The first row starts at the
+   template's place; a row that does not fit above the page's bottom margin starts the next page
+   at its top margin. Pages are added after the template's, with its master. A copy is never
+   split; a copy taller than an empty page is refused by name ("copy 1 is 60.0 pt tall; a page
+   holds 38.0 pt") and nothing is written.
+5. **A run replaces the last one.** The template stays, hidden; copy 1 takes its place. Every
+   member of a copy carries the stamp `{kind: "repeat", layout, record}` (with the record's key
+   where the query names key fields, and the page when the run added it), so the next run removes
+   exactly what the last one made and the pages it added that are left empty, then composes
+   again. A run is one undo step; an error takes everything back.
+6. **One operation on every surface.** `DocumentHost::data_compose` with `DataComposeOptions`
+   (group, query, columns, columnGapPt, rowGapPt, and the data run's sources, date and locale):
+   `paged data compose DOC --group G --query Q [--columns N] [--column-gap PT] [--row-gap PT]
+   [--source ID=FILE] -o OUT [--json]`, `paged.dataCompose(options)`, `doc.dataCompose(options)`,
+   and a plug-in's `host.model` document. The answer: the copies, the pages, what was removed,
+   and each copy's record, key, page and measured height.
+
+## Consequences
+
+- The data module's catalogue and record flow keep their writers for now; moving them onto this
+  operation (D9, one writer) is their own step. The editor's Repeat with data command and its
+  inspector (data ADR 571, editor ADR 1245) build on this operation.
+- The layout is given on each run, not stored: a recipe entry for it (D1, `layouts`) comes with
+  the editor's command.
+- The auto-size reference point cannot be set by a mutation; the settling step reads where the
+  fit put the frame, so any reference point works.
+- Copies overlap while they are measured; members with text wrap could measure differently than
+  where they are set. Records are filled by Data Merge's field reading (a DECIMAL prints as the
+  CSV gives it, `44.9`); formatting a value is a binding's job, not a placeholder's.
+- Tests: `paged-data-lower` `repeat::tests` (rows, pages, too tall, settling),
+  `paged-canvas/tests/it/laid_out_bounds.rs`, `paged-cli/tests/it/repeat_group.rs` (the lighting
+  fixture's `author-cards.js`: a long title grows its card, copies continue on an added page and a
+  second run replaces them, a copy taller than a page is refused).

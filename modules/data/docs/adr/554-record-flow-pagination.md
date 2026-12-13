@@ -95,3 +95,10 @@ Comments in `data-js/src/core.rs:448-450` and `:505-506` still call the host cha
 introduces the repeat group, whose instances are measured by the engine's composer at their real
 width. The height model above ("a model, not a measurement") is superseded for measured layouts
 when engine ADR 1385 lands; until then this record describes the code.
+
+## Amendment 2026-12-13 (engine ADR 1385)
+
+[Engine ADR 1385](../../../../engine/core/docs/adr/1385-repeat-with-data-is-a-measured-host-operation.md)
+landed the repeat group: each copy is measured by the composer (`laid_out_bounds`). The record
+flow described above still estimates heights with this model; it moves onto the measured
+composition with the module's writers (PM-0023 D9).

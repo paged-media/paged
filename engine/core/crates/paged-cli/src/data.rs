@@ -514,6 +514,80 @@ pub fn publish(
     Ok(())
 }
 
+/// `paged data compose`'s arguments.
+pub struct ComposeArgs<'a> {
+    pub group: &'a str,
+    pub query: &'a str,
+    pub columns: u32,
+    pub column_gap: f64,
+    pub row_gap: f64,
+    pub sources: &'a [String],
+    pub date: Option<&'a str>,
+    pub locale: Option<&'a str>,
+    pub allow_origins: &'a [String],
+}
+
+/// `paged data compose DOC --group G --query Q [--columns N] [--column-gap
+/// PT] [--row-gap PT] -o OUT` (engine ADR 1385).
+pub fn compose(
+    doc: &Path,
+    assets: &DocumentOptions,
+    a: &ComposeArgs<'_>,
+    out: &Path,
+    pdf: &PdfOptions,
+    json: bool,
+) -> Result<()> {
+    let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
+    if !(a.column_gap.is_finite()
+        && a.column_gap >= 0.0
+        && a.row_gap.is_finite()
+        && a.row_gap >= 0.0)
+    {
+        anyhow::bail!("--column-gap and --row-gap are zero or more points");
+    }
+    let format = crate::export::format_for(out)?;
+    let mut session = Session::new();
+    assets.open(&mut session, doc)?;
+    let (given, dirs) = read_sources(a.sources)?;
+    let mut read_image = |given: &str| read_image_beside(&dirs, given);
+    let container = !doc
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+    let report = paged_host::data::compose(
+        &mut session,
+        &mut ApplyRun {
+            record: None,
+            key: None,
+            today: paged_host::data::evaluation_day(a.date)?,
+            locale: a.locale.map(str::to_string),
+            sources: given,
+            read_image: &mut read_image,
+            fetch: &origins,
+            container,
+        },
+        &paged_host::data::ComposeSpec {
+            group: a.group.to_string(),
+            query: a.query.to_string(),
+            columns: a.columns,
+            column_gap: a.column_gap,
+            row_gap: a.row_gap,
+        },
+    )?;
+    let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+    crate::export::write_whole(out, &bytes)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        let pages = report["pages"].as_array().map_or(0, Vec::len);
+        println!(
+            "{} copies of {} over {} on {pages} page(s)",
+            report["copies"], a.group, a.query
+        );
+    }
+    Ok(())
+}
+
 /// `paged data override`'s arguments.
 pub struct OverrideArgs<'a> {
     pub binding: &'a str,

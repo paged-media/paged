@@ -369,6 +369,13 @@ pub fn merge_text(
     lines.join("\n")
 }
 
+/// The text field `field` of record `row` merges as (Data Merge's reading:
+/// the column [`column_of`] finds, its cell as [`cell_text`] prints it), or
+/// `None` when no column answers to it.
+pub fn field_text(records: &RecordSet, row: usize, field: &str) -> Option<String> {
+    column_of(records, field).map(|c| cell_text(records.value(row, c)))
+}
+
 /// The column a Data Merge field reads: the exact name, else the name with
 /// (or without) the image-field `@`, else a case-insensitive match.
 fn column_of(records: &RecordSet, field: &str) -> Option<usize> {
