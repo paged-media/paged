@@ -574,6 +574,12 @@ export const REPEAT = defineMessages("data.repeat", {
     "{copies} copies would take {pages} page(s); the tallest is {tallest} pt",
   copy: "{name}: page {page}, {height} pt",
   record: "Record {n}",
+  compare: "Compare",
+  compareTitle:
+    "Preview the layout with one to four copies to a row and list the pages each takes; nothing is written",
+  layoutPages: "{columns} to a row: {pages} page(s)",
+  layoutRefused: "{columns} to a row: does not fit",
+  chooseLayout: "Use this many copies to a row",
 });
 
 export const CATALOGUE = defineMessages("data.catalogue", {

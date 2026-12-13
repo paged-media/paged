@@ -209,7 +209,8 @@ What landed, and how it departs from section 5 where the code showed a better wa
   data in the Bindings panel (data ADR 571) hands the composition the query's records. The
   layout is kept in the recipe: every `paged data apply`, candidate and publish composes it
   again over the run's records (`data.layout.failed` when it cannot). A preview measures the
-  copies in a copy of the document and lists their pages and heights before a run. A copy's
+  copies in a copy of the document and lists their pages and heights before a run; Compare
+  lists the pages one to four copies to a row would take. A copy's
   picture placeholders are linked to its record's picture, as Data Merge links them.
 
 The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the
@@ -218,6 +219,6 @@ The data door's fields read are the engine's parse. The Data panel's grid select
 saves them as a view's keys (data ADR 568).
 
 Not yet: moving the module's writers to the engine (D9), the catalogue and record flow onto the
-composition among them; kept text per record for a binding that shows many records; the
-a comparison of repeat layouts and the data workspace (editor ADR 1245);
+composition among them; kept text per record for a binding that shows many records; the data
+workspace (editor ADR 1245), naming a picture placeholder among its controls;
 sign-off in the editor and run inputs as a repository release (D7).

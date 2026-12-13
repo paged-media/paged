@@ -579,5 +579,10 @@
   "data.repeat.previewTitle": "Jede Kopie in einer Kopie des Dokuments messen: ihre Höhe und ihre Seite; nichts wird geschrieben",
   "data.repeat.previewDone": "{copies} Kopien würden {pages} Seite(n) belegen; die höchste ist {tallest} pt hoch",
   "data.repeat.copy": "{name}: Seite {page}, {height} pt",
-  "data.repeat.record": "Datensatz {n}"
+  "data.repeat.record": "Datensatz {n}",
+  "data.repeat.compare": "Vergleichen",
+  "data.repeat.compareTitle": "Das Layout mit einer bis vier Kopien je Zeile in der Vorschau setzen und die Seiten jedes Layouts auflisten; nichts wird geschrieben",
+  "data.repeat.layoutPages": "{columns} je Zeile: {pages} Seite(n)",
+  "data.repeat.layoutRefused": "{columns} je Zeile: passt nicht",
+  "data.repeat.chooseLayout": "So viele Kopien je Zeile verwenden"
 }

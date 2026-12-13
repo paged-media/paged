@@ -57,8 +57,9 @@ amendment of this date). A refused run keeps nothing. The first consequence abov
 `preview`) composes in a copy of the document: the section lists each copy by its key (or record
 number) with its page and measured height, and names the tallest; nothing is written or kept, and
 a change of the columns, a gap or the group drops the list. Of the second consequence, the
-measured height before writing is done; keep-together is what a copy already is (never split), and
-a comparison of layouts is still to come.
+measured height before writing is done; keep-together is what a copy already is (never split); and
+**Compare** previews the layout with one to four copies to a row (the gaps as set) and lists the
+pages each takes, or that it does not fit; choosing a row of the list sets the columns.
 
 **Pictures**: `repeatWithData` and the typed command take `imageFields` (frame id → field), `fit`
 and `imageBase` and hand them to the composition, which links each copy's picture placeholder to

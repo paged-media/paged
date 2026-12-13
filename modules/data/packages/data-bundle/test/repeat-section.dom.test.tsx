@@ -123,6 +123,64 @@ describe("Repeat with data section", () => {
     expect(p.find("data-data-repeat-copies")).toBeNull();
   });
 
+  it("compares one to four copies to a row; a row of the list chooses its columns", async () => {
+    const calls: RepeatOptions[] = [];
+    let selected: ElementId[] = [];
+    const listeners = new Set<(ids: ElementId[]) => void>();
+    const host = {
+      selection: {
+        get: () => selected,
+        onDidChange: (l: (ids: ElementId[]) => void) => {
+          listeners.add(l);
+          return { dispose: () => void listeners.delete(l) };
+        },
+      },
+      widgets: FALLBACK_WIDGETS,
+    } as unknown as BundleHost;
+    const session = {
+      repeatWithData: async (o: RepeatOptions): Promise<RepeatResult> => {
+        calls.push(o);
+        if (o.columns === 4)
+          return { ...OK, ok: false, error: "the row is wider than the page" };
+        return {
+          ...OK,
+          preview: !!o.preview,
+          pages: o.columns === 1 ? ["a", "b", "c"] : ["a"],
+        };
+      },
+    } as unknown as DataSourceSession;
+    const p = await mount(() =>
+      createElement(RepeatSection, {
+        host,
+        session,
+        pickQuery: () => "lighting",
+      }),
+    );
+    act(() => {
+      selected = [{ kind: "group", id: "u4" }];
+      for (const l of listeners) l(selected);
+    });
+    await click(p.need("data-data-repeat-compare"));
+    expect(calls.map((c) => [c.columns, c.preview])).toEqual([
+      [1, true],
+      [2, true],
+      [3, true],
+      [4, true],
+    ]);
+    const rows = p.all("[data-data-repeat-layout] button");
+    expect(rows.map((r) => r.textContent)).toEqual([
+      "1 to a row: 3 page(s)",
+      "2 to a row: 1 page(s)",
+      "3 to a row: 1 page(s)",
+      "4 to a row: does not fit",
+    ]);
+    expect(rows[3]!.hasAttribute("disabled")).toBe(true);
+    await click(rows[1]!);
+    await click(p.need("data-data-repeat-run"));
+    expect(calls.at(-1)).toMatchObject({ columns: 2 });
+    expect(calls.at(-1)?.preview).toBeUndefined();
+  });
+
   it("says why nothing was repeated", async () => {
     const { Panel, select } = setup({
       ...OK,

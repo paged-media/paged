@@ -22,7 +22,9 @@
 // 1385, `session.repeatWithData`): each copy filled from its record, as tall
 // as its text, set in columns onto as many pages as it takes; a second run
 // replaces the copies of the first. Preview measures the copies in a copy of
-// the document and lists each one's page and height, writing nothing.
+// the document and lists each one's page and height, writing nothing;
+// Compare previews one to four copies to a row and lists the pages each
+// layout takes, a row of the list choosing its columns.
 
 import { useState, useSyncExternalStore, type ReactElement } from "react";
 
@@ -45,6 +47,9 @@ const note = { color: color.mutedFg, fontSize: "11px", lineHeight: 1.5 };
 const list = { ...note, margin: 0, paddingLeft: space[4] } as const;
 
 const pt = (v: number): number => Math.round(v * 10) / 10;
+
+/** The copies to a row Compare previews. */
+const COMPARED = [1, 2, 3, 4] as const;
 
 export function RepeatSection(props: {
   host: BundleHost;
@@ -72,6 +77,39 @@ export function RepeatSection(props: {
     result: RepeatResult;
   } | null>(null);
   const shown = preview && preview.group === group ? preview.result : null;
+  // The last comparison, of the group it measured: per copies to a row,
+  // the pages the layout takes (or why it cannot be set).
+  const [compared, setCompared] = useState<{
+    group: string;
+    rows: { columns: number; pages: number | null; error?: string }[];
+  } | null>(null);
+  const comparison =
+    compared && compared.group === group ? compared.rows : null;
+
+  async function compare(): Promise<void> {
+    const query = pickQuery();
+    if (!group || !query) return;
+    const rows: { columns: number; pages: number | null; error?: string }[] =
+      [];
+    for (const n of COMPARED) {
+      const r = await session.repeatWithData({
+        group,
+        query,
+        columns: n,
+        columnGapPt: columnGap,
+        rowGapPt: rowGap,
+        preview: true,
+      });
+      rows.push(
+        r.ok
+          ? { columns: n, pages: r.pages.length }
+          : { columns: n, pages: null, error: r.error ?? "" },
+      );
+    }
+    setCompared({ group, rows });
+    setPreview(null);
+    setMessage(null);
+  }
 
   async function run(asPreview: boolean): Promise<void> {
     const query = pickQuery();
@@ -100,6 +138,13 @@ export function RepeatSection(props: {
   function changed(set: () => void): void {
     set();
     setPreview(null);
+  }
+
+  // A gap change makes the comparison stale; the columns are what it
+  // compares, so choosing one keeps it.
+  function gapChanged(set: () => void): void {
+    changed(set);
+    setCompared(null);
   }
 
   return (
@@ -133,7 +178,7 @@ export function RepeatSection(props: {
             length
             min={0}
             ariaLabel={t(M.columnGap)}
-            onCommit={(v) => changed(() => setColumnGap(v))}
+            onCommit={(v) => gapChanged(() => setColumnGap(v))}
           />
         </label>
         <label data-data-repeat-row-gap>
@@ -143,7 +188,7 @@ export function RepeatSection(props: {
             length
             min={0}
             ariaLabel={t(M.rowGap)}
-            onCommit={(v) => changed(() => setRowGap(v))}
+            onCommit={(v) => gapChanged(() => setRowGap(v))}
           />
         </label>
         <button
@@ -156,6 +201,17 @@ export function RepeatSection(props: {
           }}
         >
           {t(M.preview)}
+        </button>
+        <button
+          type="button"
+          data-data-repeat-compare
+          disabled={!group}
+          title={t(M.compareTitle)}
+          onClick={() => {
+            void compare();
+          }}
+        >
+          {t(M.compare)}
         </button>
         <button
           type="button"
@@ -173,6 +229,25 @@ export function RepeatSection(props: {
         <p style={note} data-data-repeat-msg>
           {message}
         </p>
+      )}
+      {comparison && (
+        <ul style={list} data-data-repeat-layouts>
+          {comparison.map((c) => (
+            <li key={c.columns} data-data-repeat-layout={c.columns}>
+              <button
+                type="button"
+                aria-pressed={c.columns === columns}
+                disabled={c.pages === null}
+                title={c.error || t(M.chooseLayout)}
+                onClick={() => changed(() => setColumns(c.columns))}
+              >
+                {c.pages === null
+                  ? t(M.layoutRefused, { columns: c.columns })
+                  : t(M.layoutPages, { columns: c.columns, pages: c.pages })}
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
       {shown && (
         <ol style={list} data-data-repeat-copies>
