@@ -174,3 +174,32 @@ error shapes, job and SOAP behaviour).
 Later, each once it has a portable representation, host support and tests: conditional variants
 and nested groups, joins and computed fields, focal-point fitting, an extract of approved display
 values for InDesign's fixed merge.
+
+## 7. Status (2026-12-13)
+
+What landed, and how it departs from section 5 where the code showed a better way:
+
+- **Phase 1 (on main).** Record keys (engine ADR 1381, data ADR 568): a placed record keeps its
+  key and follows it on every surface; `--key` on the command line; a key gone or held twice
+  writes nothing. `data@1` places by key (extensions ADR 1113). The output scope is a **view**
+  saved as a query the engine compiles (`paged-data-store`'s `view_sql`, not
+  `paged-data-query`): every surface then runs a query, so D2's run-time `RecordScope` was not
+  needed for views. The double ingest and the Dataset panel's first column and nominal frame are
+  fixed; the keyboard places a record.
+- **Phase 2.** A candidate is the apply on the model's sandbox (engine ADR 1382), not a
+  `CanvasModel::candidate` of one batch: the host writers keep interleaving reads and writes, so
+  D4's "one batch" is met as one undo step taken back on an error (engine ADR 1383). The editor's
+  worker holds no data writers, so its candidates are the dry run of the module's own writes
+  (`host.document.dryRun`, which now answers overset stories and draws a page): the overflow check
+  and Preview record are reads (data ADRs 566, 569). `--strict` and `disposition` stage a run.
+- **Phase 3.** Data findings and their context in the one preflight report, the full check over
+  a range of records and the `contract` profile (engine ADR 1384).
+- **Phase 5 (core).** `paged data publish`, `doc.dataPublish` and the job operation
+  `dataPublish` (engine ADR 1386): a candidate, its verdict, the approved proof's digest, the
+  output whole and its manifest last.
+
+Not yet: moving the module's writers to the engine (D9); review before refresh with saved
+decisions and keyed overrides (data ADR 570); the editor's contract panel reading the engine's
+report (editor ADR 1244); composition and Repeat with data (engine ADR 1385, data ADR 571,
+editor ADR 1245); sign-off in the editor and run inputs as a repository release (D7); a request
+id bound to the input digest.
