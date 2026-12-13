@@ -253,3 +253,99 @@ fn a_copy_taller_than_a_page_is_refused_and_nothing_is_written__feat__data_compo
     );
     assert!(!out.exists(), "nothing written");
 }
+
+/// The layout is kept in the recipe: an apply over the supplier's update
+/// composes it again without being told, and so does a compose that names
+/// no group; a compose that names the group alone takes the rest from it.
+#[test]
+fn a_kept_layout_is_composed_again_by_apply_and_by_compose__feat__data_compose_repeat_group() {
+    let d = dir("kept");
+    let (doc, group) = cards(&d, &["--size", "a5"]);
+    let first = d.join("first.paged");
+    let report: Value = serde_json::from_str(&ok(compose(
+        &doc,
+        &group,
+        "lighting",
+        "rows-v1.csv",
+        &["--columns", "2", "--column-gap", "12"],
+        &first,
+    )))
+    .unwrap();
+    assert_eq!(report["copies"], 2, "{report:#}");
+
+    let v2 = format!("products={}", s(&file("rows-v2.csv")));
+    let applied = d.join("applied.paged");
+    let report: Value = serde_json::from_str(&ok(paged(&[
+        "data",
+        "apply",
+        s(&first),
+        "--source",
+        v2.as_str(),
+        "-o",
+        s(&applied),
+        "--json",
+    ])))
+    .unwrap();
+    assert_eq!(report["layouts"][0]["layout"], group.as_str(), "{report:#}");
+    assert_eq!(report["layouts"][0]["copies"], 3, "{report:#}");
+    assert_eq!(report["layouts"][0]["removed"]["copies"], 2);
+    assert_eq!(
+        copy_texts(&applied, "P-101"),
+        ["Brass floor lamp with pleated linen shade", "89 EUR"]
+    );
+
+    // No group: every kept layout, here back on the first delivery.
+    let v1 = format!("products={}", s(&file("rows-v1.csv")));
+    let again = d.join("again.paged");
+    let report: Value = serde_json::from_str(&ok(paged(&[
+        "data",
+        "compose",
+        s(&applied),
+        "--source",
+        v1.as_str(),
+        "-o",
+        s(&again),
+        "--json",
+    ])))
+    .unwrap();
+    assert_eq!(report["layouts"][0]["copies"], 2, "{report:#}");
+    assert!(copy_texts(&again, "P-100A").is_empty());
+
+    // The group alone: its kept query and columns; two copies in one row.
+    let alone = d.join("alone.paged");
+    let report: Value = serde_json::from_str(&ok(paged(&[
+        "data",
+        "compose",
+        s(&again),
+        "--group",
+        group.as_str(),
+        "--source",
+        v1.as_str(),
+        "-o",
+        s(&alone),
+        "--json",
+    ])))
+    .unwrap();
+    assert_eq!(report["query"], "lighting", "{report:#}");
+    let pages: Vec<&Value> = report["placements"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|p| &p["page"])
+        .collect();
+    assert_eq!(pages.len(), 2);
+    assert_eq!(pages[0], pages[1], "two to a row: {report:#}");
+
+    // A document that keeps no layout is told what to name.
+    let none = paged(&[
+        "data",
+        "compose",
+        s(&doc),
+        "--source",
+        v1.as_str(),
+        "-o",
+        s(&d.join("none.paged")),
+    ]);
+    assert!(!none.status.success());
+    assert!(String::from_utf8_lossy(&none.stderr).contains("keeps no repeat layout"));
+}

@@ -70,8 +70,9 @@ export interface RepeatContext {
   queries: { has(query: string): boolean };
   /** The id the query's result as written is delivered under. */
   asWritten(query: string): Promise<string>;
-  /** The session: a query with no result yet is run first. */
-  session(): { refreshData(): Promise<void> };
+  /** The session: a query with no result yet is run first; the layout a
+   *  run made is written with the session. */
+  session(): { refreshData(): Promise<void>; flushPersist(): Promise<void> };
 }
 
 export interface RepeatMethods {
@@ -103,10 +104,11 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
     async repeatWithData(o) {
       if (!o.group) return failed("select a group to repeat");
       if (!ctx.queries.has(o.query)) return failed(`no query "${o.query}"`);
+      let e: DataEngineLike;
       let records: unknown;
       let key: string[];
       try {
-        const e = await ctx.ensureEngine();
+        e = await ctx.ensureEngine();
         if (!e.merge_records)
           return failed("this engine build cannot hand records over");
         if ((e.query_record_count?.(o.query) ?? 0) === 0)
@@ -131,6 +133,16 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
             : {}),
           ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
         })) as Omit<RepeatResult, "ok" | "error">;
+        // The layout is kept in the recipe, so a data run composes it again
+        // without being told (engine ADR 1385).
+        e.set_layout?.({
+          group: o.group,
+          query: o.query,
+          columns: o.columns ?? 1,
+          columnGapPt: o.columnGapPt ?? 0,
+          rowGapPt: o.rowGapPt ?? 0,
+        });
+        await ctx.session().flushPersist();
         return { ok: true, ...r };
       } catch (e) {
         return failed(text(e));

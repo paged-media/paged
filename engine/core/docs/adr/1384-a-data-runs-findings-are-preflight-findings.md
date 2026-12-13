@@ -68,3 +68,10 @@ size with `widthPt` and `heightPt`; `contract.bleed` `havePt` and `wantPt`;
 and `min` (or `unknown`, the pictures with no measured resolution); `contract.fonts` `missing` or
 `outside`; `contract.data` `issues`; `contract.approval` `status` and `reviewers`. The editor's
 contract panel words these ([editor ADR 1244](../../../../apps/editor/docs/adr/1244-the-publication-contract-is-checked-by-the-engine.md)).
+
+## Amendment — 2026-12-13: a repeat layout's failure
+
+`data.layout.failed` joins the data rules: a repeat layout the recipe keeps that a data run could
+not compose ([ADR 1385](1385-repeat-with-data-is-a-measured-host-operation.md), its amendment of
+this date), an error with the group as `group:<id>` and the layout's query as context. It
+withholds a strict run like the others.

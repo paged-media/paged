@@ -126,7 +126,7 @@ pub(super) struct Loaded {
 pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) -> Result<Loaded> {
     let recipe = read_recipe(session)?;
     let payload = recipe.document_payload().context("the document's recipe")?;
-    if bindings && payload.bindings.is_empty() {
+    if bindings && payload.bindings.is_empty() && payload.layouts.is_empty() {
         bail!("no bindings (no {DATA_LABEL_KEY} label in the document)");
     }
     let mut data = DataSession::from_payload(payload, run.today);
@@ -344,6 +344,9 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         }
     }
     write_placements(session, &moved)?;
+    // Last, the repeat layouts the recipe keeps, composed again over the
+    // run's records (engine ADR 1385).
+    let layouts = super::compose::compose_kept(session, &data, &recipe.payload);
 
     // A binding that failed makes the run a failure for a caller that
     // takes the document only whole (the command line exits non-zero).
@@ -354,6 +357,13 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             Some(why) => format!("{} ({why})", a.binding),
             None => a.binding.clone(),
         })
+        .chain(layouts.iter().filter_map(|l| {
+            let why = l["error"].as_str()?;
+            Some(format!(
+                "layout {} ({why})",
+                l["layout"].as_str().unwrap_or("?")
+            ))
+        }))
         .collect();
     let mut report = json!({
         "record": run.record,
@@ -367,6 +377,9 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     });
     if let Some(key) = &run.key {
         report["key"] = json!(key);
+    }
+    if !layouts.is_empty() {
+        report["layouts"] = json!(layouts);
     }
     Ok(report)
 }
@@ -565,7 +578,8 @@ pub fn set_override(
         }
         None => data.clear_override_at(&id, record),
     };
-    let result = write_overrides(session, data.overrides()).and_then(|()| {
+    let overrides = serde_json::to_value(data.overrides())?;
+    let result = write_recipe(session, "overrides", overrides).and_then(|()| {
         session.group_since(mark)?;
         Ok(())
     });
@@ -582,11 +596,10 @@ pub fn set_override(
     }))
 }
 
-/// Write `overrides` into the recipe of the document's data label.
-fn write_overrides(
-    session: &mut Session,
-    overrides: &[data_session::core::overrides::Override],
-) -> Result<()> {
+/// Write `value` as the recipe's `key` in the document's data label (an
+/// empty array removes it): the overrides (engine ADR 1387), the repeat
+/// layouts (engine ADR 1385).
+pub(super) fn write_recipe(session: &mut Session, key: &str, value: Value) -> Result<()> {
     let label = session
         .model()?
         .scene()
@@ -611,10 +624,10 @@ fn write_overrides(
         .or_insert_with(|| json!({}))
         .as_object_mut()
         .ok_or_else(|| anyhow!("the document's label holds no recipe"))?;
-    if overrides.is_empty() {
-        recipe.remove("overrides");
+    if value.as_array().is_some_and(Vec::is_empty) {
+        recipe.remove(key);
     } else {
-        recipe.insert("overrides".into(), serde_json::to_value(overrides)?);
+        recipe.insert(key.into(), value);
     }
     mutate(
         session,

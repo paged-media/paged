@@ -324,8 +324,8 @@ fn main() -> Result<()> {
                 &doc,
                 &assets,
                 &paged_cli::data::ComposeArgs {
-                    group: &group,
-                    query: &query,
+                    group: group.as_deref(),
+                    query: query.as_deref(),
                     columns,
                     column_gap,
                     row_gap,

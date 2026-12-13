@@ -395,6 +395,24 @@ mod wasm {
             )
         }
 
+        /// Keep a repeat layout in the recipe (engine ADR 1385, data ADR 571):
+        /// `{ group, query, columns?, columnGapPt?, rowGapPt? }`, in place of
+        /// the group's earlier one. Throws why when it cannot be read.
+        pub fn set_layout(&mut self, layout: JsValue) -> Result<(), JsValue> {
+            self.session.set_layout(from_js(layout)?);
+            Ok(())
+        }
+
+        /// Stop keeping the repeat layout of `group`; whether there was one.
+        pub fn remove_layout(&mut self, group: &str) -> bool {
+            self.session.remove_layout(group)
+        }
+
+        /// The recipe's repeat layouts (`[{ group, query, columns, … }]`).
+        pub fn layouts(&self) -> Result<JsValue, JsValue> {
+            to_js_json(&self.session.layouts())
+        }
+
         /// Define query `id` as a view of a query or table (data ADR 568:
         /// `{ base, filter?, match?, sort?, keys? }`); its SQL is compiled from
         /// the view. Throws why when it cannot be, and nothing changes.

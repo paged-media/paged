@@ -23,6 +23,8 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
   const calls: unknown[] = [];
   const asked: string[] = [];
   let refreshed = 0;
+  let flushed = 0;
+  const layouts: unknown[] = [];
   const engine = {
     query_record_count: () => (refreshed > 0 ? 1 : (opts.count ?? 1)),
     merge_records: (id: string) => {
@@ -30,6 +32,7 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
       return RECORDS;
     },
     query_key: () => ["sku"],
+    set_layout: (l: unknown) => void layouts.push(l),
   } as unknown as DataEngineLike;
   const doc = {
     dataCompose: async (o: unknown) => {
@@ -49,14 +52,24 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
       refreshData: async () => {
         refreshed += 1;
       },
+      flushPersist: async () => {
+        flushed += 1;
+      },
     }),
   });
-  return { methods, calls, asked, refreshed: () => refreshed };
+  return {
+    methods,
+    calls,
+    asked,
+    layouts,
+    refreshed: () => refreshed,
+    flushed: () => flushed,
+  };
 }
 
 describe("repeat with data", () => {
   it("hands the engine the query's records as written and its key", async () => {
-    const { methods, calls, asked } = lane();
+    const { methods, calls, asked, layouts, flushed } = lane();
     const r = await methods.repeatWithData({
       group: "u4",
       query: "lighting",
@@ -77,6 +90,17 @@ describe("repeat with data", () => {
         columnGapPt: 12,
       },
     ]);
+    // The layout is kept in the recipe and written with the session.
+    expect(layouts).toEqual([
+      {
+        group: "u4",
+        query: "lighting",
+        columns: 2,
+        columnGapPt: 12,
+        rowGapPt: 0,
+      },
+    ]);
+    expect(flushed()).toBe(1);
   });
 
   it("runs a query with no result first", async () => {
@@ -87,7 +111,7 @@ describe("repeat with data", () => {
   });
 
   it("says why nothing was repeated", async () => {
-    const { methods, calls } = lane({
+    const { methods, calls, layouts } = lane({
       compose: () => {
         throw new Error("copy 1 is 60.0 pt tall; a page holds 38.0 pt");
       },
@@ -106,6 +130,7 @@ describe("repeat with data", () => {
       copies: 0,
       error: "copy 1 is 60.0 pt tall; a page holds 38.0 pt",
     });
+    expect(layouts).toEqual([]);
   });
 
   it("names the group a selection holds, and only one", () => {

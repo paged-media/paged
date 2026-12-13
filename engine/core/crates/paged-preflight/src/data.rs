@@ -22,8 +22,9 @@
 //! `data.key.duplicate` (one held by several), `data.binding.failed`,
 //! `data.override.conflict` (kept text whose data changed since, engine ADR
 //! 1387), `data.binding.notHeadless` (a binding the headless lane cannot write),
-//! `data.query.failed` and `data.source.missing`. Every one withholds a strict
-//! run (engine ADR 1383).
+//! `data.layout.failed` (a repeat layout the run could not compose, engine ADR
+//! 1385), `data.query.failed` and `data.source.missing`. Every one withholds a
+//! strict run (engine ADR 1383).
 
 use serde_json::Value;
 
@@ -38,6 +39,7 @@ pub const DATA_RULES: &[&str] = &[
     "data.binding.failed",
     "data.override.conflict",
     "data.binding.notHeadless",
+    "data.layout.failed",
 ];
 
 fn finding(rule: &str, severity: FindingSeverity, message: String) -> Finding {
@@ -117,6 +119,23 @@ pub fn data_findings(apply: &Value) -> Vec<Finding> {
         });
         out.push(f);
     }
+    for l in apply["layouts"].as_array().into_iter().flatten() {
+        let Some(why) = l["error"].as_str() else {
+            continue;
+        };
+        let group = l["layout"].as_str().unwrap_or("?");
+        let mut f = finding(
+            "data.layout.failed",
+            FindingSeverity::Error,
+            format!("the repeat layout of group {group} was not composed: {why}"),
+        );
+        f.item = Some(format!("group:{group}"));
+        f.context = Some(FindingContext {
+            query: l["query"].as_str().map(str::to_string),
+            ..FindingContext::default()
+        });
+        out.push(f);
+    }
     out
 }
 
@@ -177,6 +196,10 @@ mod tests {
                 { "binding": "price", "outcome": "failed", "message": "a bad value", "record": 3 },
                 { "binding": "photo", "outcome": "notHeadless", "message": "remote" },
             ],
+            "layouts": [
+                { "layout": "u4", "query": "q", "copies": 2 },
+                { "layout": "u9", "query": "q", "error": "copy 1 is 60.0 pt tall; a page holds 38.0 pt" },
+            ],
         })
     }
 
@@ -194,8 +217,14 @@ mod tests {
                 ("data.key.duplicate", FindingSeverity::Error),
                 ("data.binding.failed", FindingSeverity::Error),
                 ("data.binding.notHeadless", FindingSeverity::Warning),
+                ("data.layout.failed", FindingSeverity::Error),
             ]
         );
+        assert_eq!(
+            f[6].message,
+            "the repeat layout of group u9 was not composed: copy 1 is 60.0 pt tall; a page holds 38.0 pt"
+        );
+        assert_eq!(f[6].item.as_deref(), Some("group:u9"));
         assert_eq!(
             f[2].message,
             "binding card failed: no record of q has sku=P-9"
@@ -225,7 +254,7 @@ mod tests {
         };
         add_data(&mut report, &apply());
         assert!(!report.ok);
-        assert_eq!((report.errors, report.warnings), (6, 1));
+        assert_eq!((report.errors, report.warnings), (7, 1));
         assert_eq!(
             report.findings[0].context.as_ref().unwrap().key.as_deref(),
             Some("sku=P-101")

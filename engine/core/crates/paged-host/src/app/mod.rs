@@ -963,9 +963,12 @@ impl DocumentHost for App {
         doc: DocHandle,
         options: &DataComposeOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        let spec = options
-            .spec()
-            .map_err(|m| HostError::new(HostErrorKind::Invalid, m))?;
+        let invalid = |m: String| HostError::new(HostErrorKind::Invalid, m);
+        let what = if options.group.is_empty() && options.query.is_empty() {
+            crate::data::Compose::Kept
+        } else {
+            crate::data::Compose::One(options.spec().map_err(invalid)?)
+        };
         if options.records.is_some() {
             return Err(HostError::new(
                 HostErrorKind::Invalid,
@@ -973,7 +976,7 @@ impl DocumentHost for App {
             ));
         }
         self.data_run(doc, &options.run(), |session, run| {
-            crate::data::compose(session, run, &spec)
+            crate::data::compose(session, run, &what)
         })
     }
 

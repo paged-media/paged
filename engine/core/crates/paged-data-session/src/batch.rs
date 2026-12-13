@@ -238,6 +238,7 @@ mod tests {
             applied_values: Default::default(),
             views: Default::default(),
             overrides: Default::default(),
+            layouts: Default::default(),
         };
         let mut results = HashMap::new();
         results.insert(

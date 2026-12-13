@@ -637,9 +637,10 @@ pub struct DataComposeOptions {
     pub locale: Option<String>,
     /// The origins remote images may be fetched from.
     pub allow_origins: Vec<String>,
-    /// The template group's id.
+    /// The template group's id; empty: every layout the recipe keeps.
     pub group: String,
-    /// The query whose records the copies show, in its order.
+    /// The query whose records the copies show, in its order; empty: the
+    /// one the recipe keeps for the group.
     pub query: String,
     /// Copies in a row (default 1).
     pub columns: Option<u32>,
@@ -657,11 +658,12 @@ pub struct DataComposeOptions {
 }
 
 impl DataComposeOptions {
-    /// The composition these options ask for, checked: a group and a query
-    /// named, one copy or more to a row, gaps of zero or more points.
+    /// The composition these options ask for, checked: a group named, one
+    /// copy or more to a row, gaps of zero or more points (an empty query is
+    /// the one the recipe keeps for the group).
     pub fn spec(&self) -> Result<paged_merge::ComposeSpec, String> {
-        if self.group.is_empty() || self.query.is_empty() {
-            return Err("name the group to repeat and the query".into());
+        if self.group.is_empty() {
+            return Err("name the group to repeat".into());
         }
         let gap = |v: Option<f64>, what: &str| match v {
             Some(g) if !(g.is_finite() && g >= 0.0) => {

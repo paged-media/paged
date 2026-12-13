@@ -19,14 +19,17 @@
 //! Engine ADR 1385 — Repeat with data on the host: the records of the
 //! document's own query, read from the run's sources by the recipe, handed
 //! to the one composition (`paged_merge::compose`), with the key fields the
-//! recipe gives the query.
+//! recipe gives the query. A run keeps its layout in the recipe; a run that
+//! names no group, and every apply, composes the layouts the recipe keeps.
 
-use anyhow::{anyhow, Result};
+use anyhow::{anyhow, bail, Result};
 use data_core::QueryId;
+use data_session::core::layouts::RepeatLayout;
+use data_session::core::DataSession;
 use paged_merge::ComposeSpec;
-use serde_json::Value;
+use serde_json::{json, Value};
 
-use super::apply::{load, ApplyRun};
+use super::apply::{load, write_recipe, ApplyRun};
 use super::Session;
 
 /// The key fields the recipe gives `query`, if any.
@@ -43,16 +46,121 @@ fn key_fields(payload: &Value, query: &str) -> Vec<String> {
         .unwrap_or_default()
 }
 
-/// Compose `spec` over the run's records of its query: one undo step, or
-/// nothing.
-pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, spec: &ComposeSpec) -> Result<Value> {
-    let loaded = load(session, run, false)?;
-    let query = QueryId::from(spec.query.as_str());
-    let records = loaded
-        .data
-        .merge_records(&query)
+fn spec_of(l: &RepeatLayout) -> ComposeSpec {
+    ComposeSpec {
+        group: l.group.clone(),
+        query: l.query.clone(),
+        columns: l.columns.max(1),
+        column_gap: l.column_gap_pt,
+        row_gap: l.row_gap_pt,
+    }
+}
+
+fn layout_of(spec: &ComposeSpec) -> RepeatLayout {
+    RepeatLayout {
+        group: spec.group.clone(),
+        query: spec.query.clone(),
+        columns: spec.columns,
+        column_gap_pt: spec.column_gap,
+        row_gap_pt: spec.row_gap,
+    }
+}
+
+/// Compose `spec` over `data`'s records of its query.
+fn compose_one(
+    session: &mut Session,
+    data: &DataSession,
+    payload: &Value,
+    spec: &ComposeSpec,
+) -> Result<Value> {
+    let records = data
+        .merge_records(&QueryId::from(spec.query.as_str()))
         .map_err(|e| anyhow!("the query {}: {e}", spec.query))?
         .clone();
-    let keys = key_fields(&loaded.recipe.payload, &spec.query);
+    let keys = key_fields(payload, &spec.query);
     paged_merge::compose(session.model_mut()?, &records, spec, &keys).map_err(|e| anyhow!(e))
+}
+
+/// Compose every layout the recipe keeps over `data`'s records (an apply's
+/// last step): each one's report, or `{ layout, query, error }`.
+pub(super) fn compose_kept(
+    session: &mut Session,
+    data: &DataSession,
+    payload: &Value,
+) -> Vec<Value> {
+    data.layouts()
+        .iter()
+        .map(|l| {
+            compose_one(session, data, payload, &spec_of(l)).unwrap_or_else(
+                |e| json!({ "layout": l.group, "query": l.query, "error": e.to_string() }),
+            )
+        })
+        .collect()
+}
+
+/// What a compose run asks for: `spec` composed and kept in the recipe; or,
+/// with no spec, the layouts the recipe keeps composed again.
+pub enum Compose {
+    /// One layout, given whole or completed from the one the recipe keeps
+    /// for its group (`query` empty).
+    One(ComposeSpec),
+    /// Every layout the recipe keeps.
+    Kept,
+}
+
+/// Run `what` over the run's records: one undo step, or nothing.
+pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) -> Result<Value> {
+    let mark = session.model_mut()?.last_applied_seq();
+    let result = (|| -> Result<Value> {
+        let mut loaded = load(session, run, false)?;
+        let payload = loaded.recipe.payload.clone();
+        match what {
+            Compose::Kept => {
+                if loaded.data.layouts().is_empty() {
+                    bail!("the document keeps no repeat layout: name --group and --query");
+                }
+                let layouts = compose_kept(session, &loaded.data, &payload);
+                if let Some(e) = layouts.iter().find_map(|l| l["error"].as_str()) {
+                    bail!("{e}");
+                }
+                Ok(json!({ "layouts": layouts }))
+            }
+            Compose::One(given) => {
+                let spec = if given.query.is_empty() {
+                    let kept = loaded
+                        .data
+                        .layouts()
+                        .iter()
+                        .find(|l| l.group == given.group)
+                        .ok_or_else(|| {
+                            anyhow!(
+                                "the document keeps no layout of group {}: name --query",
+                                given.group
+                            )
+                        })?;
+                    spec_of(kept)
+                } else {
+                    given.clone()
+                };
+                let report = compose_one(session, &loaded.data, &payload, &spec)?;
+                loaded.data.set_layout(layout_of(&spec));
+                write_recipe(
+                    session,
+                    "layouts",
+                    serde_json::to_value(loaded.data.layouts())?,
+                )?;
+                Ok(report)
+            }
+        }
+    })();
+    match result {
+        Ok(report) => {
+            session.group_since(mark)?;
+            Ok(report)
+        }
+        Err(e) => {
+            session.take_back(mark);
+            Err(e)
+        }
+    }
 }

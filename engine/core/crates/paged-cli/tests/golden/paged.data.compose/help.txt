@@ -1,9 +1,9 @@
 $ paged data compose --help
 --- exit: 0
 --- stdout
-Repeat a group once per record of a query (engine ADR 1385): each copy's `<<field>>` placeholders filled from its record, each copy laid out by the composer (an auto-sizing frame grows to its text, what is below it moves, a background stretches), the copies set in `--columns` across and rows down from the template's place, onto as many pages as they take. The template stays, hidden; a second run replaces what the first one made. A copy taller than a page is refused, nothing written. One undo step
+Repeat a group once per record of a query (engine ADR 1385): each copy's `<<field>>` placeholders filled from its record, each copy laid out by the composer (an auto-sizing frame grows to its text, what is below it moves, a background stretches), the copies set in `--columns` across and rows down from the template's place, onto as many pages as they take. The template stays, hidden; a second run replaces what the first one made. A copy taller than a page is refused, nothing written. One undo step. The layout is kept in the document's recipe: with `--group` alone the group's kept layout runs again, with neither `--group` nor `--query` every kept layout does (and every `paged data apply` composes them as its last step)
 
-Usage: paged data compose [OPTIONS] --group <GROUP> --query <QUERY> --out <OUT> <DOC>
+Usage: paged data compose [OPTIONS] --out <OUT> <DOC>
 
 Arguments:
   <DOC>
@@ -17,19 +17,13 @@ Options:
           The query whose records the copies show, in its order
 
       --columns <COLUMNS>
-          Copies in a row
-          
-          [default: 1]
+          Copies in a row (default 1)
 
       --column-gap <PT>
-          Between the copies of a row, in points
-          
-          [default: 0]
+          Between the copies of a row, in points (default 0)
 
       --row-gap <PT>
-          Between rows, in points
-          
-          [default: 0]
+          Between rows, in points (default 0)
 
       --source <ID=FILE>
           A source's file, repeatable: `--source products=products.csv`

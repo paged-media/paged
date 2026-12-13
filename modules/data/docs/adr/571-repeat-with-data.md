@@ -43,3 +43,12 @@ every host runs; the editor had no way to ask for it.
   keep-together and a layout comparison list; image placeholders.
 - Tests: `src/__tests__/repeat.test.ts` (what the engine is handed, a query run first, refusals),
   `test/repeat-section.dom.test.tsx` (the selected group, the columns and gaps, the report).
+
+## Amendment — 2026-12-13: the layout is kept
+
+A run that succeeds keeps its layout in the session's recipe (`set_layout`: group, query, columns,
+gaps; data-js `set_layout`, `remove_layout`, `layouts`) and writes the session at once, so the
+document label carries it. A headless `paged data apply`, candidate or publish then composes it
+again over the run's records, and `paged data compose` with no group composes it ([engine ADR
+1385](../../../../engine/core/docs/adr/1385-repeat-with-data-is-a-measured-host-operation.md), its
+amendment of this date). A refused run keeps nothing. The first consequence above no longer holds.

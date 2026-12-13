@@ -207,6 +207,10 @@ export interface DataEngineLike {
    *  as delivered), which the engine's merge (`doc.dataMerge`) writes.
    *  Optional: absent on a wasm artifact built before it. */
   merge_records?(query: string): unknown;
+  /** Repeat layouts kept in the recipe (engine ADR 1385, data ADR 571). */
+  set_layout?(layout: unknown): void;
+  remove_layout?(group: string): boolean;
+  layouts?(): unknown;
   /** ADR 560: plan a catalogue (`CatalogueSpec` → `CataloguePlan`): per
    *  record or group, the value each bound template field takes. Optional:
    *  a wasm built before it lacks it. */

@@ -627,6 +627,13 @@ pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> 
     if let Some(records) = opts.records.clone() {
         // Records given whole: composed on the document's model, no host.
         let spec = opts.spec().map_err(|e| throw("invalidOptions", e, ctx))?;
+        if spec.query.is_empty() {
+            return Err(throw(
+                "invalidOptions",
+                "name the query the records are of",
+                ctx,
+            ));
+        }
         let records =
             paged_merge::records_from_json(records).map_err(|e| throw("invalidValue", e, ctx))?;
         let report = crate::with_model(|m| paged_merge::compose(m, &records, &spec, &opts.key))

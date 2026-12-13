@@ -4,11 +4,9 @@ $ paged data compose
 (empty)
 --- stderr
 error: the following required arguments were not provided:
-  --group <GROUP>
-  --query <QUERY>
   --out <OUT>
   <DOC>
 
-Usage: paged data compose --group <GROUP> --query <QUERY> --out <OUT> <DOC>
+Usage: paged data compose --out <OUT> <DOC>
 
 For more information, try '--help'.

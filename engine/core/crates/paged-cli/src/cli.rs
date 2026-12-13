@@ -1088,25 +1088,28 @@ pub enum DataCommand {
     /// across and rows down from the template's place, onto as many pages
     /// as they take. The template stays, hidden; a second run replaces what
     /// the first one made. A copy taller than a page is refused, nothing
-    /// written. One undo step.
+    /// written. One undo step. The layout is kept in the document's recipe:
+    /// with `--group` alone the group's kept layout runs again, with neither
+    /// `--group` nor `--query` every kept layout does (and every `paged data
+    /// apply` composes them as its last step).
     Compose {
         /// IDML or `.paged` document.
         doc: PathBuf,
         /// The template group's id.
         #[arg(long)]
-        group: String,
+        group: Option<String>,
         /// The query whose records the copies show, in its order.
-        #[arg(long)]
-        query: String,
-        /// Copies in a row.
-        #[arg(long, default_value_t = 1, value_parser = clap::value_parser!(u32).range(1..))]
-        columns: u32,
-        /// Between the copies of a row, in points.
-        #[arg(long, value_name = "PT", default_value_t = 0.0)]
-        column_gap: f64,
-        /// Between rows, in points.
-        #[arg(long, value_name = "PT", default_value_t = 0.0)]
-        row_gap: f64,
+        #[arg(long, requires = "group")]
+        query: Option<String>,
+        /// Copies in a row (default 1).
+        #[arg(long, requires = "query", value_parser = clap::value_parser!(u32).range(1..))]
+        columns: Option<u32>,
+        /// Between the copies of a row, in points (default 0).
+        #[arg(long, value_name = "PT", requires = "query")]
+        column_gap: Option<f64>,
+        /// Between rows, in points (default 0).
+        #[arg(long, value_name = "PT", requires = "query")]
+        row_gap: Option<f64>,
         /// A source's file, repeatable: `--source products=products.csv`.
         #[arg(long = "source", value_name = "ID=FILE")]
         sources: Vec<String>,

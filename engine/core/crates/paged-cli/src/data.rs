@@ -516,19 +516,20 @@ pub fn publish(
 
 /// `paged data compose`'s arguments.
 pub struct ComposeArgs<'a> {
-    pub group: &'a str,
-    pub query: &'a str,
-    pub columns: u32,
-    pub column_gap: f64,
-    pub row_gap: f64,
+    pub group: Option<&'a str>,
+    pub query: Option<&'a str>,
+    pub columns: Option<u32>,
+    pub column_gap: Option<f64>,
+    pub row_gap: Option<f64>,
     pub sources: &'a [String],
     pub date: Option<&'a str>,
     pub locale: Option<&'a str>,
     pub allow_origins: &'a [String],
 }
 
-/// `paged data compose DOC --group G --query Q [--columns N] [--column-gap
-/// PT] [--row-gap PT] -o OUT` (engine ADR 1385).
+/// `paged data compose DOC [--group G [--query Q [--columns N] [--column-gap
+/// PT] [--row-gap PT]]] -o OUT` (engine ADR 1385): one layout, given or kept,
+/// or every kept one.
 pub fn compose(
     doc: &Path,
     assets: &DocumentOptions,
@@ -538,13 +539,20 @@ pub fn compose(
     json: bool,
 ) -> Result<()> {
     let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
-    if !(a.column_gap.is_finite()
-        && a.column_gap >= 0.0
-        && a.row_gap.is_finite()
-        && a.row_gap >= 0.0)
-    {
+    let (column_gap, row_gap) = (a.column_gap.unwrap_or(0.0), a.row_gap.unwrap_or(0.0));
+    if !(column_gap.is_finite() && column_gap >= 0.0 && row_gap.is_finite() && row_gap >= 0.0) {
         anyhow::bail!("--column-gap and --row-gap are zero or more points");
     }
+    let what = match a.group {
+        None => paged_host::data::Compose::Kept,
+        Some(group) => paged_host::data::Compose::One(paged_host::data::ComposeSpec {
+            group: group.to_string(),
+            query: a.query.unwrap_or_default().to_string(),
+            columns: a.columns.unwrap_or(1),
+            column_gap,
+            row_gap,
+        }),
+    };
     let format = crate::export::format_for(out)?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
@@ -566,24 +574,26 @@ pub fn compose(
             fetch: &origins,
             container,
         },
-        &paged_host::data::ComposeSpec {
-            group: a.group.to_string(),
-            query: a.query.to_string(),
-            columns: a.columns,
-            column_gap: a.column_gap,
-            row_gap: a.row_gap,
-        },
+        &what,
     )?;
     let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
     crate::export::write_whole(out, &bytes)?;
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
-        let pages = report["pages"].as_array().map_or(0, Vec::len);
-        println!(
-            "{} copies of {} over {} on {pages} page(s)",
-            report["copies"], a.group, a.query
-        );
+        let one = |r: &serde_json::Value| {
+            format!(
+                "{} copies of {} over {} on {} page(s)",
+                r["copies"],
+                r["layout"].as_str().unwrap_or("?"),
+                r["query"].as_str().unwrap_or("?"),
+                r["pages"].as_array().map_or(0, Vec::len)
+            )
+        };
+        match report["layouts"].as_array() {
+            Some(all) => all.iter().for_each(|r| println!("{}", one(r))),
+            None => println!("{}", one(&report)),
+        }
     }
     Ok(())
 }

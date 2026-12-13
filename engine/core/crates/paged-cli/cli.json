@@ -12722,7 +12722,7 @@
           "subcommands": []
         },
         {
-          "about": "Repeat a group once per record of a query (engine ADR 1385): each copy's `<<field>>` placeholders filled from its record, each copy laid out by the composer (an auto-sizing frame grows to its text, what is below it moves, a background stretches), the copies set in `--columns` across and rows down from the template's place, onto as many pages as they take. The template stays, hidden; a second run replaces what the first one made. A copy taller than a page is refused, nothing written. One undo step",
+          "about": "Repeat a group once per record of a query (engine ADR 1385): each copy's `<<field>>` placeholders filled from its record, each copy laid out by the composer (an auto-sizing frame grows to its text, what is below it moves, a background stretches), the copies set in `--columns` across and rows down from the template's place, onto as many pages as they take. The template stays, hidden; a second run replaces what the first one made. A copy taller than a page is refused, nothing written. One undo step. The layout is kept in the document's recipe: with `--group` alone the group's kept layout runs again, with neither `--group` nor `--query` every kept layout does (and every `paged data apply` composes them as its last step)",
           "args": [
             {
               "defaults": [],
@@ -12745,7 +12745,7 @@
               "name": "group",
               "positional": false,
               "repeatable": false,
-              "required": true,
+              "required": false,
               "short": null,
               "takesValues": true,
               "valueNames": [
@@ -12759,7 +12759,7 @@
               "name": "query",
               "positional": false,
               "repeatable": false,
-              "required": true,
+              "required": false,
               "short": null,
               "takesValues": true,
               "valueNames": [
@@ -12767,10 +12767,8 @@
               ]
             },
             {
-              "defaults": [
-                "1"
-              ],
-              "help": "Copies in a row",
+              "defaults": [],
+              "help": "Copies in a row (default 1)",
               "long": "columns",
               "name": "columns",
               "positional": false,
@@ -12783,10 +12781,8 @@
               ]
             },
             {
-              "defaults": [
-                "0"
-              ],
-              "help": "Between the copies of a row, in points",
+              "defaults": [],
+              "help": "Between the copies of a row, in points (default 0)",
               "long": "column-gap",
               "name": "column_gap",
               "positional": false,
@@ -12799,10 +12795,8 @@
               ]
             },
             {
-              "defaults": [
-                "0"
-              ],
-              "help": "Between rows, in points",
+              "defaults": [],
+              "help": "Between rows, in points (default 0)",
               "long": "row-gap",
               "name": "row_gap",
               "positional": false,

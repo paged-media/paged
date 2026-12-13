@@ -60,6 +60,8 @@ pub mod keys;
 mod queries;
 // Overrides kept by record key, and what a refresh writes (engine ADR 1387).
 pub mod overrides;
+// Repeat layouts kept in the recipe (engine ADR 1385).
+pub mod layouts;
 // Data Merge (engine ADR 1350): what a merge takes of a query.
 mod merge;
 
@@ -272,16 +274,15 @@ pub struct DocumentPayload {
     pub templates: Vec<Template>,
     #[serde(default)]
     pub bindings: Vec<BindingDef>,
-    /// The §9.9 variable set — declarations + captured data sets. `default` so a
-    /// payload written before this amendment still round-trips (the additive
-    /// rule: old files load, new files load in old builds minus the variables).
+    /// The §9.9 variable set — declarations + captured data sets. `default` so a payload written
+    /// before this amendment still round-trips (the additive rule: old files load, new files load
+    /// in old builds minus the variables).
     ///
-    /// SIZE NOTE (D-08, the 64 KiB `setPluginMetadata` cap): captured data sets
-    /// are the only part of the payload that grows with the RECORD COUNT, so
-    /// this is the first field that can push a document past the cap. Callers
-    /// that capture per-record en masse must check
-    /// [`DataSession::data_set_payload_bytes`] — the honest measurement, not a
-    /// guess. `payload-budget.test.ts` pins the arithmetic.
+    /// SIZE NOTE (D-08, the 64 KiB `setPluginMetadata` cap): captured data sets are the only part
+    /// of the payload that grows with the RECORD COUNT, so this is the first field that can push a
+    /// document past the cap. Callers that capture per-record en masse must check
+    /// [`DataSession::data_set_payload_bytes`] — the honest measurement, not a guess.
+    /// `payload-budget.test.ts` pins the arithmetic.
     #[serde(default)]
     pub variables: VariableSet,
     /// Per-binding locale overrides (§9.1): a field formatted for another
@@ -301,14 +302,12 @@ pub struct DocumentPayload {
     /// additive rule: a payload written before it loads with no snapshot).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub applied: BTreeMap<String, AppliedSnapshot>,
-    /// Per query, the VALUES of the result the document was last written
-    /// from ([`crate::record_status::AppliedValues`]): the "before" of the
-    /// Sync panel's row diff after a reopen, and what lets a reopened status
-    /// be keyed again. The document already carries the imported data, so
-    /// these are no new exposure; a host keeps them out of the session part
-    /// when large (paged.data stores them as a part of their own). Omitted
-    /// when empty: a payload without them keeps only the `applied` hashes,
-    /// and the row diff after its reopen has no "before".
+    /// Per query, the VALUES of the result the document was last written from
+    /// ([`crate::record_status::AppliedValues`]): the "before" of the Sync panel's row diff after a
+    /// reopen, and what lets a reopened status be keyed again. The document already carries the
+    /// imported data, so these are no new exposure; a host keeps them out of the session part when
+    /// large (paged.data stores them as a part of their own). Omitted when empty: a payload without
+    /// them keeps only the `applied` hashes, and the row diff after its reopen has no "before".
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub applied_values: BTreeMap<String, AppliedValues>,
     /// The queries that are views (data ADR 568), by id: what each was
@@ -319,6 +318,9 @@ pub struct DocumentPayload {
     /// binding and record key. Omitted when empty (the additive rule).
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub overrides: Vec<overrides::Override>,
+    /// The repeat layouts (engine ADR 1385), by group. Omitted when empty.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub layouts: Vec<layouts::RepeatLayout>,
 }
 
 /// A transform (data ADR 562): `source` is a function expression
@@ -499,6 +501,8 @@ pub struct DataSession {
     views: BTreeMap<String, data_store::QueryView>,
     /// The overrides, in the order made (`core/overrides.rs`).
     overrides: Vec<overrides::Override>,
+    /// The repeat layouts, in the order made (`core/layouts.rs`).
+    layouts: Vec<layouts::RepeatLayout>,
 }
 
 impl DataSession {
@@ -524,6 +528,7 @@ impl DataSession {
             transforms: Vec::new(),
             views: BTreeMap::new(),
             overrides: Vec::new(),
+            layouts: Vec::new(),
         }
     }
 
@@ -1035,11 +1040,9 @@ impl DataSession {
         self.engine.set_result(query, records);
     }
 
-    /// Start a typed-column ingest of `rows` rows (the column door — see
-    /// [`crate::columns`]). Push one column per schema field with
-    /// [`push_column`](Self::push_column), then
-    /// [`finish_columns`](Self::finish_columns). Replaces any ingest in
-    /// progress.
+    /// Start a typed-column ingest of `rows` rows (the column door — see [`crate::columns`]). Push
+    /// one column per schema field with [`push_column`](Self::push_column), then
+    /// [`finish_columns`](Self::finish_columns). Replaces any ingest in progress.
     pub fn begin_columns(&mut self, query: QueryId, schema: Schema, rows: usize) {
         self.pending_columns = Some(ColumnIngest::begin(query, schema, rows));
     }
@@ -1105,17 +1108,15 @@ impl DataSession {
         self.resolve_lowered_at(id, 0)
     }
 
-    /// The §8 refresh change report — "what changed since last sync". Fingerprints
-    /// every binding's CURRENT resolved content and diffs it against the snapshot
-    /// taken at the previous report, then stores the new snapshot. The bundle
-    /// calls this AFTER re-ingesting the queries (so "current" reflects the fresh
-    /// data): the result is a per-binding changed / unchanged / added / removed
-    /// summary the panel renders. Read-only over the resolution graph — it does
-    /// NOT mutate sync states (the sync-state machine is driven by `set_result` /
-    /// `resolve`; the change report only describes the delta). The FIRST call (no
-    /// prior snapshot) reports every binding as `added` — the baseline; a caller
-    /// that wants the baseline silent can prime it with one discarded call after
-    /// the first lower.
+    /// The §8 refresh change report — "what changed since last sync". Fingerprints every binding's
+    /// CURRENT resolved content and diffs it against the snapshot taken at the previous report,
+    /// then stores the new snapshot. The bundle calls this AFTER re-ingesting the queries (so
+    /// "current" reflects the fresh data): the result is a per-binding changed / unchanged / added
+    /// / removed summary the panel renders. Read-only over the resolution graph — it does NOT
+    /// mutate sync states (the sync-state machine is driven by `set_result` / `resolve`; the change
+    /// report only describes the delta). The FIRST call (no prior snapshot) reports every binding
+    /// as `added` — the baseline; a caller that wants the baseline silent can prime it with one
+    /// discarded call after the first lower.
     pub fn refresh_change_report(&mut self) -> ChangeReportOut {
         // Only the bindings whose dependency stamp moved re-resolve; the rest
         // keep their previous fingerprint (data-bind fingerprint_incremental).
@@ -1155,14 +1156,12 @@ impl DataSession {
         }
     }
 
-    /// Resolve a binding against a chosen RECORD INDEX and lower it — the §9
-    /// record-preview stepper ("show the document resolved against record N").
-    /// Per-record kinds (variable / image) evaluate over `records[record]`;
-    /// whole-result kinds (table) render in full (the index is irrelevant). A
-    /// record-flow still needs a frame chain (call `lower_record_flow`); a
-    /// barcode still needs the frame box (`lower_barcode_at`). The preview re-runs
-    /// the SAME resolve + lower lanes the batch will use, so the preview and the
-    /// generated output agree.
+    /// Resolve a binding against a chosen RECORD INDEX and lower it — the §9 record-preview stepper
+    /// ("show the document resolved against record N"). Per-record kinds (variable / image)
+    /// evaluate over `records[record]`; whole-result kinds (table) render in full (the index is
+    /// irrelevant). A record-flow still needs a frame chain (call `lower_record_flow`); a barcode
+    /// still needs the frame box (`lower_barcode_at`). The preview re-runs the SAME resolve + lower
+    /// lanes the batch will use, so the preview and the generated output agree.
     pub fn resolve_lowered_at(
         &mut self,
         id: &BindingId,
@@ -1281,14 +1280,12 @@ impl DataSession {
         })
     }
 
-    /// Publish a query's resolved result as a §7.1 data-provider snapshot — a
-    /// schema + the **stabilized** RecordSet + an opaque content-revision token,
-    /// ready to register with the core data-provider registry once that SDK
-    /// contract lands (D-09). The data is stabilized to a deterministic order so
-    /// the snapshot — and its revision etag — is identity-stable across
-    /// refreshes regardless of a query's unordered iteration (§6.1), the
-    /// precondition for a meaningful refresh signal. Errors if the query has no
-    /// ingested result yet.
+    /// Publish a query's resolved result as a §7.1 data-provider snapshot — a schema + the
+    /// **stabilized** RecordSet + an opaque content-revision token, ready to register with the core
+    /// data-provider registry once that SDK contract lands (D-09). The data is stabilized to a
+    /// deterministic order so the snapshot — and its revision etag — is identity-stable across
+    /// refreshes regardless of a query's unordered iteration (§6.1), the precondition for a
+    /// meaningful refresh signal. Errors if the query has no ingested result yet.
     pub fn publish_provider(
         &self,
         query_id: &QueryId,
@@ -1777,6 +1774,7 @@ impl DataSession {
                 .collect(),
             views: self.views.clone(),
             overrides: self.overrides.clone(),
+            layouts: self.layouts.clone(),
         }
     }
 
@@ -1824,6 +1822,7 @@ impl DataSession {
         // After the queries: a view loads as it was saved, compiled then.
         s.views = payload.views;
         s.overrides = payload.overrides;
+        s.layouts = payload.layouts;
         s
     }
 
@@ -1856,12 +1855,11 @@ impl DataSession {
 
     // ── §9.9 variables + data sets ──────────────────────────────────────────
     //
-    // A "variable" here is a PROJECTION of a binding, not a second data model:
-    // the binding id is the variable name and the binding kind is the trait
-    // (`variable`→textContent, `image`→fileReference, `visibility`→visibility).
-    // The table/recordFlow/rule/barcode kinds have no Illustrator variable
-    // counterpart and are deliberately NOT projected — a palette row you cannot
-    // capture is worse than an absent one.
+    // A "variable" here is a PROJECTION of a binding, not a second data model: the binding id is
+    // the variable name and the binding kind is the trait (`variable`→textContent,
+    // `image`→fileReference, `visibility`→visibility). The table/recordFlow/rule/barcode kinds have
+    // no Illustrator variable counterpart and are deliberately NOT projected — a palette row you
+    // cannot capture is worse than an absent one.
 
     /// Upsert a declaration for every bindable binding. Idempotent; never
     /// removes an imported declaration whose binding does not exist yet (that is
@@ -1885,17 +1883,15 @@ impl DataSession {
         &self.variables
     }
 
-    /// Capture the CURRENT resolved values as a named data set (§9.9 — "capture
-    /// current data set"). `record` selects which record the capture resolves
-    /// against, so the natural authoring flow is "step the preview to record N,
-    /// capture" — and [`capture_every_record`](Self::capture_every_record)
-    /// automates the whole result.
+    /// Capture the CURRENT resolved values as a named data set (§9.9 — "capture current data set").
+    /// `record` selects which record the capture resolves against, so the natural authoring flow is
+    /// "step the preview to record N, capture" — and
+    /// [`capture_every_record`](Self::capture_every_record) automates the whole result.
     ///
-    /// Only BINDABLE traits are captured. A declared `graphdata` variable is
-    /// skipped (it has no binding to resolve — [`VarTrait::GraphData`]); a
-    /// declared variable whose binding does not exist, or does not resolve right
-    /// now, is skipped rather than captured as empty — a data set must never
-    /// claim a value the engine did not produce.
+    /// Only BINDABLE traits are captured. A declared `graphdata` variable is skipped (it has no
+    /// binding to resolve — [`VarTrait::GraphData`]); a declared variable whose binding does not
+    /// exist, or does not resolve right now, is skipped rather than captured as empty — a data set
+    /// must never claim a value the engine did not produce.
     ///
     /// Capturing over an existing name REPLACES it (Illustrator's behavior).
     pub fn capture_data_set(&mut self, name: &str, record: usize) -> DataSet {
@@ -1921,14 +1917,14 @@ impl DataSession {
         set
     }
 
-    /// Capture ONE data set per record of `query` (§9.9). This is the join that
-    /// makes variables worth having here rather than in a drawing plugin: an
-    /// Illustrator author builds data sets by hand, one artboard state at a
-    /// time; a data source already HAS the rows, so the whole palette generates.
+    /// Capture ONE data set per record of `query` (§9.9). This is the join that makes variables
+    /// worth having here rather than in a drawing plugin: an Illustrator author builds data sets by
+    /// hand, one artboard state at a time; a data source already HAS the rows, so the whole palette
+    /// generates.
     ///
-    /// `name_expr_column`, when given, names a result column whose value titles
-    /// each set (a SKU, a product name); otherwise sets are `"{prefix} {n}"`,
-    /// 1-based, matching Illustrator's "Data Set 1" convention.
+    /// `name_expr_column`, when given, names a result column whose value titles each set (a SKU, a
+    /// product name); otherwise sets are `"{prefix} {n}"`, 1-based, matching Illustrator's "Data
+    /// Set 1" convention.
     ///
     /// Returns the captured set names in record order.
     pub fn capture_every_record(
@@ -1981,18 +1977,16 @@ impl DataSession {
         self.variables.remove_data_set(name)
     }
 
-    /// Plan the application of a named data set (§9.9 — "switch between data
-    /// sets"). Returns ONE [`DataSetApply`] per declared variable: the typed
-    /// value the host must write, or an `applicable: false` row carrying the
-    /// reason it cannot be written. **The engine does not decide undo shape** —
-    /// the bundle commits the applicable rows as a single batch, so switching a
-    /// data set is ONE undo step regardless of how many variables it moves.
+    /// Plan the application of a named data set (§9.9 — "switch between data sets"). Returns ONE
+    /// [`DataSetApply`] per declared variable: the typed value the host must write, or an
+    /// `applicable: false` row carrying the reason it cannot be written. **The engine does not
+    /// decide undo shape** — the bundle commits the applicable rows as a single batch, so switching
+    /// a data set is ONE undo step regardless of how many variables it moves.
     ///
-    /// SYNC SEMANTICS, stated once: an applied data set is a CAPTURED value
-    /// standing in front of the live resolution, so every applied binding is
-    /// marked `Overridden` — the shipped sync state for exactly this. It is
-    /// therefore protected from the next `refreshData`, and `relink(binding)`
-    /// puts it back on live data. A data set is not a pin and not a fork.
+    /// SYNC SEMANTICS, stated once: an applied data set is a CAPTURED value standing in front of
+    /// the live resolution, so every applied binding is marked `Overridden` — the shipped sync
+    /// state for exactly this. It is therefore protected from the next `refreshData`, and
+    /// `relink(binding)` puts it back on live data. A data set is not a pin and not a fork.
     pub fn apply_data_set(&mut self, name: &str) -> Result<Vec<DataSetApply>, SessionError> {
         self.sync_variable_declarations();
         let set = self

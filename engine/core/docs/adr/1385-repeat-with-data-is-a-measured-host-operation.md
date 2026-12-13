@@ -78,3 +78,29 @@ read answered how tall a frame came out.
   fixture's `author-cards.js`: a long title grows its card, copies continue on an added page and a
   second run replaces them, a copy taller than a page is refused), `paged-script/tests/it/
   data_compose.rs` (records given whole, composed with no host; bad options refused).
+
+## Amendment — 2026-12-13: the layout is kept in the recipe
+
+A run keeps its layout in the document's recipe (PM-0023 D1): `DocumentPayload::layouts`, one
+`RepeatLayout { group, query, columns, columnGapPt, rowGapPt }` per group, a later run for the
+same group in place of the earlier one (`paged-data-session` `core/layouts.rs`; the label reader
+restores it with the other document-only recipe keys). So a worker composes it again without
+being told:
+
+- `paged data apply` (and with it `paged data candidate` and `paged data publish`) composes every
+  kept layout as its last step, over the run's records, after the bindings are written; the
+  report lists each one's answer under `layouts`. A layout that cannot be composed is named there
+  with its reason, fails the run and is the preflight finding `data.layout.failed` ([ADR
+  1384](1384-a-data-runs-findings-are-preflight-findings.md)), so a strict run is withheld. A
+  recipe with layouts and no bindings is applied.
+- `paged data compose DOC -o OUT` with no `--group` composes every kept layout; with `--group G`
+  alone, the group's kept query, columns and gaps; with `--query`, the run as given, kept for the
+  next one. `DataComposeOptions` likewise: no group and no query is every kept layout, a group with
+  no query the kept one.
+- The editor's Repeat with data keeps the layout through the data module's session ([data ADR
+  571](../../../../modules/data/docs/adr/571-repeat-with-data.md)); records given whole to
+  `doc.dataCompose` are not kept by the composition itself, the module keeps the layout it ran.
+
+The consequence "the layout is given on each run, not stored" no longer holds. Tests:
+`core::layouts::tests` (kept by group, saved, restored, omitted when empty) and
+`repeat_group.rs`'s `a_kept_layout_is_composed_again_by_apply_and_by_compose`.
