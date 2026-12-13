@@ -1,6 +1,6 @@
 # ADR 1382 — A candidate is a data apply on a copy of the document
 
-- **Status:** Accepted 2026-12-13.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-13: the dry run answers what it would leave overset.
 - **Scope:** `paged-host` (`DocSession::sandbox`; `data::candidate`, `data/candidate.rs`),
   `paged-host-api` (`DocumentHost::data_candidate`, unsupported by default), `paged-script`
   (`paged.dataCandidate`, `doc.dataCandidate`), `paged-cli` (`paged data candidate`), the parity
@@ -35,3 +35,11 @@ had already changed the document it was asked about.
 - The data module's Preview record becomes a read once the editor's worker holds candidates
   (data ADR 569); until then the editor's preview still writes, as data ADR 566 says.
 - A production run (ADR 1386) is a candidate checked and then released (ADR 1383).
+
+## Amendment (2026-12-13): the editor's candidates
+
+The editor's worker holds no data writers, so its candidates are the dry run of the writes the
+data module plans (ADR 1310): `PreviewReport` gains `overset` (the stories the write would leave
+overset), `oversetBefore` (those overset now) and `pages`, additive fields (no protocol bump).
+Plug-ins reach it as `host.document.dryRun` (extensions ADR 1113); the data module's overflow
+check is its first user (data ADR 566, amendment).

@@ -1,6 +1,6 @@
 # ADR 566 — The variable-data workflow is legible: six steps, a record scrubber, an outlier finder, badges as an editing aid
 
-- **Status:** Accepted, 2026-11-14; amended 2026-11-18 (the merge leaves none of the template's stories; its message counts in plurals) 2026-11-29 (a picture is read through the network wall) and 2026-12-12 (PM-0023: Preview record will be a read).
+- **Status:** Accepted, 2026-11-14; amended 2026-11-18 (the merge leaves none of the template's stories; its message counts in plurals) 2026-11-29 (a picture is read through the network wall) and 2026-12-12 (PM-0023: Preview record will be a read). Amended 2026-12-13: the overflow check is a read.
 - **Scope:** `data-bundle/src/workflow.ts` (new: the steps' states), `src/outliers.ts` (new: the
   ranking), `src/panels/data-workflow.tsx` (new: `WorkflowSteps`, `RecordScrubber`,
   `OutlierFinder`, `measureImageRatio`), `src/panels/bindings-panel.tsx`, `src/session.ts`
@@ -133,3 +133,13 @@ show that, leaving the document, its history, the sync states and the saved sess
 **Place this record** keeps today's behaviour, persisted and undoable. The overflow check will
 compare the overset stories of each candidate, story by story, without writing. Data ADR 569
 records it when it lands; until then this record describes the code.
+
+## Amendment (2026-12-13): the overflow check is a read
+
+"Check for overflow" no longer steps the document through each record. For each record the
+finder ranks, the session builds the field writes the preview would send (each of our fields'
+value at the record) as one batch and tries it on a copy of the document
+(`host.document.dryRun`, extensions ADR 1113; engine ADR 1382): a story the batch would leave
+overset that is not overset now marks the record. The document, its undo history and the
+preview's record are untouched. A host without the dry run says so ("Overflow was not
+checked"), never a pass. The check is `src/overflow.ts`.

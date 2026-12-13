@@ -699,7 +699,9 @@ export const WORKFLOW = defineMessages("data.workflow", {
   render: "Check for overflow",
   rendering: "Rendering…",
   renderTitle:
-    "Preview the records with the longest values and note the ones whose text overflows",
+    "Try the records with the longest values on a copy of the document and note the ones whose text overflows; the document is not changed",
+  overflowUnchecked:
+    "Overflow was not checked: this editor cannot try records on a copy of the document.",
   noOutliers:
     "No record stands out: no missing values, no unusually long text.",
   outlierMissing: "{field} is missing",

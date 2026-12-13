@@ -146,3 +146,55 @@ fn a_refused_write_says_why_and_changes_nothing() {
     assert!(preview.refused.is_some_and(|r| !r.is_empty()));
     assert_eq!(state(&m), before);
 }
+
+/// Engine ADR 1382: the dry run names the stories the write would leave
+/// overset and those overset now, so a check can tell what a write would
+/// make overflow without making it.
+#[test]
+fn a_write_that_overfills_a_frame_names_its_story_and_changes_nothing() {
+    // A face, so the copy's text is set and can overflow.
+    let inter = std::fs::read(
+        std::path::PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../corpus/fonts/Inter.ttf"),
+    )
+    .expect("read Inter.ttf");
+    let opts = CanvasOptions {
+        fonts: vec![inter],
+        ..CanvasOptions::default()
+    };
+    let idml = paged_canvas::blank::blank_idml(612.0, 792.0);
+    let mut m = CanvasModel::load("dry-run-overset", &idml, opts).expect("load");
+    let page_id = PageId(m.pages()[0].self_id.clone());
+    let out = m
+        .apply_mutation(&Mutation::InsertTextFrame {
+            page_id,
+            bounds: (100.0, 100.0, 140.0, 120.0),
+        })
+        .expect("frame");
+    let Some(ElementId::TextFrame(frame)) = out.created_id else {
+        panic!("expected a text frame, got {:?}", out.created_id);
+    };
+    let story = m
+        .scene()
+        .spreads
+        .iter()
+        .flat_map(|s| s.spread.text_frames.iter())
+        .find(|f| f.self_id.as_deref() == Some(frame.as_str()))
+        .and_then(|f| f.parent_story.clone())
+        .expect("minted story");
+    let before = state(&m);
+    let report = m.preview(&PreviewQuery {
+        mutation: Mutation::InsertText {
+            story_id: story.clone(),
+            offset: 0,
+            text: "Brass floor lamp with pleated linen shade ".repeat(20),
+            cell: None,
+        },
+        items: Vec::new(),
+        story: None,
+    });
+    assert!(report.applied, "{:?}", report.refused);
+    assert!(report.overset.contains(&story), "{report:?}");
+    assert!(!report.overset_before.contains(&story), "{report:?}");
+    assert_eq!(report.pages, m.page_count());
+    assert_eq!(state(&m), before, "the dry run changed the document");
+}

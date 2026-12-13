@@ -80,7 +80,7 @@ import { bootEngine, ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
 import { hostWasm } from "./bin-url";
 import { t as tr } from "@paged-media/strings";
 import { BINDINGS, ISSUES, SOURCES, STATUS } from "./messages";
-import { reviewMethods, type ReviewSession } from "./review";
+import { reviewMethods, syncStatus, type ReviewSession } from "./review";
 import {
   recordTemplateMethods,
   type RecordTemplateMethods,
@@ -127,6 +127,7 @@ import {
 import { propertyMethods, type PropertyMethods } from "./property-session";
 import { placementState, type RecordKeyMethods } from "./placement";
 import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
+import { overflowCheck, type OverflowMethods } from "./overflow";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -515,6 +516,7 @@ export interface DataSourceSession
     PropertyMethods,
     RecordKeyMethods,
     QueryDefMethods,
+    OverflowMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -1877,17 +1879,6 @@ export function createSession(
       pending = pending.filter((_, i) => i !== child);
     }
     return 0;
-  }
-
-  /** The engine's sync status for a binding (`"linked"`, `"pinned"`, …), or
-   *  null when it has none yet. */
-  function syncStatus(e: DataEngineLike, id: string): string | null {
-    try {
-      const st = e.sync_state(id) as { status?: unknown } | null;
-      return st && typeof st.status === "string" ? st.status : null;
-    } catch {
-      return null;
-    }
   }
 
   /** The host's currently-consented origins; [] when the door is unavailable
@@ -3297,6 +3288,11 @@ export function createSession(
     ...props,
     ...placement.methods,
     ...defs.methods,
+    ...overflowCheck({
+      host,
+      engine: () => ensureEngine(),
+      fields: () => readOwnFields("preview"),
+    }),
     dataDoor: () => door,
     boundFields() {
       const all = ((engine?.payload() as { bindings?: unknown[] } | undefined)

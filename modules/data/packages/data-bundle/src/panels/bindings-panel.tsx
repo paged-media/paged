@@ -519,6 +519,7 @@ export function makeBindingsPanel(
     const [scanned, setScanned] = useState<FieldValues[]>([]);
     const [scanning, setScanning] = useState(false);
     const [checking, setChecking] = useState(false);
+    const [unchecked, setUnchecked] = useState(false);
     const [published, setPublished] = useState(false);
     const rootRef = useRef<HTMLDivElement | null>(null);
     // §9 field-mapping wizard: the engine's column → binding suggestions.
@@ -735,23 +736,24 @@ export function makeBindingsPanel(
 
     /** Render the records with the longest values one by one and note the
      *  ones whose text oversets; the preview returns to where it was. */
+    // Data ADR 566 (amendment 2026-12-13): each record is tried on a copy
+    // of the document; a record whose values leave a story overset that is
+    // not overset now overflows. Nothing is written.
     async function checkOverflow(): Promise<void> {
       const q = ensurePicked();
       if (!q || !outliers) return;
       setChecking(true);
-      const back = previewIndex;
-      const oversetNow = async () =>
-        (
-          await host.document.collection<{ overset?: boolean }>("stories")
-        ).filter((st) => st.overset).length;
+      setUnchecked(false);
       try {
-        const baseline = await oversetNow();
         const over: number[] = [];
         for (const record of overflowCandidates(outliers)) {
-          await stepTo(record);
-          if ((await oversetNow()) > baseline) over.push(record);
+          const stories = await session.newlyOversetAt(record);
+          if (stories === null) {
+            setUnchecked(true);
+            return;
+          }
+          if (stories.length > 0) over.push(record);
         }
-        await stepTo(back);
         setOutliers(findOutliers(scanned, over));
       } finally {
         setChecking(false);
@@ -1438,6 +1440,7 @@ export function makeBindingsPanel(
               checking={checking}
               onScan={() => void scanOutliers()}
               onCheckOverflow={() => void checkOverflow()}
+              unchecked={unchecked}
               onPreview={(n) => void stepTo(n)}
               current={recordTotal > 0 ? previewIndex : null}
             />

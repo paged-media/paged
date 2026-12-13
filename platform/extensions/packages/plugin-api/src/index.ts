@@ -247,14 +247,6 @@ export type {
   PdfExportResult,
   NetworkSurface,
   ConsentResult,
-  DataProvidersSurface,
-  DataProviderRegistration,
-  DataProviderHandle,
-  DataProviderInfo,
-  DataProviderSnapshot,
-  ProviderSchema,
-  ProviderField,
-  ProviderRecordSet,
   LossReport,
   DataSurface,
   DataService,
@@ -320,6 +312,16 @@ export type {
   DataViewFilter,
   DataWriteResult,
 } from "./data-tables.js";
+export type {
+  ProviderField,
+  ProviderSchema,
+  ProviderRecordSet,
+  DataProviderRegistration,
+  DataProviderHandle,
+  DataProviderInfo,
+  DataProviderSnapshot,
+  DataProvidersSurface,
+} from "./data-providers.js";
 
 export type {
   PanelSchema,
@@ -428,6 +430,9 @@ export type {
   SnapSource,
   SnapSettings,
 } from "./wire.js";
+
+// `host.document.dryRun`'s query and answer (engine ADRs 1310, 1382).
+export type { PreviewQuery, PreviewReport } from "./wire.js";
 
 // Engine ADR 1037 — one step of an image frame's filter stack, the item of
 // the `imageAdjustments` value `frameImageAdjustments` carries.

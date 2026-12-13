@@ -86,6 +86,46 @@ describe("host doors — measurement / picker / widgets / frame-chain / scene-la
     expect(await host.document.frameChain("story-1")).toEqual([]);
   });
 
+  it("document.dryRun tries a write on a copy and answers the report, a read (engine ADR 1382)", async () => {
+    const fake = makeFakeEditor();
+    const report = {
+      applied: true,
+      refused: null,
+      created: [],
+      removed: [],
+      geometry: [],
+      outlines: [],
+      lines: null,
+      revision: 7,
+      overset: ["u12"],
+      oversetBefore: [],
+      pages: 1,
+    };
+    fake.onSend("requestPreview", () => ({
+      kind: "previewed",
+      payload: report,
+    }));
+    const host = (caps: PluginManifest["capabilities"]) =>
+      createBundleHost(() => fake.editor, manifest(caps), {
+        console: silent,
+        storage: mapBacking(),
+        capabilityMode: "enforce",
+      }).host;
+    const reader = host({ document: { read: "broad" } });
+    expect(reader.supports("document.dryRun@1")).toBe(true);
+    const mutation = { op: "batch", args: { ops: [] } } as never;
+    expect(await reader.document.dryRun({ mutation, items: [] })).toEqual(
+      report,
+    );
+    expect(fake.sent.at(-1)).toEqual({
+      kind: "requestPreview",
+      payload: { mutation, items: [] },
+    });
+    await expect(
+      host({}).document.dryRun({ mutation, items: [] }),
+    ).rejects.toThrow();
+  });
+
   it("document.frameChain is gated — refused without capabilities.document.read", async () => {
     const { host } = makeHost();
     await expect(host.document.frameChain("story-1")).rejects.toThrow();

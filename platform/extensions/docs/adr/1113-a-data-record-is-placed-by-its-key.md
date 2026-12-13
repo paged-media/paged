@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-13. Reserved by
   [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md)
   for the data door's additions; this is the first. Amends
-  [ADR 343](343-the-data-door.md). Amended 2026-12-13: a view is saved through the door.
+  [ADR 343](343-the-data-door.md). Amended 2026-12-13: a view is saved through the door. Amended 2026-12-13: a write is tried on a copy (`document.dryRun@1`).
 - **Scope:** `packages/plugin-api/src/data-tables.ts` (the data door's table types, moved out of
   `host.ts`, which stays under its size record: `DataTableInfo` gains `key`, `DataRecordRef` is
   new), `host.ts` (`DataService.placeRecord` and `DataSurface.placeRecord` take a record's number
@@ -46,3 +46,14 @@ view says so in `DataTableInfo.view`. The data door's value types (bindings and 
 placements, issues, the pipeline, asset columns) moved from `host.ts` to `data-tables.ts` with
 the table types, so `host.ts` stays under its size record. plugin-sdk and plugin-api move to
 0.74.3-canary.135, `API_VERSION` to 0.2.579.
+
+## Amendment (2026-12-13): a write is tried on a copy
+
+The candidates PM-0023 reserves this record for start with the document door:
+`host.document.dryRun(query)` (`document.dryRun@1`, a read under `capabilities.document.read`)
+sends the engine's dry run (`RequestPreview`, engine ADRs 1310 and 1382) and answers its report,
+which now names the stories the write would leave overset beside those overset now, and the page
+count. `PreviewQuery` and `PreviewReport` are exported from the contract. The document door's
+whole-object reads moved to plugin-sdk's `document-reads.ts`, the data provider types to
+plugin-api's `data-providers.ts`. plugin-sdk and plugin-api stay at 0.74.3-canary.136 (the
+unlanded bump of ADR 1382's catalog change), `API_VERSION` 0.2.580.

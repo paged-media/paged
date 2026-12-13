@@ -22,7 +22,8 @@
 // steps and the asset columns. The door itself is `DataService` and
 // `DataSurface` in host.ts.
 
-import type { ActionStep, ProviderSchema } from "./host.js";
+import type { ProviderSchema } from "./data-providers.js";
+import type { ActionStep } from "./host.js";
 
 /** One table of the document's data: an imported source or a query. */
 export interface DataTableInfo {

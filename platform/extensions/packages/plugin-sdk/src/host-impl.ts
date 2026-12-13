@@ -85,8 +85,6 @@ import type {
   DocumentChangeEvent,
   DocumentFontOutcome,
   DocumentOpenedEvent,
-  FrameChainLink,
-  StoryContent,
   SvgExportRequest,
   SvgExportResult,
   SvgImportRequest,
@@ -202,6 +200,7 @@ import {
   type ActionBackend,
   type DataBackend,
 } from "./doors-data-actions.js";
+import { documentReads } from "./document-reads.js";
 import {
   createHandleSets,
   createTransformBoxes,
@@ -421,6 +420,7 @@ export const HOST_FEATURES: readonly string[] = [
   // the dynamic `contribute.commentAnchor@1`.
   "comments@1",
   "document.frameChain@1",
+  "document.dryRun@1",
   "document.meta@1",
   "document.pathAnchors@1",
   "document.hitTest@1",
@@ -3813,28 +3813,7 @@ export function createBundleHost(
         },
       });
     },
-    async frameChain(storyId: string): Promise<FrameChainLink[]> {
-      requireDocRead("document.frameChain");
-      const reply = await getEditor().client.send({
-        kind: "requestFrameChain",
-        payload: { storyId },
-      });
-      return reply.kind === "frameChainResult" ? reply.payload.links : [];
-    },
-    async storyContent(storyId: string): Promise<StoryContent | null> {
-      // DOC-03 (protocol v54): the structured whole-story read. Forwards like
-      // frameChain — the plugin gets text + styles back as data it can diff,
-      // which `readModel`'s opaque core-native bytes could never give an
-      // isolation-clean plugin.
-      requireDocRead("document.storyContent");
-      const reply = await getEditor().client.send({
-        kind: "requestStoryContent",
-        payload: { storyId },
-      });
-      return reply.kind === "storyContentResult"
-        ? (reply.payload.content ?? null)
-        : null;
-    },
+    ...documentReads(getEditor, requireDocRead),
     async placePsdLayers(
       bytes: Uint8Array,
       options: PsdLayersPlaceRequest = {},

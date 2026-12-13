@@ -4548,6 +4548,17 @@ export interface PreviewReport {
      * it does not move.
      */
     revision: number;
+    /**
+     * The stories the write would leave overset, and those overset in the
+     * document now (engine ADR 1382): what a data check compares, record by
+     * record, without writing the document.
+     */
+    overset?: string[];
+    oversetBefore?: string[];
+    /**
+     * The pages the copy has after the write.
+     */
+    pages?: number;
 }
 
 /**

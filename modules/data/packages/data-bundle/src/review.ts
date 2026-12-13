@@ -170,6 +170,17 @@ const COLLECTION: Record<
   cell: "cellStyles",
 };
 
+/** The engine's sync status for a binding (`"linked"`, `"pinned"`, …), or
+ *  null when it has none yet. */
+export function syncStatus(e: DataEngineLike, id: string): string | null {
+  try {
+    const st = e.sync_state(id) as { status?: unknown } | null;
+    return st && typeof st.status === "string" ? st.status : null;
+  } catch {
+    return null;
+  }
+}
+
 const errText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 

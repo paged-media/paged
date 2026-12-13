@@ -78,6 +78,16 @@ pub struct PreviewReport {
     /// The document revision the preview was made from (engine ADR 1301):
     /// it does not move.
     pub revision: u64,
+    /// The stories the write would leave overset, and those overset in the
+    /// document now (engine ADR 1382): what a data check compares, record by
+    /// record, without writing the document.
+    #[serde(default)]
+    pub overset: Vec<String>,
+    #[serde(default)]
+    pub overset_before: Vec<String>,
+    /// The pages the copy has after the write.
+    #[serde(default)]
+    pub pages: usize,
 }
 
 /// A refusal in words: the error's own sentence, as a refused write
@@ -99,6 +109,12 @@ impl CanvasModel {
     /// The dry run of `query.mutation` (engine ADR 1310). A read.
     pub fn preview(&self, query: &PreviewQuery) -> PreviewReport {
         let revision = self.document_revision();
+        let overset_before: Vec<String> = self
+            .built
+            .diagnostics
+            .overset_story_ids()
+            .into_iter()
+            .collect();
         let refused = |why: String| PreviewReport {
             applied: false,
             refused: Some(why),
@@ -108,6 +124,9 @@ impl CanvasModel {
             outlines: Vec::new(),
             lines: None,
             revision,
+            overset: Vec::new(),
+            overset_before: overset_before.clone(),
+            pages: self.page_count(),
         };
         let mut copy = match self.sandbox() {
             Ok(copy) => copy,
@@ -166,6 +185,14 @@ impl CanvasModel {
                 l
             }),
             revision,
+            overset: copy
+                .built
+                .diagnostics
+                .overset_story_ids()
+                .into_iter()
+                .collect(),
+            overset_before,
+            pages: copy.page_count(),
         }
     }
 }

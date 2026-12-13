@@ -209,11 +209,14 @@ export function OutlierFinder({
   onCheckOverflow,
   onPreview,
   current,
+  unchecked = false,
 }: {
   /** Null: not scanned yet. */
   outliers: readonly Outlier[] | null;
   scanning: boolean;
   checking: boolean;
+  /** The overflow check could not try the records (no dry run here). */
+  unchecked?: boolean;
   onScan(): void;
   onCheckOverflow(): void;
   onPreview(record: number): void;
@@ -272,6 +275,11 @@ export function OutlierFinder({
           {checking ? t(WORKFLOW.rendering) : t(WORKFLOW.render)}
         </button>
       </div>
+      {unchecked && (
+        <span data-data-outliers-unchecked="" role="status" style={muted}>
+          {t(WORKFLOW.overflowUnchecked)}
+        </span>
+      )}
       {outliers === null ? (
         <span style={muted}>{t(WORKFLOW.outliersHint)}</span>
       ) : outliers.length === 0 ? (
