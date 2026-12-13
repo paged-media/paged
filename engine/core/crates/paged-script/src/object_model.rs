@@ -1376,6 +1376,7 @@ pub fn description() -> Value {
                     { "name": "dataApply", "calls": "paged.dataApply", "args": "(options?)" },
                     { "name": "dataCandidate", "calls": "paged.dataCandidate", "args": "(options?)" },
                     { "name": "dataPublish", "calls": "paged.dataPublish", "args": "(options?)" },
+                    { "name": "dataOverride", "calls": "paged.dataOverride", "args": "(options)" },
                     { "name": "preflight", "calls": "paged.preflight", "args": "(options?)" },
                     { "name": "exportSnippet", "calls": "paged.exportSnippet", "args": "(items, path?)" },
                     { "name": "placeSnippet", "calls": "paged.placeSnippet", "args": "(path | { snippet }, { page, at }?)" },

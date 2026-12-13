@@ -1,0 +1,14 @@
+$ paged data override
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --binding <BINDING>
+  --out <OUT>
+  --value <VALUE>
+  <DOC>
+
+Usage: paged data override --binding <BINDING> --out <OUT> --value <VALUE> <DOC>
+
+For more information, try '--help'.

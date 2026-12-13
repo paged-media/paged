@@ -353,6 +353,48 @@ mod wasm {
                 .map_err(|e| JsValue::from_str(&e))
         }
 
+        /// Keep `value` for binding `binding` at record `record` instead of
+        /// the data's (engine ADR 1387), by the record's key when its query
+        /// names one; `onSourceChange` is `review` (default), `keep` or
+        /// `follow`. Throws why when it cannot be.
+        pub fn set_override_at(
+            &mut self,
+            binding: &str,
+            record: usize,
+            value: String,
+            on_source_change: Option<String>,
+        ) -> Result<(), JsValue> {
+            let policy = match on_source_change.as_deref().unwrap_or("review") {
+                "review" => data_session::core::overrides::OnSourceChange::Review,
+                "keep" => data_session::core::overrides::OnSourceChange::Keep,
+                "follow" => data_session::core::overrides::OnSourceChange::Follow,
+                other => {
+                    return Err(JsValue::from_str(&format!(
+                        "no source-change policy {other:?}"
+                    )))
+                }
+            };
+            self.session
+                .set_override_at(&BindingId::from(binding), record, value, policy)
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        /// Drop binding `binding`'s override at record `record`; whether it had one.
+        pub fn clear_override_at(&mut self, binding: &str, record: usize) -> bool {
+            self.session
+                .clear_override_at(&BindingId::from(binding), record)
+        }
+
+        /// What binding `binding`'s override does at record `record` now
+        /// (`{state: "applies"|"conflict"|"followed", …}`), or `null`.
+        pub fn override_state(&self, binding: &str, record: usize) -> Result<JsValue, JsValue> {
+            to_js_json(
+                &self
+                    .session
+                    .override_state(&BindingId::from(binding), record),
+            )
+        }
+
         /// Define query `id` as a view of a query or table (data ADR 568:
         /// `{ base, filter?, match?, sort?, keys? }`); its SQL is compiled from
         /// the view. Throws why when it cannot be, and nothing changes.

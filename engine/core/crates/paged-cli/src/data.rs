@@ -513,3 +513,85 @@ pub fn publish(
     }
     Ok(())
 }
+
+/// `paged data override`'s arguments.
+pub struct OverrideArgs<'a> {
+    pub binding: &'a str,
+    pub value: Option<&'a str>,
+    pub clear: bool,
+    pub on_source_change: Option<&'a str>,
+    pub sources: &'a [String],
+    pub record: Option<usize>,
+    pub keys: &'a [String],
+    pub date: Option<&'a str>,
+    pub locale: Option<&'a str>,
+    pub allow_origins: &'a [String],
+}
+
+/// `paged data override DOC --binding B (--value TEXT | --clear)
+/// [--on-source-change POLICY] [--record N | --key FIELD=VALUE] -o OUT`
+/// (engine ADR 1387).
+pub fn override_text(
+    doc: &Path,
+    assets: &DocumentOptions,
+    a: &OverrideArgs<'_>,
+    out: &Path,
+    pdf: &PdfOptions,
+    json: bool,
+) -> Result<()> {
+    use data_session::core::overrides::OnSourceChange;
+    let origins = FetchPolicy::from_flags(a.allow_origins).map_err(|e| anyhow!(e))?;
+    let on_source_change = match a.on_source_change.unwrap_or("review") {
+        "review" => OnSourceChange::Review,
+        "keep" => OnSourceChange::Keep,
+        "follow" => OnSourceChange::Follow,
+        other => anyhow::bail!("--on-source-change {other}: give review, keep or follow"),
+    };
+    let key = parse_key(a.keys)?;
+    let format = crate::export::format_for(out)?;
+    let mut session = Session::new();
+    assets.open(&mut session, doc)?;
+    let (given, dirs) = read_sources(a.sources)?;
+    let mut read_image = |given: &str| read_image_beside(&dirs, given);
+    let container = !doc
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+    let report = paged_host::data::set_override(
+        &mut session,
+        &mut ApplyRun {
+            record: a.record,
+            key,
+            today: paged_host::data::evaluation_day(a.date)?,
+            locale: a.locale.map(str::to_string),
+            sources: given,
+            read_image: &mut read_image,
+            fetch: &origins,
+            container,
+        },
+        &paged_host::data::OverrideSpec {
+            binding: a.binding.to_string(),
+            value: if a.clear {
+                None
+            } else {
+                a.value.map(str::to_string)
+            },
+            on_source_change,
+        },
+    )?;
+    let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+    crate::export::write_whole(out, &bytes)?;
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else if report["cleared"] == true || report["override"].is_null() {
+        println!("{}\trecord {}\tcleared", a.binding, report["record"]);
+    } else {
+        println!(
+            "{}\trecord {}\t{}",
+            a.binding,
+            report["record"],
+            report["override"]["value"].as_str().unwrap_or_default()
+        );
+    }
+    Ok(())
+}

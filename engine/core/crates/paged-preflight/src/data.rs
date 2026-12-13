@@ -20,7 +20,8 @@
 //! met, as findings of the one preflight report, each with the data it is
 //! about. The rules: `data.key.missing` (a kept key no record holds),
 //! `data.key.duplicate` (one held by several), `data.binding.failed`,
-//! `data.binding.notHeadless` (a binding the headless lane cannot write),
+//! `data.override.conflict` (kept text whose data changed since, engine ADR
+//! 1387), `data.binding.notHeadless` (a binding the headless lane cannot write),
 //! `data.query.failed` and `data.source.missing`. Every one withholds a strict
 //! run (engine ADR 1383).
 
@@ -35,6 +36,7 @@ pub const DATA_RULES: &[&str] = &[
     "data.key.missing",
     "data.key.duplicate",
     "data.binding.failed",
+    "data.override.conflict",
     "data.binding.notHeadless",
 ];
 
@@ -91,6 +93,7 @@ pub fn data_findings(apply: &Value) -> Vec<Finding> {
                 match code {
                     Some("keyMissing") => "data.key.missing",
                     Some("keyDuplicate") => "data.key.duplicate",
+                    Some("overrideConflict") => "data.override.conflict",
                     _ => "data.binding.failed",
                 },
                 FindingSeverity::Error,

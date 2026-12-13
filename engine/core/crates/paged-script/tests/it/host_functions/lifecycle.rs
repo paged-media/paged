@@ -452,6 +452,20 @@ fn data_publish() {
 }
 
 #[test]
+fn data_override() {
+    covers!("script:paged.dataOverride");
+    assert_eq!(
+        data_call("a.dataOverride({ binding: \"t\", value: \"x\" })"),
+        ["[log] unsupported"]
+    );
+    assert_eq!(
+        data_call("a.dataOverride({ bindng: \"t\" })"),
+        ["[log] invalidOptions"]
+    );
+    needs_a_host("paged.dataOverride({ binding: \"t\", clear: true })");
+}
+
+#[test]
 fn data_batch() {
     covers!("script:paged.dataBatch");
     assert_eq!(data_call("paged.dataBatch({})"), ["[log] unsupported"]);

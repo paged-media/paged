@@ -227,6 +227,9 @@ fn fields_of(host_type: &str) -> BTreeSet<String> {
         }
         "PreflightOptions" => serde_json::to_value(paged_host_api::PreflightOptions::default()),
         "DataApplyOptions" => serde_json::to_value(paged_host_api::DataApplyOptions::default()),
+        "DataOverrideOptions" => {
+            serde_json::to_value(paged_host_api::DataOverrideOptions::default())
+        }
         "DataMergeOptions" => serde_json::to_value(paged_host_api::DataMergeOptions::default()),
         other => panic!("no host type {other}"),
     }

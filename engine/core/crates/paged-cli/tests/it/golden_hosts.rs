@@ -960,6 +960,48 @@ fn data_candidate() {
 }
 
 #[test]
+fn data_override() {
+    covers!("cli:paged data override");
+    let fx = data_fixture("data-override");
+    fx.help("paged data override");
+    fx.run(&["data", "override"])
+        .code(2)
+        .golden("paged data override", "usage-no-document");
+    fx.run(&[
+        "data",
+        "override",
+        "bound.paged",
+        "--binding",
+        "v_name",
+        "--value",
+        "x",
+        "--source",
+        "nope",
+        "-o",
+        "out.paged",
+    ])
+    .code(1)
+    .golden("paged data override", "input-bad-source");
+    fx.run(&[
+        "data",
+        "override",
+        "bound.paged",
+        "--binding",
+        "v_name",
+        "--value",
+        "Countess of Lovelace",
+        "--source",
+        "products=products.csv",
+        "--record",
+        "0",
+        "-o",
+        "kept.paged",
+    ])
+    .code(0)
+    .golden("paged data override", "record-0");
+}
+
+#[test]
 fn data_publish() {
     covers!("cli:paged data publish");
     let fx = data_fixture("data-publish");

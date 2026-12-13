@@ -5,7 +5,8 @@
   Amends [ADR 553](553-non-destructive-refresh.md) (a decision is saved; a change can wait).
 - **Scope:** `data-bundle/src/refresh-review.ts` (`reviewRefresh`, `commitRefresh`, and
   `refreshFields`, moved out of `session.ts`), `src/panels/refresh-review.tsx` (Review refresh in
-  the Bindings panel, in place of Refresh fields), `src/persist.ts` (the session part's `kept`).
+  the Bindings panel, in place of Refresh fields); Keep mine is the engine's override
+  ([engine ADR 1387](../../../../engine/core/docs/adr/1387-kept-text-is-an-override-keyed-by-record.md)).
 
 ## Context
 
@@ -23,15 +24,16 @@ taken or refused whole, and a refusal was forgotten when the document was reopen
    document or pinned starts as Keep mine; the others as the new value. Apply writes the accepted
    values in one step (an edited or pinned binding takes its source again, as the sync review's
    Use source does) and leaves the deferred ones for the next review.
-3. **Keep mine is remembered against what came in.** The session keeps, per binding, the
-   incoming value its user kept their text against, and saves it with the document (the session
-   part's `kept`). A later review marks the field as kept before, and a refresh without review
-   leaves it, until the source changes: then it is asked again.
-4. The refresh without a review (`refreshFields`, scripts and older callers) writes every changed
-   field but those kept against what comes in, and leaves edited and pinned bindings as before.
+3. **Keep mine is an override.** It keeps the field's text for the record the binding shows (by
+   the record's key when its query names one) against the data's value now, in the recipe the
+   document saves (engine ADR 1387), so the headless apply and the production run write it too.
+   A later review marks the field as kept; once the data changed it is asked again, starting as
+   Keep mine, and the text stays until it is decided. Use the new value clears the override.
+4. The refresh without a review (`refreshFields`, scripts and older callers) writes what the
+   engine resolves, kept text included, and leaves edited and pinned bindings as before.
 
 ## Consequences
 
-- A decision is kept by binding and value; by record key and slot, for a binding that shows many
-  records, is the keyed override PM-0023 lists, still to come, as is a strict unattended run
-  ending as `reviewRequired` when a kept field's source has changed.
+- A kept text whose data changed since withholds a strict or production run with
+  `data.override.conflict` (engine ADR 1387) until someone decides.
+- Kept text per record for a binding that shows many records (a flow, a table) is still to come.

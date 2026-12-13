@@ -35,7 +35,7 @@ decided on 2026-10-06, shipped on 2026-10-11 and recorded from the code on 2026-
 | [567](567-the-merge-is-the-engines.md) | The merge is the engine's: the module hands `doc.dataMerge` (engine ADR 1350) the query's records and its choices and reads the report; the TypeScript writer leaves | Accepted 2026-12-07 |
 | [568](568-a-placed-record-follows-its-key.md) | A placed record follows its key, which the user confirms: the query panel's suggested key, `BindingDef::record`, one placement rule with the headless apply; a key gone or held twice writes nothing (PM-0023) | Accepted 2026-12-13; amended 2026-12-13 (the output scope is a view) |
 | [569](569-preview-is-a-read.md) | Preview record is a read: a record is drawn on a copy of the page in view (the engine's dry run); Place this record writes it (PM-0023) | Accepted 2026-12-13 |
-| [570](570-a-refresh-is-reviewed-before-it-is-committed.md) | A refresh is reviewed before it is committed: what each field shows and what the data says, a choice per change, Keep mine saved against the incoming value (PM-0023) | Accepted 2026-12-13 |
+| [570](570-a-refresh-is-reviewed-before-it-is-committed.md) | A refresh is reviewed before it is committed: what each field shows and what the data says, a choice per change, Keep mine is an engine override keyed by record (PM-0023) | Accepted 2026-12-13 |
 
 Reserved by [PM-0015](../../../../docs/adr/PM-0015-data-and-actions-are-platform-layers.md)
 (2026-10-24), each written when its code lands: **562** (transforms) and **563** (asset

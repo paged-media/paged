@@ -58,6 +58,8 @@ use data_sources::{
 pub mod keys;
 // Checks of a query's expressions and fields, and views (data ADR 568).
 mod queries;
+// Overrides kept by record key, and what a refresh writes (engine ADR 1387).
+pub mod overrides;
 // Data Merge (engine ADR 1350): what a merge takes of a query.
 mod merge;
 
@@ -313,6 +315,10 @@ pub struct DocumentPayload {
     /// compiled from. Omitted when empty (the additive rule).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub views: BTreeMap<String, data_store::QueryView>,
+    /// The overrides (engine ADR 1387): text kept instead of the data's, by
+    /// binding and record key. Omitted when empty (the additive rule).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub overrides: Vec<overrides::Override>,
 }
 
 /// A transform (data ADR 562): `source` is a function expression
@@ -491,6 +497,8 @@ pub struct DataSession {
     transforms: Vec<TransformDef>,
     /// The queries that are views, by id (data ADR 568, `core/queries.rs`).
     views: BTreeMap<String, data_store::QueryView>,
+    /// The overrides, in the order made (`core/overrides.rs`).
+    overrides: Vec<overrides::Override>,
 }
 
 impl DataSession {
@@ -515,6 +523,7 @@ impl DataSession {
             store: None,
             transforms: Vec::new(),
             views: BTreeMap::new(),
+            overrides: Vec::new(),
         }
     }
 
@@ -1160,9 +1169,13 @@ impl DataSession {
         record: usize,
     ) -> Result<LoweredOutput, SessionError> {
         match self.engine.resolve_at(id, record)? {
-            Resolved::Variable(v) => Ok(LoweredOutput::Variable(lower_variable(
-                v.target, &v.display, v.hidden,
-            ))),
+            // An override's text where it stands (engine ADR 1387).
+            Resolved::Variable(v) => Ok(LoweredOutput::Variable(
+                match self.override_text(id, record) {
+                    Some(text) => lower_variable(v.target, &text, false),
+                    None => lower_variable(v.target, &v.display, v.hidden),
+                },
+            )),
             Resolved::Table(t) => {
                 let opts = self.lower_opts_for(&t.region);
                 Ok(LoweredOutput::Table(lower_table(
@@ -1617,45 +1630,6 @@ impl DataSession {
             .collect()
     }
 
-    /// The field-refresh decision for every binding named, in ONE call (the
-    /// bundle's `refreshFields`; it used to cost two boundary calls per field,
-    /// `sync_state` + `resolve_lowered`). The §8 conflict policy is applied
-    /// here, before anything resolves: a `Pinned` or `Overridden` binding is
-    /// [`FieldRefresh::Kept`] and is NOT resolved, because a resolve re-links.
-    /// Each binding is decided once, in the order given (duplicates are
-    /// answered once, at their first position).
-    pub fn refresh_field_values(&mut self, ids: &[BindingId]) -> Vec<FieldRefresh> {
-        let mut seen = std::collections::HashSet::new();
-        let mut out = Vec::with_capacity(ids.len());
-        for id in ids {
-            if !seen.insert(id.clone()) {
-                continue;
-            }
-            let binding = id.to_string();
-            if let Some(st) = self.engine.sync_state(id) {
-                if matches!(st.status, Status::Pinned | Status::Overridden) {
-                    out.push(FieldRefresh::Kept {
-                        binding,
-                        status: st.status,
-                    });
-                    continue;
-                }
-            }
-            out.push(match self.resolve_lowered(id) {
-                Ok(LoweredOutput::Variable(v)) => FieldRefresh::Value {
-                    binding,
-                    value: if v.hidden { None } else { Some(v.text) },
-                },
-                Ok(_) => FieldRefresh::NotVariable { binding },
-                Err(e) => FieldRefresh::Failed {
-                    binding,
-                    error: e.to_string(),
-                },
-            });
-        }
-        out
-    }
-
     /// ADR 558 — resolve every PROPERTY binding (and, with `with_visibility`,
     /// every visibility binding re-expressed as its `elementVisible` triple)
     /// over stabilized record `record`, for ONE apply. `ids` narrows it to
@@ -1814,6 +1788,7 @@ impl DataSession {
                 .map(|(id, rs)| (id.to_string(), AppliedValues::of(rs)))
                 .collect(),
             views: self.views.clone(),
+            overrides: self.overrides.clone(),
         }
     }
 
@@ -1860,6 +1835,7 @@ impl DataSession {
         }
         // After the queries: a view loads as it was saved, compiled then.
         s.views = payload.views;
+        s.overrides = payload.overrides;
         s
     }
 

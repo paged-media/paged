@@ -534,6 +534,7 @@
   "data.review.apply": "Übernehmen",
   "data.review.close": "Schließen",
   "data.review.keptBefore": "Sie haben Ihren Text gegen diesen Wert schon behalten.",
+  "data.review.changedSinceKept": "Sie haben Ihren Text behalten; die Daten haben sich seither geändert. Behalten oder den neuen Wert verwenden.",
   "data.review.edited": "Im Dokument bearbeitet.",
   "data.review.pinned": "Fixiert.",
   "data.workflow.placeRecord": "Diesen Datensatz platzieren",

@@ -743,6 +743,8 @@ export const REVIEW = defineMessages("data.review", {
   apply: "Apply",
   close: "Close",
   keptBefore: "You kept your text against this value before.",
+  changedSinceKept:
+    "You kept your text; the data changed since. Keep it, or use the new value.",
   edited: "Edited in the document.",
   pinned: "Pinned.",
 });

@@ -81,6 +81,11 @@
           "name": "dataPublish"
         },
         {
+          "args": "(options)",
+          "calls": "paged.dataOverride",
+          "name": "dataOverride"
+        },
+        {
           "args": "(options?)",
           "calls": "paged.preflight",
           "name": "preflight"

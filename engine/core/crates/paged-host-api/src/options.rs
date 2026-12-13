@@ -576,6 +576,53 @@ pub struct DataApplyOptions {
     pub proof: Option<String>,
 }
 
+/// What keeping a binding's text instead of the data's takes (engine ADR
+/// 1387): the data run's options (the record by its key or number, else
+/// where the binding is placed) and the override. `paged data override`'s
+/// flags fill it; a script's `doc.dataOverride(options)` object
+/// deserialises into it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct DataOverrideOptions {
+    /// Each source's file, by the recipe's source id.
+    pub sources: std::collections::BTreeMap<String, String>,
+    /// The record (0-based) the override is for.
+    pub record: Option<usize>,
+    /// The record by its key: field → value.
+    pub key: Option<std::collections::BTreeMap<String, serde_json::Value>>,
+    /// The date `TODAY()` evaluates to, `YYYY-MM-DD`.
+    pub evaluation_date: Option<String>,
+    /// The locale values are formatted in.
+    pub locale: Option<String>,
+    /// The origins remote images may be fetched from.
+    pub allow_origins: Vec<String>,
+    /// The binding whose text is kept.
+    pub binding: String,
+    /// The text to keep instead of the data's.
+    pub value: Option<String>,
+    /// Stop keeping text there: the data again.
+    pub clear: bool,
+    /// When the data changes since: `review` (the default), `keep` or
+    /// `follow`.
+    pub on_source_change: Option<String>,
+}
+
+impl DataOverrideOptions {
+    /// The data run the override is made in.
+    pub fn run(&self) -> DataApplyOptions {
+        DataApplyOptions {
+            sources: self.sources.clone(),
+            record: self.record,
+            key: self.key.clone(),
+            evaluation_date: self.evaluation_date.clone(),
+            locale: self.locale.clone(),
+            allow_origins: self.allow_origins.clone(),
+            records: None,
+            proof: None,
+        }
+    }
+}
+
 /// How to preflight a document (engine ADR 1352): `paged preflight`'s flags
 /// fill them, a script's `doc.preflight(options)` object deserialises into
 /// them. Every field has a default.

@@ -239,6 +239,9 @@
     dataPublish(options) {
       return within(this, () => paged.dataPublish(options));
     }
+    dataOverride(options) {
+      return within(this, () => paged.dataOverride(options));
+    }
     preflight(options) {
       return within(this, () => paged.preflight(options));
     }

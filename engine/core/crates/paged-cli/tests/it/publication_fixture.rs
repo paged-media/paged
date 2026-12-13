@@ -857,6 +857,84 @@ fn a_publication_is_released_as_its_proof_and_withheld_when_it_is_not__feat__dat
     assert_eq!(frame_text(&stale, PRICE), "€44.90");
 }
 
+/// Engine ADR 1387, the briefing's milestone: P-101's long title overflows
+/// its card; a shorter text kept for P-101 (by its key) fixes it, and the
+/// production run publishes the card with it. When the supplier changes the
+/// title again, the kept text is reviewed: the run is withheld and says why.
+#[test]
+fn a_kept_title_publishes_and_is_reviewed_when_the_data_changes__feat__data_bind_labels_native() {
+    let d = dir("override");
+    let doc = template(&d);
+    let v2 = format!("products={}", s(&file("rows-v2.csv")));
+    let kept = d.join("kept.paged");
+    let run = paged(&[
+        "data",
+        "override",
+        s(&doc),
+        "--binding",
+        "title",
+        "--value",
+        "Brass floor lamp",
+        "--source",
+        v2.as_str(),
+        "--key",
+        "sku=P-101",
+        "-o",
+        s(&kept),
+        "--json",
+    ]);
+    let report: Value = serde_json::from_str(&ok(run)).unwrap();
+    assert_eq!(
+        report["override"]["value"], "Brass floor lamp",
+        "{report:#}"
+    );
+    assert_eq!(
+        report["override"]["source"],
+        "Brass floor lamp with pleated linen shade"
+    );
+    let publish = |doc: &Path, source: &str, out: &Path| {
+        let run = paged(&[
+            "data",
+            "publish",
+            s(doc),
+            "--source",
+            source,
+            "--key",
+            "sku=P-101",
+            "-o",
+            s(out),
+            "--json",
+        ]);
+        let report: Value = serde_json::from_slice(&run.stdout)
+            .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&run.stderr)));
+        (run, report)
+    };
+    // Without the kept text the title is overset; with it, released.
+    let (run, _) = publish(&doc, &v2, &d.join("long.paged"));
+    assert!(!run.status.success());
+    let out = d.join("card.paged");
+    let (run, report) = publish(&kept, &v2, &out);
+    assert!(run.status.success(), "{report:#}");
+    assert_eq!(frame_text(&out, TITLE), "Brass floor lamp");
+    // The supplier renames P-101 again: the kept text is to be reviewed.
+    let v3 = v1_edited(&d, "rows-v3.csv", |rows| {
+        rows.into_iter()
+            .map(|r| r.replace("Floor lamp", "Arc floor lamp"))
+            .collect()
+    });
+    let v3 = format!("products={}", s(&v3));
+    let (run, report) = publish(&kept, &v3, &d.join("stale.paged"));
+    assert!(!run.status.success());
+    assert!(
+        report["reasons"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|r| r.as_str().unwrap().starts_with("data.override.conflict")),
+        "{report:#}"
+    );
+}
+
 /// A third slot on the template: `stamp`, `DATEFMT(TODAY())`.
 const STAMP_AUTHOR: &str = r#"
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);

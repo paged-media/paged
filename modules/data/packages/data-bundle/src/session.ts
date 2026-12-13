@@ -1420,7 +1420,6 @@ export function createSession(
       })),
       refresh: Object.fromEntries(refreshPolicies),
       ...(previewAt.size > 0 ? { preview: Object.fromEntries(previewAt) } : {}),
-      ...review.save(),
       ...(appliedSet !== null ? { dataSet: appliedSet } : {}),
       ...(Object.keys(applied.values).length > 0
         ? { appliedValues: applied.values }
@@ -2252,7 +2251,6 @@ export function createSession(
     recordCounts.clear();
     lastRuns.clear();
     previewAt.clear();
-    review.reset();
     appliedSet = null;
     catalogue.fields.length = 0;
     for (const k of Object.keys(catalogue.runs)) delete catalogue.runs[k];
@@ -2505,7 +2503,6 @@ export function createSession(
 
     for (const [q, n] of Object.entries(saved.preview ?? {}))
       previewAt.set(q, n);
-    review.restore(saved.kept);
     appliedSet = saved.dataSet ?? null;
     catalogue.fields.push(...(saved.catalogue?.fields ?? []));
     Object.assign(catalogue.runs, saved.catalogue?.runs ?? {});

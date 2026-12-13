@@ -39,6 +39,15 @@ function fixture() {
   const written: { key: string; value: string | null }[][] = [];
   const accepted: string[] = [];
   let dirty = 0;
+  // The engine's overrides (engine ADR 1387): text kept against the data.
+  const overrides = new Map<string, { value: string; source: string }>();
+  const state = (id: string) => {
+    const o = overrides.get(id);
+    if (!o) return null;
+    return data[id] === o.source
+      ? { state: "applies", value: o.value }
+      : { state: "conflict", value: o.value };
+  };
   const engine = {
     kept_placement: () => null,
     preview_display: (id: string) => data[id] ?? null,
@@ -46,8 +55,16 @@ function fixture() {
       ids.map((id) =>
         status[id] === "overridden"
           ? { outcome: "kept", binding: id, status: "overridden" }
-          : { outcome: "value", binding: id, value: data[id] },
+          : {
+              outcome: "value",
+              binding: id,
+              value: state(id)?.value ?? data[id],
+            },
       ),
+    set_override_at: (id: string, _r: number, value: string) =>
+      overrides.set(id, { value, source: data[id]! }),
+    clear_override_at: (id: string) => overrides.delete(id),
+    override_state: (id: string) => state(id),
   } as unknown as DataEngineLike;
   const review = refreshReview({
     engine: async () => engine,
@@ -71,7 +88,15 @@ function fixture() {
     done: () => {},
     markDirty: () => dirty++,
   });
-  return { review, data, shows, written, accepted, dirty: () => dirty };
+  return {
+    review,
+    data,
+    shows,
+    written,
+    accepted,
+    overrides,
+    dirty: () => dirty,
+  };
 }
 
 describe("a refresh is reviewed before it is committed [data.bind.sync-review]", () => {
@@ -97,35 +122,39 @@ describe("a refresh is reviewed before it is committed [data.bind.sync-review]",
     expect(f.written).toEqual([]);
   });
 
-  it("accepted values are written in one step; a kept one is remembered against its value", async () => {
+  it("accepted values are written in one step; Keep mine is the engine's override", async () => {
     const f = fixture();
     expect(
       await f.review.methods.commitRefresh({ title: "keep", price: "accept" }),
     ).toBe(1);
-    // The edited price takes its source again; the title keeps its text.
+    // The edited price takes its source again; the title keeps its text,
+    // kept by the engine against the data's value.
     expect(f.accepted).toEqual(["price"]);
     expect(f.shows.title).toBe("Floor lamp");
-    expect(f.review.save()).toEqual({ kept: { title: "Brass floor lamp" } });
+    expect(f.overrides.get("title")).toEqual({
+      value: "Floor lamp",
+      source: "Brass floor lamp",
+    });
     expect(f.dirty()).toBeGreaterThan(0);
-    // Kept against this value: the next review says so, a refresh leaves it.
+    // Kept: the next review says so, a refresh leaves it.
     expect((await f.review.methods.reviewRefresh())?.[0]?.kept).toBe(true);
     expect(await f.review.methods.refreshFields()).toBe(0);
-    // The source changes: asked again, and a refresh writes it.
+    // The data changes: asked again; the text stays until it is decided.
     f.data.title = "Brass floor lamp, pleated shade";
-    expect((await f.review.methods.reviewRefresh())?.[0]?.kept).toBe(false);
-    expect(await f.review.methods.refreshFields()).toBe(1);
+    const again = (await f.review.methods.reviewRefresh())?.[0];
+    expect(again?.kept).toBe(false);
+    expect(again?.changedSinceKept).toBe(true);
+    expect(await f.review.methods.refreshFields()).toBe(0);
+    // Taking the new value drops the override.
+    expect(await f.review.methods.commitRefresh({ title: "accept" })).toBe(1);
+    expect(f.overrides.has("title")).toBe(false);
     expect(f.shows.title).toBe("Brass floor lamp, pleated shade");
   });
 
-  it("a deferred or unnamed field is left; saved decisions come back", async () => {
+  it("a deferred or unnamed field is left", async () => {
     const f = fixture();
     expect(await f.review.methods.commitRefresh({ title: "defer" })).toBe(0);
     expect(f.written).toEqual([[]]);
-    expect(f.review.save()).toEqual({});
-    const g = fixture();
-    g.review.restore({ title: "Brass floor lamp" });
-    expect((await g.review.methods.reviewRefresh())?.[0]?.kept).toBe(true);
-    g.review.reset();
-    expect(g.review.save()).toEqual({});
+    expect(f.overrides.size).toBe(0);
   });
 });

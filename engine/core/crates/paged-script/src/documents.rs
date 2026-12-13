@@ -396,12 +396,13 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 9] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 10] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
         ("dataCandidate", on_document(data_candidate), 1),
         ("dataPublish", on_document(data_publish), 1),
+        ("dataOverride", on_document(data_override), 1),
         ("dataBatch", anywhere(data_batch), 1),
         ("preflight", on_document(preflight), 1),
         ("exportSnippet", on_document(export_snippet), 2),
@@ -597,6 +598,20 @@ pub(crate) fn data_publish(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> 
     let doc = doc_arg(&JsValue::undefined(), ctx)?;
     host::touch_doc(doc);
     let out = on_host("publishing data", ctx, |h| h.data_publish(doc, &opts))?;
+    json_value(&out, ctx)
+}
+
+/// `paged.dataOverride(options)` → keep a binding's text instead of the
+/// data's, or stop keeping it (engine ADR 1387), saved in the document's
+/// recipe: one undo step.
+pub(crate) fn data_override(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let opts: paged_host_api::DataOverrideOptions =
+        options(args.get_or_undefined(0), "dataOverride", ctx)?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let out = on_host("keeping a binding's text", ctx, |h| {
+        h.data_override(doc, &opts)
+    })?;
     json_value(&out, ctx)
 }
 

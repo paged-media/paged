@@ -170,9 +170,6 @@ export interface PersistedSession {
   /** The record the document shows, per query (0-based; the preview
    *  stepper and a template's record field). Absent = the first. */
   preview?: Record<string, number>;
-  /** Data ADR 570: per binding, the incoming value its user kept their text
-   *  against; the refresh proposes it again when the source changes. */
-  kept?: Record<string, string | null>;
   /** The data set last applied to the document, if any. */
   dataSet?: string;
   /** Data ADR 563: the asset columns, by `<query>.<field>`. Absent when

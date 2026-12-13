@@ -90,6 +90,10 @@
       "function": "paged.dataPublish"
     },
     {
+      "command": "data override",
+      "function": "paged.dataOverride"
+    },
+    {
       "command": "data batch",
       "function": "paged.dataBatch"
     },
@@ -606,6 +610,18 @@
           "paged.dataCandidate"
         ],
         "note": ""
+      }
+    },
+    {
+      "command": "data override",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.dataOverride",
+          "paged.dataOverride"
+        ],
+        "note": "the command line writes the document after; a script saves it (doc.save)"
       }
     },
     {
@@ -1717,6 +1733,87 @@
       "fields": [
         {
           "fields": [
+            "binding"
+          ],
+          "flag": "binding"
+        },
+        {
+          "fields": [
+            "value"
+          ],
+          "flag": "value"
+        },
+        {
+          "fields": [
+            "clear"
+          ],
+          "flag": "clear"
+        },
+        {
+          "fields": [
+            "onSourceChange"
+          ],
+          "flag": "on-source-change"
+        },
+        {
+          "fields": [
+            "sources"
+          ],
+          "flag": "source"
+        },
+        {
+          "fields": [
+            "record"
+          ],
+          "flag": "record"
+        },
+        {
+          "fields": [
+            "key"
+          ],
+          "flag": "key"
+        },
+        {
+          "fields": [
+            "evaluationDate"
+          ],
+          "flag": "date"
+        },
+        {
+          "fields": [
+            "locale"
+          ],
+          "flag": "locale"
+        },
+        {
+          "fields": [
+            "allowOrigins"
+          ],
+          "flag": "allow-origin"
+        }
+      ],
+      "flags": "data override",
+      "hostType": "DataOverrideOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "sources"
           ],
           "flag": "source"
@@ -1991,10 +2088,10 @@
     }
   ],
   "summary": {
-    "capabilities": 32,
-    "capabilitiesWithACommand": 26,
-    "commands": 78,
-    "pairs": 54,
+    "capabilities": 33,
+    "capabilitiesWithACommand": 27,
+    "commands": 79,
+    "pairs": 55,
     "pending": 2,
     "process": 22
   }

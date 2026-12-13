@@ -63,8 +63,8 @@ pub mod xpath;
 pub use fs::DirFs;
 pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
-    DataApplyOptions, DataMergeOptions, FontBinding, OpenOptions, PackageOptions, PdfExportOptions,
-    PlaceOptions, PreflightOptions, RenderOptions,
+    DataApplyOptions, DataMergeOptions, DataOverrideOptions, FontBinding, OpenOptions,
+    PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions, RenderOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;
@@ -273,6 +273,18 @@ pub trait DocumentHost {
     ) -> Result<serde_json::Value, HostError> {
         let _ = (doc, options);
         Err(unsupported("publish data"))
+    }
+
+    /// Keep a binding's text instead of the data's, or stop keeping it (engine
+    /// ADR 1387), at the record the options name, saved in the document's
+    /// recipe so every run resolves it: one undo step. Answers what it did.
+    fn data_override(
+        &mut self,
+        doc: DocHandle,
+        options: &DataOverrideOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, options);
+        Err(unsupported("keep a binding's text"))
     }
 
     /// Run a headless data batch job (paged.data's batch runner): the

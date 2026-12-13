@@ -169,6 +169,20 @@ describe.skipIf(!ready && !required)(
       expect(await contents(h)).toBe("Alpha");
       expect(await s.refreshFields()).toBe(0);
       expect((await s.reviewRefresh())?.[0]?.kept).toBe(true);
+      // Kept by the engine, in the recipe the document saves (engine ADR
+      // 1387): every run resolves it.
+      await h.willSave.fire();
+      const part = JSON.parse(
+        new TextDecoder().decode((await host.parts.read("session.json"))!),
+      ) as { engine: { overrides?: unknown[] } };
+      expect(part.engine.overrides).toEqual([
+        {
+          binding: "v_name",
+          value: "Alpha",
+          source: "Alpha Two",
+          onSourceChange: "review",
+        },
+      ]);
       mutate.mockRestore();
       // Accepted after all: one write.
       expect(await s.commitRefresh({ v_name: "accept" })).toBe(1);

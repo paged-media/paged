@@ -236,6 +236,14 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "data override",
+        noted(
+            &["document.dataOverride", "paged.dataOverride"],
+            None,
+            "the command line writes the document after; a script saves it (doc.save)",
+        ),
+    ),
+    (
         "data publish",
         noted(
             &["document.dataPublish", "paged.dataPublish"],
@@ -503,6 +511,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.dataApply", Ok("data apply")),
     ("paged.dataCandidate", Ok("data candidate")),
     ("paged.dataPublish", Ok("data publish")),
+    ("paged.dataOverride", Ok("data override")),
     ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
     ("paged.documentLinks", Ok("links list")),
@@ -788,6 +797,31 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "png",
                 "images of the candidate's pages: a script renders a document it holds (doc.render)",
             ),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "data override",
+        host_type: "DataOverrideOptions",
+        fields: &[
+            ("binding", &["binding"]),
+            ("value", &["value"]),
+            ("clear", &["clear"]),
+            ("on-source-change", &["onSourceChange"]),
+            ("source", &["sources"]),
+            ("record", &["record"]),
+            ("key", &["key"]),
+            ("date", &["evaluationDate"]),
+            ("locale", &["locale"]),
+            ("allow-origin", &["allowOrigins"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: doc.save's path"),
             (
                 "json",
                 "how the command prints its report; a script receives it as a value",

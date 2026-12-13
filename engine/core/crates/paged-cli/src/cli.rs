@@ -1029,6 +1029,58 @@ pub enum DataCommand {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// Keep a binding's text instead of what the data says, or stop keeping
+    /// it (engine ADR 1387), for the record `--key` or `--record` names (else
+    /// where the binding is placed; by its key when its query names one, else
+    /// for every record). The override is saved in the document's recipe, so
+    /// every apply, candidate and production run writes the kept text; when
+    /// the data has changed since, `--on-source-change` decides: `review`
+    /// (the run reports it and a strict or production run is withheld),
+    /// `keep` or `follow`.
+    Override {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// The binding whose text is kept.
+        #[arg(long)]
+        binding: String,
+        /// The text to keep.
+        #[arg(long, conflicts_with = "clear", required_unless_present = "clear")]
+        value: Option<String>,
+        /// Stop keeping text there: the data again.
+        #[arg(long)]
+        clear: bool,
+        /// When the data changes since: review, keep or follow.
+        #[arg(long, value_name = "POLICY")]
+        on_source_change: Option<String>,
+        /// A source's file, repeatable: `--source products=products.csv`.
+        #[arg(long = "source", value_name = "ID=FILE")]
+        sources: Vec<String>,
+        /// The record (0-based), as `paged data apply --record`.
+        #[arg(long)]
+        record: Option<usize>,
+        /// The record by its key, as `paged data apply --key`.
+        #[arg(long = "key", value_name = "FIELD=VALUE")]
+        keys: Vec<String>,
+        /// The date `TODAY()` evaluates to, as `paged data apply --date`.
+        #[arg(long, value_name = "YYYY-MM-DD")]
+        date: Option<String>,
+        /// The locale values are formatted in, as `paged data apply --locale`.
+        #[arg(long)]
+        locale: Option<String>,
+        /// An origin remote images may be fetched from, repeatable.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        /// Write the result here. The format follows the extension.
+        #[arg(short, long)]
+        out: PathBuf,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
     /// The production run (engine ADR 1386): a candidate of the apply,
     /// checked as it would be published (its preflight, the run's data
     /// findings and the document's contract) and, with `--proof`, compared

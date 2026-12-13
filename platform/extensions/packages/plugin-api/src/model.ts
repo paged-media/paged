@@ -368,6 +368,9 @@ export interface ModelDocumentLifecycle {
    *  released, applied to the document (the caller saves it); withheld,
    *  nothing changes and the report says why. */
   dataPublish(options?: unknown): Promise<unknown>;
+  /** Keep a binding's text instead of the data's, or stop keeping it
+   *  (engine ADR 1387, `paged data override`), saved in the recipe. */
+  dataOverride(options: unknown): Promise<unknown>;
   /** Preflight against a profile (engine ADR 1352, `paged preflight`). */
   preflight(options?: { profile?: string }): Promise<unknown>;
   /** Page items as an IDML snippet (engine ADR 1351): its text, or with

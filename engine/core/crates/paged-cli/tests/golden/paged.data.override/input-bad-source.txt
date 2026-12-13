@@ -1,0 +1,6 @@
+$ paged data override bound.paged --binding v_name --value x --source nope -o out.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: "nope" is not ID=FILE

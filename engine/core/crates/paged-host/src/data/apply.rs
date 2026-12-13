@@ -27,6 +27,7 @@ use data_core::Locale;
 use data_session::labels::decode_aid;
 
 use data_session::core::keys::Placement;
+use data_session::core::overrides::OverrideState;
 
 use super::*;
 
@@ -106,7 +107,20 @@ pub fn problems(report: &Value) -> Vec<String> {
         .collect()
 }
 
-fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
+/// A document's recipe loaded for a run: its data session with the run's
+/// sources imported and its queries run.
+struct Loaded {
+    recipe: RestoredRecipe,
+    data: DataSession,
+    /// The sources the recipe asks for that the run did not give.
+    missing: Vec<String>,
+    /// The queries that did not run.
+    report: Vec<Value>,
+    /// How many records each query that ran has.
+    counts: serde_json::Map<String, Value>,
+}
+
+fn load(session: &mut Session, run: &ApplyRun<'_>) -> Result<Loaded> {
     let recipe = read_recipe(session)?;
     let payload = recipe.document_payload().context("the document's recipe")?;
     if payload.bindings.is_empty() {
@@ -152,6 +166,24 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             }
         }
     }
+
+    Ok(Loaded {
+        recipe,
+        data,
+        missing,
+        report,
+        counts,
+    })
+}
+
+fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
+    let Loaded {
+        recipe,
+        mut data,
+        missing,
+        report,
+        counts,
+    } = load(session, run)?;
 
     // Where each per-record binding resolves (PM-0023): at the run's key or
     // record when it names one, else at the record it was placed at, found
@@ -256,18 +288,36 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             Binding::RecordFlow { .. } => {
                 applied.push(apply_record_flow(session, &mut data, id, facts))
             }
-            Binding::Variable { .. } => match data.resolve_lowered_at(id, record) {
-                Ok(LoweredOutput::Variable(v)) => applied.push(apply_variable(
-                    session,
-                    id.as_str(),
-                    &v.target.to_string(),
-                    &v.text,
-                )),
-                Ok(_) => {
-                    applied.push(Applied::new(id.as_str(), "failed").because("not a variable"))
+            Binding::Variable { .. } => {
+                // Engine ADR 1387: kept text whose data changed since it was
+                // kept is reviewed, not written over.
+                if let Some(OverrideState::Conflict { source, now, .. }) =
+                    data.override_state(id, record)
+                {
+                    let mut row = Applied::new(id.as_str(), "failed").because(format!(
+                        "the data changed since this text was kept (it was {:?}, it is {:?}): review it",
+                        source.unwrap_or_default(),
+                        now.unwrap_or_default()
+                    ));
+                    row.code = Some("overrideConflict");
+                    applied.push(row);
+                    continue;
                 }
-                Err(e) => applied.push(Applied::new(id.as_str(), "failed").because(e.to_string())),
-            },
+                match data.resolve_lowered_at(id, record) {
+                    Ok(LoweredOutput::Variable(v)) => applied.push(apply_variable(
+                        session,
+                        id.as_str(),
+                        &v.target.to_string(),
+                        &v.text,
+                    )),
+                    Ok(_) => {
+                        applied.push(Applied::new(id.as_str(), "failed").because("not a variable"))
+                    }
+                    Err(e) => {
+                        applied.push(Applied::new(id.as_str(), "failed").because(e.to_string()))
+                    }
+                }
+            }
         }
     }
     for id in rules {
@@ -463,5 +513,114 @@ fn write_placements(
             .context("the document label")?;
         }
     }
+    Ok(())
+}
+
+/// What `set_override` sets: binding `binding`'s text at the run's record
+/// (its key, record, or where the binding is placed), or none.
+#[derive(Debug, Clone)]
+pub struct OverrideSpec {
+    pub binding: String,
+    /// The text to keep; `None` clears the override there.
+    pub value: Option<String>,
+    pub on_source_change: data_session::core::overrides::OnSourceChange,
+}
+
+/// Keep text for a binding instead of the data's, or stop keeping it (engine
+/// ADR 1387), at the record the run names (its key or record, else where
+/// the binding is placed), and write the recipe's overrides into the
+/// document's label: one undo step. Answers what it did.
+pub fn set_override(
+    session: &mut Session,
+    run: &mut ApplyRun<'_>,
+    spec: &OverrideSpec,
+) -> Result<Value> {
+    let mark = session.model_mut()?.last_applied_seq();
+    let Loaded { mut data, .. } = load(session, run)?;
+    let id = BindingId::from(spec.binding.as_str());
+    let defs: Vec<(BindingId, Binding)> = data
+        .payload()
+        .bindings
+        .into_iter()
+        .filter(|d| d.id == id)
+        .map(|d| (d.id, d.binding))
+        .collect();
+    if defs.is_empty() {
+        bail!("no binding {}", spec.binding);
+    }
+    let places = placements(&data, &defs, run)?;
+    let record = match places.get(id.as_str()) {
+        Some(Placement::At { record, .. }) => *record,
+        Some(Placement::Unresolved { reason, .. }) => bail!("{}: {reason}", spec.binding),
+        None => run.record.unwrap_or(0),
+    };
+    let cleared = match &spec.value {
+        Some(value) => {
+            data.set_override_at(&id, record, value.clone(), spec.on_source_change)
+                .map_err(|e| anyhow!(e))?;
+            false
+        }
+        None => data.clear_override_at(&id, record),
+    };
+    let result = write_overrides(session, data.overrides()).and_then(|()| {
+        session.group_since(mark)?;
+        Ok(())
+    });
+    if let Err(e) = result {
+        session.take_back(mark);
+        return Err(e);
+    }
+    Ok(json!({
+        "binding": spec.binding,
+        "record": record,
+        "override": data.override_at(&id, record),
+        "cleared": cleared,
+        "overrides": data.overrides().len(),
+    }))
+}
+
+/// Write `overrides` into the recipe of the document's data label.
+fn write_overrides(
+    session: &mut Session,
+    overrides: &[data_session::core::overrides::Override],
+) -> Result<()> {
+    let label = session
+        .model()?
+        .scene()
+        .designmap
+        .labels
+        .iter()
+        .find(|(k, _)| k == DATA_LABEL_KEY)
+        .map(|(_, v)| v.clone());
+    // A document whose recipe lives in its items' labels gets a document
+    // label holding what only the document carries.
+    let mut envelope: Value = match label {
+        Some(l) => serde_json::from_str(&decode_aid(&l))
+            .with_context(|| format!("the {DATA_LABEL_KEY} label"))?,
+        None => json!({ "v": 1, "data": {} }),
+    };
+    let data = envelope
+        .get_mut("data")
+        .and_then(Value::as_object_mut)
+        .ok_or_else(|| anyhow!("the {DATA_LABEL_KEY} label holds no data"))?;
+    let recipe = data
+        .entry("recipe")
+        .or_insert_with(|| json!({}))
+        .as_object_mut()
+        .ok_or_else(|| anyhow!("the document's label holds no recipe"))?;
+    if overrides.is_empty() {
+        recipe.remove("overrides");
+    } else {
+        recipe.insert("overrides".into(), serde_json::to_value(overrides)?);
+    }
+    mutate(
+        session,
+        Mutation::SetDocumentMetadata {
+            key: DATA_LABEL_KEY.to_string(),
+            value: Some(ascii_json(&envelope)),
+            caller: None,
+        },
+    )
+    .context("the document label")?;
     Ok(())
 }

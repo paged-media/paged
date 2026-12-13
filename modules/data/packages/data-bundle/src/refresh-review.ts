@@ -20,10 +20,11 @@
 // read (each bound field, what it shows and what the data now says, through
 // the engine's `preview_display`, which re-links nothing); the commit writes
 // the values the user accepted in one step, keeps the text the user kept and
-// leaves the rest for later. A kept field is remembered with the incoming
-// value it was kept against, and saved with the document: it is proposed
-// again only when the source changes. `refreshFields`, the refresh without a
-// review, writes every changed field but those kept against what comes in.
+// leaves the rest for later. Keep mine is the engine's override (engine ADR
+// 1387): the text, by the record's key, against the data's value, saved in
+// the recipe, so every run resolves it and a later review asks again only
+// when the data changed. `refreshFields`, the refresh without a review,
+// writes what the engine resolves, the kept text included.
 
 import type { PlaceholderField } from "../../data-host-model/src";
 import type { DataEngineLike } from "./engine";
@@ -55,6 +56,8 @@ export interface RefreshProposal {
   status: string | null;
   /** The user kept their text against this incoming value before. */
   kept: boolean;
+  /** The user kept their text, and the data changed since. */
+  changedSinceKept?: boolean;
 }
 
 export type RefreshDecision = "accept" | "keep" | "defer";
@@ -62,8 +65,8 @@ export type RefreshDecision = "accept" | "keep" | "defer";
 export interface RefreshReviewMethods {
   /** D-01 refresh loop: re-enumerate the document's fields, resolve each
    *  against its binding and write the CHANGED values back to front per
-   *  story. A Pinned or Overridden binding is left alone (ADR 553), and so
-   *  is one the user kept against the value that comes in (ADR 570). Every
+   *  story. A Pinned or Overridden binding is left alone (ADR 553); a kept
+   *  text is what the engine resolves (engine ADR 1387). Every
    *  skip and failure lands in `diagnostics`. Returns the fields written. */
   refreshFields(): Promise<number>;
   /** Data ADR 570: what a refresh would change, binding by binding, without
@@ -105,9 +108,6 @@ const errText = (err: unknown) =>
   err instanceof Error ? err.message : String(err);
 
 export function refreshReview(ctx: RefreshContext) {
-  /** Binding → the incoming value the user kept their text against. */
-  const kept = new Map<string, string | null>();
-
   /** Each of our variable fields and its binding's value now, read only. */
   async function proposals(): Promise<{
     rows: RefreshProposal[];
@@ -141,13 +141,15 @@ export function refreshReview(ctx: RefreshContext) {
         continue;
       }
       if (incoming === f.value) continue;
+      const kept = e.override_state?.(f.key, record ?? 0)?.state;
       rows.push({
         binding: f.key,
         ...(record !== undefined ? { record } : {}),
         current: f.value,
         incoming,
         status: ctx.syncStatus(e, f.key),
-        kept: kept.has(f.key) && kept.get(f.key) === incoming,
+        kept: kept === "applies",
+        ...(kept === "conflict" ? { changedSinceKept: true } : {}),
       });
     }
     return { rows, fields: ours };
@@ -240,8 +242,6 @@ export function refreshReview(ctx: RefreshContext) {
         }
         if (r === "kept" || r === "failed" || r === "same") continue;
         if (r.value === f.value) continue; // minimal: only changed → a write
-        // ADR 570: the user kept their text against this value.
-        if (kept.has(f.key) && kept.get(f.key) === r.value) continue;
         writes.push({
           storyId: f.storyId,
           offset: f.offset,
@@ -266,19 +266,35 @@ export function refreshReview(ctx: RefreshContext) {
     async commitRefresh(decisions) {
       const found = await proposals();
       if (!found) return 0;
+      const e = await ctx.engine();
       const writes: FieldWrite[] = [];
       let written = 0;
       let keptNow = 0;
       for (const p of found.rows) {
         const decision = decisions[p.binding] ?? "defer";
         if (decision === "keep") {
-          kept.set(p.binding, p.incoming);
+          if (typeof e.set_override_at !== "function") {
+            ctx.report({
+              level: "warn",
+              source: "refresh",
+              binding: p.binding,
+              message:
+                "this data engine cannot keep a field's text (rebuild it)",
+            });
+            continue;
+          }
+          e.set_override_at(
+            p.binding,
+            p.record ?? 0,
+            p.current ?? "",
+            "review",
+          );
           keptNow++;
           ctx.markDirty();
           continue;
         }
         if (decision !== "accept") continue;
-        if (kept.delete(p.binding)) ctx.markDirty();
+        if (e.clear_override_at?.(p.binding, p.record ?? 0)) ctx.markDirty();
         if (p.status === "pinned" || p.status === "overridden") {
           // The source again: relinked and written by the sync review.
           if (await ctx.acceptSource(p.binding)) written++;
@@ -300,18 +316,5 @@ export function refreshReview(ctx: RefreshContext) {
     },
   };
 
-  return {
-    methods,
-    /** The kept values to save with the session, or nothing. */
-    save(): { kept?: Record<string, string | null> } {
-      return kept.size > 0 ? { kept: Object.fromEntries(kept) } : {};
-    },
-    restore(saved: Record<string, string | null> | undefined): void {
-      for (const [binding, value] of Object.entries(saved ?? {}))
-        kept.set(binding, value);
-    },
-    reset(): void {
-      kept.clear();
-    },
-  };
+  return { methods };
 }

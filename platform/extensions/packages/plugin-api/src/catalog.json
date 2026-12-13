@@ -1898,6 +1898,13 @@
       "summary": "The production run (engine ADR 1386) of the document the call acts on, with DataApplyOptions and proof (a path to a candidate's JSON answer the run must reproduce; absent: recurring, its checks alone decide): the candidate checked as it would be published; released, applied (one undo step) and the script saves it; withheld, nothing is written and reasons says why. What `paged data publish` does, which also writes the output and its manifest. Needs a document host."
     },
     {
+      "name": "paged.dataOverride",
+      "params": "(options)",
+      "returns": "{binding, record, override, cleared, overrides} JSON",
+      "kind": "document",
+      "summary": "Keep a binding's text instead of what the data says, or stop keeping it (engine ADR 1387), in the document the call acts on, with DataOverrideOptions: binding, value or clear, onSourceChange (review, keep or follow), and the data run's sources, record or key (else where the binding is placed). Saved in the document's recipe, so every apply, candidate and production run writes the kept text; one undo step. What `paged data override` does. Needs a document host."
+    },
+    {
       "name": "paged.dataBatch",
       "params": "(job)",
       "returns": "lowered IR JSON",

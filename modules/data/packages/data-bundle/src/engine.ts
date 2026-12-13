@@ -126,6 +126,31 @@ export interface DataEngineLike {
   /** Where a binding that keeps a record key resolves now, or null when it
    *  keeps none. */
   kept_placement?(binding: string): KeptPlacement | null;
+  /** Engine ADR 1387: keep `value` for a binding at a record instead of the
+   *  data's (by the record's key when its query names one), against the
+   *  data's value now; throws why when it cannot be. */
+  set_override_at?(
+    binding: string,
+    record: number,
+    value: string,
+    onSourceChange?: "review" | "keep" | "follow",
+  ): void;
+  /** Stop keeping a binding's text at a record; whether it had one. */
+  clear_override_at?(binding: string, record: number): boolean;
+  /** What a binding's override does at a record now, or null. */
+  override_state?(
+    binding: string,
+    record: number,
+  ):
+    | { state: "applies"; value: string }
+    | {
+        state: "conflict";
+        value: string;
+        source?: string | null;
+        now?: string | null;
+      }
+    | { state: "followed" }
+    | null;
   /** Data ADR 568: define query `id` as a view of a query or table; its SQL
    *  is compiled from the view. Throws why when it cannot be. */
   define_view?(id: string, view: QueryViewJson): void;

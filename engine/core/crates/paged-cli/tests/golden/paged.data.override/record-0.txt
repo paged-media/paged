@@ -1,0 +1,6 @@
+$ paged data override bound.paged --binding v_name --value 'Countess of Lovelace' --source products=products.csv --record 0 -o kept.paged
+--- exit: 0
+--- stdout
+v_name	record 0	Countess of Lovelace
+--- stderr
+(empty)

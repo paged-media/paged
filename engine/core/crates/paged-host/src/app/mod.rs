@@ -38,10 +38,10 @@ pub use mounts::{Mount, MountFs};
 use paged_canvas::channel::{MainToWorkerKind, WorkerToMainKind};
 use paged_canvas::CanvasModel;
 use paged_host_api::{
-    ConsoleChannel, DataApplyOptions, DocHandle, DocumentFont, DocumentHost, DocumentInfo,
-    ExportProfile, ExportReport, ExportRequest, FontInfo, FontSource, HostError, HostErrorKind,
-    HostInfo, HostState, LinkInfo, NewDocument, PageRange, ProfileKind, SandboxFs, SaveChoice,
-    TemplateFieldValue, VPath,
+    ConsoleChannel, DataApplyOptions, DataOverrideOptions, DocHandle, DocumentFont, DocumentHost,
+    DocumentInfo, ExportProfile, ExportReport, ExportRequest, FontInfo, FontSource, HostError,
+    HostErrorKind, HostInfo, HostState, LinkInfo, NewDocument, PageRange, ProfileKind, SandboxFs,
+    SaveChoice, TemplateFieldValue, VPath,
 };
 use paged_script::{ScriptBudget, ScriptResult};
 
@@ -923,6 +923,39 @@ impl DocumentHost for App {
             ));
         }
         self.data_run(doc, options, crate::data::apply)
+    }
+
+    fn data_override(
+        &mut self,
+        doc: DocHandle,
+        options: &DataOverrideOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        use data_session::core::overrides::OnSourceChange;
+        let invalid = |m: &str| HostError::new(HostErrorKind::Invalid, m.to_string());
+        let value = match (&options.value, options.clear) {
+            (Some(v), false) => Some(v.clone()),
+            (None, true) => None,
+            (Some(_), true) => return Err(invalid("give a value or clear, not both")),
+            (None, false) => return Err(invalid("give the value to keep, or clear")),
+        };
+        let on_source_change = match options.on_source_change.as_deref().unwrap_or("review") {
+            "review" => OnSourceChange::Review,
+            "keep" => OnSourceChange::Keep,
+            "follow" => OnSourceChange::Follow,
+            other => {
+                return Err(invalid(&format!(
+                    "no source-change policy {other:?} (review, keep or follow)"
+                )))
+            }
+        };
+        let spec = crate::data::OverrideSpec {
+            binding: options.binding.clone(),
+            value,
+            on_source_change,
+        };
+        self.data_run(doc, &options.run(), |session, run| {
+            crate::data::set_override(session, run, &spec)
+        })
     }
 
     fn data_publish(
