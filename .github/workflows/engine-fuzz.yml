@@ -59,15 +59,14 @@ jobs:
     name: build the fuzz targets (nightly, AddressSanitizer)
     runs-on: ubuntu-latest
     timeout-minutes: 150
-    # One crate at a time. With two, the runner stopped answering about an
-    # hour into a build that recompiled most of the engine (2026-12-09 and
-    # 2026-12-11, each after a lockfile change), while a build over a warm
-    # cache passed in half an hour. The memory watchdog on the build step
-    # measured why (2026-12-13): instrumented, ooxmlsdk alone peaks near
-    # 15 GB, about all of the runner's memory; paged-mutate, paged-canvas and
-    # paged-renderer follow at 2-7 GB.
-    env:
-      CARGO_BUILD_JOBS: "1"
+    # Sixteen codegen units a crate, where cargo-fuzz's default is one, and
+    # the runner's four jobs. With one unit ooxmlsdk's generated DOM is a
+    # single instrumented LLVM module that peaks near 15 GB, about all of the
+    # runner's memory: two crates at a time lost the runner (2026-12-09 and
+    # 2026-12-11, each in a build that recompiled most of the engine after a
+    # lockfile change), and one at a time took an hour. With sixteen it
+    # peaks at 7 GB and the whole build takes 25 minutes (2026-12-13). The
+    # targets run about a quarter slower; the fuzz step's budget makes it up.
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
       # The instrumented build of the whole engine outgrows the hosted
@@ -113,7 +112,7 @@ jobs:
       - name: build every target
         run: |
           "$GITHUB_WORKSPACE/tooling/ci/memory-watchdog.sh" \
-            cargo +nightly fuzz build --release --fuzz-dir .
+            cargo +nightly fuzz build --release --fuzz-dir . --codegen-units 16
           df -h /
           du -sh target
       - name: collect the binaries
@@ -177,7 +176,11 @@ jobs:
         run: |
           sed -e 's/#.*//' -e 's/[[:space:]]*$//' -e '/^$/d' regressions/KNOWN |
             while read -r name; do rm -f "corpus/$TARGET/$name"; done
-      - name: fuzz ${{ matrix.target }} (10 min)
+      # 810 s: built with sixteen codegen units the targets run about a
+      # quarter slower than with one (0.74 of the executions a second, the
+      # geometric mean over the targets, 2026-12-13), so this runs about as
+      # many inputs as ten minutes did.
+      - name: fuzz ${{ matrix.target }} (13.5 min)
         env:
           TARGET: ${{ matrix.target }}
           BIN: ${{ runner.temp }}/fuzz-bin
@@ -185,7 +188,7 @@ jobs:
           chmod +x "$BIN/$TARGET"
           mkdir -p "artifacts/$TARGET"
           "$BIN/$TARGET" "corpus/$TARGET" -artifact_prefix="artifacts/$TARGET/" \
-            -max_total_time=600 -timeout=60 -rss_limit_mb=2048 -max_len=1048576
+            -max_total_time=810 -timeout=60 -rss_limit_mb=2048 -max_len=1048576
       - if: failure()
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
         with:
