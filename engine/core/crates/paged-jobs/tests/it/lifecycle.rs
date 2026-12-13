@@ -608,3 +608,64 @@ fn a_publish_job_says_why_it_cannot_run() {
     assert_eq!(done.state, JobState::Failed);
     assert!(done.error.unwrap().message.contains("proff"));
 }
+
+/// A request id (engine ADR 1360, amendment of 2026-12-13): the same request
+/// sent again answers the job it made, whatever the order of its keys; the
+/// id with another request is refused; the status is the client's receipt.
+#[test]
+fn a_request_sent_again_answers_its_job_and_a_reused_id_is_refused() {
+    let s = server(1, settings(), Auth::open(), |_| {});
+    let post = |body: Value| {
+        call(
+            &s.service,
+            "POST",
+            "/jobs",
+            body.to_string().as_bytes(),
+            &[("content-type", "application/json")],
+        )
+    };
+    let first = post(json!({
+        "operation": "info",
+        "params": { "document": "a.idml", "fonts": [] },
+        "requestId": "publish-2026-12-13-lighting",
+    }));
+    assert_eq!(first.status, 202);
+    let first = json(&first);
+    assert_eq!(first["requestId"], "publish-2026-12-13-lighting");
+    assert_eq!(first["requestDigest"].as_str().map(str::len), Some(64));
+    // The same request, its keys in another order: the same job.
+    let again = post(json!({
+        "requestId": "publish-2026-12-13-lighting",
+        "params": { "fonts": [], "document": "a.idml" },
+        "operation": "info",
+    }));
+    assert_eq!(again.status, 202);
+    assert_eq!(json(&again)["id"], first["id"]);
+    assert_eq!(s.jobs.list().len(), 1, "no second job");
+    // Another request under the id: refused, naming the job it made.
+    let other = post(json!({
+        "operation": "info",
+        "params": { "document": "b.idml" },
+        "requestId": "publish-2026-12-13-lighting",
+    }));
+    assert_eq!(other.status, 409);
+    let error = json(&other)["error"].clone();
+    assert_eq!(error["code"], "request-id-reused", "{error}");
+    assert!(
+        error["message"]
+            .as_str()
+            .unwrap()
+            .contains(first["id"].as_str().unwrap()),
+        "{error}"
+    );
+    // An id that is no id.
+    let bad = post(json!({
+        "operation": "info",
+        "params": { "document": "a.idml" },
+        "requestId": "two words",
+    }));
+    assert_eq!(bad.status, 400);
+    // Without an id, every request is a job of its own.
+    let plain = json!({ "operation": "info", "params": { "document": "a.idml" } });
+    assert_ne!(json(&post(plain.clone()))["id"], json(&post(plain))["id"]);
+}

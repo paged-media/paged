@@ -430,6 +430,7 @@ fn spec(
         params,
         outputs,
         meta: json!({ META: route }),
+        request_id: None,
     }
 }
 

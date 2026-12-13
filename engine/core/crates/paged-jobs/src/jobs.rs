@@ -104,6 +104,8 @@ pub enum SubmitError {
     Invalid(JobError),
     /// The store or the queue is full: retry later.
     Full(JobError),
+    /// The request's id names another request's job.
+    Conflict(JobError),
     /// The server is stopping.
     Stopping,
 }
@@ -111,7 +113,7 @@ pub enum SubmitError {
 impl SubmitError {
     pub fn error(&self) -> JobError {
         match self {
-            SubmitError::Invalid(e) | SubmitError::Full(e) => e.clone(),
+            SubmitError::Invalid(e) | SubmitError::Full(e) | SubmitError::Conflict(e) => e.clone(),
             SubmitError::Stopping => JobError::new("stopping", "the server is stopping"),
         }
     }
@@ -236,6 +238,7 @@ impl Jobs {
     /// Check `spec` and queue it.
     pub fn submit(&self, spec: JobSpec) -> Result<JobStatus, SubmitError> {
         self.check(&spec)?;
+        let digest = spec.request_id.as_ref().map(|_| spec.digest());
         let id = crate::new_id();
         let status = JobStatus {
             id: id.clone(),
@@ -250,12 +253,33 @@ impl Jobs {
             warnings: Vec::new(),
             outputs: Vec::new(),
             meta: spec.meta.clone(),
+            request_id: spec.request_id.clone(),
+            request_digest: digest.clone(),
         };
         let mut evicted = None;
         {
             let mut state = self.inner.lock();
             if state.stopping {
                 return Err(SubmitError::Stopping);
+            }
+            // A request sent again answers the job it made.
+            if let Some(rid) = &spec.request_id {
+                let known = state
+                    .jobs
+                    .values()
+                    .find(|j| j.spec.request_id.as_ref() == Some(rid));
+                if let Some(job) = known {
+                    if job.status.request_digest == digest {
+                        return Ok(job.status.clone());
+                    }
+                    return Err(SubmitError::Conflict(JobError::new(
+                        "request-id-reused",
+                        format!(
+                            "request {rid:?} made job {} with another request: a new request takes a new id",
+                            job.status.id
+                        ),
+                    )));
+                }
             }
             if state.jobs.len() >= self.inner.config.max_jobs {
                 // The job that ended first makes room, before its
@@ -323,6 +347,14 @@ impl Jobs {
         }
         if !spec.params.is_object() {
             return Err(fail("invalid-spec", "`params` is an object"));
+        }
+        if let Some(rid) = &spec.request_id {
+            if rid.is_empty() || rid.len() > 200 || !rid.chars().all(|c| c.is_ascii_graphic()) {
+                return Err(fail(
+                    "invalid-spec",
+                    "`requestId` is 1 to 200 printable ASCII characters, no spaces",
+                ));
+            }
         }
         let mut seen = std::collections::HashSet::new();
         let mut inline = 0u64;

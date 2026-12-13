@@ -199,10 +199,11 @@ What landed, and how it departs from section 5 where the code showed a better wa
   keyed override and released by a worker, is a test.
 - **Phase 5 (core).** `paged data publish`, `doc.dataPublish` and the job operation
   `dataPublish` (engine ADR 1386): a candidate, its verdict, the approved proof's digest, the
-  output whole and its manifest last.
+  output whole and its manifest last. A job's `requestId` is bound to its request's digest
+  (engine ADR 1360, amendment): a retry answers the job it made, another request under the id is
+  refused.
 
 Not yet: moving the module's writers to the engine (D9); kept text per record for a binding that
 shows many records; the editor's contract panel reading the engine's
 report (editor ADR 1244); composition and Repeat with data (engine ADR 1385, data ADR 571,
-editor ADR 1245); sign-off in the editor and run inputs as a repository release (D7); a request
-id bound to the input digest.
+editor ADR 1245); sign-off in the editor and run inputs as a repository release (D7).

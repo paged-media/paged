@@ -179,6 +179,7 @@ impl CloudService {
             Err(e @ SubmitError::Full(_)) => {
                 error(429, "too_many_requests", e.error().message).header("retry-after", "10")
             }
+            Err(e @ SubmitError::Conflict(_)) => error(409, "conflict", e.error().message),
             Err(e @ SubmitError::Stopping) => error(503, "unavailable", e.error().message),
         }
     }

@@ -70,7 +70,8 @@ paged jobs serve --ids-cloud                            # also the InDesign clou
   "outputs": [
     { "path": "doc.pdf", "url": "https://bucket.example.com/doc.pdf?X-Sig=…" }
   ],
-  "meta": { "yours": "kept and answered" }
+  "meta": { "yours": "kept and answered" },
+  "requestId": "catalogue-2026-12-13"
 }
 ```
 
@@ -78,6 +79,12 @@ Each input names one source: `url` (fetched under the policy), `local` (a mounte
 (base64). Paths are relative paths of plain names; `out/` is the operation's. An output is a file the
 operation wrote, sent to a presigned PUT `url` (with its length, no redirect) or a writable mount
 (`local`); every output is also served at paged's signed URL.
+
+`requestId` (optional, 1 to 200 printable ASCII characters) names the request: sent again with the
+same spec, it answers the job the first made instead of starting another, so a retry after a lost
+answer runs nothing twice; with another spec, it is refused (409 `request-id-reused`). The status
+answers it with `requestDigest`, the SHA-256 of the spec without the id. Jobs are kept in memory:
+the id is known while its job is (engine ADR 1360, amendment of 2026-12-13).
 
 ### Operations
 
@@ -127,15 +134,15 @@ error, the rest are `warnings`.
 
 ### Routes
 
-| Route                                                 | Answer                                                                                  |
-| ----------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| `POST /jobs`                                          | 202 and the status (`Location: /jobs/{id}`); 400, 429 (`queue-full`, `store-full`), 503 |
-| `GET /jobs`                                           | `{"jobs": [...]}`, newest first, without results                                        |
-| `GET /jobs/{id}`                                      | the status, its outputs' URLs signed now                                                |
-| `GET /jobs/{id}/outputs`                              | `{"outputs": [...]}`                                                                    |
-| `GET /jobs/{id}/outputs/{path}?expires=…&signature=…` | the file (no key: the signature is the credential); 403 `url-expired`, `bad-signature`  |
-| `POST /jobs/{id}/cancel`, `DELETE /jobs/{id}`         | the status; 409 `ended`                                                                 |
-| `GET /healthz`                                        | `"ok"` (no key)                                                                         |
+| Route                                                 | Answer                                                                                                             |
+| ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------ |
+| `POST /jobs`                                          | 202 and the status (`Location: /jobs/{id}`); 400, 409 (`request-id-reused`), 429 (`queue-full`, `store-full`), 503 |
+| `GET /jobs`                                           | `{"jobs": [...]}`, newest first, without results                                                                   |
+| `GET /jobs/{id}`                                      | the status, its outputs' URLs signed now                                                                           |
+| `GET /jobs/{id}/outputs`                              | `{"outputs": [...]}`                                                                                               |
+| `GET /jobs/{id}/outputs/{path}?expires=…&signature=…` | the file (no key: the signature is the credential); 403 `url-expired`, `bad-signature`                             |
+| `POST /jobs/{id}/cancel`, `DELETE /jobs/{id}`         | the status; 409 `ended`                                                                                            |
+| `GET /healthz`                                        | `"ok"` (no key)                                                                                                    |
 
 Errors answer `{"error": {"code", "message", "path"}}`.
 
@@ -159,6 +166,7 @@ Errors answer `{"error": {"code", "message", "path"}}`.
 | `script-error`, `script-failure`       | a script threw, or answered failure                                 |
 | `denied`                               | a `local` output outside a writable mount                           |
 | `queue-full`, `store-full`, `stopping` | the server cannot take the job now                                  |
+| `request-id-reused`                    | the `requestId` made another request's job                          |
 | `unauthenticated`, `unauthorized`      | no key, an unknown key                                              |
 | `url-expired`, `bad-signature`         | a signed URL refused                                                |
 | `internal`, `io`, `unavailable`        | paged's own failure                                                 |

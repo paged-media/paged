@@ -95,3 +95,15 @@ its own copy of any of it would drift from the command line the first time eithe
   preclude it.
 - The parity table records the six commands as process commands (a server and its client), with
   no `paged.*` equivalent: a script runs inside a job, it does not submit one.
+
+## Amendment — 2026-12-13: request ids
+
+A production run ([ADR 1386](1386-a-production-run-releases-what-was-approved.md), PM-0023) must
+not be released twice because a client retried after a lost answer. A job may carry a `requestId`
+(1 to 200 printable ASCII characters). Its status answers the id and the request's digest
+(`requestDigest`: SHA-256 of the spec without the id, its objects' keys in order), the receipt a
+client keeps. A spec sent again with the same id and digest answers the job the first made (202,
+the same `id`), not a second job; the same id with another request is refused, 409
+`request-id-reused`, naming that job. Records stay in memory (ADR 1362; the owner's decision of
+2026-12-12): the id is known as long as its job is kept, through its retention, and forgotten
+with it or on a restart.

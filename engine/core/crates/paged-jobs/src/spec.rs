@@ -42,6 +42,41 @@ pub struct JobSpec {
     /// Anything the client wants back with the job's status, kept as sent.
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub meta: Value,
+    /// The client's name for this request (engine ADR 1360, amendment of
+    /// 2026-12-13): sent again with the same request, it answers the job
+    /// the first made instead of starting another; with a different
+    /// request, it is refused. Known as long as that job is kept.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+}
+
+impl JobSpec {
+    /// SHA-256 (hex) of the request without its id, its objects' keys in
+    /// order: two requests that say the same thing have one digest.
+    pub fn digest(&self) -> String {
+        fn canonical(v: &Value) -> Value {
+            match v {
+                Value::Object(m) => {
+                    let mut keys: Vec<&String> = m.keys().collect();
+                    keys.sort();
+                    Value::Object(
+                        keys.into_iter()
+                            .map(|k| (k.clone(), canonical(&m[k])))
+                            .collect(),
+                    )
+                }
+                Value::Array(a) => Value::Array(a.iter().map(canonical).collect()),
+                v => v.clone(),
+            }
+        }
+        let request = JobSpec {
+            request_id: None,
+            ..self.clone()
+        };
+        let value = canonical(&serde_json::to_value(&request).unwrap_or_default());
+        let digest = ring::digest::digest(&ring::digest::SHA256, value.to_string().as_bytes());
+        digest.as_ref().iter().map(|b| format!("{b:02x}")).collect()
+    }
 }
 
 fn empty_object() -> Value {
@@ -220,6 +255,12 @@ pub struct JobStatus {
     pub outputs: Vec<OutputFile>,
     #[serde(default, skip_serializing_if = "Value::is_null")]
     pub meta: Value,
+    /// The request's id, as sent, and its digest ([`JobSpec::digest`]): the
+    /// receipt a client keeps.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_id: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub request_digest: Option<String>,
 }
 
 /// Whether `path` is a relative path of plain names: no `..`, nothing

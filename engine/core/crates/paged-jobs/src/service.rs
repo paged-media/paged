@@ -104,6 +104,7 @@ impl JobsService {
             }
             Err(e @ SubmitError::Invalid(_)) => error_response(400, &e.error()),
             Err(e @ SubmitError::Full(_)) => error_response(429, &e.error()),
+            Err(e @ SubmitError::Conflict(_)) => error_response(409, &e.error()),
             Err(e @ SubmitError::Stopping) => error_response(503, &e.error()),
         }
     }
