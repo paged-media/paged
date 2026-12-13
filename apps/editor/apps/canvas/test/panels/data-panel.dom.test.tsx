@@ -541,6 +541,63 @@ describe("Data panel", () => {
     ).toBe("true");
   });
 
+  test("the keyboard places a record: a row chosen, a group selected, Enter fills it by the record's key [editor-shell.data-panel]", async () => {
+    covers("panel:paged.data");
+    const placed: [string, string, unknown][] = [];
+    const { scope } = serve(
+      [{ ...TABLE, kind: "query", writable: false, key: ["sku"] }],
+      [],
+      undefined,
+      {
+        async placeRecord(target, query, record) {
+          placed.push([target, query, record]);
+          if (target.startsWith("oval:")) throw new Error("no <<field>> in it");
+          return [];
+        },
+      },
+    );
+    const h = await mountPanel(DataPanel, {
+      id: "paged.data",
+      scene: shapesScene,
+      scope,
+    });
+    await settle();
+    const place = () =>
+      h.root.querySelector<HTMLButtonElement>("[data-data-place-selection]")!;
+    // Nothing chosen, nothing selected: nothing to place.
+    expect(place().disabled).toBe(true);
+    // A click chooses a row; the arrow keys move the choice.
+    fireEvent.click(h.root.querySelector("[data-data-row='0']")!);
+    const grid = h.root.querySelector("[data-data-grid]")!;
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    fireEvent.keyDown(grid, { key: "ArrowDown" });
+    fireEvent.keyDown(grid, { key: "ArrowUp" });
+    expect(
+      h.root
+        .querySelector("[data-data-row='1']")
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
+    expect(place().disabled).toBe(true);
+    await h.select([h.scene.group]);
+    await settle();
+    expect(place().disabled).toBe(false);
+    fireEvent.keyDown(grid, { key: "Enter" });
+    await settle();
+    const address = (id: { kind: string; id: unknown }) =>
+      `${id.kind}:${String(id.id)}`;
+    expect(placed).toEqual([
+      [address(h.scene.group), "products", { key: { sku: "B-2" } }],
+    ]);
+    // A refusal is said in the panel.
+    await h.select([h.scene.oval]);
+    await settle();
+    fireEvent.click(place());
+    await settle();
+    expect(
+      h.root.querySelector("[data-data-place-error]")?.textContent,
+    ).toContain("no <<field>> in it");
+  });
+
   test("the first run offers the sample data; loaded, its query's tab shows [editor-shell.data-panel]", async () => {
     covers("panel:paged.data");
     const backend = createDataRegistry();

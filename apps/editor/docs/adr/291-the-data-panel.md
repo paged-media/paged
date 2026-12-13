@@ -256,3 +256,10 @@ is a view of and opens that. A table dragged from the view's tab is the view's r
 view's order. The grid's `gridSql` writes the clauses the engine compiles a view to
 (`modules/data/conformance/views/cases.json`, replayed by `test/unit/data/data-grid-model.test.ts`).
 The control is `src/panels/data-view.tsx`.
+
+## Amendment 2026-12-13 (PM-0023, A01): the keyboard places a record
+
+A click or the arrow keys choose a grid row (`aria-selected`); Enter in the grid, or "Place in
+selection", fills the one selected group or frame with its record through the data door's
+`placeRecord`, by the record's key where the query names one and by its number while the grid
+shows the query's own order, the cases in which the row drags. A refusal is said in the panel.

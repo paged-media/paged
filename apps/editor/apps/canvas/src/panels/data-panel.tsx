@@ -139,6 +139,10 @@ const M = defineMessages("app.dataPanel", {
   sample: "Try it with sample data",
   sampleFailed: "The sample data was not loaded: {reason}",
   asTable: "Drag as table",
+  placeInSelection: "Place in selection",
+  placeInSelectionHint:
+    "Fill the selected group or frame with the chosen record (Enter in the grid; arrow keys choose a record)",
+  placeFailed: "Could not fill the selection: {reason}",
   asTableHint:
     "drag onto a text frame to place the shown columns, in this order, as a table",
   rowHint:
@@ -375,7 +379,8 @@ function Grid({
   const { t } = useStrings();
   const revision = useDataRevision();
   const client = useCanvasClient();
-  const { setElementSelection, setElementGeometry } = useSelection();
+  const { elementSelection, setElementSelection, setElementGeometry } =
+    useSelection();
   const [sort, setSort] = useState<SortKey[]>([]);
   const [filters, setFilters] = useState<FilterRow[]>([]);
   const [match, setMatch] = useState<"all" | "any">("all");
@@ -506,6 +511,39 @@ function Grid({
     return key;
   };
 
+  // Editor ADR 291, A01: the keyboard's way to place a record. A click or
+  // the arrow keys choose a row; Enter or "Place in selection" fills the one
+  // selected group or frame with its record, by its key where the query
+  // names one, as a drop does.
+  const [current, setCurrent] = useState<number | null>(null);
+  const [placeError, setPlaceError] = useState<string | null>(null);
+  const only = elementSelection.length === 1 ? elementSelection[0]! : null;
+  const selectionTarget = only ? `${only.kind}:${String(only.id)}` : null;
+  const chosen =
+    current === null ? null : keyFields.length > 0 ? keyAt(current) : current;
+  const canPlace =
+    rowsDrag &&
+    chosen !== null &&
+    selectionTarget !== null &&
+    typeof service.placeRecord === "function";
+  const placeInSelection = () => {
+    if (!canPlace) return;
+    setPlaceError(null);
+    void service.placeRecord!(
+      selectionTarget!,
+      table.name,
+      typeof chosen === "number" ? chosen : { key: chosen! },
+    ).then(
+      () => {},
+      (e: unknown) =>
+        setPlaceError(
+          t(M.placeFailed, {
+            reason: e instanceof Error ? e.message : String(e),
+          }),
+        ),
+    );
+  };
+
   // The record a row shows (the grid numbers a query's rows, `gridSql`).
   const recordAt = (index: number): number | null => {
     const v = valueAt(index, RECORD_FIELD);
@@ -608,6 +646,19 @@ function Grid({
         >
           {t(M.columns)}
         </button>
+        {table.kind === "query" &&
+          typeof service.placeRecord === "function" && (
+            <button
+              type="button"
+              style={button}
+              data-data-place-selection=""
+              disabled={!canPlace}
+              title={t(M.placeInSelectionHint)}
+              onClick={placeInSelection}
+            >
+              {t(M.placeInSelection)}
+            </button>
+          )}
         <SaveView
           service={service}
           table={table}
@@ -752,11 +803,42 @@ function Grid({
           {t(M.failed, { reason: failure })}
         </p>
       )}
+      {placeError && (
+        <p
+          role="alert"
+          data-data-place-error=""
+          style={{ ...small, color: status.error, padding: `0 ${space[2]}` }}
+        >
+          {placeError}
+        </p>
+      )}
       <div
         ref={scroller}
         data-data-grid=""
         role="grid"
         aria-rowcount={count}
+        tabIndex={0}
+        onKeyDown={(e) => {
+          if (count === 0) return;
+          if (e.key === "ArrowDown" || e.key === "ArrowUp") {
+            e.preventDefault();
+            const next =
+              e.key === "ArrowDown"
+                ? Math.min(count - 1, (current ?? -1) + 1)
+                : Math.max(0, (current ?? 1) - 1);
+            setCurrent(next);
+            const el = scroller.current;
+            if (el && group === "") {
+              const top = next * ROW_H;
+              if (top < el.scrollTop) el.scrollTop = top;
+              else if (top + ROW_H > el.scrollTop + el.clientHeight)
+                el.scrollTop = top + ROW_H - el.clientHeight;
+            }
+          } else if (e.key === "Enter") {
+            e.preventDefault();
+            placeInSelection();
+          }
+        }}
         style={{
           flex: 1,
           minHeight: 120,
@@ -938,6 +1020,8 @@ function Grid({
                   e.dataTransfer.effectAllowed = "copy";
                 }}
                 {...recordAttrs(cue, t, rowsDrag ? t(M.rowHint) : undefined)}
+                aria-selected={current === r.index}
+                onClick={() => setCurrent(r.index)}
                 onDoubleClick={() => {
                   if (!cue.placed || record === null) return;
                   void selectRecord(
@@ -960,6 +1044,9 @@ function Grid({
                   height: ROW_H,
                   borderBottom: `1px solid ${color.border}`,
                   ...recordStyle(cue),
+                  ...(current === r.index
+                    ? { boxShadow: `inset 3px 0 0 ${color.primary}` }
+                    : {}),
                 }}
               >
                 {visible.map((f) => (
