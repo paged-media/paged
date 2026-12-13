@@ -24,7 +24,8 @@
 //     with the first record's values.
 //   · CHANGE THE QUERY — the Data query panel saves a new SQL for the
 //     bindings' query (q_all): a session change no document write carries.
-//   · REFRESH — Refresh data, Refresh fields: both fields take the new first
+//   · REFRESH — Refresh data, Review refresh and Apply (data ADR 570): both
+//     fields take the new first
 //     record's values in ONE write.
 //   · UNDO — one Edit ▸ Undo puts BOTH old values back.
 //   · LABEL (engine protocol 69) — the refresh's write carried the document
@@ -44,7 +45,12 @@ import { expect, test, type Page } from "@playwright/test";
 import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
-import { dataFields, partText, sessionLabel } from "./data-engine";
+import {
+  dataFields,
+  partText,
+  reviewAndApply,
+  sessionLabel,
+} from "./data-engine";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -144,7 +150,7 @@ test.describe("journey · paged.data refresh and undo", () => {
     await expect(page.getByText(/Data refreshed from sources/)).toBeVisible({
       timeout: 30_000,
     });
-    await page.getByRole("button", { name: /refresh fields/i }).click();
+    await reviewAndApply(page);
     // Record 1 without Ada is the file's next row, Grace Hopper (plugin-data
     // canary.16, DATA-1: a scan of one table keeps its file order; it read
     // Alan Turing under the old stabilized sort). `values` sorts.

@@ -43,6 +43,7 @@
 import { expect } from "@playwright/test";
 
 import { openPanel } from "../../../fidelity/canvas-driver";
+import { reviewAndApply } from "../../../journey/plugins/data-engine";
 import { marginNote, proseFrame, specLabel } from "../../annual-support";
 import { STYLE, p } from "../../names-annual";
 import type { PageContext, PageReport } from "../../types";
@@ -214,9 +215,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     // refresh must not clobber it. Measured, then printed as measured.
     await doc.runCommand(`${DATA_CMD}.resolveBindings`);
     await openPanel(page, BINDINGS_PANEL);
-    await page
-      .getByRole("button", { name: /^refresh fields$/i })
-      .click({ timeout: 30_000 });
+    // Data ADR 570: the refresh is reviewed; an Overridden field starts as
+    // Keep mine, and Apply takes every row as it starts.
+    await reviewAndApply(page);
     await page.waitForTimeout(1_500);
     const afterRefresh = await readPair();
     ledger.push(

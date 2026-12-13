@@ -64,6 +64,7 @@ import {
   type Outlier,
 } from "../outliers";
 import { workflowStates, type WorkflowStepId } from "../workflow";
+import { RefreshReview } from "./refresh-review";
 import { dataUrl } from "@paged-media/helpers";
 import {
   OutlierFinder,
@@ -1448,17 +1449,8 @@ export function makeBindingsPanel(
               >
                 {t(M.lower)}
               </button>
-              <button
-                type="button"
-                // Technical detail (kept for developers): re-resolves every
-                // placed variable FIELD from the live data — the D-01 lane.
-                title={t(M.reresolveNote)}
-                onClick={() => {
-                  void session.refreshFields().then(refresh);
-                }}
-              >
-                {t(M.refreshFields)}
-              </button>
+              {/* Data ADR 570: a refresh is reviewed before it writes. */}
+              <RefreshReview session={session} onDone={refresh} />
             </div>
             <RecordScrubber
               index={previewIndex}

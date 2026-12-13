@@ -137,6 +137,45 @@ describe.skipIf(!ready && !required)(
       return out.join("\n");
     }
 
+    it("a refresh is reviewed before it writes; a kept text is asked again only when the source changes [data.bind.sync-review]", async () => {
+      expect(
+        ready,
+        "real core and the data-js wasm must both be available",
+      ).toBe(true);
+      const mod = await loadBundleModule();
+      const { h, host, s } = await open(mod);
+      await seed(s);
+      s.addVariableBinding("v_name", "v_name", "q", "name");
+      await s.lowerAll();
+      expect(await contents(h)).toBe("Alpha");
+
+      await s.registerCsvSource("products", CSV2);
+      await s.refreshData();
+      const mutate = vi.spyOn(host.document, "mutate");
+      // The review is a read: it names the change and writes nothing.
+      expect(await s.reviewRefresh()).toEqual([
+        {
+          binding: "v_name",
+          current: "Alpha",
+          incoming: "Alpha Two",
+          // The data moved under it: the engine calls it stale.
+          status: "stale",
+          kept: false,
+        },
+      ]);
+      expect(mutate).not.toHaveBeenCalled();
+      // Kept: nothing written, and a later refresh leaves it.
+      expect(await s.commitRefresh({ v_name: "keep" })).toBe(0);
+      expect(await contents(h)).toBe("Alpha");
+      expect(await s.refreshFields()).toBe(0);
+      expect((await s.reviewRefresh())?.[0]?.kept).toBe(true);
+      mutate.mockRestore();
+      // Accepted after all: one write.
+      expect(await s.commitRefresh({ v_name: "accept" })).toBe(1);
+      expect(await contents(h)).toBe("Alpha Two");
+      expect(await s.reviewRefresh()).toEqual([]);
+    });
+
     it("a variable binding is a custom text variable; one Set refreshes it, one undo takes it back [data.bind.text-variables]", async () => {
       expect(
         ready,

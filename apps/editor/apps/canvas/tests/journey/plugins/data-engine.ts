@@ -191,3 +191,23 @@ export async function addBindingThroughPanel(
   // Every confirmation reads "<kind words> <id> …" with the id third.
   return said.split(/\s+/)[2];
 }
+
+/** Data ADR 570: refresh the fields through Review refresh, taking each row
+ *  as it starts (the new value; Keep mine for an edited or pinned field),
+ *  and close the review when nothing would change. */
+export async function reviewAndApply(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /review refresh/i }).click();
+  const apply = page.locator("[data-data-refresh-apply]");
+  const none = page.getByText(/nothing to refresh/i);
+  await expect(apply.or(none)).toBeVisible({ timeout: 20_000 });
+  if (await apply.isVisible()) await apply.click();
+  else
+    await page
+      .locator("[data-data-refresh-rows] button", { hasText: "Close" })
+      .click();
+  await expect(
+    page.getByRole("button", { name: /review refresh/i }),
+  ).toBeVisible({
+    timeout: 20_000,
+  });
+}

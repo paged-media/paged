@@ -128,6 +128,7 @@ import { propertyMethods, type PropertyMethods } from "./property-session";
 import { placementState, type RecordKeyMethods } from "./placement";
 import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import { candidates, type CandidateMethods } from "./candidates";
+import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -211,13 +212,6 @@ export interface ReflowOptions {
     clearTimeout(handle: unknown): void;
   };
 }
-
-/** One binding's decision from the engine's `refresh_field_values`. */
-type FieldRefreshOut =
-  | { outcome: "value"; binding: string; value: string | null }
-  | { outcome: "kept"; binding: string; status: string }
-  | { outcome: "notVariable"; binding: string }
-  | { outcome: "failed"; binding: string; error?: string };
 
 /** Map an explicit IDML FittingOnEmptyFrame choice back to the engine's coarse
  *  `ImgFit` (fit/fill/crop) for the binding `policy`. The engine ImgFit is only
@@ -517,6 +511,7 @@ export interface DataSourceSession
     RecordKeyMethods,
     QueryDefMethods,
     CandidateMethods,
+    RefreshReviewMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -797,15 +792,6 @@ export interface DataSourceSession
    *  generate for that record. Falls back to the record-0 resolve when the engine
    *  wasm predates the preview lane (honest, never faked). */
   previewRecord(bindingId: string, record: number): Promise<void>;
-  /** D-01 refresh loop: re-enumerate the document's placeholder FIELDS
-   *  (`host.document.placeholders()`, fresh-read addresses), resolve each
-   *  `{plugin:"media.paged.data", key}` against its binding's expression, and
-   *  `setFieldValue` the CHANGED values (minimal/idempotent), back to front
-   *  per story so no write moves an address still to be used. A field whose
-   *  binding is Pinned or Overridden is left alone and not resolved (ADR 553);
-   *  every skip and failure lands in `diagnostics`. Returns the number of
-   *  fields written. */
-  refreshFields(): Promise<number>;
   /** D-13: evaluate a rule binding and apply its document-style action to the
    *  fired content (per-cell on a lowered table, or over a story range).
    *  Returns the count of applied style writes. */
@@ -1073,6 +1059,29 @@ export function createSession(
     ensureStore: () => ensureStore(),
     defineOnEngine: (run) => defineOnEngine(run),
     sync: () => sync(),
+    markDirty: () => markDirty(),
+  });
+  const review = refreshReview({
+    engine: () => ensureEngine(),
+    report: (d) => report(d),
+    fields: (source) => readOwnFields(source),
+    kindOf: (id) => bindingKinds.get(id),
+    shownRecord: (id) => shownRecord(id),
+    resolveFor: (e, id) => resolveFor(e, id),
+    syncStatus,
+    markApplied: (writing) =>
+      writing
+        ? markAppliedBeforeWrite(() => self.markApplied())
+        : self.markApplied(),
+    writeFields: (source, writes) => writeFields(source, writes),
+    acceptSource: (id) => self.acceptSource(id),
+    done: (written, kept) => {
+      issuesSoon();
+      state.status = "ready";
+      state.message =
+        tr(STATUS.refreshedFields, { count: written }) +
+        (kept > 0 ? tr(STATUS.keptPinned, { count: kept }) : "");
+    },
     markDirty: () => markDirty(),
   });
   const placement = placementState({
@@ -1411,6 +1420,7 @@ export function createSession(
       })),
       refresh: Object.fromEntries(refreshPolicies),
       ...(previewAt.size > 0 ? { preview: Object.fromEntries(previewAt) } : {}),
+      ...review.save(),
       ...(appliedSet !== null ? { dataSet: appliedSet } : {}),
       ...(Object.keys(applied.values).length > 0
         ? { appliedValues: applied.values }
@@ -2242,6 +2252,7 @@ export function createSession(
     recordCounts.clear();
     lastRuns.clear();
     previewAt.clear();
+    review.reset();
     appliedSet = null;
     catalogue.fields.length = 0;
     for (const k of Object.keys(catalogue.runs)) delete catalogue.runs[k];
@@ -2494,6 +2505,7 @@ export function createSession(
 
     for (const [q, n] of Object.entries(saved.preview ?? {}))
       previewAt.set(q, n);
+    review.restore(saved.kept);
     appliedSet = saved.dataSet ?? null;
     catalogue.fields.push(...(saved.catalogue?.fields ?? []));
     Object.assign(catalogue.runs, saved.catalogue?.runs ?? {});
@@ -3288,6 +3300,7 @@ export function createSession(
     ...props,
     ...placement.methods,
     ...defs.methods,
+    ...review.methods,
     ...candidates({
       host,
       engine: () => ensureEngine(),
@@ -4862,129 +4875,6 @@ export function createSession(
           `previewRecord(${bindingId}, ${record}): ${state.message}`,
         );
       }
-    },
-
-    async refreshFields() {
-      // D-01 refresh loop: ONE fresh placeholders() read, resolve each of our
-      // fields against its binding, then write the changed values BACK TO
-      // FRONT per story (see backToFront: core addresses a field by its run
-      // start, and a write shifts every later field in the story). Pinned and
-      // Overridden bindings are skipped before they are resolved, because a
-      // resolve re-links (ADR 553).
-      let e: DataEngineLike;
-      try {
-        e = await ensureEngine();
-      } catch (err) {
-        report({
-          level: "error",
-          source: "refresh",
-          message: `engine unavailable: ${errText(err)}`,
-        });
-        return 0;
-      }
-      const fields = await readOwnFields("refresh");
-      if (fields === null) return 0;
-
-      const writes: {
-        storyId: string;
-        offset: number;
-        key: string;
-        value: string | null;
-        variable?: string;
-      }[] = [];
-      // Resolve each binding once, however many copies of its field exist —
-      // all of them in ONE engine call when the wasm has it.
-      const resolved = new Map<
-        string,
-        { value: string | null } | "kept" | "failed" | "same"
-      >();
-      const ours = fields.filter((f) => bindingKinds.get(f.key) === "variable");
-      // A field placed by a dropped record, or stepped to a record by the
-      // preview, resolves at its record (below).
-      const atZero = ours.filter((f) => shownRecord(f.key) === undefined);
-      if (typeof e.refresh_field_values === "function" && atZero.length > 0) {
-        let decided: FieldRefreshOut[] = [];
-        try {
-          decided =
-            (e.refresh_field_values([...new Set(atZero.map((f) => f.key))]) as
-              FieldRefreshOut[] | null) ?? [];
-        } catch (err) {
-          report({
-            level: "error",
-            source: "refresh",
-            message: `the engine could not resolve the fields: ${errText(err)}`,
-          });
-          return 0;
-        }
-        for (const d of decided) {
-          if (d.outcome === "value")
-            resolved.set(d.binding, { value: d.value ?? null });
-          else if (d.outcome === "kept") resolved.set(d.binding, "kept");
-          else if (d.outcome === "notVariable") resolved.set(d.binding, "same");
-          else {
-            report({
-              level: "warn",
-              source: "refresh",
-              binding: d.binding,
-              message: `did not resolve — the field keeps its value: ${d.error ?? "unknown error"}`,
-            });
-            resolved.set(d.binding, "failed");
-          }
-        }
-      }
-      for (const f of ours) {
-        let r = resolved.get(f.key);
-        if (r === undefined) {
-          const status = syncStatus(e, f.key);
-          if (status === "pinned" || status === "overridden") {
-            r = "kept";
-          } else {
-            try {
-              const lowered = resolveFor(e, f.key) as {
-                kind?: string;
-                text?: string;
-                hidden?: boolean;
-              } | null;
-              r =
-                lowered?.kind === "variable"
-                  ? { value: lowered.hidden ? null : (lowered.text ?? null) }
-                  : { value: f.value };
-            } catch (err) {
-              report({
-                level: "warn",
-                source: "refresh",
-                binding: f.key,
-                message: `did not resolve — the field keeps its value: ${errText(err)}`,
-              });
-              r = "failed";
-            }
-          }
-          resolved.set(f.key, r);
-        }
-        if (r === "kept" || r === "failed" || r === "same") continue;
-        if (r.value === f.value) continue; // minimal: only changed → a write
-        writes.push({
-          storyId: f.storyId,
-          offset: f.offset,
-          key: f.key,
-          value: r.value,
-          ...(f.variable ? { variable: f.variable } : {}),
-        });
-      }
-
-      // The document is now written from these results: the row diff's
-      // "before", marked ahead of the write that carries its label.
-      if (writes.length > 0)
-        await markAppliedBeforeWrite(() => this.markApplied());
-      else await this.markApplied();
-      const written = await writeFields("refresh", writes);
-      issuesSoon();
-      const kept = [...resolved.values()].filter((r) => r === "kept").length;
-      state.status = "ready";
-      state.message =
-        tr(STATUS.refreshedFields, { count: written }) +
-        (kept > 0 ? tr(STATUS.keptPinned, { count: kept }) : "");
-      return written;
     },
 
     async applyRule(ruleId) {

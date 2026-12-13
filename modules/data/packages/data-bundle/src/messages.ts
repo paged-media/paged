@@ -202,7 +202,6 @@ export const BINDINGS = defineMessages("data.bindings", {
   whatChanged: "What changed?",
   lower: "Place on page",
   reresolveNote: "Bindings re-resolve when you refresh data.",
-  refreshFields: "Refresh fields",
   mapFieldsTitle: "Map the source's columns to variable bindings",
   mapFields: "Map fields…",
   createBindings: "Create {count, plural, one {# binding} other {# bindings}}",
@@ -726,3 +725,24 @@ export const WORKFLOW = defineMessages("data.workflow", {
 });
 
 defineTranslations("de", de);
+
+/** Data ADR 570: Review refresh (`panels/refresh-review.tsx`). */
+export const REVIEW = defineMessages("data.review", {
+  review: "Review refresh…",
+  reviewTitle:
+    "See what a refresh would change, field by field, and choose for each: nothing is written until Apply",
+  nothing: "Every field shows its data: nothing to refresh.",
+  field: "Field",
+  current: "Shows",
+  incoming: "The data says",
+  decision: "Choice",
+  decisionFor: "Choice for {field}",
+  accept: "Use the new value",
+  keep: "Keep mine",
+  defer: "Later",
+  apply: "Apply",
+  close: "Close",
+  keptBefore: "You kept your text against this value before.",
+  edited: "Edited in the document.",
+  pinned: "Pinned.",
+});

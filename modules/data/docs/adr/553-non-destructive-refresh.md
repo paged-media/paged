@@ -1,6 +1,6 @@
 # ADR 553 — Refresh is non-destructive: five sync states over content hashes
 
-- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: a refresh will be reviewed before it is committed).
+- **Status:** Accepted. Recorded retroactively on 2026-10-02 from the code at `6b96ce5`. Amended 2026-12-12 (PM-0023: a refresh will be reviewed before it is committed). Amended 2026-12-13 by ADR 570: a kept text is saved; a change can wait.
 - **Scope:** `data-bind`, the sync types in `data-core/src/binding.rs`, ordering and hashing
   in `data-query`
 
@@ -128,3 +128,10 @@ applied typed value, its value in the document and the incoming value are compar
 decision (accept, keep the local value, override, defer) is saved with the recipe, keyed by record
 key, template slot and binding; the applied baseline moves only after the write succeeds. Data ADR
 570 records it when it lands. Until then this record describes the code.
+
+## Amendment (2026-12-13): a decision is saved, a change can wait
+
+[ADR 570](570-a-refresh-is-reviewed-before-it-is-committed.md): a refresh is reviewed first. Keep
+mine is saved with the document against the incoming value it was made for, and asked again when
+the source changes; Later leaves a change for the next review. The sync states themselves stay
+the engine's and are not saved.

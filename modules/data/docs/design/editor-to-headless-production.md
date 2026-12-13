@@ -193,13 +193,14 @@ What landed, and how it departs from section 5 where the code showed a better wa
   (`host.document.dryRun`, which now answers overset stories and draws a page): the overflow check
   and Preview record are reads (data ADRs 566, 569). `--strict` and `disposition` stage a run.
 - **Phase 3.** Data findings and their context in the one preflight report, the full check over
-  a range of records and the `contract` profile (engine ADR 1384).
+  a range of records and the `contract` profile (engine ADR 1384). A refresh is reviewed before
+  it writes; Keep mine is saved against the incoming value (data ADR 570).
 - **Phase 5 (core).** `paged data publish`, `doc.dataPublish` and the job operation
   `dataPublish` (engine ADR 1386): a candidate, its verdict, the approved proof's digest, the
   output whole and its manifest last.
 
-Not yet: moving the module's writers to the engine (D9); review before refresh with saved
-decisions and keyed overrides (data ADR 570); the editor's contract panel reading the engine's
+Not yet: moving the module's writers to the engine (D9); decisions keyed by record and slot for a
+binding that shows many records, and `reviewRequired` for an unattended run; the editor's contract panel reading the engine's
 report (editor ADR 1244); composition and Repeat with data (engine ADR 1385, data ADR 571,
 editor ADR 1245); sign-off in the editor and run inputs as a repository release (D7); a request
 id bound to the input digest.

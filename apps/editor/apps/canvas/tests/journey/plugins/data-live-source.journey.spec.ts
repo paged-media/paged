@@ -29,7 +29,7 @@
 //   · LOAD — Load fetches it once; bind `name`, Lower: the first record.
 //   · INTERVAL — the source's refresh policy is set to every 15 s; the
 //     server's CSV changes; the next poll sees new content and re-runs the
-//     queries; Refresh fields writes the new value.
+//     queries; Review refresh and Apply write the new value.
 //
 // Run with PAGED_DATA_ORIGINS=http://localhost:5297 in the environment the
 // dev server starts in; without that origin listed the journey skips (and
@@ -42,7 +42,7 @@ import { expect, test, type Page } from "@playwright/test";
 import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
-import { dataFields } from "./data-engine";
+import { dataFields, reviewAndApply } from "./data-engine";
 
 const PORT = 5297;
 const ORIGIN = `http://localhost:${PORT}`;
@@ -173,14 +173,13 @@ test.describe("journey · paged.data live remote source", () => {
     await expect
       .poll(() => requests, { timeout: 45_000, intervals: [1_000] })
       .toBeGreaterThan(before);
-    // The poll re-runs the queries once it has the new content; Refresh
-    // fields then writes the new value (asked until the re-run has landed).
+    // The poll re-runs the queries once it has the new content; a reviewed
+    // refresh then writes the new value (asked until the re-run has landed).
     await openPanel(page, BINDINGS_PANEL);
-    const refreshFields = page.getByRole("button", { name: /refresh fields/i });
     await expect
       .poll(
         async () => {
-          await refreshFields.click();
+          await reviewAndApply(page);
           return values(page);
         },
         { timeout: 30_000, intervals: [1_000] },
