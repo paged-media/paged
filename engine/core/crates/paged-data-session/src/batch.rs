@@ -236,6 +236,7 @@ mod tests {
             transforms: Vec::new(),
             applied: Default::default(),
             applied_values: Default::default(),
+            views: Default::default(),
         };
         let mut results = HashMap::new();
         results.insert(

@@ -21,10 +21,12 @@ import type {
   DataIssue,
   DataPipelineStep,
   DataPlacement,
+  DataRecordRef,
   DataRecordStatus,
   DataRowEdit,
   DataService,
   DataTableInfo,
+  DataView,
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
 
@@ -35,7 +37,14 @@ import type { QueryHandle } from "./query/store";
 export interface DataDoorDeps {
   ensureStore(): Promise<QueryHandle>;
   sourceNames(): readonly string[];
-  queries(): readonly { id: string; sql: string }[];
+  queries(): readonly {
+    id: string;
+    sql: string;
+    key?: string[];
+    view?: DataView;
+  }[];
+  /** Save a view as a query (data ADR 568); why it was refused, or null. */
+  saveView(name: string, view: DataView): Promise<string | null>;
   /** The transforms' derived tables (data ADR 562), in run order. */
   transforms(): readonly string[];
   /** The transforms as the engine keeps them (data ADR 562), in run order. */
@@ -99,11 +108,12 @@ export interface DataDoorDeps {
     query: string,
     fields: readonly string[],
   ): Promise<{ binding: string; kind: string }>;
-  /** Fill a design (`kind:id`) with one record (a grid row dropped). */
+  /** Fill a design (`kind:id`) with one record (a grid row dropped), by
+   *  its number or its key. */
   placeRecord(
     target: string,
     query: string,
-    record: number,
+    record: number | DataRecordRef,
   ): Promise<readonly { binding: string; kind: string }[]>;
   /** Load the first run's sample data; the sample query's name. */
   loadSample(): Promise<string>;
@@ -291,6 +301,8 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
             rowCount: rs.rowCount,
             revision: revision(q.id),
             writable: false,
+            ...(q.key && q.key.length > 0 ? { key: [...q.key] } : {}),
+            ...(q.view ? { view: q.view } : {}),
           });
         } catch {
           // A query that does not run (a source not re-linked yet) is not a
@@ -363,6 +375,14 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
     async refresh() {
       await deps.refresh();
     },
+    async saveView(name, view) {
+      if (name.trim() === "") throw new Error("a view needs a name");
+      if (deps.sourceNames().includes(name) || deps.transforms().includes(name))
+        throw new Error(`"${name}" is a table: give the view another name`);
+      const why = await deps.saveView(name, view);
+      if (why) throw new Error(why);
+      door.touched(name);
+    },
     async place(target, query, field) {
       if (!queryOf(query))
         throw new Error(
@@ -395,7 +415,18 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
         throw new Error(
           `no query "${query}" (a placed record is one of a query's records)`,
         );
-      if (!Number.isInteger(record) || record < 0)
+      if (typeof record === "object") {
+        // A record by its key (data ADR 568): the fields the query names
+        // its records by, each with a value.
+        const key = queryOf(query)?.key ?? [];
+        const given = Object.keys(record?.key ?? {});
+        if (key.length === 0)
+          throw new Error(`the query "${query}" names its records by no key`);
+        if (given.length !== key.length || !key.every((f) => given.includes(f)))
+          throw new Error(
+            `the query "${query}" names its records by ${key.join(", ")}`,
+          );
+      } else if (!Number.isInteger(record) || record < 0)
         throw new Error(`no record ${String(record)} (records count from 0)`);
       return deps.placeRecord(target, query, record);
     },

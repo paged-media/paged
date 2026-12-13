@@ -41,10 +41,17 @@ import {
   SAMPLE_SQL,
 } from "./drop-place";
 import type { TransformDefJson } from "./engine";
-import { readLiveChain } from "./live-chain";
+import { flowChain, readLiveChain } from "./live-chain";
+import type {
+  BatchMode,
+  BatchPlan,
+  BatchRun,
+  FrameCapacity,
+} from "./batch-types";
 import type {
   BundleHost,
   DataIssue,
+  DataRecordRef,
   DataProviderHandle,
   DataProviderRegistration,
   ElementId,
@@ -119,6 +126,7 @@ import {
 } from "./doc-label";
 import { propertyMethods, type PropertyMethods } from "./property-session";
 import { placementState, type RecordKeyMethods } from "./placement";
+import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -349,37 +357,12 @@ export interface ColumnMapping {
  *  Rust `BarcodeSymbology` wire enum. */
 export type BarcodeSymbology = "ean13" | "upca" | "code128" | "qr";
 
-/** How a §10 batch run partitions a dataset into generation units: one document
- *  per record, per group, or one paginated catalog. */
-export type BatchMode =
-  | { mode: "perRecord"; key?: string }
-  | { mode: "perGroup"; by: string[] }
-  | { mode: "oneCatalog" };
-
-/** A §10 batch plan: the deterministic sequence of generation units (which
- *  records feed which output document). The executor lowers each unit through
- *  the normal pipeline — nothing renders at plan time. */
-export interface BatchPlan {
-  mode: "perRecord" | "perGroup" | "oneCatalog";
-  units: { label: string; recordIndices: number[] }[];
-  totalRecords: number;
-}
-
-/** A frame's content-box capacity in a chain (the host frame-chain read is D-12;
- *  caller-supplied until then). The engine deserializes camelCase — `heightPt`,
- *  not `height_pt` (verified by the e2e harness). */
-export interface FrameCapacity {
-  frame: string;
-  page: string;
-  heightPt: number;
-}
-
-/** One executed §10 batch unit: a label + the paginated flow IR for that
- *  document (the same IR the live lower produces). */
-export interface BatchRun {
-  label: string;
-  flow: unknown;
-}
+export type {
+  BatchMode,
+  BatchPlan,
+  BatchRun,
+  FrameCapacity,
+} from "./batch-types";
 
 /** A governed dataset's column-metadata sidecar (§7): the JSON the bundle reads
  *  from a `GovernedExtract.metadata_sidecar` location and hands to the engine. */
@@ -531,6 +514,7 @@ export interface DataSourceSession
     ReviewSession,
     PropertyMethods,
     RecordKeyMethods,
+    QueryDefMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -555,13 +539,12 @@ export interface DataSourceSession
     fields: readonly string[],
     target: ElementId,
   ): Promise<{ binding: string; kind: string }>;
-  /** Editor ADR 291: a record dropped on a design (a group or a frame):
-   *  each `<<field>>` of its text frames becomes a variable showing that
-   *  record's field, a graphic frame named `<<@field>>` its picture
-   *  (`drop-place.ts`). Refused when the design holds no `<<field>>`. */
+  /** Editor ADR 291: a record (its number, or its key: data ADR 568) dropped
+   *  on a design fills each `<<field>>` of its text frames and each graphic
+   *  frame named `<<@field>>` (`drop-place.ts`); refused when there is none. */
   placeRecord(
     query: string,
-    record: number,
+    record: number | DataRecordRef,
     target: ElementId,
   ): Promise<{ binding: string; kind: string }[]>;
   /** Editor ADR 291's first run: a small product list as a source and a
@@ -618,11 +601,6 @@ export interface DataSourceSession
    *  an imported file, define the source on the engine, and record the
    *  engine-computed content-hash invalidation key. */
   loadRemoteSource(name: string): Promise<void>;
-  addQuery(
-    id: string,
-    sql: string,
-    shape: "recordStream" | "singleRecord" | "scalar",
-  ): void;
   /** Import a local file as a source table: CSV, TSV, JSON (array or
    *  newline-delimited), Parquet, XLSX (one worksheet, `sheet` absent = the
    *  first). The source is named after the file unless `name` is given. The
@@ -642,16 +620,6 @@ export interface DataSourceSession
    *  the store renders the values. Guarded like every query (query/sql.ts);
    *  nothing is ingested and no binding changes. */
   previewQuery(sql: string, limit?: number): Promise<QueryPreview>;
-  /** Define or replace a query after the guard admits it; returns the
-   *  diagnostic and defines nothing when it does not. Saved with the
-   *  session. */
-  saveQuery(
-    id: string,
-    sql: string,
-    shape?: "recordStream" | "singleRecord" | "scalar",
-  ): Promise<SqlDiagnostic | null>;
-  /** The defined queries and their SQL, in definition order. */
-  listQueries(): { id: string; sql: string; key?: string[] }[];
   /** Set a source's refresh policy (src/refresh.ts says what each does).
    *  Returns why it was refused, or null. */
   setRefreshPolicy(source: string, policy: RefreshPolicy): string | null;
@@ -922,13 +890,12 @@ export interface DataSourceSession
   planBatch(queryId: string, mode: BatchMode): Promise<BatchPlan>;
   /** §10 batch RUN: execute a plan over a record-flow binding — resolve, partition
    *  by `mode`, and paginate each unit. Returns one `BatchRun` per output
-   *  document. `chain` is caller-supplied until the host frame-chain read (D-12).
-   *  Native server/CI execution is the napi-rs binding (`data.automation.native`,
-   *  M2); this is the in-app executor. */
+   *  document. Without `chain`, over the live chain the placed flow fills
+   *  (`flowChain`; refused when the flow is not placed). */
   runRecordFlowBatch(
     bindingId: string,
     mode: BatchMode,
-    chain: FrameCapacity[],
+    chain?: FrameCapacity[],
   ): Promise<BatchRun[]>;
   /** §9.4: define a RECORD-FLOW binding — the catalog flow. Each record of
    *  `query` renders through a template of `fields` (one line per field: a
@@ -976,13 +943,6 @@ export interface DataSourceSession
    *  write, and the will-save hook, call this). */
   flushPersist(): Promise<void>;
   dispose(): void;
-}
-
-interface QueryDef {
-  id: string;
-  sql: string;
-  /** The fields its records are named by (engine ADR 1381), when declared. */
-  key?: string[];
 }
 
 /** Create a session bound to a host. Construction is synchronous + side-effect
@@ -1105,9 +1065,18 @@ export function createSession(
   // dropped record shows (every refresh resolves it at that record).
   const tableInto = new Map<string, { frame: ElementId; storyId: string }>();
   // Editor ADR 291, data ADR 568: where each binding resolves (placement.ts).
+  const defs = queryDefs({
+    queries,
+    ensureEngine: () => ensureEngine(),
+    ensureStore: () => ensureStore(),
+    defineOnEngine: (run) => defineOnEngine(run),
+    sync: () => sync(),
+    markDirty: () => markDirty(),
+  });
   const placement = placementState({
     engine: () => engine,
     queries,
+    syncViews: defs.syncViews,
     markDirty: () => markDirty(),
     settleLabel: () => settleLabel(),
     emit: () => emit(),
@@ -2452,16 +2421,10 @@ export function createSession(
     }
 
     // The session's own view of the recipe, derived from what the engine holds.
-    const recipe = (e.payload() ?? {}) as {
-      queries?: { id: string; sql: string; key?: string[] }[];
+    const recipe = (e.payload() ?? {}) as Parameters<typeof defs.restore>[0] & {
       bindings?: { id: string; kind: string; record?: unknown }[];
     };
-    for (const q of recipe.queries ?? [])
-      queries.set(q.id, {
-        id: q.id,
-        sql: q.sql,
-        ...(q.key && q.key.length > 0 ? { key: q.key } : {}),
-      });
+    defs.restore(recipe);
     for (const b of recipe.bindings ?? []) {
       bindingKinds.set(b.id, b.kind as never);
       if (!bindingIds.includes(b.id)) bindingIds.push(b.id);
@@ -3079,6 +3042,7 @@ export function createSession(
     ensureStore,
     sourceNames: () => sourceNames,
     queries: () => [...queries.values()],
+    saveView: (name, view) => self.saveView(name, view),
     transforms: () => (engine?.transforms?.() ?? []).map((t) => t.id),
     transformDefs: () => engine?.transforms?.() ?? [],
     lastRun: (id) => lastRuns.get(id),
@@ -3118,10 +3082,8 @@ export function createSession(
     assetColumns: () => self.assetColumns(),
     setAssetColumn: (query, field, def) =>
       self.setAssetColumn(query, field, def),
-    refresh: async () => {
-      await self.refreshData();
-      await self.lowerAll();
-    },
+    // `lowerAll` reads the data first: one ingest per query.
+    refresh: () => self.lowerAll(),
     evaluate: async (query, expr, record) => {
       const e = await ensureEngine();
       if (typeof e.evaluate_at !== "function")
@@ -3334,6 +3296,7 @@ export function createSession(
   const self: DataSourceSession = {
     ...props,
     ...placement.methods,
+    ...defs.methods,
     dataDoor: () => door,
     boundFields() {
       const all = ((engine?.payload() as { bindings?: unknown[] } | undefined)
@@ -3679,18 +3642,6 @@ export function createSession(
       emit();
     },
 
-    addQuery(id, sql, shape) {
-      // A query redefined keeps the key its records are named by: a field
-      // the new SQL no longer has fails the bindings that follow it.
-      const key = queries.get(id)?.key ?? [];
-      queries.set(id, { id, sql, ...(key.length > 0 ? { key } : {}) });
-      defineOnEngine((e) =>
-        e.define_query({ id, sql, params: [], shape: { shape }, key }),
-      );
-      sync();
-      markDirty();
-    },
-
     async importFile(fileName, bytes, options) {
       const format = formatOfFile(fileName);
       const name = options?.name ?? sourceNameOf(fileName);
@@ -3838,33 +3789,6 @@ export function createSession(
       } catch (err) {
         return { ...empty, diagnostic: diagnoseStoreError(err, text) };
       }
-    },
-
-    async saveQuery(id, sql, shape = "recordStream") {
-      let d: QueryHandle;
-      try {
-        d = await ensureStore();
-      } catch (err) {
-        return { kind: "Engine", message: errText(err) };
-      }
-      const refused = checkQuery(sql);
-      if (refused) return refused;
-      const text = trimSql(sql);
-      try {
-        await d.describe(text);
-      } catch (err) {
-        return diagnoseStoreError(err, text);
-      }
-      this.addQuery(id, text, shape);
-      return null;
-    },
-
-    listQueries() {
-      return Array.from(queries.values(), (q) => ({
-        id: q.id,
-        sql: q.sql,
-        ...(q.key ? { key: [...q.key] } : {}),
-      }));
     },
 
     setRefreshPolicy(source, policy) {
@@ -5458,13 +5382,19 @@ export function createSession(
     },
 
     async runRecordFlowBatch(bindingId, mode, chain) {
-      // §10: resolve the flow, partition by mode, paginate each unit — the same
-      // data-lower path the live document uses, so headless == interactive.
+      // §10: each unit paginated by data-lower over the flow's live chain.
       const e = await ensureEngine();
+      const frames =
+        chain ??
+        (await flowChain(
+          host,
+          loweredInto.get(bindingId),
+          flowNotes.get(bindingId)?.storyId,
+        ));
       return e.run_record_flow_batch(
         bindingId,
         mode,
-        chain,
+        frames,
         undefined,
       ) as BatchRun[];
     },

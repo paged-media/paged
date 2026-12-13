@@ -98,8 +98,19 @@ describe("drag to place: the viewport drop [editor-shell.data-panel]", () => {
     expect(
       drop.drop(...drag(DATA_RECORD_DRAG_TYPE, '{"query":"q","record":3}'), at),
     ).toBe(true);
+    // A record with its key (data ADR 568).
+    expect(
+      drop.drop(
+        ...drag(
+          DATA_RECORD_DRAG_TYPE,
+          '{"query":"q","record":1,"key":{"sku":"C-3"}}',
+        ),
+        at,
+      ),
+    ).toBe(true);
     // Malformed: not JSON, a field without a name, a record that is no
-    // record number, a table field that is no name.
+    // record number, a table field that is no name, a key with no value or
+    // a value that is no scalar.
     expect(drop.drop(...drag(DATA_FIELD_DRAG_TYPE, "not json"), at)).toBe(
       false,
     );
@@ -118,10 +129,21 @@ describe("drag to place: the viewport drop [editor-shell.data-panel]", () => {
         at,
       ),
     ).toBe(false);
+    for (const key of ["{}", '{"sku":{"a":1}}', "null"])
+      expect(
+        drop.drop(
+          ...drag(
+            DATA_RECORD_DRAG_TYPE,
+            `{"query":"q","record":1,"key":${key}}`,
+          ),
+          at,
+        ),
+      ).toBe(false);
     expect(got).toEqual([
       [{ kind: "field", query: "q", field: "sku" }, at],
       [{ kind: "table", query: "q", fields: ["sku", "price"] }, at],
       [{ kind: "record", query: "q", record: 3 }, at],
+      [{ kind: "record", query: "q", record: 1, key: { sku: "C-3" } }, at],
     ]);
     setDataDropHandler(scope, null);
     expect(drop.accepts([DATA_FIELD_DRAG_TYPE])).toBe(false);

@@ -52,7 +52,10 @@ transforms and asset actions run in the engine's script interpreter. On `main`:
   keeps the frame), a record onto a group or a frame (`placeRecord`: each `<<field>>` of its
   text frames becomes a variable at that record, found by the engine's `placeholder_spans`,
   and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
-  refresh keeps it), and the first run's sample data (`loadSample`: a made-up product list
+  refresh keeps it; over a query with a key it is placed by its key and follows it, data ADR
+  568, extensions ADR 1113), a view saved from the grid's filter and sort (`saveView`: a query
+  the engine compiles and compiles again when its base changes, `src/query-defs.ts`, data ADR
+  568), and the first run's sample data (`loadSample`: a made-up product list
   as `sample_products` and the query `sample`; `src/drop-place.ts`).
 
 The Data panel and the bind popover (editor ADRs 291, 292) are built in the editor

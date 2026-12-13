@@ -90,6 +90,27 @@ import type {
 import type { ClipboardSurface } from "./clipboard.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
+import type {
+  DataAssetColumn,
+  DataAssetColumnDef,
+  DataBindingInfo,
+  DataBindingSpec,
+  DataBindingStatus,
+  DataChange,
+  DataEvaluation,
+  DataIssue,
+  DataPipelineStep,
+  DataPlaced,
+  DataPlacement,
+  DataRange,
+  DataRecordRef,
+  DataRecordStatus,
+  DataRowEdit,
+  DataTableInfo,
+  DataTransformDef,
+  DataView,
+  DataWriteResult,
+} from "./data-tables.js";
 import type { CommentAnchorContribution, CommentsSurface } from "./comments.js";
 import type {
   WorkbookEditorContribution,
@@ -3411,58 +3432,6 @@ export interface LossReport {
 // fans out changes. The record shape is the provider shape above, so a
 // consumer of `dataProviders@1` reads `data@1` with the same code.
 
-/** One table of the document's data: an imported source or a query. */
-export interface DataTableInfo {
-  name: string;
-  kind: "source" | "query";
-  schema: ProviderSchema;
-  rowCount: number;
-  /** An opaque content etag; it changes whenever the rows do. */
-  revision: string;
-  /** Whether `write` accepts edits to it (a source table, not a query). */
-  writable: boolean;
-}
-
-/** A window of a table's rows (`offset` from 0, at most `limit`). */
-export interface DataRange {
-  offset?: number;
-  limit?: number;
-}
-
-/** One edit of a table's rows. `row` is the 0-based row of the table as
- *  `records` returned it at the revision the edit was made against. */
-export type DataRowEdit =
-  | { op: "set"; row: number; field: string; value: unknown }
-  | { op: "insert"; values: Readonly<Record<string, unknown>> }
-  | { op: "delete"; row: number };
-
-/** What a write left behind. */
-export interface DataWriteResult {
-  revision: string;
-  rowCount: number;
-}
-
-/** A binding of one object property to data: `target` is an address or a
- *  selector (ADR 131), `path` a property path of it (ADR 132), `expr` an
- *  expression of the binding language over `query`'s fields. */
-export interface DataBindingSpec {
-  target: string;
-  path: string;
-  query: string;
-  expr: string;
-}
-
-/** A defined binding. */
-export interface DataBindingInfo extends DataBindingSpec {
-  id: string;
-}
-
-/** A table whose rows changed. */
-export interface DataChange {
-  table: string;
-  revision: string;
-}
-
 /** What a serving bundle implements (`host.data.serve`). Members it leaves
  *  out are refused for every consumer with the reason. */
 export interface DataService {
@@ -3507,12 +3476,20 @@ export interface DataService {
   ): Promise<DataPlaced>;
   /** Fill a design with one record (a grid row dropped on a group or a
    *  frame): every `<<field>>` written in its text frames, as Data Merge
-   *  reads them, becomes that record's field. */
+   *  reads them, becomes that record's field. The record is its 0-based
+   *  number, or its key where the table names one (`DataTableInfo.key`):
+   *  placed by its key, it follows that key; a key no record or several
+   *  hold is refused. */
   placeRecord?(
     target: string,
     query: string,
-    record: number,
+    record: number | DataRecordRef,
   ): Promise<readonly DataPlaced[]>;
+  /** Save a view as the query `name`, replacing a query of that name: its
+   *  SQL is compiled from the view, again whenever the base changes, and its
+   *  records are named by the base's key. Refused with the reason (no such
+   *  base, a view that would read itself). */
+  saveView?(name: string, view: DataView): Promise<void>;
   /** How the data is made: each source, query and transform with what it
    *  reads, in the order a refresh runs them (the Data panel's pipeline). */
   pipeline?(): Promise<readonly DataPipelineStep[]>;
@@ -3542,121 +3519,6 @@ export interface DataService {
    *  empty or failed, records a flow could not place. Each names where it
    *  is, so the Data panel, the canvas markers and Problems can point there. */
   issues?(): Promise<readonly DataIssue[]>;
-}
-
-/** A possible mistake in the content the data placed. */
-export interface DataIssue {
-  kind:
-    | "overset"
-    | "missingAsset"
-    | "lowResolution"
-    | "emptyValue"
-    | "error"
-    | "unplacedRecords";
-  severity: "error" | "warning" | "info";
-  /** Said for the user, with what to do about it. */
-  message: string;
-  /** The binding the content comes from. */
-  binding?: string;
-  /** The page item it is in (ADR 131 address). */
-  address?: string;
-  /** The record it shows. */
-  record?: number;
-}
-
-/** One step of the data's pipeline. */
-export interface DataPipelineStep {
-  /** The table the step yields. */
-  id: string;
-  kind: "source" | "query" | "transform";
-  /** The tables it reads (none for a source). */
-  inputs: readonly string[];
-  /** A query's SQL. */
-  sql?: string;
-  /** A transform's source: `(tables, params) => rows`. */
-  source?: string;
-  params?: Readonly<Record<string, unknown>>;
-  /** Its rows at the last refresh. */
-  rowCount?: number;
-  /** Why it did not run. */
-  error?: string;
-}
-
-/** A transform (data ADR 562): JavaScript over tables, giving a table. */
-export interface DataTransformDef {
-  id: string;
-  inputs: readonly string[];
-  source: string;
-  params?: Readonly<Record<string, unknown>>;
-}
-
-/** What an asset column does with its pictures. */
-export interface DataAssetColumnDef {
-  /** The actions each picture goes through (`actions@1` ids). */
-  chain?: readonly ActionStep[];
-  /** What a relative reference is resolved against. */
-  base?: string;
-}
-
-/** An asset column of a query. */
-export interface DataAssetColumn extends DataAssetColumnDef {
-  query: string;
-  field: string;
-}
-
-/** A query's records against what was last placed, by record index. */
-export interface DataRecordStatus {
-  query: string;
-  /** Records new in the data. */
-  added: readonly number[];
-  /** Records whose values changed. */
-  changed: readonly number[];
-  /** How many placed records are gone from the data. */
-  removed: number;
-  /** Records whose content is in the document. */
-  placed: readonly number[];
-}
-
-/** What a placed field became. */
-export interface DataPlaced {
-  binding: string;
-  kind: string;
-}
-
-/** One placed instance of a binding: the page item its content lands in. */
-export interface DataPlacement {
-  /** The binding's id (`DataBindingStatus.id`). */
-  binding: string;
-  /** The ADR 131 address of the placed page item (`rectangle:u12`,
-   *  `textFrame:u3`). */
-  address: string;
-  status: DataBindingStatus["status"];
-  /** The record it shows, for a binding placed once per record. */
-  record?: number;
-}
-
-/** A binding and its sync state: `linked` (placed and in step with the
- *  data), `stale` (the data changed since it was placed), `pinned` or
- *  `overridden` (kept as it is on purpose), `error`, `unresolved` (not
- *  resolved yet). */
-export interface DataBindingStatus {
-  id: string;
-  kind: string;
-  query?: string;
-  /** The fields its expressions read. */
-  fields: readonly string[];
-  status: "linked" | "stale" | "pinned" | "overridden" | "error" | "unresolved";
-  message?: string;
-}
-
-/** What an expression gives at a record. */
-export interface DataEvaluation {
-  /** As a field shows it. */
-  display: string;
-  /** As JSON (`null` when it has none or failed). */
-  value: unknown;
-  /** The parse or evaluation error. */
-  error?: string;
 }
 
 /** The handle a serving bundle holds. */
@@ -3703,12 +3565,15 @@ export interface DataSurface {
     query: string,
     fields?: readonly string[],
   ): Promise<DataPlaced>;
-  /** Fill a design's `<<field>>`s with one record (`bind`). */
+  /** Fill a design's `<<field>>`s with one record, by its number or its
+   *  key (`bind`). */
   placeRecord(
     target: string,
     query: string,
-    record: number,
+    record: number | DataRecordRef,
   ): Promise<readonly DataPlaced[]>;
+  /** Save a view as a query (`write`). */
+  saveView(name: string, view: DataView): Promise<void>;
   /** The sources, queries and transforms, in refresh order (`read`). */
   pipeline(): Promise<readonly DataPipelineStep[]>;
   /** Define or replace a transform (`write`). */

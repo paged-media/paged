@@ -41,11 +41,13 @@ pub mod guard;
 pub mod read;
 mod store;
 mod types;
+pub mod view;
 
 pub use diag::Diagnostic;
 pub use read::{Cell, Column, Format, Table};
 pub use store::{ColumnInfo, ImportReport, Preview, RowEdit, Store, AS_WRITTEN_PREFIX};
 pub use types::ColumnType;
+pub use view::{view_clauses, view_sql, QueryView};
 
 /// A store failure: an engine error (with the SQL's diagnostic), a file that
 /// does not read, or a refused input.

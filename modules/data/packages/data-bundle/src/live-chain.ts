@@ -2,6 +2,8 @@
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
+import { frameStory } from "./lower";
+
 /** One frame in a live chain, the shape the engine paginates over
  *  (`FrameCapacity`): `frame`/`page` ids + the content-box `heightPt`. The
  *  engine deserializes camelCase (`heightPt`, verified by the e2e harness). */
@@ -54,4 +56,23 @@ export async function readLiveChain(
       heightPt: Math.max(0, bottom - top),
     };
   });
+}
+
+/** The chain a placed record flow fills, for a batch (data ADR 555, PM-0023):
+ *  the live chain of the story its frames hold, read from the document like
+ *  the flow itself. Throws why there is none: a flow not placed yet has no
+ *  frames to paginate over. */
+export async function flowChain(
+  host: BundleHost,
+  frame: ElementId | undefined,
+  storyId: string | undefined,
+): Promise<LiveFrameCapacity[]> {
+  const story =
+    storyId ?? (frame ? await frameStory(host, String(frame.id)) : null);
+  const chain = story ? await readLiveChain(host, story) : [];
+  if (chain.length === 0)
+    throw new Error(
+      "place the record flow first: a batch fills the frames it flows through",
+    );
+  return chain;
 }

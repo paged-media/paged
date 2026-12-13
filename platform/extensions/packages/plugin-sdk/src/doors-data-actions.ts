@@ -207,6 +207,10 @@ export function createDataSurface(
       const s = service("placeTable", "bind");
       return member(s, "placeTable", "placeTable")(target, query, fields);
     },
+    async saveView(name, view) {
+      const s = service("saveView", "write");
+      await member(s, "saveView", "saveView")(name, view);
+    },
     async placeRecord(target, query, record) {
       const s = service("placeRecord", "bind");
       return [

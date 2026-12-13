@@ -32,6 +32,7 @@ import type {
   DataPlacement,
   DataService,
   DataTableInfo,
+  DataView,
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
 import { createDataRegistry } from "@paged-media/plugin-sdk";
@@ -143,6 +144,7 @@ function serve(
   tables: DataTableInfo[],
   statuses: DataBindingStatus[] = [],
   placements?: () => DataPlacement[],
+  more: Partial<DataService> = {},
 ) {
   const backend = createDataRegistry();
   const scope = createEditorScope();
@@ -161,6 +163,7 @@ function serve(
       refreshed++;
     },
     ...(placements ? { placements: async () => placements() } : {}),
+    ...more,
   };
   const handle = act(() => void backend.serve("media.paged.data", service));
   return { scope, backend, queries, handle, refreshes: () => refreshed };
@@ -446,6 +449,96 @@ describe("Data panel", () => {
     expect(
       h.root.querySelector("[data-data-row='1']")?.getAttribute("draggable"),
     ).toBe("false");
+  });
+
+  test("over a query that names its records by a key, a row drags its key whatever the order [editor-shell.data-panel]", async () => {
+    covers("panel:paged.data");
+    const { scope } = serve([
+      { ...TABLE, kind: "query", writable: false, key: ["sku"] },
+    ]);
+    const h = await mountPanel(DataPanel, {
+      id: "paged.data",
+      document: "none",
+      scope,
+    });
+    await settle();
+    // Sorted by price, row 1 is C-3 (either way round): its key says so.
+    fireEvent.click(h.root.querySelector("[data-data-header='price']")!);
+    await settle();
+    const row = h.root.querySelector("[data-data-row='1']")!;
+    expect(row.getAttribute("draggable")).toBe("true");
+    const data: Record<string, string> = {};
+    fireEvent.dragStart(row, {
+      dataTransfer: {
+        setData: (type: string, value: string) => void (data[type] = value),
+      },
+    });
+    expect(JSON.parse(data[DATA_RECORD_DRAG_TYPE]!)).toEqual({
+      query: "products",
+      record: 1,
+      key: { sku: "C-3" },
+    });
+  });
+
+  test("the grid's filter and sort save as a view; a view's tab names its base [editor-shell.data-panel]", async () => {
+    covers("panel:paged.data");
+    const saved: [string, DataView][] = [];
+    const view: DataTableInfo = {
+      ...TABLE,
+      name: "dear",
+      kind: "query",
+      writable: false,
+      view: { base: "products", sort: [{ field: "price", desc: true }] },
+    };
+    const { scope } = serve([TABLE, view], [], undefined, {
+      async saveView(name, v) {
+        saved.push([name, v]);
+        if (name === "products") throw new Error('"products" is a table');
+      },
+    });
+    const h = await mountPanel(DataPanel, {
+      id: "paged.data",
+      document: "none",
+      scope,
+    });
+    await settle();
+    // Nothing filtered or sorted: nothing to save.
+    expect(h.root.querySelector("[data-data-view-save]")).toBeNull();
+    fireEvent.click(h.root.querySelector("[data-data-header='price']")!);
+    await settle();
+    fireEvent.click(h.root.querySelector("[data-data-view-save]")!);
+    const input = h.root.querySelector<HTMLInputElement>(
+      "[data-data-view-name] input",
+    )!;
+    expect(input.value).toBe("products view");
+    fireEvent.change(input, { target: { value: "products" } });
+    fireEvent.click(h.root.querySelector("[data-data-view-confirm]")!);
+    await settle();
+    expect(h.root.querySelector("[role=alert]")?.textContent).toContain(
+      '"products" is a table',
+    );
+    fireEvent.change(input, { target: { value: "cheap first" } });
+    fireEvent.click(h.root.querySelector("[data-data-view-confirm]")!);
+    await settle();
+    expect(saved.map(([n]) => n)).toEqual(["products", "cheap first"]);
+    expect(saved[1]![1]).toEqual({
+      base: "products",
+      sort: [{ field: "price", desc: false }],
+    });
+    expect(h.root.querySelector("[data-data-view-name]")).toBeNull();
+
+    // A view's tab says what it is a view of, and opens it.
+    fireEvent.click(h.root.querySelector("[data-data-tab='dear']")!);
+    await settle();
+    const of = h.root.querySelector("[data-data-view-of]")!;
+    expect(of.textContent).toBe("a view of products");
+    fireEvent.click(of);
+    await settle();
+    expect(
+      h.root
+        .querySelector("[data-data-tab='products']")
+        ?.getAttribute("aria-selected"),
+    ).toBe("true");
   });
 
   test("the first run offers the sample data; loaded, its query's tab shows [editor-shell.data-panel]", async () => {

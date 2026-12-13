@@ -46,10 +46,21 @@ const CONSUMER: PluginManifest = {
   capabilities: { data: { read: true, write: true, bind: true } },
 };
 
+/** The queries the engine ran into its binding session (`store_ingest`). */
+const ingested: string[] = [];
+
 async function loadBundleModule() {
   mock.module("../src/engine", () => ({
     ...actualEngine,
-    bootEngine: (today: number) => bootRealEngine(today),
+    bootEngine: async (today: number) => {
+      const e = await bootRealEngine(today);
+      const ingest = e.store_ingest.bind(e);
+      e.store_ingest = (query: string, sql: string) => {
+        ingested.push(query);
+        return ingest(query, sql);
+      };
+      return e;
+    },
   }));
   return import("../src/index");
 }
@@ -173,7 +184,10 @@ describe.skipIf(!ready && !required)(
       const st = (await consumer.data.status()).find((x) => x.id === b.id);
       expect(st).toMatchObject({ kind: "property", query: "q", fields: [] });
       expect(["linked", "unresolved", "stale"]).toContain(st!.status);
+      // Read the data again and update the document: each query runs once.
+      ingested.length = 0;
       await consumer.data.refresh();
+      expect(ingested).toEqual(["q"]);
       expect(
         (await consumer.data.status()).find((x) => x.id === b.id)?.status,
       ).toBe("linked");

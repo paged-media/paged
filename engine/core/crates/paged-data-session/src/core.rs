@@ -29,9 +29,8 @@ use thiserror::Error;
 use data_automation::{plan_batch_ordered, BatchMode, BatchPlan};
 use data_barcode::{encode, with_quiet_zone, Symbology};
 use data_bind::{
-    diff_resolved, suggest_mappings, BarcodeResolveStatus, ChangeKind, ColumnMapping,
-    FingerprintSnapshot, ResolutionEngine, ResolveError, Resolved, ResolvedBarcode,
-    ResolvedRecordFlow, RuleEvaluation,
+    diff_resolved, BarcodeResolveStatus, ChangeKind, FingerprintSnapshot, ResolutionEngine,
+    ResolveError, Resolved, ResolvedBarcode, ResolvedRecordFlow, RuleEvaluation,
 };
 use data_core::{
     BarcodeSymbology, Binding, BindingDef, BindingId, DataSource, FlowOpts, FrameChainRef, Locale,
@@ -57,6 +56,8 @@ use data_sources::{
 
 // A query's records: their count and their keys (engine ADR 1381).
 pub mod keys;
+// Checks of a query's expressions and fields, and views (data ADR 568).
+mod queries;
 // Data Merge (engine ADR 1350): what a merge takes of a query.
 mod merge;
 
@@ -308,6 +309,10 @@ pub struct DocumentPayload {
     /// and the row diff after its reopen has no "before".
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub applied_values: BTreeMap<String, AppliedValues>,
+    /// The queries that are views (data ADR 568), by id: what each was
+    /// compiled from. Omitted when empty (the additive rule).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub views: BTreeMap<String, data_store::QueryView>,
 }
 
 /// A transform (data ADR 562): `source` is a function expression
@@ -484,6 +489,8 @@ pub struct DataSession {
     store: Option<data_store::Store>,
     /// Transforms (data ADR 562), in run order.
     transforms: Vec<TransformDef>,
+    /// The queries that are views, by id (data ADR 568, `core/queries.rs`).
+    views: BTreeMap<String, data_store::QueryView>,
 }
 
 impl DataSession {
@@ -507,6 +514,7 @@ impl DataSession {
             applied_saved: BTreeMap::new(),
             store: None,
             transforms: Vec::new(),
+            views: BTreeMap::new(),
         }
     }
 
@@ -736,9 +744,10 @@ impl DataSession {
     }
 
     /// Register a query.
+    /// A query defined so is no view; the views over it are compiled again.
     pub fn define_query(&mut self, query: Query) {
-        self.engine.add_query(query.clone());
-        upsert(&mut self.queries, query, |a, b| a.id == b.id);
+        self.views.remove(query.id.as_str());
+        self.put_query(query);
     }
 
     /// Register a binding definition.
@@ -1085,21 +1094,6 @@ impl DataSession {
     /// Resolve a binding and lower it to the host IR.
     pub fn resolve_lowered(&mut self, id: &BindingId) -> Result<LoweredOutput, SessionError> {
         self.resolve_lowered_at(id, 0)
-    }
-
-    /// The field-mapping wizard's column suggestions for a query's ingested
-    /// result (spec §9): one [`ColumnMapping`] per result column — a humanised
-    /// header, the bare-field-reference expression (when the name is a valid DSL
-    /// identifier), the logical type, and a `mappable` flag. The bundle renders
-    /// these as a header → variable-binding mapping UI and, on confirm, generates
-    /// each binding from the engine-computed `expr` (never deciding the mapping
-    /// itself — the data semantics stay in Rust). Errors if the query has no
-    /// ingested result yet (the wizard maps a real schema; `refreshData` first).
-    pub fn query_mappings(&self, query_id: &QueryId) -> Result<Vec<ColumnMapping>, SessionError> {
-        let records = self.engine.result(query_id).ok_or_else(|| {
-            SessionError::Decode(format!("no result ingested for query '{query_id}'"))
-        })?;
-        Ok(suggest_mappings(&records.schema))
     }
 
     /// The §8 refresh change report — "what changed since last sync". Fingerprints
@@ -1540,35 +1534,6 @@ impl DataSession {
         )
     }
 
-    /// Check an expression: does it parse, which fields does it read, and —
-    /// given a query with a result — which of those the result lacks.
-    pub fn check_expression(&self, src: &str, query: Option<&QueryId>) -> crate::review::ExprCheck {
-        crate::review::check_expression(src, query.and_then(|q| self.engine.result(q)))
-    }
-
-    /// Which records a condition fires on, without defining a rule — the
-    /// rules editor's preview. Same evaluation as [`evaluate_rule`](Self::evaluate_rule).
-    pub fn preview_condition(
-        &self,
-        query: &QueryId,
-        when: &str,
-    ) -> Result<ConditionPreview, SessionError> {
-        let check = self.check_expression(when, Some(query));
-        if let Some(error) = check.error.filter(|_| !check.ok) {
-            return Ok(ConditionPreview {
-                fires: vec![],
-                total: self.engine.record_count(query),
-                error: Some(error),
-            });
-        }
-        let (fires, total) = self.engine.evaluate_condition(query, when)?;
-        Ok(ConditionPreview {
-            fires,
-            total,
-            error: None,
-        })
-    }
-
     /// An expression's value at a record of `query`, as the bind popover
     /// previews it (no binding is defined): the display text, the value as
     /// JSON, and the parse or evaluation error if there is one.
@@ -1848,6 +1813,7 @@ impl DataSession {
                 .filter(|(id, _)| self.queries.iter().any(|q| &q.id == *id))
                 .map(|(id, rs)| (id.to_string(), AppliedValues::of(rs)))
                 .collect(),
+            views: self.views.clone(),
         }
     }
 
@@ -1892,6 +1858,8 @@ impl DataSession {
                 s.applied_rows.insert(QueryId::from(id.as_str()), rs);
             }
         }
+        // After the queries: a view loads as it was saved, compiled then.
+        s.views = payload.views;
         s
     }
 

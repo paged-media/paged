@@ -1,0 +1,74 @@
+{
+  "about": "A view's filter and sort as the Data panel's grid writes them (gridSql) and the engine compiles them (paged-data-store view_clauses), data ADR 568. Each case's clauses follow `SELECT * FROM \"t\"` in the grid's SQL and the base subquery in a view's.",
+  "cases": [
+    { "name": "nothing", "filter": [], "match": "all", "sort": [], "clauses": "" },
+    {
+      "name": "a text equals",
+      "filter": [{ "field": "cat", "op": "=", "value": "Lighting" }],
+      "match": "all",
+      "sort": [],
+      "clauses": " WHERE \"cat\" = 'Lighting'"
+    },
+    {
+      "name": "a number is bare, trimmed",
+      "filter": [{ "field": "price", "op": ">=", "value": " 40 " }],
+      "match": "all",
+      "sort": [],
+      "clauses": " WHERE \"price\" >= 40"
+    },
+    {
+      "name": "contains, any case",
+      "filter": [{ "field": "name", "op": "contains", "value": "Lamp" }],
+      "match": "all",
+      "sort": [],
+      "clauses": " WHERE instr(lower(CAST(\"name\" AS TEXT)), lower('Lamp')) > 0"
+    },
+    {
+      "name": "blank and not blank, any",
+      "filter": [
+        { "field": "note", "op": "blank", "value": "" },
+        { "field": "stock", "op": "notBlank", "value": "" }
+      ],
+      "match": "any",
+      "sort": [],
+      "clauses": " WHERE (\"note\" IS NULL OR \"note\" = '') OR (\"stock\" IS NOT NULL AND \"stock\" <> '')"
+    },
+    {
+      "name": "an unfinished row is no condition",
+      "filter": [
+        { "field": "", "op": "=", "value": "x" },
+        { "field": "cat", "op": "<>", "value": "Seating" }
+      ],
+      "match": "all",
+      "sort": [],
+      "clauses": " WHERE \"cat\" <> 'Seating'"
+    },
+    {
+      "name": "quotes in a name and a value",
+      "filter": [{ "field": "the \"name\"", "op": "=", "value": "O'Neil" }],
+      "match": "all",
+      "sort": [],
+      "clauses": " WHERE \"the \"\"name\"\"\" = 'O''Neil'"
+    },
+    {
+      "name": "a sort and a sub-sort",
+      "filter": [{ "field": "cat", "op": "=", "value": "Lighting" }],
+      "match": "all",
+      "sort": [
+        { "field": "price", "desc": true },
+        { "field": "sku", "desc": false }
+      ],
+      "clauses": " WHERE \"cat\" = 'Lighting' ORDER BY \"price\" DESC, \"sku\""
+    },
+    {
+      "name": "001 reads as a number, 1e as text",
+      "filter": [
+        { "field": "sku", "op": "=", "value": "001" },
+        { "field": "code", "op": "<", "value": "1e" }
+      ],
+      "match": "all",
+      "sort": [],
+      "clauses": " WHERE \"sku\" = 001 AND \"code\" < '1e'"
+    }
+  ]
+}

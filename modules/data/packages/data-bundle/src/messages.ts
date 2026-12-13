@@ -374,6 +374,8 @@ export const DATASET = defineMessages("data.dataset", {
   splitOutput: "Split output:",
   perRecord: "Per record",
   perGroup: "Per group",
+  groupBy: "group by…",
+  chooseGroup: "Choose the field to group by first",
   oneCatalog: "One catalog",
   planSummary:
     "{units, plural, one {# output} other {# outputs}} from {records, plural, one {# record} other {# records}}",

@@ -253,6 +253,21 @@ impl DataSession {
         }
     }
 
+    /// The one record of `query` a key given as field → value names (typed
+    /// as [`key_from_json`](Self::key_from_json) types it), or why none
+    /// does: a field the result lacks, a value of the wrong type, a key that
+    /// is gone or held by more than one record.
+    pub fn record_for_key(
+        &self,
+        query: &QueryId,
+        given: &BTreeMap<String, serde_json::Value>,
+    ) -> Result<usize, String> {
+        match self.placement_of_key(query, self.key_from_json(query, given)?) {
+            Placement::At { record, .. } => Ok(record),
+            Placement::Unresolved { reason } => Err(reason),
+        }
+    }
+
     /// Where a binding that keeps a record key resolves: at the one record
     /// of its query's result with that key, or nowhere when none or several
     /// have it. With no result to look in (its query failed, its source is
@@ -303,6 +318,8 @@ impl DataSession {
             .find(|q| &q.id == query)
             .ok_or_else(|| format!("no query {query}"))?;
         q.key = fields;
+        // The views over it name their records by its key.
+        self.compile_views_over(query);
         Ok(())
     }
 

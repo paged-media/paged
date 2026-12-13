@@ -1395,6 +1395,7 @@ dependencies = [
  "paged-data-store",
  "serde",
  "serde-wasm-bindgen",
+ "serde_json",
  "wasm-bindgen",
 ]
 

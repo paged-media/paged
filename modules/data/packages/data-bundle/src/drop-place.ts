@@ -10,7 +10,11 @@
 // And the first run's sample data: a tiny product list made here (no file,
 // no network, nothing licensed), loaded as a source with a query over it.
 
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import type {
+  BundleHost,
+  DataRecordRef,
+  ElementId,
+} from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "./engine";
 import { commitSpanVariables } from "./lower";
@@ -88,11 +92,12 @@ function membersOf(
 
 let seq = 0;
 
-/** Fill the design `target` with record `record` of `query`. */
+/** Fill the design `target` with a record of `query`: by its number, or by
+ *  its key (data ADR 568), which must name one record. */
 export async function placeRecordOn(
   d: RecordDropDeps,
   query: string,
-  record: number,
+  which: number | DataRecordRef,
   target: ElementId,
 ): Promise<{ binding: string; kind: string }[]> {
   if (target.kind !== "group" && target.kind !== "textFrame")
@@ -107,6 +112,14 @@ export async function placeRecordOn(
   )
     throw new Error(
       "this data engine cannot read <<field>> placeholders (rebuild it)",
+    );
+  let record: number;
+  if (typeof which === "number") record = which;
+  else if (typeof e.record_for_key === "function")
+    record = e.record_for_key(query, which.key);
+  else
+    throw new Error(
+      "this data engine cannot find a record by its key (rebuild it)",
     );
   const spansOf = (text: string) =>
     (e.placeholder_spans!(text) as Span[] | null) ?? [];

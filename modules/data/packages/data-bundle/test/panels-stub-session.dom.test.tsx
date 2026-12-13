@@ -646,6 +646,51 @@ describe("dataset preview — rows and an honest batch [data.plugin.bundle]", as
     expect(run.title).toMatch(/record-flow binding/);
   });
 
+  it("a batch groups by the field the user chooses, and names records by the query's key [data.plugin.bundle]", async () => {
+    const modes: unknown[] = [];
+    const session = stubSession(
+      {
+        refreshData: async () => {},
+        governedCatalog: async () =>
+          ({
+            columns: [{ name: "sku" }, { name: "category" }],
+            diagnostics: [],
+          }) as never,
+        listQueries: () => [{ id: "q_all", sql: "SELECT * FROM people" }],
+        previewQuery: async () => null as never,
+        queryKey: () => ["sku"],
+        planBatch: async (_q, mode) => {
+          modes.push(mode);
+          return {
+            mode: mode.mode,
+            units: [{ label: "x", recordIndices: [0] }],
+            totalRecords: 1,
+          } as never;
+        },
+        listBindings: () => [],
+      },
+      { queries: ["q_all"] },
+    );
+    const p = await mount(makeDatasetPanel(host, session));
+    const perGroup = p.need("data-data-batch-per-group") as HTMLButtonElement;
+    // No field chosen: no column is taken for one.
+    expect(perGroup.disabled).toBe(true);
+    await click(p.need("data-data-dataset-preview"));
+    const select = p.need("data-data-batch-group") as HTMLSelectElement;
+    expect([...select.options].map((o) => o.value)).toEqual([
+      "",
+      "sku",
+      "category",
+    ]);
+    change(select, "category");
+    await click(p.need("data-data-batch-per-group"));
+    await click(p.button(/^Per record$/));
+    expect(modes).toEqual([
+      { mode: "perGroup", by: ["category"] },
+      { mode: "perRecord", key: "sku" },
+    ]);
+  });
+
   it("with no source the empty state links to Data sources [data.plugin.bundle]", async () => {
     const p = await mount(
       makeDatasetPanel(host, stubSession({}, { sources: [] })),

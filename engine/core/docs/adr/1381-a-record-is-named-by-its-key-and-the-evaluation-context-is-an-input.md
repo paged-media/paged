@@ -1,7 +1,7 @@
 # ADR 1381 — A record is named by its key, and the evaluation date and locale are inputs
 
 - **Status:** Accepted 2026-12-12. Amended 2026-12-13: the placement rule is the session's, and
-  the editor follows it (data ADR 568).
+  the editor follows it (data ADR 568). Amended 2026-12-13: a view is a query.
 - **Scope:** `paged-data-core` (`RecordKey`, `Query::key`, `BindingDef::record`: an additive
   amendment of the frozen contract), `paged-data-session` (`DataSession::record_key`,
   `records_with_key`, `key_from_json`, `binding_record`, `set_binding_record`; `batch::Job`),
@@ -74,3 +74,13 @@ drop keeps the key over a query that declares one, and every editor resolve foll
 also one a headless apply set; the consequence above that the editor keeps only a position holds
 for a query without a key.
 
+## Amendment (2026-12-13): a record scope that is a view is a query
+
+The record scope "a view" (filter, sort, selected keys) is not a run-time option: it is a query
+whose SQL `paged-data-store`'s `view` module compiles from a `QueryView` (data
+[ADR 568](../../../../modules/data/docs/adr/568-a-placed-record-follows-its-key.md), amendment).
+`DataSession::define_view` compiles and defines it, keeps the definition in the payload's `views`
+and gives it its base's key; defining the base again (`define_query`) or declaring its key
+(`set_query_key`) compiles each view over it again; `define_query` of a view's own id makes it a
+plain query. A headless run therefore needs nothing new to reproduce a view: it runs the saved
+SQL. `data-js` exposes `define_view` and `views`.

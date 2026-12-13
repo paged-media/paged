@@ -23,11 +23,14 @@
 // named by, which the user confirms from the engine's suggestion.
 
 import type { DataEngineLike } from "./engine";
+import type { QueryDef } from "./query-defs";
 
 /** What the placement state needs of its session. */
 export interface PlacementContext {
   engine(): DataEngineLike | null;
-  queries: Map<string, { id: string; sql: string; key?: string[] }>;
+  queries: Map<string, QueryDef>;
+  /** Keep the views' SQL and keys as the engine compiled them again. */
+  syncViews(e: DataEngineLike): void;
   markDirty(): void;
   /** Write a pending session change now, so the next document write
    *  carries the document label naming it. */
@@ -189,11 +192,11 @@ export function placementState(ctx: PlacementContext) {
       } catch (err) {
         return err instanceof Error ? err.message : String(err);
       }
-      ctx.queries.set(query, {
-        id: q.id,
-        sql: q.sql,
-        ...(fields.length > 0 ? { key: [...fields] } : {}),
-      });
+      const next: QueryDef = { ...q, key: [...fields] };
+      if (fields.length === 0) delete next.key;
+      ctx.queries.set(query, next);
+      // The views over it name their records by its key.
+      ctx.syncViews(e);
       // A record placed over the query keeps the key of the record it
       // shows from now on (a key it already keeps stays).
       if (fields.length > 0 && typeof e.place_binding_at === "function") {

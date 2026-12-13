@@ -21,6 +21,9 @@
 // service for, the header-click sort, and grouping.
 
 import { describe, expect, test } from "bun:test";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
 
 import {
   gridSql,
@@ -28,6 +31,38 @@ import {
   nextSort,
   sqlLiteral,
 } from "../../../src/panels/data-grid-model";
+import type { FilterRow, SortKey } from "../../../src/panels/data-grid-model";
+
+// The view cases the engine replays too (data ADR 568): a view saved from the
+// grid gives the records the grid showed.
+const VIEW_CASES = JSON.parse(
+  readFileSync(
+    join(
+      dirname(fileURLToPath(import.meta.url)),
+      "../../../../../../../modules/data/conformance/views/cases.json",
+    ),
+    "utf8",
+  ),
+) as {
+  cases: {
+    name: string;
+    filter: FilterRow[];
+    match: "all" | "any";
+    sort: SortKey[];
+    clauses: string;
+  }[];
+};
+
+describe("the grid writes a view's clauses as the engine does [editor-shell.data-panel]", () => {
+  test.each(VIEW_CASES.cases.map((c) => [c.name, c] as const))(
+    "%s",
+    (_name, c) => {
+      expect(gridSql("t", c.filter, c.match, c.sort)).toBe(
+        `SELECT * FROM "t"${c.clauses}`,
+      );
+    },
+  );
+});
 
 describe("the Data panel's queries [editor-shell.data-panel]", () => {
   test("a table, filtered all or any, sorted", () => {

@@ -32,7 +32,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { PluginManifest } from "@paged-media/plugin-api";
+import type { DataView, PluginManifest } from "@paged-media/plugin-api";
 
 import {
   actionKey,
@@ -157,6 +157,27 @@ describe("host.data — the data door (extensions ADR 343) [plugin-platform.data
     );
   });
 
+  it("a view is saved by a bundle that writes the data; a reader is refused (extensions ADR 1113)", async () => {
+    const backend = createDataRegistry();
+    const saved: [string, DataView][] = [];
+    host(SERVER, backend).data.serve({
+      ...products(),
+      async saveView(name, view) {
+        saved.push([name, view]);
+      },
+    });
+    const view: DataView = {
+      base: "products",
+      filter: [{ field: "price", op: ">", value: "10" }],
+      sort: [{ field: "price", desc: true }],
+    };
+    await expect(
+      host(READER, backend).data.saveView("dear", view),
+    ).rejects.toBeInstanceOf(PluginCapabilityError);
+    await host(SHEET, backend).data.saveView("dear", view);
+    expect(saved).toEqual([["dear", view]]);
+  });
+
   it("a service that leaves a member out refuses it with the reason", async () => {
     const backend = createDataRegistry();
     const { write: _w, ...readOnly } = products();
@@ -197,6 +218,45 @@ describe("host.data — the data door (extensions ADR 343) [plugin-platform.data
     await expect(reader.data.placements()).rejects.toThrow(
       /does not offer placements/,
     );
+  });
+
+  it("a table that names its records by a key says so, and a record is placed by its key (data ADR 568)", async () => {
+    const backend = createDataRegistry();
+    const fake = fakeDataService({
+      products: {
+        fields: [
+          { name: "sku", ty: "text" },
+          { name: "price", ty: "float" },
+        ],
+        rows: [
+          { sku: "A-1", price: 9.5 },
+          { sku: "B-2", price: 12 },
+        ],
+        kind: "query",
+        key: ["sku"],
+      },
+    });
+    host(SERVER, backend).data.serve(fake);
+    const sheet = host(SHEET, backend);
+    const [t] = await sheet.data.tables();
+    expect(t?.key).toEqual(["sku"]);
+    const [placed] = await sheet.data.placeRecord("group:u1", "products", {
+      key: { sku: "B-2" },
+    });
+    expect(placed?.kind).toBe("record");
+    const [binding] = await sheet.data.bindings();
+    expect(binding?.expr).toBe("1");
+    await expect(
+      sheet.data.placeRecord("group:u1", "products", { key: { sku: "Z-9" } }),
+    ).rejects.toThrow(/0 records of products have that key/);
+    await expect(
+      sheet.data.placeRecord("group:u1", "products", { key: { price: 12 } }),
+    ).rejects.toThrow(/no such key/);
+    // A table without a key says none.
+    const other = createDataRegistry();
+    host(SERVER, other).data.serve(products());
+    const [plain] = await host(READER, other).data.tables();
+    expect(plain?.key).toBeUndefined();
   });
 });
 

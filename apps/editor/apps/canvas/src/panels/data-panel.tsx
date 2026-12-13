@@ -81,6 +81,7 @@ import {
   useRecordStatus,
 } from "./data-record-status";
 import { DataPipeline, offersPipeline, PipelineToggle } from "./data-pipeline";
+import { SaveView, ViewOf } from "./data-view";
 import {
   AssetColumnEditor,
   AssetColumnMarker,
@@ -363,10 +364,13 @@ function Grid({
   service,
   table,
   statuses,
+  onOpen,
 }: {
   service: DataService;
   table: DataTableInfo;
   statuses: readonly DataBindingStatus[];
+  /** Show another table's tab (a saved view, a view's base). */
+  onOpen: (name: string) => void;
 }) {
   const { t } = useStrings();
   const revision = useDataRevision();
@@ -407,10 +411,14 @@ function Grid({
   );
   const records = useRecordStatus(service, table, revision);
   const bound = fieldStates(statuses, table.name);
+  // Data ADR 568: over a query that names its records by a key, a row
+  // carries its record's key, so it drags in any sort or filter; otherwise
+  // only while the grid shows the query's own order (its place is its record).
+  const keyFields = table.kind === "query" ? (table.key ?? []) : [];
   const rowsDrag =
     table.kind === "query" &&
-    keys.length === 0 &&
-    filters.every((f) => f.field === "");
+    (keyFields.length > 0 ||
+      (keys.length === 0 && filters.every((f) => f.field === "")));
 
   // The count, and (grouped) the group field's values in order.
   useEffect(() => {
@@ -479,6 +487,25 @@ function Grid({
     return c < 0 ? "" : cell(page.columns[c]?.[index % PAGE]);
   };
 
+  // The key of the record a row shows, by the query's key fields.
+  const keyAt = (
+    index: number,
+  ): Record<string, string | number | boolean> | null => {
+    const page = pages.get(Math.floor(index / PAGE));
+    if (!page || keyFields.length === 0) return null;
+    const key: Record<string, string | number | boolean> = {};
+    for (const f of keyFields) {
+      const c = page.schema.fields.findIndex((x) => x.name === f);
+      const v = c < 0 ? null : page.columns[c]?.[index % PAGE];
+      if (v === null || v === undefined) return null;
+      key[f] =
+        typeof v === "string" || typeof v === "number" || typeof v === "boolean"
+          ? v
+          : String(v);
+    }
+    return key;
+  };
+
   // The record a row shows (the grid numbers a query's rows, `gridSql`).
   const recordAt = (index: number): number | null => {
     const v = valueAt(index, RECORD_FIELD);
@@ -507,6 +534,7 @@ function Grid({
         <span style={muted} data-data-count="">
           {t(M.rows, { count })}
         </span>
+        <ViewOf table={table} onOpen={onOpen} />
         {(records?.removed ?? 0) > 0 && (
           <span style={{ ...small, color: status.warn }} data-data-removed="">
             {t(RM.removed, { count: records!.removed })}
@@ -580,6 +608,14 @@ function Grid({
         >
           {t(M.columns)}
         </button>
+        <SaveView
+          service={service}
+          table={table}
+          filters={filters}
+          match={match}
+          sort={keys}
+          onSaved={onOpen}
+        />
         {assets && fields.length > 0 && (
           <PictureColumnToggle
             open={picture !== null}
@@ -885,14 +921,18 @@ function Grid({
                 key={`r:${r.index}`}
                 role="row"
                 data-data-row={r.index}
-                // Editor ADR 291: a record onto a design. Only while the grid
-                // shows the query's own order: a row's place is then its
-                // record number.
+                // Editor ADR 291: a record onto a design, by its key where the
+                // query names one (data ADR 568), else by its place.
                 draggable={rowsDrag}
                 onDragStart={(e) => {
+                  const key = keyAt(r.index);
                   e.dataTransfer.setData(
                     DATA_RECORD_DRAG_TYPE,
-                    JSON.stringify({ query: table.name, record: r.index }),
+                    JSON.stringify({
+                      query: table.name,
+                      record: r.index,
+                      ...(key ? { key } : {}),
+                    }),
                   );
                   e.dataTransfer.setData("text/plain", String(r.index + 1));
                   e.dataTransfer.effectAllowed = "copy";
@@ -1119,6 +1159,7 @@ export function DataPanel() {
           service={service}
           table={table}
           statuses={statuses}
+          onOpen={setActive}
         />
       )}
     </div>

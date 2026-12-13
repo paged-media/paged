@@ -7,13 +7,14 @@
   binding is placed at) and editor
   [ADR 291](../../../../apps/editor/docs/adr/291-the-data-panel.md) (a dropped record is
   a key when its query declares one). The output scope that PM-0023 reserved this number for
-  with it is added to this record when it lands.
-- **Scope:** `data-bundle/src/session.ts` (`queryKey`, `suggestKey`, `setQueryKey`,
-  `resolveFor`, `placedAt`, the record drop's `fixRecord`, the restore), `src/property-session.ts`
-  (`applyProperties`), `src/panels/query-panel.tsx` (the key control), `src/engine.ts`; `data-js`
-  (`query_key`, `suggest_key`, `set_query_key`, `place_binding_at`, `kept_placement`);
-  `paged-data-session` (`core/keys.rs`: `Placement`, `kept_placement`, `placement_of_key`,
-  `suggest_key`, `set_query_key`, `place_binding_at`).
+  with it is added to this record when it lands. Amended 2026-12-13: the output scope is a view.
+- **Scope:** `data-bundle/src/placement.ts` (where a binding resolves, the key methods),
+  `src/session.ts` (its wiring, the record drop's `fixRecord`, the restore),
+  `src/property-session.ts` (`applyProperties`), `src/drop-place.ts` and `src/data-door.ts` (a
+  record by its key), `src/panels/query-panel.tsx` (the key control), `src/engine.ts`; `data-js`
+  (`query_key`, `suggest_key`, `set_query_key`, `place_binding_at`, `kept_placement`,
+  `record_for_key`); `paged-data-session` (`core/keys.rs`: `Placement`, `kept_placement`,
+  `placement_of_key`, `record_for_key`, `suggest_key`, `set_query_key`, `place_binding_at`).
 
 ## Context
 
@@ -53,5 +54,24 @@ same document.
   key, the characterisation that a position shows whatever row is there stays.
 - A record placed by position over a query without a key is not flagged when its row moves; the
   record status counts it, and review before a refresh is ADR 570.
-- The output scope (all records, a view of the grid, the selected records) and `data@1`'s
-  placement by key (extensions ADR 1113) are still to come.
+- A record is also placed by its key: `data@1`'s `placeRecord` takes `{ key }` for a query that
+  names its records (extensions ADR 1113), resolved by the engine (`record_for_key`), and the
+  editor's grid drags a keyed query's rows in any sort or filter with their keys.
+- The output scope (all records, a view of the grid, the selected records) is still to come.
+
+## Amendment (2026-12-13): the output scope is a view
+
+The grid's filter and sort, and the selected records by key, are saved as a **view**: a query of
+its own whose SQL the engine compiles from that definition (`paged-data-store`'s `view_sql`: the
+base query as a subquery under its name, then the grid's own WHERE and ORDER BY clauses, guarded
+like every query). The session keeps the definition (`DocumentPayload.views`), compiles the view
+again whenever its base is defined again or given a key, and names the view's records by its
+base's key; a query given its own SQL is no view any more. A table, a flow and a production run
+over a view read its records in its order on every surface, because they read a query.
+
+The Data panel saves one ("Save as view…", the data door's `saveView`, extensions ADR 1113) and
+says on a view's tab what it is a view of. `modules/data/conformance/views/cases.json` holds the
+grid's `gridSql` and the engine's `view_clauses` to the same text, and the engine's tests hold a
+view to the rows the grid shows. The selected records are part of the definition (`keys`, kept in
+their order); the grid offers no record selection yet: that is the data workspace (ADR 571,
+editor ADR 1245). The bundle's query methods moved to `src/query-defs.ts`.
