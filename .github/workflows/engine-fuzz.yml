@@ -61,9 +61,11 @@ jobs:
     timeout-minutes: 150
     # One crate at a time. With two, the runner stopped answering about an
     # hour into a build that recompiled most of the engine (2026-12-09 and
-    # 2026-12-11, each after a lockfile change: two instrumented crates the
-    # size of paged-mutate together outgrow its memory and swap), while a
-    # build over a warm cache passed in half an hour.
+    # 2026-12-11, each after a lockfile change), while a build over a warm
+    # cache passed in half an hour. The memory watchdog on the build step
+    # measured why (2026-12-13): instrumented, ooxmlsdk alone peaks near
+    # 15 GB, about all of the runner's memory; paged-mutate, paged-canvas and
+    # paged-renderer follow at 2-7 GB.
     env:
       CARGO_BUILD_JOBS: "1"
     steps:
@@ -103,9 +105,15 @@ jobs:
           restore-keys: engine-fuzz-${{ runner.os }}-
       - name: cargo-fuzz
         run: command -v cargo-fuzz >/dev/null || cargo install cargo-fuzz --locked
+      # Under a memory watchdog (tooling/ci/memory-watchdog.sh): a line a
+      # minute with the memory left and the largest compiler, and before the
+      # runner runs out the largest compiler is killed and named, so a build
+      # that outgrows the runner fails with the crate instead of losing the
+      # runner and its log.
       - name: build every target
         run: |
-          cargo +nightly fuzz build --release --fuzz-dir .
+          "$GITHUB_WORKSPACE/tooling/ci/memory-watchdog.sh" \
+            cargo +nightly fuzz build --release --fuzz-dir .
           df -h /
           du -sh target
       - name: collect the binaries

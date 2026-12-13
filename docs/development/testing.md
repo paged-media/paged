@@ -283,7 +283,11 @@ cargo test -- --ignored write_hostile_seeds        # write the built seeds again
 - **Build.** Release semantics: no debug assertions (a dependency's
   `debug_assert!` on a malformed file is not a crash a user meets), overflow
   checks on. `cargo fuzz run --release` in the workflow, `[profile.dev]` of
-  the fuzz workspace for the smoke run.
+  the fuzz workspace for the smoke run. The nightly builds every target once,
+  instrumented, one crate at a time and under a memory watchdog
+  (`tooling/ci/memory-watchdog.sh`): a build that outgrows the runner's memory
+  and swap fails with the crate's name instead of losing the runner and its
+  log.
 
 Not reached by a target: `paged-renderer`'s `container::open_document` itself
 (the crate links the rasterizers; `paged_container` runs its steps through
