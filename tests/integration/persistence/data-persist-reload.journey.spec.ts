@@ -251,6 +251,15 @@ test.describe("journey · paged.data persistence", () => {
       "Record 2 of 3",
       { timeout: 20_000 },
     );
+    // Data ADR 569: the record is drawn on a copy of the page; the document
+    // keeps record 1 until Place this record writes record 2.
+    await expect(page.locator("[data-data-preview-picture] img")).toBeVisible({
+      timeout: 20_000,
+    });
+    expect((await dataFields(page)).map((f) => f.value)).toEqual([
+      "Ada Lovelace",
+    ]);
+    await page.getByRole("button", { name: /^place this record$/i }).click();
     await expect
       .poll(async () => (await dataFields(page)).map((f) => f.value), {
         timeout: 30_000,
