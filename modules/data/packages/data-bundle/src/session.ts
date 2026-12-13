@@ -1061,29 +1061,6 @@ export function createSession(
     sync: () => sync(),
     markDirty: () => markDirty(),
   });
-  const review = refreshReview({
-    engine: () => ensureEngine(),
-    report: (d) => report(d),
-    fields: (source) => readOwnFields(source),
-    kindOf: (id) => bindingKinds.get(id),
-    shownRecord: (id) => shownRecord(id),
-    resolveFor: (e, id) => resolveFor(e, id),
-    syncStatus,
-    markApplied: (writing) =>
-      writing
-        ? markAppliedBeforeWrite(() => self.markApplied())
-        : self.markApplied(),
-    writeFields: (source, writes) => writeFields(source, writes),
-    acceptSource: (id) => self.acceptSource(id),
-    done: (written, kept) => {
-      issuesSoon();
-      state.status = "ready";
-      state.message =
-        tr(STATUS.refreshedFields, { count: written }) +
-        (kept > 0 ? tr(STATUS.keptPinned, { count: kept }) : "");
-    },
-    markDirty: () => markDirty(),
-  });
   const placement = placementState({
     engine: () => engine,
     queries,
@@ -3298,7 +3275,29 @@ export function createSession(
     ...props,
     ...placement.methods,
     ...defs.methods,
-    ...review.methods,
+    ...refreshReview({
+      engine: () => ensureEngine(),
+      report: (d) => report(d),
+      fields: (source) => readOwnFields(source),
+      kindOf: (id) => bindingKinds.get(id),
+      shownRecord: (id) => shownRecord(id),
+      resolveFor: (e, id) => resolveFor(e, id),
+      syncStatus,
+      markApplied: (writing) =>
+        writing
+          ? markAppliedBeforeWrite(() => self.markApplied())
+          : self.markApplied(),
+      writeFields: (source, writes) => writeFields(source, writes),
+      acceptSource: (id) => self.acceptSource(id),
+      done: (written, kept) => {
+        issuesSoon();
+        state.status = "ready";
+        state.message =
+          tr(STATUS.refreshedFields, { count: written }) +
+          (kept > 0 ? tr(STATUS.keptPinned, { count: kept }) : "");
+      },
+      markDirty: () => markDirty(),
+    }).methods,
     ...candidates({
       host,
       engine: () => ensureEngine(),
