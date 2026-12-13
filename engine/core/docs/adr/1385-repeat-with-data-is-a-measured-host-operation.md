@@ -3,10 +3,11 @@
 - **Status:** Accepted 2026-12-13.
 - **Scope:** `paged-renderer` (`BuiltDocument::fitted_bounds`), `paged-canvas`
   (`CanvasModel::laid_out_bounds`), `paged-data-lower` (`repeat`: `plan_repeat`, `settle_copy`;
-  `merge::field_text`), `paged-host` (`data::compose`, `ComposeSpec`), `paged-host-api`
+  `merge::field_text`), `paged-merge` (`compose`, `ComposeSpec`: the one composition),
+  `paged-host` (`data::compose`: the records of the document's own query), `paged-host-api`
   (`DocumentHost::data_compose`, `DataComposeOptions`), `paged-script` (`paged.dataCompose`,
-  `doc.dataCompose`), `paged-cli` (`paged data compose`); plug-ins reach it through `host.model` (a
-  write). Named by [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md)
+  `doc.dataCompose`, with `records` on the document's model), `paged-cli` (`paged data compose`);
+  plug-ins reach it through `host.model` (a write). Named by [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md)
   (D5: composition is a host operation); supersedes, for a repeat group, [data ADR
   554](../../../../modules/data/docs/adr/554-record-flow-pagination.md)'s "height is a model, not a
   measurement".
@@ -49,12 +50,16 @@ read answered how tall a frame came out.
    where the query names key fields, and the page when the run added it), so the next run removes
    exactly what the last one made and the pages it added that are left empty, then composes
    again. A run is one undo step; an error takes everything back.
-6. **One operation on every surface.** `DocumentHost::data_compose` with `DataComposeOptions`
-   (group, query, columns, columnGapPt, rowGapPt, and the data run's sources, date and locale):
-   `paged data compose DOC --group G --query Q [--columns N] [--column-gap PT] [--row-gap PT]
-   [--source ID=FILE] -o OUT [--json]`, `paged.dataCompose(options)`, `doc.dataCompose(options)`,
-   and a plug-in's `host.model` document. The answer: the copies, the pages, what was removed,
-   and each copy's record, key, page and measured height.
+6. **One operation on every surface.** `paged_merge::compose(model, records, spec, keys)` is the
+   composition, beside Data Merge's `merge`. `DocumentHost::data_compose` with
+   `DataComposeOptions` (group, query, columns, columnGapPt, rowGapPt, and the data run's sources,
+   date and locale) reads the records of the document's own query and composes them: `paged data
+   compose DOC --group G --query Q [--columns N] [--column-gap PT] [--row-gap PT] [--source
+   ID=FILE] -o OUT [--json]`, `paged.dataCompose(options)`, `doc.dataCompose(options)`. With
+   `records` (records given whole, and `key`, the fields naming one) a script or a plug-in's
+   `host.model` document composes on the document's model with no host, as `dataMerge({ records
+   })` merges: how the editor repeats the records its data module queried. The answer: the
+   copies, the pages, what was removed, and each copy's record, key, page and measured height.
 
 ## Consequences
 
@@ -71,4 +76,5 @@ read answered how tall a frame came out.
 - Tests: `paged-data-lower` `repeat::tests` (rows, pages, too tall, settling),
   `paged-canvas/tests/it/laid_out_bounds.rs`, `paged-cli/tests/it/repeat_group.rs` (the lighting
   fixture's `author-cards.js`: a long title grows its card, copies continue on an added page and a
-  second run replaces them, a copy taller than a page is refused).
+  second run replaces them, a copy taller than a page is refused), `paged-script/tests/it/
+  data_compose.rs` (records given whole, composed with no host; bad options refused).

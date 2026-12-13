@@ -1899,7 +1899,16 @@
           "reason": "how the command prints its report; a script receives it as a value"
         }
       ],
-      "unflagged": []
+      "unflagged": [
+        {
+          "field": "records",
+          "reason": "the command line composes the records of the document's own query, read from --source; a script hands records it queried"
+        },
+        {
+          "field": "key",
+          "reason": "with --source the recipe's query names its key fields; key goes with records"
+        }
+      ]
     },
     {
       "fields": [

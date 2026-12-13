@@ -647,9 +647,40 @@ pub struct DataComposeOptions {
     pub column_gap_pt: Option<f64>,
     /// Between rows, pt (default 0).
     pub row_gap_pt: Option<f64>,
+    /// Records given whole (a paged.data record set or `{ fields, rows }`):
+    /// composed on the document's model with no host and no sources, how a
+    /// plug-in repeats what it queried; `query` then only names them.
+    pub records: Option<serde_json::Value>,
+    /// The fields that name a record, stamped on its copy, with `records`
+    /// (otherwise the recipe's key of the query).
+    pub key: Vec<String>,
 }
 
 impl DataComposeOptions {
+    /// The composition these options ask for, checked: a group and a query
+    /// named, one copy or more to a row, gaps of zero or more points.
+    pub fn spec(&self) -> Result<paged_merge::ComposeSpec, String> {
+        if self.group.is_empty() || self.query.is_empty() {
+            return Err("name the group to repeat and the query".into());
+        }
+        let gap = |v: Option<f64>, what: &str| match v {
+            Some(g) if !(g.is_finite() && g >= 0.0) => {
+                Err(format!("the {what} gap must be zero or more points"))
+            }
+            other => Ok(other.unwrap_or(0.0)),
+        };
+        Ok(paged_merge::ComposeSpec {
+            group: self.group.clone(),
+            query: self.query.clone(),
+            columns: match self.columns {
+                Some(0) => return Err("a row holds one copy or more".into()),
+                c => c.unwrap_or(1),
+            },
+            column_gap: gap(self.column_gap_pt, "column")?,
+            row_gap: gap(self.row_gap_pt, "row")?,
+        })
+    }
+
     /// The data run the composition reads its records in.
     pub fn run(&self) -> DataApplyOptions {
         DataApplyOptions {

@@ -851,7 +851,17 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("locale", &["locale"]),
             ("allow-origin", &["allowOrigins"]),
         ],
-        unflagged: &[],
+        unflagged: &[
+            (
+                "records",
+                "the command line composes the records of the document's own query, read from \
+                 --source; a script hands records it queried",
+            ),
+            (
+                "key",
+                "with --source the recipe's query names its key fields; key goes with records",
+            ),
+        ],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             ("out", "the file written: doc.save's path"),

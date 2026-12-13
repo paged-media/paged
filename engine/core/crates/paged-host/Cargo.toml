@@ -19,8 +19,6 @@ paged-canvas-wasm = { path = "../paged-canvas-wasm" }
 paged-host-api = { path = "../paged-host-api", features = ["dir-fs", "xml"] }
 # Data merge (engine ADR 1350).
 paged-merge = { path = "../paged-merge" }
-# Repeat with data (engine ADR 1385): the arrangement of measured copies.
-paged-data-lower = { path = "../paged-data-lower" }
 # paged.data's bindings a document carries, read and applied (core ADR
 # 1014), and its batch runner: the data session, its store and its types.
 paged-data-core = { path = "../paged-data-core" }

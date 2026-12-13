@@ -14,6 +14,7 @@ mod advertised_paths_apply;
 mod advertised_values_construct;
 mod anchored_frames_query;
 mod data;
+mod data_compose;
 mod dtp_examples;
 mod embed;
 mod engines;

@@ -618,10 +618,21 @@ pub(crate) fn data_override(_: &JsValue, args: &[JsValue], ctx: &mut Context) ->
 
 /// `paged.dataCompose(options)` → repeat a group once per record of a query
 /// (engine ADR 1385): each copy filled, measured and set in columns and rows
-/// onto the pages it takes; one undo step.
+/// onto the pages it takes; one undo step. With `options.records` (records
+/// given whole, and `key`, the fields naming one) it composes on the
+/// document's model with no host, how a plug-in repeats what it queried.
 pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let opts: paged_host_api::DataComposeOptions =
         options(args.get_or_undefined(0), "dataCompose", ctx)?;
+    if let Some(records) = opts.records.clone() {
+        // Records given whole: composed on the document's model, no host.
+        let spec = opts.spec().map_err(|e| throw("invalidOptions", e, ctx))?;
+        let records =
+            paged_merge::records_from_json(records).map_err(|e| throw("invalidValue", e, ctx))?;
+        let report = crate::with_model(|m| paged_merge::compose(m, &records, &spec, &opts.key))
+            .map_err(|e| throw("composeFailed", e, ctx))?;
+        return json_value(&report, ctx);
+    }
     let doc = doc_arg(&JsValue::undefined(), ctx)?;
     host::touch_doc(doc);
     let out = on_host("repeating a group with data", ctx, |h| {
