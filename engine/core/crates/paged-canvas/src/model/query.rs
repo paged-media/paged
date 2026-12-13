@@ -37,7 +37,51 @@ impl CanvasModel {
         &mut self.scene
     }
 
-    /// v38 (Wave 2, C-2 / S-05) — the frame-chain topology of a story as
+    /// A page item's spread-space box as the last build laid it out
+    /// (engine ADR 1385): an auto-sizing text frame at the extent it was
+    /// fitted to, a group as the union of its members, any other item at
+    /// its authored bounds. `None` when no item has that id.
+    pub fn laid_out_bounds(&self, id: &str) -> Option<paged_model::Bounds> {
+        let fitted = &self.built().fitted_bounds;
+        self.scene.spreads.iter().find_map(|parsed| {
+            let s = &parsed.spread;
+            let hit = |own: &Option<String>| own.as_deref() == Some(id);
+            let item = (s.text_frames.iter().position(|f| hit(&f.self_id)))
+                .map(paged_model::FrameRef::TextFrame)
+                .or_else(|| {
+                    s.rectangles
+                        .iter()
+                        .position(|f| hit(&f.self_id))
+                        .map(paged_model::FrameRef::Rectangle)
+                })
+                .or_else(|| {
+                    s.ovals
+                        .iter()
+                        .position(|f| hit(&f.self_id))
+                        .map(paged_model::FrameRef::Oval)
+                })
+                .or_else(|| {
+                    s.polygons
+                        .iter()
+                        .position(|f| hit(&f.self_id))
+                        .map(paged_model::FrameRef::Polygon)
+                })
+                .or_else(|| {
+                    s.graphic_lines
+                        .iter()
+                        .position(|f| hit(&f.self_id))
+                        .map(paged_model::FrameRef::GraphicLine)
+                })
+                .or_else(|| {
+                    s.groups
+                        .iter()
+                        .position(|g| hit(&g.self_id))
+                        .map(paged_model::FrameRef::Group)
+                })?;
+            laid_out_box(s, fitted, item, 0)
+        })
+    }
+
     /// the wire reports it: the ordered `NextTextFrame` thread,
     /// head-first. Wraps `paged_scene::Document::frame_chain` (which
     /// already finds the chain head + bounds cycles) and decorates each
@@ -258,5 +302,51 @@ impl CanvasModel {
             "combined": combined,
             "stateHash": state,
         })
+    }
+}
+
+/// The spread-space box of `item` on `s`, text frames at their fitted
+/// extent; a group the union of its members (nesting bounded).
+fn laid_out_box(
+    s: &paged_model::Spread,
+    fitted: &HashMap<String, paged_model::Bounds>,
+    item: paged_model::FrameRef,
+    depth: usize,
+) -> Option<paged_model::Bounds> {
+    use paged_model::FrameRef;
+    let boxed = |b, t| Some(crate::hit::transform_bbox(b, t));
+    match item {
+        FrameRef::TextFrame(i) => s.text_frames.get(i).and_then(|f| {
+            let own = f.self_id.as_deref().and_then(|id| fitted.get(id));
+            boxed(own.copied().unwrap_or(f.bounds), f.item_transform)
+        }),
+        FrameRef::Rectangle(i) => s
+            .rectangles
+            .get(i)
+            .and_then(|f| boxed(f.bounds, f.item_transform)),
+        FrameRef::Oval(i) => s
+            .ovals
+            .get(i)
+            .and_then(|f| boxed(f.bounds, f.item_transform)),
+        FrameRef::Polygon(i) => s
+            .polygons
+            .get(i)
+            .and_then(|f| boxed(f.bounds, f.item_transform)),
+        FrameRef::GraphicLine(i) => s
+            .graphic_lines
+            .get(i)
+            .and_then(|f| boxed(f.bounds, f.item_transform)),
+        FrameRef::Group(i) if depth < 32 => s.groups.get(i).and_then(|g| {
+            g.members
+                .iter()
+                .filter_map(|m| laid_out_box(s, fitted, *m, depth + 1))
+                .reduce(|a, b| paged_model::Bounds {
+                    top: a.top.min(b.top),
+                    left: a.left.min(b.left),
+                    bottom: a.bottom.max(b.bottom),
+                    right: a.right.max(b.right),
+                })
+        }),
+        FrameRef::Group(_) | FrameRef::Instance(_) => None,
     }
 }

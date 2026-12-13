@@ -874,9 +874,8 @@ pub(super) fn build_document_inner(
     // three consumers that must agree: the frame-paint pass (the box
     // paints at the fitted extent), the text-wrap collection
     // (neighbours wrap around the fitted box), and the story emit
-    // (the chain composes into a clone carrying the fitted bounds).
-    // Only frames whose fit differs from their authored bounds get an
-    // entry.
+    // (the chain composes into a clone carrying the fitted bounds);
+    // the result keeps them. Only frames whose fit differs get an entry.
     let measurer = auto_size::Measurer::new(
         document,
         options,
@@ -4295,6 +4294,7 @@ pub(super) fn build_document_inner(
         structure_roles,
         grow_passes: 1,
         fresh_pages: fresh,
+        fitted_bounds: auto_sized_bounds,
     })
 }
 

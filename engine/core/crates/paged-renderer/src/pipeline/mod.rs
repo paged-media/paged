@@ -983,9 +983,7 @@ pub struct LineLayout {
     pub frame_id: Option<String>,
     /// Page-local baseline y in pt.
     pub baseline_y_pt: f32,
-    /// Approximate ascent above the baseline in pt. Phase 3 first cut
-    /// derives this as `0.8 × line_height`; real font metrics arrive
-    /// alongside the main-thread fast composer.
+    /// Approximate ascent (`0.8 × line_height`) above the baseline, pt.
     pub ascent_pt: f32,
     /// Approximate descent below the baseline in pt (`0.2 × line_height`).
     pub descent_pt: f32,
@@ -1155,6 +1153,8 @@ pub struct BuiltDocument {
     /// fresh in a build without caches. The frame pass is not tracked: a
     /// caller that changed frames must treat every page as changed.
     pub fresh_pages: Vec<bool>,
+    /// Auto-sizing text frames' fitted inner-coord bounds, where they differ (ADR 1385).
+    pub fitted_bounds: HashMap<String, paged_model::Bounds>,
 }
 
 /// A body story's overset, measured by the pass that dropped it.
