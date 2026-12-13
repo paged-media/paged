@@ -139,6 +139,10 @@ const M = defineMessages("app.dataPanel", {
   sample: "Try it with sample data",
   sampleFailed: "The sample data was not loaded: {reason}",
   asTable: "Drag as table",
+  picked: "{count, plural, one {# record selected} other {# records selected}}",
+  pickedHint:
+    "⌘ or Ctrl-click a row to add or remove it, Shift-click to select a range; Save as view keeps the selected records",
+  clearPicked: "Clear",
   placeInSelection: "Place in selection",
   placeInSelectionHint:
     "Fill the selected group or frame with the chosen record (Enter in the grid; arrow keys choose a record)",
@@ -544,6 +548,45 @@ function Grid({
     );
   };
 
+  // Data ADR 568: records selected in the grid, by key (a query that names
+  // key fields), so a scroll or a refresh keeps them; Save as view keeps
+  // them as the view's records.
+  const [picked, setPicked] = useState<{
+    table: string;
+    keys: Map<string, Record<string, string | number | boolean>>;
+  }>({ table: "", keys: new Map() });
+  const pickedKeys = picked.table === table.name ? picked.keys : new Map();
+  const isPicked = (index: number) => {
+    const key = keyAt(index);
+    return key !== null && pickedKeys.has(JSON.stringify(key));
+  };
+  const pick = (
+    index: number,
+    e: { metaKey: boolean; ctrlKey: boolean; shiftKey: boolean },
+  ) => {
+    const anchor = current;
+    setCurrent(index);
+    if (keyFields.length === 0) return;
+    const next = new Map(
+      e.metaKey || e.ctrlKey || e.shiftKey ? pickedKeys : undefined,
+    );
+    const add = (i: number) => {
+      const key = keyAt(i);
+      if (key) next.set(JSON.stringify(key), key);
+    };
+    if (e.shiftKey && anchor !== null) {
+      for (let i = Math.min(anchor, index); i <= Math.max(anchor, index); i++)
+        add(i);
+    } else if (e.metaKey || e.ctrlKey) {
+      const key = keyAt(index);
+      if (key && !next.delete(JSON.stringify(key))) add(index);
+    } else {
+      setPicked({ table: table.name, keys: new Map() });
+      return;
+    }
+    setPicked({ table: table.name, keys: next });
+  };
+
   // The record a row shows (the grid numbers a query's rows, `gridSql`).
   const recordAt = (index: number): number | null => {
     const v = valueAt(index, RECORD_FIELD);
@@ -659,12 +702,26 @@ function Grid({
               {t(M.placeInSelection)}
             </button>
           )}
+        {pickedKeys.size > 0 && (
+          <span data-data-picked={pickedKeys.size} title={t(M.pickedHint)}>
+            {t(M.picked, { count: pickedKeys.size })}{" "}
+            <button
+              type="button"
+              style={button}
+              data-data-picked-clear=""
+              onClick={() => setPicked({ table: table.name, keys: new Map() })}
+            >
+              {t(M.clearPicked)}
+            </button>
+          </span>
+        )}
         <SaveView
           service={service}
           table={table}
           filters={filters}
           match={match}
           sort={keys}
+          picked={[...pickedKeys.values()]}
           onSaved={onOpen}
         />
         {assets && fields.length > 0 && (
@@ -1020,8 +1077,9 @@ function Grid({
                   e.dataTransfer.effectAllowed = "copy";
                 }}
                 {...recordAttrs(cue, t, rowsDrag ? t(M.rowHint) : undefined)}
-                aria-selected={current === r.index}
-                onClick={() => setCurrent(r.index)}
+                aria-selected={current === r.index || isPicked(r.index)}
+                data-data-row-picked={isPicked(r.index) ? "" : undefined}
+                onClick={(e) => pick(r.index, e)}
                 onDoubleClick={() => {
                   if (!cue.placed || record === null) return;
                   void selectRecord(

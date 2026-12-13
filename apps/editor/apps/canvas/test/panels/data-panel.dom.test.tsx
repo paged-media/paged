@@ -541,6 +541,57 @@ describe("Data panel", () => {
     ).toBe("true");
   });
 
+  test("records selected in the grid, by key, are saved as the view's records [editor-shell.data-panel]", async () => {
+    covers("panel:paged.data");
+    const saved: [string, unknown][] = [];
+    const { scope } = serve(
+      [{ ...TABLE, kind: "query", writable: false, key: ["sku"] }],
+      [],
+      undefined,
+      {
+        async saveView(name, v) {
+          saved.push([name, v]);
+        },
+      },
+    );
+    const h = await mountPanel(DataPanel, {
+      id: "paged.data",
+      document: "none",
+      scope,
+    });
+    await settle();
+    const row = (i: number) => h.root.querySelector(`[data-data-row='${i}']`)!;
+    // A plain click chooses a row: nothing selected to keep.
+    fireEvent.click(row(0));
+    expect(h.root.querySelector("[data-data-picked]")).toBeNull();
+    expect(h.root.querySelector("[data-data-view-save]")).toBeNull();
+    // Shift-click selects the range, ⌘-click takes one out again.
+    fireEvent.click(row(2), { shiftKey: true });
+    fireEvent.click(row(1), { metaKey: true });
+    await settle();
+    expect(
+      h.root
+        .querySelector("[data-data-picked]")
+        ?.getAttribute("data-data-picked"),
+    ).toBe("2");
+    expect(row(1).hasAttribute("data-data-row-picked")).toBe(false);
+    expect(row(2).hasAttribute("data-data-row-picked")).toBe(true);
+    fireEvent.click(h.root.querySelector("[data-data-view-save]")!);
+    const input = h.root.querySelector<HTMLInputElement>(
+      "[data-data-view-name] input",
+    )!;
+    fireEvent.change(input, { target: { value: "picked" } });
+    fireEvent.click(h.root.querySelector("[data-data-view-confirm]")!);
+    await settle();
+    expect(saved).toEqual([
+      ["picked", { base: "products", keys: [{ sku: "A-1" }, { sku: "C-3" }] }],
+    ]);
+    // Clear empties the selection.
+    fireEvent.click(h.root.querySelector("[data-data-picked-clear]")!);
+    await settle();
+    expect(h.root.querySelector("[data-data-picked]")).toBeNull();
+  });
+
   test("the keyboard places a record: a row chosen, a group selected, Enter fills it by the record's key [editor-shell.data-panel]", async () => {
     covers("panel:paged.data");
     const placed: [string, string, unknown][] = [];

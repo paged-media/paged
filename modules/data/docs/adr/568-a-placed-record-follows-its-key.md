@@ -75,3 +75,11 @@ grid's `gridSql` and the engine's `view_clauses` to the same text, and the engin
 view to the rows the grid shows. The selected records are part of the definition (`keys`, kept in
 their order); the grid offers no record selection yet: that is the data workspace (ADR 571,
 editor ADR 1245). The bundle's query methods moved to `src/query-defs.ts`.
+
+## Amendment (2026-12-13): the grid selects records
+
+The Data panel's grid selects records of a query that names key fields: ⌘ or Ctrl-click adds or
+removes a row, Shift-click a range, a plain click chooses one row as before. The selection is kept
+by key, so a scroll or a refresh keeps it, and Save as view keeps the selected records as the
+view's `keys`, with the filter and sort if there are any (`apps/canvas/src/panels/data-panel.tsx`,
+`data-view.tsx`; `test/panels/data-panel.dom.test.tsx`).

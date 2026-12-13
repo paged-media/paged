@@ -75,6 +75,7 @@ export function SaveView({
   filters,
   match,
   sort,
+  picked = [],
   onSaved,
 }: {
   service: DataService;
@@ -82,13 +83,18 @@ export function SaveView({
   filters: readonly FilterRow[];
   match: "all" | "any";
   sort: readonly SortKey[];
+  /** The records selected in the grid, by key: the view keeps only them. */
+  picked?: readonly Record<string, string | number | boolean>[];
   onSaved: (name: string) => void;
 }) {
   const { t } = useStrings();
   const [name, setName] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const filter = filters.filter((f) => f.field !== "");
-  if (!savesViews(service) || (filter.length === 0 && sort.length === 0))
+  if (
+    !savesViews(service) ||
+    (filter.length === 0 && sort.length === 0 && picked.length === 0)
+  )
     return null;
   if (name === null)
     return (
@@ -111,6 +117,7 @@ export function SaveView({
         base: table.name,
         ...(filter.length > 0 ? { filter, match } : {}),
         ...(sort.length > 0 ? { sort } : {}),
+        ...(picked.length > 0 ? { keys: picked } : {}),
       })
       .then(
         () => {
