@@ -106,6 +106,8 @@ export function RecordScrubber({
   onPreview,
   NumericField,
   message,
+  picture = null,
+  onPlace,
 }: {
   /** The record shown, 0-based. */
   index: number;
@@ -115,6 +117,11 @@ export function RecordScrubber({
   onPreview(record: number): void;
   NumericField: React.ComponentType<NumericFieldProps>;
   message: string | null;
+  /** Data ADR 569: the record shown, drawn on a copy of the page in view
+   *  (an image URL), with the stories it would newly leave overset. */
+  picture?: { record: number; url: string; overset: number } | null;
+  /** Write the record shown into the document. */
+  onPlace?: () => void;
 }) {
   const { t } = useStrings();
   const [scrub, setScrub] = useState<number | null>(null);
@@ -192,6 +199,38 @@ export function RecordScrubber({
           />
         </span>
       </div>
+      {picture ? (
+        <figure data-data-preview-picture="" style={{ ...column, margin: 0 }}>
+          <img
+            src={picture.url}
+            alt={t(WORKFLOW.previewAlt, { n: picture.record + 1 })}
+            style={{ maxWidth: "100%", border: "1px solid var(--pg-border)" }}
+          />
+          {picture.overset > 0 ? (
+            <figcaption
+              data-data-preview-overset=""
+              role="status"
+              style={muted}
+            >
+              {t(WORKFLOW.previewOverset, { count: picture.overset })}
+            </figcaption>
+          ) : null}
+        </figure>
+      ) : null}
+      {onPlace ? (
+        <div style={row}>
+          <button
+            type="button"
+            data-data-place-record=""
+            title={t(WORKFLOW.placeRecordTitle)}
+            disabled={total === 0}
+            onClick={onPlace}
+            style={button}
+          >
+            {t(WORKFLOW.placeRecord)}
+          </button>
+        </div>
+      ) : null}
       {message ? (
         <span style={muted} data-data-step-msg="">
           {message}

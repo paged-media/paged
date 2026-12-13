@@ -4559,6 +4559,11 @@ export interface PreviewReport {
      * The pages the copy has after the write.
      */
     pages?: number;
+    /**
+     * The asked page of the copy, drawn (a PNG), when the query asked for
+     * one and the page exists.
+     */
+    snapshot?: SnapshotPng;
 }
 
 /**
@@ -4806,6 +4811,14 @@ export interface PageFact {
  * from.
  */
 export type AddressKind = "doc" | "textFrame" | "rectangle" | "oval" | "polygon" | "graphicLine" | "group" | "instance" | "frame" | "page" | "spread" | "layer" | "master" | "story" | "storyRange" | "field" | "table" | "cell" | "style" | "swatch" | "gradient" | "colorGroup" | "numberingList" | "guide" | "condition" | "conditionSet" | "section" | "hyperlink" | "textVariable" | "plugin" | "handle";
+
+/**
+ * The page a dry run draws, and how wide.
+ */
+export interface PreviewSnapshot {
+    pageId: PageId;
+    targetWidthPx: number;
+}
 
 /**
  * The report of one import or export.
@@ -5555,6 +5568,12 @@ export interface PreviewQuery {
      * A story to answer the line evidence of after the write.
      */
     story?: string;
+    /**
+     * A page of the copy to draw after the write (engine ADR 1382): what a
+     * record would look like, as a picture, while the document stays as it
+     * is.
+     */
+    snapshot?: PreviewSnapshot;
 }
 
 /**

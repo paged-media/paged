@@ -263,3 +263,9 @@ A click or the arrow keys choose a grid row (`aria-selected`); Enter in the grid
 selection", fills the one selected group or frame with its record through the data door's
 `placeRecord`, by the record's key where the query names one and by its number while the grid
 shows the query's own order, the cases in which the row drags. A refusal is said in the panel.
+
+## Amendment 2026-12-13 (data ADR 569): a stepped record is shown, not placed
+
+The record preview no longer writes: a stepped record is drawn on a copy of the page in view,
+and only "Place this record" places it (and saves it as the session's stepped record), so the
+amendment of 2026-10-25 holds for a placed record only.

@@ -51,6 +51,21 @@ pub struct PreviewQuery {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     #[tsify(optional)]
     pub story: Option<String>,
+    /// A page of the copy to draw after the write (engine ADR 1382): what a
+    /// record would look like, as a picture, while the document stays as it
+    /// is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub snapshot: Option<PreviewSnapshot>,
+}
+
+/// The page a dry run draws, and how wide.
+#[derive(Debug, Clone, Serialize, Deserialize, Tsify)]
+#[tsify(into_wasm_abi, from_wasm_abi, missing_as_null)]
+#[serde(rename_all = "camelCase")]
+pub struct PreviewSnapshot {
+    pub page_id: paged_renderer::PageId,
+    pub target_width_px: u32,
 }
 
 /// The answer to `RequestPreview`.
@@ -88,6 +103,11 @@ pub struct PreviewReport {
     /// The pages the copy has after the write.
     #[serde(default)]
     pub pages: usize,
+    /// The asked page of the copy, drawn (a PNG), when the query asked for
+    /// one and the page exists.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    #[tsify(optional)]
+    pub snapshot: Option<crate::snapshot::SnapshotPng>,
 }
 
 /// A refusal in words: the error's own sentence, as a refused write
@@ -127,6 +147,7 @@ impl CanvasModel {
             overset: Vec::new(),
             overset_before: overset_before.clone(),
             pages: self.page_count(),
+            snapshot: None,
         };
         let mut copy = match self.sandbox() {
             Ok(copy) => copy,
@@ -193,6 +214,27 @@ impl CanvasModel {
                 .collect(),
             overset_before,
             pages: copy.page_count(),
+            snapshot: query.snapshot.as_ref().and_then(|s| draw(&copy, s)),
         }
     }
+}
+
+/// The asked page of a dry run's copy, drawn as the document's snapshots
+/// are (no editor markers).
+#[cfg(feature = "cpu")]
+fn draw(copy: &CanvasModel, s: &PreviewSnapshot) -> Option<crate::snapshot::SnapshotPng> {
+    crate::snapshot::render_snapshot_png_hiding(
+        copy,
+        &s.page_id,
+        s.target_width_px,
+        None,
+        &[],
+        false,
+    )
+    .ok()
+}
+
+#[cfg(not(feature = "cpu"))]
+fn draw(_: &CanvasModel, _: &PreviewSnapshot) -> Option<crate::snapshot::SnapshotPng> {
+    None
 }

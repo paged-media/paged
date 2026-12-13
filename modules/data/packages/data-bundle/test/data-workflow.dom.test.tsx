@@ -270,6 +270,31 @@ describe("data workflow parts", () => {
     ).toBe(true);
   });
 
+  it("the record shown is a picture of a copy; Place this record writes it (data ADR 569)", () => {
+    let placed = 0;
+    const r = render(
+      <RecordScrubber
+        index={1}
+        total={5}
+        canRun
+        onPreview={() => {}}
+        NumericField={FALLBACK_WIDGETS.NumericField}
+        message={null}
+        picture={{ record: 1, url: "data:image/png;base64,AAAA", overset: 1 }}
+        onPlace={() => placed++}
+      />,
+    );
+    const img = r.container.querySelector(
+      "[data-data-preview-picture] img",
+    ) as HTMLImageElement;
+    expect(img.alt).toBe("Record 2 on a copy of the page in view");
+    expect(
+      r.container.querySelector("[data-data-preview-overset]")!.textContent,
+    ).toBe("1 story would overflow with this record");
+    fireEvent.click(r.container.querySelector("[data-data-place-record]")!);
+    expect(placed).toBe(1);
+  });
+
   it("an outlier row previews its record", () => {
     const previewed: number[] = [];
     const outliers = findOutliers([

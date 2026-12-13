@@ -1,6 +1,6 @@
 # ADR 1382 — A candidate is a data apply on a copy of the document
 
-- **Status:** Accepted 2026-12-13. Amended 2026-12-13: the dry run answers what it would leave overset.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-13: the dry run answers what it would leave overset. Amended 2026-12-13: a dry run draws a page of its copy.
 - **Scope:** `paged-host` (`DocSession::sandbox`; `data::candidate`, `data/candidate.rs`),
   `paged-host-api` (`DocumentHost::data_candidate`, unsupported by default), `paged-script`
   (`paged.dataCandidate`, `doc.dataCandidate`), `paged-cli` (`paged data candidate`), the parity
@@ -43,3 +43,10 @@ data module plans (ADR 1310): `PreviewReport` gains `overset` (the stories the w
 overset), `oversetBefore` (those overset now) and `pages`, additive fields (no protocol bump).
 Plug-ins reach it as `host.document.dryRun` (extensions ADR 1113); the data module's overflow
 check is its first user (data ADR 566, amendment).
+
+## Amendment (2026-12-13): a dry run draws a page of its copy
+
+`PreviewQuery.snapshot` (`PreviewSnapshot { pageId, targetWidthPx }`) asks the dry run to draw a
+page of its copy as the document's snapshots are drawn (no editor markers); `PreviewReport.snapshot`
+answers the PNG. Additive fields (no protocol bump), on the CPU rasterizer. Data ADR 569's record
+preview is its first user.

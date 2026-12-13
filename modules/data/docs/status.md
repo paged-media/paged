@@ -55,7 +55,7 @@ transforms and asset actions run in the engine's script interpreter. On `main`:
   refresh keeps it; over a query with a key it is placed by its key and follows it, data ADR
   568, extensions ADR 1113), a view saved from the grid's filter and sort (`saveView`: a query
   the engine compiles and compiles again when its base changes, `src/query-defs.ts`, data ADR
-  568), and the first run's sample data (`loadSample`: a made-up product list
+  568), a record previewed on a copy of the page in view and placed only by Place this record (`src/candidates.ts`, data ADR 569), and the first run's sample data (`loadSample`: a made-up product list
   as `sample_products` and the query `sample`; `src/drop-place.ts`).
 
 The Data panel and the bind popover (editor ADRs 291, 292) are built in the editor

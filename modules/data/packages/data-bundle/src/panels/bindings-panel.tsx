@@ -64,6 +64,7 @@ import {
   type Outlier,
 } from "../outliers";
 import { workflowStates, type WorkflowStepId } from "../workflow";
+import { pngDataUrl } from "../candidates";
 import {
   OutlierFinder,
   RecordScrubber,
@@ -520,6 +521,11 @@ export function makeBindingsPanel(
     const [scanning, setScanning] = useState(false);
     const [checking, setChecking] = useState(false);
     const [unchecked, setUnchecked] = useState(false);
+    const [picture, setPicture] = useState<{
+      record: number;
+      url: string;
+      overset: number;
+    } | null>(null);
     const [published, setPublished] = useState(false);
     const rootRef = useRef<HTMLDivElement | null>(null);
     // §9 field-mapping wizard: the engine's column → binding suggestions.
@@ -653,7 +659,9 @@ export function makeBindingsPanel(
      *  preview (the SAME lower lanes a batch run uses). Re-reads the record
      *  count so the "of N" bound stays honest after a refresh; a query that
      *  has not run yet runs first. */
-    async function stepTo(next: number): Promise<void> {
+    /** The record `next` of the picked query, clamped, after running the
+     *  query when it has not run; null (and why, said) when it has none. */
+    async function recordOf(next: number): Promise<number | null> {
       const q = ensurePicked();
       let total = q ? ((await session.recordCount(q)) ?? 0) : 0;
       if (q && total === 0) {
@@ -663,14 +671,40 @@ export function makeBindingsPanel(
       if (total === 0) {
         setStepMsg(t(M.noRecordsYet));
         refresh();
-        return;
+        return null;
       }
       setStepMsg(null);
       const clamped = Math.max(0, Math.min(next, total - 1));
       session.setPreviewPosition(q!, clamped);
-      // Preview every wired binding against the chosen record.
+      return clamped;
+    }
+
+    // Data ADR 569: stepping shows the record on a copy of the page in view;
+    // the document is not written. Place this record writes it.
+    async function showRecord(next: number): Promise<void> {
+      const record = await recordOf(next);
+      if (record === null) return;
+      const drawn = await session.pictureAt(record, 480);
+      if (drawn) {
+        setPicture({
+          record,
+          url: pngDataUrl(drawn.png),
+          overset: drawn.overset.length,
+        });
+      } else {
+        setPicture(null);
+        setStepMsg(t(WORKFLOW.previewUnavailable));
+      }
+      refresh();
+    }
+
+    /** Write record `next` into every wired binding (one record placed). */
+    async function stepTo(next: number): Promise<void> {
+      const record = await recordOf(next);
+      if (record === null) return;
+      setPicture(null);
       for (const id of session.getState().bindings) {
-        await session.previewRecord(id, clamped);
+        await session.previewRecord(id, record);
       }
       refresh();
     }
@@ -1430,9 +1464,11 @@ export function makeBindingsPanel(
               index={previewIndex}
               total={recordTotal}
               canRun={!!stepQuery}
-              onPreview={(n) => void stepTo(n)}
+              onPreview={(n) => void showRecord(n)}
               NumericField={host.widgets.NumericField}
               message={stepMsg}
+              picture={picture?.record === previewIndex ? picture : null}
+              onPlace={() => void stepTo(previewIndex)}
             />
             <OutlierFinder
               outliers={outliers}
@@ -1441,7 +1477,7 @@ export function makeBindingsPanel(
               onScan={() => void scanOutliers()}
               onCheckOverflow={() => void checkOverflow()}
               unchecked={unchecked}
-              onPreview={(n) => void stepTo(n)}
+              onPreview={(n) => void showRecord(n)}
               current={recordTotal > 0 ? previewIndex : null}
             />
             <small style={note} data-data-badges-hint>

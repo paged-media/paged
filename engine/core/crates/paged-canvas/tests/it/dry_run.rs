@@ -84,6 +84,7 @@ fn a_union_previews_its_result_and_changes_nothing() {
         mutation: union.clone(),
         items: vec![a.clone(), b.clone()],
         story: None,
+        snapshot: None,
     });
     assert!(preview.applied, "{:?}", preview.refused);
     // The kept item holds the result; the other is consumed.
@@ -119,6 +120,7 @@ fn a_region_verb_previews_the_items_it_would_mint() {
         },
         items: vec![a, b],
         story: None,
+        snapshot: None,
     });
     assert!(preview.applied, "{:?}", preview.refused);
     // Two overlapping squares divide into three regions.
@@ -141,6 +143,7 @@ fn a_refused_write_says_why_and_changes_nothing() {
         },
         items: Vec::new(),
         story: None,
+        snapshot: None,
     });
     assert!(!preview.applied);
     assert!(preview.refused.is_some_and(|r| !r.is_empty()));
@@ -191,10 +194,18 @@ fn a_write_that_overfills_a_frame_names_its_story_and_changes_nothing() {
         },
         items: Vec::new(),
         story: None,
+        snapshot: Some(paged_canvas::preview::PreviewSnapshot {
+            page_id: PageId(m.pages()[0].self_id.clone()),
+            target_width_px: 120,
+        }),
     });
     assert!(report.applied, "{:?}", report.refused);
     assert!(report.overset.contains(&story), "{report:?}");
     assert!(!report.overset_before.contains(&story), "{report:?}");
     assert_eq!(report.pages, m.page_count());
+    // The copy's page, drawn.
+    let png = report.snapshot.as_ref().expect("a snapshot");
+    assert_eq!(png.width_px, 120);
+    assert!(png.png_bytes.starts_with(b"\x89PNG"), "not a PNG");
     assert_eq!(state(&m), before, "the dry run changed the document");
 }

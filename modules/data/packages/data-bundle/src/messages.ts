@@ -700,6 +700,14 @@ export const WORKFLOW = defineMessages("data.workflow", {
   rendering: "Rendering…",
   renderTitle:
     "Try the records with the longest values on a copy of the document and note the ones whose text overflows; the document is not changed",
+  placeRecord: "Place this record",
+  placeRecordTitle:
+    "Write the record shown into the document's fields (one undo step); the preview above writes nothing",
+  previewAlt: "Record {n} on a copy of the page in view",
+  previewOverset:
+    "{count, plural, one {# story} other {# stories}} would overflow with this record",
+  previewUnavailable:
+    "This editor cannot show a record without writing it: use Place this record.",
   overflowUnchecked:
     "Overflow was not checked: this editor cannot try records on a copy of the document.",
   noOutliers:

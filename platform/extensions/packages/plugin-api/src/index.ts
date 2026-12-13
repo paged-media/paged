@@ -432,7 +432,7 @@ export type {
 } from "./wire.js";
 
 // `host.document.dryRun`'s query and answer (engine ADRs 1310, 1382).
-export type { PreviewQuery, PreviewReport } from "./wire.js";
+export type { PreviewQuery, PreviewReport, PreviewSnapshot } from "./wire.js";
 
 // Engine ADR 1037 — one step of an image frame's filter stack, the item of
 // the `imageAdjustments` value `frameImageAdjustments` carries.

@@ -6,7 +6,7 @@ import { describe, expect, it } from "bun:test";
 
 import type { BundleHost, PreviewQuery } from "@paged-media/plugin-api";
 
-import { overflowCheck } from "../overflow";
+import { candidates } from "../candidates";
 import type { DataEngineLike } from "../engine";
 
 const FIELDS = [
@@ -32,6 +32,7 @@ function fixture(opts: {
   dryRun?: boolean;
   overset?: string[];
   before?: string[];
+  page?: string | null;
 }) {
   const tried: PreviewQuery[] = [];
   const mutated: unknown[] = [];
@@ -53,12 +54,27 @@ function fixture(opts: {
           overset: opts.overset ?? [],
           oversetBefore: opts.before ?? [],
           pages: 1,
+          ...(query.snapshot
+            ? {
+                snapshot: {
+                  pageId: query.snapshot.pageId,
+                  widthPx: query.snapshot.targetWidthPx,
+                  heightPx: 300,
+                  layoutGeneration: 0,
+                  numberingGeneration: 0,
+                  pngBytes: [0x89, 0x50, 0x4e, 0x47],
+                },
+              }
+            : {}),
         };
       },
       async mutate(m: unknown) {
         mutated.push(m);
         return { applied: true };
       },
+    },
+    viewport: {
+      activePage: () => (opts.page === undefined ? "p1" : opts.page),
     },
   } as unknown as BundleHost;
   const values: Record<string, string> = {
@@ -73,7 +89,7 @@ function fixture(opts: {
       text: values[`${id}@${record}`],
     }),
   } as unknown as DataEngineLike;
-  const check = overflowCheck({
+  const check = candidates({
     host,
     engine: async () => engine,
     fields: async () => FIELDS,
@@ -107,5 +123,21 @@ describe("the overflow check tries a record on a copy [data.bind.preview-step]",
     expect(await check.newlyOversetAt(1)).toBeNull();
     expect(tried).toEqual([]);
     expect(mutated).toEqual([]);
+  });
+
+  it("draws the page in view with the record on a copy (data ADR 569)", async () => {
+    const { check, tried, mutated } = fixture({ overset: ["u12"] });
+    const drawn = await check.pictureAt(1, 480);
+    expect(drawn).toMatchObject({
+      record: 1,
+      widthPx: 480,
+      heightPx: 300,
+      overset: ["u12"],
+    });
+    expect([...drawn!.png.slice(0, 4)]).toEqual([0x89, 0x50, 0x4e, 0x47]);
+    expect(tried[0]!.snapshot).toEqual({ pageId: "p1", targetWidthPx: 480 });
+    expect(mutated).toEqual([]);
+    // No page in view: nothing to draw.
+    expect(await fixture({ page: null }).check.pictureAt(1, 480)).toBeNull();
   });
 });

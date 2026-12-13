@@ -127,7 +127,7 @@ import {
 import { propertyMethods, type PropertyMethods } from "./property-session";
 import { placementState, type RecordKeyMethods } from "./placement";
 import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
-import { overflowCheck, type OverflowMethods } from "./overflow";
+import { candidates, type CandidateMethods } from "./candidates";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -516,7 +516,7 @@ export interface DataSourceSession
     PropertyMethods,
     RecordKeyMethods,
     QueryDefMethods,
-    OverflowMethods,
+    CandidateMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -3288,7 +3288,7 @@ export function createSession(
     ...props,
     ...placement.methods,
     ...defs.methods,
-    ...overflowCheck({
+    ...candidates({
       host,
       engine: () => ensureEngine(),
       fields: () => readOwnFields("preview"),
