@@ -66,3 +66,29 @@ fn an_expression_is_previewed_at_a_record__feat__editor_shell_bind_popover() {
     // Nothing was defined.
     assert!(s.payload().bindings.is_empty());
 }
+
+/// The fields a binding reads (the data door's status, editor ADR 291): the
+/// engine's parse, so a function's name, a string's words and a table's
+/// columns are told apart as the evaluator tells them.
+#[test]
+fn a_binding_reads_the_fields_its_expressions_name__feat__plugin_platform_data_door() {
+    let mut s = DataSession::new(0);
+    for b in [
+        serde_json::json!({ "id": "v", "kind": "variable", "target": "v", "query": "q",
+            "expr": r#"IF(cat = "Sale price", MM(weight) * 2, price)"# }),
+        serde_json::json!({ "id": "s", "kind": "variable", "target": "s", "query": "q",
+            "expr": "'it''s' & name" }),
+        serde_json::json!({ "id": "t", "kind": "table", "region": "fr", "query": "q",
+            "columns": [{ "header": "Name", "expr": "name" }, { "header": "Net", "expr": "price / 1.2" }] }),
+    ] {
+        s.define_binding(serde_json::from_value(b).unwrap());
+    }
+    let reads = |id: &str| s.binding_reads(&data_core::BindingId::from(id));
+    assert_eq!(
+        reads("v"),
+        Some(vec!["cat".into(), "price".into(), "weight".into()])
+    );
+    assert_eq!(reads("s"), Some(vec!["name".into()]));
+    assert_eq!(reads("t"), Some(vec!["name".into(), "price".into()]));
+    assert_eq!(reads("nope"), None);
+}

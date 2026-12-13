@@ -184,6 +184,18 @@ describe.skipIf(!ready && !required)(
       const st = (await consumer.data.status()).find((x) => x.id === b.id);
       expect(st).toMatchObject({ kind: "property", query: "q", fields: [] });
       expect(["linked", "unresolved", "stale"]).toContain(st!.status);
+      // The fields an expression reads are the engine's parse: not a
+      // function's name, not a string's words.
+      const reads = await consumer.data.bind({
+        target: "rectangle:urect",
+        path: "frameStrokeWeight",
+        query: "q",
+        expr: 'IF(sku = "stock price", MAX(stock, 1), price)',
+      });
+      expect(
+        (await consumer.data.status()).find((x) => x.id === reads.id)?.fields,
+      ).toEqual(["price", "sku", "stock"]);
+      await consumer.data.unbind(reads.id);
       // Read the data again and update the document: each query runs once.
       ingested.length = 0;
       await consumer.data.refresh();

@@ -344,6 +344,8 @@ export interface DataEngineLike {
   record_status?(query: string, opts: unknown): unknown;
   /** Check an expression: `{ ok, error?, fields, unknownFields }`. */
   check_expression?(src: string, query?: string | null): unknown;
+  /** Every field a binding reads, parsed by the engine, or null. */
+  binding_reads?(binding: string): string[] | null;
   /** §9.5: which records a condition fires on, `{ fires, total, error? }`. */
   preview_condition?(query: string, when: string): unknown;
   /** A per-record binding's display text for a record, without re-linking. */

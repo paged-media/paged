@@ -1526,23 +1526,11 @@ impl DataSession {
             .iter()
             .filter_map(|q| self.engine.result(&q.id).map(|r| (q.id.clone(), r)))
             .collect();
-        let templates: HashMap<String, Vec<String>> = self
-            .templates
-            .iter()
-            .map(|t| {
-                let reads = t
-                    .fields
-                    .iter()
-                    .flat_map(|f| data_expr::field_refs(&f.expr))
-                    .collect();
-                (t.id.to_string(), reads)
-            })
-            .collect();
         crate::review::row_diffs(
             &self.applied_rows,
             &current,
             &self.bindings,
-            &templates,
+            &self.template_reads(),
             opts,
         )
     }

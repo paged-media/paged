@@ -3094,6 +3094,7 @@ export function createSession(
         };
       return e.evaluate_at(query, expr, record);
     },
+    bindingReads: (id) => engine?.binding_reads?.(id) ?? null,
     bindings: () =>
       ((engine?.payload() as { bindings?: unknown[] } | undefined)?.bindings ??
         []) as ReturnType<Parameters<typeof createDataDoor>[0]["bindings"]>,

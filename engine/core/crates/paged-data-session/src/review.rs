@@ -291,7 +291,7 @@ pub fn kind_name(b: &Binding) -> &'static str {
 
 /// Every field a binding's expressions read (a record flow reads its
 /// template's fields, which the caller supplies by template id).
-fn binding_reads(b: &Binding, templates: &HashMap<String, Vec<String>>) -> Vec<String> {
+pub(crate) fn binding_reads(b: &Binding, templates: &HashMap<String, Vec<String>>) -> Vec<String> {
     let mut reads = match b {
         Binding::Variable { expr, .. }
         | Binding::Image { expr, .. }

@@ -130,6 +130,9 @@ export interface DataDoorDeps {
   ): void;
   /** Read the data again and lower every binding (the panel's Update). */
   refresh(): Promise<void>;
+  /** Every field binding `id` reads, parsed by the engine (a table's
+   *  columns, a flow's template, a rule's condition), or null. */
+  bindingReads(id: string): string[] | null;
   /** The defined bindings as the engine payload carries them. */
   bindings(): readonly {
     id: string;
@@ -152,23 +155,6 @@ export interface DataDoor {
 }
 
 const STATUSES = new Set(["linked", "stale", "pinned", "overridden", "error"]);
-
-/** The fields a binding's expressions read: the bare names in them, not a
- *  function's name (followed by "(") and not inside a string. */
-export function fieldsRead(b: Record<string, unknown>): string[] {
-  const texts: string[] = [];
-  for (const k of ["expr", "when"])
-    if (typeof b[k] === "string") texts.push(b[k] as string);
-  const out = new Set<string>();
-  for (const text of texts) {
-    const bare = text.replace(/"(?:[^"]|"")*"|'(?:[^']|'')*'/g, " ");
-    for (const m of bare.matchAll(/\b[A-Za-z_][A-Za-z0-9_]*\b(?!\s*\()/g)) {
-      const w = m[0];
-      if (!/^(TRUE|FALSE|AND|OR|NOT)$/i.test(w)) out.add(w);
-    }
-  }
-  return [...out];
-}
 
 /** Whether `sql` names `table` as a word (bare or double-quoted). */
 function namesTable(sql: string, table: string): boolean {
@@ -366,7 +352,7 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
           id: b.id,
           kind: b.kind,
           ...(typeof b.query === "string" ? { query: b.query } : {}),
-          fields: fieldsRead(b),
+          fields: deps.bindingReads(b.id) ?? [],
           status,
         });
       }

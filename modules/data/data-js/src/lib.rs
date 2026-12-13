@@ -823,6 +823,13 @@ mod wasm {
             to_js(&self.session.check_expression(src, q.as_ref())).unwrap_or(JsValue::NULL)
         }
 
+        /// Every field binding `binding` reads, parsed by the engine (a
+        /// table's columns, a flow's template, a rule's condition), or
+        /// `null` for no such binding.
+        pub fn binding_reads(&self, binding: &str) -> JsValue {
+            to_js(&self.session.binding_reads(&BindingId::from(binding))).unwrap_or(JsValue::NULL)
+        }
+
         /// Which records a condition fires on (`{ fires, total, error? }`).
         pub fn preview_condition(&self, query: &str, when: &str) -> Result<JsValue, JsValue> {
             let out = self

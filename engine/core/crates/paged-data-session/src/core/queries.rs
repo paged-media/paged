@@ -32,6 +32,32 @@ use super::{ConditionPreview, DataSession, SessionError};
 impl DataSession {
     /// Check an expression: does it parse, which fields does it read, and —
     /// given a query with a result — which of those the result lacks.
+    /// Every field binding `id` reads, from its parsed expressions (a table's
+    /// columns, a record flow's template and grouping, a rule's condition);
+    /// `None` for no such binding.
+    pub fn binding_reads(&self, id: &data_core::BindingId) -> Option<Vec<String>> {
+        let def = self.bindings.iter().find(|d| &d.id == id)?;
+        Some(crate::review::binding_reads(
+            &def.binding,
+            &self.template_reads(),
+        ))
+    }
+
+    /// Each template's fields, by template id: what a record flow reads.
+    pub(super) fn template_reads(&self) -> std::collections::HashMap<String, Vec<String>> {
+        self.templates
+            .iter()
+            .map(|t| {
+                let reads = t
+                    .fields
+                    .iter()
+                    .flat_map(|f| data_expr::field_refs(&f.expr))
+                    .collect();
+                (t.id.to_string(), reads)
+            })
+            .collect()
+    }
+
     pub fn check_expression(&self, src: &str, query: Option<&QueryId>) -> crate::review::ExprCheck {
         crate::review::check_expression(src, query.and_then(|q| self.engine.result(q)))
     }
