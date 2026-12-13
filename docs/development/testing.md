@@ -278,13 +278,17 @@ cargo test -- --ignored write_hostile_seeds        # write the built seeds again
   it shows: the smoke run reports it as open instead of running it
   (`ENGINE_FUZZ_KNOWN=1 cargo test` runs it), and the nightly run keeps it
   out of the corpus; the fix removes the line.
-- **Budget.** Nightly, ten minutes a target, a 60 s timeout for one input,
-  2 GB of memory, inputs up to 1 MiB. Never on a push.
+- **Budget.** Nightly, 13.5 minutes a target (about the inputs of ten
+  minutes at one codegen unit: the build's sixteen run about a quarter
+  slower), a 60 s timeout for one input, 2 GB of memory, inputs up to 1 MiB.
+  Never on a push.
 - **Build.** Release semantics: no debug assertions (a dependency's
   `debug_assert!` on a malformed file is not a crash a user meets), overflow
   checks on. `cargo fuzz run --release` in the workflow, `[profile.dev]` of
   the fuzz workspace for the smoke run. The nightly builds every target once,
-  instrumented, one crate at a time and under a memory watchdog
+  instrumented, with sixteen codegen units a crate (`--codegen-units 16`; with
+  cargo-fuzz's default of one, ooxmlsdk's generated DOM alone took about all
+  of a hosted runner's memory) and under a memory watchdog
   (`tooling/ci/memory-watchdog.sh`): a build that outgrows the runner's memory
   and swap fails with the crate's name instead of losing the runner and its
   log.
