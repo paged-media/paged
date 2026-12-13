@@ -2,7 +2,7 @@ $ paged data candidate bound.paged --source products=products.csv --record 1
 --- exit: 0
 --- stdout
 pages	1
-preflight	0 error(s), 0 warning(s)
+preflight	1 error(s), 0 warning(s)
 digest	16629067488067253278
 --- stderr
 query leak did not run: not run: the table function read_csv() reads files or URLs — import the data as a source and query its table

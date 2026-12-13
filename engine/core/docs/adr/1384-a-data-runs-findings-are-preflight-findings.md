@@ -1,0 +1,41 @@
+# ADR 1384 — A data run's findings are preflight findings, with the data they are about
+
+- **Status:** Accepted 2026-12-13.
+- **Scope:** `paged-preflight` (`Finding::context`, `FindingContext`; `data`: `DATA_RULES`,
+  `data_findings`, `add_data`), `paged-data-session` (`Placement::Unresolved::cause`,
+  `keys::Unresolved`), `paged-host` (the apply row's `code`; `data::problems` and the candidate's
+  preflight read the data findings). Reserved by
+  [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md);
+  amends [ADR 1352](1352-a-document-is-preflighted-against-pageds-profile.md) and
+  [ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md).
+
+## Context
+
+A data run reported what went wrong in its own shape (`failed`, `queries`, `missingSources`),
+`--strict` read that shape with its own rule (ADR 1383), and the publication check (ADR 1352)
+knew nothing of data: an overset story was found, but not the record that overflowed it. A kept
+key that is gone and one held by two records failed alike, told apart only by the words of the
+reason. Each consumer (the strict command, a candidate, the data module's issues) would have
+read the run its own way.
+
+## Decision
+
+1. **One set of data rules.** `paged_preflight::data` turns a data run's report into findings:
+   `data.source.missing`, `data.query.failed`, `data.key.missing`, `data.key.duplicate`,
+   `data.binding.failed` (errors) and `data.binding.notHeadless` (a warning). `--strict`'s
+   problems are these findings' messages, so the strict rule and the check are one.
+2. **A finding names its data.** `Finding::context` carries the binding, the query, the record
+   and the record's key when a data run found it. In a candidate, each `text.overset` finding
+   names the record (or key) the copy was made for.
+3. **A cause, not a sentence.** An unresolved placement says why as `cause` (`keyMissing`,
+   `keyDuplicate`), and the apply row carries it as `code`: the check reads the code, the user
+   reads the reason.
+4. A candidate's `preflight` is the copy's preflight with the run's findings added; its `ok`,
+   `errors` and `warnings` count both.
+
+## Consequences
+
+- The data module's issues (data ADR 564) and the editor's publication health can become views
+  of this report; the `contract` profile and the remaining data rules (missing values, pictures'
+  resolution, records left unplaced, coverage over every scoped record) follow with the full
+  check.

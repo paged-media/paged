@@ -52,6 +52,7 @@ use data_core::{
     Binding, BindingId, ColorIntent, ImageReference, ImageStatus, ImgFit, PropertyOutcome,
     RecordKey, StyleAction, TargetRef,
 };
+use data_session::core::keys::Unresolved;
 use data_session::core::{DataSession, LoweredOutput};
 use data_session::labels::{
     document_recipe, label_data, restore_from_labels, sources_to_relink, ElementRef, HostFacts,
@@ -270,6 +271,10 @@ pub struct Applied {
     /// That record's key (`sku=P-101`), when the binding keeps one.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub key: Option<String>,
+    /// Why it failed, as a code a check reads (`keyMissing`,
+    /// `keyDuplicate`; engine ADR 1384), when the failure has one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub code: Option<&'static str>,
 }
 
 impl Applied {
@@ -283,11 +288,19 @@ impl Applied {
             message: None,
             record: None,
             key: None,
+            code: None,
         }
     }
     fn because(mut self, message: impl Into<String>) -> Self {
         self.message = Some(message.into());
         self
+    }
+
+    /// A binding that resolves nowhere: why, and the cause's code.
+    fn unresolved(binding: &str, reason: &str, cause: Option<Unresolved>) -> Self {
+        let mut row = Self::new(binding, "failed").because(reason);
+        row.code = cause.map(Unresolved::code);
+        row
     }
 }
 

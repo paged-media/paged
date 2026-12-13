@@ -52,6 +52,8 @@ use serde::{Deserialize, Serialize};
 
 pub use paged_host_api::PreflightOptions;
 
+pub mod data;
+
 /// The profiles paged offers, by name.
 pub const PROFILES: &[(&str, &str)] = &[(
     "basic",
@@ -147,6 +149,24 @@ pub struct Finding {
     /// A link's URI, a font's name.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub subject: Option<String>,
+    /// The data it is about, when a data run found it (engine ADR 1384):
+    /// the binding, its query, the record and the record's key.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub context: Option<FindingContext>,
+}
+
+/// What a data finding is about.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct FindingContext {
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub binding: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub query: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub record: Option<usize>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub key: Option<String>,
 }
 
 /// What a rule did on this document.
@@ -264,6 +284,7 @@ pub fn preflight(
             story: None,
             page: drawn_on.get(frame).copied(),
             subject: Some(l.uri.clone()),
+            context: None,
         });
     }
     // Fonts, as the missing-font report has them: a face of the family in
@@ -294,6 +315,7 @@ pub fn preflight(
             story: None,
             page: None,
             subject: Some(f.family.clone()),
+            context: None,
         });
     }
     // The build's findings.
@@ -343,6 +365,7 @@ pub fn preflight(
             story: d.story_id.clone(),
             page: page_of_index(d.page_index),
             subject: d.uri.clone(),
+            context: None,
         });
     }
     // A template's own findings (engine ADR 1001).
@@ -358,6 +381,7 @@ pub fn preflight(
             story: None,
             page: None,
             subject: t.field,
+            context: None,
         });
     }
     // Errors first, then by rule as the profile lists them, then by page.

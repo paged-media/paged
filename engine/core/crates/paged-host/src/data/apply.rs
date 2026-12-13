@@ -94,38 +94,16 @@ pub fn apply(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     }
 }
 
-/// What withholds the output of a strict run (engine ADR 1383): each binding
-/// that failed or that the headless lane cannot write, each query that did
-/// not run and each source the recipe asks for that was not given. Empty:
-/// the report holds nothing a published document must not carry.
+/// What withholds the output of a strict run (engine ADR 1383): the data
+/// run's findings (engine ADR 1384, `paged_preflight::data`), each binding
+/// that failed or cannot be written headless, each query that did not run and
+/// each source not given. Empty: the report holds nothing a published
+/// document must not carry.
 pub fn problems(report: &Value) -> Vec<String> {
-    let mut out = Vec::new();
-    for a in report["applied"].as_array().into_iter().flatten() {
-        let binding = a["binding"].as_str().unwrap_or("?");
-        let why = a["message"]
-            .as_str()
-            .map(|m| format!(": {m}"))
-            .unwrap_or_default();
-        match a["outcome"].as_str() {
-            Some("failed") => out.push(format!("binding {binding} failed{why}")),
-            Some("notHeadless") => {
-                out.push(format!("binding {binding} cannot be written headless{why}"))
-            }
-            _ => {}
-        }
-    }
-    for q in report["queries"].as_array().into_iter().flatten() {
-        let query = q["query"].as_str().unwrap_or("?");
-        let why = q["message"].as_str().unwrap_or("");
-        out.push(format!("query {query} did not run: {why}"));
-    }
-    for id in report["missingSources"].as_array().into_iter().flatten() {
-        out.push(format!(
-            "source {} was not given",
-            id.as_str().unwrap_or("?")
-        ));
-    }
-    out
+    paged_preflight::data::data_findings(report)
+        .into_iter()
+        .map(|f| f.message)
+        .collect()
 }
 
 fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
@@ -193,8 +171,8 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             continue;
         }
         match places.get(id.as_str()) {
-            Some(Placement::Unresolved { reason }) => {
-                applied.push(Applied::new(id.as_str(), "failed").because(reason.clone()))
+            Some(Placement::Unresolved { reason, cause }) => {
+                applied.push(Applied::unresolved(id.as_str(), reason, *cause))
             }
             Some(Placement::At { record, .. }) => {
                 by_record.entry(*record).or_default().push(id.clone())
@@ -240,8 +218,8 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             continue;
         }
         let record = match places.get(id.as_str()) {
-            Some(Placement::Unresolved { reason }) => {
-                applied.push(Applied::new(id.as_str(), "failed").because(reason.clone()));
+            Some(Placement::Unresolved { reason, cause }) => {
+                applied.push(Applied::unresolved(id.as_str(), reason, *cause));
                 continue;
             }
             Some(Placement::At { record, .. }) => *record,
@@ -363,7 +341,10 @@ fn placements(
             keyed = true;
             match data.key_from_json(query, given) {
                 Ok(key) => data.placement_of_key(query, key),
-                Err(reason) => Placement::Unresolved { reason },
+                Err(reason) => Placement::Unresolved {
+                    reason,
+                    cause: None,
+                },
             }
         } else if let Some(record) = run.record {
             Placement::At {

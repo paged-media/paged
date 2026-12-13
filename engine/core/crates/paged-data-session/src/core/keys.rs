@@ -43,7 +43,33 @@ pub enum Placement {
     /// Nowhere, and why: its key is gone from the data, or names more than
     /// one record. Nothing stands in for it.
     #[serde(rename_all = "camelCase")]
-    Unresolved { reason: String },
+    Unresolved {
+        reason: String,
+        /// Which of the two, when it is one of them (engine ADR 1384: a
+        /// check names it without reading the reason).
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        cause: Option<Unresolved>,
+    },
+}
+
+/// Why a kept key resolves nowhere.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum Unresolved {
+    /// No record holds the key.
+    KeyMissing,
+    /// More than one record holds it.
+    KeyDuplicate,
+}
+
+impl Unresolved {
+    /// The code a data report and a check name it by.
+    pub fn code(self) -> &'static str {
+        match self {
+            Unresolved::KeyMissing => "keyMissing",
+            Unresolved::KeyDuplicate => "keyDuplicate",
+        }
+    }
 }
 
 impl DataSession {
@@ -243,12 +269,14 @@ impl DataSession {
             },
             [] => Placement::Unresolved {
                 reason: format!("no record of {query} has {key}"),
+                cause: Some(Unresolved::KeyMissing),
             },
             many => Placement::Unresolved {
                 reason: format!(
                     "{} records of {query} have {key}: the key does not name one record",
                     many.len()
                 ),
+                cause: Some(Unresolved::KeyDuplicate),
             },
         }
     }
@@ -264,7 +292,7 @@ impl DataSession {
     ) -> Result<usize, String> {
         match self.placement_of_key(query, self.key_from_json(query, given)?) {
             Placement::At { record, .. } => Ok(record),
-            Placement::Unresolved { reason } => Err(reason),
+            Placement::Unresolved { reason, .. } => Err(reason),
         }
     }
 

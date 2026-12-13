@@ -1,6 +1,6 @@
 # ADR 1383 — A data run is released whole or withheld, and says which
 
-- **Status:** Accepted 2026-12-13.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-13: the problems are ADR 1384's data findings.
 - **Scope:** `paged-host` (`data::apply` as one undo step, taken back on an error; `data::problems`;
   `DocSession::group_since`, `take_back`, which the XML import uses too), `paged-cli` (`paged data
   apply --strict`, the report's `disposition` and `problems`; `export::write_whole` for the output
@@ -47,3 +47,8 @@ exits non-zero when a binding failed (goldens and callers rely on it).
   production run (ADR 1386) withholds on the same rule, extended with the publication check.
 - A candidate (ADR 1382) writes nothing, so it has no disposition: it reports what an apply
   would.
+
+## Amendment (2026-12-13): the problems are data findings
+
+`data::problems` is the messages of the run's `data.*` findings
+([ADR 1384](1384-a-data-runs-findings-are-preflight-findings.md)); what withholds is unchanged.

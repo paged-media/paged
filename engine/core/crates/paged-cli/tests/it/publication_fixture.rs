@@ -675,6 +675,14 @@ fn a_candidate_shows_the_overflowing_title_and_writes_nothing__feat__data_bind_l
         "{long:#}"
     );
     assert!(png.join("page-001.png").is_file(), "--png wrote no page");
+    // Engine ADR 1384: the overset finding names the record the copy is of.
+    let overset = long["preflight"]["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|f| f["rule"] == "text.overset")
+        .unwrap();
+    assert_eq!(overset["context"]["key"], "sku=P-101", "{overset:#}");
     // P-100's short name fits: nothing overset, another digest.
     let short = candidate(&["--key", "sku=P-100"]);
     assert_eq!(short["overset"], serde_json::json!([]), "{short:#}");

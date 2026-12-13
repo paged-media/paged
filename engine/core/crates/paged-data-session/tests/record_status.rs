@@ -617,7 +617,7 @@ fn a_placed_binding_follows_its_key_and_nothing_stands_in_when_it_is_gone__feat_
         &mut s,
         json!([{"op": "insert", "values": {"sku": "B-2", "name": "Copy", "price": 1}}]),
     );
-    let Some(Placement::Unresolved { reason }) = s.kept_placement(&t) else {
+    let Some(Placement::Unresolved { reason, .. }) = s.kept_placement(&t) else {
         panic!("a duplicate key places the binding nowhere");
     };
     assert!(reason.contains("2 records of q have sku=B-2"), "{reason}");

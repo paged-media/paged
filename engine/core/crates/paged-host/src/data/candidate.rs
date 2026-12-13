@@ -39,12 +39,14 @@ pub fn candidate(session: &Session, run: &mut ApplyRun<'_>) -> Result<(Value, Se
     let mut copy = session.sandbox()?;
     let report = apply(&mut copy, run)?;
     let model = copy.model()?;
-    let preflight = paged_preflight::preflight(
+    let mut preflight = paged_preflight::preflight(
         model,
         &paged_host_api::PreflightOptions::default(),
         &paged_preflight::Reports::of_model(model),
     )
     .map_err(anyhow::Error::msg)?;
+    // The run's own findings beside the copy's (engine ADR 1384).
+    paged_preflight::data::add_data(&mut preflight, &report);
     let overset: Vec<&str> = preflight
         .findings
         .iter()

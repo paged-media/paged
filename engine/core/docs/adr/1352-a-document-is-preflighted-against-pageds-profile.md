@@ -1,6 +1,6 @@
 # ADR 1352 — A document is preflighted against paged's own profile, one report on every surface
 
-- **Status:** Accepted 2026-12-07.
+- **Status:** Accepted 2026-12-07. Amended 2026-12-13 (data findings, ADR 1384).
 - **Scope:** new crate `paged-preflight` (`preflight`, `on_host`, `Reports`, `PreflightReport`,
   the profile `basic`); `paged-host-api` (`PreflightOptions`; `reports`: a document's link and
   font reports read off its model); `paged-script` (`paged.preflight`, the document's
@@ -54,3 +54,9 @@ preflight a script or a server could ask for.
   overset record, through both doors, its `text.overset` finding on page 2; goldens of `paged
   preflight`.
 - ADR 1354's `preflight` conformance case against InDesign's [Basic].
+
+## Amendment (2026-12-13): data findings
+
+A finding may carry `context` (binding, query, record, key), and a data run's report becomes
+`data.*` findings ([ADR 1384](1384-a-data-runs-findings-are-preflight-findings.md)), which a
+candidate adds to its copy's preflight.
