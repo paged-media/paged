@@ -965,7 +965,9 @@ impl DocumentHost for App {
     ) -> std::result::Result<serde_json::Value, HostError> {
         let invalid = |m: String| HostError::new(HostErrorKind::Invalid, m);
         let what = if options.group.is_empty() && options.query.is_empty() {
-            crate::data::Compose::Kept
+            crate::data::Compose::Kept {
+                preview: options.preview,
+            }
         } else {
             crate::data::Compose::One(options.spec().map_err(invalid)?)
         };

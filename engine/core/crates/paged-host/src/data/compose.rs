@@ -53,6 +53,7 @@ fn spec_of(l: &RepeatLayout) -> ComposeSpec {
         columns: l.columns.max(1),
         column_gap: l.column_gap_pt,
         row_gap: l.row_gap_pt,
+        preview: false,
     }
 }
 
@@ -82,16 +83,22 @@ fn compose_one(
 }
 
 /// Compose every layout the recipe keeps over `data`'s records (an apply's
-/// last step): each one's report, or `{ layout, query, error }`.
+/// last step; or a preview of them): each one's report, or `{ layout,
+/// query, error }`.
 pub(super) fn compose_kept(
     session: &mut Session,
     data: &DataSession,
     payload: &Value,
+    preview: bool,
 ) -> Vec<Value> {
     data.layouts()
         .iter()
         .map(|l| {
-            compose_one(session, data, payload, &spec_of(l)).unwrap_or_else(
+            let spec = ComposeSpec {
+                preview,
+                ..spec_of(l)
+            };
+            compose_one(session, data, payload, &spec).unwrap_or_else(
                 |e| json!({ "layout": l.group, "query": l.query, "error": e.to_string() }),
             )
         })
@@ -99,13 +106,14 @@ pub(super) fn compose_kept(
 }
 
 /// What a compose run asks for: `spec` composed and kept in the recipe; or,
-/// with no spec, the layouts the recipe keeps composed again.
+/// with no spec, the layouts the recipe keeps composed again. A preview
+/// writes and keeps nothing.
 pub enum Compose {
     /// One layout, given whole or completed from the one the recipe keeps
-    /// for its group (`query` empty).
+    /// for its group (`query` empty; the spec's `preview` stands).
     One(ComposeSpec),
-    /// Every layout the recipe keeps.
-    Kept,
+    /// Every layout the recipe keeps; `preview`: in a copy only.
+    Kept { preview: bool },
 }
 
 /// Run `what` over the run's records: one undo step, or nothing.
@@ -115,11 +123,11 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
         let mut loaded = load(session, run, false)?;
         let payload = loaded.recipe.payload.clone();
         match what {
-            Compose::Kept => {
+            Compose::Kept { preview } => {
                 if loaded.data.layouts().is_empty() {
                     bail!("the document keeps no repeat layout: name --group and --query");
                 }
-                let layouts = compose_kept(session, &loaded.data, &payload);
+                let layouts = compose_kept(session, &loaded.data, &payload, *preview);
                 if let Some(e) = layouts.iter().find_map(|l| l["error"].as_str()) {
                     bail!("{e}");
                 }
@@ -138,17 +146,22 @@ pub fn compose(session: &mut Session, run: &mut ApplyRun<'_>, what: &Compose) ->
                                 given.group
                             )
                         })?;
-                    spec_of(kept)
+                    ComposeSpec {
+                        preview: given.preview,
+                        ..spec_of(kept)
+                    }
                 } else {
                     given.clone()
                 };
                 let report = compose_one(session, &loaded.data, &payload, &spec)?;
-                loaded.data.set_layout(layout_of(&spec));
-                write_recipe(
-                    session,
-                    "layouts",
-                    serde_json::to_value(loaded.data.layouts())?,
-                )?;
+                if !spec.preview {
+                    loaded.data.set_layout(layout_of(&spec));
+                    write_recipe(
+                        session,
+                        "layouts",
+                        serde_json::to_value(loaded.data.layouts())?,
+                    )?;
+                }
                 Ok(report)
             }
         }

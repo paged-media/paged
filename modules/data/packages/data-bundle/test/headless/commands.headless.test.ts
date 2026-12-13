@@ -154,6 +154,16 @@ describe.skipIf(!gate.ready && !gate.required)(
       await S.merge(env);
     });
 
+    it("repeatWithData — without a group opens the Bindings panel; with one, the engine's composition, one undo", async () => {
+      covers("command:media.paged.data.command.repeatWithData");
+      await S.repeatWithData(env);
+    });
+
+    it("repeat — repeats a group once per record; a preview writes nothing", async () => {
+      covers("command:media.paged.data.repeat");
+      await S.repeat(env);
+    });
+
     // Findings: the behaviour the command should have, failing until the
     // product does it.
     it("DAT-1 — propertyBindings (typed) lists an object's bindings without a path filter", async () => {

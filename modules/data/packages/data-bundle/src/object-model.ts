@@ -648,7 +648,8 @@ function commands(
       return r;
     }),
     // Repeat with data from a script (data ADR 571, engine ADR 1385): the
-    // first query when none is named; a refusal throws with its reason.
+    // first query when none is named; `preview` measures and writes nothing;
+    // a refusal throws with its reason.
     cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (a) => {
       await session.whenRestored();
       const query = a?.query || session.getState().queries[0] || "";

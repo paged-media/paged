@@ -41,11 +41,17 @@ export interface RepeatOptions {
   columns?: number;
   columnGapPt?: number;
   rowGapPt?: number;
+  /** Measure the copies in a copy of the document and answer only: each
+   *  copy's height and page before anything is written or kept. */
+  preview?: boolean;
 }
 
 export interface RepeatPlacement {
   record: number;
   page: string;
+  /** Which of the run's pages, 0-based (a preview's added pages have no
+   *  id in the document). */
+  pageIndex: number;
   /** The copy's height as the composer laid it out, pt. */
   height: number;
   key?: Record<string, string>;
@@ -58,6 +64,8 @@ export interface RepeatResult {
   /** What the run replaced of an earlier one. */
   removed: { copies: number; pages: number };
   placements: RepeatPlacement[];
+  /** A preview: nothing was written. */
+  preview?: boolean;
   /** Why nothing was written, when `ok` is false. */
   error?: string;
 }
@@ -77,7 +85,8 @@ export interface RepeatContext {
 
 export interface RepeatMethods {
   /** Repeat `group` once per record of `query` in the active document
-   *  (engine ADR 1385): one undo step, or nothing and the reason. */
+   *  (engine ADR 1385): one undo step, or nothing and the reason; with
+   *  `preview`, the measured copies and nothing written. */
   repeatWithData(options: RepeatOptions): Promise<RepeatResult>;
 }
 
@@ -119,9 +128,9 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
         return failed(text(e));
       }
       const model = (ctx.host as { model?: BundleHost["model"] }).model;
-      const doc = await model?.activeDocument();
-      if (!doc) return failed("no document to repeat in");
       try {
+        const doc = await model?.activeDocument();
+        if (!doc) return failed("no document to repeat in");
         const r = (await doc.dataCompose({
           records,
           key,
@@ -132,7 +141,9 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
             ? { columnGapPt: o.columnGapPt }
             : {}),
           ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
+          ...(o.preview ? { preview: true } : {}),
         })) as Omit<RepeatResult, "ok" | "error">;
+        if (o.preview) return { ok: true, ...r, preview: true };
         // The layout is kept in the recipe, so a data run composes it again
         // without being told (engine ADR 1385).
         e.set_layout?.({

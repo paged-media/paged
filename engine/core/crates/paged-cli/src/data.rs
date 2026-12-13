@@ -525,6 +525,7 @@ pub struct ComposeArgs<'a> {
     pub date: Option<&'a str>,
     pub locale: Option<&'a str>,
     pub allow_origins: &'a [String],
+    pub preview: bool,
 }
 
 /// `paged data compose DOC [--group G [--query Q [--columns N] [--column-gap
@@ -534,7 +535,7 @@ pub fn compose(
     doc: &Path,
     assets: &DocumentOptions,
     a: &ComposeArgs<'_>,
-    out: &Path,
+    out: Option<&Path>,
     pdf: &PdfOptions,
     json: bool,
 ) -> Result<()> {
@@ -544,16 +545,17 @@ pub fn compose(
         anyhow::bail!("--column-gap and --row-gap are zero or more points");
     }
     let what = match a.group {
-        None => paged_host::data::Compose::Kept,
+        None => paged_host::data::Compose::Kept { preview: a.preview },
         Some(group) => paged_host::data::Compose::One(paged_host::data::ComposeSpec {
             group: group.to_string(),
             query: a.query.unwrap_or_default().to_string(),
             columns: a.columns.unwrap_or(1),
             column_gap,
             row_gap,
+            preview: a.preview,
         }),
     };
-    let format = crate::export::format_for(out)?;
+    let format = out.map(crate::export::format_for).transpose()?;
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
     let (given, dirs) = read_sources(a.sources)?;
@@ -576,14 +578,23 @@ pub fn compose(
         },
         &what,
     )?;
-    let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
-    crate::export::write_whole(out, &bytes)?;
+    if let (Some(out), Some(format)) = (out, format) {
+        let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+        crate::export::write_whole(out, &bytes)?;
+    }
     if json {
         println!("{}", serde_json::to_string_pretty(&report)?);
     } else {
         let one = |r: &serde_json::Value| {
+            let tallest = r["placements"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .filter_map(|p| p["height"].as_f64())
+                .fold(0.0, f64::max);
             format!(
-                "{} copies of {} over {} on {} page(s)",
+                "{}{} copies of {} over {} on {} page(s), the tallest {tallest} pt",
+                if a.preview { "would set " } else { "" },
                 r["copies"],
                 r["layout"].as_str().unwrap_or("?"),
                 r["query"].as_str().unwrap_or("?"),

@@ -121,6 +121,7 @@ const DATA_COMMANDS = [
   "media.paged.data.command.resolveBindings",
   "media.paged.data.command.lowerBinding",
   "media.paged.data.command.mergeRecords",
+  "media.paged.data.command.repeatWithData",
   "media.paged.data.command.openDataset",
   "media.paged.data.command.captureDataSet",
   "media.paged.data.command.applyDataSet",

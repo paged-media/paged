@@ -21,7 +21,8 @@
 // columns and the gaps set here. The composition is the engine's (engine ADR
 // 1385, `session.repeatWithData`): each copy filled from its record, as tall
 // as its text, set in columns onto as many pages as it takes; a second run
-// replaces the copies of the first.
+// replaces the copies of the first. Preview measures the copies in a copy of
+// the document and lists each one's page and height, writing nothing.
 
 import { useState, useSyncExternalStore, type ReactElement } from "react";
 
@@ -30,7 +31,7 @@ import { color, space } from "@paged-media/panel-kit";
 import { useStrings } from "@paged-media/strings";
 
 import { REPEAT as M } from "../messages";
-import { selectedGroup } from "../repeat";
+import { selectedGroup, type RepeatResult } from "../repeat";
 import type { DataSourceSession } from "../session";
 
 const row = {
@@ -41,6 +42,9 @@ const row = {
 } as const;
 
 const note = { color: color.mutedFg, fontSize: "11px", lineHeight: 1.5 };
+const list = { ...note, margin: 0, paddingLeft: space[4] } as const;
+
+const pt = (v: number): number => Math.round(v * 10) / 10;
 
 export function RepeatSection(props: {
   host: BundleHost;
@@ -61,8 +65,15 @@ export function RepeatSection(props: {
   const [columnGap, setColumnGap] = useState(0);
   const [rowGap, setRowGap] = useState(0);
   const [message, setMessage] = useState<string | null>(null);
+  // The last preview, of the group it measured; a change of a setting
+  // drops it, as it no longer says what a run would do.
+  const [preview, setPreview] = useState<{
+    group: string;
+    result: RepeatResult;
+  } | null>(null);
+  const shown = preview && preview.group === group ? preview.result : null;
 
-  async function run(): Promise<void> {
+  async function run(asPreview: boolean): Promise<void> {
     const query = pickQuery();
     if (!group || !query) return;
     const r = await session.repeatWithData({
@@ -71,12 +82,24 @@ export function RepeatSection(props: {
       columns,
       columnGapPt: columnGap,
       rowGapPt: rowGap,
+      ...(asPreview ? { preview: true } : {}),
     });
-    setMessage(
-      r.ok
-        ? t(M.done, { copies: r.copies, pages: r.pages.length })
-        : t(M.failed, { reason: r.error ?? "" }),
-    );
+    setPreview(asPreview && r.ok ? { group, result: r } : null);
+    if (!r.ok) setMessage(t(M.failed, { reason: r.error ?? "" }));
+    else if (asPreview)
+      setMessage(
+        t(M.previewDone, {
+          copies: r.copies,
+          pages: r.pages.length,
+          tallest: pt(Math.max(0, ...r.placements.map((p) => p.height))),
+        }),
+      );
+    else setMessage(t(M.done, { copies: r.copies, pages: r.pages.length }));
+  }
+
+  function changed(set: () => void): void {
+    set();
+    setPreview(null);
   }
 
   return (
@@ -98,7 +121,9 @@ export function RepeatSection(props: {
             step={1}
             precision={0}
             ariaLabel={t(M.columns)}
-            onCommit={(v) => setColumns(Math.max(1, Math.round(v)))}
+            onCommit={(v) =>
+              changed(() => setColumns(Math.max(1, Math.round(v))))
+            }
           />
         </label>
         <label data-data-repeat-column-gap>
@@ -108,7 +133,7 @@ export function RepeatSection(props: {
             length
             min={0}
             ariaLabel={t(M.columnGap)}
-            onCommit={(v) => setColumnGap(v)}
+            onCommit={(v) => changed(() => setColumnGap(v))}
           />
         </label>
         <label data-data-repeat-row-gap>
@@ -118,16 +143,27 @@ export function RepeatSection(props: {
             length
             min={0}
             ariaLabel={t(M.rowGap)}
-            onCommit={(v) => setRowGap(v)}
+            onCommit={(v) => changed(() => setRowGap(v))}
           />
         </label>
+        <button
+          type="button"
+          data-data-repeat-preview
+          disabled={!group}
+          title={t(M.previewTitle)}
+          onClick={() => {
+            void run(true);
+          }}
+        >
+          {t(M.preview)}
+        </button>
         <button
           type="button"
           data-data-repeat-run
           disabled={!group}
           title={t(M.runTitle)}
           onClick={() => {
-            void run();
+            void run(false);
           }}
         >
           {t(M.run)}
@@ -137,6 +173,21 @@ export function RepeatSection(props: {
         <p style={note} data-data-repeat-msg>
           {message}
         </p>
+      )}
+      {shown && (
+        <ol style={list} data-data-repeat-copies>
+          {shown.placements.map((p) => (
+            <li key={p.record} data-data-repeat-copy>
+              {t(M.copy, {
+                name: p.key
+                  ? Object.values(p.key).join(" · ")
+                  : t(M.record, { n: p.record + 1 }),
+                page: p.pageIndex + 1,
+                height: pt(p.height),
+              })}
+            </li>
+          ))}
+        </ol>
       )}
     </div>
   );

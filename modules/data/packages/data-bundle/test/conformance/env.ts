@@ -204,20 +204,32 @@ function recorded(
       return Reflect.get(o, p, r);
     },
   });
-  // paged's object model: a document's `dataMerge` is a write (the engine's
-  // merge, one undo step), recorded as the model door's.
+  // paged's object model: a document's `dataMerge` and `dataCompose` are
+  // writes (the engine's merge and composition, one undo step each; a
+  // composition's preview writes nothing), recorded as the model door's.
   const recordMerges = (doc: object | null) =>
     doc &&
     new Proxy(doc, {
       get(d, q, rd) {
         const f = Reflect.get(d, q, rd) as unknown;
-        if (q !== "dataMerge" || typeof f !== "function") return f;
+        if (
+          (q !== "dataMerge" && q !== "dataCompose") ||
+          typeof f !== "function"
+        )
+          return f;
         return async (...args: unknown[]) => {
           const out = (await (f as (...a: unknown[]) => unknown).apply(
             d,
             args,
-          )) as { ok?: boolean } | null;
-          writes.push({ door: "model", op: "dataMerge", applied: !!out?.ok });
+          )) as { ok?: boolean; copies?: number; preview?: boolean } | null;
+          writes.push({
+            door: "model",
+            op: q,
+            applied:
+              q === "dataMerge"
+                ? !!out?.ok
+                : out?.copies !== undefined && !out.preview,
+          });
           return out;
         };
       },

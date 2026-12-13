@@ -85,6 +85,44 @@ describe("Repeat with data section", () => {
     );
   });
 
+  it("previews each copy's page and height, dropped when a setting changes", async () => {
+    const { Panel, calls, select } = setup({
+      ...OK,
+      preview: true,
+      pages: ["usp", "sandbox-1"],
+      placements: [
+        {
+          record: 0,
+          page: "usp",
+          pageIndex: 0,
+          height: 60,
+          key: { sku: "P-100" },
+        },
+        { record: 1, page: "sandbox-1", pageIndex: 1, height: 78.04 },
+      ],
+    });
+    const p = await mount(Panel);
+    select([{ kind: "group", id: "u4" }]);
+    await click(p.need("data-data-repeat-preview"));
+    expect(calls).toEqual([
+      {
+        group: "u4",
+        query: "lighting",
+        columns: 1,
+        columnGapPt: 0,
+        rowGapPt: 0,
+        preview: true,
+      },
+    ]);
+    expect(p.need("data-data-repeat-msg").textContent).toBe(
+      "9 copies would take 2 page(s); the tallest is 78 pt",
+    );
+    const copies = p.all("[data-data-repeat-copy]").map((c) => c.textContent);
+    expect(copies).toEqual(["P-100: page 1, 60 pt", "Record 2: page 2, 78 pt"]);
+    await commitNumber(p.need("data-data-repeat-columns"), 2);
+    expect(p.find("data-data-repeat-copies")).toBeNull();
+  });
+
   it("says why nothing was repeated", async () => {
     const { Panel, select } = setup({
       ...OK,

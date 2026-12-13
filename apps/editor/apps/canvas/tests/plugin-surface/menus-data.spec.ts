@@ -128,6 +128,25 @@ test.describe.serial("plugin menus — paged.data", () => {
     );
   });
 
+  test("Data/Repeat the selected group with data… — raises the Bindings panel to set the repeat up", async () => {
+    covers("menu:Data/Repeat the selected group with data…");
+    await expectGreyedAndInert(
+      bare,
+      "Data/Repeat the selected group with data…",
+    );
+    const out = await clickEntry(
+      live,
+      "Data/Repeat the selected group with data…",
+      "media.paged.data.command.repeatWithData",
+    );
+    expect(out.shell).toEqual([
+      { door: "openPanel", arg: "media.paged.data.panel.bindings" },
+    ]);
+    expect(out.after, "opening a panel leaves the document alone").toBe(
+      out.before,
+    );
+  });
+
   test("Data/Capture current values as a data set — runs captureDataSet", async () => {
     covers("menu:Data/Capture current values as a data set");
     await expectGreyedAndInert(

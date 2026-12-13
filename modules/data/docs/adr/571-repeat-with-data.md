@@ -52,3 +52,10 @@ document label carries it. A headless `paged data apply`, candidate or publish t
 again over the run's records, and `paged data compose` with no group composes it ([engine ADR
 1385](../../../../engine/core/docs/adr/1385-repeat-with-data-is-a-measured-host-operation.md), its
 amendment of this date). A refused run keeps nothing. The first consequence above no longer holds.
+
+**Preview** (the section's button, `repeatWithData({ preview: true })`, the typed command's
+`preview`) composes in a copy of the document: the section lists each copy by its key (or record
+number) with its page and measured height, and names the tallest; nothing is written or kept, and
+a change of the columns, a gap or the group drops the list. Of the second consequence, the
+measured height before writing is done; keep-together is what a copy already is (never split), and
+a comparison of layouts is still to come.

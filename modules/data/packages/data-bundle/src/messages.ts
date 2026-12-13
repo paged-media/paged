@@ -567,6 +567,13 @@ export const REPEAT = defineMessages("data.repeat", {
   runTitle: "Replaces the copies an earlier run made; one undo step",
   done: "{copies} copies on {pages} page(s)",
   failed: "Not repeated: {reason}",
+  preview: "Preview",
+  previewTitle:
+    "Measure every copy in a copy of the document: its height and its page; nothing is written",
+  previewDone:
+    "{copies} copies would take {pages} page(s); the tallest is {tallest} pt",
+  copy: "{name}: page {page}, {height} pt",
+  record: "Record {n}",
 });
 
 export const CATALOGUE = defineMessages("data.catalogue", {

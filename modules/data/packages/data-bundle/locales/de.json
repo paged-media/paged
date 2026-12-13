@@ -574,5 +574,10 @@
   "data.repeat.run": "Mit Daten wiederholen",
   "data.repeat.runTitle": "Ersetzt die Kopien eines früheren Laufs; ein Rückgängig-Schritt",
   "data.repeat.done": "{copies} Kopien auf {pages} Seite(n)",
-  "data.repeat.failed": "Nicht wiederholt: {reason}"
+  "data.repeat.failed": "Nicht wiederholt: {reason}",
+  "data.repeat.preview": "Vorschau",
+  "data.repeat.previewTitle": "Jede Kopie in einer Kopie des Dokuments messen: ihre Höhe und ihre Seite; nichts wird geschrieben",
+  "data.repeat.previewDone": "{copies} Kopien würden {pages} Seite(n) belegen; die höchste ist {tallest} pt hoch",
+  "data.repeat.copy": "{name}: Seite {page}, {height} pt",
+  "data.repeat.record": "Datensatz {n}"
 }

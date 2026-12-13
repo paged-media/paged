@@ -274,6 +274,25 @@ fn a_kept_layout_is_composed_again_by_apply_and_by_compose__feat__data_compose_r
     assert_eq!(report["copies"], 2, "{report:#}");
 
     let v2 = format!("products={}", s(&file("rows-v2.csv")));
+    // A preview of the update: measured, nothing written, the layout kept as it was.
+    let preview: Value = serde_json::from_str(&ok(paged(&[
+        "data",
+        "compose",
+        s(&first),
+        "--group",
+        group.as_str(),
+        "--query",
+        "catalogue",
+        "--source",
+        v2.as_str(),
+        "--preview",
+        "--json",
+    ])))
+    .unwrap();
+    assert_eq!(preview["preview"], true, "{preview:#}");
+    assert_eq!(preview["copies"], 9, "{preview:#}");
+    assert_eq!(preview["placements"][8]["pageIndex"], 1, "{preview:#}");
+
     let applied = d.join("applied.paged");
     let report: Value = serde_json::from_str(&ok(paged(&[
         "data",

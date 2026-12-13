@@ -163,3 +163,33 @@ fn bad_compose_options_are_refused__feat__data_compose_repeat_group() {
     assert!(!out[2].contains("composed"), "{out:?}");
     assert!(out[3].contains("no group nope"), "{out:?}");
 }
+
+/// A preview measures every copy in a copy of the document and answers the
+/// report: the document is as it was, and its undo has nothing new.
+#[test]
+fn a_preview_measures_the_copies_and_writes_nothing__feat__data_compose_repeat_group() {
+    let mut model = blank();
+    let out = run(
+        &mut model,
+        r#"
+        const before = paged.query("textFrame").length;
+        const records = { fields: ["sku", "name"], rows: [
+          ["P-100", "Desk lamp"],
+          ["P-101", "Brass floor lamp with pleated linen shade"],
+        ] };
+        const r = paged.dataCompose({ records, key: ["sku"], group, query: "lighting",
+          preview: true });
+        console.log(paged.query("textFrame").length === before ? "unchanged" : "changed");
+        console.log(JSON.stringify(r));
+        "#,
+    );
+    assert_eq!(out[out.len() - 2].trim_start_matches("[log] "), "unchanged");
+    let r = report(&out);
+    assert_eq!(r["preview"], true, "{r:#}");
+    assert_eq!(r["copies"], 2);
+    assert_eq!(r["placements"][1]["pageIndex"], 0);
+    assert!(
+        r["placements"][1]["height"].as_f64() > r["placements"][0]["height"].as_f64(),
+        "{r:#}"
+    );
+}

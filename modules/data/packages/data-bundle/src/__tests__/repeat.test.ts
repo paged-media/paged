@@ -103,6 +103,19 @@ describe("repeat with data", () => {
     expect(flushed()).toBe(1);
   });
 
+  it("previews without keeping the layout or writing the session", async () => {
+    const { methods, calls, layouts, flushed } = lane();
+    const r = await methods.repeatWithData({
+      group: "u4",
+      query: "lighting",
+      preview: true,
+    });
+    expect(r).toMatchObject({ ok: true, preview: true });
+    expect(calls).toMatchObject([{ group: "u4", preview: true }]);
+    expect(layouts).toEqual([]);
+    expect(flushed()).toBe(0);
+  });
+
   it("runs a query with no result first", async () => {
     const { methods, refreshed } = lane({ count: 0 });
     const r = await methods.repeatWithData({ group: "u4", query: "lighting" });

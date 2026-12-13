@@ -655,6 +655,9 @@ pub struct DataComposeOptions {
     /// The fields that name a record, stamped on its copy, with `records`
     /// (otherwise the recipe's key of the query).
     pub key: Vec<String>,
+    /// Compose in a copy of the document and answer the report only (each
+    /// copy's measured height and page); nothing is written or kept.
+    pub preview: bool,
 }
 
 impl DataComposeOptions {
@@ -680,6 +683,7 @@ impl DataComposeOptions {
             },
             column_gap: gap(self.column_gap_pt, "column")?,
             row_gap: gap(self.row_gap_pt, "row")?,
+            preview: self.preview,
         })
     }
 

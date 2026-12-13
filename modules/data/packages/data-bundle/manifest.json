@@ -576,6 +576,10 @@
                 "kind": "number",
                 "unit": "pt",
                 "optional": true
+              },
+              "preview": {
+                "kind": "bool",
+                "optional": true
               }
             }
           }

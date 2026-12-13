@@ -12871,11 +12871,25 @@
               "name": "out",
               "positional": false,
               "repeatable": false,
-              "required": true,
+              "required": false,
               "short": "o",
               "takesValues": true,
               "valueNames": [
                 "OUT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Compose in a copy and print the report only (each copy's measured height and page); nothing is written or kept",
+              "long": "preview",
+              "name": "preview",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "PREVIEW"
               ]
             },
             {

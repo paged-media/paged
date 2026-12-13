@@ -556,3 +556,130 @@ export async function propertyBindingsByAddress(env: DataEnv): Promise<void> {
   })) as { binding: string }[];
   expect(listed.map((b) => b.binding)).toEqual(["weight"]);
 }
+
+// ── repeat with data (data ADR 571, engine ADR 1385) ──────────────────────
+
+/** A card on the page: a name frame over a SKU frame, grouped. */
+async function cardGroup(env: DataEnv): Promise<string> {
+  const frame = async (bounds: number[], text: string) => {
+    const r = (await env.host.document.mutate({
+      op: "insertTextFrame",
+      args: { pageId: "usp", bounds },
+    } as never)) as unknown as { applied: boolean; createdId: ElementId };
+    expect(r.applied).toBe(true);
+    const g = await env.host.document.elementGeometry([r.createdId]);
+    const storyId = (g[0] as { storyId?: string }).storyId!;
+    await env.host.document.mutate({
+      op: "insertText",
+      args: { storyId, offset: 0, text },
+    } as never);
+    return r.createdId;
+  };
+  const name = await frame([72, 72, 96, 300], "<<name>>");
+  const sku = await frame([100, 72, 124, 300], "<<sku>>");
+  const g = (await env.host.document.mutate({
+    op: "createGroup",
+    args: { memberIds: [name, sku] },
+  } as never)) as unknown as {
+    applied: boolean;
+    createdId: { kind: string; id: string };
+  };
+  expect(g.applied).toBe(true);
+  expect(g.createdId.kind).toBe("group");
+  return g.createdId.id;
+}
+
+const refusal = (p: Promise<unknown>): Promise<string> =>
+  p.then(
+    () => "",
+    (e: unknown) => (e instanceof Error ? e.message : String(e)),
+  );
+
+const stories = async (env: DataEnv) =>
+  (await env.host.document.collection("stories")).length;
+
+interface Repeated {
+  ok: boolean;
+  copies: number;
+  pages: string[];
+  preview?: boolean;
+  error?: string;
+}
+
+export async function repeatWithData(env: DataEnv): Promise<void> {
+  // No group: the Bindings panel, whose Repeat with data section takes the
+  // selected group, the columns and the gaps.
+  await opensPanel(env, `${D}.command.repeatWithData`, PANEL.bindings);
+  // A group but no query: refused by name, nothing written.
+  let m = env.mark();
+  const none = (await run(env, `${D}.command.repeatWithData`, {
+    group: "u1",
+  })) as Repeated;
+  expect(none).toMatchObject({ ok: false, error: 'no query ""' });
+  expect(env.writesSince(m)).toEqual([]);
+  await seed(env);
+  if (env.kind === "unit") {
+    // The fake editor has no document model to compose in.
+    const r = (await run(env, `${D}.command.repeatWithData`, {
+      group: "u1",
+    })) as Repeated;
+    expect(r.ok).toBe(false);
+    return;
+  }
+  const group = await cardGroup(env);
+  const before = await stories(env);
+  m = env.mark();
+  const r = (await run(env, `${D}.command.repeatWithData`, {
+    group,
+  })) as Repeated;
+  expect(r.ok, r.error).toBe(true);
+  expect(r.copies).toBe(3);
+  // The composition is one write, the engine's: nothing through the
+  // bundle's own mutate door.
+  const writes = env.writesSince(m);
+  expect(
+    writes.filter((w) => w.door === "model" && w.op === "dataCompose"),
+  ).toEqual([{ door: "model", op: "dataCompose", applied: true }]);
+  expect(writes.filter((w) => w.door === "mutate")).toEqual([]);
+  expect(await stories(env)).toBe(before + 6);
+  await env.undo();
+  expect(await stories(env)).toBe(before);
+}
+
+export async function repeat(env: DataEnv): Promise<void> {
+  expect(await refusal(invoke(env, `${D}.repeat`, { group: "" }))).toContain(
+    "select a group to repeat",
+  );
+  await seed(env);
+  if (env.kind === "unit") {
+    expect(
+      await refusal(invoke(env, `${D}.repeat`, { group: "u1" })),
+    ).toContain("invalidValue");
+    return;
+  }
+  const group = await cardGroup(env);
+  const before = await stories(env);
+  // A preview measures every copy in a copy of the document: nothing is
+  // written and no layout kept.
+  let m = env.mark();
+  const preview = (await invoke(env, `${D}.repeat`, {
+    group,
+    columns: 2,
+    columnGapPt: 12,
+    preview: true,
+  })) as Repeated & { placements: { pageIndex: number; height: number }[] };
+  expect(preview).toMatchObject({ ok: true, preview: true, copies: 3 });
+  expect(preview.placements.every((p) => p.height > 0)).toBe(true);
+  expect(await stories(env)).toBe(before);
+  expect(env.writesSince(m).filter((w) => w.applied)).toEqual([]);
+  m = env.mark();
+  const r = (await invoke(env, `${D}.repeat`, {
+    group,
+    columns: 2,
+    columnGapPt: 12,
+  })) as Repeated;
+  expect(r).toMatchObject({ ok: true, copies: 3 });
+  expect(await stories(env)).toBe(before + 6);
+  await env.undo();
+  expect(await stories(env)).toBe(before);
+}

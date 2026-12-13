@@ -69,17 +69,29 @@ pub struct ComposeSpec {
     pub column_gap: f64,
     /// Between rows, pt.
     pub row_gap: f64,
+    /// Compose in a copy of the document and answer the report only: each
+    /// copy's measured height and place before anything is written.
+    pub preview: bool,
 }
 
 /// Compose `spec` over `records`, in their order, each copy stamped with
 /// its record's `keys` fields: the report, as one undo step, or an error
-/// and nothing written.
+/// and nothing written. A preview composes in a copy of the document
+/// (engine ADR 1310) and leaves this one as it is.
 pub fn compose(
     model: &mut CanvasModel,
     records: &RecordSet,
     spec: &ComposeSpec,
     keys: &[String],
 ) -> Result<Value, String> {
+    if spec.preview {
+        let mut copy = model
+            .sandbox()
+            .map_err(|e| format!("copy the document: {e:?}"))?;
+        let mut report = write(&mut copy, spec, records, keys)?;
+        report["preview"] = json!(true);
+        return Ok(report);
+    }
     let mark = model.last_applied_seq();
     match write(model, spec, records, keys) {
         Ok(report) => {
@@ -596,6 +608,7 @@ fn write(
         let mut placement = json!({
             "record": row,
             "page": page_ids[place.page],
+            "pageIndex": place.page,
             "height": (settle.height * 100.0).round() / 100.0,
         });
         if !key.is_empty() {

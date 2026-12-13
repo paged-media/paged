@@ -346,7 +346,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     write_placements(session, &moved)?;
     // Last, the repeat layouts the recipe keeps, composed again over the
     // run's records (engine ADR 1385).
-    let layouts = super::compose::compose_kept(session, &data, &recipe.payload);
+    let layouts = super::compose::compose_kept(session, &data, &recipe.payload, false);
 
     // A binding that failed makes the run a failure for a caller that
     // takes the document only whole (the command line exits non-zero).

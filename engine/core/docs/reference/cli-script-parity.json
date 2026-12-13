@@ -1860,6 +1860,12 @@
         },
         {
           "fields": [
+            "preview"
+          ],
+          "flag": "preview"
+        },
+        {
+          "fields": [
             "sources"
           ],
           "flag": "source"

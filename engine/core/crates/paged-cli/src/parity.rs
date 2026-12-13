@@ -846,6 +846,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("columns", &["columns"]),
             ("column-gap", &["columnGapPt"]),
             ("row-gap", &["rowGapPt"]),
+            ("preview", &["preview"]),
             ("source", &["sources"]),
             ("date", &["evaluationDate"]),
             ("locale", &["locale"]),

@@ -1123,8 +1123,12 @@ pub enum DataCommand {
         #[arg(long = "allow-origin", value_name = "ORIGIN")]
         allow_origins: Vec<String>,
         /// Write the result here. The format follows the extension.
-        #[arg(short, long)]
-        out: PathBuf,
+        #[arg(short, long, required_unless_present = "preview")]
+        out: Option<PathBuf>,
+        /// Compose in a copy and print the report only (each copy's measured
+        /// height and page); nothing is written or kept.
+        #[arg(long, conflicts_with = "out")]
+        preview: bool,
         /// Answer JSON.
         #[arg(long)]
         json: bool,

@@ -101,6 +101,13 @@ being told:
   571](../../../../modules/data/docs/adr/571-repeat-with-data.md)); records given whole to
   `doc.dataCompose` are not kept by the composition itself, the module keeps the layout it ran.
 
+A **preview** composes in a copy of the document and answers the report only: `ComposeSpec::preview`,
+`DataComposeOptions.preview`, `paged data compose --preview` (no `-o`). Each placement names its
+page by index too (`pageIndex`), since a preview's added pages have no id in the document. Nothing
+is written and no layout is kept; the editor's Repeat section lists each copy's page and height
+from it before a run.
+
 The consequence "the layout is given on each run, not stored" no longer holds. Tests:
-`core::layouts::tests` (kept by group, saved, restored, omitted when empty) and
-`repeat_group.rs`'s `a_kept_layout_is_composed_again_by_apply_and_by_compose`.
+`core::layouts::tests` (kept by group, saved, restored, omitted when empty),
+`repeat_group.rs`'s `a_kept_layout_is_composed_again_by_apply_and_by_compose` (with a preview of
+nine copies on two pages) and `data_compose.rs`'s `a_preview_measures_the_copies_and_writes_nothing`.
