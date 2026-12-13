@@ -82,6 +82,21 @@ describe("documentChangeOf", () => {
     expect(gesture.pageIds).toEqual(["p3"]);
   });
 
+  test("a script that wrote nothing is no change", () => {
+    // The engine's contract check is a read-only script (editor ADR 1244):
+    // its answer must not count as an edit (after an approval, say).
+    expect(
+      documentChangeOf(
+        msg("scriptResult", { output: ["[]"], error: null, writes: 0 }),
+      ),
+    ).toBeNull();
+    expect(
+      documentChangeOf(
+        msg("scriptResult", { output: [], error: null, writes: 2 }),
+      )?.kind,
+    ).toBe("scriptResult");
+  });
+
   test("a load replaces the document and names no pages", () => {
     const change = documentChangeOf(msg("documentLoaded", { docId: "d" }))!;
     expect(change.replaced).toBe(true);

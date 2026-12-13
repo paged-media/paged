@@ -48,3 +48,13 @@ check the editor never showed.
 - Adding a requirement to the contract is an engine rule with a `detail` and one wording here.
 - The engine's tolerances are the panel's: a bleed within half a point, a missing link's
   resolution counted as unknown.
+
+## Amendment (2026-12-13): the check is no change
+
+The check runs as a script that writes nothing, and its answer is a `scriptResult` like any
+script's. The client's `changesTheDocument` counted every `scriptResult` as a change of the
+document, so the check after an approval made the approval read "Approved, then edited", whenever
+it answered after the approval had rendered (the publication-contract journey failed on it). A
+`scriptResult` that says it wrote nothing (`writes: 0`) is now no change, for every listener of the
+one document-change signal (`apps/editor/packages/client/src/client-impl/api.ts`,
+`test/unit/client/document-change.test.ts`).

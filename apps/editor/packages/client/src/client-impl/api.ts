@@ -245,12 +245,15 @@ export type HostObjectsAnswerer = (
  */
 export function changesTheDocument(msg: WorkerToMain): boolean {
   switch (msg.kind) {
+    // A script writes without mutationApplied; one that says it wrote
+    // nothing (a check, a read) changed nothing.
+    case "scriptResult":
+      return (msg.payload as { writes?: number } | undefined)?.writes !== 0;
     case "documentLoaded":
     case "mutationApplied":
     case "undoApplied":
     case "redoApplied":
     case "gestureCommitted":
-    case "scriptResult": // a script writes without mutationApplied
     case "fontRegistered":
     case "fontRegistryCleared":
     case "pagedPartWritten":

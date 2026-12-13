@@ -247,14 +247,13 @@ export function usePublicationContractSource(): void {
   );
   const edited = watch.key !== null && watch.key === approval && watch.edited;
   // The engine checks the document against its contract (editor ADR 1244)
-  // after each change of either; a script that wrote nothing, as the check
-  // itself, is no change.
+  // after each change of either (the check itself, a script that writes
+  // nothing, is none).
   const [revision, setRevision] = useState(0);
   useEffect(
     () =>
       client.subscribe((msg) => {
         if (!changesTheDocument(msg)) return;
-        if (msg.kind === "scriptResult" && !msg.payload.writes) return;
         setRevision((r) => r + 1);
       }),
     [client],
