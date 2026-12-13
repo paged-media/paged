@@ -1,0 +1,37 @@
+# ADR 1382 — A candidate is a data apply on a copy of the document
+
+- **Status:** Accepted 2026-12-13.
+- **Scope:** `paged-host` (`DocSession::sandbox`; `data::candidate`, `data/candidate.rs`),
+  `paged-host-api` (`DocumentHost::data_candidate`, unsupported by default), `paged-script`
+  (`paged.dataCandidate`, `doc.dataCandidate`), `paged-cli` (`paged data candidate`), the parity
+  table and the capability catalog. Reserved by
+  [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md);
+  builds on [ADR 1310](1310-a-composed-line-keeps-its-evidence.md) (the sandbox) and
+  [ADR 1352](1352-a-document-is-preflighted-against-pageds-profile.md) (the publication check).
+
+## Context
+
+To see what a record, a supplier's update or a production run would make, a caller had to apply
+it: the data module's preview wrote the document (data ADR 566), and a headless caller wrote a
+file to look at. A check of the result (does a title overflow, does a picture go missing) could
+only run after the write, and a production run that should withhold its output on a failed check
+had already changed the document it was asked about.
+
+## Decision
+
+1. **A candidate is the apply, on a copy.** `data::candidate(session, run)` makes the model's
+   sandbox (ADR 1310: the scene cloned, built cold with the same fonts, profiles and settings)
+   into a session of its own and runs `data::apply` on it: the same writers, the same report.
+   The open document, its undo history, its revision and its labels are untouched.
+2. **It answers what a check reads.** The candidate's answer is the apply's report, the copy's
+   page count, the stories it leaves overset, the publication check on the copy (preflight's
+   `basic` profile, ADR 1352) and its `digest_report`, which a later run is compared with.
+3. **Every surface reaches it.** `DocumentHost::data_candidate` (unsupported on a host without
+   data writers), `paged.dataCandidate` / `doc.dataCandidate` in scripts, `paged data candidate
+   DOC … [--png DIR] --json` on the command line, which can render the copy's pages.
+
+## Consequences
+
+- The data module's Preview record becomes a read once the editor's worker holds candidates
+  (data ADR 569); until then the editor's preview still writes, as data ADR 566 says.
+- A production run (ADR 1386) is a candidate checked and then released (ADR 1383).

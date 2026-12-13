@@ -82,6 +82,10 @@
       "function": "paged.dataApply"
     },
     {
+      "command": "data candidate",
+      "function": "paged.dataCandidate"
+    },
+    {
       "command": "data batch",
       "function": "paged.dataBatch"
     },
@@ -584,6 +588,18 @@
         "members": [
           "document.dataApply",
           "paged.dataApply"
+        ],
+        "note": ""
+      }
+    },
+    {
+      "command": "data candidate",
+      "counterpart": {
+        "conformance": "data_candidate",
+        "kind": "script",
+        "members": [
+          "document.dataCandidate",
+          "paged.dataCandidate"
         ],
         "note": ""
       }
@@ -1608,6 +1624,63 @@
       "fields": [
         {
           "fields": [
+            "sources"
+          ],
+          "flag": "source"
+        },
+        {
+          "fields": [
+            "record"
+          ],
+          "flag": "record"
+        },
+        {
+          "fields": [
+            "key"
+          ],
+          "flag": "key"
+        },
+        {
+          "fields": [
+            "evaluationDate"
+          ],
+          "flag": "date"
+        },
+        {
+          "fields": [
+            "locale"
+          ],
+          "flag": "locale"
+        },
+        {
+          "fields": [
+            "allowOrigins"
+          ],
+          "flag": "allow-origin"
+        }
+      ],
+      "flags": "data candidate",
+      "hostType": "DataApplyOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "png",
+          "reason": "images of the candidate's pages: a script renders a document it holds (doc.render)"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "recordsPerPage"
           ],
           "flag": "per-page"
@@ -1810,10 +1883,10 @@
     }
   ],
   "summary": {
-    "capabilities": 30,
-    "capabilitiesWithACommand": 24,
-    "commands": 76,
-    "pairs": 52,
+    "capabilities": 31,
+    "capabilitiesWithACommand": 25,
+    "commands": 77,
+    "pairs": 53,
     "pending": 2,
     "process": 22
   }

@@ -936,6 +936,27 @@ fn data_apply() {
 }
 
 #[test]
+fn data_candidate() {
+    covers!("cli:paged data candidate");
+    let fx = data_fixture("data-candidate");
+    fx.help("paged data candidate");
+    fx.run(&["data", "candidate"])
+        .code(2)
+        .golden("paged data candidate", "usage-no-document");
+    fx.run(&[
+        "data",
+        "candidate",
+        "bound.paged",
+        "--source",
+        "products=products.csv",
+        "--record",
+        "1",
+    ])
+    .code(0)
+    .golden("paged data candidate", "record-1");
+}
+
+#[test]
 fn snippet() {
     covers!("cli:paged snippet");
     covers!("cli:paged snippet export");

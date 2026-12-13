@@ -197,6 +197,26 @@ impl DocSession {
             .ok_or_else(|| Error::invalid("no document loaded"))
     }
 
+    /// A session over a copy of this one's document (engine ADRs 1310, 1382):
+    /// the model's sandbox, with this session's faces, profiles and assets.
+    /// Whatever is written to it touches nothing of this session's document:
+    /// not its content, undo history, revision nor labels. Its notices are
+    /// kept, not printed.
+    pub fn sandbox(&self) -> Result<DocSession> {
+        let copy = self
+            .model()?
+            .sandbox()
+            .map_err(|e| Error::invalid(format!("copy the document: {e:?}")))?;
+        let mut s = DocSession::with_sink(NoticeSink::Keep);
+        s.core.font_registry = self.core.font_registry.clone();
+        s.core.scene_font_registry = self.core.scene_font_registry.clone();
+        s.core.color_profiles = self.core.color_profiles.clone();
+        s.core.model = Some(copy);
+        s.assets = self.assets.clone();
+        s.seq = self.seq;
+        Ok(s)
+    }
+
     /// Make everything written since `mark` (the model's last applied seq)
     /// one undo step.
     pub fn group_since(&mut self, mark: u64) -> Result<()> {

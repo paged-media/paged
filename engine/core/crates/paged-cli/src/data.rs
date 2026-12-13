@@ -294,3 +294,76 @@ pub fn apply(
     }
     Ok(())
 }
+
+/// `paged data candidate DOC --source ID=FILE … [--record N] [--key FIELD=VALUE
+/// …] [--date YYYY-MM-DD] [--locale TAG] [--allow-origin ORIGIN …] [--png DIR]`
+/// (engine ADR 1382).
+#[allow(clippy::too_many_arguments)]
+pub fn candidate(
+    doc: &Path,
+    assets: &DocumentOptions,
+    sources: &[String],
+    record: Option<usize>,
+    keys: &[String],
+    date: Option<&str>,
+    locale: Option<&str>,
+    allow_origins: &[String],
+    png: Option<&Path>,
+    json: bool,
+) -> Result<()> {
+    let origins = FetchPolicy::from_flags(allow_origins).map_err(|e| anyhow!(e))?;
+    let key = parse_key(keys)?;
+    let mut session = Session::new();
+    assets.open(&mut session, doc)?;
+    let (given, dirs) = read_sources(sources)?;
+    let mut read_image = |given: &str| read_image_beside(&dirs, given);
+    let container = !doc
+        .extension()
+        .and_then(|e| e.to_str())
+        .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+    let (report, mut copy) = paged_host::data::candidate(
+        &session,
+        &mut ApplyRun {
+            record,
+            key,
+            today: paged_host::data::evaluation_day(date)?,
+            locale: locale.map(str::to_string),
+            sources: given,
+            read_image: &mut read_image,
+            fetch: &origins,
+            container,
+        },
+    )?;
+    if let Some(dir) = png {
+        std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
+        let handle = copy.model()?.handle();
+        let opts = paged_host::RenderOptions {
+            all: true,
+            ..paged_host::RenderOptions::default()
+        };
+        let dpi = opts.dpi;
+        paged_host::render::render_pages(&mut copy, &handle, &opts, dir, |page| {
+            if !json {
+                crate::render::say_rendered(page, dpi);
+            }
+        })?;
+    }
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+        return Ok(());
+    }
+    let preflight = &report["preflight"];
+    println!("pages\t{}", report["pages"]);
+    for story in report["overset"].as_array().into_iter().flatten() {
+        println!("overset\t{}", story.as_str().unwrap_or_default());
+    }
+    println!(
+        "preflight\t{} error(s), {} warning(s)",
+        preflight["errors"], preflight["warnings"]
+    );
+    println!("digest\t{}", report["digest"]["combined"]);
+    for p in paged_host::data::problems(&report["apply"]) {
+        eprintln!("{p}");
+    }
+    Ok(())
+}

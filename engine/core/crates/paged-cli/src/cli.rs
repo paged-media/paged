@@ -984,6 +984,45 @@ pub enum DataCommand {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// What `paged data apply` with the same options would make, made on a
+    /// copy of the document (engine ADR 1382): the apply's report, the copy's
+    /// page count, the stories it leaves overset, the publication check on it
+    /// (preflight's `basic` profile) and its digest, which a later run can be
+    /// compared with. Nothing is written but the `--png` images: the document
+    /// is read, not changed.
+    Candidate {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// A source's file, repeatable: `--source products=products.csv`.
+        #[arg(long = "source", value_name = "ID=FILE")]
+        sources: Vec<String>,
+        /// The record (0-based) every per-record binding resolves at, as
+        /// `paged data apply --record`.
+        #[arg(long)]
+        record: Option<usize>,
+        /// The record by its key, as `paged data apply --key`.
+        #[arg(long = "key", value_name = "FIELD=VALUE")]
+        keys: Vec<String>,
+        /// The date `TODAY()` evaluates to, as `paged data apply --date`.
+        #[arg(long, value_name = "YYYY-MM-DD")]
+        date: Option<String>,
+        /// The locale values are formatted in, as `paged data apply --locale`.
+        #[arg(long)]
+        locale: Option<String>,
+        /// An origin remote images may be fetched from, repeatable, as
+        /// `paged data apply --allow-origin`.
+        #[arg(long = "allow-origin", value_name = "ORIGIN")]
+        allow_origins: Vec<String>,
+        /// Render the candidate's pages into this folder, one
+        /// `page-NNN.png` each.
+        #[arg(long, value_name = "DIR")]
+        png: Option<PathBuf>,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
     /// Data merge (engine ADR 1350): fill the document's record template —
     /// a page whose text frames hold `<<field>>` placeholders and whose
     /// image placeholders an `@field` — once per record of a data source,

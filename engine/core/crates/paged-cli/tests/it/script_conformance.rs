@@ -457,6 +457,55 @@ fn data_apply() {
 }
 
 #[test]
+fn data_candidate() {
+    covers!("cli:paged data candidate", "script:paged.dataCandidate");
+    let fx = Fx::new("conformance-data-candidate");
+    bound(&fx);
+    let cli = fx
+        .run(&[
+            "data",
+            "candidate",
+            "bound.paged",
+            "--source",
+            "products=products.csv",
+            "--record",
+            "1",
+            "--date",
+            "2026-12-12",
+            "--json",
+        ])
+        .code(0)
+        .json();
+    let out = script(
+        &fx,
+        r#"paged.open("bound.paged").saveCopy("plain.paged");
+           const d = paged.open("bound.paged");
+           const before = JSON.stringify(d.dataBindings());
+           const r = d.dataCandidate({ sources: { products: "products.csv" }, record: 1, evaluationDate: "2026-12-12" });
+           console.log(JSON.stringify(r));
+           console.log(JSON.stringify(d.dataBindings()) === before);
+           d.saveCopy("after.paged");"#,
+    );
+    // A script's numbers cross JavaScript, so 75 comes back as 75.0.
+    fn floats(v: serde_json::Value) -> serde_json::Value {
+        match v {
+            serde_json::Value::Number(n) => serde_json::json!(n.as_f64()),
+            serde_json::Value::Array(a) => a.into_iter().map(floats).collect(),
+            serde_json::Value::Object(o) => o.into_iter().map(|(k, v)| (k, floats(v))).collect(),
+            other => other,
+        }
+    }
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    assert_eq!(floats(ours), floats(cli.clone()));
+    assert_eq!(out[1], "true");
+    assert!(cli["apply"]["applied"]
+        .as_array()
+        .is_some_and(|a| !a.is_empty()));
+    // The candidate wrote nothing: the document saves as one never asked.
+    same_file(&fx, "plain.paged", "after.paged");
+}
+
+#[test]
 fn data_batch() {
     covers!("cli:paged data batch", "script:paged.dataBatch");
     let fx = Fx::new("conformance-data-batch");

@@ -66,8 +66,10 @@ use serde_json::{json, Map, Value};
 use crate::session::DocSession as Session;
 
 mod apply;
+mod candidate;
 mod script;
 pub use apply::{apply, evaluation_day, problems, ApplyRun};
+pub use candidate::candidate;
 pub use script::{script_data, ScriptDataSession};
 
 /// What a fetch of a remote image brought back.

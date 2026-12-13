@@ -233,6 +233,9 @@
     dataApply(options) {
       return within(this, () => paged.dataApply(options));
     }
+    dataCandidate(options) {
+      return within(this, () => paged.dataCandidate(options));
+    }
     preflight(options) {
       return within(this, () => paged.preflight(options));
     }

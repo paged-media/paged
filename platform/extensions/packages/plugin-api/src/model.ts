@@ -358,6 +358,11 @@ export interface ModelDocumentLifecycle {
   /** Apply the data bindings at one record (`paged data apply`; needs a
    *  document host). */
   dataApply(options?: unknown): Promise<unknown>;
+  /** What `dataApply` with the same options would make, made on a copy of
+   *  the document (engine ADR 1382, `paged data candidate`): the report, the
+   *  copy's pages, overset stories, preflight and digest; the document is
+   *  untouched. */
+  dataCandidate(options?: unknown): Promise<unknown>;
   /** Preflight against a profile (engine ADR 1352, `paged preflight`). */
   preflight(options?: { profile?: string }): Promise<unknown>;
   /** Page items as an IDML snippet (engine ADR 1351): its text, or with

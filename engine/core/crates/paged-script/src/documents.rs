@@ -396,10 +396,11 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 7] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 8] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
+        ("dataCandidate", on_document(data_candidate), 1),
         ("dataBatch", anywhere(data_batch), 1),
         ("preflight", on_document(preflight), 1),
         ("exportSnippet", on_document(export_snippet), 2),
@@ -563,6 +564,25 @@ pub(crate) fn data_apply(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> Js
     let doc = doc_arg(&JsValue::undefined(), ctx)?;
     host::touch_doc(doc);
     let out = on_host("applying data bindings", ctx, |h| h.data_apply(doc, &opts))?;
+    json_value(&out, ctx)
+}
+
+/// `paged.dataCandidate(options?)` → what `dataApply` with the same options
+/// would make, made on a copy of the document (engine ADR 1382): the apply's
+/// report, the copy's pages, overset stories, preflight and digest. The
+/// document is untouched.
+pub(crate) fn data_candidate(
+    _: &JsValue,
+    args: &[JsValue],
+    ctx: &mut Context,
+) -> JsResult<JsValue> {
+    let opts: paged_host_api::DataApplyOptions =
+        options(args.get_or_undefined(0), "dataCandidate", ctx)?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let out = on_host("making a data candidate", ctx, |h| {
+        h.data_candidate(doc, &opts)
+    })?;
     json_value(&out, ctx)
 }
 

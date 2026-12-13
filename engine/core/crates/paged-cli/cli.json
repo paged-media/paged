@@ -11626,6 +11626,266 @@
           "subcommands": []
         },
         {
+          "about": "What `paged data apply` with the same options would make, made on a copy of the document (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the publication check on it (preflight's `basic` profile) and its digest, which a later run can be compared with. Nothing is written but the `--png` images: the document is read, not changed",
+          "args": [
+            {
+              "defaults": [],
+              "help": "IDML or `.paged` document",
+              "long": null,
+              "name": "doc",
+              "positional": true,
+              "repeatable": false,
+              "required": true,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DOC"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A source's file, repeatable: `--source products=products.csv`",
+              "long": "source",
+              "name": "sources",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ID=FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The record (0-based) every per-record binding resolves at, as `paged data apply --record`",
+              "long": "record",
+              "name": "record",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "RECORD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The record by its key, as `paged data apply --key`",
+              "long": "key",
+              "name": "keys",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FIELD=VALUE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The date `TODAY()` evaluates to, as `paged data apply --date`",
+              "long": "date",
+              "name": "date",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "YYYY-MM-DD"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The locale values are formatted in, as `paged data apply --locale`",
+              "long": "locale",
+              "name": "locale",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "LOCALE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "An origin remote images may be fetched from, repeatable, as `paged data apply --allow-origin`",
+              "long": "allow-origin",
+              "name": "allow_origins",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "ORIGIN"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Render the candidate's pages into this folder, one `page-NNN.png` each",
+              "long": "png",
+              "name": "png",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Answer JSON",
+              "long": "json",
+              "name": "json",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "JSON"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Font file or directory to make available, repeatable",
+              "long": "fonts",
+              "name": "fonts",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Bind one family (and optionally a style) to a file, repeatable: `--font-family \"Fraunces/Italic=/path/Fraunces-Italic.ttf\"`",
+              "long": "font-family",
+              "name": "font_family",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME[/STYLE]=PATH"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in",
+              "long": "font",
+              "name": "font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)",
+              "long": "no-default-font",
+              "name": "no_default_font",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_DEFAULT_FONT"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. \"Coated FOGRA39\")",
+              "long": "cmyk-profile",
+              "name": "cmyk_profile",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "NAME|FILE"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts",
+              "long": "font-folder",
+              "name": "font_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve",
+              "long": "no-system-fonts",
+              "name": "no_system_fonts",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": false,
+              "valueNames": [
+                "NO_SYSTEM_FONTS"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name",
+              "long": "link-folder",
+              "name": "link_folders",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "DIR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map \"S:/Jobs=/srv/jobs\"`",
+              "long": "link-map",
+              "name": "link_map",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FROM=TO"
+              ]
+            }
+          ],
+          "longAbout": null,
+          "name": "candidate",
+          "subcommands": []
+        },
+        {
           "about": "Data merge (engine ADR 1350): fill the document's record template — a page whose text frames hold `<<field>>` placeholders and whose image placeholders an `@field` — once per record of a data source, and write the merged document",
           "args": [
             {

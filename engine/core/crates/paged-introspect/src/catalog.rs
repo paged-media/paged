@@ -748,6 +748,8 @@ fn host_functions() -> Vec<HostFn> {
            "The data bindings (core ADR 1014) the labels of the document the call acts on carry: each binding with the object it writes, the source files its recipe asks for, its queries. What `paged data bindings --json` prints. Needs a document host."),
         f!("paged.dataApply", "(options?)", "{record, applied, queries, missingSources, failed} JSON", "document",
            "Resolve the data bindings of the document the call acts on at one record and write their values, with DataApplyOptions (sources: id → path in the sandbox, record, allowOrigins). failed names each binding that failed. What `paged data apply` does. Needs a document host."),
+        f!("paged.dataCandidate", "(options?)", "{revision, apply, pages, overset, preflight, digest} JSON", "document",
+           "What paged.dataApply with the same DataApplyOptions would make, made on a copy of the document the call acts on (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the preflight report on it and its digest_report. The document, its undo history and its revision are untouched. What `paged data candidate --json` prints. Needs a document host."),
         f!("paged.dataBatch", "(job)", "lowered IR JSON", "document",
            "Run a headless data batch job (paged.data's batch runner: the recipe, the materialized results, the run mode and the frame chain) and answer the per-document lowered IR. What `paged data batch` prints. Needs a document host."),
         f!("paged.paragraphs", "(storyId)", "string[] (storyRange addresses) JSON | null", "read",

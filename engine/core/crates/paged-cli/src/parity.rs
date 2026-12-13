@@ -229,6 +229,13 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "data candidate",
+        script(
+            &["document.dataCandidate", "paged.dataCandidate"],
+            Some("data_candidate"),
+        ),
+    ),
+    (
         "data merge",
         script(
             &["document.dataMerge", "paged.dataMerge"],
@@ -485,6 +492,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.placeSnippet", Ok("snippet place")),
     ("paged.dataBindings", Ok("data bindings")),
     ("paged.dataApply", Ok("data apply")),
+    ("paged.dataCandidate", Ok("data candidate")),
     ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
     ("paged.documentLinks", Ok("links list")),
@@ -732,6 +740,30 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             (
                 "strict",
                 "whether --out is written: a script reads its report's failed bindings, queries and sources (the rule --strict applies, engine ADR 1383) and saves or not",
+            ),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "data candidate",
+        host_type: "DataApplyOptions",
+        fields: &[
+            ("source", &["sources"]),
+            ("record", &["record"]),
+            ("key", &["key"]),
+            ("date", &["evaluationDate"]),
+            ("locale", &["locale"]),
+            ("allow-origin", &["allowOrigins"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            (
+                "png",
+                "images of the candidate's pages: a script renders a document it holds (doc.render)",
             ),
             (
                 "json",

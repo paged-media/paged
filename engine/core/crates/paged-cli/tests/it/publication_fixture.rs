@@ -640,6 +640,52 @@ fn a_strict_run_withholds_its_output_and_says_why__feat__data_bind_labels_native
     assert!(left.is_empty(), "{left:?}");
 }
 
+/// Engine ADR 1382: a candidate is the apply on a copy. P-101's long name
+/// after the update overflows the one-line title frame: the candidate says so
+/// (overset, preflight), renders its page, and writes nothing to the template.
+#[test]
+fn a_candidate_shows_the_overflowing_title_and_writes_nothing__feat__data_bind_labels_native() {
+    let d = dir("candidate");
+    let doc = template(&d);
+    let before = std::fs::read(&doc).unwrap();
+    let png = d.join("pages");
+    let source = format!("products={}", s(&file("rows-v2.csv")));
+    let candidate = |extra: &[&str]| -> Value {
+        let mut args = vec!["data", "candidate", s(&doc), "--source", source.as_str()];
+        args.extend(extra);
+        args.push("--json");
+        serde_json::from_str(&ok(paged(&args))).unwrap()
+    };
+    let long = candidate(&["--key", "sku=P-101", "--png", s(&png)]);
+    assert_eq!(
+        written(&long["apply"], "title").1,
+        "Brass floor lamp with pleated linen shade"
+    );
+    assert_eq!(
+        long["overset"].as_array().map(Vec::len),
+        Some(1),
+        "{long:#}"
+    );
+    assert!(
+        long["preflight"]["findings"]
+            .as_array()
+            .unwrap()
+            .iter()
+            .any(|f| f["rule"] == "text.overset"),
+        "{long:#}"
+    );
+    assert!(png.join("page-001.png").is_file(), "--png wrote no page");
+    // P-100's short name fits: nothing overset, another digest.
+    let short = candidate(&["--key", "sku=P-100"]);
+    assert_eq!(short["overset"], serde_json::json!([]), "{short:#}");
+    assert_ne!(short["digest"]["combined"], long["digest"]["combined"]);
+    assert_eq!(
+        std::fs::read(&doc).unwrap(),
+        before,
+        "a candidate changed the template"
+    );
+}
+
 /// A third slot on the template: `stamp`, `DATEFMT(TODAY())`.
 const STAMP_AUTHOR: &str = r#"
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);

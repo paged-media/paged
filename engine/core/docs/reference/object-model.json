@@ -72,6 +72,11 @@
         },
         {
           "args": "(options?)",
+          "calls": "paged.dataCandidate",
+          "name": "dataCandidate"
+        },
+        {
+          "args": "(options?)",
           "calls": "paged.preflight",
           "name": "preflight"
         },

@@ -620,6 +620,73 @@ fn apply_layout(
     Ok(())
 }
 
+impl App {
+    /// Set up a data run of `options` on document `doc` (its sources read
+    /// from the host's file system, pictures beside them, remote images under
+    /// the run's origins) and hand it to `run_on`: the apply or a candidate.
+    fn data_run(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+        run_on: impl FnOnce(
+            &mut crate::session::DocSession,
+            &mut crate::data::ApplyRun<'_>,
+        ) -> anyhow::Result<serde_json::Value>,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        let mut sources = Vec::new();
+        let mut dirs = Vec::new();
+        for (id, file) in &options.sources {
+            let at = VPath::root().join(file)?;
+            sources.push((id.clone(), file.clone(), self.fs.read(&at)?));
+            dirs.push(at.parent().unwrap_or_else(VPath::root));
+        }
+        let fs = self.fs.clone();
+        let mut read_image = |given: &str| -> std::result::Result<(Vec<u8>, String), String> {
+            let tries: Vec<VPath> = if given.starts_with('/') {
+                VPath::parse(given).into_iter().collect()
+            } else {
+                dirs.iter()
+                    .chain(std::iter::once(&VPath::root()))
+                    .filter_map(|d| d.join(given).ok())
+                    .collect()
+            };
+            tries
+                .iter()
+                .find_map(|p| fs.read(p).ok().map(|b| (b, p.to_string())))
+                .ok_or_else(|| {
+                    format!("no image file {given} (relative paths are read next to the sources)")
+                })
+        };
+        let fetch: Box<dyn crate::data::Fetch> = match self.fetch {
+            Some(factory) => factory(&options.allow_origins)
+                .map_err(|e| HostError::new(HostErrorKind::Invalid, e))?,
+            None => Box::new(crate::data::NoFetch),
+        };
+        let d = self.doc_mut(doc)?;
+        let container = !d
+            .file
+            .as_deref()
+            .and_then(|f| f.extension())
+            .and_then(|e| e.to_str())
+            .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
+        run_on(
+            &mut d.session,
+            &mut crate::data::ApplyRun {
+                record: options.record,
+                key: options.key.clone(),
+                today: crate::data::evaluation_day(options.evaluation_date.as_deref())
+                    .map_err(data_error)?,
+                locale: options.locale.clone(),
+                sources,
+                read_image: &mut read_image,
+                fetch: fetch.as_ref(),
+                container,
+            },
+        )
+        .map_err(data_error)
+    }
+}
+
 impl DocumentHost for App {
     fn documents(&self) -> Vec<DocHandle> {
         self.docs.iter().map(|d| d.handle).collect()
@@ -843,57 +910,17 @@ impl DocumentHost for App {
         doc: DocHandle,
         options: &DataApplyOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        let mut sources = Vec::new();
-        let mut dirs = Vec::new();
-        for (id, file) in &options.sources {
-            let at = VPath::root().join(file)?;
-            sources.push((id.clone(), file.clone(), self.fs.read(&at)?));
-            dirs.push(at.parent().unwrap_or_else(VPath::root));
-        }
-        let fs = self.fs.clone();
-        let mut read_image = |given: &str| -> std::result::Result<(Vec<u8>, String), String> {
-            let tries: Vec<VPath> = if given.starts_with('/') {
-                VPath::parse(given).into_iter().collect()
-            } else {
-                dirs.iter()
-                    .chain(std::iter::once(&VPath::root()))
-                    .filter_map(|d| d.join(given).ok())
-                    .collect()
-            };
-            tries
-                .iter()
-                .find_map(|p| fs.read(p).ok().map(|b| (b, p.to_string())))
-                .ok_or_else(|| {
-                    format!("no image file {given} (relative paths are read next to the sources)")
-                })
-        };
-        let fetch: Box<dyn crate::data::Fetch> = match self.fetch {
-            Some(factory) => factory(&options.allow_origins)
-                .map_err(|e| HostError::new(HostErrorKind::Invalid, e))?,
-            None => Box::new(crate::data::NoFetch),
-        };
-        let d = self.doc_mut(doc)?;
-        let container = !d
-            .file
-            .as_deref()
-            .and_then(|f| f.extension())
-            .and_then(|e| e.to_str())
-            .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-        crate::data::apply(
-            &mut d.session,
-            &mut crate::data::ApplyRun {
-                record: options.record,
-                key: options.key.clone(),
-                today: crate::data::evaluation_day(options.evaluation_date.as_deref())
-                    .map_err(data_error)?,
-                locale: options.locale.clone(),
-                sources,
-                read_image: &mut read_image,
-                fetch: fetch.as_ref(),
-                container,
-            },
-        )
-        .map_err(data_error)
+        self.data_run(doc, options, crate::data::apply)
+    }
+
+    fn data_candidate(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        self.data_run(doc, options, |session, run| {
+            crate::data::candidate(session, run).map(|(report, _)| report)
+        })
     }
 
     fn data_batch(

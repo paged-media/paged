@@ -42,6 +42,7 @@ paged-raster = { path = "../paged-raster" }
 paged-svg = { path = "../paged-svg" }
 paged-wire = { path = "../paged-wire" }
 paged-script = { path = "../paged-script" }
+paged-preflight = { path = "../paged-preflight" }
 # Links and fonts read while a document builds (engine ADRs 1330, 1331):
 # the renderer's asset source and face checks, the font registry's index
 # read from each face's naming tables, one shared buffer per file.

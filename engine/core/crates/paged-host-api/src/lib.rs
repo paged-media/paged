@@ -247,6 +247,19 @@ pub trait DocumentHost {
         Err(unsupported("apply data bindings"))
     }
 
+    /// What `data_apply` with `options` would make, made on a copy of the
+    /// document (engine ADR 1382): the apply's report, the copy's page
+    /// count, the stories it leaves overset, the publication check on it and
+    /// its digest. The document itself is untouched.
+    fn data_candidate(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, options);
+        Err(unsupported("make a data candidate"))
+    }
+
     /// Run a headless data batch job (paged.data's batch runner): the
     /// per-document lowered IR.
     fn data_batch(&mut self, job: &serde_json::Value) -> Result<serde_json::Value, HostError> {

@@ -1884,6 +1884,13 @@
       "summary": "Resolve the data bindings of the document the call acts on at one record and write their values, with DataApplyOptions (sources: id → path in the sandbox, record, allowOrigins). failed names each binding that failed. What `paged data apply` does. Needs a document host."
     },
     {
+      "name": "paged.dataCandidate",
+      "params": "(options?)",
+      "returns": "{revision, apply, pages, overset, preflight, digest} JSON",
+      "kind": "document",
+      "summary": "What paged.dataApply with the same DataApplyOptions would make, made on a copy of the document the call acts on (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the preflight report on it and its digest_report. The document, its undo history and its revision are untouched. What `paged data candidate --json` prints. Needs a document host."
+    },
+    {
       "name": "paged.dataBatch",
       "params": "(job)",
       "returns": "lowered IR JSON",

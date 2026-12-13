@@ -1,0 +1,73 @@
+$ paged data candidate --help
+--- exit: 0
+--- stdout
+What `paged data apply` with the same options would make, made on a copy of the document (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the publication check on it (preflight's `basic` profile) and its digest, which a later run can be compared with. Nothing is written but the `--png` images: the document is read, not changed
+
+Usage: paged data candidate [OPTIONS] <DOC>
+
+Arguments:
+  <DOC>
+          IDML or `.paged` document
+
+Options:
+      --source <ID=FILE>
+          A source's file, repeatable: `--source products=products.csv`
+
+      --record <RECORD>
+          The record (0-based) every per-record binding resolves at, as `paged data apply --record`
+
+      --key <FIELD=VALUE>
+          The record by its key, as `paged data apply --key`
+
+      --date <YYYY-MM-DD>
+          The date `TODAY()` evaluates to, as `paged data apply --date`
+
+      --locale <LOCALE>
+          The locale values are formatted in, as `paged data apply --locale`
+
+      --allow-origin <ORIGIN>
+          An origin remote images may be fetched from, repeatable, as `paged data apply --allow-origin`
+
+      --png <DIR>
+          Render the candidate's pages into this folder, one `page-NNN.png` each
+
+      --json
+          Answer JSON
+
+      --fonts <DIR|FILE>
+          Font file or directory to make available, repeatable.
+          
+          A directory is read one level deep and each face is asked for its own family name, so a corpus directory needs no mapping.
+
+      --font-family <NAME[/STYLE]=PATH>
+          Bind one family (and optionally a style) to a file, repeatable: `--font-family "Fraunces/Italic=/path/Fraunces-Italic.ttf"`.
+          
+          Wins over `--fonts` for the same family and style — a scan is a convenience, this is the instrument.
+
+      --font <FILE>
+          Fallback face for text no registered family answers for. Absent, the face the CLI bundles (Inter) stands in
+
+      --no-default-font
+          No fallback face: text no registered family answers for is not set, and the run says so (to see what a document is missing)
+
+      --cmyk-profile <NAME|FILE>
+          CMYK profile: a file path, or a name to resolve against the host's installed profiles (e.g. "Coated FOGRA39").
+          
+          Absent, the document's own declared profile name is resolved and made the working space. Absent that too, colour is naive math and the run says so.
+
+      --font-folder <DIR>
+          Folder of faces read when the document asks for their family, repeatable: searched after the document's own `Document fonts/` and before the system's fonts
+
+      --no-system-fonts
+          Leave the system's font folders out: only the faces the flags name and the document's `Document fonts/` serve
+
+      --link-folder <DIR>
+          Folder a link is looked for in when its file is not where it says, repeatable: its relative path below it, then its file name
+
+      --link-map <FROM=TO>
+          Look for a link whose path starts with FROM with TO in its place, repeatable: `--link-map "S:/Jobs=/srv/jobs"`
+
+  -h, --help
+          Print help (see a summary with '-h')
+--- stderr
+(empty)
