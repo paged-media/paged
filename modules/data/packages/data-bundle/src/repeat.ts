@@ -1,0 +1,140 @@
+/*
+ * This file is part of paged (https://paged.media).
+ *
+ * paged is free software: you may redistribute it and/or modify it under the
+ * terms of the GNU Affero General Public License, version 3, as published by
+ * the Free Software Foundation, OR under the Paged Media Enterprise License
+ * (PMEL), a commercial license available from And The Next GmbH. Full
+ * copyright and license information is available in LICENSE.md, distributed
+ * with this source code.
+ *
+ * paged is distributed in the hope that it will be useful, but WITHOUT ANY
+ * WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+ * FOR A PARTICULAR PURPOSE. See the licenses for details.
+ *
+ *  @copyright  Copyright (c) And The Next GmbH
+ *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+ */
+
+// Repeat with data (data ADR 571, engine ADR 1385): a group repeated once per
+// record of a query. The composition is the engine's: `doc.dataCompose({
+// records })` on paged's object model (`host.model`) fills each copy's
+// <<field>> placeholders from its record, lays every copy out with the
+// composer (a title that grows to its text makes its card taller) and sets
+// the copies in columns and rows onto the pages they take, replacing what an
+// earlier run made: one undo step. The command line (`paged data compose`)
+// and scripts compose through the same function. What stays here: handing it
+// the query's records as delivered (data-js's `merge_records`, the fields as
+// the file writes them, as Data Merge prints them) and the query's key, so
+// each copy is stamped with its record's.
+
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+
+import type { DataEngineLike } from "./engine";
+
+export interface RepeatOptions {
+  /** The template group's id. */
+  group: string;
+  /** The query whose records the copies show, in its order. */
+  query: string;
+  /** Copies in a row (default 1). */
+  columns?: number;
+  columnGapPt?: number;
+  rowGapPt?: number;
+}
+
+export interface RepeatPlacement {
+  record: number;
+  page: string;
+  /** The copy's height as the composer laid it out, pt. */
+  height: number;
+  key?: Record<string, string>;
+}
+
+export interface RepeatResult {
+  ok: boolean;
+  copies: number;
+  pages: string[];
+  /** What the run replaced of an earlier one. */
+  removed: { copies: number; pages: number };
+  placements: RepeatPlacement[];
+  /** Why nothing was written, when `ok` is false. */
+  error?: string;
+}
+
+/** What the lane reads of the session, by the session's own names. */
+export interface RepeatContext {
+  host: BundleHost;
+  ensureEngine(): Promise<DataEngineLike>;
+  /** The session's queries, by id. */
+  queries: { has(query: string): boolean };
+  /** The id the query's result as written is delivered under. */
+  asWritten(query: string): Promise<string>;
+  /** The session: a query with no result yet is run first. */
+  session(): { refreshData(): Promise<void> };
+}
+
+export interface RepeatMethods {
+  /** Repeat `group` once per record of `query` in the active document
+   *  (engine ADR 1385): one undo step, or nothing and the reason. */
+  repeatWithData(options: RepeatOptions): Promise<RepeatResult>;
+}
+
+/** The group a selection names: one selected group, else null. */
+export function selectedGroup(ids: readonly ElementId[]): string | null {
+  const only = ids.length === 1 ? ids[0] : undefined;
+  return only?.kind === "group" ? only.id : null;
+}
+
+const failed = (error: string): RepeatResult => ({
+  ok: false,
+  copies: 0,
+  pages: [],
+  removed: { copies: 0, pages: 0 },
+  placements: [],
+  error,
+});
+
+const text = (e: unknown): string =>
+  e instanceof Error ? e.message : String(e);
+
+export function repeat(ctx: RepeatContext): RepeatMethods {
+  return {
+    async repeatWithData(o) {
+      if (!o.group) return failed("select a group to repeat");
+      if (!ctx.queries.has(o.query)) return failed(`no query "${o.query}"`);
+      let records: unknown;
+      let key: string[];
+      try {
+        const e = await ctx.ensureEngine();
+        if (!e.merge_records)
+          return failed("this engine build cannot hand records over");
+        if ((e.query_record_count?.(o.query) ?? 0) === 0)
+          await ctx.session().refreshData();
+        records = e.merge_records(await ctx.asWritten(o.query));
+        key = e.query_key?.(o.query) ?? [];
+      } catch (e) {
+        return failed(text(e));
+      }
+      const model = (ctx.host as { model?: BundleHost["model"] }).model;
+      const doc = await model?.activeDocument();
+      if (!doc) return failed("no document to repeat in");
+      try {
+        const r = (await doc.dataCompose({
+          records,
+          key,
+          group: o.group,
+          query: o.query,
+          ...(o.columns !== undefined ? { columns: o.columns } : {}),
+          ...(o.columnGapPt !== undefined
+            ? { columnGapPt: o.columnGapPt }
+            : {}),
+          ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
+        })) as Omit<RepeatResult, "ok" | "error">;
+        return { ok: true, ...r };
+      } catch (e) {
+        return failed(text(e));
+      }
+    },
+  };
+}

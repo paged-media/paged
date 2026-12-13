@@ -32,6 +32,7 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
   ["Data/Refresh from sources", "resolveBindings", "resolve"],
   ["Data/Place bindings on the page", "lowerBinding", "resolve"],
   ["Data/Merge records into the document", "mergeRecords", "resolve"],
+  ["Data/Repeat the selected group with data…", "repeatWithData", "resolve"],
   ["Data/Capture current values as a data set", "captureDataSet", "dataset"],
   ["Data/Apply a data set…", "applyDataSet", "dataset"],
 ];

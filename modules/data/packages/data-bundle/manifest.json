@@ -57,6 +57,7 @@
       "media.paged.data.command.resolveBindings",
       "media.paged.data.command.lowerBinding",
       "media.paged.data.command.mergeRecords",
+      "media.paged.data.command.repeatWithData",
       "media.paged.data.command.openDataset",
       "media.paged.data.command.captureDataSet",
       "media.paged.data.command.applyDataSet",
@@ -544,6 +545,36 @@
                 "of": {
                   "kind": "text"
                 },
+                "optional": true
+              }
+            }
+          }
+        },
+        {
+          "id": "media.paged.data.repeat",
+          "title": "Repeat a group with data",
+          "args": {
+            "kind": "struct",
+            "fields": {
+              "group": {
+                "kind": "text"
+              },
+              "query": {
+                "kind": "text",
+                "optional": true
+              },
+              "columns": {
+                "kind": "number",
+                "optional": true
+              },
+              "columnGapPt": {
+                "kind": "number",
+                "unit": "pt",
+                "optional": true
+              },
+              "rowGapPt": {
+                "kind": "number",
+                "unit": "pt",
                 "optional": true
               }
             }

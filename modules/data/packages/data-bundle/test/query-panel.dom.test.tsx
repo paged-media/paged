@@ -40,7 +40,7 @@ afterEach(() => cleanup());
 const host = {
   log: silent,
   supports: () => true,
-  selection: { get: () => [] },
+  selection: { get: () => [], onDidChange: () => ({ dispose() {} }) },
   shell: { pickFile: async () => [] },
 } as unknown as BundleHost;
 

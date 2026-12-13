@@ -151,7 +151,7 @@ describe("data_plugin_bundle_activate", () => {
     expect(fake.panels[2].title).toBe("Dataset preview");
   });
 
-  it("registers the ten commands under their declared ids", () => {
+  it("registers the eleven commands under their declared ids", () => {
     const fake = fakeHost();
     dataBundle.activate(fake.host);
     expect(fake.commands.map((c) => c.id)).toEqual([
@@ -160,6 +160,8 @@ describe("data_plugin_bundle_activate", () => {
       "media.paged.data.command.resolveBindings",
       "media.paged.data.command.lowerBinding",
       "media.paged.data.command.mergeRecords",
+      // Data ADR 571: Repeat with data (its typed twin is the object model's).
+      "media.paged.data.command.repeatWithData",
       "media.paged.data.command.openDataset",
       "media.paged.data.command.captureDataSet",
       "media.paged.data.command.applyDataSet",

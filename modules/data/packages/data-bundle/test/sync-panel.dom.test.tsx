@@ -42,7 +42,7 @@ afterEach(() => cleanup());
 const host = {
   log: silent,
   supports: () => true,
-  selection: { get: () => [] },
+  selection: { get: () => [], onDidChange: () => ({ dispose() {} }) },
   // The contract's widget catalog (the host's NumericField, editor ADR 1216).
   widgets: FALLBACK_WIDGETS,
 } as unknown as BundleHost;

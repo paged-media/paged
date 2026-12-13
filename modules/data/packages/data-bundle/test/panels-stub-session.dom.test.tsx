@@ -83,7 +83,7 @@ function stubSession(
 const host = {
   log: silent,
   supports: () => true,
-  selection: { get: () => [] },
+  selection: { get: () => [], onDidChange: () => ({ dispose() {} }) },
   // The contract's widget catalog (the host's NumericField, editor ADR 1216).
   widgets: FALLBACK_WIDGETS,
 } as unknown as BundleHost;
@@ -302,7 +302,12 @@ describe("bindings panel — every binding kind is reachable [data.bind.authorin
       "visibility",
       "discontinued",
       { addVisibilityBinding: (...a: unknown[]) => void calls.push(a) },
-      { selection: { get: () => [{ kind: "oval", id: "u9" }] } },
+      {
+        selection: {
+          get: () => [{ kind: "oval", id: "u9" }],
+          onDidChange: () => ({ dispose() {} }),
+        },
+      },
       (p) => act(() => void fireEvent.click(p.need("data-data-bind-invert"))),
     );
     expect(calls).toHaveLength(1);
@@ -365,6 +370,7 @@ describe("bindings panel — every binding kind is reachable [data.bind.authorin
               id: { story_id: "s1", table_id: "t1", row: 2, col: 3 },
             },
           ],
+          onDidChange: () => ({ dispose() {} }),
         },
       },
       (p) => {

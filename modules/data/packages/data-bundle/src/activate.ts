@@ -40,6 +40,7 @@ import {
 import manifest from "../manifest.json";
 import { createSession, type DataSourceSession } from "./session";
 import { runMergeCommand } from "./merge-command";
+import type { RepeatOptions } from "./repeat";
 import { makeSourcesPanel } from "./panels/sources-panel";
 import { makeBindingsPanel } from "./panels/bindings-panel";
 import { makeDatasetPanel } from "./panels/dataset-panel";
@@ -235,6 +236,24 @@ export function activate(host: BundleHost): BundleHandle {
         BINDINGS_PANEL_ID,
         (payload ?? {}) as Partial<import("./session").SessionMergeOptions>,
       ),
+  });
+  host.contribute.command({
+    id: "media.paged.data.command.repeatWithData",
+    title: t(M.repeatWithData),
+    category: "Data",
+    // Payload: RepeatOptions (a script's, an action's); without a group the
+    // Bindings panel opens, whose Repeat with data section takes the
+    // selected group, the columns and the gaps (data ADR 571). Scripts take
+    // the typed command `media.paged.data.repeat` (object-model.ts).
+    handler: (_paged, payload) => {
+      const p = (payload ?? {}) as Partial<RepeatOptions>;
+      if (!p.group) {
+        host.shell.openPanel(BINDINGS_PANEL_ID);
+        return null;
+      }
+      const query = p.query || session.getState().queries[0] || "";
+      return session.repeatWithData({ ...p, group: p.group, query });
+    },
   });
   host.contribute.command({
     id: "media.paged.data.command.openDataset",

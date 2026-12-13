@@ -52,6 +52,7 @@ import type {
 import { defineBinding } from "../object-model";
 import { hasDocumentsDoors } from "../session";
 import { DiagnosticsList } from "./diagnostics";
+import { RepeatSection } from "./repeat-section";
 import { TemplateFieldsSection } from "./template-fields-section";
 import { useSessionSnapshot } from "./use-session";
 import { color, font, space, status } from "@paged-media/panel-kit";
@@ -1415,6 +1416,11 @@ export function makeBindingsPanel(
                 {mergeMsg}
               </p>
             )}
+            <RepeatSection
+              host={host}
+              session={session}
+              pickQuery={ensurePicked}
+            />
             <TemplateFieldsSection
               session={session}
               pickQuery={ensurePicked}

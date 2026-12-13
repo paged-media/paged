@@ -1,0 +1,103 @@
+// The Bindings panel's Repeat with data section (data ADR 571) as a mounted
+// component (happy-dom, `bun run test:dom`): it follows the group selected
+// on the page, takes the columns and the gaps, and reports what the
+// engine's composition made, or why it made nothing.
+
+import { afterEach, describe, expect, it } from "bun:test";
+import { act, cleanup } from "@testing-library/react";
+import { createElement } from "react";
+
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import { FALLBACK_WIDGETS } from "@paged-media/plugin-sdk";
+
+import { RepeatSection } from "../src/panels/repeat-section";
+import type { RepeatOptions, RepeatResult } from "../src/repeat";
+import type { DataSourceSession } from "../src/session";
+
+import { click, commitNumber, mount } from "./panel-stub";
+
+afterEach(() => cleanup());
+
+function setup(result: RepeatResult) {
+  let selected: ElementId[] = [];
+  const listeners = new Set<(ids: ElementId[]) => void>();
+  const host = {
+    selection: {
+      get: () => selected,
+      onDidChange: (l: (ids: ElementId[]) => void) => {
+        listeners.add(l);
+        return { dispose: () => void listeners.delete(l) };
+      },
+    },
+    widgets: FALLBACK_WIDGETS,
+  } as unknown as BundleHost;
+  const calls: RepeatOptions[] = [];
+  const session = {
+    repeatWithData: async (o: RepeatOptions) => {
+      calls.push(o);
+      return result;
+    },
+  } as unknown as DataSourceSession;
+  const select = (ids: ElementId[]) =>
+    act(() => {
+      selected = ids;
+      for (const l of listeners) l(ids);
+    });
+  const Panel = () =>
+    createElement(RepeatSection, {
+      host,
+      session,
+      pickQuery: () => "lighting",
+    });
+  return { Panel, calls, select };
+}
+
+const OK: RepeatResult = {
+  ok: true,
+  copies: 9,
+  pages: ["usp", "u6"],
+  removed: { copies: 0, pages: 0 },
+  placements: [],
+};
+
+describe("Repeat with data section", () => {
+  it("repeats the selected group with the columns and gaps given", async () => {
+    const { Panel, calls, select } = setup(OK);
+    const p = await mount(Panel);
+    expect(p.find("data-data-repeat-group")).toBeNull();
+    expect(p.need("data-data-repeat-run").hasAttribute("disabled")).toBe(true);
+    select([{ kind: "group", id: "u4" }]);
+    expect(p.need("data-data-repeat-group").textContent).toBe("Group u4");
+    await commitNumber(p.need("data-data-repeat-columns"), 2);
+    await commitNumber(p.need("data-data-repeat-row-gap"), 12);
+    await click(p.need("data-data-repeat-run"));
+    expect(calls).toEqual([
+      {
+        group: "u4",
+        query: "lighting",
+        columns: 2,
+        columnGapPt: 0,
+        rowGapPt: 12,
+      },
+    ]);
+    expect(p.need("data-data-repeat-msg").textContent).toBe(
+      "9 copies on 2 page(s)",
+    );
+  });
+
+  it("says why nothing was repeated", async () => {
+    const { Panel, select } = setup({
+      ...OK,
+      ok: false,
+      copies: 0,
+      pages: [],
+      error: "copy 1 is 60.0 pt tall; a page holds 38.0 pt",
+    });
+    const p = await mount(Panel);
+    select([{ kind: "group", id: "u4" }]);
+    await click(p.need("data-data-repeat-run"));
+    expect(p.need("data-data-repeat-msg").textContent).toBe(
+      "Not repeated: copy 1 is 60.0 pt tall; a page holds 38.0 pt",
+    );
+  });
+});

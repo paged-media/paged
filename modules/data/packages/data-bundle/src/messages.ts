@@ -43,6 +43,7 @@ export const COMMANDS = defineMessages("data.commands", {
   resolveBindings: "Refresh data from sources",
   lowerBinding: "Place bindings on the page",
   mergeRecords: "Merge records into the document",
+  repeatWithData: "Repeat the selected group with data…",
   openDataset: "Dataset preview…",
   captureDataSet: "Capture the current values as a data set",
   applyDataSet: "Apply a data set…",
@@ -59,6 +60,8 @@ export const MENU = defineMessages("menu", {
   "Refresh from sources": "Refresh from sources",
   "Place bindings on the page": "Place bindings on the page",
   "Merge records into the document": "Merge records into the document",
+  "Repeat the selected group with data…":
+    "Repeat the selected group with data…",
   "Capture current values as a data set":
     "Capture current values as a data set",
   "Apply a data set…": "Apply a data set…",
@@ -550,6 +553,22 @@ export const PAGINATION = defineMessages("data.pagination", {
 
 /** Catalogues (ADR 560): a template's fields as binding targets, the
  *  template repeated per record or group. */
+/** The Bindings panel's Repeat with data section (data ADR 571). */
+export const REPEAT = defineMessages("data.repeat", {
+  section: "Repeat with data",
+  sectionTitle:
+    "Repeat the selected group once per record of the query: each copy filled from its record and as tall as its text, set in columns onto as many pages as it takes",
+  selectGroup: "Select a group on the page to repeat it.",
+  group: "Group {group}",
+  columns: "Columns",
+  columnGap: "Column gap",
+  rowGap: "Row gap",
+  run: "Repeat with data",
+  runTitle: "Replaces the copies an earlier run made; one undo step",
+  done: "{copies} copies on {pages} page(s)",
+  failed: "Not repeated: {reason}",
+});
+
 export const CATALOGUE = defineMessages("data.catalogue", {
   section: "Template fields",
   sectionTitle:

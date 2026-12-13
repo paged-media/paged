@@ -1,0 +1,122 @@
+// Repeat with data (data ADR 571): the lane hands the engine's composition
+// (`doc.dataCompose`, engine ADR 1385) the query's records as delivered and
+// its key, and turns a refusal into a reason, with nothing written.
+
+import { describe, expect, it } from "bun:test";
+
+import type { BundleHost } from "@paged-media/plugin-api";
+
+import type { DataEngineLike } from "../engine";
+import { repeat, selectedGroup } from "../repeat";
+
+const RECORDS = { fields: ["sku", "name"], rows: [["P-100", "Desk lamp"]] };
+const REPORT = {
+  layout: "u4",
+  query: "lighting",
+  copies: 1,
+  pages: ["usp"],
+  removed: { copies: 0, pages: 0 },
+  placements: [{ record: 0, page: "usp", height: 60, key: { sku: "P-100" } }],
+};
+
+function lane(opts: { count?: number; compose?: () => unknown } = {}) {
+  const calls: unknown[] = [];
+  const asked: string[] = [];
+  let refreshed = 0;
+  const engine = {
+    query_record_count: () => (refreshed > 0 ? 1 : (opts.count ?? 1)),
+    merge_records: (id: string) => {
+      asked.push(id);
+      return RECORDS;
+    },
+    query_key: () => ["sku"],
+  } as unknown as DataEngineLike;
+  const doc = {
+    dataCompose: async (o: unknown) => {
+      calls.push(o);
+      return opts.compose ? opts.compose() : REPORT;
+    },
+  };
+  const host = {
+    model: { activeDocument: async () => doc },
+  } as unknown as BundleHost;
+  const methods = repeat({
+    host,
+    ensureEngine: async () => engine,
+    queries: new Set(["lighting"]),
+    asWritten: async (q) => `${q}#written`,
+    session: () => ({
+      refreshData: async () => {
+        refreshed += 1;
+      },
+    }),
+  });
+  return { methods, calls, asked, refreshed: () => refreshed };
+}
+
+describe("repeat with data", () => {
+  it("hands the engine the query's records as written and its key", async () => {
+    const { methods, calls, asked } = lane();
+    const r = await methods.repeatWithData({
+      group: "u4",
+      query: "lighting",
+      columns: 2,
+      columnGapPt: 12,
+    });
+    expect(r.ok).toBe(true);
+    expect(r.copies).toBe(1);
+    expect(r.placements[0]!.key).toEqual({ sku: "P-100" });
+    expect(asked).toEqual(["lighting#written"]);
+    expect(calls).toEqual([
+      {
+        records: RECORDS,
+        key: ["sku"],
+        group: "u4",
+        query: "lighting",
+        columns: 2,
+        columnGapPt: 12,
+      },
+    ]);
+  });
+
+  it("runs a query with no result first", async () => {
+    const { methods, refreshed } = lane({ count: 0 });
+    const r = await methods.repeatWithData({ group: "u4", query: "lighting" });
+    expect(r.ok).toBe(true);
+    expect(refreshed()).toBe(1);
+  });
+
+  it("says why nothing was repeated", async () => {
+    const { methods, calls } = lane({
+      compose: () => {
+        throw new Error("copy 1 is 60.0 pt tall; a page holds 38.0 pt");
+      },
+    });
+    expect(
+      await methods.repeatWithData({ group: "", query: "lighting" }),
+    ).toMatchObject({ ok: false, error: "select a group to repeat" });
+    expect(
+      await methods.repeatWithData({ group: "u4", query: "nope" }),
+    ).toMatchObject({ ok: false, error: 'no query "nope"' });
+    expect(calls).toEqual([]);
+    expect(
+      await methods.repeatWithData({ group: "u4", query: "lighting" }),
+    ).toMatchObject({
+      ok: false,
+      copies: 0,
+      error: "copy 1 is 60.0 pt tall; a page holds 38.0 pt",
+    });
+  });
+
+  it("names the group a selection holds, and only one", () => {
+    expect(selectedGroup([{ kind: "group", id: "u4" }])).toBe("u4");
+    expect(selectedGroup([{ kind: "textFrame", id: "u5" }])).toBeNull();
+    expect(
+      selectedGroup([
+        { kind: "group", id: "u4" },
+        { kind: "group", id: "u9" },
+      ]),
+    ).toBeNull();
+    expect(selectedGroup([])).toBeNull();
+  });
+});

@@ -39,6 +39,7 @@ import {
   runMergeCommand,
   type MergeCommandArgs,
 } from "./merge-command";
+import type { RepeatOptions } from "./repeat";
 import type { PropertyBindingSpec } from "./property-session";
 import type { BarcodeSymbology, DataSourceSession } from "./session";
 import { dataTemplateFields, inspectionCommands } from "./template-fields";
@@ -644,6 +645,19 @@ function commands(
         ...(a?.by?.length ? { by: a.by } : {}),
       });
       await session.flushPersist();
+      return r;
+    }),
+    // Repeat with data from a script (data ADR 571, engine ADR 1385): the
+    // first query when none is named; a refusal throws with its reason.
+    cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (a) => {
+      await session.whenRestored();
+      const query = a?.query || session.getState().queries[0] || "";
+      const r = await session.repeatWithData({
+        ...a,
+        group: a?.group ?? "",
+        query,
+      });
+      if (!r.ok) throw new Error(`invalidValue: ${r.error}`);
       return r;
     }),
     // Data Merge from a script: the menu command's own path (merge-command.ts).

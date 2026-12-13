@@ -561,5 +561,18 @@
   "data.query.nameRecordsBy": "Nach {fields} benennen",
   "data.query.cancel": "Abbrechen",
   "data.query.noUniqueField": "kein Feld benennt genau einen Datensatz (zuerst die Daten aktualisieren)",
-  "data.query.forgetKey": "Schlüssel vergessen"
+  "data.query.forgetKey": "Schlüssel vergessen",
+  "data.commands.repeatWithData": "Die ausgewählte Gruppe mit Daten wiederholen…",
+  "menu.Repeat the selected group with data…": "Die ausgewählte Gruppe mit Daten wiederholen…",
+  "data.repeat.section": "Mit Daten wiederholen",
+  "data.repeat.sectionTitle": "Die ausgewählte Gruppe einmal pro Datensatz der Abfrage wiederholen: jede Kopie aus ihrem Datensatz gefüllt und so hoch wie ihr Text, in Spalten auf so viele Seiten gesetzt, wie sie braucht",
+  "data.repeat.selectGroup": "Eine Gruppe auf der Seite auswählen, um sie zu wiederholen.",
+  "data.repeat.group": "Gruppe {group}",
+  "data.repeat.columns": "Spalten",
+  "data.repeat.columnGap": "Spaltenabstand",
+  "data.repeat.rowGap": "Zeilenabstand",
+  "data.repeat.run": "Mit Daten wiederholen",
+  "data.repeat.runTitle": "Ersetzt die Kopien eines früheren Laufs; ein Rückgängig-Schritt",
+  "data.repeat.done": "{copies} Kopien auf {pages} Seite(n)",
+  "data.repeat.failed": "Nicht wiederholt: {reason}"
 }

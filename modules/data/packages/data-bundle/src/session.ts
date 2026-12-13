@@ -129,6 +129,7 @@ import { placementState, type RecordKeyMethods } from "./placement";
 import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import { candidates, type CandidateMethods } from "./candidates";
 import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
+import { repeat, type RepeatMethods } from "./repeat";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -512,6 +513,7 @@ export interface DataSourceSession
     QueryDefMethods,
     CandidateMethods,
     RefreshReviewMethods,
+    RepeatMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -840,10 +842,9 @@ export interface DataSourceSession
    *  consumes it. Returns the engine-side publication payload, and registers it
    *  with the host's shared data-provider registry (`host.dataProviders`, D-09)
    *  when the host injects one (`supports("dataProviders@1")`); a re-publish
-   *  bumps the existing registration's revision. On a host without the
-   *  registry nothing is registered and nothing is faked — check
-   *  `isProviderRegistered`. Requires the query's result to be ingested first
-   *  (`refreshData`). */
+   *  bumps the existing registration's revision. On a host without the registry
+   *  nothing is registered and nothing is faked — check `isProviderRegistered`.
+   *  Requires the query's result to be ingested first (`refreshData`). */
   publishProvider(
     queryId: string,
     providerId: string,
@@ -1510,18 +1511,16 @@ export function createSession(
   /** Merge into a COPY of this document (D-26): export it, open the copy
    *  (the session follows the switch and restores the copy's session), then
    *  merge there, consuming the template page. */
-  /**
-   * The records a merge places, read the way InDesign's Data Merge reads a
-   * CSV: every field's text as the file has it (`9.90`, `007`, `01/02/2026`),
-   * not the typed value the sniffer made of it (`9.9`, `7`, a date). The
-   * query runs once more over the CSV sources' text twins and its result is
-   * delivered under an id of its own, which is what the merge plans from;
-   * the query's typed result, which bindings and previews read, is left as
-   * it is. A value is typed only where the query asks for one (a CAST, a
-   * computation). Answers `query` itself when there is nothing to read as
-   * written (no CSV source, a handle without twins) or the query does not
-   * run over text, and then says so.
-   */
+  /** The records a merge places, read the way InDesign's Data Merge reads a
+   *  CSV: every field's text as the file has it (`9.90`, `007`, `01/02/2026`),
+   *  not the typed value the sniffer made of it (`9.9`, `7`, a date). The query
+   *  runs once more over the CSV sources' text twins and its result is
+   *  delivered under an id of its own, which is what the merge plans from; the
+   *  query's typed result, which bindings and previews read, is left as it is.
+   *  A value is typed only where the query asks for one (a CAST, a
+   *  computation). Answers `query` itself when there is nothing to read as
+   *  written (no CSV source, a handle without twins) or the query does not run
+   *  over text, and then says so. */
   async function asWritten(query: string): Promise<string> {
     const q = queries.get(query);
     const csv = [...importedCsv.keys()];
@@ -2103,8 +2102,8 @@ export function createSession(
 
   /** On open, act on `onOpen` policies: a consented remote source is fetched
    *  again; when any source asks for it, the queries re-run (this loads the
-   *  data into the store — the user chose it for this document). Never
-   *  throws. */
+   *  data into the store — the user chose it for this document). Never throws.
+   */
   async function applyOnOpen(): Promise<void> {
     const onOpen = [...refreshPolicies]
       .filter(([, p]) => p.policy === "onOpen")
@@ -2876,13 +2875,12 @@ export function createSession(
     return out;
   }
 
-  /** Whether a story's text overflows its frames (`frameIds`, in chain
-   *  order) as the engine wraps it at the host's advances through each
-   *  frame in turn (the host's own layout reported none: a host without
-   *  fonts never does). Each run is measured in its own face (the font,
-   *  style and size it sets, the story's where it sets none); a wasm
-   *  without the run rule measures the story at one face. False where it
-   *  cannot be measured. */
+  /** Whether a story's text overflows its frames (`frameIds`, in chain order)
+   *  as the engine wraps it at the host's advances through each frame in turn
+   *  (the host's own layout reported none: a host without fonts never does).
+   *  Each run is measured in its own face (the font, style and size it sets,
+   *  the story's where it sets none); a wasm without the run rule measures the
+   *  story at one face. False where it cannot be measured. */
   async function measuredOverset(
     storyId: string,
     frameIds: readonly string[],
@@ -3303,6 +3301,7 @@ export function createSession(
       engine: () => ensureEngine(),
       fields: () => readOwnFields("preview"),
     }),
+    ...repeat({ host, ensureEngine, queries, asWritten, session: () => self }),
     dataDoor: () => door,
     boundFields() {
       const all = ((engine?.payload() as { bindings?: unknown[] } | undefined)
