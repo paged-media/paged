@@ -943,6 +943,9 @@ fn data_candidate() {
     fx.run(&["data", "candidate"])
         .code(2)
         .golden("paged data candidate", "usage-no-document");
+    fx.run(&["data", "candidate", "bound.paged", "--source", "nope"])
+        .code(1)
+        .golden("paged data candidate", "input-bad-source");
     fx.run(&[
         "data",
         "candidate",

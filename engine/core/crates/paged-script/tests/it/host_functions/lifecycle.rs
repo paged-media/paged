@@ -424,6 +424,20 @@ fn data_apply() {
 }
 
 #[test]
+fn data_candidate() {
+    covers!("script:paged.dataCandidate");
+    assert_eq!(
+        data_call("a.dataCandidate({ records: \"all\" })"),
+        ["[log] unsupported"]
+    );
+    assert_eq!(
+        data_call("a.dataCandidate({ recrods: \"all\" })"),
+        ["[log] invalidOptions"]
+    );
+    needs_a_host("paged.dataCandidate()");
+}
+
+#[test]
 fn data_batch() {
     covers!("script:paged.dataBatch");
     assert_eq!(data_call("paged.dataBatch({})"), ["[log] unsupported"]);
