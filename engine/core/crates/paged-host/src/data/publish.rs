@@ -94,12 +94,18 @@ pub fn publish(
     run: &mut ApplyRun<'_>,
     proof: Option<&Value>,
 ) -> Result<Value> {
+    let sources: Vec<Value> = run
+        .sources
+        .iter()
+        .map(|(id, file, bytes)| json!({ "id": id, "file": file, "sha256": super::sha256_hex(bytes) }))
+        .collect();
     let (cand, _) = candidate(session, run)?;
     let reasons = verdict(&cand, proof);
     let mut report = json!({
         "disposition": if reasons.is_empty() { "released" } else { "withheld" },
         "reasons": reasons,
         "mode": if proof.is_some() { "approved" } else { "recurring" },
+        "sources": sources,
         "candidate": {
             "pages": cand["pages"],
             "overset": cand["overset"],
@@ -119,6 +125,34 @@ pub fn publish(
         report["apply"] = applied;
     }
     Ok(report)
+}
+
+/// The engine's version a manifest names: the release's when the build was
+/// told one (`PAGED_RELEASE_VERSION`, as `paged --version`), else the
+/// workspace's.
+pub const ENGINE_VERSION: &str = match option_env!("PAGED_RELEASE_VERSION") {
+    Some(v) => v,
+    None => env!("CARGO_PKG_VERSION"),
+};
+
+/// The manifest a released run writes after its output (engine ADR 1386):
+/// what was published, from what, by which engine. `output` is the output's
+/// bytes as written (read back), `name` its file name, `report` the run's.
+pub fn manifest(report: &Value, name: &str, output: &[u8], engine: &str) -> Value {
+    let apply = &report["apply"];
+    json!({
+        "v": 1,
+        "output": { "file": name, "bytes": output.len(), "sha256": super::sha256_hex(output) },
+        "engine": engine,
+        "mode": report["mode"],
+        "digest": report["candidate"]["digest"]["combined"],
+        "evaluationDate": apply["evaluationDate"],
+        "locale": apply["locale"],
+        "record": apply["record"],
+        "key": apply["key"],
+        "sources": report["sources"],
+        "proof": report["proofSha256"].as_str().map(|sha| json!({ "sha256": sha })),
+    })
 }
 
 #[cfg(test)]

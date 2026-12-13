@@ -492,6 +492,10 @@ export function createModelSurface(deps: {
         gate.read("model.document.dataCandidate");
         return evaluate(`${self}.dataCandidate(${encode(options)})`);
       },
+      async dataPublish(options?: unknown) {
+        gate.write("model.document.dataPublish");
+        return evaluate(`${self}.dataPublish(${encode(options)})`);
+      },
       async preflight(options?: unknown) {
         gate.read("model.document.preflight");
         return evaluate(`${self}.preflight(${encode(options)})`);

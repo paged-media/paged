@@ -363,6 +363,11 @@ export interface ModelDocumentLifecycle {
    *  copy's pages, overset stories, preflight and digest; the document is
    *  untouched. */
   dataCandidate(options?: unknown): Promise<unknown>;
+  /** The production run (engine ADR 1386, `paged data publish`): the
+   *  candidate checked and, with `proof`, compared with the approved proof;
+   *  released, applied to the document (the caller saves it); withheld,
+   *  nothing changes and the report says why. */
+  dataPublish(options?: unknown): Promise<unknown>;
   /** Preflight against a profile (engine ADR 1352, `paged preflight`). */
   preflight(options?: { profile?: string }): Promise<unknown>;
   /** Page items as an IDML snippet (engine ADR 1351): its text, or with

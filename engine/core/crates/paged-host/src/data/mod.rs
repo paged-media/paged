@@ -72,7 +72,7 @@ mod publish;
 mod script;
 pub use apply::{apply, evaluation_day, problems, ApplyRun};
 pub use candidate::{candidate, check, parse_records};
-pub use publish::{publish, verdict};
+pub use publish::{manifest, publish, verdict, ENGINE_VERSION};
 pub use script::{script_data, ScriptDataSession};
 
 /// What a fetch of a remote image brought back.
@@ -909,7 +909,7 @@ impl DocumentAssets {
 }
 
 /// SHA-256 of `bytes`, lowercase hex.
-fn sha256_hex(bytes: &[u8]) -> String {
+pub fn sha256_hex(bytes: &[u8]) -> String {
     use sha2::{Digest, Sha256};
     Sha256::digest(bytes)
         .iter()

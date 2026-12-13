@@ -77,6 +77,11 @@
         },
         {
           "args": "(options?)",
+          "calls": "paged.dataPublish",
+          "name": "dataPublish"
+        },
+        {
+          "args": "(options?)",
           "calls": "paged.preflight",
           "name": "preflight"
         },

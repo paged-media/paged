@@ -86,6 +86,10 @@
       "function": "paged.dataCandidate"
     },
     {
+      "command": "data publish",
+      "function": "paged.dataPublish"
+    },
+    {
       "command": "data batch",
       "function": "paged.dataBatch"
     },
@@ -607,8 +611,13 @@
     {
       "command": "data publish",
       "counterpart": {
-        "kind": "pending",
-        "reason": "the production run (engine ADR 1386) is the command line's first; a script composes it from paged.dataCandidate, paged.dataApply and doc.save, and doc.dataPublish with the job operation dataPublish follow"
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.dataPublish",
+          "paged.dataPublish"
+        ],
+        "note": "the command line writes the released document and its manifest; a script saves the released document itself (doc.save)"
       }
     },
     {
@@ -1629,6 +1638,10 @@
         {
           "field": "records",
           "reason": "a range of records is checked by a candidate (paged data candidate --records)"
+        },
+        {
+          "field": "proof",
+          "reason": "a proof is reproduced by a production run (paged data publish --proof)"
         }
       ]
     },
@@ -1693,7 +1706,84 @@
           "reason": "how the command prints its report; a script receives it as a value"
         }
       ],
-      "unflagged": []
+      "unflagged": [
+        {
+          "field": "proof",
+          "reason": "a proof is reproduced by a production run (paged data publish --proof)"
+        }
+      ]
+    },
+    {
+      "fields": [
+        {
+          "fields": [
+            "sources"
+          ],
+          "flag": "source"
+        },
+        {
+          "fields": [
+            "record"
+          ],
+          "flag": "record"
+        },
+        {
+          "fields": [
+            "key"
+          ],
+          "flag": "key"
+        },
+        {
+          "fields": [
+            "evaluationDate"
+          ],
+          "flag": "date"
+        },
+        {
+          "fields": [
+            "locale"
+          ],
+          "flag": "locale"
+        },
+        {
+          "fields": [
+            "allowOrigins"
+          ],
+          "flag": "allow-origin"
+        },
+        {
+          "fields": [
+            "proof"
+          ],
+          "flag": "proof"
+        }
+      ],
+      "flags": "data publish",
+      "hostType": "DataApplyOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the published document: doc.save's path"
+        },
+        {
+          "flag": "manifest",
+          "reason": "the manifest the command line writes after the output"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": [
+        {
+          "field": "records",
+          "reason": "a production run publishes one document; a range is checked by a candidate"
+        }
+      ]
     },
     {
       "fields": [
@@ -1901,11 +1991,11 @@
     }
   ],
   "summary": {
-    "capabilities": 31,
-    "capabilitiesWithACommand": 25,
+    "capabilities": 32,
+    "capabilitiesWithACommand": 26,
     "commands": 78,
-    "pairs": 53,
-    "pending": 3,
+    "pairs": 54,
+    "pending": 2,
     "process": 22
   }
 }

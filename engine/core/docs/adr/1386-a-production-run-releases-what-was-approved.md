@@ -1,8 +1,11 @@
 # ADR 1386 — A production run releases what was approved, or withholds it and says why
 
 - **Status:** Accepted 2026-12-13.
-- **Scope:** `paged-host` (`data::publish`, `data::verdict`, `data/publish.rs`), `paged-cli`
-  (`paged data publish`, its manifest). Reserved by
+- **Scope:** `paged-host` (`data::publish`, `verdict`, `manifest`, `ENGINE_VERSION`,
+  `data/publish.rs`; `App::data_publish`), `paged-host-api` (`DocumentHost::data_publish`,
+  `DataApplyOptions::proof`), `paged-script` (`paged.dataPublish`, `doc.dataPublish`),
+  `paged-jobs` (the operation `dataPublish`), `paged-cli` (`paged data publish`); plug-ins reach it
+  through `host.model` (a write). Reserved by
   [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md);
   builds on the candidate ([ADR 1382](1382-a-candidate-is-a-data-apply-on-a-copy-of-the-document.md)),
   the staged run ([ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md)) and the one
@@ -36,7 +39,10 @@ publication whose checks alone decide.
 
 ## Consequences
 
-- A script composes the same run from `paged.dataCandidate`, `paged.dataApply` and `doc.save`;
-  `doc.dataPublish` and the job operation `dataPublish` are pending (the parity table says so).
+- Every surface runs the one function: `paged data publish`, a script's `doc.dataPublish` (which
+  then saves the released document itself), `host.model` in a plug-in and the job operation
+  `dataPublish`, which writes the released document and its manifest to the job's outputs and,
+  withheld, succeeds with no output and the reasons in its result: the disposition is the run's,
+  not the job's.
 - A sign-off in the editor (the contract's approval, a library release holding the template, the
   recipe and the proof) is what produces the proof a run reproduces.

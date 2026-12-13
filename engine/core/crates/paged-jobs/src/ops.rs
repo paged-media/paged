@@ -25,6 +25,7 @@
 //! |---|---|---|
 //! | `export` | `paged export`, `paged render` | `App::export_file`, `App::render_file` |
 //! | `dataMerge` | `paged data merge` | `DocumentHost::data_merge`, then as `export` |
+//! | `dataPublish` | `paged data publish` | `DocumentHost::data_publish`; released, as `export`, and the manifest after it |
 //! | `relink` | `paged links relink` | `DocumentHost::relink`, then as `export` |
 //! | `info` | `paged inspect`, `paged links list`, `paged fonts`, `paged preflight` | the model's pages, `DocumentHost::links`, `DocumentHost::document_fonts`, `paged_preflight::on_host`, the merge's template read |
 //! | `package` | `paged package` | `App::package_folder` |
@@ -44,8 +45,8 @@ use std::path::{Path, PathBuf};
 
 use paged_host::{App, ExportFormat, PdfExportOptions, RenderOptions};
 use paged_host_api::{
-    DataMergeOptions, DocHandle, DocumentHost, FontStatus, HostError, HostErrorKind, OpenOptions,
-    PackageOptions, PreflightOptions, VPath,
+    DataApplyOptions, DataMergeOptions, DocHandle, DocumentHost, FontStatus, HostError,
+    HostErrorKind, OpenOptions, PackageOptions, PreflightOptions, VPath,
 };
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
@@ -53,7 +54,15 @@ use serde_json::{json, Map, Value};
 use crate::spec::{plain_relative, JobError};
 
 /// The operations a job runs, by name.
-pub const OPERATIONS: &[&str] = &["export", "dataMerge", "relink", "info", "package", "script"];
+pub const OPERATIONS: &[&str] = &[
+    "export",
+    "dataMerge",
+    "dataPublish",
+    "relink",
+    "info",
+    "package",
+    "script",
+];
 
 /// The job's output folder, below its working folder.
 pub const OUT: &str = "out";
@@ -311,6 +320,16 @@ struct MergeParams {
 
 #[derive(Debug, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
+struct PublishParams {
+    /// The run's options (`paged data publish`'s flags): `sources` (files
+    /// of the working folder), `record` or `key`, `evaluationDate`,
+    /// `locale`, `allowOrigins` and `proof` (a file of the working folder).
+    #[serde(default)]
+    options: DataApplyOptions,
+}
+
+#[derive(Debug, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
 struct Nothing {}
 
 fn yes() -> bool {
@@ -528,6 +547,48 @@ pub fn run(cx: &mut OpContext<'_>, operation: &str, p: &Value) -> Result<Value, 
                 .map_err(|e| host_error(e).at(&m.source))?;
             let mut out = write_out(cx, doc, &d.document, &w)?;
             out["merge"] = report;
+            Ok(out)
+        }
+        "dataPublish" => {
+            let (doc_part, rest) = split(p, DOC_KEYS)?;
+            let (write_part, rest) = split(&rest, WRITE_KEYS)?;
+            let m: PublishParams = params(operation, rest)?;
+            let d: DocParams = params(operation, doc_part)?;
+            let mut w: WriteParams = params(operation, write_part)?;
+            if w.format.is_none() {
+                w.format = Some("paged".into());
+            }
+            let (doc, _) = cx.open(&d)?;
+            let report =
+                DocumentHost::data_publish(&mut *cx.app, doc, &m.options).map_err(host_error)?;
+            // Engine ADR 1386: the disposition is the run's, not the job's.
+            // Withheld, the job succeeds with no output and says why.
+            if report["disposition"] != "released" {
+                return Ok(json!({ "publish": report }));
+            }
+            let mut out = write_out(cx, doc, &d.document, &w)?;
+            let to = out["files"][0]["path"]
+                .as_str()
+                .unwrap_or_default()
+                .to_string();
+            let file = cx.dir.join(OUT).join(&to);
+            let written = std::fs::read(&file).map_err(|e| invalid(format!("read {to}: {e}")))?;
+            let name = Path::new(&to)
+                .file_name()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            let manifest = paged_host::data::manifest(
+                &report,
+                &name,
+                &written,
+                paged_host::data::ENGINE_VERSION,
+            );
+            let path = format!("{to}.manifest.json");
+            let bytes = serde_json::to_vec_pretty(&manifest).unwrap_or_default();
+            std::fs::write(cx.dir.join(OUT).join(&path), bytes)
+                .map_err(|e| invalid(format!("write {path}: {e}")))?;
+            out["manifest"] = json!(path);
+            out["publish"] = report;
             Ok(out)
         }
         "info" => {

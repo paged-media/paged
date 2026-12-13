@@ -570,6 +570,10 @@ pub struct DataApplyOptions {
     /// candidate each, as InDesign's Data Merge names a range (`1-3, 7`,
     /// 1-based) or `all`. An apply refuses it: a document shows one record.
     pub records: Option<String>,
+    /// For a production run (engine ADR 1386): the approved proof it must
+    /// reproduce, a path to a candidate's JSON answer. Absent: the run is
+    /// recurring, its checks alone decide. Only a production run reads it.
+    pub proof: Option<String>,
 }
 
 /// How to preflight a document (engine ADR 1352): `paged preflight`'s flags

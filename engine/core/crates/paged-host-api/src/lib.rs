@@ -260,6 +260,21 @@ pub trait DocumentHost {
         Err(unsupported("make a data candidate"))
     }
 
+    /// The production run (engine ADR 1386): what `data_candidate` would
+    /// make, checked as it would be published and, with `options.proof`,
+    /// compared with the approved proof; released, applied to the document
+    /// (one undo step). Answers the run's report (`disposition`, `reasons`,
+    /// `mode`, the candidate's summary, the apply's report); the caller
+    /// writes the output and its manifest.
+    fn data_publish(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> Result<serde_json::Value, HostError> {
+        let _ = (doc, options);
+        Err(unsupported("publish data"))
+    }
+
     /// Run a headless data batch job (paged.data's batch runner): the
     /// per-document lowered IR.
     fn data_batch(&mut self, job: &serde_json::Value) -> Result<serde_json::Value, HostError> {

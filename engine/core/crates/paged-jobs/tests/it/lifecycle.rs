@@ -575,3 +575,36 @@ fn a_spreads_export_writes_one_image_a_spread() {
         assert!(!name.to_string_lossy().starts_with(".spreads"), "{name:?}");
     }
 }
+
+/// Engine ADR 1386: `dataPublish` runs `paged data publish` as a job. A
+/// document that carries no data bindings fails with the reason; an option
+/// the run does not know is refused before anything runs.
+#[test]
+fn a_publish_job_says_why_it_cannot_run() {
+    let s = server(1, settings(), Auth::open(), |_| {});
+    let id = s
+        .jobs
+        .submit(template_job(
+            "dataPublish",
+            json!({ "document": "single-record.idml", "options": { "record": 0 } }),
+        ))
+        .unwrap()
+        .id;
+    let done = wait(&s.jobs, &id);
+    assert_eq!(done.state, JobState::Failed);
+    let e = done.error.unwrap();
+    assert!(e.message.contains("no bindings"), "{e:?}");
+    assert!(done.outputs.is_empty());
+
+    let id = s
+        .jobs
+        .submit(template_job(
+            "dataPublish",
+            json!({ "document": "single-record.idml", "options": { "proff": "p.json" } }),
+        ))
+        .unwrap()
+        .id;
+    let done = wait(&s.jobs, &id);
+    assert_eq!(done.state, JobState::Failed);
+    assert!(done.error.unwrap().message.contains("proff"));
+}

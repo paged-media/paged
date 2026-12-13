@@ -237,11 +237,12 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
     ),
     (
         "data publish",
-        Counterpart::Pending {
-            reason: "the production run (engine ADR 1386) is the command line's first; a script \
-                     composes it from paged.dataCandidate, paged.dataApply and doc.save, and \
-                     doc.dataPublish with the job operation dataPublish follow",
-        },
+        noted(
+            &["document.dataPublish", "paged.dataPublish"],
+            None,
+            "the command line writes the released document and its manifest; a script saves \
+             the released document itself (doc.save)",
+        ),
     ),
     (
         "data merge",
@@ -501,6 +502,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.dataBindings", Ok("data bindings")),
     ("paged.dataApply", Ok("data apply")),
     ("paged.dataCandidate", Ok("data candidate")),
+    ("paged.dataPublish", Ok("data publish")),
     ("paged.dataBatch", Ok("data batch")),
     ("paged.exportProfiles", Ok("export")),
     ("paged.documentLinks", Ok("links list")),
@@ -741,10 +743,16 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("locale", &["locale"]),
             ("allow-origin", &["allowOrigins"]),
         ],
-        unflagged: &[(
-            "records",
-            "a range of records is checked by a candidate (paged data candidate --records)",
-        )],
+        unflagged: &[
+            (
+                "records",
+                "a range of records is checked by a candidate (paged data candidate --records)",
+            ),
+            (
+                "proof",
+                "a proof is reproduced by a production run (paged data publish --proof)",
+            ),
+        ],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             ("out", "the file written: doc.save's path"),
@@ -770,13 +778,42 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("allow-origin", &["allowOrigins"]),
             ("records", &["records"]),
         ],
-        unflagged: &[],
+        unflagged: &[(
+            "proof",
+            "a proof is reproduced by a production run (paged data publish --proof)",
+        )],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             (
                 "png",
                 "images of the candidate's pages: a script renders a document it holds (doc.render)",
             ),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "data publish",
+        host_type: "DataApplyOptions",
+        fields: &[
+            ("source", &["sources"]),
+            ("record", &["record"]),
+            ("key", &["key"]),
+            ("date", &["evaluationDate"]),
+            ("locale", &["locale"]),
+            ("allow-origin", &["allowOrigins"]),
+            ("proof", &["proof"]),
+        ],
+        unflagged: &[(
+            "records",
+            "a production run publishes one document; a range is checked by a candidate",
+        )],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the published document: doc.save's path"),
+            ("manifest", "the manifest the command line writes after the output"),
             (
                 "json",
                 "how the command prints its report; a script receives it as a value",

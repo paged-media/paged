@@ -415,14 +415,6 @@ pub struct PublishArgs<'a> {
     pub manifest: Option<&'a Path>,
 }
 
-fn sha256(bytes: &[u8]) -> String {
-    use sha2::Digest as _;
-    sha2::Sha256::digest(bytes)
-        .iter()
-        .map(|b| format!("{b:02x}"))
-        .collect()
-}
-
 /// `paged data publish DOC --source ID=FILE … [--record N | --key FIELD=VALUE]
 /// [--proof PROOF.json] -o OUT [--manifest FILE]` (engine ADR 1386).
 pub fn publish(
@@ -446,12 +438,6 @@ pub fn publish(
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
     let (given, dirs) = read_sources(a.sources)?;
-    let source_hashes: Vec<Value> = given
-        .iter()
-        .map(|(id, file, bytes)| {
-            serde_json::json!({ "id": id, "file": file, "sha256": sha256(bytes) })
-        })
-        .collect();
     let mut read_image = |given: &str| read_image_beside(&dirs, given);
     let container = !doc
         .extension()
@@ -484,24 +470,15 @@ pub fn publish(
             name.push(".manifest.json");
             PathBuf::from(name)
         });
-        let apply = &report["apply"];
-        let manifest = serde_json::json!({
-            "v": 1,
-            "output": {
-                "file": a.out.file_name().map(|n| n.to_string_lossy().into_owned()),
-                "bytes": written.len(),
-                "sha256": sha256(&written),
-            },
-            "engine": crate::VERSION,
-            "mode": report["mode"],
-            "digest": report["candidate"]["digest"]["combined"],
-            "evaluationDate": apply["evaluationDate"],
-            "locale": apply["locale"],
-            "record": apply["record"],
-            "key": apply["key"],
-            "sources": source_hashes,
-            "proof": proof_bytes.as_deref().map(|b| serde_json::json!({ "sha256": sha256(b) })),
-        });
+        if let Some(b) = &proof_bytes {
+            report["proofSha256"] = paged_host::data::sha256_hex(b).into();
+        }
+        let name = a
+            .out
+            .file_name()
+            .map(|n| n.to_string_lossy().into_owned())
+            .unwrap_or_default();
+        let manifest = paged_host::data::manifest(&report, &name, &written, crate::VERSION);
         crate::export::write_whole(&manifest_path, &serde_json::to_vec_pretty(&manifest)?)?;
         report["saved"] = a.out.display().to_string().into();
         report["manifest"] = manifest_path.display().to_string().into();

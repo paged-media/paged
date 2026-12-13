@@ -916,7 +916,46 @@ impl DocumentHost for App {
                 "a range of records is checked by a candidate (dataCandidate): a document shows one record",
             ));
         }
+        if options.proof.is_some() {
+            return Err(HostError::new(
+                HostErrorKind::Invalid,
+                "a proof is reproduced by a production run (dataPublish), not an apply",
+            ));
+        }
         self.data_run(doc, options, crate::data::apply)
+    }
+
+    fn data_publish(
+        &mut self,
+        doc: DocHandle,
+        options: &DataApplyOptions,
+    ) -> std::result::Result<serde_json::Value, HostError> {
+        if options.records.is_some() {
+            return Err(HostError::new(
+                HostErrorKind::Invalid,
+                "a production run publishes one document: give a record or a key, not a range",
+            ));
+        }
+        let proof = match &options.proof {
+            Some(path) => {
+                let bytes = self.fs.read(&VPath::root().join(path)?)?;
+                let value: serde_json::Value = serde_json::from_slice(&bytes).map_err(|e| {
+                    HostError::new(
+                        HostErrorKind::Invalid,
+                        format!("the proof {path} is not a candidate's JSON: {e}"),
+                    )
+                })?;
+                Some((value, crate::data::sha256_hex(&bytes)))
+            }
+            None => None,
+        };
+        let mut report = self.data_run(doc, options, |session, run| {
+            crate::data::publish(session, run, proof.as_ref().map(|(v, _)| v))
+        })?;
+        if let Some((_, sha)) = proof {
+            report["proofSha256"] = sha.into();
+        }
+        Ok(report)
     }
 
     fn data_candidate(
@@ -924,6 +963,12 @@ impl DocumentHost for App {
         doc: DocHandle,
         options: &DataApplyOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
+        if options.proof.is_some() {
+            return Err(HostError::new(
+                HostErrorKind::Invalid,
+                "a proof is reproduced by a production run (dataPublish), not a candidate",
+            ));
+        }
         let records = options.records.clone();
         self.data_run(doc, options, |session, run| match &records {
             Some(spec) => crate::data::check(session, run, spec),

@@ -438,6 +438,20 @@ fn data_candidate() {
 }
 
 #[test]
+fn data_publish() {
+    covers!("script:paged.dataPublish");
+    assert_eq!(
+        data_call("a.dataPublish({ record: 0 })"),
+        ["[log] unsupported"]
+    );
+    assert_eq!(
+        data_call("a.dataPublish({ proff: \"p.json\" })"),
+        ["[log] invalidOptions"]
+    );
+    needs_a_host("paged.dataPublish()");
+}
+
+#[test]
 fn data_batch() {
     covers!("script:paged.dataBatch");
     assert_eq!(data_call("paged.dataBatch({})"), ["[log] unsupported"]);

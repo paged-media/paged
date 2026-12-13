@@ -396,11 +396,12 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 8] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 9] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
         ("dataCandidate", on_document(data_candidate), 1),
+        ("dataPublish", on_document(data_publish), 1),
         ("dataBatch", anywhere(data_batch), 1),
         ("preflight", on_document(preflight), 1),
         ("exportSnippet", on_document(export_snippet), 2),
@@ -583,6 +584,19 @@ pub(crate) fn data_candidate(
     let out = on_host("making a data candidate", ctx, |h| {
         h.data_candidate(doc, &opts)
     })?;
+    json_value(&out, ctx)
+}
+
+/// `paged.dataPublish(options?)` → the production run's report (engine ADR
+/// 1386): the candidate checked and, with `proof`, compared with the
+/// approved proof; released, applied to the document (one undo step), which
+/// the script then saves.
+pub(crate) fn data_publish(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let opts: paged_host_api::DataApplyOptions =
+        options(args.get_or_undefined(0), "dataPublish", ctx)?;
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let out = on_host("publishing data", ctx, |h| h.data_publish(doc, &opts))?;
     json_value(&out, ctx)
 }
 
