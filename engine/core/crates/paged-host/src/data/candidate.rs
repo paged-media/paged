@@ -63,3 +63,133 @@ pub fn candidate(session: &Session, run: &mut ApplyRun<'_>) -> Result<(Value, Se
     });
     Ok((out, copy))
 }
+
+/// The records a range names, 0-based and in order: InDesign's Data Merge
+/// spelling (`1-3, 7`, 1-based, inclusive) or `all`, over `count` records.
+pub fn parse_records(spec: &str, count: usize) -> Result<Vec<usize>> {
+    if spec.trim().eq_ignore_ascii_case("all") {
+        return Ok((0..count).collect());
+    }
+    let number = |s: &str| -> Result<usize> {
+        let n: usize = s
+            .trim()
+            .parse()
+            .map_err(|_| anyhow::anyhow!("{s:?} is no record number (records count from 1)"))?;
+        if n == 0 || n > count {
+            anyhow::bail!("record {n} is not one of the {count} records");
+        }
+        Ok(n - 1)
+    };
+    let mut out = Vec::new();
+    for part in spec.split(',').filter(|p| !p.trim().is_empty()) {
+        match part.split_once('-') {
+            Some((a, b)) => {
+                let (a, b) = (number(a)?, number(b)?);
+                if a > b {
+                    anyhow::bail!("{} runs backwards", part.trim());
+                }
+                out.extend(a..=b);
+            }
+            None => out.push(number(part)?),
+        }
+    }
+    if out.is_empty() {
+        anyhow::bail!("{spec:?} names no record");
+    }
+    Ok(out)
+}
+
+/// The full check (engine ADR 1384): a candidate of each record `spec` names
+/// (`all`, or `1-3, 7`), so every record is tried as it would be published.
+/// Answers each record's outcome, the findings of all of them in one list
+/// (the copy's document-wide findings once; overset text and the data
+/// findings per record, each naming its record) and how many of the records
+/// were checked. The document is untouched.
+pub fn check(session: &Session, run: &mut ApplyRun<'_>, spec: &str) -> Result<Value> {
+    run.key = None;
+    run.record = Some(0);
+    let (first, _) = candidate(session, run)?;
+    let count = first["apply"]["recordCounts"]
+        .as_object()
+        .and_then(|c| c.values().filter_map(Value::as_u64).max())
+        .unwrap_or(0) as usize;
+    if count == 0 {
+        anyhow::bail!("no query of the document has records to check");
+    }
+    let records = parse_records(spec, count)?;
+    let per_record = |f: &Value| {
+        f["rule"]
+            .as_str()
+            .is_some_and(|r| r.starts_with("data.") || r == "text.overset")
+    };
+    let mut rows = Vec::new();
+    let mut findings: Vec<Value> = Vec::new();
+    let (mut errors, mut warnings) = (0, 0);
+    for (i, r) in records.iter().enumerate() {
+        let report = if *r == 0 {
+            first.clone()
+        } else {
+            run.record = Some(*r);
+            candidate(session, run)?.0
+        };
+        let preflight = &report["preflight"];
+        for f in preflight["findings"].as_array().into_iter().flatten() {
+            if per_record(f) {
+                let mut f = f.clone();
+                if !f["context"].is_object() {
+                    f["context"] = json!({});
+                }
+                f["context"]["record"] = json!(r);
+                findings.push(f);
+            } else if i == 0 {
+                findings.push(f.clone());
+            }
+        }
+        rows.push(json!({
+            "record": r,
+            "ok": preflight["ok"],
+            "errors": preflight["errors"],
+            "warnings": preflight["warnings"],
+            "overset": report["overset"],
+            "digest": report["digest"]["combined"],
+        }));
+    }
+    for f in &findings {
+        if f["severity"] == "error" {
+            errors += 1;
+        } else {
+            warnings += 1;
+        }
+    }
+    Ok(json!({
+        "revision": first["revision"],
+        "ok": errors == 0,
+        "errors": errors,
+        "warnings": warnings,
+        "coverage": { "checked": records.len(), "of": count },
+        "records": rows,
+        "findings": findings,
+    }))
+}
+
+#[cfg(test)]
+mod tests {
+    use super::parse_records;
+
+    #[test]
+    fn a_range_is_read_as_data_merge_writes_it() {
+        assert_eq!(parse_records("all", 3).unwrap(), [0, 1, 2]);
+        assert_eq!(parse_records("1-3, 7", 8).unwrap(), [0, 1, 2, 6]);
+        assert_eq!(parse_records(" 2 ", 2).unwrap(), [1]);
+        for (bad, why) in [
+            ("0", "not one of"),
+            ("9", "not one of"),
+            ("3-1", "backwards"),
+            ("x", "no record number"),
+            (",", "names no record"),
+        ] {
+            let e = parse_records(bad, 8).unwrap_err().to_string();
+            assert!(e.contains(why), "{bad}: {e}");
+        }
+    }
+}

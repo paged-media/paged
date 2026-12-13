@@ -308,6 +308,7 @@ pub fn candidate(
     date: Option<&str>,
     locale: Option<&str>,
     allow_origins: &[String],
+    records: Option<&str>,
     png: Option<&Path>,
     json: bool,
 ) -> Result<()> {
@@ -321,19 +322,52 @@ pub fn candidate(
         .extension()
         .and_then(|e| e.to_str())
         .is_some_and(|e| e.eq_ignore_ascii_case("idml"));
-    let (report, mut copy) = paged_host::data::candidate(
-        &session,
-        &mut ApplyRun {
-            record,
-            key,
-            today: paged_host::data::evaluation_day(date)?,
-            locale: locale.map(str::to_string),
-            sources: given,
-            read_image: &mut read_image,
-            fetch: &origins,
-            container,
-        },
-    )?;
+    let mut run = ApplyRun {
+        record,
+        key,
+        today: paged_host::data::evaluation_day(date)?,
+        locale: locale.map(str::to_string),
+        sources: given,
+        read_image: &mut read_image,
+        fetch: &origins,
+        container,
+    };
+    if let Some(spec) = records {
+        let report = paged_host::data::check(&session, &mut run, spec)?;
+        if json {
+            println!("{}", serde_json::to_string_pretty(&report)?);
+            return Ok(());
+        }
+        for r in report["records"].as_array().into_iter().flatten() {
+            let n = r["record"].as_u64().unwrap_or_default() + 1;
+            let overset = r["overset"].as_array().map_or(0, Vec::len);
+            println!(
+                "record {n}\t{} error(s), {} warning(s)\t{overset} overset",
+                r["errors"], r["warnings"]
+            );
+        }
+        for f in report["findings"].as_array().into_iter().flatten() {
+            let at = f["context"]["record"]
+                .as_u64()
+                .map(|r| format!("record {}", r + 1))
+                .unwrap_or_default();
+            println!(
+                "{}\t{}\t{at}\t{}",
+                f["severity"].as_str().unwrap_or_default(),
+                f["rule"].as_str().unwrap_or_default(),
+                f["message"].as_str().unwrap_or_default()
+            );
+        }
+        println!(
+            "checked {} of {} record(s): {} error(s), {} warning(s)",
+            report["coverage"]["checked"],
+            report["coverage"]["of"],
+            report["errors"],
+            report["warnings"]
+        );
+        return Ok(());
+    }
+    let (report, mut copy) = paged_host::data::candidate(&session, &mut run)?;
     if let Some(dir) = png {
         std::fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
         let handle = copy.model()?.handle();

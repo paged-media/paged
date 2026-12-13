@@ -1618,7 +1618,12 @@
           "reason": "how the command prints its report; a script receives it as a value"
         }
       ],
-      "unflagged": []
+      "unflagged": [
+        {
+          "field": "records",
+          "reason": "a range of records is checked by a candidate (paged data candidate --records)"
+        }
+      ]
     },
     {
       "fields": [
@@ -1657,6 +1662,12 @@
             "allowOrigins"
           ],
           "flag": "allow-origin"
+        },
+        {
+          "fields": [
+            "records"
+          ],
+          "flag": "records"
         }
       ],
       "flags": "data candidate",

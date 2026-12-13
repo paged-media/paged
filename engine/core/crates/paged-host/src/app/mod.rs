@@ -910,6 +910,12 @@ impl DocumentHost for App {
         doc: DocHandle,
         options: &DataApplyOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
+        if options.records.is_some() {
+            return Err(HostError::new(
+                HostErrorKind::Invalid,
+                "a range of records is checked by a candidate (dataCandidate): a document shows one record",
+            ));
+        }
         self.data_run(doc, options, crate::data::apply)
     }
 
@@ -918,8 +924,10 @@ impl DocumentHost for App {
         doc: DocHandle,
         options: &DataApplyOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        self.data_run(doc, options, |session, run| {
-            crate::data::candidate(session, run).map(|(report, _)| report)
+        let records = options.records.clone();
+        self.data_run(doc, options, |session, run| match &records {
+            Some(spec) => crate::data::check(session, run, spec),
+            None => crate::data::candidate(session, run).map(|(report, _)| report),
         })
     }
 

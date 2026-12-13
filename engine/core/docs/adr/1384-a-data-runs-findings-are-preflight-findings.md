@@ -3,8 +3,10 @@
 - **Status:** Accepted 2026-12-13.
 - **Scope:** `paged-preflight` (`Finding::context`, `FindingContext`; `data`: `DATA_RULES`,
   `data_findings`, `add_data`), `paged-data-session` (`Placement::Unresolved::cause`,
-  `keys::Unresolved`), `paged-host` (the apply row's `code`; `data::problems` and the candidate's
-  preflight read the data findings). Reserved by
+  `keys::Unresolved`), `paged-host` (the apply row's `code` and the report's `recordCounts`;
+  `data::problems` and the candidate's preflight read the data findings; `data::check`,
+  `parse_records`), `paged-host-api` (`DataApplyOptions::records`), `paged-cli` (`paged data
+  candidate --records`). Reserved by
   [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md);
   amends [ADR 1352](1352-a-document-is-preflighted-against-pageds-profile.md) and
   [ADR 1383](1383-a-data-run-is-released-whole-or-withheld.md).
@@ -32,10 +34,17 @@ read the run its own way.
    reads the reason.
 4. A candidate's `preflight` is the copy's preflight with the run's findings added; its `ok`,
    `errors` and `warnings` count both.
+5. **The full check is a candidate of every record.** A candidate asked for `records` (a range as
+   Data Merge writes it, `1-3, 7`, or `all`) is made once per record, and answers each record's
+   outcome, the findings of all of them (the copy's document-wide findings once; overset text and
+   the data findings per record, each naming its record) and its coverage (`checked` of `of`
+   records). Nothing short of every asked record is reported as checked; an apply refuses a
+   range, a document showing one record.
 
 ## Consequences
 
 - The data module's issues (data ADR 564) and the editor's publication health can become views
   of this report; the `contract` profile and the remaining data rules (missing values, pictures'
-  resolution, records left unplaced, coverage over every scoped record) follow with the full
-  check.
+  resolution, records left unplaced) follow.
+- A check of many records makes as many copies of the document: it is a job's work, not a
+  keystroke's.

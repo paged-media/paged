@@ -694,6 +694,66 @@ fn a_candidate_shows_the_overflowing_title_and_writes_nothing__feat__data_bind_l
     );
 }
 
+/// Engine ADR 1384: the full check is a candidate of every record. After the
+/// update the Lighting query has three records; only P-101's long title
+/// overflows, and the finding names that record.
+#[test]
+fn every_record_checked_names_the_one_that_overflows__feat__data_bind_labels_native() {
+    let d = dir("check");
+    let doc = template(&d);
+    let before = std::fs::read(&doc).unwrap();
+    let source = format!("products={}", s(&file("rows-v2.csv")));
+    let check = |records: &str| {
+        paged(&[
+            "data",
+            "candidate",
+            s(&doc),
+            "--source",
+            source.as_str(),
+            "--records",
+            records,
+            "--json",
+        ])
+    };
+    let all: Value = serde_json::from_str(&ok(check("all"))).unwrap();
+    assert_eq!(
+        all["coverage"],
+        serde_json::json!({ "checked": 3, "of": 3 }),
+        "{all:#}"
+    );
+    let overset: Vec<usize> = all["records"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .map(|r| r["overset"].as_array().map_or(0, Vec::len))
+        .collect();
+    assert_eq!(overset, [0, 0, 1], "{all:#}");
+    let records: Vec<&Value> = all["findings"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .filter(|f| f["rule"] == "text.overset")
+        .map(|f| &f["context"]["record"])
+        .collect();
+    assert_eq!(records, [&serde_json::json!(2)], "{all:#}");
+    assert_eq!(all["ok"], false);
+    // A range as Data Merge writes it; one past the last is refused.
+    let two: Value = serde_json::from_str(&ok(check("1-2"))).unwrap();
+    assert_eq!(
+        two["coverage"],
+        serde_json::json!({ "checked": 2, "of": 3 })
+    );
+    assert_eq!(two["ok"], true, "{two:#}");
+    let past = check("4");
+    assert!(!past.status.success());
+    assert!(String::from_utf8_lossy(&past.stderr).contains("record 4 is not one of the 3 records"));
+    assert_eq!(
+        std::fs::read(&doc).unwrap(),
+        before,
+        "a check changed the template"
+    );
+}
+
 /// A third slot on the template: `stamp`, `DATEFMT(TODAY())`.
 const STAMP_AUTHOR: &str = r#"
 const parse = (v) => (typeof v === "string" ? JSON.parse(v) : v);

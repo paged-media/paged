@@ -1013,6 +1013,12 @@ pub enum DataCommand {
         /// `paged data apply --allow-origin`.
         #[arg(long = "allow-origin", value_name = "ORIGIN")]
         allow_origins: Vec<String>,
+        /// Check these records, one candidate each (engine ADR 1384): a
+        /// range as Data Merge writes it (`1-3, 7`, from 1) or `all`. The
+        /// answer is each record's outcome, the findings of all of them (each
+        /// naming its record) and how many records were checked.
+        #[arg(long, value_name = "RANGE", conflicts_with_all = ["record", "keys", "png"])]
+        records: Option<String>,
         /// Render the candidate's pages into this folder, one
         /// `page-NNN.png` each.
         #[arg(long, value_name = "DIR")]

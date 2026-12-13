@@ -139,11 +139,17 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         .collect();
 
     let mut report: Vec<Value> = Vec::new();
+    // How many records each query that ran has: a check over every record
+    // reads it (engine ADR 1384).
+    let mut counts = serde_json::Map::new();
     for q in data.refresh_queries() {
-        if let Err(message) = &q.outcome {
-            report.push(
+        match &q.outcome {
+            Err(message) => report.push(
                 json!({ "query": q.query.to_string(), "outcome": "failed", "message": message }),
-            );
+            ),
+            Ok(rows) => {
+                counts.insert(q.query.to_string(), json!(rows));
+            }
         }
     }
 
@@ -302,6 +308,7 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         "locale": run.locale,
         "applied": applied,
         "queries": report,
+        "recordCounts": counts,
         "missingSources": missing,
         "failed": failed,
     });

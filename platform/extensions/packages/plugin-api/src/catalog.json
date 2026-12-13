@@ -1888,7 +1888,7 @@
       "params": "(options?)",
       "returns": "{revision, apply, pages, overset, preflight, digest} JSON",
       "kind": "document",
-      "summary": "What paged.dataApply with the same DataApplyOptions would make, made on a copy of the document the call acts on (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the preflight report on it and its digest_report. The document, its undo history and its revision are untouched. What `paged data candidate --json` prints. Needs a document host."
+      "summary": "What paged.dataApply with the same DataApplyOptions would make, made on a copy of the document the call acts on (engine ADR 1382): the apply's report, the copy's page count, the stories it leaves overset, the preflight report on it and its digest_report. The document, its undo history and its revision are untouched. With options.records (a range, `1-3, 7`, or `all`) it is the full check (engine ADR 1384): one candidate per record, answered as {ok, errors, warnings, coverage: {checked, of}, records, findings}, each record's findings naming it. What `paged data candidate --json` prints. Needs a document host."
     },
     {
       "name": "paged.dataBatch",

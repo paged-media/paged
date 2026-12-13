@@ -566,6 +566,10 @@ pub struct DataApplyOptions {
     pub locale: Option<String>,
     /// The origins remote images may be fetched from (`scheme://host[:port]`).
     pub allow_origins: Vec<String>,
+    /// For a candidate (engine ADR 1384): the records to check, one
+    /// candidate each, as InDesign's Data Merge names a range (`1-3, 7`,
+    /// 1-based) or `all`. An apply refuses it: a document shows one record.
+    pub records: Option<String>,
 }
 
 /// How to preflight a document (engine ADR 1352): `paged preflight`'s flags

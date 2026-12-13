@@ -733,7 +733,10 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("locale", &["locale"]),
             ("allow-origin", &["allowOrigins"]),
         ],
-        unflagged: &[],
+        unflagged: &[(
+            "records",
+            "a range of records is checked by a candidate (paged data candidate --records)",
+        )],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             ("out", "the file written: doc.save's path"),
@@ -757,6 +760,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("date", &["evaluationDate"]),
             ("locale", &["locale"]),
             ("allow-origin", &["allowOrigins"]),
+            ("records", &["records"]),
         ],
         unflagged: &[],
         not_options: &[
