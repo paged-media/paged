@@ -49,7 +49,10 @@ const mono: CSSProperties = { fontFamily: "var(--pg-font-mono, monospace)" };
 /** What a row starts as: the new value, unless the user kept their text
  *  against it before or edited or pinned the field. */
 export function defaultDecision(p: RefreshProposal): RefreshDecision {
-  return p.kept || p.status === "overridden" || p.status === "pinned"
+  return p.kept ||
+    p.changedSinceKept ||
+    p.status === "overridden" ||
+    p.status === "pinned"
     ? "keep"
     : "accept";
 }
@@ -67,34 +70,38 @@ export function RefreshReview({
   const [busy, setBusy] = useState(false);
   const open = async () => {
     setBusy(true);
-    try {
-      const found = (await session.reviewRefresh()) ?? [];
-      setRows(found);
-      setChoice(
-        Object.fromEntries(found.map((p) => [p.binding, defaultDecision(p)])),
-      );
-    } finally {
-      setBusy(false);
-    }
+    // A promise's `finally`: the compiler does not compile try/finally.
+    await session
+      .reviewRefresh()
+      .then((proposals) => {
+        const found = proposals ?? [];
+        setRows(found);
+        setChoice(
+          Object.fromEntries(found.map((p) => [p.binding, defaultDecision(p)])),
+        );
+      })
+      .finally(() => setBusy(false));
   };
   const apply = async () => {
     setBusy(true);
-    try {
-      await session.commitRefresh(choice);
-      setRows(null);
-      onDone();
-    } finally {
-      setBusy(false);
-    }
+    await session
+      .commitRefresh(choice)
+      .then(() => {
+        setRows(null);
+        onDone();
+      })
+      .finally(() => setBusy(false));
   };
   const why = (p: RefreshProposal) =>
     p.kept
       ? t(REVIEW.keptBefore)
-      : p.status === "overridden"
-        ? t(REVIEW.edited)
-        : p.status === "pinned"
-          ? t(REVIEW.pinned)
-          : "";
+      : p.changedSinceKept
+        ? t(REVIEW.changedSinceKept)
+        : p.status === "overridden"
+          ? t(REVIEW.edited)
+          : p.status === "pinned"
+            ? t(REVIEW.pinned)
+            : "";
   if (rows === null)
     return (
       <button
