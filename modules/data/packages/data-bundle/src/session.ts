@@ -120,6 +120,7 @@ import {
 } from "./doc-label";
 import { propertyMethods, type PropertyMethods } from "./property-session";
 import { placementState, type RecordKeyMethods } from "./placement";
+import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import {
   catalogueMethods,
   emptyCatalogueState,
@@ -532,6 +533,7 @@ export interface DataSourceSession
     ReviewSession,
     PropertyMethods,
     RecordKeyMethods,
+    QueryDefMethods,
     CatalogueMethods,
     RecordTemplateMethods {
   getState(): SessionState;
@@ -618,11 +620,6 @@ export interface DataSourceSession
    *  an imported file, define the source on the engine, and record the
    *  engine-computed content-hash invalidation key. */
   loadRemoteSource(name: string): Promise<void>;
-  addQuery(
-    id: string,
-    sql: string,
-    shape: "recordStream" | "singleRecord" | "scalar",
-  ): void;
   /** Import a local file as a source table: CSV, TSV, JSON (array or
    *  newline-delimited), Parquet, XLSX (one worksheet, `sheet` absent = the
    *  first). The source is named after the file unless `name` is given. The
@@ -642,16 +639,6 @@ export interface DataSourceSession
    *  the store renders the values. Guarded like every query (query/sql.ts);
    *  nothing is ingested and no binding changes. */
   previewQuery(sql: string, limit?: number): Promise<QueryPreview>;
-  /** Define or replace a query after the guard admits it; returns the
-   *  diagnostic and defines nothing when it does not. Saved with the
-   *  session. */
-  saveQuery(
-    id: string,
-    sql: string,
-    shape?: "recordStream" | "singleRecord" | "scalar",
-  ): Promise<SqlDiagnostic | null>;
-  /** The defined queries and their SQL, in definition order. */
-  listQueries(): { id: string; sql: string; key?: string[] }[];
   /** Set a source's refresh policy (src/refresh.ts says what each does).
    *  Returns why it was refused, or null. */
   setRefreshPolicy(source: string, policy: RefreshPolicy): string | null;
@@ -978,13 +965,6 @@ export interface DataSourceSession
   dispose(): void;
 }
 
-interface QueryDef {
-  id: string;
-  sql: string;
-  /** The fields its records are named by (engine ADR 1381), when declared. */
-  key?: string[];
-}
-
 /** Create a session bound to a host. Construction is synchronous + side-effect
  *  free (the engines boot lazily on first use) so `activate` stays light. */
 export function createSession(
@@ -1105,9 +1085,18 @@ export function createSession(
   // dropped record shows (every refresh resolves it at that record).
   const tableInto = new Map<string, { frame: ElementId; storyId: string }>();
   // Editor ADR 291, data ADR 568: where each binding resolves (placement.ts).
+  const defs = queryDefs({
+    queries,
+    ensureEngine: () => ensureEngine(),
+    ensureStore: () => ensureStore(),
+    defineOnEngine: (run) => defineOnEngine(run),
+    sync: () => sync(),
+    markDirty: () => markDirty(),
+  });
   const placement = placementState({
     engine: () => engine,
     queries,
+    syncViews: defs.syncViews,
     markDirty: () => markDirty(),
     settleLabel: () => settleLabel(),
     emit: () => emit(),
@@ -2452,16 +2441,10 @@ export function createSession(
     }
 
     // The session's own view of the recipe, derived from what the engine holds.
-    const recipe = (e.payload() ?? {}) as {
-      queries?: { id: string; sql: string; key?: string[] }[];
+    const recipe = (e.payload() ?? {}) as Parameters<typeof defs.restore>[0] & {
       bindings?: { id: string; kind: string; record?: unknown }[];
     };
-    for (const q of recipe.queries ?? [])
-      queries.set(q.id, {
-        id: q.id,
-        sql: q.sql,
-        ...(q.key && q.key.length > 0 ? { key: q.key } : {}),
-      });
+    defs.restore(recipe);
     for (const b of recipe.bindings ?? []) {
       bindingKinds.set(b.id, b.kind as never);
       if (!bindingIds.includes(b.id)) bindingIds.push(b.id);
@@ -3079,6 +3062,7 @@ export function createSession(
     ensureStore,
     sourceNames: () => sourceNames,
     queries: () => [...queries.values()],
+    saveView: (name, view) => self.saveView(name, view),
     transforms: () => (engine?.transforms?.() ?? []).map((t) => t.id),
     transformDefs: () => engine?.transforms?.() ?? [],
     lastRun: (id) => lastRuns.get(id),
@@ -3332,6 +3316,7 @@ export function createSession(
   const self: DataSourceSession = {
     ...props,
     ...placement.methods,
+    ...defs.methods,
     dataDoor: () => door,
     boundFields() {
       const all = ((engine?.payload() as { bindings?: unknown[] } | undefined)
@@ -3677,18 +3662,6 @@ export function createSession(
       emit();
     },
 
-    addQuery(id, sql, shape) {
-      // A query redefined keeps the key its records are named by: a field
-      // the new SQL no longer has fails the bindings that follow it.
-      const key = queries.get(id)?.key ?? [];
-      queries.set(id, { id, sql, ...(key.length > 0 ? { key } : {}) });
-      defineOnEngine((e) =>
-        e.define_query({ id, sql, params: [], shape: { shape }, key }),
-      );
-      sync();
-      markDirty();
-    },
-
     async importFile(fileName, bytes, options) {
       const format = formatOfFile(fileName);
       const name = options?.name ?? sourceNameOf(fileName);
@@ -3836,33 +3809,6 @@ export function createSession(
       } catch (err) {
         return { ...empty, diagnostic: diagnoseStoreError(err, text) };
       }
-    },
-
-    async saveQuery(id, sql, shape = "recordStream") {
-      let d: QueryHandle;
-      try {
-        d = await ensureStore();
-      } catch (err) {
-        return { kind: "Engine", message: errText(err) };
-      }
-      const refused = checkQuery(sql);
-      if (refused) return refused;
-      const text = trimSql(sql);
-      try {
-        await d.describe(text);
-      } catch (err) {
-        return diagnoseStoreError(err, text);
-      }
-      this.addQuery(id, text, shape);
-      return null;
-    },
-
-    listQueries() {
-      return Array.from(queries.values(), (q) => ({
-        id: q.id,
-        sql: q.sql,
-        ...(q.key ? { key: [...q.key] } : {}),
-      }));
     },
 
     setRefreshPolicy(source, policy) {

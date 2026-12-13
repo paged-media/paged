@@ -318,6 +318,8 @@ impl DataSession {
             .find(|q| &q.id == query)
             .ok_or_else(|| format!("no query {query}"))?;
         q.key = fields;
+        // The views over it name their records by its key.
+        self.compile_views_over(query);
         Ok(())
     }
 

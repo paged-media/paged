@@ -24,6 +24,7 @@
 // boundary (CLAUDE.md hard rule) — this file only constructs the handle (and
 // hands a result's typed column buffers across the column door).
 
+import type { DataView } from "@paged-media/plugin-api";
 import { singleFlight } from "@paged-media/wasm-boot";
 
 import { WASM_ARTIFACTS, type WasmResolver } from "./bin-url";
@@ -42,6 +43,10 @@ export interface RecordKeyJson {
 }
 
 /** Where a binding that keeps a record key resolves (engine ADR 1381). */
+/** A view of a query or table (data ADR 568): the engine reads the contract's
+ *  shape as it is (`paged-data-store` `QueryView`). */
+export type QueryViewJson = DataView;
+
 export type KeptPlacement =
   | { kind: "at"; record: number; key?: RecordKeyJson }
   | { kind: "unresolved"; reason: string };
@@ -121,6 +126,12 @@ export interface DataEngineLike {
   /** Where a binding that keeps a record key resolves now, or null when it
    *  keeps none. */
   kept_placement?(binding: string): KeptPlacement | null;
+  /** Data ADR 568: define query `id` as a view of a query or table; its SQL
+   *  is compiled from the view. Throws why when it cannot be. */
+  define_view?(id: string, view: QueryViewJson): void;
+  /** Every view and the SQL it is compiled to now (a view is compiled again
+   *  when its base changes). */
+  views?(): { id: string; sql: string; view: QueryViewJson }[];
   /** §9 field-mapping wizard: the column → variable-binding suggestions for a
    *  query's ingested result (`ColumnMapping[]`). Optional: absent on a wasm
    *  artifact built before the wizard lane (the panel degrades honestly). */

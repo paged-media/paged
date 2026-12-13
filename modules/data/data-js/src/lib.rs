@@ -353,6 +353,33 @@ mod wasm {
                 .map_err(|e| JsValue::from_str(&e))
         }
 
+        /// Define query `id` as a view of a query or table (data ADR 568:
+        /// `{ base, filter?, match?, sort?, keys? }`); its SQL is compiled from
+        /// the view. Throws why when it cannot be, and nothing changes.
+        pub fn define_view(&mut self, id: &str, view: JsValue) -> Result<(), JsValue> {
+            self.session
+                .define_view(&QueryId::from(id), from_js(view)?)
+                .map_err(|e| JsValue::from_str(&e))
+        }
+
+        /// Every view with the SQL it is compiled to now
+        /// (`[{ id, sql, view }]`): a view is compiled again when its base
+        /// changes, so a host that keeps the queries' SQL reads it here.
+        pub fn views(&self) -> Result<JsValue, JsValue> {
+            let out: Vec<serde_json::Value> = self
+                .session
+                .views()
+                .map(|(id, view)| {
+                    let sql = self
+                        .session
+                        .query_sql(&QueryId::from(id))
+                        .unwrap_or_default();
+                    serde_json::json!({ "id": id, "sql": sql, "view": view })
+                })
+                .collect();
+            to_js_json(&out)
+        }
+
         /// Where a binding that keeps a record key resolves now
         /// (`{kind: "at", record, key}` or `{kind: "unresolved", reason}`),
         /// or `null` when it keeps no key.

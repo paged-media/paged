@@ -81,6 +81,7 @@ import {
   useRecordStatus,
 } from "./data-record-status";
 import { DataPipeline, offersPipeline, PipelineToggle } from "./data-pipeline";
+import { SaveView, ViewOf } from "./data-view";
 import {
   AssetColumnEditor,
   AssetColumnMarker,
@@ -363,10 +364,13 @@ function Grid({
   service,
   table,
   statuses,
+  onOpen,
 }: {
   service: DataService;
   table: DataTableInfo;
   statuses: readonly DataBindingStatus[];
+  /** Show another table's tab (a saved view, a view's base). */
+  onOpen: (name: string) => void;
 }) {
   const { t } = useStrings();
   const revision = useDataRevision();
@@ -530,6 +534,7 @@ function Grid({
         <span style={muted} data-data-count="">
           {t(M.rows, { count })}
         </span>
+        <ViewOf table={table} onOpen={onOpen} />
         {(records?.removed ?? 0) > 0 && (
           <span style={{ ...small, color: status.warn }} data-data-removed="">
             {t(RM.removed, { count: records!.removed })}
@@ -603,6 +608,14 @@ function Grid({
         >
           {t(M.columns)}
         </button>
+        <SaveView
+          service={service}
+          table={table}
+          filters={filters}
+          match={match}
+          sort={keys}
+          onSaved={onOpen}
+        />
         {assets && fields.length > 0 && (
           <PictureColumnToggle
             open={picture !== null}
@@ -1146,6 +1159,7 @@ export function DataPanel() {
           service={service}
           table={table}
           statuses={statuses}
+          onOpen={setActive}
         />
       )}
     </div>

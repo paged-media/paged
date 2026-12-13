@@ -32,7 +32,7 @@
 
 import { describe, expect, it } from "bun:test";
 
-import type { PluginManifest } from "@paged-media/plugin-api";
+import type { DataView, PluginManifest } from "@paged-media/plugin-api";
 
 import {
   actionKey,
@@ -155,6 +155,27 @@ describe("host.data — the data door (extensions ADR 343) [plugin-platform.data
     await expect(lone.data.tables()).rejects.toThrow(
       /supports\('data@1'\) is false/,
     );
+  });
+
+  it("a view is saved by a bundle that writes the data; a reader is refused (extensions ADR 1113)", async () => {
+    const backend = createDataRegistry();
+    const saved: [string, DataView][] = [];
+    host(SERVER, backend).data.serve({
+      ...products(),
+      async saveView(name, view) {
+        saved.push([name, view]);
+      },
+    });
+    const view: DataView = {
+      base: "products",
+      filter: [{ field: "price", op: ">", value: "10" }],
+      sort: [{ field: "price", desc: true }],
+    };
+    await expect(
+      host(READER, backend).data.saveView("dear", view),
+    ).rejects.toBeInstanceOf(PluginCapabilityError);
+    await host(SHEET, backend).data.saveView("dear", view);
+    expect(saved).toEqual([["dear", view]]);
   });
 
   it("a service that leaves a member out refuses it with the reason", async () => {

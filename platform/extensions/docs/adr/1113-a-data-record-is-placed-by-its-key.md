@@ -3,7 +3,7 @@
 - **Status:** Accepted 2026-12-13. Reserved by
   [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md)
   for the data door's additions; this is the first. Amends
-  [ADR 343](343-the-data-door.md).
+  [ADR 343](343-the-data-door.md). Amended 2026-12-13: a view is saved through the door.
 - **Scope:** `packages/plugin-api/src/data-tables.ts` (the data door's table types, moved out of
   `host.ts`, which stays under its size record: `DataTableInfo` gains `key`, `DataRecordRef` is
   new), `host.ts` (`DataService.placeRecord` and `DataSurface.placeRecord` take a record's number
@@ -36,3 +36,13 @@ confirms (engine ADR 1381, data ADR 568).
 - The editor's Data panel drags a keyed query's rows in any sort or filter, each carrying its key.
 - The output scope (all records, a view, the selected records) and capability discovery are later
   additions to this record.
+
+## Amendment (2026-12-13): a view is saved through the door
+
+`data@1` saves a view (data ADR 568, amendment): `DataView` (`base`, `filter` of
+`DataViewFilter`, `match`, `sort`, `keys`), `DataService.saveView?` and `DataSurface.saveView`
+(the `write` role, as defining a transform is), refused with the reason; a query table that is a
+view says so in `DataTableInfo.view`. The data door's value types (bindings and their status,
+placements, issues, the pipeline, asset columns) moved from `host.ts` to `data-tables.ts` with
+the table types, so `host.ts` stays under its size record. plugin-sdk and plugin-api move to
+0.74.3-canary.135, `API_VERSION` to 0.2.579.

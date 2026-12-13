@@ -26,6 +26,7 @@ import type {
   DataRowEdit,
   DataService,
   DataTableInfo,
+  DataView,
   ProviderRecordSet,
 } from "@paged-media/plugin-api";
 
@@ -36,7 +37,14 @@ import type { QueryHandle } from "./query/store";
 export interface DataDoorDeps {
   ensureStore(): Promise<QueryHandle>;
   sourceNames(): readonly string[];
-  queries(): readonly { id: string; sql: string; key?: string[] }[];
+  queries(): readonly {
+    id: string;
+    sql: string;
+    key?: string[];
+    view?: DataView;
+  }[];
+  /** Save a view as a query (data ADR 568); why it was refused, or null. */
+  saveView(name: string, view: DataView): Promise<string | null>;
   /** The transforms' derived tables (data ADR 562), in run order. */
   transforms(): readonly string[];
   /** The transforms as the engine keeps them (data ADR 562), in run order. */
@@ -294,6 +302,7 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
             revision: revision(q.id),
             writable: false,
             ...(q.key && q.key.length > 0 ? { key: [...q.key] } : {}),
+            ...(q.view ? { view: q.view } : {}),
           });
         } catch {
           // A query that does not run (a source not re-linked yet) is not a
@@ -365,6 +374,14 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
     },
     async refresh() {
       await deps.refresh();
+    },
+    async saveView(name, view) {
+      if (name.trim() === "") throw new Error("a view needs a name");
+      if (deps.sourceNames().includes(name) || deps.transforms().includes(name))
+        throw new Error(`"${name}" is a table: give the view another name`);
+      const why = await deps.saveView(name, view);
+      if (why) throw new Error(why);
+      door.touched(name);
     },
     async place(target, query, field) {
       if (!queryOf(query))
