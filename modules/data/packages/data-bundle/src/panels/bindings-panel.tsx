@@ -64,7 +64,7 @@ import {
   type Outlier,
 } from "../outliers";
 import { workflowStates, type WorkflowStepId } from "../workflow";
-import { pngDataUrl } from "../candidates";
+import { dataUrl } from "@paged-media/helpers";
 import {
   OutlierFinder,
   RecordScrubber,
@@ -688,7 +688,7 @@ export function makeBindingsPanel(
       if (drawn) {
         setPicture({
           record,
-          url: pngDataUrl(drawn.png),
+          url: dataUrl("image/png", drawn.png),
           overset: drawn.overset.length,
         });
       } else {
