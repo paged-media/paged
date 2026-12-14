@@ -239,7 +239,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(env.session.getState().sources).toEqual(["products"]);
     });
 
-    it("the data workspace: six step tabs; a command opens it at its step; the panels' own buttons change the step (editor ADR 1245)", async () => {
+    it("the data workspace: six step tabs; a command opens it at its step; the panels' own buttons change the step (editor ADR 1245) [data.workspace]", async () => {
       covers("panel:media.paged.data.panel.workspace");
       const root = mount(env, PANEL.workspace);
       const steps = [...root.querySelectorAll('[role="tab"]')].map((tab) =>
@@ -310,6 +310,59 @@ describe.skipIf(!gate.ready && !gate.required)(
       });
       expect(selected()).toBe("preview");
       expect(env.opened).toEqual([PANEL.workspace, PANEL.workspace]);
+    });
+
+    it("the data workspace's output scope: a view as the output, its two counts, and every part reading it (editor ADR 1245) [data.workspace]", async () => {
+      covers("panel:media.paged.data.panel.workspace");
+      await seed(env);
+      // A view of the products: the records whose weight is over 3 mm.
+      expect(
+        await env.session.saveView("heavy", {
+          base: "q",
+          filter: [{ field: "weight_mm", op: ">", value: "3" }],
+        }),
+      ).toBeNull();
+      const root = mount(env, PANEL.workspace);
+      await settle(env);
+      fireEvent.click(q(root, '[data-data-step="records"]'));
+      const pick = q(root, "[data-data-scope-pick]") as HTMLSelectElement;
+      // The first query until one is chosen: every record, all in output.
+      expect(pick.value).toBe("q");
+      await waitFor(() =>
+        expect(
+          q(root, "[data-data-scope-counts]").getAttribute(
+            "data-data-scope-counts",
+          ),
+        ).toBe("3/3"),
+      );
+      expect(q(root, "[data-data-scope-counts]").textContent).toBe(
+        "3 records, all in the output",
+      );
+      expect(
+        [...pick.options].map((o) => o.textContent),
+        "a view names what it is drawn from",
+      ).toContain("heavy — a view of q");
+      await act(async () => {
+        fireEvent.change(pick, { target: { value: "heavy" } });
+      });
+      await settle(env);
+      expect(env.session.outputQuery?.()).toBe("heavy");
+      await waitFor(() =>
+        expect(
+          q(root, "[data-data-scope-counts]").getAttribute(
+            "data-data-scope-counts",
+          ),
+        ).toBe("2/3"),
+      );
+      expect(q(root, "[data-data-scope-counts]").textContent).toBe(
+        "3 records in q · 2 in the output",
+      );
+      // Bind fields reads the same choice.
+      fireEvent.click(q(root, '[data-data-step="bind"]'));
+      const from = q(root, "[data-data-bind-query-pick]") as HTMLSelectElement;
+      expect(from.selectedOptions[0]?.textContent).toContain("heavy");
+      // And so does Data Merge with no query named: the output's query.
+      expect(env.session.getState().output).toBe("heavy");
     });
 
     it("Bindings: with no source it says so and leads to Data sources; with one, Merge records reports the outcome", async () => {

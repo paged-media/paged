@@ -271,7 +271,10 @@ export function activate(host: BundleHost): BundleHandle {
         showStep("publish");
         return null;
       }
-      const query = p.query || session.getState().queries[0] || "";
+      const query =
+        p.query ||
+        (session.outputQuery?.() ?? session.getState().queries[0]) ||
+        "";
       return session.repeatWithData({ ...p, group: p.group, query });
     },
   });

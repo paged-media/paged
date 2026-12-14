@@ -648,11 +648,15 @@ function commands(
       return r;
     }),
     // Repeat with data from a script (data ADR 571, engine ADR 1385): the
-    // first query when none is named; `preview` measures and writes nothing;
+    // output's query (editor ADR 1245: the first unless one was chosen) when
+    // none is named; `preview` measures and writes nothing;
     // a refusal throws with its reason.
     cmd<Partial<RepeatOptions>>("media.paged.data.repeat", async (a) => {
       await session.whenRestored();
-      const query = a?.query || session.getState().queries[0] || "";
+      const query =
+        a?.query ||
+        (session.outputQuery?.() ?? session.getState().queries[0]) ||
+        "";
       const r = await session.repeatWithData({
         ...a,
         group: a?.group ?? "",
@@ -701,7 +705,8 @@ function commands(
       by?: string[];
     }>("media.paged.data.planBatch", async (a) => {
       await session.whenRestored();
-      const query = a.query || session.getState().queries[0];
+      const query =
+        a.query || (session.outputQuery?.() ?? session.getState().queries[0]);
       if (!query)
         throw new Error("invalidValue: no query to plan a batch over");
       if (a.mode === "perGroup" && !a.by?.length)

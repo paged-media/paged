@@ -396,9 +396,17 @@ export function makeBindingsPanel(
       (session.listQueries?.() ?? []).map((q) => [q.id, q.sql]),
     );
     const options = queryOptions(snapshot.sources, snapshot.queries, sqlOf);
-    /** The picked "Records from" entry (the first one until the user picks). */
+    /** The picked "Records from" entry: the output's query where one was
+     *  chosen (editor ADR 1245, here or in the workspace's Choose records),
+     *  else this panel's pick, else the first. */
+    const output = snapshot.output ?? null;
     const picked = (): QueryOption | null =>
-      options.find((o) => o.value === queryPick) ?? options[0] ?? null;
+      (output !== null
+        ? options.find((o) => o.query === output && !o.sql)
+        : undefined) ??
+      options.find((o) => o.value === queryPick) ??
+      options[0] ??
+      null;
     /** The picked query's id, defining it first when it is a source's rows. */
     function ensurePicked(): string | null {
       const opt = picked();
@@ -1086,7 +1094,11 @@ export function makeBindingsPanel(
                 value={picked()?.value ?? ""}
                 title={picked()?.title ?? ""}
                 onChange={(e) => {
+                  const opt = options.find((o) => o.value === e.target.value);
                   setQueryPick(e.target.value);
+                  // A defined query becomes the output's; a source's rows
+                  // not yet a query stay this panel's pick until used.
+                  session.setOutput?.(opt && !opt.sql ? opt.query : null);
                   refresh();
                 }}
                 style={{ maxWidth: "100%" }}

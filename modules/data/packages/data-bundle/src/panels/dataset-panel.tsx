@@ -135,7 +135,12 @@ export function makeDatasetPanel(
     const [exportedXml, setExportedXml] = useState<string>("");
 
     const queries = snapshot.queries;
-    const selected = query || queries[0] || "";
+    // The output's query where one was chosen (editor ADR 1245).
+    const output =
+      snapshot.output && queries.includes(snapshot.output)
+        ? snapshot.output
+        : null;
+    const selected = output ?? (query || queries[0] || "");
     // The fields a batch can group by: the catalog's, else the preview's.
     const groupFields = (
       catalog?.columns.map((c) => c.name) ??
@@ -392,6 +397,7 @@ export function makeDatasetPanel(
                   value={selected}
                   onChange={(e) => {
                     setQuery(e.target.value);
+                    session.setOutput?.(e.target.value);
                     setRows(null);
                     setCatalog(null);
                   }}

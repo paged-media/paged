@@ -22,7 +22,8 @@ export function runMergeCommand(
   open: () => void,
   payload: Partial<SessionMergeOptions>,
 ): Promise<MergeResult> | null {
-  const query = payload.query || session.getState().queries[0];
+  const query =
+    payload.query || (session.outputQuery?.() ?? session.getState().queries[0]);
   if (!query) {
     try {
       open();

@@ -83,3 +83,9 @@ removes a row, Shift-click a range, a plain click chooses one row as before. The
 by key, so a scroll or a refresh keeps it, and Save as view keeps the selected records as the
 view's `keys`, with the filter and sort if there are any (`apps/canvas/src/panels/data-panel.tsx`,
 `data-view.tsx`; `test/panels/data-panel.dom.test.tsx`).
+
+## Amendment (2026-12-15): the output reads the chosen query
+
+The data workspace's Choose records (editor ADR 1245) chooses the query the output reads, a query
+or one of its views, with two counts: the records it is drawn from and the records in the output.
+Data Merge, Repeat with data and the batch plan read that query when none is named.

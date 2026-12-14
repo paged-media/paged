@@ -128,6 +128,7 @@ import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import { candidates, type CandidateMethods } from "./candidates";
 import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
 import { repeat, type RepeatMethods } from "./repeat";
+import { outputChoice, type OutputMethods, type OutputState } from "./output";
 import {
   catalogueKeeper,
   catalogueMethods,
@@ -178,6 +179,7 @@ import {
   commitLoweredVariable,
   commitLoweredVariables,
   commitRule,
+  engineFit,
   frameStory,
   resolveElementId,
   type LowerContext,
@@ -211,25 +213,8 @@ export interface ReflowOptions {
   };
 }
 
-/** Map an explicit IDML FittingOnEmptyFrame choice back to the engine's coarse
- *  `ImgFit` (fit/fill/crop) for the binding `policy`. The engine ImgFit is only
- *  a default hint; the explicit IDML `fit` overrides at commit time. */
-function engineFit(fit?: IdmlFit): "fit" | "fill" | "crop" {
-  switch (fit) {
-    case "FillProportionally":
-      return "fill";
-    case "FitContentToFrame":
-    case "ContentAwareFit":
-      return "crop";
-    case "Proportionally":
-    case "":
-    case undefined:
-      return "fit";
-  }
-}
-
 /** A read-only snapshot for the panels. */
-export interface SessionState {
+export interface SessionState extends OutputState {
   /** Honest status of the engines (the panel renders it, never fakes it). */
   status: "idle" | "ready" | "engine-missing" | "error";
   message: string;
@@ -512,7 +497,8 @@ export interface DataSourceSession
     RefreshReviewMethods,
     RepeatMethods,
     CatalogueMethods,
-    RecordTemplateMethods {
+    RecordTemplateMethods,
+    OutputMethods {
   getState(): SessionState;
   /** The data door this session serves (`data@1`, extensions ADR 343). */
   dataDoor(): DataDoor;
@@ -1139,6 +1125,7 @@ export function createSession(
   // both (it starts from "— / —" only when nothing has run).
   const recordCounts = new Map<string, number>();
   const previewAt = new Map<string, number>();
+  const outputs = outputChoice(queries, emit); // editor ADR 1245
   /** Data ADR 562 / editor ADR 291's pipeline: each transform's and query's
    *  outcome at the last run (its rows, or why it gave none). */
   const lastRuns = new Map<string, { rowCount?: number; error?: string }>();
@@ -3552,8 +3539,11 @@ export function createSession(
         polling: [...state.polling],
         records: Object.fromEntries(recordCounts),
         preview: Object.fromEntries(previewAt),
+        ...outputs.state(),
       };
     },
+
+    ...outputs.methods,
 
     clearDiagnostics() {
       diagnostics.length = 0;

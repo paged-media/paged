@@ -781,3 +781,19 @@ export const REVIEW = defineMessages("data.review", {
   edited: "Edited in the document.",
   pinned: "Pinned.",
 });
+
+/** Editor ADR 1245: the data workspace's output scope
+ *  (`panels/output-scope.tsx`). */
+export const SCOPE = defineMessages("data.scope", {
+  title: "Output",
+  titleHint:
+    "The records Data Merge, Repeat with data, the batch plan and the record navigator read",
+  pick: "Records in the output",
+  viewOf: "{view} — a view of {base}",
+  ofBase:
+    "{total, plural, one {# record} other {# records}} in {base} · {count} in the output",
+  all: "{count, plural, one {# record} other {# records}}, all in the output",
+  counting: "Counting…",
+  uncounted: "The records could not be counted: {error}",
+  none: "No query yet: define one under Data query, or bind a source's rows.",
+});

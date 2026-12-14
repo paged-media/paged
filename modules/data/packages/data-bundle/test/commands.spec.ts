@@ -65,7 +65,11 @@ describe.skipIf(!gate.ready && !gate.required)(
 
     it("command.defineBinding — opens the workspace (Bind fields) and writes nothing", async () => {
       covers("command:media.paged.data.command.defineBinding");
-      await S.opensPanel(env, `${S.D}.command.defineBinding`, S.PANEL.workspace);
+      await S.opensPanel(
+        env,
+        `${S.D}.command.defineBinding`,
+        S.PANEL.workspace,
+      );
     });
 
     it("command.openDataset — opens the workspace (Choose records) and writes nothing", async () => {

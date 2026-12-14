@@ -83,3 +83,14 @@ The owner decided (2026-12-14): one data workspace; the docked data panels fold 
 - Activation registers one panel more (the boot budget's host calls: +1).
 - The bundle's tests name the workspace where a command opened a panel; the step a command asks
   for is asserted where the workspace renders (`test/panels.dom.test.tsx`).
+
+## Amendment (2026-12-15): the output scope
+
+Choose records opens with the output scope (`panels/output-scope.tsx`): the query the output
+reads, a query or a view of one (data ADR 568, "lighting — a view of products"), and two counts,
+the records of what it is drawn from and the records in the output ("8 records in products · 2 in
+the output"; a query that is no view: "8 records, all in the output"). The choice is the
+session's (`setOutput`, `outputQuery`, `src/output.ts`), kept in memory like the stepper's record:
+the Bindings panel's "Records from" and the Dataset panel's query show it and set it, and Data
+Merge, Repeat with data, the batch plan and their typed commands read it when no query is named
+(the first query until one is chosen). A production run names its own records.

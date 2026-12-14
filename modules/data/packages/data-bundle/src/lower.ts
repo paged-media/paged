@@ -846,3 +846,20 @@ export async function commitRule(
     return 0;
   }
 }
+
+/** Map an explicit IDML FittingOnEmptyFrame choice back to the engine's coarse
+ *  `ImgFit` (fit/fill/crop) for the binding `policy`. The engine ImgFit is only
+ *  a default hint; the explicit IDML `fit` overrides at commit time. */
+export function engineFit(fit?: IdmlFit): "fit" | "fill" | "crop" {
+  switch (fit) {
+    case "FillProportionally":
+      return "fill";
+    case "FitContentToFrame":
+    case "ContentAwareFit":
+      return "crop";
+    case "Proportionally":
+    case "":
+    case undefined:
+      return "fit";
+  }
+}
