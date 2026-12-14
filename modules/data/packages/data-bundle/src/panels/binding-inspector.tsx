@@ -37,9 +37,10 @@ import { useStrings } from "@paged-media/strings";
 
 import { BINDINGS as B, INSPECTOR as M } from "../messages";
 import { PLUGIN_ID } from "../object-model";
-import type { SyncStatus } from "../review";
+import type { BindingSync, LocaleInfo, SyncStatus } from "../review";
 import type { DataSourceSession } from "../session";
 import { BindForm } from "./bind-form";
+import { FormatEditor } from "./format-editor";
 import { useSessionSnapshot } from "./use-session";
 
 /** One binding as the inspector shows it. */
@@ -56,6 +57,9 @@ interface Inspected {
   error: string | null;
   /** The query's fields, for the form's field, rules and map. */
   fields: string[];
+  /** A variable binding's format and locale, for the format editor. */
+  sync: BindingSync | null;
+  locales: LocaleInfo[];
 }
 
 const MISSING: Record<string, string> = {
@@ -110,6 +114,16 @@ async function inspect(
     q && kind !== "rule"
       ? (await session.queryMappings(q).catch(() => [])).map((c) => c.column)
       : [];
+  const variable = kind === "variable";
+  const [sync, locales] = variable
+    ? await Promise.all([
+        session
+          .bindingSync()
+          .then((all) => all.find((x) => x.id === id) ?? null)
+          .catch(() => null),
+        session.locales().catch(() => [] as LocaleInfo[]),
+      ])
+    : [null, [] as LocaleInfo[]];
   let display: string | null = null;
   let error: string | null = null;
   if (q && e) {
@@ -129,6 +143,8 @@ async function inspect(
     display,
     error,
     fields,
+    sync,
+    locales,
   };
 }
 
@@ -225,6 +241,16 @@ export function BindingInspector({
                     ? t(M.value, { n: b.record, value: b.display })
                     : null}
               </span>
+              {b.sync && (
+                <FormatEditor
+                  key={JSON.stringify(b.sync.format) + (b.sync.locale ?? "")}
+                  host={host}
+                  session={session}
+                  sync={b.sync}
+                  locales={b.locales}
+                  sessionLocale={session.getLocale()}
+                />
+              )}
               {b.missing !== null && (
                 <label style={row}>
                   {t(M.missing)}

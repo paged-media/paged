@@ -898,6 +898,88 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
   });
 });
 
+describe("the binding inspector's format editor [data.workspace]", () => {
+  it("shows a variable binding's format and applies a new one through the session", async () => {
+    const calls: unknown[] = [];
+    const props: Record<string, unknown> = {
+      kind: "variable",
+      query: "q",
+      expr: "price",
+      status: "linked",
+    };
+    const objects = {
+      async get(_address: string, path: string) {
+        return { kind: "value", value: props[path] ?? null };
+      },
+    };
+    const state = stubSession({}, { queries: ["q"] }).getState();
+    const session = stubSession({
+      getState: () => ({ ...state }),
+      placements: async () => [{ binding: "price", address: "textFrame:f1" }],
+      evaluateAt: async () => ({ display: "39.9", value: 39.9 }),
+      queryMappings: async () => [{ column: "price" }],
+      getLocale: () => "en-IE",
+      bindingSync: async () => [
+        {
+          id: "price",
+          kind: "variable",
+          status: "linked",
+          locale: null,
+          format: {
+            inner: "price",
+            pattern: { kind: "currency", decimals: 2, symbol: "€" },
+          },
+        },
+      ],
+      locales: async () => [{ tag: "de-AT", currency: "€", date: "d.M.yyyy" }],
+      setBindingFormat: async (id: string, pattern: unknown) =>
+        void calls.push(["format", id, pattern]),
+      setBindingLocale: async (id: string, locale: unknown) =>
+        void calls.push(["locale", id, locale]),
+      previewBinding: async () => "39.90",
+    } as unknown as Partial<DataSourceSession>);
+    const formatHost = {
+      ...host,
+      selection: {
+        get: () => [{ kind: "textFrame", id: "f1" }],
+        onDidChange: () => ({ dispose() {} }),
+      },
+      objects,
+    } as unknown as BundleHost;
+    function Inspector() {
+      return createElement(BindingInspector, { host: formatHost, session });
+    }
+    const v = await mount(Inspector);
+    await act(() => new Promise<void>((r) => setTimeout(r, 0)));
+    // A bare field: the form opens on Field.
+    expect(
+      v.need("data-data-bind-form").getAttribute("data-data-bind-form"),
+    ).toBe("field");
+    const kind = v.need("data-data-format-kind") as HTMLSelectElement;
+    expect(kind.value).toBe("currency");
+    expect((v.need("data-data-format-symbol") as HTMLInputElement).value).toBe(
+      "€",
+    );
+    await act(async () => {
+      fireEvent.change(kind, { target: { value: "number" } });
+    });
+    await act(async () => {
+      fireEvent.change(v.need("data-data-format-locale"), {
+        target: { value: "de-AT" },
+      });
+    });
+    await act(async () => {
+      fireEvent.click(v.need("data-data-format-apply"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(calls).toEqual([
+      ["format", "price", { kind: "number", decimals: 2 }],
+      ["locale", "price", "de-AT"],
+    ]);
+    expect(v.need("data-data-format-preview").textContent).toBe("→ 39.90");
+  });
+});
+
 // Editor ADR 1245 — the review list: a refresh's changes and the issues in
 // one list, grouped four ways; Show selects the frame and goes to its page;
 // the position outlives the list (the workspace keeps it).

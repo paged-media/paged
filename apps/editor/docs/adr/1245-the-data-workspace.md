@@ -108,8 +108,8 @@ the Data overview panel, scripts and the command line take, so it is one undo st
 is shown with its reason. With nothing selected it says so; a selection with no binding points to
 the builders below and to Bind to data… on a property.
 
-Still to come before the Data overview panel retires: the display format (today in the bindings
-list) and the targets a binding cannot reach, each with its reason.
+Still to come before the Data overview panel retires: the targets a binding cannot reach, each
+with its reason.
 
 ## Amendment (2026-12-15): the review list
 
@@ -145,3 +145,7 @@ The binding inspector's form (`panels/bind-form.tsx`) offers what the shell's bi
 field's values, or an expression, each compiled by the one compiler both now share
 (`platform/shared/helpers` `bind-expr.ts`) and written as the binding's expression through the
 object model. A rule's condition is an expression only.
+
+The inspector shows a variable binding's display format with the editor the Bindings panel's list
+uses (`panels/format-editor.tsx`, one component for both): the pattern and the binding's locale,
+applied through the session and previewed at the first record.

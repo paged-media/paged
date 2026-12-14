@@ -53,7 +53,6 @@ import type {
   BindingSync,
   ConditionPreview,
   ExprCheck,
-  FormatPattern,
   LocaleInfo,
   QueryRowDiff,
   StyleOption,
@@ -61,6 +60,7 @@ import type {
 } from "../review";
 import { hasDocumentsDoors } from "../session";
 import { DiagnosticsList } from "./diagnostics";
+import { FormatEditor } from "./format-editor";
 import { PropertyDraftRow } from "./property-draft-row";
 import { RepeatSection } from "./repeat-section";
 import { TemplateFieldsSection } from "./template-fields-section";
@@ -151,57 +151,6 @@ const SYNC_COLOR: Record<SyncStatus, string> = {
   overridden: status.warn,
   error: status.error,
 };
-
-/** The display patterns a variable field can take. */
-const FORMAT_KINDS: { value: FormatPattern["kind"]; label: string }[] = [
-  { value: "plain", label: M.formatPlain },
-  { value: "number", label: M.formatNumber },
-  { value: "currency", label: M.formatCurrency },
-  { value: "percent", label: M.formatPercent },
-  { value: "date", label: M.formatDate },
-];
-
-/** A pattern draft as the format editor edits it. */
-interface FormatDraft {
-  kind: FormatPattern["kind"];
-  decimals: string;
-  symbol: string;
-  date: string;
-  locale: string;
-}
-
-function draftFrom(b: BindingSync): FormatDraft {
-  const p = b.format?.pattern ?? { kind: "plain" };
-  return {
-    kind: p.kind,
-    decimals: "decimals" in p ? String(p.decimals) : "2",
-    symbol: p.kind === "currency" ? (p.symbol ?? "") : "",
-    date: p.kind === "date" ? (p.pattern ?? "") : "",
-    locale: b.locale ?? "",
-  };
-}
-
-function patternFrom(d: FormatDraft): FormatPattern {
-  const decimals = Math.max(
-    0,
-    Math.min(10, Number.parseInt(d.decimals, 10) || 0),
-  );
-  switch (d.kind) {
-    case "number":
-    case "percent":
-      return { kind: d.kind, decimals };
-    case "currency":
-      return d.symbol.trim()
-        ? { kind: "currency", decimals, symbol: d.symbol.trim() }
-        : { kind: "currency", decimals };
-    case "date":
-      return d.date.trim()
-        ? { kind: "date", pattern: d.date.trim() }
-        : { kind: "date" };
-    default:
-      return { kind: "plain" };
-  }
-}
 
 const VISIBILITY_KINDS: readonly string[] = [
   "textFrame",
@@ -488,8 +437,6 @@ export function makeBindingsPanel(
     const [syncRows, setSyncRows] = useState<BindingSync[] | null>(null);
     const [locales, setLocales] = useState<LocaleInfo[]>([]);
     const [formatOpen, setFormatOpen] = useState<string | null>(null);
-    const [draft, setDraft] = useState<FormatDraft | null>(null);
-    const [formatPreview, setFormatPreview] = useState<string | null>(null);
     // The rule editor (D-13): styles to pick from, the condition check, the
     // firing preview, and where in a story the style lands.
     const [ruleStyles, setRuleStyles] = useState<StyleOption[]>([]);
@@ -544,21 +491,7 @@ export function makeBindingsPanel(
     /** Open a variable binding's format editor. */
     function openFormat(b: BindingSync): void {
       setFormatOpen(formatOpen === b.id ? null : b.id);
-      setDraft(draftFrom(b));
-      setFormatPreview(null);
       refresh();
-    }
-
-    /** Apply the drafted pattern and locale, then preview the field. */
-    async function applyFormat(id: string): Promise<void> {
-      if (!draft) return;
-      await session.setBindingFormat(id, patternFrom(draft));
-      await session.setBindingLocale(
-        id,
-        draft.locale === "" ? null : draft.locale,
-      );
-      setFormatPreview((await session.previewBinding(id, 0)) ?? null);
-      await reloadSync();
     }
 
     /** Refresh the data, then show the per-binding change report (§8). */
@@ -1787,118 +1720,15 @@ export function makeBindingsPanel(
                           {t(M.format)}
                         </button>
                       )}
-                      {formatOpen === b.id && draft && (
-                        <div
-                          data-data-format-editor
-                          style={{ ...row, marginTop: 4 }}
-                        >
-                          <select
-                            data-data-format-kind
-                            value={draft.kind}
-                            onChange={(e) => {
-                              setDraft({
-                                ...draft,
-                                kind: e.target.value as FormatPattern["kind"],
-                              });
-                              refresh();
-                            }}
-                          >
-                            {FORMAT_KINDS.map((k) => (
-                              <option key={k.value} value={k.value}>
-                                {t(k.label)}
-                              </option>
-                            ))}
-                          </select>
-                          {(draft.kind === "number" ||
-                            draft.kind === "currency" ||
-                            draft.kind === "percent") && (
-                            <label style={note}>
-                              {t(M.decimals)}{" "}
-                              <span
-                                data-data-format-decimals
-                                style={{ display: "inline-flex" }}
-                              >
-                                <host.widgets.NumericField
-                                  value={
-                                    draft.decimals === ""
-                                      ? null
-                                      : Number(draft.decimals)
-                                  }
-                                  min={0}
-                                  max={10}
-                                  step={1}
-                                  precision={0}
-                                  ariaLabel={t(M.decimals)}
-                                  onCommit={(v) => {
-                                    setDraft({
-                                      ...draft,
-                                      decimals: String(Math.round(v)),
-                                    });
-                                    refresh();
-                                  }}
-                                />
-                              </span>
-                            </label>
-                          )}
-                          {draft.kind === "currency" && (
-                            <input
-                              data-data-format-symbol
-                              type="text"
-                              value={draft.symbol}
-                              placeholder={t(M.symbolPlaceholder)}
-                              style={{ width: 90 }}
-                              onChange={(e) => {
-                                setDraft({ ...draft, symbol: e.target.value });
-                                refresh();
-                              }}
-                            />
-                          )}
-                          {draft.kind === "date" && (
-                            <input
-                              data-data-format-date
-                              type="text"
-                              value={draft.date}
-                              placeholder={t(M.datePlaceholder)}
-                              style={{ width: 110 }}
-                              onChange={(e) => {
-                                setDraft({ ...draft, date: e.target.value });
-                                refresh();
-                              }}
-                            />
-                          )}
-                          <select
-                            data-data-format-locale
-                            value={draft.locale}
-                            title={t(M.localeTitle)}
-                            onChange={(e) => {
-                              setDraft({ ...draft, locale: e.target.value });
-                              refresh();
-                            }}
-                          >
-                            <option value="">
-                              {t(M.sessionLocale, { locale: live.getLocale() })}
-                            </option>
-                            {locales.map((l) => (
-                              <option key={l.tag} value={l.tag}>
-                                {l.tag} — {l.currency} · {l.date}
-                              </option>
-                            ))}
-                          </select>
-                          <button
-                            type="button"
-                            data-data-format-apply
-                            onClick={() => {
-                              void applyFormat(b.id);
-                            }}
-                          >
-                            {t(M.apply)}
-                          </button>
-                          {formatPreview !== null && (
-                            <span data-data-format-preview style={mono}>
-                              → {formatPreview}
-                            </span>
-                          )}
-                        </div>
+                      {formatOpen === b.id && sync && (
+                        <FormatEditor
+                          host={host}
+                          session={session}
+                          sync={sync}
+                          locales={locales}
+                          sessionLocale={live.getLocale()}
+                          onApplied={() => void reloadSync()}
+                        />
                       )}
                       {b.kind === "recordFlow" && (
                         <button
