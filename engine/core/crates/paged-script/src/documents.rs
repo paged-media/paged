@@ -622,10 +622,28 @@ pub(crate) fn data_override(_: &JsValue, args: &[JsValue], ctx: &mut Context) ->
 /// given whole, and `key`, the fields naming one) it composes on the
 /// document's model with no host, how a plug-in repeats what it queried;
 /// with `page`, a catalogue (data ADR 560), and with `page` and `plan` (a
-/// data engine's catalogue plan) one written on the model with no host.
+/// data engine's catalogue plan) one written on the model with no host; with
+/// `binding`, `page` and `flow` (a data engine's paginated record flow) the
+/// flow written from that page on, with no host (PM-0023 D9).
 pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let opts: paged_host_api::DataComposeOptions =
         options(args.get_or_undefined(0), "dataCompose", ctx)?;
+    if let Some(flow) = &opts.flow {
+        // A record flow, as a data engine paginated it: written on the
+        // document's model from its start page on, no host.
+        if opts.binding.is_empty() || opts.page.is_empty() {
+            return Err(throw(
+                "invalidOptions",
+                "name the flow's binding and the page it starts on",
+                ctx,
+            ));
+        }
+        let report = crate::with_model(|m| {
+            paged_merge::record_flow(m, &opts.binding, &opts.page, flow, opts.preview)
+        })
+        .map_err(|e| throw("composeFailed", e, ctx))?;
+        return json_value(&report, ctx);
+    }
     if let Some(plan) = &opts.plan {
         // A catalogue's plan, as a data engine made it: written on the
         // document's model, no host (data ADR 560).

@@ -62,7 +62,7 @@ use paged_canvas::channel::{MainToWorkerKind, MintedElement, Mutation, WorkerToM
 use paged_mutate::{PropertyPath, Value as MutateValue};
 use paged_wire::{Address, ElementId};
 use serde::Serialize;
-use serde_json::{json, Map, Value};
+use serde_json::{json, Value};
 
 use crate::session::DocSession as Session;
 
@@ -1190,49 +1190,7 @@ fn apply_barcode(
     row
 }
 
-// ── Record flows (`flow-writer.ts` `commitRecordFlow`, `relower.ts`) ────────
-
-/// A paginated frame's text (`flowFrameText`): one paragraph per header,
-/// record field line and footer; a re-emitted header is marked continued.
-/// The blocks are the paginator's own JSON (`FlowBlock`), read as the
-/// module reads them.
-fn flow_frame_text(blocks: &[Value]) -> String {
-    let cells = |b: &Value| -> Vec<String> {
-        b["cells"]
-            .as_array()
-            .map_or(&[][..], Vec::as_slice)
-            .iter()
-            .map(|c| c.as_str().unwrap_or("").to_string())
-            .collect()
-    };
-    let mut lines: Vec<String> = Vec::new();
-    for b in blocks {
-        match b["block"].as_str() {
-            Some("groupHeader") => {
-                let text = b["text"].as_str().unwrap_or("");
-                lines.push(if b["continued"] == json!(true) {
-                    format!("{text} (continued)")
-                } else {
-                    text.to_string()
-                });
-            }
-            Some("record") => lines.extend(cells(b)),
-            Some("groupFooter") => lines.push(cells(b).join("\t")),
-            _ => {}
-        }
-    }
-    lines.join("\n")
-}
-
-/// The rows of the result a paginated frame shows (editor ADR 291's record
-/// markers), as its label carries them.
-fn flow_records(blocks: &[Value]) -> Vec<u64> {
-    blocks
-        .iter()
-        .filter(|b| b["block"] == "record")
-        .filter_map(|b| b["record"].as_u64())
-        .collect()
-}
+// ── Record flows (written by `paged_merge::record_flow`) ────────────────
 
 /// One frame of `height_pt` per entry of `frames`, as the paginator takes
 /// a chain (`FrameCapacity`).
@@ -1268,86 +1226,13 @@ fn paginate_over_pages(data: &mut DataSession, id: &BindingId, height_pt: f64) -
     lower(chain(blocks.max(1), height_pt))
 }
 
-/// The document's pages in order: `(selfId, page-local margin box)`.
-fn pages(session: &mut Session) -> Result<Vec<(String, [f32; 4])>> {
-    let items = match session.send(MainToWorkerKind::RequestCollection {
-        name: paged_canvas::channel::CollectionName::Pages,
-    })? {
-        WorkerToMainKind::CollectionReply { items, .. } => items,
-        other => bail!("the engine answered {other:?}"),
-    };
-    let num = |p: &Value, k: &str| p.get(k).and_then(Value::as_f64).unwrap_or(0.0) as f32;
-    Ok(items
-        .as_array()
-        .map_or(&[][..], Vec::as_slice)
-        .iter()
-        .filter_map(|p| {
-            let id = p.get("selfId")?.as_str()?.to_string();
-            let size = p.get("sizePt")?.as_array()?;
-            let (w, h) = (
-                size.first()?.as_f64()? as f32,
-                size.get(1)?.as_f64()? as f32,
-            );
-            // A margin the page does not report counts as none (`marginBox`).
-            let margin_box = [
-                num(p, "marginTopPt"),
-                num(p, "marginLeftPt"),
-                h - num(p, "marginBottomPt"),
-                w - num(p, "marginRightPt"),
-            ];
-            Some((id, margin_box))
-        })
-        .collect())
-}
-
-/// The page each of `addresses` sits on (`None` on the pasteboard).
-fn pages_of(session: &mut Session, addresses: &[String]) -> Result<Vec<Option<String>>> {
-    let ids: Vec<ElementId> = addresses
-        .iter()
-        .filter_map(|a| ElementId::parse(a))
-        .collect();
-    if ids.is_empty() {
-        return Ok(Vec::new());
-    }
-    match session.send(MainToWorkerKind::RequestElementGeometry { ids })? {
-        WorkerToMainKind::ElementGeometry { items } => {
-            Ok(items.into_iter().map(|i| i.page_id.map(|p| p.0)).collect())
-        }
-        other => bail!("the engine answered {other:?}"),
-    }
-}
-
-/// The frames an earlier lowering of record flow `binding` placed, by the
-/// stamp on their labels (`{ kind: "recordFlow", binding, frame }`), with
-/// their label data. The first one also carries the binding itself
-/// (`bind`) once the editor has synced its labels.
-fn flow_frames(session: &mut Session, binding: &str) -> Result<Vec<(String, Map<String, Value>)>> {
-    let addresses = query(session, &format!("frame[label={DATA_LABEL_KEY}]"))?;
-    Ok(addresses
-        .into_iter()
-        .filter_map(|a| {
-            let data = label_of(session, a.split_once(':')?.1)
-                .as_deref()
-                .and_then(label_data)?;
-            (data.get("kind").and_then(Value::as_str) == Some("recordFlow")
-                && data.get("binding").and_then(Value::as_str) == Some(binding))
-            .then_some((a, data))
-        })
-        .collect())
-}
-
-/// A record flow: paginated by the engine over margin-box frames, one text
-/// frame per paginated frame, the first on the start page and the rest on
-/// pages added after it (`flow-writer.ts` `commitRecordFlow`). Each frame
-/// holds exactly the blocks the paginator put there, so its breaks are the
-/// engine's; the frames are not threaded (a thread would let the text
-/// re-break). Every frame is stamped `{ kind: "recordFlow", binding, frame,
-/// records }` (`createdPage` on the added pages' frames), so the next apply
-/// removes the previous frames, and the pages it added once nothing else is
-/// on them (`relower.ts` `planRelower`), in the batch that places the new
-/// ones. The start page is the page of the frame whose label carries the
-/// binding (the editor uses its active page), else the first page. A flow
-/// places every record, so `--record` does not apply to it.
+/// A record flow: paginated by the data engine over margin-box frames and
+/// written by the one flow writer (`paged_merge::record_flow`, PM-0023 D9),
+/// one text frame per paginated frame from the start page on, the last
+/// run's frames and the pages it added replaced, one undo step. The start
+/// page is the page of the frame whose label carries the binding (the
+/// editor uses its active page), else the first page. A flow places every
+/// record, so `--record` does not apply to it.
 fn apply_record_flow(
     session: &mut Session,
     data: &mut DataSession,
@@ -1355,247 +1240,94 @@ fn apply_record_flow(
     facts: &HostFacts,
 ) -> Applied {
     let binding = id.as_str();
-    let mut row = Applied::new(binding, "written");
-    row.path = Some("recordFlow".into());
-    let previous = match flow_frames(session, binding) {
-        Ok(p) => p,
-        Err(e) => return failed(binding, e.to_string()),
+    let (start, bounds) = {
+        let model = match session.model_mut() {
+            Ok(m) => m,
+            Err(e) => return failed(binding, e.to_string()),
+        };
+        let pages = model.pages();
+        let Some(first) = pages.first() else {
+            return failed(binding, "the document has no page");
+        };
+        let host = facts
+            .lowered
+            .get(binding)
+            .and_then(|e| ElementId::parse(&format!("{}:{}", e.kind, e.id)));
+        let start = host
+            .and_then(|h| model.element_geometry(&[h]).into_iter().next())
+            .and_then(|g| g.page_id)
+            .and_then(|p| pages.iter().find(|s| s.self_id == p.0))
+            .unwrap_or(first);
+        (start.self_id.clone(), paged_merge::margin_box(start))
     };
-    let doc_pages = match pages(session) {
-        Ok(p) if !p.is_empty() => p,
-        Ok(_) => return failed(binding, "the document has no page"),
-        Err(e) => return failed(binding, e.to_string()),
-    };
-    let host = facts
-        .lowered
-        .get(binding)
-        .map(|e| format!("{}:{}", e.kind, e.id));
-    let start = host
-        .as_ref()
-        .and_then(|h| pages_of(session, std::slice::from_ref(h)).ok())
-        .and_then(|p| p.into_iter().next().flatten())
-        .filter(|p| doc_pages.iter().any(|(id, _)| id == p))
-        .unwrap_or_else(|| doc_pages[0].0.clone());
-    let margin_box = doc_pages
-        .iter()
-        .find(|(id, _)| *id == start)
-        .map_or(doc_pages[0].1, |(_, b)| *b);
-    let flow = match paginate_over_pages(data, id, f64::from(margin_box[2] - margin_box[0])) {
+    let flow = match paginate_over_pages(data, id, f64::from(bounds[2] - bounds[0])) {
         Ok(f) => f,
         Err(e) => return failed(binding, e.to_string()),
     };
-    let frames_of = flow["frames"].as_array().cloned().unwrap_or_default();
-    let (placed, total) = (
-        flow["placed"].as_u64().unwrap_or(0),
-        flow["total"].as_u64().unwrap_or(0),
-    );
-    let overflow = flow["overflow"] == json!(true);
-    let mut notes = Vec::new();
-    if overflow {
-        notes.push(format!(
-            "{} record(s) did not fit",
-            total.saturating_sub(placed)
+    let report = match session
+        .model_mut()
+        .map_err(|e| e.to_string())
+        .and_then(|m| paged_merge::record_flow(m, binding, &start, &flow, false))
+    {
+        Ok(r) => r,
+        Err(e) => return failed(binding, e),
+    };
+    let n = |k: &str| report[k].as_u64().unwrap_or(0);
+    let (frames, replaced, removed) = (n("frames"), n("replaced"), n("removedPages"));
+    let mut row = Applied::new(binding, "written");
+    row.path = Some("recordFlow".into());
+    if frames == 0 {
+        if replaced == 0 {
+            return Applied::new(binding, "kept")
+                .because("the flow has no records — nothing placed");
+        }
+        row.value = Some(json!({
+            "frames": 0,
+            "placed": report["placed"],
+            "total": report["total"],
+            "overflow": report["overflow"],
+        }));
+        row.message = Some(format!(
+            "no records: removed the previous {replaced} frame(s)"
         ));
+        return row;
     }
-
-    // What the previous apply placed: its frames, and the pages it added
-    // that hold nothing else once those are gone.
-    let old: Vec<String> = previous.iter().map(|(a, _)| a.clone()).collect();
-    let old_pages = match pages_of(session, &old) {
-        Ok(p) => p,
-        Err(e) => return failed(binding, e.to_string()),
-    };
-    let mut created: Vec<String> = Vec::new();
-    for ((_, d), page) in previous.iter().zip(&old_pages) {
-        if let Some(p) = page
-            .as_ref()
-            .filter(|_| d.get("createdPage") == Some(&json!(true)))
-        {
-            if !created.contains(p) && *p != start {
-                created.push(p.clone());
-            }
-        }
-    }
-    if !created.is_empty() {
-        let everything = match query(session, "frame") {
-            Ok(a) => a,
-            Err(e) => return failed(binding, e.to_string()),
-        };
-        let others: Vec<String> = everything
-            .into_iter()
-            .filter(|a| !old.contains(a))
-            .collect();
-        let theirs = match pages_of(session, &others) {
-            Ok(p) => p,
-            Err(e) => return failed(binding, e.to_string()),
-        };
-        created.retain(|p| !theirs.iter().any(|t| t.as_deref() == Some(p)));
-    }
-    let mut clear: Vec<Value> = old
-        .iter()
-        .filter_map(|a| a.split_once(':').map(|(_, raw)| raw.to_string()))
-        .map(|raw| json!({ "op": "deleteFrame", "args": { "frameId": raw } }))
-        .collect();
-    clear.extend(
-        created
-            .iter()
-            .map(|p| json!({ "op": "deletePage", "args": { "pageId": p } })),
-    );
-    // The binding's own copy rides the first frame: when the frame that
-    // carried it is one this apply removes, its persistence keys move to
-    // the new first frame, or the binding would leave the document with it.
-    let carried: Map<String, Value> = previous
-        .iter()
-        .find(|(a, d)| Some(a) == host.as_ref() && d.contains_key("bind"))
-        .map(|(_, d)| {
-            d.iter()
-                .filter(|(k, _)| {
-                    ["oid", "bind", "queries", "sources", "extra"].contains(&k.as_str())
-                })
-                .map(|(k, v)| (k.clone(), v.clone()))
-                .collect()
-        })
-        .unwrap_or_default();
-
-    let used = frames_of.len();
-    row.value = Some(json!({
-        "frames": used,
-        "placed": placed,
-        "total": total,
-        "overflow": overflow,
-    }));
-    if used == 0 {
-        if !clear.is_empty() {
-            if let Err(e) = batch(session, clear) {
-                return failed(
-                    binding,
-                    format!("removing the previous flow was refused: {e}"),
-                );
-            }
-            row.message = Some(format!(
-                "no records: removed the previous {} frame(s)",
-                old.len()
-            ));
-            return row;
-        }
-        return Applied::new(binding, "kept").because("the flow has no records — nothing placed");
-    }
-
-    // Pages first (a page minted in a batch cannot be named in it), then the
-    // frames. The old frames and pages are removed after the new frames are
-    // placed, in the frames' batch: core refuses inserts that follow deletes
-    // of the same spread's items.
-    if used > 1 {
-        let ops = (1..used)
-            .map(|_| json!({ "op": "insertPage", "args": { "afterPageId": start, "masterId": null } }))
-            .collect();
-        if let Err(e) = batch(session, ops) {
-            return failed(binding, format!("adding pages was refused: {e}"));
-        }
-    }
-    let after = match pages(session) {
-        Ok(p) => p,
-        Err(e) => return failed(binding, e.to_string()),
-    };
-    let at = after.iter().position(|(p, _)| *p == start).unwrap_or(0);
-    let out: Vec<String> = after
-        .iter()
-        .skip(at)
-        .take(used)
-        .map(|(p, _)| p.clone())
-        .collect();
-    if out.len() != used {
-        return failed(binding, "the added pages are not where expected");
-    }
-    let mut ops = Vec::new();
-    for (i, f) in frames_of.iter().enumerate() {
-        let h = format!("flow{i}");
-        let blocks = f["blocks"].as_array().map_or(&[][..], Vec::as_slice);
-        let text = flow_frame_text(blocks);
-        ops.push(
-            json!({ "op": "insertTextFrame", "args": { "pageId": out[i], "bounds": margin_box } }),
-        );
-        ops.push(json!({ "op": "bindCreated", "args": { "handle": h } }));
-        if !text.is_empty() {
-            ops.push(json!({ "op": "insertText", "args": {
-                "storyId": format!("$h:{h}"), "offset": 0, "text": text,
-            }}));
-        }
-        let mut stamp = if i == 0 { carried.clone() } else { Map::new() };
-        stamp.insert("kind".into(), json!("recordFlow"));
-        stamp.insert("binding".into(), json!(binding));
-        stamp.insert("frame".into(), json!(i));
-        let records = flow_records(blocks);
-        if !records.is_empty() {
-            stamp.insert("records".into(), json!(records));
-        }
-        if i > 0 {
-            stamp.insert("createdPage".into(), json!(true));
-        }
-        ops.push(json!({ "op": "setPluginMetadata", "args": {
-            "elementId": { "kind": "textFrame", "id": format!("$h:{h}") },
-            "key": DATA_LABEL_KEY,
-            "value": envelope(Value::Object(stamp)),
-        }}));
-    }
-    ops.extend(clear);
-    let minted = match batch(session, ops) {
-        Ok(m) => m,
-        Err(e) => return failed(binding, format!("the frame batch was refused: {e}")),
-    };
-    let frames: Vec<&MintedElement> = minted
-        .iter()
-        .filter(|m| matches!(m.element, ElementId::TextFrame(_)))
-        .collect();
-    // The paginator measures with the template's line height; the engine's
-    // own layout says whether a frame's text really fits (the editor's
-    // overset issue over the same frames).
-    let mut overset = Vec::new();
-    for (i, m) in frames.iter().enumerate() {
-        let Some(story) = &m.story_id else { continue };
-        if let Ok(WorkerToMainKind::FrameChainResult { links }) =
-            session.send(MainToWorkerKind::RequestFrameChain {
-                story_id: story.clone(),
-            })
-        {
-            if links.iter().any(|l| l.overflow) {
-                overset.push(i);
-            }
-        }
-    }
-    if !overset.is_empty() {
-        notes.push(format!("{} frame(s) overset", overset.len()));
-    }
-    row.targets = frames
-        .iter()
-        .map(|m| match &m.element {
-            ElementId::TextFrame(raw) => format!("textFrame:{raw}"),
-            other => format!("{other:?}"),
-        })
-        .collect();
-    row.value = Some(json!({
-        "frames": frames.len(),
-        "pages": out,
-        "addedPages": used - 1,
-        "placed": placed,
-        "total": total,
-        "overflow": overflow,
-        "overset": overset,
-    }));
-    if !old.is_empty() {
-        let pages = if created.is_empty() {
+    let mut notes = Vec::new();
+    if replaced > 0 {
+        let pages = if removed == 0 {
             String::new()
         } else {
-            format!(" and {} added page(s)", created.len())
+            format!(" and {removed} added page(s)")
         };
-        notes.insert(
-            0,
-            format!(
-                "replaced {} frame(s){pages} of the previous flow",
-                old.len()
-            ),
-        );
+        notes.push(format!(
+            "replaced {replaced} frame(s){pages} of the previous flow"
+        ));
     }
+    if report["overflow"] == json!(true) {
+        notes.push(format!(
+            "{} record(s) did not fit",
+            n("total").saturating_sub(n("placed"))
+        ));
+    }
+    let overset = report["overset"].as_array().map_or(0, Vec::len);
+    if overset > 0 {
+        notes.push(format!("{overset} frame(s) overset"));
+    }
+    row.targets = report["targets"]
+        .as_array()
+        .map_or(&[][..], Vec::as_slice)
+        .iter()
+        .filter_map(|t| t.as_str().map(str::to_string))
+        .collect();
+    row.value = Some(json!({
+        "frames": frames,
+        "pages": report["pages"],
+        "addedPages": report["addedPages"],
+        "placed": report["placed"],
+        "total": report["total"],
+        "overflow": report["overflow"],
+        "overset": report["overset"],
+    }));
     if !notes.is_empty() {
         row.message = Some(notes.join("; "));
     }

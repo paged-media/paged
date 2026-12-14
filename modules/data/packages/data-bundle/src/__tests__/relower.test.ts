@@ -227,7 +227,7 @@ describe("re-lower updates in place [data.lower.relower-in-place]", () => {
   it("nothing recorded: nothing removed, nothing reused", () => {
     const plan = planRelower(
       documentElements(TREE),
-      { kind: "recordFlow", binding: "rf" },
+      { kind: "barcode", binding: "never-lowered" },
       { pages: PAGES },
     );
     expect(plan).toEqual({

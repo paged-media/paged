@@ -1274,8 +1274,8 @@ export function createSession(
       elements = documentElements(
         (read?.tree ?? (await host.document.tree())) as never,
       );
-      // Only a flow or a merge adds pages that a re-lower may remove.
-      if (target.kind === "merge" || target.kind === "recordFlow") {
+      // Only a merge adds pages that a re-lower may remove.
+      if (target.kind === "merge") {
         pages = (
           read?.pages ??
           (await host.document.collection<{ selfId: string }>("pages"))
@@ -4346,8 +4346,8 @@ export function createSession(
         // a scope (D-13); route it through applyRule, not resolve_lowered.
         if (bindingKinds.get(id) === "recordFlow") {
           // Wave 5: the paginated flow becomes frames, one per page from the
-          // active page on; a re-lower replaces the previous frames and the
-          // pages it added (relower.ts) in the same first batch.
+          // active page on, written by the engine (PM-0023 D9), which
+          // replaces the previous frames and the pages they added.
           const page = await startPage();
           if (!page) {
             report({
@@ -4358,14 +4358,7 @@ export function createSession(
             });
             return;
           }
-          const plan = await relowerPlan({ kind: "recordFlow", binding: id });
-          const res = await commitRecordFlow(
-            host,
-            e,
-            id,
-            page as never,
-            plan.remove,
-          );
+          const res = await commitRecordFlow(host, e, id, page as never);
           for (const d of res.diagnostics)
             report({
               level: res.ok ? "warn" : "error",

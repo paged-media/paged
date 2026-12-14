@@ -1953,6 +1953,14 @@
         {
           "field": "plan",
           "reason": "the command line plans a catalogue from the document's bound fields over --source; a plug-in hands the plan its data engine made"
+        },
+        {
+          "field": "flow",
+          "reason": "the command line writes the recipe's record flows with paged data apply; a plug-in hands the flow its data engine paginated"
+        },
+        {
+          "field": "binding",
+          "reason": "the binding of a paginated flow, with flow"
         }
       ]
     },

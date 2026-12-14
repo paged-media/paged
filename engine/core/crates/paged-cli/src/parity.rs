@@ -873,6 +873,12 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "the command line plans a catalogue from the document's bound fields over \
                  --source; a plug-in hands the plan its data engine made",
             ),
+            (
+                "flow",
+                "the command line writes the recipe's record flows with paged data apply; a \
+                 plug-in hands the flow its data engine paginated",
+            ),
+            ("binding", "the binding of a paginated flow, with flow"),
         ],
         not_options: &[
             ("doc", "the document: paged.open's path"),

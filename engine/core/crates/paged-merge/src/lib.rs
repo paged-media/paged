@@ -42,6 +42,7 @@
 
 pub mod catalogue;
 pub mod compose;
+pub mod flow;
 pub mod template;
 pub mod write;
 
@@ -63,6 +64,7 @@ use serde::{Deserialize, Serialize};
 
 pub use catalogue::{catalogue, copies_from_plan, fields_on_page, CatalogueCopy};
 pub use compose::{compose, ComposeSpec};
+pub use flow::{flow_frame_text, margin_box, record_flow};
 pub use template::{read_template, MergeTemplate, ReadTemplate};
 pub use write::{merge_batch, MergeLabel, TemplateUse, WriteOptions, LABEL_KEY};
 

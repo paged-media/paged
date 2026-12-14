@@ -642,8 +642,16 @@ pub struct DataComposeOptions {
     pub group: String,
     /// A catalogue's template page (data ADR 560), in place of a group: the
     /// page repeated once per record (or group of records), each copy's
-    /// template fields filled from its instance.
+    /// template fields filled from its instance. With `flow`, the page the
+    /// record flow starts on.
     pub page: String,
+    /// A record flow's binding, with `flow`.
+    pub binding: String,
+    /// A record flow as the data engine paginated it (`lower_record_flow`):
+    /// written on the document's model from `page` on with no host and no
+    /// sources, one text frame per paginated frame, how a plug-in places the
+    /// flow its data engine paginated (PM-0023 D9).
+    pub flow: Option<serde_json::Value>,
     /// A catalogue's fields bound by this run, field → expression over the
     /// query's record; kept with the recipe's other bound fields.
     pub fields: std::collections::BTreeMap<String, String>,

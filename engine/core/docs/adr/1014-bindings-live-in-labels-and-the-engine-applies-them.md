@@ -367,3 +367,28 @@ goes to the consented fetch of amendment 5. Tests: `data_cli.rs`
 `data_apply_says_which_part_an_asset_id_misses`,
 `data_apply_leaves_an_asset_id_of_an_idml_input_unwritten`,
 `data_apply_leaves_a_document_asset_id_unwritten_and_says_why`).
+
+## Amendment 7 (2026-12-14): one flow writer (PM-0023 D9)
+
+Amendment 4's two writers are one. `paged_merge::record_flow(model, binding, start, flow,
+preview)` (`paged-merge/src/flow.rs`) writes a paginated flow on the document's model, the
+composition's flow kind beside the repeat group and the catalogue (engine ADR 1385): the last
+run's stamped frames are deleted with their stories, the pages it added that hold nothing else
+then go, the pages the flow needs are added after the start page, and one batch places the
+frames, each with its blocks and its stamp, the binding's persistence keys on the first. One undo
+step; an error takes everything back; a preview writes in a copy. The pagination, the start page,
+the stamps, the overset read and `--record` are as amendment 4 describes them.
+
+- `paged data apply` paginates the flow (`DataSession::flow_layout`, two passes) and hands it to
+  the writer; its row is the one amendment 4 describes.
+- The editor paginates in its data engine (`paginateOverPages`) and hands the flow to
+  `doc.dataCompose({ binding, page, flow })` through `host.model`. `flow-writer.ts`'s writer,
+  `flowFrameText` and the flow branch of `relower.ts` are removed. A lowering that adds pages is
+  one undo step, no longer two.
+- A replaced frame's story goes with it. Amendment 4's writer left the stories of the frames it
+  deleted in the document, held by nothing; the module's re-lower already deleted them with their
+  frames.
+
+Tests: `paged-script` `data_flow.rs` (three frames from the start page, a continued header
+marked, a second run replacing the frames and pages of the first, one undo step, no story left
+behind), `data_cli.rs`'s record flow tests, and the bundle's `relower-real-core.spec.ts`.

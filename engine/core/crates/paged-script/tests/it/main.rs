@@ -16,6 +16,7 @@ mod anchored_frames_query;
 mod data;
 mod data_catalogue;
 mod data_compose;
+mod data_flow;
 mod dtp_examples;
 mod embed;
 mod engines;

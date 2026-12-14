@@ -964,10 +964,11 @@ impl DocumentHost for App {
         options: &DataComposeOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
         let invalid = |m: String| HostError::new(HostErrorKind::Invalid, m);
-        if options.records.is_some() || options.plan.is_some() {
+        if options.records.is_some() || options.plan.is_some() || options.flow.is_some() {
             return Err(invalid(
-                "records and a catalogue's plan are written on the document itself \
-                 (doc.dataCompose), not read here"
+                "records, a catalogue's plan and a paginated flow are written on the \
+                 document itself (doc.dataCompose), not read here; `paged data apply` \
+                 writes the recipe's record flows"
                     .into(),
             ));
         }

@@ -93,8 +93,8 @@ export function documentElements(
 
 /** What is being lowered again. */
 export interface RelowerTarget {
-  kind: "table" | "barcode" | "recordFlow" | "merge";
-  /** The binding id (tables, barcodes, record flows). */
+  kind: "table" | "barcode" | "merge";
+  /** The binding id (tables, barcodes). */
   binding?: string;
   /** The merge id (merges). */
   merge?: string;

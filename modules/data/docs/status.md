@@ -442,10 +442,11 @@ query, expr }` (an expression property binding, which `apply` writes with the se
   A document saved before 2026-10-25 reopens with every row new. Which bindings a change reaches is read
   from the fields their expressions name; a per-record binding is reported whenever rows
   are added or removed, because the record it shows can move.
-- **Record flow writes frames** (`src/flow-writer.ts`). Lowering a record flow
-  places one text frame per paginated frame in the active page's margin box, adding pages
+- **Record flow writes frames** (`src/flow-writer.ts` paginates, the engine writes:
+  `doc.dataCompose({ binding, page, flow })`, engine ADR 1014 amendment 7). Lowering a record
+  flow places one text frame per paginated frame in the active page's margin box, adding pages
   after it as the flow needs them. The frames are not threaded, so the paginator's breaks
-  hold. A re-lower replaces the frames and the pages it added. A record's height is still its
+  hold. A re-lower replaces the frames and the pages it added, one undo step. A record's height is still its
   field count times a line height, not a measured layout
   ([ADR 554](adr/554-record-flow-pagination.md)).
 - **Data Merge** (the engine's `paged-merge`, engine ADR 1350; `src/merge.ts` hands it the
