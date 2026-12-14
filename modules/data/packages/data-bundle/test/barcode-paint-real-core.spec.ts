@@ -3,7 +3,8 @@
 // default fill (none in a fresh document) and a 1 pt Color/Black stroke
 // (paged-canvas model.rs, Mutation::InsertPath). So an unpainted module is an
 // outline whose stroke widens every bar by 1 pt. The lowering now paints each
-// module through `$created`: fill Color/Black, stroke Swatch/None.
+// module through `$created`: fill Color/Black, stroke Swatch/None (the
+// engine's barcode writer, PM-0023 D9).
 //
 // Skips without a reachable canvas-wasm; REQUIRE_REAL_CORE=1 fails instead.
 
@@ -11,11 +12,14 @@ import { afterEach, describe, expect, it } from "bun:test";
 
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
+import type { LoweredBarcode } from "../../data-host-model/src";
+import { commitLoweredBarcode } from "../src/lower";
 import {
-  barcodeToMutations,
-  type LoweredBarcode,
-} from "../../data-host-model/src";
-import { ENGINE_ANCHOR, openRealHost, REQUIRE_REAL_CORE } from "./real-core";
+  dataModuleHost,
+  ENGINE_ANCHOR,
+  openRealHost,
+  REQUIRE_REAL_CORE,
+} from "./real-core";
 
 const run = ENGINE_ANCHOR !== null || REQUIRE_REAL_CORE;
 
@@ -44,14 +48,15 @@ describe.skipIf(!run)(
 
     it("every module is a black-filled, unstroked polygon [data.barcode.symbology]", async () => {
       h = await openRealHost();
-      const host = h.host;
-      const ops = barcodeToMutations(code128, {
-        pageId: "usp" as never,
-        topPt: 50,
-        leftPt: 50,
+      const host = dataModuleHost(h);
+      const frame = await host.document.mutate({
+        op: "insertFrame",
+        args: { pageId: "usp" as never, bounds: [50, 50, 80, 70] },
       });
-      const out = await host.document.mutate({ op: "batch", args: { ops } });
-      expect(out.applied).toBe(true);
+      if (!frame.applied) throw new Error("insertFrame was refused");
+      expect(
+        await commitLoweredBarcode(host, code128, String(frame.createdId!.id)),
+      ).toBe(2);
 
       const tree = JSON.stringify(await host.document.tree());
       const ids = [...tree.matchAll(/"kind":"polygon","id":"([^"]+)"/g)].map(

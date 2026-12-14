@@ -14,12 +14,15 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import type { BundleHost } from "@paged-media/plugin-api";
 import {
   createHeadlessHost,
+  defineBundle,
   type HeadlessHost,
   silentConsole as silent,
 } from "@paged-media/plugin-sdk";
 
+import manifestJson from "../manifest.json";
 import { minimalIdml } from "./fixtures/minimal-idml";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
@@ -83,6 +86,24 @@ export async function openRealHost(
   } as Parameters<typeof createHeadlessHost>[0]);
   await h.load(minimalIdml());
   return h;
+}
+
+/** The host this module activates with on `h`: its labels go under
+ *  `x-paged:media.paged.data`, the namespace the engine's data writers stamp
+ *  (a bare harness host may write only its own). */
+export function dataModuleHost(h: HeadlessHost): BundleHost {
+  let captured: BundleHost | null = null;
+  h.loadBundle(
+    defineBundle({
+      manifest: manifestJson as never,
+      activate(host) {
+        captured = host;
+        return { dispose() {} };
+      },
+    }),
+  );
+  if (!captured) throw new Error("the data module did not activate");
+  return captured;
 }
 
 /** One of paged.data's variable fields as a test reads it, whatever carries

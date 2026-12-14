@@ -560,10 +560,17 @@ pub(crate) fn data_bindings(_: &JsValue, _: &[JsValue], ctx: &mut Context) -> Js
 
 /// `paged.dataApply(options?)` → the report of resolving the document's
 /// data bindings at one record and writing their values
-/// (`DataApplyOptions`: sources, record, allowOrigins).
+/// (`DataApplyOptions`: sources, record, allowOrigins). With `lowered` (a
+/// binding's content as a data engine lowered it) the engine's writer for
+/// its kind writes it on the document's model, with no host (PM-0023 D9).
 pub(crate) fn data_apply(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let opts: paged_host_api::DataApplyOptions =
         options(args.get_or_undefined(0), "dataApply", ctx)?;
+    if let Some(lowered) = &opts.lowered {
+        let report = crate::with_model(|m| paged_merge::write_lowered(m, lowered))
+            .map_err(|e| throw("refused", e, ctx))?;
+        return json_value(&report, ctx);
+    }
     let doc = doc_arg(&JsValue::undefined(), ctx)?;
     host::touch_doc(doc);
     let out = on_host("applying data bindings", ctx, |h| h.data_apply(doc, &opts))?;

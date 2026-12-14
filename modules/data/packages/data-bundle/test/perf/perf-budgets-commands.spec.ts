@@ -505,12 +505,21 @@ describe.skipIf(!RUN_BUDGETS)(
     // The bars' black (data ADR 551, amendment 2026-11-20): +1 read — the
     // swatches collection, so a document without Color/Black gets it made in
     // the same batch (a PDF read-back may have none).
+    // One writer (PM-0023 D9, data ADR 551 amendment 2026-12-14): the symbol
+    // goes to the engine's barcode writer through `doc.dataApply` on
+    // `host.model`, which reads the frame, the old symbol and the swatches
+    // itself and draws in one batch. The writer's frame read, the tree and
+    // the swatches leave (-3 reads); the active page is read again, where a
+    // symbol whose frame is gone lands (+2: document.meta, the pages
+    // collection); `model.activeDocument` is one call and the mutate goes.
+    // hostCalls 6 → 5, reads 4 → 3, mutates 1 → 0, mutation ops 673 → 0;
+    // still one undo step.
     const W4: Measured = onLabelled(
       {
-        hostCalls: 6,
-        hostReads: 4,
-        mutates: 1,
-        mutationOps: 673,
+        hostCalls: 5,
+        hostReads: 3,
+        mutates: 0,
+        mutationOps: 0,
         undoSteps: 1,
         placeholdersRead: 0,
         wasmCalls: 3,
@@ -521,7 +530,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { mutationOps: 674 },
+      {},
     );
     it("W4 lowers one QR barcode into its frame [data.perf.gates]", async () => {
       h = await openDataHost();
@@ -555,16 +564,22 @@ describe.skipIf(!RUN_BUDGETS)(
         bytesIn: engine.log.bytesIn,
         bytesOut: engine.log.bytesOut,
       };
-      // Behaviour: one batch of vector modules, applied.
-      expect(snap.mutations.length).toBe(1);
-      expect(snap.mutations[0]!.op).toBe("batch");
-      expect(snap.mutations[0]!.ops).toBeGreaterThan(100);
+      // Behaviour: the engine drew the vector modules (one host operation,
+      // `doc.dataApply`), and the session sent no batch of its own.
+      expect(snap.mutations.length).toBe(0);
+      expect(snap.count("model.activeDocument")).toBe(1);
+      const modules = (
+        JSON.stringify(await h.host.document.tree()).match(
+          /"kind":"polygon"/g,
+        ) ?? []
+      ).length;
+      expect(modules).toBeGreaterThan(100);
       expect(s.getState().status).toBe("ready");
       const m = { ...pre, undoSteps: await undoSteps(h, mark) };
       report(
         "W4.barcode-qr",
         m,
-        { ms, ...bytes, detail: { modules: snap.mutations[0]!.ops } },
+        { ms, ...bytes, detail: { modules } },
         snap,
         engine,
       );

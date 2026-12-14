@@ -1073,7 +1073,6 @@ export function createSession(
   });
   const { recordOf, steppedAt, keyed, shownRecord } = placement;
   const { noteKeyed, steppedTo, resolveFor, placedAt } = placement;
-  const barcodeMinted = new Map<string, ElementId[]>();
   // Data ADR 564 — what the last placements left to check for issues: each
   // image binding's outcome, each record flow's frames and unplaced records,
   // the last merge's frames by record, and each frame's story once read.
@@ -4427,22 +4426,14 @@ export function createSession(
               ? lowerAt.call(e, id, at, boxW, boxH)
               : e.lower_barcode(id, boxW, boxH)
           ) as LoweredBarcode | null;
-          if (bc) {
-            const plan = await relowerPlan(
-              { kind: "barcode", binding: id },
-              barcodeMinted.get(id),
-            );
+          // The engine replaces the last symbol in the same batch (D9).
+          if (bc)
             await commitLoweredBarcode(
               host,
               bc,
               tgt?.elementId ?? null,
               await stampFor(id),
-              {
-                clear: plan.remove,
-                onMinted: (ids) => barcodeMinted.set(id, ids),
-              },
             );
-          }
           state.status = "ready";
           state.message = tr(STATUS.loweredBarcode, { id });
           return;
@@ -4727,19 +4718,11 @@ export function createSession(
           if (bc) {
             await steppedTo(bindingId, record, typeof lowerAt === "function");
             // Update in place: the previous step's symbol goes in the same batch.
-            const plan = await relowerPlan(
-              { kind: "barcode", binding: bindingId },
-              barcodeMinted.get(bindingId),
-            );
             await commitLoweredBarcode(
               host,
               bc,
               tgt?.elementId ?? null,
               await stampFor(bindingId),
-              {
-                clear: plan.remove,
-                onMinted: (ids) => barcodeMinted.set(bindingId, ids),
-              },
             );
           }
           state.status = "ready";

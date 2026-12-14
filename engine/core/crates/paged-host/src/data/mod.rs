@@ -557,83 +557,6 @@ fn ascii_json(value: &Value) -> String {
     out
 }
 
-/// The label envelope the module stamps on what a lowering creates.
-fn envelope(data: Value) -> String {
-    ascii_json(&json!({ "v": 1, "data": data }))
-}
-
-/// The page items an earlier lowering of `binding` created, by the stamp on
-/// their labels (`{ kind, binding }`, no `bind`: never a bound item itself).
-fn lowered_by(session: &mut Session, kind: &str, binding: &str) -> Result<Vec<String>> {
-    let addresses = query(session, &format!("frame[label={DATA_LABEL_KEY}]"))?;
-    Ok(addresses
-        .iter()
-        .filter_map(|a| a.split_once(':').map(|(_, id)| id.to_string()))
-        .filter(|id| {
-            label_of(session, id)
-                .as_deref()
-                .and_then(label_data)
-                .is_some_and(|d| {
-                    !d.contains_key("bind")
-                        && d.get("kind").and_then(Value::as_str) == Some(kind)
-                        && d.get("binding").and_then(Value::as_str) == Some(binding)
-                })
-        })
-        .collect())
-}
-
-/// The modules of an editor-drawn symbol that carry no label. The data
-/// module stamps only a symbol's LAST module, with the symbol's module count
-/// (`modules`), and draws the others just before it; this walks back from that
-/// stamp through the spread's paint order, taking unlabelled polygons until
-/// the count is met. A symbol this writer drew has every module stamped, so it
-/// adds nothing there.
-fn unstamped_modules(session: &Session, stamped: &[String]) -> Vec<String> {
-    let Ok(model) = session.model() else {
-        return Vec::new();
-    };
-    let scene = model.scene();
-    let mut found = Vec::new();
-    for id in stamped {
-        let Some(count) = label_of(session, id)
-            .as_deref()
-            .and_then(label_data)
-            .and_then(|d| d.get("modules").and_then(Value::as_u64))
-        else {
-            continue;
-        };
-        let want = (count as usize).saturating_sub(stamped.len());
-        if want == 0 {
-            continue;
-        }
-        for s in &scene.spreads {
-            let spread = &s.spread;
-            let polygon_id = |r: &paged_model::FrameRef| match r {
-                paged_model::FrameRef::Polygon(i) => spread.polygons.get(*i)?.self_id.clone(),
-                _ => None,
-            };
-            let Some(at) = spread
-                .frames_in_order
-                .iter()
-                .position(|r| polygon_id(r).as_deref() == Some(id.as_str()))
-            else {
-                continue;
-            };
-            for r in spread.frames_in_order[..at].iter().rev() {
-                if found.len() >= want {
-                    break;
-                }
-                let Some(pid) = polygon_id(r) else { break };
-                if label_of(session, &pid).is_some() {
-                    break;
-                }
-                found.push(pid);
-            }
-        }
-    }
-    found
-}
-
 /// A binding the user pinned or overrode keeps the document's content.
 fn kept_by_sync(data: &DataSession, id: &BindingId) -> Option<Applied> {
     data.sync_state(id)
@@ -1096,82 +1019,39 @@ fn apply_barcode(
     let Some(item) = item else {
         return failed(binding, format!("{address} has no geometry"));
     };
-    let Some(page_id) = item.page_id.clone() else {
+    if item.page_id.is_none() {
         return failed(
             binding,
             format!("{address} sits on the pasteboard, on no page"),
         );
-    };
+    }
     let [top, left, bottom, right] = item.bounds.map(f64::from);
     let symbol = match data.lower_barcode_at(id, record, right - left, bottom - top) {
         Ok(b) => b,
         Err(e) => return failed(binding, e.to_string()),
     };
-    let mut old = match lowered_by(session, "barcode", binding) {
-        Ok(o) => o,
-        Err(e) => return failed(binding, e.to_string()),
+    // The one barcode writer (PM-0023 D9), the editor's too.
+    let report = match session
+        .model_mut()
+        .map_err(|e| e.to_string())
+        .and_then(|m| {
+            paged_merge::barcode::barcode(
+                m,
+                binding,
+                Some(&host.element_id),
+                None,
+                &symbol,
+                &serde_json::Map::new(),
+                false,
+            )
+        }) {
+        Ok(r) => r,
+        Err(e) => return failed(binding, e),
     };
-    old.extend(unstamped_modules(session, &old));
-    if symbol.modules.is_empty() && old.is_empty() {
+    let replaced = report["replaced"].as_u64().unwrap_or(0);
+    if symbol.modules.is_empty() && replaced == 0 {
         return Applied::new(binding, "kept")
             .because("the value is empty (its missing policy) — nothing drawn");
-    }
-    let [a, b, c, d, tx, ty] = item
-        .item_transform
-        .map_or([1.0, 0.0, 0.0, 1.0, 0.0, 0.0], |t| t.map(f64::from));
-    let at = |x: f64, y: f64| {
-        let p = [a * x + c * y + tx, b * x + d * y + ty];
-        json!({ "anchor": p, "left": p, "right": p })
-    };
-    let stamp = envelope(json!({
-        "binding": binding,
-        "kind": "barcode",
-        "target": symbol.target.to_string(),
-        "symbology": symbol.symbology,
-    }));
-    // The lowering always carries its paint; the constants are its own.
-    let mut paint: Vec<(String, Value)> = symbol
-        .paint
-        .iter()
-        .map(|p| {
-            (
-                p.path.clone(),
-                serde_json::to_value(&p.value).unwrap_or(Value::Null),
-            )
-        })
-        .collect();
-    if paint.is_empty() {
-        paint = vec![
-            ("frameFillColor".into(), json!("Color/Black")),
-            ("frameStrokeColor".into(), json!("Swatch/None")),
-        ];
-    }
-    let mut ops = Vec::new();
-    for m in &symbol.modules {
-        let (x, y) = (left + m.x_pt, top + m.y_pt);
-        ops.push(json!({ "op": "insertPath", "args": {
-            "pageId": page_id,
-            "anchors": [at(x, y), at(x + m.w_pt, y), at(x + m.w_pt, y + m.h_pt), at(x, y + m.h_pt)],
-            "open": false,
-        }}));
-        for (path, value) in &paint {
-            ops.push(json!({ "op": "setElementProperty", "args": {
-                "elementId": { "kind": "polygon", "id": "$created" },
-                "path": path,
-                "value": { "type": "colorRef", "value": value },
-            }}));
-        }
-        ops.push(json!({ "op": "setPluginMetadata", "args": {
-            "elementId": { "kind": "polygon", "id": "$created" },
-            "key": DATA_LABEL_KEY,
-            "value": stamp,
-        }}));
-    }
-    for frame in &old {
-        ops.push(json!({ "op": "deleteFrame", "args": { "frameId": frame } }));
-    }
-    if let Err(e) = batch(session, ops) {
-        return failed(binding, format!("the barcode batch was refused: {e}"));
     }
     let mut row = Applied::new(binding, "written");
     row.path = Some("barcode".into());
@@ -1181,10 +1061,9 @@ fn apply_barcode(
         "modules": symbol.modules.len(),
         "text": symbol.text,
     }));
-    if !old.is_empty() {
+    if replaced > 0 {
         row.message = Some(format!(
-            "replaced {} module(s) of the previous symbol",
-            old.len()
+            "replaced {replaced} module(s) of the previous symbol"
         ));
     }
     row

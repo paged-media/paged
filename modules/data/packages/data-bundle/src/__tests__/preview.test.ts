@@ -85,7 +85,17 @@ function fakeHost() {
     key: string;
     value: string | null;
   }[] = [];
+  /** What the session handed the engine's writers (`doc.dataApply`). */
+  const applied: { lowered?: Record<string, unknown> }[] = [];
   const host = {
+    model: {
+      activeDocument: async () => ({
+        dataApply: async (o: { lowered?: Record<string, unknown> }) => {
+          applied.push(o);
+          return { targets: [] };
+        },
+      }),
+    },
     manifest: { id: "media.paged.data", version: "0.0.1" },
     log: silent,
     supports: () => true,
@@ -143,7 +153,7 @@ function fakeHost() {
       onDidChange: () => ({ dispose() {} }),
     },
   } as unknown as BundleHost;
-  return { host, mutations };
+  return { host, mutations, applied };
 }
 
 function fakeEngine(over?: Partial<DataEngineLike>): DataEngineLike {
@@ -307,7 +317,9 @@ describe("data_bind_preview_step session lane (§9)", () => {
     });
     await s.previewRecord("bc1", 4);
     expect(seen).toEqual([4]);
-    expect(fake.mutations.find((m) => m.op === "batch")).toBeDefined();
+    // The engine's barcode writer draws it (PM-0023 D9), not a batch here.
+    expect(fake.mutations).toEqual([]);
+    expect(fake.applied.map((o) => o.lowered?.binding)).toEqual(["bc1"]);
   });
 
   it("previewRecord on a table commits nothing: a table shows every record [data.bind.preview-step]", async () => {
@@ -338,32 +350,13 @@ describe("data_bind_preview_step session lane (§9)", () => {
   });
 
   // Update in place (Wave 5; was a pinned DEFECT): a barcode preview step
-  // removes the previous symbol's modules in the batch that draws the new
-  // one, so stepping N records leaves ONE symbol, at one undo step per step.
+  // replaces the previous symbol instead of adding one. Since PM-0023 D9 the
+  // engine's writer does it (it finds the last symbol by its stamps and
+  // removes it in the batch that draws the new one: paged-script
+  // data_barcode.rs), so the session hands over each step's symbol for the
+  // same binding and frame and removes nothing itself.
   it("a barcode preview step replaces the previous symbol instead of adding one [data.bind.preview-step]", async () => {
     const fake = fakeHost();
-    // The host reports every module a drawing batch minted.
-    let next = 0;
-    const live = new Set<string>();
-    const mutate = fake.host.document.mutate;
-    (fake.host.document as { mutate: unknown }).mutate = async (
-      m: Mutation,
-    ) => {
-      const out = (await mutate(m)) as Record<string, unknown>;
-      if (m.op !== "batch") return out;
-      const ops = (m.args as { ops: Mutation[] }).ops;
-      for (const o of ops)
-        if (o.op === "deleteFrame") live.delete(o.args.frameId);
-      const minted = ops
-        .filter((o) => o.op === "insertPath")
-        .map(() => ({
-          handle: null,
-          element: { kind: "polygon", id: `mod${next++}` },
-          storyId: null,
-        }));
-      for (const x of minted) live.add(x.element.id);
-      return { ...out, minted };
-    };
     const engine = fakeEngine({
       lower_barcode_at: () => ({
         target: "rect-1",
@@ -382,16 +375,13 @@ describe("data_bind_preview_step session lane (§9)", () => {
     await s.previewRecord("bc1", 0);
     await s.previewRecord("bc1", 1);
     await s.previewRecord("bc1", 2);
-    const batches = fake.mutations.filter((m) => m.op === "batch");
-    expect(batches.length).toBe(3);
-    // The second step removed exactly the first step's two modules.
-    const removed = (batches[1].args as { ops: Mutation[] }).ops.filter(
-      (o) => o.op === "deleteFrame",
-    );
+    expect(fake.mutations).toEqual([]);
     expect(
-      removed.map((o) => (o.args as { frameId: string }).frameId).sort(),
-    ).toEqual(["mod0", "mod1"]);
-    // One symbol's worth of modules is left.
-    expect([...live].sort()).toEqual(["mod4", "mod5"]);
+      fake.applied.map((o) => [o.lowered?.binding, o.lowered?.frame]),
+    ).toEqual([
+      ["bc1", "rect-1"],
+      ["bc1", "rect-1"],
+      ["bc1", "rect-1"],
+    ]);
   });
 });

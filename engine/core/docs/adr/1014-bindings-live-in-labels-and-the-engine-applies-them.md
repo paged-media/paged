@@ -392,3 +392,12 @@ the stamps, the overset read and `--record` are as amendment 4 describes them.
 Tests: `paged-script` `data_flow.rs` (three frames from the start page, a continued header
 marked, a second run replacing the frames and pages of the first, one undo step, no story left
 behind), `data_cli.rs`'s record flow tests, and the bundle's `relower-real-core.spec.ts`.
+
+## Amendment 8 (2026-12-14): the lowered kinds move to the engine, the barcode first
+
+What amendment 7 did for record flows, D9 does kind by kind for amendment 3's lowered kinds: one
+writer on the document's model, which `paged data apply` calls with what it lowered from the
+recipe and a plug-in reaches with what its data engine lowered, through `doc.dataApply` with
+`lowered: { kind, binding, … }` (`DataApplyOptions.lowered`, `paged_merge::write_lowered`; a data
+run on a host refuses it). The barcode is the first kind (data ADR 551, amendment 2026-12-14); a kind
+not yet moved is refused by name. Images, tables, variables, visibility and rules follow.

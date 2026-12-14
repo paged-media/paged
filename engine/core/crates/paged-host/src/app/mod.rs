@@ -633,6 +633,13 @@ impl App {
             &mut crate::data::ApplyRun<'_>,
         ) -> anyhow::Result<serde_json::Value>,
     ) -> std::result::Result<serde_json::Value, HostError> {
+        if options.lowered.is_some() {
+            return Err(HostError::new(
+                HostErrorKind::Invalid,
+                "lowered content is written on the document itself (doc.dataApply), not read \
+                 here; a data run lowers the recipe's bindings",
+            ));
+        }
         let mut sources = Vec::new();
         let mut dirs = Vec::new();
         for (id, file) in &options.sources {

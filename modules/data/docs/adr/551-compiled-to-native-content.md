@@ -126,3 +126,27 @@ document's swatch list lacks it (`blackSwatchMutations`, `packages/data-host-mod
 undo step. A swatch list that cannot be read makes nothing: re-creating a swatch the document
 has would refuse the whole batch. Tests: `packages/data-bundle/test/barcode-black-real-core.spec.ts`
 (the unit cases, and against the real core a document whose Black was deleted).
+
+## Amendment 2026-12-14: one barcode writer, the engine's (PM-0023 D9)
+
+The editor and `paged data apply` drew barcodes with two writers that had drifted: the module
+stamped the last module only (with the module count) and made a missing `Color/Black`; the
+command line stamped every module, mapped each corner through the frame's transform and made no
+swatch. One writer replaces both: `paged_merge::barcode`
+(`engine/core/crates/paged-merge/src/barcode.rs`). It draws the symbol the data engine lowered on the frame's own page (the 2026-11-18
+amendment), each corner through the frame's item transform, refuses a frame on the pasteboard,
+and draws a symbol with no frame (or whose frame is gone) at the start of the page the caller
+names. Every module is stamped `{ binding, kind: "barcode", target, symbology }` with the caller's
+keys (the module's `def` and `session` hashes); the last run's symbol, stamped either way, is
+removed in the batch that draws the new one, after the inserts. `Color/Black` is made in that
+batch when the bars are painted with it and the document lacks it (the 2026-11-20 amendment).
+
+The editor's `commitLoweredBarcode` hands the lowered symbol to `doc.dataApply` through
+`host.model`, as `lowered: { kind: "barcode", binding, barcode, frame, page, stamp }`;
+`data-host-model`'s `barcode.ts` (`barcodeToMutations`, `blackSwatchMutations`) and the barcode
+branch of `relower.ts` are removed, and the session keeps no record of the modules it minted.
+Tests: `paged-script` `data_barcode.rs` (the frame's origin and page, replacement in place in one
+undo step, a symbol stamped on its last module only removed whole, the pasteboard refused, the
+swatch made), `data_cli.rs`'s barcode test, and the bundle's real-core barcode specs
+(`barcode-black-real-core.spec.ts`, `barcode-paint-real-core.spec.ts`,
+`lower-page-real-core.spec.ts`).

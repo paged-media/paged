@@ -14,6 +14,7 @@ mod advertised_paths_apply;
 mod advertised_values_construct;
 mod anchored_frames_query;
 mod data;
+mod data_barcode;
 mod data_catalogue;
 mod data_compose;
 mod data_flow;

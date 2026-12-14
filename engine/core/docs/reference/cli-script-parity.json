@@ -1674,6 +1674,10 @@
         {
           "field": "proof",
           "reason": "a proof is reproduced by a production run (paged data publish --proof)"
+        },
+        {
+          "field": "lowered",
+          "reason": "the command line lowers the recipe's bindings; a plug-in hands the content its data engine lowered to a script's dataApply"
         }
       ]
     },
@@ -1742,6 +1746,10 @@
         {
           "field": "proof",
           "reason": "a proof is reproduced by a production run (paged data publish --proof)"
+        },
+        {
+          "field": "lowered",
+          "reason": "the command line lowers the recipe's bindings; a plug-in hands the content its data engine lowered to a script's dataApply"
         }
       ]
     },
@@ -2033,6 +2041,10 @@
         {
           "field": "records",
           "reason": "a production run publishes one document; a range is checked by a candidate"
+        },
+        {
+          "field": "lowered",
+          "reason": "the command line lowers the recipe's bindings; a plug-in hands the content its data engine lowered to a script's dataApply"
         }
       ]
     },

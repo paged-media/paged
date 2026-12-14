@@ -30,8 +30,6 @@ import type {
   PageId,
 } from "@paged-media/plugin-api";
 import {
-  barcodeToMutations,
-  blackSwatchMutations,
   bindingMetadata,
   cellStyleSelf,
   createRuleCellStyle,
@@ -54,7 +52,6 @@ import {
   textVariableId,
   toRuleApplication,
   visibilityToMutations,
-  type BarcodePlacement,
   type DataSetPlan,
   type IdmlFit,
   type ImageReference,
@@ -986,17 +983,16 @@ export async function commitLoweredImage(
   return true;
 }
 
-/** Commit a lowered barcode to the page as native VECTOR modules (spec §9.7).
- *  The engine has already encoded the symbology and scaled its module grid into
- *  the bound frame's content box; this drives one `insertPath` closed filled
- *  rect per dark module (the VECTOR lane — resolution-independent, no
- *  asset-store door; raster is BLOCKED because placeImage needs a resolvable
- *  uri). `elementId` (when given) is the bound rectangle's Self id — its page
- *  and page-local top-left are read so the modules land inside it, whatever
- *  page is active (`barcodeOrigin`); without one, the symbol lands at a default
- *  inset on the active page. The whole symbol is ONE undoable
- *  batch with the binding envelope. Returns the number of modules drawn (0 when
- *  the value was empty — the missing policy, never a fake symbol). */
+/** Draw a lowered barcode through the engine's one barcode writer (PM-0023
+ *  D9; `doc.dataApply({ lowered })`, `paged_merge::barcode`, the writer
+ *  `paged data apply` uses too): one native vector path per dark module on
+ *  the bound FRAME's page through its transform (data ADR 551, amendment of
+ *  2026-11-18), never the active page; a frame on the pasteboard is refused.
+ *  Only a symbol with no frame (or a frame the document no longer has) lands
+ *  at the start of the active page. Every module is stamped, and the symbol
+ *  the last lowering drew is removed in the same batch: one undo step. The
+ *  bars are black; a document without `Color/Black` gets it in that batch.
+ *  Answers the modules drawn (0: nothing). */
 export async function commitLoweredBarcode(
   host: BundleHost,
   barcode: LoweredBarcode,
@@ -1004,110 +1000,50 @@ export async function commitLoweredBarcode(
   stamp?: LowerStamp,
   replace?: BarcodeReplace,
 ): Promise<number> {
-  if (barcode.modules.length === 0) {
-    // An empty value still takes the old symbol away.
-    if (replace?.clear?.length) {
-      const o = await host.document.mutate({
-        op: "batch",
-        args: { ops: replace.clear },
-      });
-      if (o.applied) replace.onMinted?.([]);
+  const binding = stamp?.binding ?? String(barcode.target);
+  const page = await activePageId(host);
+  const model = (host as { model?: BundleHost["model"] }).model;
+  let made: { targets: string[] };
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
+      host.log.warn(`barcode "${barcode.target}": the engine cannot draw it`);
+      return 0;
     }
+    made = (await doc.dataApply({
+      lowered: {
+        kind: "barcode",
+        binding,
+        barcode,
+        ...(elementId ? { frame: elementId } : {}),
+        ...(page ? { page } : {}),
+        ...(stamp ? { stamp } : {}),
+      },
+    })) as typeof made;
+  } catch (e) {
+    host.log.warn(
+      `barcode "${barcode.target}": ${errorText(e)} — nothing drawn`,
+    );
+    return 0;
+  }
+  replace?.onMinted?.(
+    made.targets.map(
+      (t) =>
+        ({ kind: "polygon", id: t.slice(t.indexOf(":") + 1) }) as ElementId,
+    ),
+  );
+  if (barcode.modules.length === 0) {
     host.log.info(
       `barcode "${barcode.target}" resolved to no value (missing policy) — nothing drawn`,
     );
     return 0;
   }
-  const placement = await barcodeOrigin(host, barcode, elementId);
-  if (!placement) return 0;
-
-  const envelope = makeEnvelope({
-    ...(stamp ?? {}),
-    kind: "barcode",
-    target: barcode.target,
-    symbology: barcode.symbology,
-    // The label lands on the LAST module only (one stamp per symbol keeps the
-    // batch small); the count lets a writer without this session's record —
-    // `paged data apply` — remove the unlabelled modules drawn just before it.
-    modules: barcode.modules.length,
-  });
-  // UPDATE IN PLACE (Wave 5): the previous symbol's modules are removed in
-  // the same batch the new one is drawn in — one undo step, never a pile.
-  // The new modules go in FIRST: core (protocol 71) refuses a batch whose
-  // `insertPath`s follow `deleteFrame`s of the same spread's items
-  // ("position N out of range for parent Spread … (len 0)"), so a re-lower or
-  // a preview step left the old symbol standing. The label still lands on the
-  // last new module (`$created`); the removals follow it.
-  // The bars are filled with `Color/Black`; a document without it (one read
-  // back from a PDF) gets it in the same batch (`blackSwatchMutations`).
-  // A swatch list that cannot be read makes nothing: creating a swatch the
-  // document already has would refuse the whole batch.
-  let black: Mutation[] = [];
-  try {
-    black = blackSwatchMutations([
-      ...(await host.document.collection<{ selfId: string }>("swatches")),
-    ]);
-  } catch {
-    black = [];
-  }
-  const ops = [
-    ...black,
-    ...barcodeToMutations(barcode, placement, envelope),
-    ...(replace?.clear ?? []),
-  ];
-  if (ops.length === 0) return 0;
-
-  const outcome = await host.document.mutate({ op: "batch", args: { ops } });
-  if (!outcome.applied) {
-    host.log.warn(
-      `barcode "${barcode.target}": insertPath batch rejected: ${JSON.stringify(outcome.error ?? null)}`,
-    );
-    return 0;
-  }
-  replace?.onMinted?.((outcome.minted ?? []).map((m) => m.element));
   host.log.info(
     `barcode "${barcode.target}" (${barcode.symbology}) drawn as ${barcode.modules.length} ` +
       "vector modules" +
       (barcode.text ? ` (HRI "${barcode.text}")` : ""),
   );
   return barcode.modules.length;
-}
-
-/** Where a barcode's modules go: the page and page-local top-left of its bound
- *  frame (data ADR 551, amendment of 2026-11-18).
- *
- *  The FRAME's page, never the active one. The modules are offsets from the
- *  frame's page-local corner, so drawing them on any other page put the symbol
- *  at the frame's coordinates on the wrong page — on the cover, when a
- *  `lowerAll` pass outlived the page the editor held active, and onto whatever
- *  page was showing for every earlier binding a pass re-lowered. The headless
- *  writer (`paged data apply`) always drew on the frame's page; this is the
- *  same rule. A frame on the pasteboard belongs to no page and is refused, as
- *  there. Only a symbol with no frame (or a frame the document no longer has)
- *  lands at the default inset on the active page. Null: nothing to draw onto. */
-async function barcodeOrigin(
-  host: BundleHost,
-  barcode: LoweredBarcode,
-  elementId?: string | null,
-): Promise<BarcodePlacement | null> {
-  const at = elementId
-    ? await frameOrigin(host, { kind: "rectangle", id: elementId } as ElementId)
-    : null;
-  if (at?.pageId === null) {
-    host.log.warn(
-      `barcode "${barcode.target}": its frame ${elementId} sits on the ` +
-        "pasteboard, on no page — nothing drawn",
-    );
-    return null;
-  }
-  const pageId = at?.pageId ?? (await activePageId(host));
-  if (!pageId) {
-    host.log.warn("barcode: no page to draw onto");
-    return null;
-  }
-  return at
-    ? { pageId, topPt: at.topPt, leftPt: at.leftPt }
-    : { pageId, topPt: 36, leftPt: 36 };
 }
 
 /** Where a page item stands: its page and its page-local top-left. */
@@ -1138,10 +1074,8 @@ export async function frameOrigin(
   return { pageId: g.pageId, topPt, leftPt };
 }
 
-/** How a barcode re-lower replaces its previous symbol (`relower.ts`). */
+/** What a barcode lowering tells its caller. */
 export interface BarcodeReplace {
-  /** Removes the previous symbol's modules; rides the drawing batch. */
-  clear?: Mutation[];
   /** Told every element the new symbol minted (all its modules). */
   onMinted?: (ids: ElementId[]) => void;
 }

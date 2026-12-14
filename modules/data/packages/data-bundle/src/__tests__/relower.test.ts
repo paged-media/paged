@@ -103,81 +103,6 @@ describe("re-lower updates in place [data.lower.relower-in-place]", () => {
     ]);
   });
 
-  it("a barcode removes every module it minted, labelled or not", () => {
-    const plan = planRelower(
-      documentElements(TREE),
-      { kind: "barcode", binding: "bc" },
-      {
-        pages: PAGES,
-        minted: [
-          { kind: "polygon", id: "m1" },
-          { kind: "polygon", id: "m2" },
-          { kind: "polygon", id: "gone" },
-        ] as never,
-      },
-    );
-    expect(plan.reuse).toBeNull();
-    // "gone" was undone already: nothing to remove.
-    expect(plan.removed.map((e) => e.id).sort()).toEqual(["m1", "m2"]);
-  });
-
-  it("a barcode either writer drew is found whole by its stamps, with nothing remembered", () => {
-    // `paged data apply` and the module both stamp every module
-    // `{ kind: "barcode", binding }` (the headless writer's envelope carries
-    // target and symbology too); the frame the symbol is drawn into carries
-    // the binding under `bind` and stays.
-    const stamp = {
-      binding: "bc",
-      kind: "barcode",
-      target: "bc-frame",
-      symbology: "ean13",
-    };
-    const tree: any[] = [
-      {
-        kind: "Spread",
-        children: [
-          {
-            kind: "Page",
-            children: [
-              {
-                kind: "Rectangle",
-                id: { kind: "rectangle", id: "host" },
-                pluginMetadata: label({
-                  bind: [{ id: "bc", kind: "barcode" }],
-                  kind: "barcode",
-                  binding: "bc",
-                }),
-              },
-              ...["m1", "m2", "m3"].map((id) => ({
-                kind: "Polygon",
-                id: { kind: "polygon", id },
-                pluginMetadata: label(stamp),
-              })),
-              {
-                kind: "Polygon",
-                id: { kind: "polygon", id: "other" },
-                pluginMetadata: label({ ...stamp, binding: "bc2" }),
-              },
-            ],
-          },
-        ],
-      },
-    ];
-    const plan = planRelower(
-      documentElements(tree),
-      { kind: "barcode", binding: "bc" },
-      { pages: ["p1"] as never },
-    );
-    expect(plan.remove).toEqual(
-      ["m1", "m2", "m3"].map((frameId) => ({
-        op: "deleteFrame",
-        args: { frameId, withStory: true },
-      })),
-    );
-  });
-
-  // Engine ADR 200, amended 2026-11-18: what paged.data clears goes with its
-  // story, so a re-merge leaves no story behind that no frame holds.
   it("a merge removes its frames with their stories and the pages it added once they are empty", () => {
     const plan = planRelower(
       documentElements(TREE),
@@ -227,7 +152,7 @@ describe("re-lower updates in place [data.lower.relower-in-place]", () => {
   it("nothing recorded: nothing removed, nothing reused", () => {
     const plan = planRelower(
       documentElements(TREE),
-      { kind: "barcode", binding: "never-lowered" },
+      { kind: "table", binding: "never-lowered" },
       { pages: PAGES },
     );
     expect(plan).toEqual({

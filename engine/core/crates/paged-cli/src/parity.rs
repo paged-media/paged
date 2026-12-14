@@ -770,6 +770,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "proof",
                 "a proof is reproduced by a production run (paged data publish --proof)",
             ),
+            (
+                "lowered",
+                "the command line lowers the recipe's bindings; a plug-in hands the content its \
+                 data engine lowered to a script's dataApply",
+            ),
         ],
         not_options: &[
             ("doc", "the document: paged.open's path"),
@@ -796,10 +801,17 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("allow-origin", &["allowOrigins"]),
             ("records", &["records"]),
         ],
-        unflagged: &[(
-            "proof",
-            "a proof is reproduced by a production run (paged data publish --proof)",
-        )],
+        unflagged: &[
+            (
+                "proof",
+                "a proof is reproduced by a production run (paged data publish --proof)",
+            ),
+            (
+                "lowered",
+                "the command line lowers the recipe's bindings; a plug-in hands the content its \
+                 data engine lowered to a script's dataApply",
+            ),
+        ],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             (
@@ -901,10 +913,17 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("allow-origin", &["allowOrigins"]),
             ("proof", &["proof"]),
         ],
-        unflagged: &[(
-            "records",
-            "a production run publishes one document; a range is checked by a candidate",
-        )],
+        unflagged: &[
+            (
+                "records",
+                "a production run publishes one document; a range is checked by a candidate",
+            ),
+            (
+                "lowered",
+                "the command line lowers the recipe's bindings; a plug-in hands the content its \
+                 data engine lowered to a script's dataApply",
+            ),
+        ],
         not_options: &[
             ("doc", "the document: paged.open's path"),
             ("out", "the published document: doc.save's path"),

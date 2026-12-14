@@ -574,6 +574,12 @@ pub struct DataApplyOptions {
     /// reproduce, a path to a candidate's JSON answer. Absent: the run is
     /// recurring, its checks alone decide. Only a production run reads it.
     pub proof: Option<String>,
+    /// A binding's content as a data engine lowered it (`{ kind, binding,
+    /// … }`), written on the document's model by the engine's writer for its
+    /// kind, with no host and no sources: how a plug-in writes what its data
+    /// engine resolved (PM-0023 D9; `paged_merge::write_lowered`). Only a
+    /// script's `dataApply` reads it.
+    pub lowered: Option<serde_json::Value>,
 }
 
 /// What keeping a binding's text instead of the data's takes (engine ADR
@@ -619,6 +625,7 @@ impl DataOverrideOptions {
             allow_origins: self.allow_origins.clone(),
             records: None,
             proof: None,
+            lowered: None,
         }
     }
 }

@@ -30,7 +30,20 @@ const FRAMES: Record<string, { pageId: string; bounds: number[] }> = {
 
 function fakeHost(tree: unknown[] = []) {
   const batches: Mutation[][] = [];
+  /** What the session handed the engine's writer (`doc.dataApply`). */
+  const applied: { lowered?: Record<string, unknown> }[] = [];
   const host = {
+    model: {
+      activeDocument: async () => ({
+        dataApply: async (o: { lowered?: { barcode?: { modules: [] } } }) => {
+          applied.push(o);
+          const n = o.lowered?.barcode?.modules.length ?? 0;
+          return {
+            targets: Array.from({ length: n }, (_, i) => `polygon:m${i}`),
+          };
+        },
+      }),
+    },
     manifest: { id: "media.paged.data", version: "0.0.1" },
     log: silent,
     supports: () => true,
@@ -74,7 +87,7 @@ function fakeHost(tree: unknown[] = []) {
       ],
     },
   } as unknown as BundleHost;
-  return { host, batches };
+  return { host, batches, applied };
 }
 
 function fakeEngine(over?: Partial<DataEngineLike>): DataEngineLike {
@@ -150,14 +163,12 @@ const pathsOf = (batches: Mutation[][]) =>
       .map((o) => ({ batch, ...(o.args as unknown as PathArgs) })),
   );
 
-const inside = (p: PathArgs, frame: number[]) =>
-  p.anchors.every(
-    ({ anchor: [x, y] }) =>
-      x >= frame[1]! && x <= frame[3]! && y >= frame[0]! && y <= frame[2]!,
-  );
-
 describe("lowerAll lands every binding on its frame's page [data.barcode.symbology]", () => {
-  it("draws a barcode bound on page 2 inside its frame on page 2 while page 1 is active", async () => {
+  it("hands each barcode to the engine's writer with its own frame, while page 1 is active", async () => {
+    // Where the symbol lands is the engine's (`paged_merge::barcode`, PM-0023
+    // D9; paged-script data_barcode.rs and lower-page-real-core.spec.ts): the
+    // session's part is to name each binding's frame, never the active page
+    // alone, and to send no batch of its own.
     const fake = fakeHost();
     const s = await sessionWith(
       fake.host,
@@ -174,17 +185,18 @@ describe("lowerAll lands every binding on its frame's page [data.barcode.symbolo
     });
     await s.lowerAll();
 
-    const paths = pathsOf(fake.batches);
-    expect(paths.length).toBe(4);
-    const [first, second] = [...new Set(paths.map((p) => p.batch))];
-    const ofBatch = (b: number | undefined) =>
-      paths.filter((p) => p.batch === b);
-    expect(ofBatch(first).map((p) => p.pageId)).toEqual(["p2", "p2"]);
-    expect(ofBatch(second).map((p) => p.pageId)).toEqual(["p3", "p3"]);
-    for (const p of ofBatch(first))
-      expect(inside(p, FRAMES["rect-p2"]!.bounds)).toBe(true);
-    for (const p of ofBatch(second))
-      expect(inside(p, FRAMES["rect-p3"]!.bounds)).toBe(true);
+    expect(pathsOf(fake.batches)).toEqual([]);
+    expect(
+      fake.applied.map((o) => [
+        o.lowered?.kind,
+        o.lowered?.binding,
+        o.lowered?.frame,
+        o.lowered?.page,
+      ]),
+    ).toEqual([
+      ["barcode", "bc2", "rect-p2", "p1"],
+      ["barcode", "bc3", "rect-p3", "p1"],
+    ]);
   });
 
   it("re-lowers a table whose frame it cannot address in place onto that frame's page and corner", async () => {
