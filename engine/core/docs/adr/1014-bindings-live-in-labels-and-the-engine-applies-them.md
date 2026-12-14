@@ -412,6 +412,9 @@ caller's document label (`docLabel`), which `write_lowered` sets after the write
 undo step. Properties are the fifth (`paged_merge::property`), visibility with them as the
 `elementVisible` property: every selector resolved once, a literal colour's swatch minted in the
 same batch, every write planned by the set planner `paged.set` plans with (engine ADR 1319, moved
-to `paged_merge::set_plan`), one undo step on both hosts. Rules follow. The writers build
+to `paged_merge::set_plan`), one undo step on both hosts. Rules are the sixth
+(`paged_merge::rule`): the style a rule the data engine evaluated names, over a story range, over
+each fired record's paragraph or on the fired rows' cells of a table column, its cell style created
+in the same batch, one undo step on both hosts. The record drop and the data set follow. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

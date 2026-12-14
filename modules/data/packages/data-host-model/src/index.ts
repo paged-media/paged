@@ -71,21 +71,13 @@ export {
   ownFields,
   idmlFit,
   placeableUri,
-  ruleMutations,
-  paragraphRanges,
-  createRuleCellStyle,
   type PlaceholderField,
   type FieldRefresh,
   type IdmlFit,
   type RuleTarget,
-  type ParagraphRange,
 } from "./fields";
 
-export {
-  toRuleApplication,
-  type RuleResult,
-  type RuleApplication,
-} from "./rule";
+export { type RuleResult } from "./rule";
 
 export {
   DATA_LABEL_KEY,
@@ -114,14 +106,11 @@ export {
   OWN_TEXT_VARIABLES,
   TEXT_VARIABLE_PREFIX,
   TEXT_VARIABLE_SELF,
-  cellAddress,
-  cellStyleSelf,
   createTextVariableMutation,
   encodeAddressPart,
   fieldWriteMutation,
   insertTextVariableMutation,
   keyOfTextVariable,
-  ruleCellOps,
   setTextVariableMutation,
   textVariableAddress,
   textVariableContents,

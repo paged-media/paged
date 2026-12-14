@@ -29,20 +29,14 @@ import type {
   PageId,
 } from "@paged-media/plugin-api";
 import {
-  cellStyleSelf,
-  createRuleCellStyle,
   createTextVariableMutation,
   dataSetBatch,
   idmlFit,
   insertFieldMutation,
   insertTextVariableMutation,
-  paragraphRanges,
   placeableUri,
-  ruleCellOps,
-  ruleMutations,
   setTextVariableMutation,
   textVariableId,
-  toRuleApplication,
   type DataSetPlan,
   type IdmlFit,
   type ImageReference,
@@ -53,8 +47,6 @@ import {
   type RuleResult,
   type RuleTarget,
 } from "../../data-host-model/src";
-import { t as tr } from "@paged-media/strings";
-import { STATUS } from "./messages";
 import { ownTextVariables, textVariablesOn } from "./text-variables";
 
 /** What one command's lowerings share: the active page, read once. */
@@ -822,105 +814,55 @@ export interface BarcodeReplace {
 
 /** Apply a data-driven formatting rule to the document (D-13, spec §9.5). The
  *  engine (`evaluate_rule`) already decided WHICH records fired WHICH style — the
- *  data-driven half; this drives the host mutations that apply the named
- *  DOCUMENT style (never a parallel styling system, never a literal). For a
- *  table rule it mints the cell style once (idempotent) then writes one per-cell
- *  `appliedCellStyle` over the fired rows of `target`; a paragraph/character rule
- *  emits one `applyStyle` over the target story range. Returns the count of
- *  applied style writes (0 when the rule fired on nothing or the target kind does
- *  not match the action). */
+ *  data-driven half; the engine's one rule writer (PM-0023 D9;
+ *  `doc.dataApply({ lowered: { kind: "rule" } })`, `paged_merge::rule`, the
+ *  writer `paged data apply` uses) writes the named DOCUMENT style (never a
+ *  parallel styling system, never a literal): for a table rule the cell style,
+ *  created in the same batch when the document has none by that name, on each
+ *  fired row's cell of the target column; for a paragraph or character rule
+ *  the style over the target story range, or over each fired record's
+ *  paragraph. One undo step. Returns the count of styled targets (0 when the
+ *  rule fired on nothing, the target kind does not take the action, or the
+ *  engine refused it). */
 export async function commitRule(
   host: BundleHost,
   result: RuleResult,
   target: RuleTarget,
+  binding?: string,
 ): Promise<number> {
-  const application = toRuleApplication(result);
-  // A table rule needs its named cell style to exist before the per-cell apply.
-  // A style picked from the document's own cell styles already does.
-  if (application.apply.kind === "table" && target.kind === "tableColumn") {
-    let existing: string | null = null;
-    let exactSelf = false;
-    try {
-      const styles = await host.document.collection<{
-        selfId: string;
-        name?: string;
-      }>("cellStyles");
-      const name = application.apply.name;
-      existing =
-        styles.find(
-          (st) =>
-            st.selfId === name ||
-            st.selfId === cellStyleSelf(name) ||
-            st.name === name,
-        )?.selfId ?? null;
-      exactSelf = styles.some((st) => st.selfId === name);
-    } catch {
-      // no collection read: mint it (idempotent at the host)
-    }
-    // ADR 558, protocol 71: the rule is a property binding over the cells'
-    // `appliedCellStyle` — `cell:` addresses need no story id — and a missing
-    // style is created in the same host.objects batch: ONE undo step.
-    if (await textVariablesOn(host)) {
-      const ops = ruleCellOps(
-        target.tableId,
-        target.col,
-        target.headerRows,
-        result.fires,
-        application.apply.name,
-        existing,
-      );
-      if (ops.length === 0) return 0;
-      const out = await host.objects.batch(ops, {
-        label: tr(STATUS.ruleUndo, { scope: result.scope }),
-      });
-      if (!out.applied) {
-        host.log.warn(
-          `rule (scope "${result.scope}"): style application batch rejected (${out.reason ?? out.code})`,
-        );
-        return 0;
-      }
-      const sets = ops.filter((o) => o.op === "set").length;
-      host.log.info(
-        `rule (scope "${result.scope}") applied cell style "${application.apply.name}" to ${sets} cell(s)`,
-      );
-      return sets;
-    }
-    if (!exactSelf)
-      await host.document.mutate(createRuleCellStyle(application.apply.name));
-  }
-  // A per-record paragraph rule addresses paragraphs by their live ranges.
-  let paragraphs: ReturnType<typeof paragraphRanges> = [];
-  if (target.kind === "storyParagraphs") {
-    try {
-      const story = await host.document.storyContent(target.storyId);
-      paragraphs = story ? paragraphRanges(story.paragraphs) : [];
-    } catch (err) {
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
       host.log.warn(
-        `rule (scope "${result.scope}"): the story could not be read (${String(err)})`,
+        `rule (scope "${result.scope}"): the engine cannot apply it`,
       );
+      return 0;
     }
-  }
-  const muts = ruleMutations(application, target, paragraphs);
-  if (muts.length === 0) {
+    const report = (await doc.dataApply({
+      lowered: { kind: "rule", binding, result, target },
+    })) as {
+      outcome?: string;
+      reason?: string;
+      style?: string;
+      applied?: number;
+    };
+    if (report.outcome !== "written") {
+      host.log.info(
+        `rule (scope "${result.scope}") fired on ${result.fires.length}/${result.total} records ` +
+          `but wrote nothing: ${report.reason ?? "no applicable target"}`,
+      );
+      return 0;
+    }
     host.log.info(
-      `rule (scope "${result.scope}") fired on ${result.fires.length}/${result.total} records ` +
-        "but produced no applicable mutations for the given target",
+      `rule (scope "${result.scope}") applied style "${report.style}" to ` +
+        `${report.applied ?? 0} target(s) (${result.fires.length}/${result.total} records fired)`,
     );
-    return 0;
-  }
-  const outcome = await host.document.mutate({
-    op: "batch",
-    args: { ops: muts },
-  });
-  if (!outcome.applied) {
+    return report.applied ?? 0;
+  } catch (err) {
     host.log.warn(
-      `rule (scope "${result.scope}"): style application batch rejected`,
+      `rule (scope "${result.scope}"): ${err instanceof Error ? err.message : String(err)}`,
     );
     return 0;
   }
-  host.log.info(
-    `rule (scope "${result.scope}") applied style "${application.apply.name}" to ` +
-      `${muts.length} target(s) (${result.fires.length}/${result.total} records fired)`,
-  );
-  return muts.length;
 }

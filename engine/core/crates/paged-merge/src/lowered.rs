@@ -58,6 +58,13 @@ use serde_json::{Map, Value};
 ///   [`crate::property::write`] writes in one batch; `hosts` maps a binding
 ///   whose target is the element carrying it in its label to that element's
 ///   selector: `{ applied, undoSteps, written, skipped, rows }`.
+/// - `rule`: `{ result, target }`, a formatting rule the data engine
+///   evaluated (`result`: `{ fires, total, apply }`) that
+///   [`crate::rule::write`] writes on `target`: `{ kind: "tableColumn",
+///   storyId, tableId?, tableIndex?, col, headerRows? }`, `{ kind:
+///   "storyRange", storyId, start, end }` or `{ kind: "storyParagraphs",
+///   storyId, firstParagraph? }`: `{ outcome, reason?, style, fired, of,
+///   applied, targets }`.
 ///
 /// With `docLabel: { key, value }` the document label the caller's session
 /// names (the editor's `x-paged:<plugin>` label, editor ADR 291) is set after
@@ -105,6 +112,7 @@ fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
         Some("variable") => return variables(model, lowered),
         Some("fieldValues") => return field_values(model, lowered),
         Some("properties") => return properties(model, lowered),
+        Some("rule") => return rule(model, lowered),
         _ => {}
     }
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
@@ -208,6 +216,54 @@ fn properties(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
         })
         .collect();
     Ok(crate::property::write(model, &writes).to_json())
+}
+
+/// A rule as the data engine's `evaluate_rule` answers it.
+#[derive(serde::Deserialize)]
+struct EvaluatedRule {
+    fires: Vec<usize>,
+    total: usize,
+    apply: data_core::StyleAction,
+}
+
+/// The `rule` kind: an evaluated rule's style on its target, in one batch.
+fn rule(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let result: EvaluatedRule = serde_json::from_value(lowered["result"].clone())
+        .map_err(|e| format!("the evaluated rule (result): {e}"))?;
+    let t = &lowered["target"];
+    let story = t["storyId"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or("name the rule's story (target.storyId)")?;
+    let num = |k: &str| t[k].as_u64().and_then(|n| u32::try_from(n).ok());
+    let target = match t["kind"].as_str() {
+        Some("storyRange") => match (num("start"), num("end")) {
+            (Some(start), Some(end)) => crate::rule::RuleTarget::StoryRange { story, start, end },
+            _ => return Err("the rule's story range is incomplete".into()),
+        },
+        Some("storyParagraphs") => crate::rule::RuleTarget::StoryParagraphs {
+            story,
+            first: num("firstParagraph").unwrap_or(0),
+        },
+        Some("tableColumn") => crate::rule::RuleTarget::TableColumn {
+            story,
+            table: t["tableId"].as_str().filter(|s| !s.is_empty()),
+            index: num("tableIndex").unwrap_or(0),
+            col: num("col").ok_or("the rule's target names no column")?,
+            header: num("headerRows").unwrap_or(0),
+        },
+        _ => {
+            return Err(
+                "name the rule's target (tableColumn, storyRange or storyParagraphs)".into(),
+            )
+        }
+    };
+    let rule = crate::rule::Rule {
+        fires: &result.fires,
+        total: result.total,
+        apply: &result.apply,
+    };
+    Ok(crate::rule::write(model, &rule, &target)?.to_json(&rule))
 }
 
 /// The `variable` kind: one variable or several, placed in one batch.

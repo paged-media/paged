@@ -4,14 +4,12 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  cellAddress,
   createTextVariableMutation,
   dataSetPlan,
   encodeAddressPart,
   fieldWriteMutation,
   insertTextVariableMutation,
   keyOfTextVariable,
-  ruleCellOps,
   setTextVariableMutation,
   textVariableAddress,
   textVariableField,
@@ -118,37 +116,8 @@ describe("custom text variables (ADR 559) [data.bind.text-variables]", () => {
 });
 
 describe("core 71 addresses (ADR 131) [data.bind.property]", () => {
-  it("a cell address escapes only % and / in the table id [data.bind.property]", () => {
-    expect(cellAddress("u1f3", 2, 1)).toBe("cell:u1f3/2,1");
-    expect(cellAddress("Table/x%1", 0, 0)).toBe("cell:Table%2Fx%251/0,0");
+  it("an address part escapes only % and its delimiter [data.bind.property]", () => {
+    expect(encodeAddressPart("Table/x%1", "/")).toBe("Table%2Fx%251");
     expect(encodeAddressPart("a@b", "@")).toBe("a%40b");
-  });
-
-  it("a fired table rule: the style created in the same batch, one set per fired cell [data.rule.authoring]", () => {
-    expect(ruleCellOps("t1", 1, 1, [0, 2], "heavy", null)).toEqual([
-      { op: "create", kind: "style", props: { family: "cell", name: "heavy" } },
-      {
-        op: "set",
-        address: "cell:t1/1,1",
-        path: "appliedCellStyle",
-        value: "CellStyle/heavy",
-      },
-      {
-        op: "set",
-        address: "cell:t1/3,1",
-        path: "appliedCellStyle",
-        value: "CellStyle/heavy",
-      },
-    ]);
-    // The document has the style: no create.
-    expect(ruleCellOps("t1", 0, 0, [1], "heavy", "CellStyle/heavy")).toEqual([
-      {
-        op: "set",
-        address: "cell:t1/1,0",
-        path: "appliedCellStyle",
-        value: "CellStyle/heavy",
-      },
-    ]);
-    expect(ruleCellOps("t1", 0, 0, [], "heavy", null)).toEqual([]);
   });
 });

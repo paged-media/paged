@@ -122,20 +122,16 @@
     vitest: ["packages/data-bundle/src/__tests__/lower-table.test.ts"]
 
 - id: data.lower.rule
-  title: Data-driven formatting rules (when -> document style, §9.5) — applied via host mutations (D-13)
-  spec: plugin-data data-bind/src/lib.rs (evaluate_rule) + packages/data-host-model/src/fields.ts (ruleMutations) (base-idea §9.5, D-13)
+  title: Data-driven formatting rules (when -> document style, §9.5) — written by the engine's rule writer (D-13)
+  spec: plugin-data data-bind/src/lib.rs (evaluate_rule) + engine/core paged-merge/src/rule.rs (base-idea §9.5, D-13)
   status: implemented
   provenance:
     [
-      "the engine's evaluate_rule decides WHICH stabilized records fire WHICH document style (data-driven half, bit-stable); the host-model ruleMutations turns a fired RuleResult into real mutations — applyStyle for paragraph/character scopes, per-cell appliedCellStyle (setElementProperty NodeId::TableCell) over the fired rows for a table style; always a document-style reference, never a literal (§9.5); composes from create*Style + setElementProperty (S-04 verdict, no new wire)",
+      "the engine's evaluate_rule decides WHICH stabilized records fire WHICH document style (data-driven half, bit-stable); the engine's one rule writer (paged_merge::rule, PM-0023 D9; doc.dataApply kind rule from the editor, called by paged data apply) writes it, always a document-style reference, never a literal (§9.5): a paragraph or character style over a story range when any record fired or over each fired record's paragraph, a cell style on the fired rows' cells of a table column, created in the same batch when the document has none by that name; one batch, one undo step on both hosts; the editor's own rule writer (ruleMutations, ruleCellOps) left with the move",
     ]
   tests:
     rust: ["data-conformance/tests/it/rule.rs::data_bind_rule"]
-    vitest:
-      [
-        "packages/data-host-model/src/__tests__/fields.test.ts",
-        "packages/data-bundle/src/__tests__/lanes-v43.test.ts",
-      ]
+    vitest: ["packages/data-bundle/src/__tests__/lanes-v43.test.ts"]
 
 - id: data.lower.variable-field
   title: In-text variables — placed by the engine's variable writer, refreshed by the setFieldValue / textVariableContents loop (D-01, ADR 559)

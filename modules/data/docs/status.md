@@ -318,8 +318,10 @@ With engine protocol 71 (`test/protocol71-real-core.spec.ts`):
   it, `dm-template71.json`).
 - **A new swatch is created in the apply's batch**: a literal colour no swatch has is
   minted in the same batch as the apply, so swatch and apply are one undo step.
-- **Table rules write `appliedCellStyle` on `cell:` addresses** through `host.objects`, the
-  cell style created in the same batch (one undo step; the old path took two). The rule's
+- **Table rules write `appliedCellStyle` on `cell:` addresses** through the engine's one
+  rule writer (`paged_merge::rule`, PM-0023 D9; the one `paged data apply` uses), the cell
+  style created in the same batch (one undo step; the old path took two); a paragraph or
+  character rule is one undo step and one host call too. The rule's
   label stays on the table's frame and names the table by its place in the story
   (`story:<id> > table`), because InDesign renumbers the table's `Self`.
 - The document label is exported in `designmap.xml` (InDesign kept it, `bound71.json`) and

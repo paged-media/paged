@@ -16,28 +16,22 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Pure host-model translation for the v43 lanes (D-01 variables, D-14 image,
-// D-13 rules): the engine's resolved values → host Mutations. No host calls —
-// data in, mutations out.
+// Pure host-model translation for the v43 lanes (D-01 variables, D-14 image):
+// the engine's resolved values → host Mutations. No host calls — data in,
+// mutations out. Rules are the engine's (paged-script data_rule.rs).
 
 import { describe, expect, it } from "bun:test";
 
 import {
   FIELD_PLUGIN,
   backToFront,
-  createRuleCellStyle,
   diffFields,
   idmlFit,
   insertFieldMutation,
   ownFields,
   placeableUri,
-  ruleMutations,
-  paragraphRanges,
   setFieldValueMutation,
-  toRuleApplication,
   type PlaceholderField,
-  type RuleResult,
-  type RuleTarget,
 } from "../index";
 import type { ImageReference } from "../lowered";
 
@@ -161,163 +155,5 @@ describe("data_lower_image_place (D-14 image placement)", () => {
       placeableUri({ ref: "bytes", bytes: [1, 2] } as ImageReference),
     ).toBeNull();
     expect(placeableUri({ ref: "none" } as ImageReference)).toBeNull();
-  });
-});
-
-describe("data_lower_rule (D-13 rule application)", () => {
-  it("maps the engine RuleResult to a normalised RuleApplication", () => {
-    const result: RuleResult = {
-      scope: "table-region",
-      fires: [0, 2],
-      apply: { action: "tableStyle", name: "low-stock" },
-      total: 3,
-    };
-    const app = toRuleApplication(result);
-    expect(app.apply).toEqual({ kind: "table", name: "low-stock" });
-    expect(app.fires).toEqual([0, 2]);
-  });
-
-  it("table rule → one appliedCellStyle per fired row, offset past headers", () => {
-    const result: RuleResult = {
-      scope: "table-region",
-      fires: [0, 2],
-      apply: { action: "tableStyle", name: "low-stock" },
-      total: 3,
-    };
-    const target: RuleTarget = {
-      kind: "tableColumn",
-      storyId: "s",
-      tableId: "t1",
-      col: 1,
-      headerRows: 1,
-    };
-    const muts = ruleMutations(toRuleApplication(result), target);
-    expect(muts).toHaveLength(2);
-    const first = muts[0] as {
-      op: string;
-      args: {
-        elementId: { kind: string; id: { row: number; col: number } };
-        path: string;
-      };
-    };
-    expect(first.op).toBe("setElementProperty");
-    expect(first.args.path).toBe("appliedCellStyle");
-    // Fired record 0 → table row 0 + 1 header row = row 1; col 1.
-    expect(first.args.elementId).toEqual({
-      kind: "tableCell",
-      id: { story_id: "s", table_id: "t1", row: 1, col: 1 },
-    });
-    const second = muts[1] as { args: { elementId: { id: { row: number } } } };
-    expect(second.args.elementId.id.row).toBe(3); // record 2 + 1 header
-  });
-
-  it("paragraph/character rule → one applyStyle over the story range", () => {
-    const result: RuleResult = {
-      scope: "story",
-      fires: [0],
-      apply: { action: "paragraphStyle", name: "Emphasis" },
-      total: 1,
-    };
-    const muts = ruleMutations(toRuleApplication(result), {
-      kind: "storyRange",
-      storyId: "s",
-      start: 0,
-      end: 10,
-    });
-    expect(muts).toHaveLength(1);
-    const m = muts[0] as { op: string; args: { style: string; scope: string } };
-    expect(m.op).toBe("applyStyle");
-    expect(m.args.style).toBe("Emphasis");
-    expect(m.args.scope).toBe("paragraph");
-  });
-
-  it("mints a cell style by name (idempotent at the host)", () => {
-    const m = createRuleCellStyle("low-stock");
-    expect(m.op).toBe("createCellStyle");
-    expect((m as { args: { selfId: string; name: string } }).args).toEqual({
-      selfId: "low-stock",
-      name: "low-stock",
-    });
-  });
-
-  it("mismatched target kind yields no mutations (honest no-op)", () => {
-    const result: RuleResult = {
-      scope: "x",
-      fires: [0],
-      apply: { action: "tableStyle", name: "s" },
-      total: 1,
-    };
-    // A table action with a storyRange target cannot apply per-cell → [].
-    expect(
-      ruleMutations(toRuleApplication(result), {
-        kind: "storyRange",
-        storyId: "s",
-        start: 0,
-        end: 1,
-      }),
-    ).toEqual([]);
-  });
-});
-
-describe("rule targets in a story [data.rule.authoring]", () => {
-  const app = (fires: number[]) =>
-    toRuleApplication({
-      scope: "r",
-      fires,
-      apply: { action: "paragraphStyle", name: "ParagraphStyle/Low" },
-      total: 3,
-    });
-
-  it("a story-range rule applies nothing when no record fires", () => {
-    expect(
-      ruleMutations(app([]), {
-        kind: "storyRange",
-        storyId: "s",
-        start: 0,
-        end: 9,
-      }),
-    ).toEqual([]);
-  });
-
-  it("a per-paragraph rule styles the paragraph of each fired record", () => {
-    const paragraphs = [
-      { start: 0, end: 5 },
-      { start: 6, end: 11 },
-      { start: 12, end: 17 },
-      { start: 18, end: 23 },
-    ];
-    const muts = ruleMutations(
-      app([0, 2, 7]),
-      { kind: "storyParagraphs", storyId: "s", firstParagraph: 1 },
-      paragraphs,
-    ) as {
-      op: string;
-      args: { start: number; end: number; style: string; scope: string };
-    }[];
-    // record 0 → paragraph 1, record 2 → paragraph 3, record 7 → none (skipped).
-    expect(muts.map((m) => [m.args.start, m.args.end])).toEqual([
-      [6, 11],
-      [18, 23],
-    ]);
-    expect(
-      muts.every((m) => m.op === "applyStyle" && m.args.scope === "paragraph"),
-    ).toBe(true);
-    expect(muts[0].args.style).toBe("ParagraphStyle/Low");
-  });
-});
-
-describe("paragraphRanges [data.rule.authoring]", () => {
-  it("counts run text only — a paragraph break is not a character in core", () => {
-    expect(
-      paragraphRanges([
-        { runs: [{ text: "ab" }, { text: "c" }] },
-        { runs: [] },
-        { runs: [{ text: "dé😀" }] },
-      ]),
-    ).toEqual([
-      { start: 0, end: 3 },
-      { start: 3, end: 3 },
-      { start: 3, end: 6 },
-    ]);
   });
 });

@@ -216,17 +216,17 @@ What landed, and how it departs from section 5 where the code showed a better wa
   `paged data compose --page` and from the editor by `doc.dataCompose({ page, plan })`, kept
   in the recipe and made again by every apply. A record flow is written by the same engine
   writer on both hosts (`doc.dataCompose({ binding, page, flow })` from the editor; engine
-  ADR 1014 amendment 7), and so are a barcode, an image, a table, a variable's placement
-  a refresh's values and the property and visibility bindings (`doc.dataApply` with
-  `lowered`, which carries the session's
-  document label in the write's undo step; amendment 8, data ADR 551).
+  ADR 1014 amendment 7), and so are a barcode, an image, a table, a variable's placement,
+  a refresh's values, the property and visibility bindings and the rules (`doc.dataApply`
+  with `lowered`, which carries the session's document label in the write's undo step;
+  amendment 8, data ADR 551).
 
 The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the
 `contract` profile after each change and the editor words its findings from their `detail`.
 The data door's fields read are the engine's parse. The Data panel's grid selects records and
 saves them as a view's keys (data ADR 568).
 
-Not yet: moving the module's other writers to the engine (D9: the rule kind of `lower.ts`, the
-data set and the record drop); kept text per record for a binding that shows many records; the data
+Not yet: moving the module's other writers to the engine (D9: the data set and the record
+drop); kept text per record for a binding that shows many records; the data
 workspace (editor ADR 1245), naming a picture placeholder among its controls;
 sign-off in the editor and run inputs as a repository release (D7).

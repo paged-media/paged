@@ -4802,7 +4802,7 @@ export function createSession(
       }
       const e = await ensureEngine();
       const result = e.evaluate_rule(ruleId, meta.query) as RuleResult;
-      return commitRule(host, result, meta.target);
+      return commitRule(host, result, meta.target, ruleId);
     },
 
     async paginateChain(bindingId, storyId) {

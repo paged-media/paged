@@ -47,6 +47,7 @@ pub mod flow;
 pub mod image;
 pub mod lowered;
 pub mod property;
+pub mod rule;
 pub mod set_plan;
 pub mod table;
 pub mod template;

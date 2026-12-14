@@ -56,7 +56,7 @@ use data_session::labels::{
     LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
 };
 use paged_canvas::channel::{MainToWorkerKind, MintedElement, Mutation, WorkerToMainKind};
-use paged_wire::{Address, ElementId};
+use paged_wire::ElementId;
 use serde::Serialize;
 use serde_json::{json, Value};
 
@@ -327,36 +327,6 @@ fn format_of(source: &Value, file: &str) -> Result<data_store::Format> {
         .ok_or_else(|| anyhow!("{file}: no csv/tsv/json/parquet/xlsx format"))
 }
 
-fn set(session: &mut Session, address: &str, path: &str, value: &Value) -> Result<()> {
-    let address = Address::parse(address).map_err(|e| anyhow!("{address}: {e}"))?;
-    let resolved = session
-        .model()?
-        .target_of(&address)
-        .map_err(|e| anyhow!(e))?;
-    let family = match &resolved {
-        paged_wire::VirtualTarget::Style { family, .. } => Some(family.as_str()),
-        _ => None,
-    };
-    let schema = paged_introspect::virtual_paths::schema_for(resolved.address_kind(), family, path)
-        .ok_or_else(|| {
-            anyhow!(
-                "{path:?} is not a property of a {} (see `paged describe`, propertySchemas)",
-                resolved.address_kind()
-            )
-        })?;
-    let value =
-        paged_introspect::schema::from_json(&schema, value).map_err(|e| anyhow!("{path}: {e}"))?;
-    match session.send(MainToWorkerKind::Mutate(Mutation::Set {
-        address,
-        path: path.to_string(),
-        value,
-    }))? {
-        WorkerToMainKind::MutationApplied { .. } => Ok(()),
-        WorkerToMainKind::MutationFailed { error } => bail!("{error}"),
-        other => bail!("the engine answered {other:?}"),
-    }
-}
-
 /// Every property binding (and visibility binding, its `elementVisible`
 /// property) of one apply, written by the engine's one property writer
 /// (`paged_merge::property`, PM-0023 D9): one batch, one undo step, a
@@ -477,16 +447,6 @@ fn mutate(session: &mut Session, mutation: Mutation) -> Result<Vec<MintedElement
     }
 }
 
-/// Send `ops` (wire JSON, as the module writes them) as ONE batch.
-fn batch(session: &mut Session, ops: Vec<Value>) -> Result<Vec<MintedElement>> {
-    let ops = ops
-        .into_iter()
-        .map(serde_json::from_value)
-        .collect::<Result<Vec<Mutation>, _>>()
-        .context("shape the batch")?;
-    mutate(session, Mutation::Batch { ops })
-}
-
 /// The address of the page item whose `Self` is `raw` (`rectangle:u12`).
 fn frame_address(session: &mut Session, raw: &str) -> Result<String> {
     query(session, &format!("frame:{raw}"))?
@@ -536,14 +496,6 @@ fn story_of_frame(session: &Session, raw: &str) -> Option<String> {
         .flat_map(|s| &s.spread.text_frames)
         .find(|f| f.self_id.as_deref() == Some(raw))
         .and_then(|f| f.parent_story.clone())
-}
-
-/// The ids of the tables in `story`, in story order.
-fn tables_in(session: &mut Session, story: &str) -> Result<Vec<String>> {
-    Ok(query(session, &format!("story:{story} > table"))?
-        .into_iter()
-        .filter_map(|a| a.strip_prefix("table:").map(str::to_string))
-        .collect())
 }
 
 /// A table binding: a native table in the story of the text frame that
@@ -1078,30 +1030,6 @@ fn apply_record_flow(
     row
 }
 
-/// The character ranges of a story's paragraphs, in core's offset space (a
-/// paragraph break is not a character; `paragraphRanges` in the module).
-fn paragraph_ranges(session: &mut Session, story: &str) -> Result<Vec<(u32, u32)>> {
-    let content = match session.send(MainToWorkerKind::RequestStoryContent {
-        story_id: story.to_string(),
-    })? {
-        WorkerToMainKind::StoryContentResult { content } => {
-            content.ok_or_else(|| anyhow!("no story {story}"))?
-        }
-        other => bail!("the engine answered {other:?}"),
-    };
-    let mut at = 0u32;
-    Ok(content
-        .paragraphs
-        .iter()
-        .map(|p| {
-            let len: usize = p.runs.iter().map(|r| r.text.chars().count()).sum();
-            let range = (at, at + len as u32);
-            at += len as u32;
-            range
-        })
-        .collect())
-}
-
 /// A rule: evaluated over the query its label names, its style written on
 /// the target the label records (`lower.ts` `commitRule`): a cell style on
 /// the fired rows of a table column (the style created when the document
@@ -1134,119 +1062,67 @@ fn apply_rule(
     let (path, style) = result.apply.property();
     let num = |k: &str| target.get(k).and_then(Value::as_u64).map(|n| n as u32);
     let kind = target.get("kind").and_then(Value::as_str).unwrap_or("");
-    let mut row = Applied::new(binding, "written");
-    row.path = Some(path.to_string());
-    row.value = Some(json!({ "style": style, "fired": result.fires.len(), "of": result.total }));
     let scope = match &result.apply {
         StyleAction::ParagraphStyle { .. } => "paragraph",
         StyleAction::CharacterStyle { .. } => "character",
         StyleAction::TableStyle { .. } => "cell",
     };
-    match (kind, scope) {
-        ("tableColumn", "cell") => {
-            let tables = match tables_in(session, &story) {
-                Ok(t) => t,
-                Err(e) => return failed(binding, e.to_string()),
-            };
-            let index = num("tableIndex").unwrap_or(0) as usize;
-            let Some(table) = target
-                .get("tableId")
-                .and_then(Value::as_str)
-                .filter(|t| tables.iter().any(|x| x == t))
-                .map(str::to_string)
-                .or_else(|| tables.get(index).cloned())
-            else {
-                return failed(binding, format!("story {story} has no table {index}"));
-            };
-            let (Some(col), header) = (num("col"), num("headerRows").unwrap_or(0)) else {
+    use paged_merge::rule::RuleTarget;
+    let target = match kind {
+        "tableColumn" => {
+            let Some(col) = num("col") else {
                 return failed(binding, "the rule's target names no column");
             };
-            if result.fires.is_empty() {
-                return Applied::new(binding, "kept").because("the rule fired on no record");
+            RuleTarget::TableColumn {
+                story: &story,
+                table: target.get("tableId").and_then(Value::as_str),
+                index: num("tableIndex").unwrap_or(0),
+                col,
+                header: num("headerRows").unwrap_or(0),
             }
-            let self_id = match cell_style(session, style) {
-                Ok(s) => s,
-                Err(e) => return failed(binding, e.to_string()),
-            };
-            let mut targets = Vec::new();
-            for r in &result.fires {
-                let cell = format!("cell:{table}/{},{col}", *r as u32 + header);
-                if let Err(e) = set(session, &cell, path, &json!(self_id)) {
-                    return failed(binding, format!("{cell}: {e}"));
-                }
-                targets.push(cell);
-            }
-            row.targets = targets;
-            row
         }
-        ("storyRange" | "storyParagraphs", "paragraph" | "character") => {
-            let ranges = if kind == "storyRange" {
-                match (num("start"), num("end")) {
-                    (Some(s), Some(e)) if !result.fires.is_empty() => vec![(s, e)],
-                    (Some(_), Some(_)) => Vec::new(),
-                    _ => return failed(binding, "the rule's story range is incomplete"),
-                }
-            } else {
-                let paragraphs = match paragraph_ranges(session, &story) {
-                    Ok(p) => p,
-                    Err(e) => return failed(binding, e.to_string()),
-                };
-                let first = num("firstParagraph").unwrap_or(0) as usize;
-                result
-                    .fires
-                    .iter()
-                    .filter_map(|r| paragraphs.get(first + r).copied())
-                    .collect()
-            };
-            if ranges.is_empty() {
-                return Applied::new(binding, "kept")
-                    .because("the rule fired on nothing its target holds");
-            }
-            let ops = ranges
-                .iter()
-                .map(|(start, end)| {
-                    json!({ "op": "applyStyle", "args": {
-                        "storyId": story, "start": start, "end": end,
-                        "style": style, "scope": scope,
-                    }})
-                })
-                .collect();
-            if let Err(e) = batch(session, ops) {
-                return failed(binding, format!("the style batch was refused: {e}"));
-            }
-            row.targets = ranges
-                .iter()
-                .map(|(s, e)| format!("storyRange:{story}@{s}..{e}"))
-                .collect();
-            row
-        }
-        _ => Applied::new(binding, "kept")
-            .because(format!("a {scope} style does not apply to a {kind} target")),
-    }
-}
-
-/// The `Self` of the cell style `name` names, created when the document has
-/// none by that name (read first: minting is idempotent by name, and a
-/// second create would add a duplicate).
-fn cell_style(session: &mut Session, name: &str) -> Result<String> {
-    let bare = name.strip_prefix("CellStyle/").unwrap_or(name);
-    let self_id = format!("CellStyle/{bare}");
-    let styles = session.model()?.cell_styles();
-    if let Some(s) = styles
-        .iter()
-        .find(|s| s.self_id == name || s.self_id == self_id || s.name == name)
-    {
-        return Ok(s.self_id.clone());
-    }
-    mutate(
-        session,
-        Mutation::CreateCellStyle {
-            self_id: Some(self_id.clone()),
-            name: Some(bare.to_string()),
-            based_on: None,
+        "storyRange" => match (num("start"), num("end")) {
+            (Some(start), Some(end)) => RuleTarget::StoryRange {
+                story: &story,
+                start,
+                end,
+            },
+            _ => return failed(binding, "the rule's story range is incomplete"),
         },
-    )?;
-    Ok(self_id)
+        "storyParagraphs" => RuleTarget::StoryParagraphs {
+            story: &story,
+            first: num("firstParagraph").unwrap_or(0),
+        },
+        _ => {
+            return Applied::new(binding, "kept")
+                .because(format!("a {scope} style does not apply to a {kind} target"))
+        }
+    };
+    // PM-0023 D9: the engine's one rule writer, the editor's too: the cell
+    // style created in the batch that applies it, one undo step.
+    let rule = paged_merge::rule::Rule {
+        fires: &result.fires,
+        total: result.total,
+        apply: &result.apply,
+    };
+    let written = session
+        .model_mut()
+        .map_err(|e| e.to_string())
+        .and_then(|m| paged_merge::rule::write(m, &rule, &target));
+    match written {
+        Ok(report) => {
+            let mut row = Applied::new(binding, if report.written { "written" } else { "kept" });
+            row.path = Some(path.to_string());
+            row.value =
+                Some(json!({ "style": style, "fired": result.fires.len(), "of": result.total }));
+            row.targets = report.targets;
+            match report.reason {
+                Some(reason) => row.because(reason),
+                None => row,
+            }
+        }
+        Err(e) => failed(binding, e),
+    }
 }
 
 /// An image path an image binding names, read where the run says (beside

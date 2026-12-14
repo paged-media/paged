@@ -267,3 +267,30 @@ set's apply still sends its property rows with its field writes in one object ba
 minted once and found again, every refusal named, a host target by its selector); the
 bundle's `property-real-core` specs count one engine handover; the conformance scenarios
 record `dataApply` as the model door's write.
+
+## Amendment 2026-12-14: one rule writer, the engine's (PM-0023 D9)
+
+A formatting rule (spec §9.5, D-13) had two writers. The data engine evaluates it on both
+hosts (`evaluate_rule`: the records that fire and the document style they take); the editor
+then shaped the writes in TypeScript (`commitRule` in `src/lower.ts` over `data-host-model`'s
+`ruleMutations` and `ruleCellOps`): a read of the cell styles, a read of the story's
+paragraphs for a per-record rule, then one object batch or one mutate. `paged data apply`
+repeated it in `paged-host` (`apply_rule`, `cell_style`): the cell style created in its own
+step, then one `set` per fired cell, so an apply took several undo steps and a cell the
+document refused left the rest half written.
+
+One writer replaces both: `paged_merge::rule::write`. It takes the evaluated rule and its
+target (a story range, a story whose paragraph `first + i` holds record `i`, or a table
+column by its table's id, or by its place in the story when the label names it `$table`)
+and writes the named document style: a paragraph or character style over the range when
+any record fired or over each fired record's paragraph, a cell style on the fired rows'
+cells, created in the same batch when the document has none by that name. One batch, one
+undo step. A rule that fired on nothing its target holds, or whose style does not apply to
+the target's kind, is kept with the reason; a target that names a table the story lacks is
+an error, never another table. The editor hands the rule over as `doc.dataApply({ lowered:
+{ kind: "rule", binding, result, target } })` through `host.model`; `paged data apply`
+calls the writer with the target its label names. `ruleMutations`, `ruleCellOps`,
+`createRuleCellStyle`, `toRuleApplication` and `paragraphRanges` leave `data-host-model`.
+Tests: `paged-script` `data_rule.rs` (a per-paragraph rule, a story-range rule, a table
+rule whose style is created in the batch, each one undo step; every malformed handover
+named); the bundle's `protocol71-real-core` spec counts one engine handover.

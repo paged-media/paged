@@ -148,8 +148,10 @@ binding of the current session, and writes `setFieldValue` only where the value 
 ## Other paths
 
 - **Rules.** `evaluate_rule` returns the row indices where a condition holds and a named
-  document style. `commitRule` applies it as `applyStyle` over a story range, or as a cell
-  style on the fired rows of a table column.
+  document style. `commitRule` hands that result and its target to the engine's one rule
+  writer (`doc.dataApply` with kind `rule`, `paged_merge::rule`, the writer `paged data
+apply` uses): the style over a story range or each fired record's paragraph, or a cell
+  style on the fired rows of a table column, created in the same batch; one undo step.
 - **Record flow.** `lower_record_flow` resolves a record-flow binding into grouped records
   and packs them into a list of frame heights. The session can read that list from the host
   (`host.document.frameChain` plus `elementGeometry`). The result is a `PaginatedFlow`

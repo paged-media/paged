@@ -184,7 +184,7 @@
       - "data-conformance/tests/it/sync_review.rs::data_rule_preview_agrees_with_the_applied_rule__feat__data_rule_authoring"
     vitest:
       - "packages/data-bundle/test/sync-panel.dom.test.tsx"
-      - "packages/data-host-model/src/__tests__/fields.test.ts"
+      - "packages/data-bundle/test/protocol71-real-core.spec.ts"
       - "packages/data-bundle/test/sync-review-real-core.spec.ts"
 
 - id: data.bind.labels-native
