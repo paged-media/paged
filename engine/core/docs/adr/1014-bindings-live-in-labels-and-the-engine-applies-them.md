@@ -417,6 +417,9 @@ to `paged_merge::set_plan`), one undo step on both hosts. Rules are the sixth
 each fired record's paragraph or on the fired rows' cells of a table column, its cell style created
 in the same batch, one undo step on both hosts. A record dropped on a design is the variable
 writer's too (`replace_spans`): each `<<field>>` span replaced by an instance of its variable, back
-to front per story, one undo step. The data set follows. The writers build
+to front per story, one undo step. A data set is the last (`paged_merge::data_set`): its rows
+written in one batch, each by the writer of its kind (a text variable or placeholder field, a
+picture, a visibility, a property), so that switching a data set is one undo step however many
+variables it moves; a row with nowhere to land is reported. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

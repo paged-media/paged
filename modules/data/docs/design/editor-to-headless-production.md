@@ -217,8 +217,8 @@ What landed, and how it departs from section 5 where the code showed a better wa
   in the recipe and made again by every apply. A record flow is written by the same engine
   writer on both hosts (`doc.dataCompose({ binding, page, flow })` from the editor; engine
   ADR 1014 amendment 7), and so are a barcode, an image, a table, a variable's placement,
-  a refresh's values, the property and visibility bindings, the rules and a record dropped
-  on a design (`doc.dataApply`
+  a refresh's values, the property and visibility bindings, the rules, a record dropped
+  on a design and a data set's switch (`doc.dataApply`
   with `lowered`, which carries the session's document label in the write's undo step;
   amendment 8, data ADR 551).
 
@@ -227,6 +227,6 @@ The editor's contract panel reads the engine's check (editor ADR 1244): the work
 The data door's fields read are the engine's parse. The Data panel's grid selects records and
 saves them as a view's keys (data ADR 568).
 
-Not yet: moving the module's last writer to the engine (D9: the data set); kept text per record for a binding that shows many records; the data
+Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the field writes it tries on a copy); kept text per record for a binding that shows many records; the data
 workspace (editor ADR 1245), naming a picture placeholder among its controls;
 sign-off in the editor and run inputs as a repository release (D7).

@@ -62,7 +62,7 @@ import type {
 
 import {
   FIELD_PLUGIN,
-  dataSetPlan,
+  oidSelector,
   visibilityTarget,
   type DataSetApply,
   type DataSetTargets,
@@ -4074,54 +4074,16 @@ export function createSession(
       try {
         const applies = (e.apply_data_set(name) as DataSetApply[] | null) ?? [];
         // The engine decided WHAT; the host knows WHERE. Resolve each applicable
-        // row's address from the live document, then commit the lot as ONE batch.
+        // row's address from the live document, then hand the lot to the
+        // engine's data set writer: ONE batch, one undo step (DAT-2).
         const targets = await resolveDataSetTargets(applies);
-        const plan = dataSetPlan(
-          applies.filter((a) => a.kind !== "property"),
-          targets,
-        );
-        // ADR 558: the property rows — any property of any object — in ONE
-        // host.objects batch, and the field and visibility writes in that
-        // same batch as typed core commands: one undo step (DAT-2).
-        const propertyRows = applies.filter(
-          (a) =>
-            a.kind === "property" &&
-            a.applicable &&
-            (a as { property?: unknown }).property,
-        ) as unknown as {
-          variable: string;
-          property: import("../../data-host-model/src").LoweredProperty;
-        }[];
-        let result = { applied: 0, skipped: { ...plan.skipped } };
-        let fieldsWritten = false;
-        if (propertyRows.length > 0) {
-          const { commitProperties } = await import("./property-lane");
-          const r = await commitProperties(
-            host,
-            propertyRows.map((a) => ({
-              binding: a.variable,
-              property: a.property,
-            })),
-            Object.fromEntries(hostOids),
-            `Apply data set "${name}"`,
-            plan.ops,
-          );
-          if (r.alongside === "applied") {
-            fieldsWritten = true;
-            result.applied += plan.ops.length;
-          }
-          result.applied += Object.keys(r.written).length;
-          Object.assign(result.skipped, r.skipped);
+        const hosts: Record<string, string> = {};
+        for (const a of applies) {
+          const oid = hostOids.get(a.variable);
+          if (oid && a.property?.target === "host")
+            hosts[a.variable] = oidSelector(oid);
         }
-        if (!fieldsWritten && plan.ops.length > 0) {
-          // No batch carried the field writes (no property row wrote, or
-          // the host has no typed core commands): their own one batch.
-          const fields = await commitDataSet(host, plan);
-          result = {
-            applied: result.applied + fields.applied,
-            skipped: { ...result.skipped, ...fields.skipped },
-          };
-        }
+        const result = await commitDataSet(host, applies, targets, hosts);
         state.status = "ready";
         if (result.applied > 0) {
           appliedSet = name;

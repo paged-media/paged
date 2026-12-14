@@ -168,8 +168,31 @@ fn mint(intent: &ColorIntent) -> Option<(String, Mutation)> {
     Some((named, create))
 }
 
+/// A write another writer planned, sent in the same batch as the property
+/// writes (a data set's text, picture and visibility rows), and reported
+/// as their rows are: written, kept with why, or failed when the document
+/// refuses it.
+pub struct Alongside {
+    pub binding: String,
+    /// What it writes (`textVariableContents`, `elementVisible`, …).
+    pub path: String,
+    pub value: Option<Value>,
+    pub targets: Vec<String>,
+    /// The ops, or why nothing is written.
+    pub ops: Result<Vec<Mutation>, String>,
+}
+
 /// Write every property binding of one apply: one batch, one undo step.
 pub fn write(model: &mut CanvasModel, writes: &[PropertyWrite]) -> PropertyReport {
+    write_with(model, writes, Vec::new())
+}
+
+/// [`write`], with `alongside` in the same batch.
+pub fn write_with(
+    model: &mut CanvasModel,
+    writes: &[PropertyWrite],
+    alongside: Vec<Alongside>,
+) -> PropertyReport {
     let mut report = PropertyReport::default();
     let mut resolved: BTreeMap<String, Result<Vec<Address>, String>> = BTreeMap::new();
     // The swatches minted for the batch, by self id.
@@ -278,6 +301,27 @@ pub fn write(model: &mut CanvasModel, writes: &[PropertyWrite]) -> PropertyRepor
         entry.outcome = Outcome::Written;
         report.rows.push(entry);
         ops.extend(planned.into_iter().map(|m| (row, needs.clone(), m)));
+    }
+    for a in alongside {
+        let row = report.rows.len();
+        let mut entry = PropertyRow {
+            binding: a.binding,
+            path: a.path,
+            outcome: Outcome::Kept,
+            reason: None,
+            value: a.value,
+            targets: a.targets,
+            error: None,
+        };
+        match a.ops {
+            Ok(list) if !list.is_empty() => {
+                entry.outcome = Outcome::Written;
+                ops.extend(list.into_iter().map(|m| (row, None, m)));
+            }
+            Ok(_) => entry.reason = Some("nothing to write".into()),
+            Err(why) => entry.reason = Some(why),
+        }
+        report.rows.push(entry);
     }
     apply(model, &mut report, creates, ops);
     report

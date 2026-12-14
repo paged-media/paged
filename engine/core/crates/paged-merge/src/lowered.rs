@@ -69,6 +69,12 @@ use serde_json::{Map, Value};
 ///   "storyRange", storyId, start, end }` or `{ kind: "storyParagraphs",
 ///   storyId, firstParagraph? }`: `{ outcome, reason?, style, fired, of,
 ///   applied, targets }`.
+/// - `dataSet`: `{ applies, targets, hosts?, fit? }`, a data set's rows as
+///   the data engine's `apply_data_set` answers them, with where each lands
+///   (`targets`: `{ fields: { variable: { storyId, offset, variable? } },
+///   frames: { variable: frame }, elements: { variable: element } }`), which
+///   [`crate::data_set::write`] writes in one batch, as the `properties`
+///   kind reports.
 ///
 /// With `docLabel: { key, value }` the document label the caller's session
 /// names (the editor's `x-paged:<plugin>` label, editor ADR 291) is set after
@@ -118,6 +124,7 @@ fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
         Some("variableSpans") => return variable_spans(model, lowered),
         Some("properties") => return properties(model, lowered),
         Some("rule") => return rule(model, lowered),
+        Some("dataSet") => return data_set(model, lowered),
         _ => {}
     }
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
@@ -247,6 +254,112 @@ fn properties(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
         })
         .collect();
     Ok(crate::property::write(model, &writes).to_json())
+}
+
+/// One row of a data set, as the data engine's `apply_data_set` answers it.
+#[derive(serde::Deserialize)]
+struct DataSetRow {
+    variable: String,
+    kind: String,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    href: Option<String>,
+    #[serde(default)]
+    visible: Option<bool>,
+    #[serde(default)]
+    property: Option<data_lower::LoweredProperty>,
+    applicable: bool,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+/// The `dataSet` kind: a data set's rows, in one batch.
+fn data_set(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let rows: Vec<DataSetRow> = serde_json::from_value(lowered["applies"].clone())
+        .map_err(|e| format!("the data set's rows (applies): {e}"))?;
+    if rows.is_empty() {
+        return Err("no data set row to apply".into());
+    }
+    let targets = &lowered["targets"];
+    let at = |group: &str, variable: &str| targets[group].get(variable).filter(|v| !v.is_null());
+    fn text(v: &Value) -> Option<&str> {
+        v.as_str().filter(|s| !s.is_empty())
+    }
+    let mut list = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let variable = r.variable.as_str();
+        if !r.applicable {
+            list.push(crate::data_set::Row::Skipped {
+                variable,
+                kind: &r.kind,
+                reason: r.note.clone().unwrap_or_else(|| "not applicable".into()),
+            });
+            continue;
+        }
+        list.push(match (r.kind.as_str(), &r.property) {
+            ("text", _) => {
+                let field = match at("fields", variable) {
+                    Some(f) => {
+                        let story =
+                            f["storyId"]
+                                .as_str()
+                                .filter(|s| !s.is_empty())
+                                .ok_or_else(|| {
+                                    format!("the field of {variable} names no story (storyId)")
+                                })?;
+                        let offset = f["offset"]
+                            .as_u64()
+                            .and_then(|n| u32::try_from(n).ok())
+                            .ok_or_else(|| format!("the field of {variable} names no offset"))?;
+                        Some(crate::data_set::FieldAt {
+                            story,
+                            offset,
+                            variable: text(&f["variable"]),
+                        })
+                    }
+                    None => None,
+                };
+                crate::data_set::Row::Text {
+                    variable,
+                    text: r.text.as_deref(),
+                    field,
+                }
+            }
+            ("image", _) => crate::data_set::Row::Image {
+                variable,
+                href: r.href.as_deref(),
+                frame: at("frames", variable).and_then(text),
+            },
+            ("visibility", _) => crate::data_set::Row::Visibility {
+                variable,
+                visible: r.visible,
+                element: at("elements", variable).and_then(text),
+            },
+            ("property", Some(property)) => crate::data_set::Row::Property {
+                variable,
+                property,
+                host: lowered["hosts"].get(variable).and_then(text),
+            },
+            ("property", None) => crate::data_set::Row::Skipped {
+                variable,
+                kind: "property",
+                reason: "no property write was captured for it".into(),
+            },
+            ("graphData", _) => crate::data_set::Row::Skipped {
+                variable,
+                kind: "graphData",
+                reason: "graph-data variables are carried through the library, never applied"
+                    .into(),
+            },
+            (kind, _) => crate::data_set::Row::Skipped {
+                variable,
+                kind,
+                reason: format!("a {kind} row is not one a data set applies"),
+            },
+        });
+    }
+    Ok(crate::data_set::write(model, &list, text(&lowered["fit"])).to_json())
 }
 
 /// A rule as the data engine's `evaluate_rule` answers it.

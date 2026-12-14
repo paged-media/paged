@@ -211,7 +211,9 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a
   provider registry; a variables palette that captures the current values or one data set
-  per record, applies a data set in one undo step, and imports or exports a variable library.
+  per record, applies a data set in one undo step (the engine's data set writer, every row
+  in one batch, a row with nowhere to land reported), and imports or exports a variable
+  library.
 - **Ten commands, seven menu entries, five panels, one importer** and a `dataBinding` edit
   context: double-click on an
   element that carries this plugin's metadata; no canvas tools, the Bindings panel. The

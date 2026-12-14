@@ -43,6 +43,7 @@
 pub mod barcode;
 pub mod catalogue;
 pub mod compose;
+pub mod data_set;
 pub mod flow;
 pub mod image;
 pub mod lowered;

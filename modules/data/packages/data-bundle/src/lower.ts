@@ -24,10 +24,10 @@
 
 import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 import {
-  dataSetBatch,
   idmlFit,
   placeableUri,
-  type DataSetPlan,
+  type DataSetApply,
+  type DataSetTargets,
   type IdmlFit,
   type ImageReference,
   type LoweredBarcode,
@@ -540,35 +540,64 @@ interface SceneNode {
   children?: SceneNode[];
 }
 
-/** Commit a planned data-set application as ONE undoable batch (§9.9).
- *
- *  This is the undo-shape decision, made in one place and measured in
- *  `data-host-model/src/__tests__/variables.test.ts`: switching a data set moves
- *  N variables but costs the user ONE ⌘Z, because every write goes in a single
- *  `batch`. Returns `{applied, skipped}` — the count written and the per-variable
- *  reasons for everything that was not, which the panel SHOWS. A data set that
- *  half-applies in silence is the failure this reports its way out of. */
+/** Hand a data set's rows (the data engine's `apply_data_set`) with where
+ *  each lands to the engine's one data set writer (§9.9; PM-0023 D9,
+ *  `doc.dataApply({ lowered: { kind: "dataSet" } })`,
+ *  `paged_merge::data_set`): text into its placeholder field or text
+ *  variable, a picture into its frame, a visibility, a property, all in ONE
+ *  batch, so that switching a data set that moves N variables costs ONE
+ *  undo step. `hosts` maps a binding carried by its element's label to that
+ *  element's selector. Returns the variables written and, for each one that
+ *  was not, the engine's reason, which the panel SHOWS: a data set never
+ *  half-applies in silence. */
 export async function commitDataSet(
   host: BundleHost,
-  plan: DataSetPlan,
+  applies: readonly DataSetApply[],
+  targets: DataSetTargets,
+  hosts: Readonly<Record<string, string>> = {},
 ): Promise<{ applied: number; skipped: Record<string, string> }> {
-  const batch = dataSetBatch(plan);
-  if (!batch) {
-    host.log.info("data set: nothing applicable to write");
-    return { applied: 0, skipped: plan.skipped };
+  if (applies.length === 0) return { applied: 0, skipped: {} };
+  const elements: Record<string, string> = {};
+  for (const [variable, el] of Object.entries(targets.elements ?? {}))
+    elements[variable] = `${el.kind}:${String(el.id)}`;
+  const refuse = (why: string) => ({
+    applied: 0,
+    skipped: Object.fromEntries(applies.map((a) => [a.variable, why])),
+  });
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) return refuse("the engine cannot write the data set here");
+    const report = (await doc.dataApply({
+      lowered: {
+        kind: "dataSet",
+        applies: [...applies],
+        targets: {
+          fields: targets.fields ?? {},
+          frames: targets.frames ?? {},
+          elements,
+        },
+        hosts,
+        ...(targets.fit ? { fit: targets.fit } : {}),
+      },
+    })) as {
+      written?: Record<string, number>;
+      skipped?: Record<string, string>;
+    };
+    const written = Object.keys(report.written ?? {});
+    const skipped = report.skipped ?? {};
+    host.log.info(
+      `data set applied: ${written.length} variable(s) in one undo step` +
+        (Object.keys(skipped).length > 0
+          ? `; skipped ${Object.keys(skipped).join(", ")}`
+          : ""),
+    );
+    return { applied: written.length, skipped };
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    host.log.warn(`data set: the engine refused the apply (${why})`);
+    return refuse(`the engine refused the data set: ${why}`);
   }
-  const outcome = await host.document.mutate(batch);
-  if (!outcome.applied) {
-    host.log.warn("data set: the apply batch was rejected — nothing changed");
-    return { applied: 0, skipped: plan.skipped };
-  }
-  host.log.info(
-    `data set applied: ${plan.ops.length} variable(s) in one undo step` +
-      (Object.keys(plan.skipped).length > 0
-        ? `; skipped ${Object.keys(plan.skipped).join(", ")}`
-        : ""),
-  );
-  return { applied: plan.ops.length, skipped: plan.skipped };
 }
 
 /** A short human description of a resolved image reference. */

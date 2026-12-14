@@ -40,7 +40,7 @@
       [
         "data-conformance/tests/it/variables.rs::data_dataset_capture_snapshots_all_three_kinds_at_a_record",
       ]
-    vitest: ["packages/data-host-model/src/__tests__/variables.test.ts"]
+    vitest: ["packages/data-bundle/src/__tests__/variables.test.ts"]
 
 - id: data.variable.visibility
   title: Visibility variable — a field value shows/hides a bound element (§9.8)
@@ -97,15 +97,16 @@
 
 - id: data.dataset.apply
   title: Switch between data sets — applied as ONE undo step (§9.9)
-  spec: plugin-data data-js/src/core.rs DataSession::apply_data_set + packages/data-host-model/src/variables.ts dataSetPlan/dataSetBatch
+  spec: plugin-data data-js/src/core.rs DataSession::apply_data_set + engine/core paged-merge/src/data_set.rs
   status: implemented
   provenance:
     [
-      "MEASURED undo cost: every applicable variable is written in a single `batch` mutation, so switching a data set that moves N variables costs the user ONE undo press, not N. Asserted as a mutate-CALL count through a capturing fake host, not merely as op shape",
-      "each trait routes to the door that already ships for it: setFieldValue (D-01), placeImage (D-14), setElementProperty elementVisible (§9.8)",
+      "MEASURED undo cost: every applicable variable is written in a single `batch` mutation, so switching a data set that moves N variables costs the user ONE undo press, not N. Asserted as ONE engine handover and no mutate call through a capturing fake host, and as one undo step on the real engine (paged-script data_set.rs; the headless scenario applyDataSetIsOneUndoStep)",
+      "each trait is written as its own writer writes it: setFieldValue or the text variable's contents (D-01, ADR 559), placeImage (D-14), the elementVisible property (§9.8)",
       "placeholder offsets are read FRESH from placeholders() at apply time — a cached place-time offset would write into the wrong run after any edit above the field",
       "an applied set marks its bindings Overridden (the shipped sync state), so the next refresh cannot clobber it and relink returns it to live data",
       "rows that cannot be written are reported with a REASON, never half-applied in silence",
+      "PM-0023 D9 (2026-12-14): written by the engine's one data set writer (paged_merge::data_set, doc.dataApply kind dataSet): text into its text variable or placeholder field back to front per story, a picture as the image writer places it, a visibility, a property as the property writer writes it, all in one batch and one undo step; the TypeScript planner (dataSetPlan, dataSetBatch, commitProperties alongside) is gone. Engine tests: engine/core crates/paged-script/tests/it/data_set.rs",
     ]
   tests:
     rust:
@@ -115,11 +116,7 @@
         "data-conformance/tests/it/variables.rs::data_dataset_apply_protects_a_never_resolved_binding_too",
         "data-conformance/tests/it/variables.rs::data_dataset_apply_reports_unapplicable_rows_instead_of_faking_them",
       ]
-    vitest:
-      [
-        "packages/data-host-model/src/__tests__/variables.test.ts",
-        "packages/data-bundle/src/__tests__/variables.test.ts",
-      ]
+    vitest: ["packages/data-bundle/src/__tests__/variables.test.ts"]
 
 - id: data.dataset.xml
   title: Illustrator-compatible variable-library XML (import + export, §9.9)

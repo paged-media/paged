@@ -315,3 +315,31 @@ carrier read the module did before every drop. Tests: `paged-script` `data_varia
 (spans in two stories, one definition per key, one undo step; a definition the document has
 reused; every malformed handover named); the bundle's `drop-place-real-core` spec counts one
 engine handover and no mutate.
+
+## Amendment 2026-12-14: a data set, by the engine's data set writer (PM-0023 D9)
+
+Switching a data set (spec §9.9) wrote through two TypeScript writers. The data engine
+answers one row per variable (`apply_data_set`: the captured value, or why the row cannot be
+written); the session then planned the text, picture and visibility rows as mutations
+(`dataSetPlan` and `dataSetBatch` in `data-host-model`, `fieldWriteMutation` and
+`visibilityMutation` under them) and sent them with the property rows in one object batch
+(`commitProperties` with `alongside` in `src/property-lane.ts`, over `planProperties`), or,
+when no property row wrote, in a mutate batch of their own (`commitDataSet`).
+
+The engine's data set writer writes it now: `paged_merge::data_set::write`, handed the rows
+and where each lands (placeholder offsets and text variables read fresh from the document,
+frames, elements by their address) as `doc.dataApply({ lowered: { kind: "dataSet", applies,
+targets, hosts } })` through `host.model`. Text goes into its text variable or placeholder
+field (back to front per story, so that no write moves an offset a later one uses), a
+picture into its frame as the image writer places it (`paged_merge::image::plan`), a
+visibility as the element's `elementVisible`, a property as the property writer writes it
+(`paged_merge::property::write_with`, a literal colour's swatch minted in the batch). One
+batch, one undo step however many variables move; a row with nowhere to land, or that the
+document refuses, is reported with why and the rest written. The applied count is the
+variables written. `dataSetPlan`, `dataSetBatch`, `visibilityMutation`, `commitProperties`
+and `planProperties` leave. Tests: `paged-script` `data_set.rs` (text, picture, visibility
+and property in one undo step, a graph-data row and a row with no target reported; a refused
+field and a missing element reported, the rest written; every malformed handover named); the
+bundle's unit tests check what the session hands over; the conformance scenarios record
+`dataApply` as the model door's write, and on the headless host a property and a visibility
+binding still undo in one step.

@@ -21,6 +21,7 @@ mod data_flow;
 mod data_image;
 mod data_property;
 mod data_rule;
+mod data_set;
 mod data_table;
 mod data_variable;
 mod dtp_examples;

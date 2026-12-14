@@ -659,7 +659,6 @@ export function propertyMethods(ctx: PropertyContext) {
           skipped: {},
           written: {},
           calls: 0,
-          alongside: "unsent",
         };
       }
       const withVisibility = opts.withVisibility ?? false;

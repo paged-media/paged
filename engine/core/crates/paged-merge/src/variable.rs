@@ -389,6 +389,21 @@ pub(crate) fn failed_child(error: &str) -> Option<usize> {
         })
 }
 
+/// The one mutation that writes `w`: a `Set` of the text variable's contents
+/// when it names one, else a `setFieldValue` at its placeholder field.
+pub fn value_op(w: &ValueWrite<'_>) -> Result<Mutation, String> {
+    match w.variable {
+        Some(id) => Address::parse(&format!("textVariable:{id}"))
+            .map(|a| set_contents(a, contents(w.key, w.value)))
+            .map_err(|e| format!("textVariable:{id}: {e}")),
+        None => Ok(Mutation::SetFieldValue {
+            story_id: w.story.to_string(),
+            offset: w.offset,
+            value: w.value.map(str::to_string),
+        }),
+    }
+}
+
 /// Write `writes` (the refresh's changed values) as ONE batch, one undo
 /// step: the placeholder fields back to front per story, so a write moves no
 /// offset a later one uses, and each text variable's contents once. A write
@@ -410,16 +425,7 @@ pub fn write_values(model: &mut CanvasModel, writes: &[ValueWrite<'_>]) -> Value
         list.sort_by_key(|w| std::cmp::Reverse(w.offset));
         pending.extend(list);
     }
-    let op = |w: &ValueWrite<'_>| match w.variable {
-        Some(id) => Address::parse(&format!("textVariable:{id}"))
-            .map(|a| set_contents(a, contents(w.key, w.value)))
-            .map_err(|e| format!("textVariable:{id}: {e}")),
-        None => Ok(Mutation::SetFieldValue {
-            story_id: w.story.to_string(),
-            offset: w.offset,
-            value: w.value.map(str::to_string),
-        }),
-    };
+    let op = value_op;
     let mut skipped = Vec::new();
     let skip = |w: &ValueWrite<'_>, why: String| json!({ "key": w.key, "story": w.story, "offset": w.offset, "error": why });
     let mut ops = Vec::with_capacity(pending.len());

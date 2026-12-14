@@ -4,7 +4,6 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  dataSetPlan,
   encodeAddressPart,
   fieldWriteMutation,
   keyOfTextVariable,
@@ -63,26 +62,6 @@ describe("custom text variables (ADR 559) [data.bind.text-variables]", () => {
       op: "setFieldValue",
       args: { storyId: "u1", offset: 3, value: "B" },
     });
-  });
-
-  it("a data set's text row writes the text variable when it has one [data.bind.text-variables]", () => {
-    const plan = dataSetPlan(
-      [
-        { variable: "a", kind: "text", text: "A", applicable: true },
-        { variable: "b", kind: "text", text: "B", applicable: true },
-      ],
-      {
-        fields: {
-          a: {
-            storyId: "textVariable:dTextVariablenpaged:a",
-            offset: 0,
-            variable: "dTextVariablenpaged:a",
-          },
-          b: { storyId: "u1", offset: 4 },
-        },
-      },
-    );
-    expect(plan.ops.map((o) => o.op)).toEqual(["set", "setFieldValue"]);
   });
 });
 
