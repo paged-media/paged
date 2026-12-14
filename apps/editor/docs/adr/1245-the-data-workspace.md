@@ -121,3 +121,20 @@ from one read of the scene tree). Show goes to the frame's page and selects the 
 workspace keeps the grouping and the item last shown while the user leaves Validate to fix it, so
 the list comes back where they were, read afresh. The list decides nothing: accepting, keeping or
 deferring a change stays in the refresh review below it.
+
+## Amendment (2026-12-15): the output check; sign-off waits for a door
+
+Publish opens with the output check (`panels/output-check.tsx`): the records the output reads
+(the output scope, with a way back to Choose records) and the publication contract as the engine
+checks it (`doc.preflight({ profile: "contract" })` through `host.model`, engine ADR 1384, the
+check `paged preflight` and a data run make): no contract, its approval (approved, in review and
+by whom, changes requested, not approved), and the problems that block the output. Without a
+contract nothing blocks it but the problems. Approving is the publication contract panel's (editor
+ADR 1236): the check opens that panel (`host.shell.openPanel`) rather than approve a second way.
+
+Sign-off as PM-0023 D7 and the owner's decision of 2026-12-14 have it (approval per contract,
+self-approval recorded as such, a second person where the contract asks for one, the approved
+state kept as a library release with the run's inputs) is not reachable from a module today: the
+public contract has no door to write the publication contract or to make a release, and no
+identity of the person approving. It comes with that door (an extensions record and a plugin-sdk
+version), implemented by the editor over the one approval and release it already has.

@@ -852,3 +852,31 @@ export const REVIEW_LIST = defineMessages("data.reviewList", {
   noField: "No field",
   noPage: "Not on a page",
 });
+
+/** Editor ADR 1245: the data workspace's output check
+ *  (`panels/output-check.tsx`). */
+export const OUTPUT = defineMessages("data.output", {
+  title: "Output",
+  titleHint:
+    "The records the output reads and the publication contract as the engine checks it",
+  records: "Records from {query}",
+  noRecords: "No query yet: choose the records first.",
+  change: "Change…",
+  check: "Check publication",
+  checking: "Checking…",
+  noDocument: "no document is open",
+  failed: "The check could not run: {reason}",
+  noContract:
+    "This document has no publication contract: nothing names who approves it or what it must meet.",
+  approved: "The publication contract is approved.",
+  inReview: "The publication contract is in review.",
+  inReviewBy: "The publication contract is in review by {reviewers}.",
+  changesRequested: "Changes were requested on the publication contract.",
+  notApproved: "The publication contract is not approved yet.",
+  ready: "Ready to publish.",
+  blocked:
+    "{count, plural, one {# problem blocks the output.} other {# problems block the output.}}",
+  awaitingApproval: "Waiting for the contract's approval.",
+  setUpContract: "Set up a contract…",
+  approve: "Review and approve…",
+});

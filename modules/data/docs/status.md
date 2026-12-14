@@ -217,8 +217,10 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   value at the record shown, and their expression, missing policy, sync state and removal,
   edited through the object model. Validate opens with the review list: a refresh's changes and
   the issues together, grouped by cause, record, field or page; Show goes to the frame, and the
-  list keeps its place while the user fixes it. The panels stay registered until the workspace
-  holds every part.
+  list keeps its place while the user fixes it. Publish opens with the output check: the records
+  the output reads and the publication contract as the engine checks it (approval, blocking
+  problems), approval handed to the contract panel. Sign-off waits for a door in the public
+  contract. The panels stay registered until the workspace holds every part.
 - **Data set tools** (Dataset preview panel): a column list for a query; a batch plan per
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a

@@ -35,6 +35,7 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import { BindingInspector } from "../src/panels/binding-inspector";
+import { CONTRACT_PANEL_ID, OutputCheck } from "../src/panels/output-check";
 import { ReviewList, type ReviewPosition } from "../src/panels/review-list";
 import { makeBindingsPanel, queryOptions } from "../src/panels/bindings-panel";
 import { makeDatasetPanel } from "../src/panels/dataset-panel";
@@ -1073,5 +1074,124 @@ describe("the data workspace's review list [data.workspace]", () => {
     expect(v.need("data-data-review-clear").textContent).toBe(
       "Nothing to review: no change waits and no issue was found.",
     );
+  });
+});
+
+// Editor ADR 1245 — the output check: the output's records and the
+// publication contract as the engine's preflight (profile contract) reports
+// it; approving is handed to the contract panel.
+describe("the data workspace's output check [data.workspace]", () => {
+  async function checkWith(report: unknown) {
+    const opened: string[] = [];
+    const went: string[] = [];
+    const profiles: unknown[] = [];
+    const outputHost = {
+      ...host,
+      supports: () => true,
+      model: {
+        activeDocument: async () => ({
+          preflight: async (o: unknown) => {
+            profiles.push(o);
+            return report;
+          },
+        }),
+      },
+      shell: { openPanel: (id: string) => opened.push(id) },
+    } as unknown as BundleHost;
+    const session = stubSession(
+      {
+        outputQuery: () => "lighting",
+      } as unknown as Partial<DataSourceSession>,
+      { queries: ["products", "lighting"], output: "lighting" },
+    );
+    function Output() {
+      return createElement(OutputCheck, {
+        host: outputHost,
+        session,
+        go: (s: string) => went.push(s),
+      });
+    }
+    const v = await mount(Output);
+    expect(v.need("data-data-output-records").textContent).toBe(
+      "Records from lighting",
+    );
+    await act(async () => {
+      fireEvent.click(v.need("data-data-output-check"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(profiles).toEqual([{ profile: "contract" }]);
+    return { v, opened, went };
+  }
+
+  it("with no contract: says so, is not blocked, and offers to set one up", async () => {
+    const { v, opened } = await checkWith({
+      findings: [],
+      rules: [{ rule: "contract", state: "unavailable" }],
+    });
+    expect(
+      v
+        .need("data-data-output-approval")
+        .getAttribute("data-data-output-approval"),
+    ).toBe("none");
+    expect(v.need("data-data-output-ready").textContent).toBe(
+      "Ready to publish.",
+    );
+    fireEvent.click(v.need("data-data-output-contract"));
+    expect(opened).toEqual([CONTRACT_PANEL_ID]);
+  });
+
+  it("not approved, with a problem: names it, blocks, and hands approval to the contract panel", async () => {
+    const { v, opened, went } = await checkWith({
+      findings: [
+        {
+          rule: "contract.approval",
+          severity: "info",
+          message: "in review by A. Reviewer",
+          detail: { status: "in-review", reviewers: ["A. Reviewer"] },
+        },
+        {
+          rule: "contract.ppi",
+          severity: "error",
+          message: "lamp.jpg is 96 ppi, the contract asks for 300",
+        },
+      ],
+      rules: [],
+    });
+    expect(v.need("data-data-output-approval").textContent).toBe(
+      "The publication contract is in review by A. Reviewer.",
+    );
+    expect(v.need("data-data-output-findings").textContent).toBe(
+      "lamp.jpg is 96 ppi, the contract asks for 300",
+    );
+    expect(v.need("data-data-output-ready").textContent).toBe(
+      "1 problem blocks the output.",
+    );
+    fireEvent.click(v.need("data-data-output-contract"));
+    expect(opened).toEqual([CONTRACT_PANEL_ID]);
+    fireEvent.click(v.c.querySelector("[data-data-output-records] + button")!);
+    expect(went).toEqual(["records"]);
+  });
+
+  it("approved with no problem: ready, nothing to hand over", async () => {
+    const { v } = await checkWith({
+      findings: [
+        {
+          rule: "contract.fonts",
+          severity: "warning",
+          message: "Inter is substituted",
+        },
+      ],
+      rules: [{ rule: "contract.approval", state: "checked" }],
+    });
+    expect(v.need("data-data-output-approval").textContent).toBe(
+      "The publication contract is approved.",
+    );
+    expect(v.need("data-data-output-ready").textContent).toBe(
+      "Ready to publish.",
+    );
+    expect(v.need("data-data-output-findings").textContent).toBe(
+      "Inter is substituted",
+    );
+    expect(v.find("data-data-output-contract")).toBeNull();
   });
 });

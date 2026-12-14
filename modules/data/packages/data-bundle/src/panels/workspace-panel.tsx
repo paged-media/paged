@@ -43,6 +43,7 @@ import {
 } from "../workflow";
 import type { StepRequests } from "../workspace";
 import { BindingInspector } from "./binding-inspector";
+import { OutputCheck } from "./output-check";
 import { ReviewList, type ReviewPosition } from "./review-list";
 import { makeBindingsPanel } from "./bindings-panel";
 import { WorkflowSteps } from "./data-workflow";
@@ -123,6 +124,9 @@ export function makeWorkspacePanel(
           )}
           {step === "bind" && (
             <BindingInspector host={host} session={session} />
+          )}
+          {step === "publish" && (
+            <OutputCheck host={host} session={session} go={setStep} />
           )}
           {step === "validate" && (
             <ReviewList

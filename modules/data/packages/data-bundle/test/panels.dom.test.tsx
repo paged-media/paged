@@ -310,6 +310,9 @@ describe.skipIf(!gate.ready && !gate.required)(
       });
       expect(selected()).toBe("preview");
       expect(env.opened).toEqual([PANEL.workspace, PANEL.workspace]);
+      // Publish opens with the output check.
+      fireEvent.click(q(root, '[data-data-step="publish"]'));
+      expect(root.querySelector("[data-data-output]")).not.toBeNull();
       // Validate opens with the review list, read from the real session:
       // nothing placed, so nothing to review.
       fireEvent.click(q(root, '[data-data-step="validate"]'));
