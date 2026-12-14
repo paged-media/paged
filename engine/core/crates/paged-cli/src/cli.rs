@@ -1090,34 +1090,60 @@ pub enum DataCommand {
     /// the first one made. A copy taller than a page is refused, nothing
     /// written. One undo step. The layout is kept in the document's recipe:
     /// with `--group` alone the group's kept layout runs again, with neither
-    /// `--group` nor `--query` every kept layout does (and every `paged data
-    /// apply` composes them as its last step).
+    /// `--group` nor `--query` (nor `--page`) every kept layout and
+    /// catalogue does (and every `paged data apply` composes them as its
+    /// last step). With `--page` in place of `--group`, a catalogue (data ADR
+    /// 560): the template page copied once per record, or per group of
+    /// `--by`, each copy's template fields filled from its record; a second
+    /// run replaces the copies of the first, and the catalogue is kept too.
     Compose {
         /// IDML or `.paged` document.
         doc: PathBuf,
         /// The template group's id.
         #[arg(long)]
         group: Option<String>,
+        /// A catalogue's template page, in place of `--group`.
+        #[arg(long, conflicts_with = "group")]
+        page: Option<String>,
         /// The query whose records the copies show, in its order.
-        #[arg(long, requires = "group")]
+        #[arg(long)]
         query: Option<String>,
+        /// A template field of the page bound to an expression over the
+        /// query's record, repeatable: `--field title=name`. Kept with the
+        /// document's bound fields.
+        #[arg(long = "field", value_name = "FIELD=EXPR", requires = "page")]
+        fields: Vec<String>,
+        /// One copy per group of this column's values (repeatable), not one
+        /// per record.
+        #[arg(long, value_name = "COLUMN", requires = "page")]
+        by: Vec<String>,
         /// Copies in a row (default 1).
-        #[arg(long, requires = "query", value_parser = clap::value_parser!(u32).range(1..))]
+        #[arg(long, requires = "query", conflicts_with = "page", value_parser = clap::value_parser!(u32).range(1..))]
         columns: Option<u32>,
         /// Between the copies of a row, in points (default 0).
-        #[arg(long, value_name = "PT", requires = "query")]
+        #[arg(long, value_name = "PT", requires = "query", conflicts_with = "page")]
         column_gap: Option<f64>,
         /// Between rows, in points (default 0).
-        #[arg(long, value_name = "PT", requires = "query")]
+        #[arg(long, value_name = "PT", requires = "query", conflicts_with = "page")]
         row_gap: Option<f64>,
         /// A frame of the group that is a picture placeholder beyond the
         /// document's own (`IMG_<field>` hyperlinks), repeatable: `--image-field
         /// u12=photo`. Kept with the layout.
-        #[arg(long = "image-field", value_name = "FRAME=FIELD", requires = "query")]
+        #[arg(
+            long = "image-field",
+            value_name = "FRAME=FIELD",
+            requires = "query",
+            conflicts_with = "page"
+        )]
         image_fields: Vec<String>,
         /// How pictures fit their frames (an IDML fitting; default
         /// `Proportionally`). Kept with the layout.
-        #[arg(long, value_name = "FITTING", requires = "query")]
+        #[arg(
+            long,
+            value_name = "FITTING",
+            requires = "query",
+            conflicts_with = "page"
+        )]
         fit: Option<String>,
         /// The directory relative picture references resolve against
         /// (default: beside the first `--source` file).

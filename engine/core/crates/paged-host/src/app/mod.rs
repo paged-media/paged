@@ -964,7 +964,31 @@ impl DocumentHost for App {
         options: &DataComposeOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
         let invalid = |m: String| HostError::new(HostErrorKind::Invalid, m);
-        let what = if options.group.is_empty() && options.query.is_empty() {
+        if options.records.is_some() || options.plan.is_some() {
+            return Err(invalid(
+                "records and a catalogue's plan are written on the document itself \
+                 (doc.dataCompose), not read here"
+                    .into(),
+            ));
+        }
+        let what = if !options.page.is_empty() {
+            if !options.group.is_empty() {
+                return Err(invalid(
+                    "name a group or a catalogue's page, not both".into(),
+                ));
+            }
+            crate::data::Compose::Page {
+                page: options.page.clone(),
+                query: options.query.clone(),
+                fields: options.fields.clone(),
+                by: options.by.clone(),
+                preview: options.preview,
+            }
+        } else if !options.fields.is_empty() || !options.by.is_empty() {
+            return Err(invalid(
+                "fields and a grouping are a catalogue's: name its page".into(),
+            ));
+        } else if options.group.is_empty() && options.query.is_empty() {
             crate::data::Compose::Kept {
                 preview: options.preview,
                 image_base: options.image_base.clone(),
@@ -972,12 +996,6 @@ impl DocumentHost for App {
         } else {
             crate::data::Compose::One(options.spec().map_err(invalid)?)
         };
-        if options.records.is_some() {
-            return Err(HostError::new(
-                HostErrorKind::Invalid,
-                "records are composed on the document itself (doc.dataCompose), not read here",
-            ));
-        }
         self.data_run(doc, &options.run(), |session, run| {
             crate::data::compose(session, run, &what)
         })

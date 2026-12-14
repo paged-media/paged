@@ -12722,7 +12722,7 @@
           "subcommands": []
         },
         {
-          "about": "Repeat a group once per record of a query (engine ADR 1385): each copy's `<<field>>` placeholders filled from its record, each copy laid out by the composer (an auto-sizing frame grows to its text, what is below it moves, a background stretches), the copies set in `--columns` across and rows down from the template's place, onto as many pages as they take. The template stays, hidden; a second run replaces what the first one made. A copy taller than a page is refused, nothing written. One undo step. The layout is kept in the document's recipe: with `--group` alone the group's kept layout runs again, with neither `--group` nor `--query` every kept layout does (and every `paged data apply` composes them as its last step)",
+          "about": "Repeat a group once per record of a query (engine ADR 1385): each copy's `<<field>>` placeholders filled from its record, each copy laid out by the composer (an auto-sizing frame grows to its text, what is below it moves, a background stretches), the copies set in `--columns` across and rows down from the template's place, onto as many pages as they take. The template stays, hidden; a second run replaces what the first one made. A copy taller than a page is refused, nothing written. One undo step. The layout is kept in the document's recipe: with `--group` alone the group's kept layout runs again, with neither `--group` nor `--query` (nor `--page`) every kept layout and catalogue does (and every `paged data apply` composes them as its last step). With `--page` in place of `--group`, a catalogue (data ADR 560): the template page copied once per record, or per group of `--by`, each copy's template fields filled from its record; a second run replaces the copies of the first, and the catalogue is kept too",
           "args": [
             {
               "defaults": [],
@@ -12754,6 +12754,20 @@
             },
             {
               "defaults": [],
+              "help": "A catalogue's template page, in place of `--group`",
+              "long": "page",
+              "name": "page",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "PAGE"
+              ]
+            },
+            {
+              "defaults": [],
               "help": "The query whose records the copies show, in its order",
               "long": "query",
               "name": "query",
@@ -12764,6 +12778,34 @@
               "takesValues": true,
               "valueNames": [
                 "QUERY"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "A template field of the page bound to an expression over the query's record, repeatable: `--field title=name`. Kept with the document's bound fields",
+              "long": "field",
+              "name": "fields",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FIELD=EXPR"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "One copy per group of this column's values (repeatable), not one per record",
+              "long": "by",
+              "name": "by",
+              "positional": false,
+              "repeatable": true,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "COLUMN"
               ]
             },
             {

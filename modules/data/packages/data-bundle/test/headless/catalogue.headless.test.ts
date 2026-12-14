@@ -211,7 +211,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       const r = await run(env);
       expect(r.ok, r.message).toBe(true);
       expect([r.instances, r.records, r.pages.length, r.undoSteps]).toEqual([
-        3, 3, 3, 2,
+        3, 3, 3, 1,
       ]);
       expect(r.pages[0]).toBe(PAGE);
       expect(await pagesShown(env)).toEqual([
@@ -230,8 +230,22 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(env.session.catalogues()).toEqual([
         { page: PAGE, query: "q", mode: "perGroup", by: ["shown"] },
       ]);
-      // Two undo steps take the run back: the fields, then the pages.
-      await env.undo();
+      // …and in the engine's recipe, which the document's label carries to
+      // a headless `paged data apply` (data ADR 560 amendment).
+      await env.session.flushPersist();
+      const part = JSON.parse(
+        new TextDecoder().decode((await env.host.parts.read("session.json"))!),
+      );
+      expect(part.engine.catalogue).toEqual({
+        fields: [
+          { field: "title", query: "q", expr: "name" },
+          { field: "badge", query: "q", expr: "shown" },
+        ],
+        runs: {
+          [PAGE]: { page: PAGE, query: "q", mode: "perGroup", by: ["shown"] },
+        },
+      });
+      // One undo step takes the run back, its pages and their fields.
       await env.undo();
       expect((await pagesShown(env)).map((p) => p.title)).toEqual([
         "Alpha",

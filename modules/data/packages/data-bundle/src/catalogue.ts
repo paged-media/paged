@@ -20,10 +20,13 @@
 // the engine's `templateFields`) are binding targets: a binding names a
 // field and the expression that fills it. Running the catalogue copies the
 // template's page once per record (or group) and fills every copy's fields
-// from its record, the values decided by the engine (`plan_catalogue`) and
-// written the way the template form writes them (`data-host-model`
-// `catalogueFillOps`), so the template's constraints hold and the engine
-// checks every write against the session's role.
+// from its record: the values are decided by the data engine
+// (`plan_catalogue`) and the pages written by the canvas engine
+// (`doc.dataCompose({ page, plan })`, `paged_merge::catalogue`) the way the
+// template form writes them, so the template's constraints hold and every
+// write is checked against the session's role. `paged data compose --page`
+// makes a catalogue through the same writer, planned from the bound fields
+// the recipe keeps (the session hands them to its engine before saving).
 //
 // The pages a catalogue owns are the template page and its copies: the
 // template page carries this plugin's page label `{ catalogue: <page id> }`
@@ -32,28 +35,16 @@
 // catalogue to a filler is the template's business: a page policy
 // (`x-paged:template` `{ allow: ["document.pages"] }` on the template page,
 // written by an author) lets a filler copy that page and remove its copies
-// and no other page (engine `permit`, ADR 560). A run is two undo steps
-// when it adds or removes pages (the pages, then their fields: a copy's
-// fields have new ids the second write must name), one otherwise.
+// and no other page (engine `permit`, ADR 560). A run is one undo step.
 
-import type {
-  BundleHost,
-  ElementId,
-  Mutation,
-  MutationOutcome,
-  PageId,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
-import { policyRefusal } from "@paged-media/helpers";
 import { t as tr } from "@paged-media/strings";
 
 import {
   BINDING_KEY,
   catalogueFieldKind,
-  catalogueFillOps,
-  makeEnvelope,
   parseEnvelope,
-  type CatalogueCopy,
   type CataloguePlan,
   type TemplateFieldRow,
 } from "../../data-host-model/src";
@@ -90,6 +81,46 @@ export interface CatalogueState {
 
 export function emptyCatalogueState(): CatalogueState {
   return { fields: [], runs: {} };
+}
+
+/** What the session keeps of its catalogues, saved in its part and handed to
+ *  the engine's recipe on a save when they changed, so the document's label
+ *  carries them to a headless run; read back from the recipe when the part
+ *  has none (one a headless `paged data compose --page` made). */
+export function catalogueKeeper(state: CatalogueState) {
+  let inEngine = "";
+  const json = (): string =>
+    state.fields.length > 0 || Object.keys(state.runs).length > 0
+      ? JSON.stringify(state)
+      : "";
+  return {
+    /** The session part's entry; none when nothing is kept. */
+    saved(): { catalogue?: CatalogueState } {
+      const now = json();
+      return now ? { catalogue: JSON.parse(now) as CatalogueState } : {};
+    },
+    handOver(engine: Pick<DataEngineLike, "set_catalogue">): void {
+      const now = json();
+      if (now === inEngine || !engine.set_catalogue) return;
+      engine.set_catalogue(now ? JSON.parse(now) : emptyCatalogueState());
+      inEngine = now;
+    },
+    reset(): void {
+      state.fields.length = 0;
+      for (const k of Object.keys(state.runs)) delete state.runs[k];
+      inEngine = "";
+    },
+    restore(saved: Partial<CatalogueState> | undefined, recipe: unknown): void {
+      const own = (recipe as { catalogue?: Partial<CatalogueState> } | null)
+        ?.catalogue;
+      const kept = saved ?? own;
+      state.fields.push(...(kept?.fields ?? []));
+      Object.assign(state.runs, kept?.runs ?? {});
+      inEngine = own
+        ? JSON.stringify({ fields: own.fields ?? [], runs: own.runs ?? {} })
+        : "";
+    },
+  };
 }
 
 /** A field a binding can target. */
@@ -180,17 +211,18 @@ function catalogueOf(page: PageRow): string | null {
   return typeof c === "string" ? c : null;
 }
 
-/** A refusal as a sentence (a permission the template withholds is named,
- *  read from the engine's typed refusal). */
-function refusal(outcome: MutationOutcome): string {
-  const denied = policyRefusal(outcome);
-  if (denied)
-    return tr(TEMPLATE.notPermitted, {
-      target: denied.target,
-      permission: denied.permission,
-    });
-  const e = outcome.applied ? "" : outcome.error;
-  return typeof e === "string" ? e : JSON.stringify(e ?? "");
+/** Why the engine did not make the catalogue, as a sentence: a permission
+ *  the template withholds is named from the engine's refusal (`not
+ *  permitted: <permission> on <target>`); a template page a filler may not
+ *  mark is the author's to open first. */
+function refusal(e: unknown): string {
+  const text = e instanceof Error ? e.message : String(e);
+  const denied = /not permitted: (\S+) on (.+?)\.?$/.exec(text);
+  if (!denied) return text;
+  const [, permission, target] = denied as unknown as [string, string, string];
+  if (/mark the template page/.test(text) && permission === "document.metadata")
+    return tr(M.notMarked);
+  return tr(TEMPLATE.notPermitted, { target, permission });
 }
 
 const problemText = (code: string, detail: string): string =>
@@ -423,107 +455,42 @@ export function catalogueMethods(ctx: CatalogueContext): CatalogueMethods {
         );
       }
 
-      // 1. The pages: mark the template page, remove the last run's copies,
-      //    copy the template once per further instance.
-      const n = plan.instances.length;
-      const copies = before.filter(
-        (p) => p.selfId !== page && catalogueOf(p) === page,
-      );
-      const structure: Mutation[] = [];
-      if (catalogueOf(template) !== page)
-        structure.push({
-          op: "setPageMetadata",
-          args: {
-            page: page as PageId,
-            key: BINDING_KEY,
-            value: makeEnvelope({ catalogue: page }),
-          },
-        });
-      for (const c of copies)
-        structure.push({
-          op: "deletePage",
-          args: { pageId: c.selfId as PageId },
-        });
-      for (let i = 1; i < n; i++)
-        structure.push({ op: "duplicatePage", args: { page: page as PageId } });
-      let undoSteps = 0;
-      if (structure.length > 0) {
-        const out = await host.document.mutate({
-          op: "batch",
-          args: { ops: structure },
-        });
-        if (!out.applied) {
-          const reason = refusal(out);
-          return fail(
-            tr(M.refused, {
-              reason:
-                catalogueOf(template) !== page &&
-                /document\.metadata/.test(reason)
-                  ? tr(M.notMarked)
-                  : reason,
-            }),
-          );
-        }
-        undoSteps += 1;
+      // The pages and their fields are the engine's to write (data ADR 560
+      // amendment): the plan goes to `doc.dataCompose({ page, plan })`,
+      // which marks the template page, replaces the last run's copies, copies
+      // the page once per further instance and fills every copy, one undo
+      // step, the template's policy checked on every write.
+      const model = (host as { model?: BundleHost["model"] }).model;
+      let made: {
+        pages: string[];
+        copies: number;
+        removed: number;
+        missing: { copy: string; fields: string[] }[];
+      };
+      try {
+        const doc = await model?.activeDocument();
+        if (!doc) return fail(tr(M.engineTooOld));
+        made = (await doc.dataCompose({ page, plan })) as typeof made;
+      } catch (e) {
+        return fail(tr(M.refused, { reason: refusal(e) }));
       }
       state.runs[page] = { page, query, mode, ...(by.length ? { by } : {}) };
       ctx.markDirty();
-      if (n === 0) {
-        const message = tr(M.emptied);
-        ctx.setMessage(message);
-        ctx.emit();
-        return {
-          ok: true,
-          pages: [page],
-          instances: 0,
-          records: plan.totalRecords,
-          undoSteps,
-          problems: [],
-          message,
-        };
-      }
-
-      // 2. The fields: every copy, in document order, from its instance.
-      const after = await host.document.collection<PageRow>("pages");
-      const pages = after
-        .filter((p) => p.selfId === page || catalogueOf(p) === page)
-        .map((p) => p.selfId);
-      const rowsAfter = await fieldRows();
-      const pageAfter = await pagesOf(rowsAfter);
-      const byPage = new Map<string, Map<string, TemplateFieldRow>>();
-      for (const r of rowsAfter) {
-        const p = pageAfter.get(r.targetId);
-        if (!p) continue;
-        const m = byPage.get(p) ?? new Map<string, TemplateFieldRow>();
-        if (!m.has(r.field.name)) m.set(r.field.name, r);
-        byPage.set(p, m);
-      }
-      const fill = catalogueFillOps(
-        plan.instances.map((inst, i): CatalogueCopy => ({
-          rows: byPage.get(pages[i] ?? "") ?? new Map(),
-          values: inst.values,
-        })),
-      );
-      if (fill.ops.length > 0) {
-        const out = await host.document.mutate({
-          op: "batch",
-          args: { ops: fill.ops },
-        });
-        if (!out.applied) return fail(tr(M.refused, { reason: refusal(out) }));
-        undoSteps += 1;
-      }
-      const missing = Object.values(fill.missing).flat().length;
+      const n = made.copies;
+      const missing = made.missing.reduce((k, m) => k + m.fields.length, 0);
       const message =
-        tr(M.done, { instances: n, records: plan.totalRecords }) +
-        (missing > 0 ? ` ${tr(M.missingFields, { count: missing })}` : "");
+        n === 0
+          ? tr(M.emptied)
+          : tr(M.done, { instances: n, records: plan.totalRecords }) +
+            (missing > 0 ? ` ${tr(M.missingFields, { count: missing })}` : "");
       ctx.setMessage(message);
       ctx.emit();
       return {
         ok: true,
-        pages,
+        pages: made.pages,
         instances: n,
         records: plan.totalRecords,
-        undoSteps,
+        undoSteps: 1,
         problems: [],
         message,
       };

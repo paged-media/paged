@@ -133,6 +133,27 @@ catalogue on an unmarked page is told that an author makes it first.
   page grant through the template message or a host. A filler's catalogue therefore needs an
   author's template that opened its page.
 
+## Amendment — 2026-12-14: the engine writes the catalogue (PM-0023 D9)
+
+The catalogue's pages and fields are written by the engine, no longer by this module's
+TypeScript: `paged_merge::catalogue` (engine ADR 1385 amendment, the composition's page kind)
+labels the template page, replaces the last run's copies, copies the page once per further
+instance and fills each copy through the template form's own lowering
+(`lower_template_fields_in`). The session plans the catalogue as before (`plan_catalogue`,
+refused values reported per instance and field before anything is written) and hands the plan
+to `doc.dataCompose({ page, plan })` through `host.model`; `data-host-model`'s
+`catalogueFillOps` and `fieldValueOps` are removed. A run is **one** undo step, not two. A
+refusal of the template's policy is named from the engine's (`not permitted: <permission> on
+<target>`), so a filler reads the same sentence as before.
+
+The bound template fields and the catalogues made are kept in the engine's recipe too
+(`DocumentPayload::catalogue`, written from the session before each save, read back when the
+session part has none), so the document's label carries them: `paged data compose --page P` makes
+a catalogue headless from them (or from fields given with `--field`), and every `paged data
+apply` makes the kept catalogues again over its records. Consequence 1 still holds: the
+constraint checks are the engine's at the write too, so a value the plan let through and the
+field refuses fails the whole run with nothing written.
+
 ## Related
 
 - [ADR 554](554-record-flow-pagination.md) — the record numbering and grouping a catalogue shares

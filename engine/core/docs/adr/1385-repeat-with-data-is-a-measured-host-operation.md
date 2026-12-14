@@ -126,3 +126,35 @@ nine copies on two pages), `each_copys_picture_is_linked_from_its_record` (the l
 the source; an apply places the pictures again) and `data_compose.rs`'s
 `a_preview_measures_the_copies_and_writes_nothing` and
 `a_copys_picture_placeholder_is_linked_to_its_records_picture`.
+
+## Amendment — 2026-12-14: a catalogue is the composition's second kind
+
+PM-0023 D5 names the composition's kinds: a group repeated (this record) and a page repeated. The
+page kind is data ADR 560's catalogue, until now written by the data module's TypeScript; it is
+now written by the engine (D9) and reached the same way as the group kind.
+
+- `paged_merge::catalogue(model, page, copies, preview)` makes the catalogue of a template page:
+  the page labelled `{ catalogue: <page id> }`, the last run's copies (the pages carrying that
+  label) removed, the page copied once per further instance, and each copy's template fields
+  filled through `CanvasModel::lower_template_fields_in`, the template form's own lowering
+  (engine ADR 1001) over the fields on that copy. One undo step; an error takes everything
+  back; a preview writes in a copy. `copies_from_plan` reads a data engine's catalogue plan;
+  a value the plan refused, or a column it does not know, is an error naming the first.
+- `paged data compose --page P --query Q [--field FIELD=EXPR]… [--by COLUMN]…` and
+  `DataComposeOptions { page, fields, by }` plan the catalogue on the host from the recipe's
+  bound template fields (and those given, which join them) over the run's records
+  (`plan_catalogue`), then write it. The catalogue is kept in the recipe beside the layouts
+  (`DocumentPayload::catalogue`: the bound fields and each page's last run; the label reader
+  restores it), so `paged data apply`, `candidate` and `publish` make every kept catalogue
+  again as their last step (`catalogues` in the report; a failure fails the run and is
+  `data.layout.failed` with the item `page:<id>`), and `paged data compose` with no group and no
+  page makes every kept layout and catalogue.
+- `doc.dataCompose({ page, plan })` writes a plan a plug-in's data engine made on the document's
+  model, with no host: how the editor's catalogue runs (data ADR 560 amendment).
+
+Tests: `paged-script` `data_catalogue.rs` (a plan written onto copies of the template page, the
+second run replacing the first's copies; a refused value and a value longer than the field
+allows writing no page), `paged-cli` `catalogue.rs` (eight copies from the lighting fixture's
+products, the kept catalogue made again by an apply of the next data with nine, and previewed by
+a compose with no page), `core::layouts::tests` (the catalogue read in the shape the editor's
+session part saved it and written back) and `paged-preflight`'s data rules.

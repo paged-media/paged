@@ -521,7 +521,17 @@ impl CanvasModel {
         &self,
         values: &[TemplateFieldValue],
     ) -> Result<Mutation, Vec<TemplateFieldProblem>> {
-        let fields = self.template_fields();
+        self.lower_template_fields_in(&self.template_fields(), values)
+    }
+
+    /// [`Self::lower_template_fields`] onto `fields`, some of the document's
+    /// rows: a catalogue fills each copy of its template page through the
+    /// fields on that copy (data ADR 560), each name's first row there.
+    pub fn lower_template_fields_in(
+        &self,
+        fields: &[TemplateFieldSummary],
+        values: &[TemplateFieldValue],
+    ) -> Result<Mutation, Vec<TemplateFieldProblem>> {
         let mut problems = Vec::new();
         let mut ops = Vec::new();
         for TemplateFieldValue { name, value } in values {

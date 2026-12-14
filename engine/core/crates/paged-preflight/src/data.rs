@@ -23,8 +23,9 @@
 //! `data.override.conflict` (kept text whose data changed since, engine ADR
 //! 1387), `data.binding.notHeadless` (a binding the headless lane cannot write),
 //! `data.layout.failed` (a repeat layout the run could not compose, engine ADR
-//! 1385), `data.query.failed` and `data.source.missing`. Every one withholds a
-//! strict run (engine ADR 1383).
+//! 1385, or a catalogue it could not make, data ADR 560), `data.query.failed`
+//! and `data.source.missing`. Every one withholds a strict run (engine ADR
+//! 1383).
 
 use serde_json::Value;
 
@@ -136,6 +137,23 @@ pub fn data_findings(apply: &Value) -> Vec<Finding> {
         });
         out.push(f);
     }
+    for c in apply["catalogues"].as_array().into_iter().flatten() {
+        let Some(why) = c["error"].as_str() else {
+            continue;
+        };
+        let page = c["page"].as_str().unwrap_or("?");
+        let mut f = finding(
+            "data.layout.failed",
+            FindingSeverity::Error,
+            format!("the catalogue of page {page} was not made: {why}"),
+        );
+        f.item = Some(format!("page:{page}"));
+        f.context = Some(FindingContext {
+            query: c["query"].as_str().map(str::to_string),
+            ..FindingContext::default()
+        });
+        out.push(f);
+    }
     out
 }
 
@@ -200,6 +218,9 @@ mod tests {
                 { "layout": "u4", "query": "q", "copies": 2 },
                 { "layout": "u9", "query": "q", "error": "copy 1 is 60.0 pt tall; a page holds 38.0 pt" },
             ],
+            "catalogues": [
+                { "page": "usp", "query": "q", "error": "2, field title: a value is required" },
+            ],
         })
     }
 
@@ -218,8 +239,14 @@ mod tests {
                 ("data.binding.failed", FindingSeverity::Error),
                 ("data.binding.notHeadless", FindingSeverity::Warning),
                 ("data.layout.failed", FindingSeverity::Error),
+                ("data.layout.failed", FindingSeverity::Error),
             ]
         );
+        assert_eq!(
+            f[7].message,
+            "the catalogue of page usp was not made: 2, field title: a value is required"
+        );
+        assert_eq!(f[7].item.as_deref(), Some("page:usp"));
         assert_eq!(
             f[6].message,
             "the repeat layout of group u9 was not composed: copy 1 is 60.0 pt tall; a page holds 38.0 pt"
@@ -254,7 +281,7 @@ mod tests {
         };
         add_data(&mut report, &apply());
         assert!(!report.ok);
-        assert_eq!((report.errors, report.warnings), (7, 1));
+        assert_eq!((report.errors, report.warnings), (8, 1));
         assert_eq!(
             report.findings[0].context.as_ref().unwrap().key.as_deref(),
             Some("sku=P-101")

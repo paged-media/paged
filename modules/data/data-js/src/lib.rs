@@ -413,6 +413,20 @@ mod wasm {
             to_js_json(&self.session.layouts())
         }
 
+        /// Keep the catalogues in the recipe (data ADR 560): `{ fields: [{
+        /// field, query, expr, invert? }], runs: { <page>: { page, query,
+        /// mode, by? } } }`, in place of what it kept, so a data run makes
+        /// them again. Throws why when it cannot be read.
+        pub fn set_catalogue(&mut self, catalogue: JsValue) -> Result<(), JsValue> {
+            *self.session.catalogue_mut() = from_js(catalogue)?;
+            Ok(())
+        }
+
+        /// The recipe's catalogues (`{ fields, runs }`).
+        pub fn catalogue(&self) -> Result<JsValue, JsValue> {
+            to_js_json(self.session.catalogue())
+        }
+
         /// Define query `id` as a view of a query or table (data ADR 568:
         /// `{ base, filter?, match?, sort?, keys? }`); its SQL is compiled from
         /// the view. Throws why when it cannot be, and nothing changes.

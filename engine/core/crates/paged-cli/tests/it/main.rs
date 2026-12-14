@@ -4,6 +4,7 @@
 //! its own process. A new test file goes here and gets a `mod` line below.
 
 mod authoring_chain;
+mod catalogue;
 mod cli_script_parity;
 mod cli_surface;
 mod comments_cli;

@@ -40,6 +40,7 @@
 //! of half an em per character where no font is loaded), takes more lines
 //! than the frame holds.
 
+pub mod catalogue;
 pub mod compose;
 pub mod template;
 pub mod write;
@@ -60,6 +61,7 @@ use paged_canvas::element_selection::ElementId;
 use paged_canvas::CanvasModel;
 use serde::{Deserialize, Serialize};
 
+pub use catalogue::{catalogue, copies_from_plan, fields_on_page, CatalogueCopy};
 pub use compose::{compose, ComposeSpec};
 pub use template::{read_template, MergeTemplate, ReadTemplate};
 pub use write::{merge_batch, MergeLabel, TemplateUse, WriteOptions, LABEL_KEY};

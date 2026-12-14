@@ -623,9 +623,9 @@ impl DataOverrideOptions {
     }
 }
 
-/// Repeat a group once per record (engine ADR 1385): `paged data compose`'s
-/// flags fill it; a script's `doc.dataCompose(options)` object deserialises
-/// into it.
+/// Repeat a group once per record (engine ADR 1385), or a template page (a
+/// catalogue, data ADR 560): `paged data compose`'s flags fill it; a
+/// script's `doc.dataCompose(options)` object deserialises into it.
 #[derive(Debug, Clone, Default, PartialEq, Serialize, Deserialize)]
 #[serde(default, rename_all = "camelCase", deny_unknown_fields)]
 pub struct DataComposeOptions {
@@ -637,8 +637,23 @@ pub struct DataComposeOptions {
     pub locale: Option<String>,
     /// The origins remote images may be fetched from.
     pub allow_origins: Vec<String>,
-    /// The template group's id; empty: every layout the recipe keeps.
+    /// The template group's id; empty (and no `page`): every layout and
+    /// catalogue the recipe keeps.
     pub group: String,
+    /// A catalogue's template page (data ADR 560), in place of a group: the
+    /// page repeated once per record (or group of records), each copy's
+    /// template fields filled from its instance.
+    pub page: String,
+    /// A catalogue's fields bound by this run, field → expression over the
+    /// query's record; kept with the recipe's other bound fields.
+    pub fields: std::collections::BTreeMap<String, String>,
+    /// A catalogue's grouping: one copy per group of these columns' values
+    /// (none: one copy per record).
+    pub by: Vec<String>,
+    /// A catalogue's plan, as the data engine made it (`plan_catalogue`):
+    /// written on the document's model with no host and no sources, how a
+    /// plug-in makes the catalogue its data engine planned.
+    pub plan: Option<serde_json::Value>,
     /// The query whose records the copies show, in its order; empty: the
     /// one the recipe keeps for the group.
     pub query: String,
@@ -675,7 +690,7 @@ impl DataComposeOptions {
     /// the one the recipe keeps for the group).
     pub fn spec(&self) -> Result<paged_merge::ComposeSpec, String> {
         if self.group.is_empty() {
-            return Err("name the group to repeat".into());
+            return Err("name the group to repeat, or a catalogue's page".into());
         }
         let gap = |v: Option<f64>, what: &str| match v {
             Some(g) if !(g.is_finite() && g >= 0.0) => {

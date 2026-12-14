@@ -842,7 +842,10 @@ pub const OPTION_MAPS: &[OptionMap] = &[
         host_type: "DataComposeOptions",
         fields: &[
             ("group", &["group"]),
+            ("page", &["page"]),
             ("query", &["query"]),
+            ("field", &["fields"]),
+            ("by", &["by"]),
             ("columns", &["columns"]),
             ("column-gap", &["columnGapPt"]),
             ("row-gap", &["rowGapPt"]),
@@ -864,6 +867,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             (
                 "key",
                 "with --source the recipe's query names its key fields; key goes with records",
+            ),
+            (
+                "plan",
+                "the command line plans a catalogue from the document's bound fields over \
+                 --source; a plug-in hands the plan its data engine made",
             ),
         ],
         not_options: &[

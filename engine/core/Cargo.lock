@@ -4693,6 +4693,7 @@ dependencies = [
  "paged-canvas-wasm",
  "paged-color",
  "paged-compose",
+ "paged-data-bind",
  "paged-data-core",
  "paged-data-session",
  "paged-data-store",

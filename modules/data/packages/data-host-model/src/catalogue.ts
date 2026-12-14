@@ -16,21 +16,15 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// ADR 560 — a catalogue's values as mutations. The engine (data-bind
-// `resolve_catalogue`) has decided every field's value per instance and
-// refused the ones the template's constraints forbid; this writes them the
-// way the canvas engine writes a template form (`lower_template_fields`,
-// engine ADR 1001), so a field filled by data is indistinguishable from one
-// filled by hand:
-//
-//   text        the new text inserted before the old, then the old deleted
-//               after it, so the text keeps the first run's style;
-//   image       `placeImage` with the field's fit;
-//   visibility  the item's own `elementVisible`.
-//
-// Data in, mutations out: no expression, value or constraint is decided here.
+// ADR 560 — what a catalogue's values are. The data engine (data-bind
+// `resolve_catalogue`) decides every field's value per instance and refuses
+// the ones the template's constraints forbid; the canvas engine writes them
+// (`paged_merge::catalogue`, through `doc.dataCompose({ page, plan })`) the
+// way it writes a template form (`lower_template_fields`, engine ADR 1001),
+// so a field filled by data is indistinguishable from one filled by hand.
+// These are the shapes the bundle reads on the way.
 
-import type { ElementId, Mutation, Value } from "@paged-media/plugin-api";
+import type { ElementId } from "@paged-media/plugin-api";
 
 /** A row of the engine's `templateFields` collection, as far as a catalogue
  *  reads it. */
@@ -84,87 +78,4 @@ export interface CataloguePlan {
   instances: CatalogueInstance[];
   totalRecords: number;
   unknownColumns?: string[];
-}
-
-/** Characters as the engine counts them (Unicode scalar values). */
-const chars = (s: string): number => [...s].length;
-
-/** The mutations that give `row` its `value`; empty when the value leaves
- *  the field as it is or does not fit the field's kind. */
-export function fieldValueOps(
-  row: TemplateFieldRow,
-  value: CatalogueValue,
-): Mutation[] {
-  const kind = catalogueFieldKind(row.field.kind);
-  if (kind === "text" && value.outcome === "text") {
-    if (!row.storyId) return [];
-    const len = chars(value.text);
-    const old = row.value?.kind === "text" ? chars(row.value.text) : 0;
-    const ops: Mutation[] = [];
-    if (len > 0)
-      ops.push({
-        op: "insertText",
-        args: { storyId: row.storyId, offset: 0, text: value.text },
-      });
-    if (old > 0)
-      ops.push({
-        op: "deleteRange",
-        args: { storyId: row.storyId, start: len, end: len + old },
-      });
-    return ops;
-  }
-  if (kind === "image" && value.outcome === "image")
-    return [
-      {
-        op: "placeImage",
-        args: {
-          elementId: row.targetId,
-          uri: value.uri,
-          fit: row.field.constraints?.fit ?? null,
-        },
-      },
-    ];
-  if (kind === "visibility" && value.outcome === "visible" && row.elementId)
-    return [
-      {
-        op: "setElementProperty",
-        args: {
-          elementId: row.elementId,
-          path: "elementVisible",
-          value: { type: "bool", value: value.visible } satisfies Value,
-        },
-      },
-    ];
-  return [];
-}
-
-/** One copy of the template: its fields by name, and the values the
- *  instance gives them. */
-export interface CatalogueCopy {
-  rows: ReadonlyMap<string, TemplateFieldRow>;
-  values: readonly CatalogueFieldValue[];
-}
-
-export interface CatalogueFill {
-  ops: Mutation[];
-  /** `copy index → field names` the copy does not have. */
-  missing: Record<number, string[]>;
-}
-
-/** Every copy's writes, in copy order, for ONE batch. */
-export function catalogueFillOps(
-  copies: readonly CatalogueCopy[],
-): CatalogueFill {
-  const out: CatalogueFill = { ops: [], missing: {} };
-  copies.forEach((copy, i) => {
-    for (const v of copy.values) {
-      const row = copy.rows.get(v.field);
-      if (!row) {
-        (out.missing[i] ??= []).push(v.field);
-        continue;
-      }
-      out.ops.push(...fieldValueOps(row, v));
-    }
-  });
-  return out;
 }

@@ -620,10 +620,28 @@ pub(crate) fn data_override(_: &JsValue, args: &[JsValue], ctx: &mut Context) ->
 /// (engine ADR 1385): each copy filled, measured and set in columns and rows
 /// onto the pages it takes; one undo step. With `options.records` (records
 /// given whole, and `key`, the fields naming one) it composes on the
-/// document's model with no host, how a plug-in repeats what it queried.
+/// document's model with no host, how a plug-in repeats what it queried;
+/// with `page`, a catalogue (data ADR 560), and with `page` and `plan` (a
+/// data engine's catalogue plan) one written on the model with no host.
 pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let opts: paged_host_api::DataComposeOptions =
         options(args.get_or_undefined(0), "dataCompose", ctx)?;
+    if let Some(plan) = &opts.plan {
+        // A catalogue's plan, as a data engine made it: written on the
+        // document's model, no host (data ADR 560).
+        if opts.page.is_empty() {
+            return Err(throw(
+                "invalidOptions",
+                "name the catalogue's template page",
+                ctx,
+            ));
+        }
+        let copies = paged_merge::copies_from_plan(plan).map_err(|e| throw("refused", e, ctx))?;
+        let report =
+            crate::with_model(|m| paged_merge::catalogue(m, &opts.page, &copies, opts.preview))
+                .map_err(|e| throw("composeFailed", e, ctx))?;
+        return json_value(&report, ctx);
+    }
     if let Some(records) = opts.records.clone() {
         // Records given whole: composed on the document's model, no host.
         let spec = opts.spec().map_err(|e| throw("invalidOptions", e, ctx))?;

@@ -353,9 +353,16 @@ pub fn restore_from_labels(
     payload.insert("templates".into(), Value::Array(templates));
     payload.insert("bindings".into(), Value::Array(bindings));
     if let Some(r) = document_recipe {
-        // Views (data ADR 568), overrides (engine ADR 1387) and repeat
-        // layouts (engine ADR 1385) are the document's alone.
-        for key in ["variables", "locales", "views", "overrides", "layouts"] {
+        // Views (data ADR 568), overrides (engine ADR 1387), repeat layouts
+        // (engine ADR 1385) and catalogues (data ADR 560) are the document's alone.
+        for key in [
+            "variables",
+            "locales",
+            "views",
+            "overrides",
+            "layouts",
+            "catalogue",
+        ] {
             if let Some(v) = r.get(key).filter(|v| !v.is_null()) {
                 payload.insert(key.into(), v.clone());
             }

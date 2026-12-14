@@ -24,6 +24,7 @@ paged-merge = { path = "../paged-merge" }
 paged-data-core = { path = "../paged-data-core" }
 paged-data-store = { path = "../paged-data-store" }
 paged-data-session = { path = "../paged-data-session" }
+paged-data-bind = { path = "../paged-data-bind" }
 paged-introspect = { path = "../paged-introspect", default-features = false }
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }

@@ -125,7 +125,7 @@ fn mutate(model: &mut CanvasModel, m: Mutation, what: &str) -> Result<MutationOu
 
 /// A data label's `{v, data}` envelope, as paged.data writes it: JSON with
 /// every non-ASCII character escaped.
-fn envelope(data: Value) -> String {
+pub(crate) fn envelope(data: Value) -> String {
     let text = json!({ "v": 1, "data": data }).to_string();
     let mut out = String::with_capacity(text.len());
     let mut units = [0u16; 2];

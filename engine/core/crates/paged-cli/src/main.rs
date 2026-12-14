@@ -308,7 +308,10 @@ fn main() -> Result<()> {
             paged_cli::cli::DataCommand::Compose {
                 doc,
                 group,
+                page,
                 query,
+                fields,
+                by,
                 columns,
                 column_gap,
                 row_gap,
@@ -329,7 +332,10 @@ fn main() -> Result<()> {
                 &assets,
                 &paged_cli::data::ComposeArgs {
                     group: group.as_deref(),
+                    page: page.as_deref(),
                     query: query.as_deref(),
+                    fields: &fields,
+                    by: &by,
                     columns,
                     column_gap,
                     row_gap,

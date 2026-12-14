@@ -321,6 +321,9 @@ pub struct DocumentPayload {
     /// The repeat layouts (engine ADR 1385), by group. Omitted when empty.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub layouts: Vec<layouts::RepeatLayout>,
+    /// The catalogues (data ADR 560): fields bound, runs made. Omitted when empty.
+    #[serde(default, skip_serializing_if = "layouts::Catalogue::is_empty")]
+    pub catalogue: layouts::Catalogue,
 }
 
 /// A transform (data ADR 562): `source` is a function expression
@@ -501,8 +504,9 @@ pub struct DataSession {
     views: BTreeMap<String, data_store::QueryView>,
     /// The overrides, in the order made (`core/overrides.rs`).
     overrides: Vec<overrides::Override>,
-    /// The repeat layouts, in the order made (`core/layouts.rs`).
+    /// The repeat layouts, in the order made, and the catalogues (`core/layouts.rs`).
     layouts: Vec<layouts::RepeatLayout>,
+    catalogue: layouts::Catalogue,
 }
 
 impl DataSession {
@@ -529,6 +533,7 @@ impl DataSession {
             views: BTreeMap::new(),
             overrides: Vec::new(),
             layouts: Vec::new(),
+            catalogue: Default::default(),
         }
     }
 
@@ -1569,9 +1574,8 @@ impl DataSession {
         }
     }
 
-    /// A per-record binding's display text for record `record`, WITHOUT
-    /// re-linking it (a preview must not change a sync decision). `None` for a
-    /// kind with no single display text.
+    /// A per-record binding's display text for record `record`, WITHOUT re-linking it (a preview
+    /// must not change a sync decision). `None` for a kind with no single display text.
     pub fn preview_display(
         &self,
         id: &BindingId,
@@ -1615,12 +1619,11 @@ impl DataSession {
             .collect()
     }
 
-    /// ADR 558 — resolve every PROPERTY binding (and, with `with_visibility`,
-    /// every visibility binding re-expressed as its `elementVisible` triple)
-    /// over stabilized record `record`, for ONE apply. `ids` narrows it to
-    /// those bindings (`None` = all). A pinned or overridden binding is not
-    /// resolved: it answers `keep` (the non-destructive policy, §8). The
-    /// host turns every `write` into ONE `host.objects.batch`.
+    /// ADR 558 — resolve every PROPERTY binding (and, with `with_visibility`, every visibility
+    /// binding re-expressed as its `elementVisible` triple) over stabilized record `record`, for
+    /// ONE apply. `ids` narrows it to those bindings (`None` = all). A pinned or overridden binding
+    /// is not resolved: it answers `keep` (the non-destructive policy, §8). The host turns every
+    /// `write` into ONE `host.objects.batch`.
     pub fn resolve_properties_at(
         &mut self,
         record: usize,
@@ -1700,11 +1703,10 @@ impl DataSession {
         out
     }
 
-    /// The **remote invalidation key** (§6.2/§8, the M1 remote slice): the
-    /// content-addressed key for a defined remote source over caller-supplied
-    /// bytes. The bundle fetches the bytes (edit-time, post-consent, D-03) and
-    /// hands them here — the engine validates the descriptor (no embedded
-    /// credentials, http(s) only) and computes the deterministic key; it never
+    /// The **remote invalidation key** (§6.2/§8, the M1 remote slice): the content-addressed key
+    /// for a defined remote source over caller-supplied bytes. The bundle fetches the bytes
+    /// (edit-time, post-consent, D-03) and hands them here — the engine validates the descriptor
+    /// (no embedded credentials, http(s) only) and computes the deterministic key; it never
     /// fetches. Returned as a hex string (the stamp the bundle records).
     pub fn remote_invalidation_key(
         &self,
@@ -1775,6 +1777,7 @@ impl DataSession {
             views: self.views.clone(),
             overrides: self.overrides.clone(),
             layouts: self.layouts.clone(),
+            catalogue: self.catalogue.clone(),
         }
     }
 
@@ -1823,16 +1826,16 @@ impl DataSession {
         s.views = payload.views;
         s.overrides = payload.overrides;
         s.layouts = payload.layouts;
+        s.catalogue = payload.catalogue;
         s
     }
 
-    /// Replace this session's recipe with a saved payload — the in-place twin
-    /// of [`DataSession::from_payload`], for a host that already holds a session
-    /// (the bundle restoring a document's `paged.data/session` part). The
-    /// injected `today` and the formatting locale are kept: neither is part of
-    /// the recipe. Everything derived from the old recipe goes with it: ingested
-    /// results, sync states and the change-report baseline start fresh, exactly
-    /// as they do for a session built by `from_payload`.
+    /// Replace this session's recipe with a saved payload — the in-place twin of
+    /// [`DataSession::from_payload`], for a host that already holds a session (the bundle restoring
+    /// a document's `paged.data/session` part). The injected `today` and the formatting locale are
+    /// kept: neither is part of the recipe. Everything derived from the old recipe goes with it:
+    /// ingested results, sync states and the change-report baseline start fresh, exactly as they do
+    /// for a session built by `from_payload`.
     pub fn load_payload(&mut self, payload: DocumentPayload) {
         let locale = self.engine.locale();
         // The store is the data, not the recipe: its tables stay (an undo
@@ -1861,10 +1864,9 @@ impl DataSession {
     // no Illustrator variable counterpart and are deliberately NOT projected — a palette row you
     // cannot capture is worse than an absent one.
 
-    /// Upsert a declaration for every bindable binding. Idempotent; never
-    /// removes an imported declaration whose binding does not exist yet (that is
-    /// the "library first, artwork second" workflow, and dropping it would lose
-    /// the author's import).
+    /// Upsert a declaration for every bindable binding. Idempotent; never removes an imported
+    /// declaration whose binding does not exist yet (that is the "library first, artwork second"
+    /// workflow, and dropping it would lose the author's import).
     pub fn sync_variable_declarations(&mut self) {
         for def in &self.bindings {
             let kind = binding_kind_tag(&def.binding);
@@ -2117,11 +2119,10 @@ fn binding_kind_tag(binding: &Binding) -> &'static str {
     binding.kind_name()
 }
 
-/// Capture one lowered output as a data-set value, when its shape matches the
-/// declared trait. `None` when the lowering produced nothing capturable — an
-/// image that resolved to no placeable reference, or a lowering of the wrong
-/// kind for the declaration (which means the binding changed kind under the
-/// declaration; the next `sync_variable_declarations` re-types it).
+/// Capture one lowered output as a data-set value, when its shape matches the declared trait.
+/// `None` when the lowering produced nothing capturable — an image that resolved to no placeable
+/// reference, or a lowering of the wrong kind for the declaration (which means the binding changed
+/// kind under the declaration; the next `sync_variable_declarations` re-types it).
 fn capture_value(var_trait: VarTrait, lowered: &LoweredOutput) -> Option<DataSetValue> {
     match (var_trait, lowered) {
         (VarTrait::TextContent, LoweredOutput::Variable(v)) => Some(DataSetValue::Text {
@@ -2149,10 +2150,9 @@ fn capture_value(var_trait: VarTrait, lowered: &LoweredOutput) -> Option<DataSet
     }
 }
 
-/// The URI/path a resolved image reference captures as. Inline bytes and asset
-/// ids have no library-portable spelling (a variable library is a text file
-/// naming external artwork), so they capture as `None` rather than as a fake
-/// path.
+/// The URI/path a resolved image reference captures as. Inline bytes and asset ids have no
+/// library-portable spelling (a variable library is a text file naming external artwork), so they
+/// capture as `None` rather than as a fake path.
 fn image_href(reference: &data_core::ImageReference) -> Option<String> {
     match reference {
         data_core::ImageReference::Uri { uri } => Some(uri.clone()),
@@ -2272,10 +2272,9 @@ fn to_flow_groups(rf: &ResolvedRecordFlow) -> Vec<FlowGroup> {
 }
 
 impl DataSession {
-    /// Plan a catalogue (ADR 560): the template's fields, each with its
-    /// bound expression, filled once per record (or per group) of a query's
-    /// result. The bundle duplicates the template's pages and writes the
-    /// values. Errors when the query has no ingested result.
+    /// Plan a catalogue (ADR 560): the template's fields, each with its bound expression, filled
+    /// once per record (or per group) of a query's result. The bundle duplicates the template's
+    /// pages and writes the values. Errors when the query has no ingested result.
     pub fn plan_catalogue(
         &self,
         query_id: &QueryId,

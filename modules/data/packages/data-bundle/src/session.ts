@@ -131,6 +131,7 @@ import { candidates, type CandidateMethods } from "./candidates";
 import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
 import { repeat, type RepeatMethods } from "./repeat";
 import {
+  catalogueKeeper,
   catalogueMethods,
   emptyCatalogueState,
   type CatalogueMethods,
@@ -1150,6 +1151,7 @@ export function createSession(
   let appliedSet: string | null = null;
   // ADR 560: template fields bound to the data, and the catalogues made.
   const catalogue = emptyCatalogueState();
+  const catalogueKeep = catalogueKeeper(catalogue);
   /** Keep how many records a query delivered (and a stepped-to record
    *  within them). */
   function keepRecordCount(queryId: string, n: number): number {
@@ -1311,6 +1313,7 @@ export function createSession(
    *  save (the engine never booted, so nothing was defined). */
   async function buildPersisted(): Promise<PersistedSession | null> {
     if (!engine) return null;
+    catalogueKeep.handOver(engine); // data ADR 560: the label carries them
     const payload = engine.payload();
     lastPayload = payload;
     const sync: PersistedSession["sync"] = [];
@@ -1405,14 +1408,7 @@ export function createSession(
       ...(assetColumns.size > 0
         ? { assets: Object.fromEntries(assetColumns) }
         : {}),
-      ...(catalogue.fields.length > 0 || Object.keys(catalogue.runs).length > 0
-        ? {
-            catalogue: {
-              fields: catalogue.fields.map((f) => ({ ...f })),
-              runs: { ...catalogue.runs },
-            },
-          }
-        : {}),
+      ...catalogueKeep.saved(),
     };
   }
 
@@ -2228,8 +2224,7 @@ export function createSession(
     lastRuns.clear();
     previewAt.clear();
     appliedSet = null;
-    catalogue.fields.length = 0;
-    for (const k of Object.keys(catalogue.runs)) delete catalogue.runs[k];
+    catalogueKeep.reset();
     bindingKinds.clear();
     visibilityTargets.clear();
     imageTargets.clear();
@@ -2480,8 +2475,7 @@ export function createSession(
     for (const [q, n] of Object.entries(saved.preview ?? {}))
       previewAt.set(q, n);
     appliedSet = saved.dataSet ?? null;
-    catalogue.fields.push(...(saved.catalogue?.fields ?? []));
-    Object.assign(catalogue.runs, saved.catalogue?.runs ?? {});
+    catalogueKeep.restore(saved.catalogue, recipe);
 
     assetColumns.clear();
     for (const [k, d] of Object.entries(saved.assets ?? {}))

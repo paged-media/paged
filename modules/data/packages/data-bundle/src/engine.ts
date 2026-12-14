@@ -211,6 +211,9 @@ export interface DataEngineLike {
   set_layout?(layout: unknown): void;
   remove_layout?(group: string): boolean;
   layouts?(): unknown;
+  /** The catalogues kept in the recipe (data ADR 560): `{ fields, runs }`. */
+  set_catalogue?(catalogue: unknown): void;
+  catalogue?(): unknown;
   /** ADR 560: plan a catalogue (`CatalogueSpec` → `CataloguePlan`): per
    *  record or group, the value each bound template field takes. Optional:
    *  a wasm built before it lacks it. */

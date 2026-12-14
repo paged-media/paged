@@ -126,7 +126,11 @@ pub(super) struct Loaded {
 pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) -> Result<Loaded> {
     let recipe = read_recipe(session)?;
     let payload = recipe.document_payload().context("the document's recipe")?;
-    if bindings && payload.bindings.is_empty() && payload.layouts.is_empty() {
+    if bindings
+        && payload.bindings.is_empty()
+        && payload.layouts.is_empty()
+        && payload.catalogue.runs.is_empty()
+    {
         bail!("no bindings (no {DATA_LABEL_KEY} label in the document)");
     }
     let mut data = DataSession::from_payload(payload, run.today);
@@ -353,6 +357,8 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         false,
         super::compose::source_base(run).as_deref(),
     );
+    // And the catalogues it keeps (data ADR 560).
+    let catalogues = super::compose::catalogue_kept(session, &data, false);
 
     // A binding that failed makes the run a failure for a caller that
     // takes the document only whole (the command line exits non-zero).
@@ -368,6 +374,13 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             Some(format!(
                 "layout {} ({why})",
                 l["layout"].as_str().unwrap_or("?")
+            ))
+        }))
+        .chain(catalogues.iter().filter_map(|c| {
+            let why = c["error"].as_str()?;
+            Some(format!(
+                "catalogue {} ({why})",
+                c["page"].as_str().unwrap_or("?")
             ))
         }))
         .collect();
@@ -386,6 +399,9 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
     }
     if !layouts.is_empty() {
         report["layouts"] = json!(layouts);
+    }
+    if !catalogues.is_empty() {
+        report["catalogues"] = json!(catalogues);
     }
     Ok(report)
 }

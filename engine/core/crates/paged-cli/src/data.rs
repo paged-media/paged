@@ -517,7 +517,10 @@ pub fn publish(
 /// `paged data compose`'s arguments.
 pub struct ComposeArgs<'a> {
     pub group: Option<&'a str>,
+    pub page: Option<&'a str>,
     pub query: Option<&'a str>,
+    pub fields: &'a [String],
+    pub by: &'a [String],
     pub columns: Option<u32>,
     pub column_gap: Option<f64>,
     pub row_gap: Option<f64>,
@@ -532,8 +535,9 @@ pub struct ComposeArgs<'a> {
 }
 
 /// `paged data compose DOC [--group G [--query Q [--columns N] [--column-gap
-/// PT] [--row-gap PT]]] -o OUT` (engine ADR 1385): one layout, given or kept,
-/// or every kept one.
+/// PT] [--row-gap PT]] | --page P [--query Q [--field F=EXPR]… [--by C]…]]
+/// -o OUT` (engine ADR 1385, data ADR 560): one layout or catalogue, given
+/// or kept, or every kept one.
 pub fn compose(
     doc: &Path,
     assets: &DocumentOptions,
@@ -555,12 +559,29 @@ pub fn compose(
         image_fields.insert(frame.to_string(), field.to_string());
     }
     let image_base = a.image_base.map(|d| d.to_string_lossy().into_owned());
-    let what = match a.group {
-        None => paged_host::data::Compose::Kept {
+    let mut fields = std::collections::BTreeMap::new();
+    for spec in a.fields {
+        let (field, expr) = spec
+            .split_once('=')
+            .ok_or_else(|| anyhow!("--field wants FIELD=EXPR, got {spec:?}"))?;
+        fields.insert(field.to_string(), expr.to_string());
+    }
+    let what = match (a.group, a.page) {
+        (_, Some(page)) => paged_host::data::Compose::Page {
+            page: page.to_string(),
+            query: a.query.unwrap_or_default().to_string(),
+            fields,
+            by: a.by.to_vec(),
+            preview: a.preview,
+        },
+        (None, None) if a.query.is_some() => {
+            anyhow::bail!("--query reads the records of --group or of a catalogue's --page")
+        }
+        (None, None) => paged_host::data::Compose::Kept {
             preview: a.preview,
             image_base,
         },
-        Some(group) => paged_host::data::Compose::One(paged_host::data::ComposeSpec {
+        (Some(group), None) => paged_host::data::Compose::One(paged_host::data::ComposeSpec {
             group: group.to_string(),
             query: a.query.unwrap_or_default().to_string(),
             columns: a.columns.unwrap_or(1),
@@ -618,9 +639,23 @@ pub fn compose(
                 r["pages"].as_array().map_or(0, Vec::len)
             )
         };
+        // A catalogue's report names its page.
+        let line = |r: &serde_json::Value| match r["page"].as_str() {
+            Some(page) => format!(
+                "{}{} copies of page {page} over {} ({} record(s))",
+                if a.preview { "would make " } else { "" },
+                r["copies"],
+                r["query"].as_str().unwrap_or("?"),
+                r["records"]
+            ),
+            None => one(r),
+        };
         match report["layouts"].as_array() {
-            Some(all) => all.iter().for_each(|r| println!("{}", one(r))),
-            None => println!("{}", one(&report)),
+            Some(all) => all
+                .iter()
+                .chain(report["catalogues"].as_array().into_iter().flatten())
+                .for_each(|r| println!("{}", line(r))),
+            None => println!("{}", line(&report)),
         }
     }
     Ok(())

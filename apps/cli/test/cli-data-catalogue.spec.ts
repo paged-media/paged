@@ -126,7 +126,7 @@ describe("paged invoke media.paged.data.runCatalogue", () => {
       ok: true,
       instances: 3,
       records: 3,
-      undoSteps: 2,
+      undoSteps: 1,
     });
     expect(
       (await cli(["query", out, "page", DATA])).json.addresses,
