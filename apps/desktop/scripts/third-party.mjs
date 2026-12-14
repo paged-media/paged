@@ -51,7 +51,7 @@ import {
   writeFileSync,
 } from "node:fs";
 import { tmpdir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
@@ -137,12 +137,10 @@ const ENGINE_STEMS = [
   "paged_repo_wasm_bg",
 ];
 const NPM_WASM = [{ prefix: "ort-wasm", package: "onnxruntime-web" }];
-const stemOf = (file) =>
-  file
-    .split("/")
-    .pop()
-    .replace(/\.wasm$/, "")
-    .replace(/-[A-Za-z0-9_]{8}$/, "");
+// A built name is the stem, or the stem, a dash and Vite's content hash
+// (base64url, so the hash may hold a dash itself): the stem is matched as a
+// prefix, never by parsing the hash.
+const isStem = (name, stem) => name === stem || name.startsWith(`${stem}-`);
 
 // 3. npm: the editor's chunks, from their maps; the main process, from its inputs.
 const real = (path) => {
@@ -173,17 +171,16 @@ const mainPackages = npmPackages(
   (await buildMain()).map(real).filter((p) => p.includes("/node_modules/")),
 );
 
+const STEMS = [...ENGINE_STEMS, ...modules.map((m) => m.stem), "pdfium.esm"];
 const unnamed = built
   .filter((f) => f.endsWith(".wasm"))
-  .map(stemOf)
+  .map((f) => basename(f, ".wasm"))
   .filter(
-    (stem) =>
-      !ENGINE_STEMS.includes(stem) &&
-      !modules.some((m) => m.stem === stem) &&
-      stem !== "pdfium.esm" &&
+    (name) =>
+      !STEMS.some((stem) => isStem(name, stem)) &&
       !NPM_WASM.some(
         (w) =>
-          stem.startsWith(w.prefix) &&
+          name.startsWith(w.prefix) &&
           editorPackages.some((p) => p.name === w.package),
       ),
   );
