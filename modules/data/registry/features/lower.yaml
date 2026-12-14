@@ -140,6 +140,7 @@
   provenance:
     [
       "a NEW variable is placed by the engine's one variable writer (paged_merge::variable, PM-0023 D9), handed the lowered variables through doc.dataApply: the custom text variable paged:<binding id> is defined (or its contents set) and an instance inserted at the caret, at the start of the selected frame's story, or in a fresh frame per variable on the active page, one batch, one undo step; `paged data apply` sets the same definitions through the same writer",
+      "a record dropped on a design (editor ADR 291, placeRecord) replaces each <<field>> span of its text frames with an instance of that field's variable through the same writer (paged_merge::variable::replace_spans, doc.dataApply kind variableSpans): each variable defined once or its contents set, back to front per story, one batch and one undo step; the module's own text-variable op builders left with the move",
       "the refresh: the session refresh loop re-enumerates the document's fields and variables (fresh-read addresses) and hands only CHANGED values to the same engine writer (paged_merge::variable::write_values, doc.dataApply kind fieldValues): setFieldValue on a placeholder field of a document made before protocol 71, one Set on textVariableContents for a text variable, back to front per story, one batch, a refused write dropped and reported; it relinks the sync state",
     ]
   tests:

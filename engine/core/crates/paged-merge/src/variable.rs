@@ -253,6 +253,96 @@ fn write(
     }))
 }
 
+/// One `<<field>>` span of a story a record dropped on a design replaces
+/// (editor ADR 291): `[start, end)` in `story` becomes an instance of the
+/// variable `paged:<key>` showing `value`.
+#[derive(Debug, Clone, Copy)]
+pub struct Span<'a> {
+    pub binding: &'a str,
+    pub key: &'a str,
+    pub value: Option<&'a str>,
+    pub story: &'a str,
+    pub start: u32,
+    pub end: u32,
+}
+
+/// Replace every span with its variable, as one undo step: each variable
+/// defined once (or its contents set when the document defines it), the
+/// spans written back to front per story so that no replacement moves an
+/// offset a later one uses. The report (`placed`: each binding's story,
+/// offset, variable and whether it was created), or an error and nothing
+/// written.
+pub fn replace_spans(model: &mut CanvasModel, spans: &[Span<'_>]) -> Result<Value, String> {
+    if spans.is_empty() {
+        return Err("no span to replace".into());
+    }
+    if let Some(s) = spans.iter().find(|s| s.end < s.start) {
+        return Err(format!(
+            "the span of {} in {} ends before it starts",
+            s.key, s.story
+        ));
+    }
+    let mut ordered: Vec<&Span> = spans.iter().collect();
+    ordered.sort_by(|a, b| a.story.cmp(b.story).then(b.start.cmp(&a.start)));
+    let mut ops = Vec::with_capacity(ordered.len() * 3);
+    let mut ids: Vec<(&str, String)> = Vec::new();
+    let mut rows = Vec::with_capacity(ordered.len());
+    for s in ordered {
+        let mut created = false;
+        let id = match ids.iter().find(|(k, _)| *k == s.key) {
+            Some((_, id)) => id.clone(),
+            None => {
+                let text = contents(s.key, s.value);
+                let (id, fresh) = match defined(model, s.key) {
+                    Some(address) => {
+                        let id = id_of(&address);
+                        ops.push(set_contents(address, text));
+                        (id, false)
+                    }
+                    None => {
+                        ops.push(Mutation::CreateTextVariable {
+                            name: format!("{NAME_PREFIX}{}", s.key),
+                            contents: Some(text),
+                            text_before: None,
+                            text_after: None,
+                        });
+                        (format!("{SELF_PREFIX}{NAME_PREFIX}{}", s.key), true)
+                    }
+                };
+                created = fresh;
+                ids.push((s.key, id.clone()));
+                id
+            }
+        };
+        ops.push(Mutation::DeleteRange {
+            story_id: s.story.to_string(),
+            start: s.start,
+            end: s.end,
+            cell: None,
+        });
+        ops.push(Mutation::InsertField {
+            story_id: s.story.to_string(),
+            offset: s.start,
+            field: FieldKind::TextVariable {
+                variable_id: id.clone(),
+            },
+            content_offset: None,
+        });
+        rows.push(json!({
+            "binding": s.binding,
+            "key": s.key,
+            "story": s.story,
+            "offset": s.start,
+            "variable": id,
+            "created": created,
+        }));
+    }
+    model
+        .apply_mutation(&Mutation::Batch { ops })
+        .map_err(|e| format!("the fields were not placed: {e}"))?;
+    Ok(json!({ "placed": rows }))
+}
+
 /// Set the contents of the variable `paged:<key>` the document defines:
 /// the addresses written (every instance shows the new contents), none when
 /// the document defines no such variable, or an error and nothing written.

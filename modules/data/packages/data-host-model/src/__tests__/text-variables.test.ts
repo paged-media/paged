@@ -4,22 +4,18 @@
 import { describe, expect, it } from "bun:test";
 
 import {
-  createTextVariableMutation,
   dataSetPlan,
   encodeAddressPart,
   fieldWriteMutation,
-  insertTextVariableMutation,
   keyOfTextVariable,
   setTextVariableMutation,
   textVariableAddress,
   textVariableField,
-  textVariableId,
 } from "../index";
 
 describe("custom text variables (ADR 559) [data.bind.text-variables]", () => {
   it("binding k is the text variable paged:k, its Self InDesign's spelling [data.bind.text-variables]", () => {
-    expect(textVariableId("v_name")).toBe("dTextVariablenpaged:v_name");
-    expect(textVariableAddress(textVariableId("v_name"))).toBe(
+    expect(textVariableAddress("dTextVariablenpaged:v_name")).toBe(
       "textVariable:dTextVariablenpaged:v_name",
     );
     expect(keyOfTextVariable("dTextVariablenpaged:v_name")).toBe("v_name");
@@ -32,32 +28,7 @@ describe("custom text variables (ADR 559) [data.bind.text-variables]", () => {
     expect(keyOfTextVariable("dTextVariablenpaged:")).toBeNull();
   });
 
-  it("create, instance and Set ops [data.bind.text-variables]", () => {
-    expect(createTextVariableMutation("v", "Alpha")).toEqual({
-      op: "createTextVariable",
-      args: { name: "paged:v", contents: "Alpha" },
-    });
-    // An unresolved value shows <key>, as the placeholder field does.
-    expect(createTextVariableMutation("v", null)).toEqual({
-      op: "createTextVariable",
-      args: { name: "paged:v", contents: "<v>" },
-    });
-    expect(insertTextVariableMutation("$h:f", 0, textVariableId("v"))).toEqual({
-      op: "insertField",
-      args: {
-        storyId: "$h:f",
-        offset: 0,
-        field: { textVariable: { variableId: "dTextVariablenpaged:v" } },
-      },
-    });
-    // An InDesign save re-spells the Self: the instance names the id read.
-    expect(
-      insertTextVariableMutation("u1", 7, "dTextVariablenpaged-v", 9).args,
-    ).toMatchObject({
-      offset: 7,
-      contentOffset: 9,
-      field: { textVariable: { variableId: "dTextVariablenpaged-v" } },
-    });
+  it("a value is one Set on the text variable's contents [data.bind.text-variables]", () => {
     expect(
       setTextVariableMutation("dTextVariablenpaged:v", "v", "Beta"),
     ).toEqual({

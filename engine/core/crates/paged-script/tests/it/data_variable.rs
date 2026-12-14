@@ -349,3 +349,102 @@ fn the_document_label_rides_the_engine_s_write_in_its_undo_step__feat__data_plug
     assert!(r.get("label").is_none(), "{r:#}");
     assert_eq!(label(&model), None);
 }
+
+/// Two text frames, `<<name>> costs <<price>>` and `Total: <<price>>`: their
+/// stories.
+fn two_designs(model: &mut CanvasModel) -> (String, String) {
+    let (_, card) = frame_with(model, "<<name>> costs <<price>>");
+    let (_, total) = frame_with(model, "Total: <<price>>");
+    (card, total)
+}
+
+#[test]
+fn a_dropped_record_replaces_its_field_spans_with_variables_in_one_undo_step__feat__data_bind_text_variables(
+) {
+    let mut model = blank();
+    let (card, total) = two_designs(&mut model);
+    // Handed over front to back, a key in two stories: each span becomes an
+    // instance, the variable defined once.
+    let r = script(
+        &mut model,
+        &format!(
+            r#"console.log(JSON.stringify(lower({{ kind: "variableSpans", spans: [
+              {{ binding: "r-name", key: "name", value: "Chair", story: "{card}", start: 0, end: 8 }},
+              {{ binding: "r-price", key: "price", value: "12.00", story: "{card}", start: 15, end: 24 }},
+              {{ binding: "r-price", key: "price", value: "12.00", story: "{total}", start: 7, end: 16 }},
+            ] }})));"#
+        ),
+    );
+    let placed = r["placed"].as_array().expect("placed");
+    assert_eq!(placed.len(), 3, "{r:#}");
+    assert_eq!(text(&model, &card), "Chair costs 12.00");
+    assert_eq!(text(&model, &total), "Total: 12.00");
+    assert_eq!(
+        runs(&model, &card)
+            .into_iter()
+            .filter_map(|(v, t)| v.map(|v| (v, t)))
+            .collect::<Vec<_>>(),
+        vec![
+            ("dTextVariablenpaged:name".to_string(), "Chair".to_string()),
+            (PRICE.to_string(), "12.00".to_string()),
+        ]
+    );
+    assert_eq!(variables(&model), 2);
+    // Only the row that defined a variable says it created it.
+    let created: Vec<_> = placed.iter().filter(|p| p["created"] == true).collect();
+    assert_eq!(created.len(), 2, "{r:#}");
+    model.undo();
+    assert_eq!(text(&model, &card), "<<name>> costs <<price>>");
+    assert_eq!(text(&model, &total), "Total: <<price>>");
+    assert_eq!(variables(&model), 0);
+}
+
+#[test]
+fn a_dropped_record_reuses_a_variable_the_document_defines__feat__data_bind_text_variables() {
+    let mut model = blank();
+    let (card, _) = two_designs(&mut model);
+    script(
+        &mut model,
+        r#"console.log(JSON.stringify(lower({ binding: "price", variable: v("1.00"), page: pid })));"#,
+    );
+    assert_eq!(variables(&model), 1);
+    let r = script(
+        &mut model,
+        &format!(
+            r#"console.log(JSON.stringify(lower({{ kind: "variableSpans", spans: [
+              {{ key: "price", value: "12.00", story: "{card}", start: 15, end: 24 }},
+            ] }})));"#
+        ),
+    );
+    assert_eq!(r["placed"][0]["created"], false, "{r:#}");
+    assert_eq!(r["placed"][0]["variable"], PRICE, "{r:#}");
+    assert_eq!(variables(&model), 1);
+    // The definition's contents follow the record: every instance shows it.
+    assert_eq!(text(&model, &card), "<<name>> costs 12.00");
+}
+
+#[test]
+fn a_span_handover_names_what_it_lacks__feat__data_bind_text_variables() {
+    let mut model = blank();
+    let (card, _) = two_designs(&mut model);
+    let r = script(
+        &mut model,
+        &format!(
+            r#"const tried = (o) => {{ try {{ lower(o); return "written"; }} catch (e) {{ return String(e.message || e); }} }};
+            console.log(JSON.stringify({{
+              none: tried({{ kind: "variableSpans" }}),
+              empty: tried({{ kind: "variableSpans", spans: [] }}),
+              noRange: tried({{ kind: "variableSpans", spans: [{{ key: "k", story: "{card}" }}] }}),
+              reversed: tried({{ kind: "variableSpans", spans: [{{ key: "k", story: "{card}", start: 8, end: 2 }}] }}),
+            }}));"#
+        ),
+    );
+    let says = |k: &str, what: &str| {
+        assert!(r[k].as_str().unwrap().contains(what), "{k}: {r:#}");
+    };
+    says("none", "name the spans to replace");
+    says("empty", "no span to replace");
+    says("noRange", "names no range");
+    says("reversed", "ends before it starts");
+    assert_eq!(text(&model, &card), "<<name>> costs <<price>>");
+}

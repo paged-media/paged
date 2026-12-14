@@ -22,21 +22,11 @@
 // and record flows go to the engine's own writers instead (`doc.dataApply`
 // with `lowered`, PM-0023 D9), the ones `paged data apply` uses.
 
-import type {
-  BundleHost,
-  ElementId,
-  Mutation,
-  PageId,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 import {
-  createTextVariableMutation,
   dataSetBatch,
   idmlFit,
-  insertFieldMutation,
-  insertTextVariableMutation,
   placeableUri,
-  setTextVariableMutation,
-  textVariableId,
   type DataSetPlan,
   type IdmlFit,
   type ImageReference,
@@ -47,7 +37,6 @@ import {
   type RuleResult,
   type RuleTarget,
 } from "../../data-host-model/src";
-import { ownTextVariables, textVariablesOn } from "./text-variables";
 
 /** What one command's lowerings share: the active page, read once. */
 export interface LowerContext {
@@ -183,10 +172,9 @@ function errorText(error: unknown): string {
  *  (UTF-8 bytes of the runs plus one synthetic `\n` per paragraph boundary),
  *  while `insertField.offset`, `setFieldValue` and `placeholders()` count
  *  CHARS with no paragraph separators. The two agree only in the first
- *  paragraph of ASCII text. Engine protocol 69 takes the caret as
- *  `insertField.contentOffset` and converts it, so a caret point is sent as
- *  both (`insertFieldMutation`): a v69 engine lands it in any paragraph, an
- *  older one ignores `contentOffset` and lands early past the first. */
+ *  paragraph of ASCII text, so a caret point goes to the engine's variable
+ *  writer as `at.caret`, which it converts (`insertField.contentOffset`,
+ *  engine protocol 69). */
 function readCaret(
   host: BundleHost,
 ): { storyId: string; offset: number } | null {
@@ -303,51 +291,6 @@ export async function frameStory(
   return hit?.storyId ?? null;
 }
 
-/** What a variable is placed as (ADR 559): from engine protocol 71 a custom
- *  TEXT VARIABLE `paged:<key>` (InDesign keeps it), before that a placeholder
- *  field. `existing` maps the keys of our text variables already defined to
- *  their `Self`, so a second instance re-uses the definition instead of
- *  creating it twice (and finds it under the id an InDesign save gave it). */
-interface VariableCarrier {
-  textVariables: boolean;
-  existing: Map<string, string>;
-}
-
-/** Read the carrier once per placement command: no host call before
- *  protocol 71 (the detection answers from the object model's probe); one
- *  text-variable query from it on. */
-async function variableCarrier(host: BundleHost): Promise<VariableCarrier> {
-  if (!(await textVariablesOn(host)))
-    return { textVariables: false, existing: new Map() };
-  try {
-    return { textVariables: true, existing: await ownTextVariables(host) };
-  } catch {
-    return { textVariables: true, existing: new Map() };
-  }
-}
-
-/** The ops that place variable `key` at a point: the placeholder field, or
- *  (protocol 71) the text variable's definition — created, or its contents
- *  set when it exists — followed by an instance of it. */
-function placeVariableOps(
-  carrier: VariableCarrier,
-  storyId: string,
-  offset: number,
-  key: string,
-  value: string | null,
-  contentOffset?: number,
-): Mutation[] {
-  if (!carrier.textVariables)
-    return [insertFieldMutation(storyId, offset, key, value, contentOffset)];
-  const known = carrier.existing.get(key);
-  const id = known ?? textVariableId(key);
-  const head = known
-    ? setTextVariableMutation(id, key, value)
-    : createTextVariableMutation(key, value);
-  carrier.existing.set(key, id);
-  return [head, insertTextVariableMutation(storyId, offset, id, contentOffset)];
-}
-
 /** Place a lowered variable (D-01; ADR 559: the custom text variable
  *  `paged:<bindingKey>`) through the engine's variable writer, carrying the
  *  engine-resolved display as its value. Returns the `{storyId, offset}` it
@@ -395,9 +338,11 @@ export async function commitLoweredVariable(
 }
 
 /** Editor ADR 291, a record dropped on a design: each `<<field>>` span of
- *  the stories becomes a variable carrying its value, as ONE batch (one
- *  undo step). Spans go back to front per story, so a replacement moves no
- *  offset a later one uses. False when the host refused the batch. */
+ *  the stories becomes a variable carrying its value, written by the
+ *  engine's variable writer (PM-0023 D9; `doc.dataApply` with kind
+ *  `variableSpans`, `paged_merge::variable::replace_spans`) as ONE batch (one
+ *  undo step), the spans back to front per story so that a replacement moves
+ *  no offset a later one uses. False when the engine refused it. */
 export async function commitSpanVariables(
   host: BundleHost,
   spans: readonly {
@@ -409,27 +354,33 @@ export async function commitSpanVariables(
   }[],
 ): Promise<boolean> {
   if (spans.length === 0) return false;
-  const carrier = await variableCarrier(host);
-  const ordered = [...spans].sort((a, b) =>
-    a.storyId === b.storyId
-      ? b.start - a.start
-      : a.storyId.localeCompare(b.storyId),
-  );
-  const ops: Mutation[] = [];
-  for (const s of ordered)
-    ops.push(
-      {
-        op: "deleteRange",
-        args: { storyId: s.storyId, start: s.start, end: s.end },
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
+      host.log.warn("record: the engine cannot place the fields here");
+      return false;
+    }
+    await doc.dataApply({
+      lowered: {
+        kind: "variableSpans",
+        spans: spans.map((s) => ({
+          binding: s.key,
+          key: s.key,
+          value: s.value,
+          story: s.storyId,
+          start: s.start,
+          end: s.end,
+        })),
       },
-      ...placeVariableOps(carrier, s.storyId, s.start, s.key, s.value),
-    );
-  const outcome = await host.document.mutate({ op: "batch", args: { ops } });
-  if (!outcome.applied)
+    });
+    return true;
+  } catch (err) {
     host.log.warn(
-      `record: the fields were not placed (${String(errorText(outcome.error))})`,
+      `record: the fields were not placed (${err instanceof Error ? err.message : String(err)})`,
     );
-  return outcome.applied;
+    return false;
+  }
 }
 
 /** Place every collected variable of one command as ONE batch — one rebuild

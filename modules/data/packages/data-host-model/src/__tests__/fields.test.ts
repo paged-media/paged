@@ -27,7 +27,6 @@ import {
   backToFront,
   diffFields,
   idmlFit,
-  insertFieldMutation,
   ownFields,
   placeableUri,
   setFieldValueMutation,
@@ -54,27 +53,6 @@ describe("backToFront — field write order [data.lower.v43-consumers]", () => {
 });
 
 describe("data_lower_variable_field (D-01 in-text variables)", () => {
-  it("inserts a tagged placeholder field in this plugin's namespace", () => {
-    const m = insertFieldMutation("story-1", 0, "v_price", null);
-    expect(m.op).toBe("insertField");
-    const args = (
-      m as { args: { storyId: string; offset: number; field: unknown } }
-    ).args;
-    expect(args.storyId).toBe("story-1");
-    expect(args.offset).toBe(0);
-    expect(args.field).toEqual({
-      placeholder: { plugin: FIELD_PLUGIN, key: "v_price", value: undefined },
-    });
-  });
-
-  it("carries a resolved value when present (null → token via undefined)", () => {
-    const m = insertFieldMutation("s", 3, "k", "€ 9,99");
-    const field = (
-      m as { args: { field: { placeholder: { value?: string } } } }
-    ).args.field;
-    expect(field.placeholder.value).toBe("€ 9,99");
-  });
-
   it("re-resolves a field by its fresh-read offset (setFieldValue)", () => {
     const m = setFieldValueMutation("s", 12, "€ 19,99");
     expect(m.op).toBe("setFieldValue");

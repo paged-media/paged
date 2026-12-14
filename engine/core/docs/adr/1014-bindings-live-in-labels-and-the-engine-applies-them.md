@@ -415,6 +415,8 @@ same batch, every write planned by the set planner `paged.set` plans with (engin
 to `paged_merge::set_plan`), one undo step on both hosts. Rules are the sixth
 (`paged_merge::rule`): the style a rule the data engine evaluated names, over a story range, over
 each fired record's paragraph or on the fired rows' cells of a table column, its cell style created
-in the same batch, one undo step on both hosts. The record drop and the data set follow. The writers build
+in the same batch, one undo step on both hosts. A record dropped on a design is the variable
+writer's too (`replace_spans`): each `<<field>>` span replaced by an instance of its variable, back
+to front per story, one undo step. The data set follows. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

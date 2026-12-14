@@ -294,3 +294,24 @@ calls the writer with the target its label names. `ruleMutations`, `ruleCellOps`
 Tests: `paged-script` `data_rule.rs` (a per-paragraph rule, a story-range rule, a table
 rule whose style is created in the batch, each one undo step; every malformed handover
 named); the bundle's `protocol71-real-core` spec counts one engine handover.
+
+## Amendment 2026-12-14: a dropped record, by the engine's variable writer (PM-0023 D9)
+
+A record dropped on a design (editor ADR 291, `placeRecord`) turns each `<<field>>` span of
+the design's text frames into a variable showing that record's value. The module wrote it
+itself (`commitSpanVariables` in `src/lower.ts`): a query of the text variables it owns, then
+one mutate batch of `deleteRange`, the variable's definition (or a `Set` of its contents) and
+an instance, built in TypeScript by `data-host-model`'s `createTextVariableMutation`,
+`insertTextVariableMutation` and `textVariableId` (or `insertFieldMutation`'s placeholder
+field before engine protocol 71).
+
+The engine's variable writer writes it now: `paged_merge::variable::replace_spans`, handed the
+spans as `doc.dataApply({ lowered: { kind: "variableSpans", spans } })` through `host.model`.
+Each variable is defined once, or its contents set when the document defines it under any
+`Self`; the spans are replaced back to front per story, so that no replacement moves an
+offset a later one uses; one batch, one undo step. A malformed span (no range, one that ends
+before it starts) is refused and nothing written. The TypeScript builders leave, with the
+carrier read the module did before every drop. Tests: `paged-script` `data_variable.rs`
+(spans in two stories, one definition per key, one undo step; a definition the document has
+reused; every malformed handover named); the bundle's `drop-place-real-core` spec counts one
+engine handover and no mutate.

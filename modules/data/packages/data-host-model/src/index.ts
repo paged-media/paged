@@ -64,7 +64,6 @@ export { bindingMetadata } from "./lower-to-mutations";
 
 export {
   FIELD_PLUGIN,
-  insertFieldMutation,
   setFieldValueMutation,
   diffFields,
   backToFront,
@@ -106,16 +105,13 @@ export {
   OWN_TEXT_VARIABLES,
   TEXT_VARIABLE_PREFIX,
   TEXT_VARIABLE_SELF,
-  createTextVariableMutation,
   encodeAddressPart,
   fieldWriteMutation,
-  insertTextVariableMutation,
   keyOfTextVariable,
   setTextVariableMutation,
   textVariableAddress,
   textVariableContents,
   textVariableField,
-  textVariableId,
   textVariableName,
   valueOfContents,
 } from "./text-variables";

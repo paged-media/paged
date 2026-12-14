@@ -33,11 +33,6 @@ export function textVariableName(key: string): string {
   return `${TEXT_VARIABLE_PREFIX}${key}`;
 }
 
-/** The `Self` of variable binding `key`'s text variable. */
-export function textVariableId(key: string): string {
-  return `${TEXT_VARIABLE_SELF}${textVariableName(key)}`;
-}
-
 /** `textVariable:<id>`. The id runs to the end of the address, so nothing in
  *  it is escaped (core 71's grammar: `%` escapes only where an id stops at a
  *  delimiter). */
@@ -73,39 +68,6 @@ export function valueOfContents(
   contents: string | null,
 ): string | null {
   return contents === null || contents === `<${key}>` ? null : contents;
-}
-
-/** Define binding `key`'s custom text variable with its first value. */
-export function createTextVariableMutation(
-  key: string,
-  value: string | null,
-): Mutation {
-  return {
-    op: "createTextVariable",
-    args: {
-      name: textVariableName(key),
-      contents: textVariableContents(key, value),
-    },
-  } as Mutation;
-}
-
-/** Insert an instance of text variable `id` (its `Self`) into a story. The
- *  offsets follow `insertFieldMutation` (`contentOffset` is the caret unit). */
-export function insertTextVariableMutation(
-  storyId: string,
-  offset: number,
-  id: string,
-  contentOffset?: number,
-): Mutation {
-  return {
-    op: "insertField",
-    args: {
-      storyId,
-      offset,
-      field: { textVariable: { variableId: id } },
-      ...(contentOffset !== undefined ? { contentOffset } : {}),
-    },
-  } as Mutation;
 }
 
 /** Switch the value of a text variable (`id`, its `Self`): one wire `Set` on

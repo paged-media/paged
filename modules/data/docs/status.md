@@ -50,8 +50,9 @@ transforms and asset actions run in the engine's script interpreter. On `main`:
 - the Data panel's drops (editor ADR 291) through `data@1`: a field onto a frame (`place`), a
   query as a table into a text frame's own story (`placeTable`; an update swaps it there and
   keeps the frame), a record onto a group or a frame (`placeRecord`: each `<<field>>` of its
-  text frames becomes a variable at that record, found by the engine's `placeholder_spans`,
-  and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
+  text frames becomes a variable at that record, found by the engine's `placeholder_spans`
+  and written by its variable writer in one batch and one undo step (`paged_merge::variable`,
+  PM-0023 D9), and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
   refresh keeps it; over a query with a key it is placed by its key and follows it, data ADR
   568, extensions ADR 1113), a view saved from the grid's filter and sort (`saveView`: a query
   the engine compiles and compiles again when its base changes, `src/query-defs.ts`, data ADR

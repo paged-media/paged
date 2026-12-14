@@ -52,6 +52,10 @@ use serde_json::{Map, Value};
 ///   a refresh's changed values [`crate::variable::write_values`] writes
 ///   into the placeholder fields at `offset` in `story`, or into the text
 ///   variable `variable`, in one batch: `{ written, skipped }`.
+/// - `variableSpans`: `{ spans: [{ binding?, key, value, story, start, end }] }`,
+///   the `<<field>>` spans a record dropped on a design replaces, which
+///   [`crate::variable::replace_spans`] writes as instances of their
+///   variables in one batch: `{ placed }`.
 /// - `properties`: `{ applies: [{ binding, property }], hosts? }`, the
 ///   property bindings (visibility ones as their `elementVisible` property)
 ///   of one apply as the data engine resolved them, which
@@ -111,6 +115,7 @@ fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
     match lowered["kind"].as_str() {
         Some("variable") => return variables(model, lowered),
         Some("fieldValues") => return field_values(model, lowered),
+        Some("variableSpans") => return variable_spans(model, lowered),
         Some("properties") => return properties(model, lowered),
         Some("rule") => return rule(model, lowered),
         _ => {}
@@ -187,6 +192,32 @@ fn field_values(model: &mut CanvasModel, lowered: &Value) -> Result<Value, Strin
         });
     }
     Ok(crate::variable::write_values(model, &writes))
+}
+
+/// The `variableSpans` kind: the `<<field>>` spans a record dropped on a
+/// design replaces with its variables, in one batch.
+fn variable_spans(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let list = lowered["spans"]
+        .as_array()
+        .ok_or("name the spans to replace (spans)")?;
+    let num = |w: &Value, k: &str| w[k].as_u64().and_then(|n| u32::try_from(n).ok());
+    let mut spans = Vec::with_capacity(list.len());
+    for w in list {
+        let key = w["key"].as_str().ok_or("a span names its key")?;
+        let story = w["story"].as_str().ok_or("a span names its story")?;
+        let (Some(start), Some(end)) = (num(w, "start"), num(w, "end")) else {
+            return Err(format!("the span of {key} names no range (start, end)"));
+        };
+        spans.push(crate::variable::Span {
+            binding: w["binding"].as_str().unwrap_or(key),
+            key,
+            value: w["value"].as_str(),
+            story,
+            start,
+            end,
+        });
+    }
+    crate::variable::replace_spans(model, &spans)
 }
 
 /// One property binding's lowering for an apply, as the data engine's
