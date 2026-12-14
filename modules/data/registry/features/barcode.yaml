@@ -71,11 +71,11 @@
 
 - id: data.barcode.lower
   title: Barcode lowering — unit-box modules scaled to the frame content box (VECTOR lane)
-  spec: plugin-data data-lower/src/lib.rs (lower_barcode) + data-js/src/core.rs (encode_barcode) + packages/data-host-model/src/barcode.ts (base-idea §9.7, §9.6)
+  spec: plugin-data data-lower/src/lib.rs (lower_barcode) + data-js/src/core.rs (encode_barcode) + engine/core/crates/paged-merge/src/barcode.rs (the one barcode writer, PM-0023 D9) (base-idea §9.7, §9.6)
   status: implemented
   provenance:
     [
-      "the engine encodes (data-barcode) then scales the unit-box module grid to the bound frame's content box as content-space filled rects (§9.6 — frame transforms honored for free); the host-model barcodeToMutations turns each module into a closed 4-anchor insertPath filled rect (the VECTOR lane — no asset-store door; raster BLOCKED since placeImage needs a resolvable uri); an empty/absent value lowers to zero modules (missing policy), never a fake symbol",
+      "the engine encodes (data-barcode) then scales the unit-box module grid to the bound frame's content box as content-space filled rects (§9.6 — frame transforms honored for free); the engine's barcode writer (paged_merge::barcode, which the editor reaches through doc.dataApply and paged data apply calls itself) turns each module into a closed 4-anchor insertPath filled rect (the VECTOR lane — no asset-store door; raster BLOCKED since placeImage needs a resolvable uri); an empty/absent value lowers to zero modules (missing policy), never a fake symbol",
     ]
   tests:
     rust:
@@ -84,4 +84,4 @@
         "data-conformance/tests/it/barcode.rs::data_barcode_lower_qr_modules_are_square_cells",
       ]
     vitest:
-      ["packages/data-host-model/src/__tests__/barcode.test.ts"]
+      ["packages/data-bundle/src/__tests__/lower-page.test.ts"]
