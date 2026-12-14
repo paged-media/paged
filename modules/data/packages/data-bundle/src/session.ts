@@ -62,9 +62,7 @@ import type {
 
 import {
   FIELD_PLUGIN,
-  backToFront,
   dataSetPlan,
-  fieldWriteMutation,
   visibilityTarget,
   type DataSetApply,
   type DataSetTargets,
@@ -173,6 +171,7 @@ import {
 } from "./refresh";
 import {
   commitDataSet,
+  commitFieldValues,
   commitLoweredBarcode,
   commitLoweredImage,
   commitLoweredTable,
@@ -180,7 +179,6 @@ import {
   commitLoweredVariables,
   commitLoweredVisibility,
   commitRule,
-  failedBatchChild,
   frameStory,
   resolveElementId,
   type LowerContext,
@@ -1834,30 +1832,27 @@ export function createSession(
       variable?: string;
     }[],
   ): Promise<number> {
-    if (writes.length > 0) await settleLabel();
-    let pending = backToFront(writes);
-    const rejected = (w: (typeof pending)[number], err: unknown) =>
+    if (writes.length === 0) return 0;
+    await settleLabel();
+    // PM-0023 D9: the engine's variable writer orders and batches them.
+    const out = await commitFieldValues(host, writes);
+    const rejected = (
+      w: { key: string; story: string; offset: number },
+      err: unknown,
+    ) =>
       report({
         level: "error",
         source,
         binding: w.key,
-        message: `the host rejected the field write at ${w.storyId}:${w.offset} (${errText(err)})`,
+        message: `the host rejected the field write at ${w.story}:${w.offset} (${errText(err)})`,
       });
-    while (pending.length > 0) {
-      const ops = pending.map((w) => fieldWriteMutation(w, w.value));
-      const out = await host.document.mutate(
-        ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
-      );
-      if (out.applied) return pending.length;
-      const child = ops.length === 1 ? 0 : failedBatchChild(out.error);
-      if (child === null || child >= pending.length) {
-        for (const w of pending) rejected(w, out.error);
-        return 0;
-      }
-      rejected(pending[child]!, out.error);
-      pending = pending.filter((_, i) => i !== child);
+    if ("error" in out) {
+      for (const w of writes)
+        rejected({ key: w.key, story: w.storyId, offset: w.offset }, out.error);
+      return 0;
     }
-    return 0;
+    for (const w of out.skipped) rejected(w, w.error);
+    return out.written;
   }
 
   /** The host's currently-consented origins; [] when the door is unavailable

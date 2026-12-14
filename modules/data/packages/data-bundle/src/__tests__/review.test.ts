@@ -11,6 +11,7 @@ import { storeDouble } from "./store-double";
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "../engine";
+import { engineDoc } from "./engine-doc";
 import { decodeSession, encodeSession, emptyTargets } from "../persist";
 
 import { silentConsole as silent } from "@paged-media/plugin-sdk";
@@ -30,7 +31,9 @@ type Field = {
 
 function fakeHost(opts?: { placeholders?: () => Field[] | Promise<Field[]> }) {
   const mutations: Mutation[] = [];
+  const engine: { doc?: ReturnType<typeof engineDoc>["doc"] } = {};
   const host = {
+    model: { activeDocument: async () => engine.doc },
     manifest: { id: "media.paged.data", version: "0.0.1" },
     log: silent,
     supports: () => true,
@@ -55,6 +58,9 @@ function fakeHost(opts?: { placeholders?: () => Field[] | Promise<Field[]> }) {
       onDidChange: () => ({ dispose() {} }),
     },
   } as unknown as BundleHost;
+  engine.doc = engineDoc(
+    host as unknown as Parameters<typeof engineDoc>[0],
+  ).doc;
   return { host, mutations };
 }
 

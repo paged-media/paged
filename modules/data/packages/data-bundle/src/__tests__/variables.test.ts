@@ -45,6 +45,29 @@ interface FakeOpts {
 function fakeHost(opts?: FakeOpts) {
   const mutations: Mutation[] = [];
   let mutateCalls = 0;
+  /** What the engine's variable writer was handed (`doc.dataApply`). */
+  const handed: {
+    variables: { key: string }[];
+    story?: string;
+    offset?: number;
+    caret?: number;
+    frame?: string;
+    page?: string;
+  }[] = [];
+  const doc = {
+    dataApply: async ({ lowered }: { lowered: (typeof handed)[number] }) => {
+      handed.push(lowered);
+      return {
+        placed: lowered.variables.map((v) => ({
+          key: v.key,
+          story:
+            lowered.story ??
+            (lowered.frame ? `story-of-${lowered.frame}` : "story-new"),
+          offset: lowered.caret ?? lowered.offset ?? 0,
+        })),
+      };
+    },
+  };
   const text: Record<string, unknown> = {
     measureString: async () => ({ advance: 0, ascender: 0, descender: 0 }),
   };
@@ -62,6 +85,7 @@ function fakeHost(opts?: FakeOpts) {
       requestConsent: async () => ({ granted: [], denied: [] }),
     },
     text,
+    model: { activeDocument: async () => doc },
     document: {
       onWillSave: () => ({ dispose() {} }),
       mutate: async (m: Mutation) => {
@@ -105,7 +129,7 @@ function fakeHost(opts?: FakeOpts) {
       onDidChange: () => ({ dispose() {} }),
     },
   } as unknown as BundleHost;
-  return { host, mutations, calls: () => mutateCalls };
+  return { host, mutations, handed, calls: () => mutateCalls };
 }
 
 function fakeEngine(over?: Partial<DataEngineLike>): DataEngineLike {
@@ -180,15 +204,14 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
 
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as {
-      args: { storyId: string; offset: number };
-    };
-    expect(inserted.args).toMatchObject({ storyId: "s7", offset: 42 });
-    // ...and it did NOT need to mint a frame: ONE mutate call, one undo step.
-    expect(fake.calls()).toBe(1);
+    // The engine's variable writer is handed the caret point, in the caret's
+    // unit — ONE call, one undo step, and no batch of the session's own.
+    expect(fake.handed).toHaveLength(1);
+    expect(fake.handed[0]).toMatchObject({ story: "s7", caret: 42 });
+    expect(fake.calls()).toBe(0);
   });
 
-  it("falls back to story start when the host reports the door but injects none", async () => {
+  it("falls back to the selected frame when the host reports the door but injects none", async () => {
     // The exact shape of an out-of-date host: supports() says yes (or the
     // capability list is stale) but host.text has no caret member.
     const fake = fakeHost({
@@ -198,13 +221,11 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
     const s = await sessionWith(fake.host, engine());
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as {
-      args: { storyId: string; offset: number };
-    };
-    expect(inserted.args.offset).toBe(0);
+    expect(fake.handed[0]).toMatchObject({ frame: "f1" });
+    expect(fake.handed[0]!.caret).toBeUndefined();
   });
 
-  it("falls back to story start when the host does not support text.caret@1", async () => {
+  it("falls back to the selected frame when the host does not support text.caret@1", async () => {
     const fake = fakeHost({
       supports: (f) => f !== "text.caret@1",
       // A caret reader is PRESENT but uncapable-gated — it must not be consulted.
@@ -214,10 +235,8 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
     const s = await sessionWith(fake.host, engine());
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as {
-      args: { storyId: string; offset: number };
-    };
-    expect(inserted.args.offset).toBe(0);
+    expect(fake.handed[0]).toMatchObject({ frame: "f1" });
+    expect(fake.handed[0]!.story).toBeUndefined();
   });
 
   it("ignores a caret that is in a DIFFERENT story than the pinned one", async () => {
@@ -235,32 +254,21 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
       "pinned-story",
     );
     expect(placed).toEqual({ storyId: "pinned-story", offset: 0 });
+    expect(fake.handed[0]).toMatchObject({ story: "pinned-story", offset: 0 });
+    expect(fake.handed[0]!.caret).toBeUndefined();
     void s;
   });
 
-  it("the mint-a-frame path is ONE mutate: frame + field in one batch, story by handle (RFI D-16)", async () => {
-    // No caret, no selection ⇒ the bundle mints a frame and inserts the field
-    // in ONE batch (one undo step): `bindCreated` names the frame and a
-    // `storyId` of `$h:frame` addresses the story it mints (core C-15). It
-    // was two mutates, plus a hitTest to find the new story.
+  it("with no caret and no selection the engine mints the frame on the active page, in one call", async () => {
+    // No caret, no selection ⇒ the engine's writer mints a frame on the active
+    // page and places the variable in it, one batch, one undo step.
     const fake = fakeHost({ caret: () => null, selection: () => [] });
     const s = await sessionWith(fake.host, engine());
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
-    expect(fake.calls()).toBe(1);
-    const batch = fake.mutations[0] as {
-      op: string;
-      args: { ops: Mutation[] };
-    };
-    expect(batch.op).toBe("batch");
-    expect(batch.args.ops.map((m) => m.op)).toEqual([
-      "insertTextFrame",
-      "bindCreated",
-      "insertField",
-    ]);
-    expect(
-      (batch.args.ops[2] as { args: { storyId: string } }).args.storyId,
-    ).toBe("$h:frame");
+    expect(fake.calls()).toBe(0);
+    expect(fake.handed).toHaveLength(1);
+    expect(fake.handed[0]).toMatchObject({ page: "p1" });
   });
 });
 

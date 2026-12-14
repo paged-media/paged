@@ -187,3 +187,51 @@ page?, stamp? }`; the tab-text fallback, the table part of the replace plan and
 in place and one undo step back; a dropped table's frame kept and older copies removed; a frame
 whose table is gone replaced on its page; refusals), the bundle's `lower-table` handover test and
 its real-core lower-page spec.
+
+## Amendment 2026-12-14: one variable writer, the engine's (PM-0023 D9)
+
+The editor placed a new variable itself (`commitLoweredVariable` and `commitLoweredVariables`
+in `src/lower.ts` building the text variable's definition, or its contents, and an instance
+per variable, with a fresh frame per variable when there was no caret and no selected frame);
+`paged data apply` set the contents of the definitions the document had through the object
+model. One writer replaces both: `paged_merge::variable`
+(`engine/core/crates/paged-merge/src/variable.rs`). `place` defines each variable as the custom
+text variable `paged:<key>` (ADR 559), or sets the contents of the one the document already
+defines (found by name, so a definition an InDesign save re-spelled is reused), and inserts an
+instance at a point in a story (the user's caret, sent in the caret's unit and converted by
+the engine), at the start of a text frame's story, or in a fresh frame per variable on a page:
+every variable of one command in one batch, one undo step. `update` sets a definition's
+contents, which every instance shows; the headless apply uses it. The editor hands the
+variables over through `doc.dataApply` with `lowered: { kind: "variable", variables: [{
+binding, key, variable }], story?, offset?, caret?, frame?, page? }`; a selected frame goes by
+its id, so the editor no longer resolves its story through a hit test. Placeholder fields are
+no longer placed (documents that hold them are still refreshed through them). The record drop's
+variables and the refresh's value writes are written by the module until their own commits.
+Tests: `paged-script` `data_variable.rs` (a fresh frame and one undo step back; several
+variables in one batch, a second instance sharing the definition; the caret point; refusals),
+the bundle's `lower-variables`, `variables` and `protocol69-consumers` handover tests.
+
+## Amendment 2026-12-14: the refresh's values, and the label on every engine write (PM-0023 D9)
+
+A refresh, a review's accepted values and a preview step wrote the changed values of the
+document's fields themselves (`writeFields` in `src/session.ts`: `setFieldValue` on a
+placeholder field, a `set` on a text variable's contents, back to front per story, a refused
+child dropped and the batch sent again). The engine's variable writer does it now:
+`paged_merge::variable::write_values`, handed the writes through `doc.dataApply` with
+`lowered: { kind: "fieldValues", writes: [{ key, value, story, offset, variable? }] }`. It
+orders them back to front, applies them as one batch, one undo step, and drops a write it
+refuses, reporting `{ written, skipped }`. The module still reads the fields and decides what
+changed; the preview pictures' dry run (`src/candidates.ts`) still builds its batch, as a
+dry run writes nothing.
+
+Every write through an engine writer carries the document label now. The session's label
+rider (`src/doc-label.ts`, editor ADR 291) appended the pending label to the writes the session
+sent through `host.document.mutate`; the writes the engine makes for `doc.dataApply` (the
+barcode, image, table and variable kinds since the amendments above) left it to the next such
+write, in another undo step. The rider now also wraps `host.model`'s documents: a handover
+carries the label as `docLabel`, `paged_merge::write_lowered` sets it after the writer, in the
+same undo step (none when the write changed nothing), and answers `label: "written"` or
+`"refused"`, which settles the rider as before. Tests: `paged-script` `data_variable.rs` (the
+values back to front in one undo step; a refused write skipped; the label in the write's undo
+step, none for a write that changed nothing), the bundle's rider spec and the refresh specs on
+the shared engine fake (`src/__tests__/engine-doc.ts`).

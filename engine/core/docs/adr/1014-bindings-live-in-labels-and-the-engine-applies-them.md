@@ -405,6 +405,10 @@ editor hands it the link its asset pipeline resolved, `paged data apply` the byt
 link clears the bytes and the last picture's transform so that the two hosts no longer disagree on
 which picture a frame shows. The table is the third (`paged_merge::table`): one undo step where
 the headless apply needed two, its table id kept in the frame's label so that either host
-replaces the other's table. Variables, visibility and rules follow. The writers build
+replaces the other's table. Variables are the fourth (`paged_merge::variable`): the editor's
+placement and the headless apply's update set the same custom text variable `paged:<key>`, found
+by name, and its `write_values` writes a refresh's changed values. A handover may carry the
+caller's document label (`docLabel`), which `write_lowered` sets after the write in the same
+undo step. Visibility and rules follow. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

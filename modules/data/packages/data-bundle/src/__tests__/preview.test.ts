@@ -30,6 +30,7 @@ import { storeDouble } from "./store-double";
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "../engine";
+import { engineDoc } from "./engine-doc";
 
 import { silentConsole as silent } from "@paged-media/plugin-sdk";
 // bun:test hoists no vi.mock and has no vi.doMock / vi.resetModules: the
@@ -92,7 +93,32 @@ function fakeHost() {
       activeDocument: async () => ({
         dataApply: async (o: { lowered?: Record<string, unknown> }) => {
           applied.push(o);
-          return { targets: [] };
+          // A refresh's values: the engine writes them as one batch.
+          if (o.lowered?.kind === "fieldValues")
+            return engineDoc(
+              host as unknown as Parameters<typeof engineDoc>[0],
+            ).doc.dataApply(o);
+          // The variable writer (PM-0023 D9) places each variable; this fake
+          // holds it as a field the session's fresh read sees, with its value.
+          const vars = o.lowered?.variables as
+            | { key: string; variable: { text: string; hidden: boolean } }[]
+            | undefined;
+          if (!vars) return { targets: [] };
+          for (const v of vars)
+            fields.push({
+              storyId: "story-new",
+              offset: 0,
+              plugin: "media.paged.data",
+              key: v.key,
+              value: v.variable.hidden ? null : v.variable.text,
+            });
+          return {
+            placed: vars.map((v) => ({
+              key: v.key,
+              story: "story-new",
+              offset: 0,
+            })),
+          };
         },
       }),
     },
@@ -154,6 +180,13 @@ function fakeHost() {
     },
   } as unknown as BundleHost;
   return { host, mutations, applied };
+}
+
+/** The value of the variable the session handed the engine's writer. */
+function placedValue(fake: ReturnType<typeof fakeHost>): string | undefined {
+  const lowered = fake.applied.find((a) => a.lowered?.kind === "variable")
+    ?.lowered as { variables: { variable: { text: string } }[] } | undefined;
+  return lowered?.variables[0]?.variable.text;
 }
 
 function fakeEngine(over?: Partial<DataEngineLike>): DataEngineLike {
@@ -263,11 +296,10 @@ describe("data_bind_preview_step session lane (§9)", () => {
     const s = await sessionWith(fake.host, engine);
     s.addVariableBinding("v_name", "anchor", "q_all", "UPPER(name)");
 
-    // First preview (record 0) places the field with the previewed value.
+    // First preview (record 0) has the engine place the variable with the
+    // previewed value.
     await s.previewRecord("v_name", 0);
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as
-      { args: { field: { placeholder: { value?: string } } } } | undefined;
-    expect(inserted?.args.field.placeholder.value).toBe("ALPHA");
+    expect(placedValue(fake)).toBe("ALPHA");
 
     // Stepping to record 2 re-resolves the SAME field to that record's value.
     await s.previewRecord("v_name", 2);
@@ -292,9 +324,7 @@ describe("data_bind_preview_step session lane (§9)", () => {
     s.addVariableBinding("v0", "anchor", "q_all", "name");
     await s.previewRecord("v0", 3);
     expect(calledAt).toBe(true);
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as
-      { args: { field: { placeholder: { value?: string } } } } | undefined;
-    expect(inserted?.args.field.placeholder.value).toBe("ZERO");
+    expect(placedValue(fake)).toBe("ZERO");
   });
 
   it("previewRecord on a barcode uses lower_barcode_at against the chosen record", async () => {

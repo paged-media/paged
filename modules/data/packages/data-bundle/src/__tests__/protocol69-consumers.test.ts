@@ -4,7 +4,7 @@
 //
 //  1. the session version named in the document label (persistence follows
 //     undo);
-//  2. insertField at the caret sends `contentOffset` too;
+//  2. a variable placed at the caret is sent in the caret unit;
 //  3. merge to a new document through `host.documents`, else refused with
 //     the documented gap;
 //  4. overset measured in one `measureStrings` call per face, else per word.
@@ -29,6 +29,7 @@ import {
   splitBase,
 } from "../doc-label";
 import type { DataEngineLike } from "../engine";
+import { engineDoc } from "./engine-doc";
 import { commitLoweredVariable } from "../lower";
 import { contentHash } from "../persist";
 import { measureWords, type FrameFont } from "../merge";
@@ -101,6 +102,61 @@ describe("the label rides the document write [data.plugin.persistence]", () => {
       op: "batch",
       args: { ops: [setField, labelMutation(hash)] },
     });
+  });
+
+  it("a handover to the engine's writer carries the pending label as docLabel, and the engine's answer settles it [data.plugin.persistence]", async () => {
+    const handed: Record<string, unknown>[] = [];
+    let answer: Record<string, unknown> = { label: "written" };
+    const rec = recordingDoc();
+    const host = labelRider(
+      {
+        ...rec.host,
+        manifest: { id: "media.paged.data", version: "0.0.1" },
+        model: {
+          activeDocument: async () => ({
+            dataApply: async (o: { lowered?: Record<string, unknown> }) => (
+              handed.push(o.lowered ?? {}),
+              answer
+            ),
+          }),
+        },
+      } as unknown as BundleHost,
+      {
+        pending: () => pending,
+        written: (h) => (written.push(h), (pending = null)),
+        refused: () => (refused += 1),
+      },
+    );
+    let pending: string | null = hash;
+    const written: string[] = [];
+    let refused = 0;
+    const doc = (await host.model.activeDocument())!;
+    await doc.dataApply({ lowered: { kind: "table", binding: "t" } } as never);
+    expect(handed[0]).toEqual({
+      kind: "table",
+      binding: "t",
+      docLabel: (
+        labelMutation(hash, "x-paged:media.paged.data") as {
+          args: unknown;
+        }
+      ).args,
+    });
+    expect(written).toEqual([hash]);
+    // Nothing pending: the handover goes as it is.
+    await doc.dataApply({ lowered: { kind: "table", binding: "t" } } as never);
+    expect(handed[1]).toEqual({ kind: "table", binding: "t" });
+    // An engine that refused the label: the rider stops.
+    pending = hash;
+    answer = { label: "refused" };
+    await doc.dataApply({ lowered: { kind: "table", binding: "t" } } as never);
+    expect(refused).toBe(1);
+    // A write that changed nothing carries none: still pending.
+    pending = hash;
+    answer = {};
+    await doc.dataApply({ lowered: { kind: "table", binding: "t" } } as never);
+    expect(pending).toBe(hash);
+    // The document's own writes are left as they were.
+    expect(rec.sent).toEqual([]);
   });
 
   it("an engine that refuses the label op: the write goes again without it, and the rider stops [data.plugin.persistence]", async () => {
@@ -306,6 +362,12 @@ function labelHost(opts: {
       delete: async (p: string) => void parts.delete(p),
     },
     document,
+    // The engine's writers (PM-0023 D9): a refresh's values and the label
+    // the handover carries land as one batch on this document.
+    model: {
+      activeDocument: async () =>
+        engineDoc({ document: document as never }).doc,
+    },
   } as unknown as BundleHost;
   return {
     host,
@@ -501,54 +563,42 @@ describe("the session version is named in the document label (protocol 69) [data
 
 // ── 2. insertField at the caret ─────────────────────────────────────────────
 
-describe("a field placed at the caret carries contentOffset (protocol 69) [data.lower.content]", () => {
+describe("a variable placed at the caret is sent in the caret's unit (protocol 69) [data.lower.content]", () => {
   function caretHost(caret: { storyId: string; offset: number } | null) {
-    const sent: Mutation[] = [];
+    const sent: Record<string, unknown>[] = [];
+    const doc = {
+      dataApply: async ({ lowered }: { lowered: Record<string, unknown> }) => (
+        sent.push(lowered),
+        { placed: [{ key: "v", story: "s9", offset: 0 }] }
+      ),
+    };
     const host = {
       log: silent,
       supports: () => true,
       text: { caret: () => caret },
       selection: { get: () => [] },
+      model: { activeDocument: async () => doc },
       document: {
         onWillSave: () => ({ dispose() {} }),
         onDidChange: () => ({ dispose() {} }),
-        mutate: async (m: Mutation) => (
-          sent.push(m),
-          {
-            applied: true,
-            pageIds: [],
-            minted: [
-              {
-                handle: "frame",
-                element: { kind: "textFrame", id: "u1" },
-                storyId: "s9",
-              },
-            ],
-          }
-        ),
         meta: async () => ({ activePage: "p1" }),
       },
     } as unknown as BundleHost;
     return { host, sent };
   }
 
-  it("at the caret: offset AND contentOffset (a v69 engine converts, an older one ignores it) [data.lower.content]", async () => {
+  it("at the caret: the story and the caret point, which the engine converts [data.lower.content]", async () => {
     const h = caretHost({ storyId: "s1", offset: 17 });
     await commitLoweredVariable(h.host, variable("x") as never, "v");
-    expect(h.sent[0]!.args).toMatchObject({
-      storyId: "s1",
-      offset: 17,
-      contentOffset: 17,
-    });
+    expect(h.sent[0]).toMatchObject({ story: "s1", caret: 17 });
+    expect(h.sent[0]).not.toHaveProperty("offset");
   });
 
-  it("without a caret: no contentOffset (offsets are not caret units) [data.lower.content]", async () => {
+  it("without a caret: no caret point (offsets are not caret units) [data.lower.content]", async () => {
     const h = caretHost(null);
     await commitLoweredVariable(h.host, variable("x") as never, "v");
-    const field = (h.sent[0]!.args as { ops: Mutation[] }).ops.find(
-      (o) => o.op === "insertField",
-    )!;
-    expect(field.args).not.toHaveProperty("contentOffset");
+    expect(h.sent[0]).toMatchObject({ page: "p1" });
+    expect(h.sent[0]).not.toHaveProperty("caret");
   });
 });
 

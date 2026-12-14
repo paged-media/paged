@@ -171,10 +171,11 @@
 
 - id: data.variable.caret-placement
   title: A new variable field lands at the user's CARET when the host has C-9
-  spec: plugin-data packages/data-bundle/src/lower.ts variableInsertionPoint
+  spec: plugin-data packages/data-bundle/src/lower.ts variablePoint
   status: implemented
   provenance:
     [
+      "since PM-0023 D9 the caret goes to the engine's variable writer as a point in the caret's unit (`caret`), which the engine converts against the story at apply time; a selected text frame goes by its id and the engine finds its story (no hitTest read)",
       "the D-01 caret residual, half-closed and honestly so. The door EXISTS upstream (C-9, host.text.caret, plugin-sdk main fbe007d) but is in NO published @paged-media/plugin-api canary — the newest published version was cut from the commit immediately before it. So this consumes it through a structural declaration gated on supports('text.caret@1') PLUS a runtime typeof check: the caret path lights up with zero code change the day a canary carries it, and degrades to story start until then. Both branches tested, including a host that reports the capability but injects no reader",
       "a caret in a DIFFERENT story than a caller-pinned one is ignored rather than used at face value",
       "MEASURED: the caret and selection paths place a field in ONE mutate call; only the mint-a-frame fallback costs two, and bindCreated cannot collapse it (see RFI D-16)",

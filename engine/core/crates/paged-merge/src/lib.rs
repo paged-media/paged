@@ -48,6 +48,7 @@ pub mod image;
 pub mod lowered;
 pub mod table;
 pub mod template;
+pub mod variable;
 pub mod write;
 
 use std::collections::BTreeMap;

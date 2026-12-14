@@ -32,6 +32,7 @@ import { storeDouble } from "./store-double";
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "../engine";
+import { engineDoc } from "./engine-doc";
 
 import { silentConsole as silent } from "@paged-media/plugin-sdk";
 // bun:test hoists no vi.mock and has no vi.doMock / vi.resetModules: the
@@ -103,7 +104,22 @@ function fakeHost(opts?: {
       activeDocument: async () => ({
         dataApply: async (o: { lowered?: Record<string, unknown> }) => {
           applied.push(o);
-          return {};
+          // A refresh's values: the engine writes them as one batch.
+          if (o.lowered?.kind === "fieldValues")
+            return engineDoc(
+              host as unknown as Parameters<typeof engineDoc>[0],
+            ).doc.dataApply(o);
+          // The variable writer reports where each variable landed.
+          const vars = o.lowered?.variables as { key: string }[] | undefined;
+          return vars
+            ? {
+                placed: vars.map((v) => ({
+                  key: v.key,
+                  story: "story-new",
+                  offset: 0,
+                })),
+              }
+            : {};
         },
       }),
     },
@@ -237,13 +253,14 @@ describe("data_lower_variable_field session lane (D-01)", () => {
     });
     const s = await sessionWith(fake.host, engine);
     s.addVariableBinding("v_price", "anchor", "q1", "CURRENCY(price)");
-    await s.lowerBinding("v_price"); // first lower → insertField
-    const inserted = fake.mutations.find((m) => m.op === "insertField");
-    expect(inserted).toBeDefined();
-    expect(
-      (inserted as { args: { field: { placeholder: { key: string } } } }).args
-        .field.placeholder.key,
-    ).toBe("v_price");
+    await s.lowerBinding("v_price"); // first lower → the engine places it
+    const handed = fake.applied.map((a) => a.lowered);
+    expect(handed).toHaveLength(1);
+    expect(handed[0]).toMatchObject({
+      kind: "variable",
+      variables: [{ binding: "v_price", key: "v_price" }],
+    });
+    expect(fake.mutations.find((m) => m.op === "insertField")).toBeUndefined();
 
     // Refresh: the resolved value (€ 9,99) differs from the field value (old) → setFieldValue.
     const written = await s.refreshFields();

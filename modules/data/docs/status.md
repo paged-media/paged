@@ -301,7 +301,11 @@ before. The decisions are recorded as [ADR 558](adr/558-universal-property-bindi
 With engine protocol 71 (`test/protocol71-real-core.spec.ts`):
 
 - **Variables are custom text variables** (ADR 559). A variable binding `k` is placed as the
-  text variable `paged:k` (created in the batch that inserts its instance); a refresh, a
+  text variable `paged:k` (created in the batch that inserts its instance) by the engine's one
+  variable writer (`paged_merge::variable`, PM-0023 D9), which `paged data apply` uses to set
+  it too: at the caret, in the selected frame's story or in a fresh frame per variable on the
+  active page, every variable of one Lower in one batch; a refresh (its values written by the
+  same writer, back to front, one batch), a
   preview step or a data set switches it with one `Set` on `textVariableContents`, which
   re-bakes every instance (one undo step). The IDML has InDesign's own `<TextVariable>` and
   `<TextVariableInstance>`. InDesign 2025 kept the variable with its value through a save

@@ -138,18 +138,20 @@
       ]
 
 - id: data.lower.variable-field
-  title: In-text variable placeholders — insertField + the setFieldValue refresh loop (D-01)
-  spec: plugin-data packages/data-host-model/src/fields.ts + packages/data-bundle/src/{lower,session}.ts (base-idea §9.1, D-01)
+  title: In-text variables — placed by the engine's variable writer, refreshed by the setFieldValue / textVariableContents loop (D-01, ADR 559)
+  spec: engine/core/crates/paged-merge/src/variable.rs + packages/data-bundle/src/{lower,session}.ts (base-idea §9.1, D-01)
   status: implemented
   provenance:
     [
-      "v43 placeholder field model (FieldKind placeholder): the host-model insertFieldMutation places a tagged run keyed by the binding id carrying the engine-resolved display; diffFields + setFieldValueMutation drive the minimal refresh; the session refresh loop re-enumerates host.document.placeholders() (fresh-read addresses) and setFieldValues only CHANGED values, relinking the sync state; CARET-POSITION GAP (honest): no caret/selection-offset read door for a bundle, so a NEW field lands at story start (offset 0), not the user's caret — tracked as the D-01 caret residual",
+      "a NEW variable is placed by the engine's one variable writer (paged_merge::variable, PM-0023 D9), handed the lowered variables through doc.dataApply: the custom text variable paged:<binding id> is defined (or its contents set) and an instance inserted at the caret, at the start of the selected frame's story, or in a fresh frame per variable on the active page, one batch, one undo step; `paged data apply` sets the same definitions through the same writer",
+      "the refresh: the session refresh loop re-enumerates the document's fields and variables (fresh-read addresses) and hands only CHANGED values to the same engine writer (paged_merge::variable::write_values, doc.dataApply kind fieldValues): setFieldValue on a placeholder field of a document made before protocol 71, one Set on textVariableContents for a text variable, back to front per story, one batch, a refused write dropped and reported; it relinks the sync state",
     ]
   tests:
     vitest:
       [
         "packages/data-host-model/src/__tests__/fields.test.ts",
         "packages/data-bundle/src/__tests__/lanes-v43.test.ts",
+        "packages/data-bundle/src/__tests__/lower-variables.test.ts",
       ]
 
 - id: data.lower.image-place

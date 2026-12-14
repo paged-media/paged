@@ -446,37 +446,32 @@ fn apply_variable(session: &mut Session, binding: &str, key: &str, text: &str) -
     let mut row = Applied::new(binding, "written");
     row.path = Some("textVariableContents".into());
     row.value = Some(Value::String(text.to_string()));
-    let name = format!("paged:{key}");
-    let targets = match query(session, &format!("textVariable[name=\"{name}\"]")) {
-        Ok(t) if !t.is_empty() => t,
-        Ok(_) => {
-            return Applied {
-                outcome: "notHeadless",
-                ..row
-            }
-            .because(format!(
-                "no text variable {name} (a placeholder field is written by the module)"
-            ))
+    // PM-0023 D9: the engine's one variable writer sets the definition every
+    // instance shows; placing a new instance needs a point in the text, the
+    // editor's.
+    let written = session
+        .model_mut()
+        .map_err(|e| e.to_string())
+        .and_then(|m| paged_merge::variable::update(m, key, Some(text)));
+    match written {
+        Ok(targets) if targets.is_empty() => Applied {
+            outcome: "notHeadless",
+            ..row
         }
-        Err(e) => {
-            return Applied {
-                outcome: "failed",
-                ..row
-            }
-            .because(e.to_string())
+        .because(format!(
+            "no text variable {}{key} (a placeholder field is written by the module)",
+            paged_merge::variable::NAME_PREFIX
+        )),
+        Ok(targets) => {
+            row.targets = targets;
+            row
         }
-    };
-    for t in &targets {
-        if let Err(e) = set(session, t, "textVariableContents", &json!(text)) {
-            return Applied {
-                outcome: "failed",
-                ..row
-            }
-            .because(format!("{t}: {e}"));
+        Err(e) => Applied {
+            outcome: "failed",
+            ..row
         }
+        .because(e),
     }
-    row.targets = targets;
-    row
 }
 
 // ── The lowered kinds (core ADR 1014, amendment 2026-10-28) ────────────────

@@ -41,8 +41,65 @@ use serde_json::{Map, Value};
 ///   table [`crate::table::table`] places in text frame `frame`, else in the
 ///   frame an earlier run labelled, else in a fresh frame on `page`;
 ///   `tableId` names the table an earlier run placed there.
+/// - `variable`: `{ binding, variable, key?, story?, offset?, caret?, frame?,
+///   page? }`, or several as `variables: [{ binding, variable, key? }]`: the
+///   text variables `paged:<key>` (`key` defaults to the binding)
+///   [`crate::variable::place`] defines and puts an instance of at offset
+///   `offset` or caret point `caret` in `story`, else at the start of text
+///   frame `frame`'s story, else in a fresh frame per variable on `page`; a
+///   variable's `text` is its value, `hidden` shows its `<key>` token.
+/// - `fieldValues`: `{ writes: [{ key, value, story, offset, variable? }] }`,
+///   a refresh's changed values [`crate::variable::write_values`] writes
+///   into the placeholder fields at `offset` in `story`, or into the text
+///   variable `variable`, in one batch: `{ written, skipped }`.
+///
+/// With `docLabel: { key, value }` the document label the caller's session
+/// names (the editor's `x-paged:<plugin>` label, editor ADR 291) is set after
+/// the write, in the same undo step, so that an undo takes both back; a
+/// write that changed nothing carries no label. The report's `label` says
+/// `written` or `refused` (the write stays).
 pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let mark = model.last_applied_seq();
+    let mut report = write_kind(model, lowered)?;
+    let Some(label) = lowered["docLabel"].as_object() else {
+        return Ok(report);
+    };
+    if model.last_applied_seq() == mark {
+        return Ok(report);
+    }
+    let key = label
+        .get("key")
+        .and_then(Value::as_str)
+        .ok_or("the document label names its key")?;
+    let set = paged_canvas::channel::Mutation::SetDocumentMetadata {
+        key: key.to_string(),
+        value: label
+            .get("value")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        caller: None,
+    };
+    let outcome = match model.apply_mutation(&set) {
+        Ok(_) => {
+            model.group_undo_runs_since(mark, |_| true);
+            "written"
+        }
+        Err(_) => "refused",
+    };
+    if let Some(r) = report.as_object_mut() {
+        r.insert("label".into(), Value::from(outcome));
+    }
+    Ok(report)
+}
+
+/// The writer of `lowered`'s kind.
+fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
     let text = |k: &str| lowered[k].as_str().filter(|s| !s.is_empty());
+    match lowered["kind"].as_str() {
+        Some("variable") => return variables(model, lowered),
+        Some("fieldValues") => return field_values(model, lowered),
+        _ => {}
+    }
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
     match lowered["kind"].as_str() {
         Some("barcode") => {
@@ -91,4 +148,70 @@ pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, 
         )),
         None => Err("name the lowered content's kind".into()),
     }
+}
+
+/// The `fieldValues` kind: a refresh's value writes, in one batch.
+fn field_values(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let list = lowered["writes"]
+        .as_array()
+        .ok_or("name the field values to write (writes)")?;
+    let mut writes = Vec::with_capacity(list.len());
+    for w in list {
+        let key = w["key"].as_str().ok_or("a field value names its key")?;
+        let story = w["story"].as_str().ok_or("a field value names its story")?;
+        let offset = w["offset"]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or("a field value names its offset")?;
+        writes.push(crate::variable::ValueWrite {
+            key,
+            value: w["value"].as_str(),
+            story,
+            offset,
+            variable: w["variable"].as_str().filter(|s| !s.is_empty()),
+        });
+    }
+    Ok(crate::variable::write_values(model, &writes))
+}
+
+/// The `variable` kind: one variable or several, placed in one batch.
+fn variables(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let text = |v: &Value, k: &str| v[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    let entries: Vec<&Value> = match lowered["variables"].as_array() {
+        Some(list) => list.iter().collect(),
+        None => vec![lowered],
+    };
+    let mut owned = Vec::with_capacity(entries.len());
+    for e in entries {
+        let binding = text(e, "binding").ok_or("name the binding the variable is lowered for")?;
+        let v = &e["variable"];
+        if !v.is_object() {
+            return Err(format!("the lowered variable of {binding} is missing"));
+        }
+        let value = if v["hidden"].as_bool() == Some(true) {
+            None
+        } else {
+            v["text"].as_str().map(str::to_string)
+        };
+        let key = text(e, "key").unwrap_or_else(|| binding.clone());
+        owned.push((binding, key, value));
+    }
+    let items: Vec<crate::variable::Variable<'_>> = owned
+        .iter()
+        .map(|(binding, key, value)| crate::variable::Variable {
+            binding,
+            key,
+            value: value.as_deref(),
+        })
+        .collect();
+    let number = |k: &str| lowered[k].as_u64().and_then(|n| u32::try_from(n).ok());
+    let name = |k: &str| lowered[k].as_str().filter(|s| !s.is_empty());
+    let at = crate::variable::VariableAt {
+        story: name("story"),
+        offset: number("offset"),
+        caret: number("caret"),
+        frame: name("frame"),
+        page: name("page"),
+    };
+    crate::variable::place(model, &items, at, false)
 }

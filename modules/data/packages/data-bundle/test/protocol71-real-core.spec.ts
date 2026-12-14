@@ -208,15 +208,20 @@ describe.skipIf(!ready && !required)(
       await s.registerCsvSource("products", CSV2);
       await s.refreshData();
       const mutate = vi.spyOn(host.document, "mutate");
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       expect(await s.refreshFields()).toBe(1);
-      // ONE write: the Set (the session label rides it in the same batch).
-      expect(mutate).toHaveBeenCalledTimes(1);
+      // ONE write, the engine's (PM-0023 D9): the Set, with the session label
+      // in the same undo step; the session sends no batch of its own.
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(0);
       expect(await contents(h)).toBe("Alpha Two");
       expect(await allText(host)).toContain("Alpha Two");
       // Nothing changed: no write at all.
       expect(await s.refreshFields()).toBe(0);
-      expect(mutate).toHaveBeenCalledTimes(1);
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(0);
       mutate.mockRestore();
+      engineWrite.mockRestore();
 
       await host.document.undo();
       expect(await contents(h)).toBe("Alpha");
