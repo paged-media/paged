@@ -177,7 +177,6 @@ import {
   commitLoweredTable,
   commitLoweredVariable,
   commitLoweredVariables,
-  commitLoweredVisibility,
   commitRule,
   frameStory,
   resolveElementId,
@@ -4501,13 +4500,6 @@ export function createSession(
               `image binding "${id}" has no bound rectangle target — define it via addImageBinding`,
             );
           }
-        } else if (lowered?.kind === "visibility") {
-          // §9.8: show/hide the bound element via its own elementVisible property.
-          const tgt = visibilityTargets.get(id);
-          const el = tgt?.kind
-            ? visibilityTarget(tgt.kind, tgt.elementId)
-            : null;
-          await commitLoweredVisibility(host, lowered as never, el, lowerCtx);
         }
         state.status = "ready";
         state.message = tr(STATUS.lowered, { id });

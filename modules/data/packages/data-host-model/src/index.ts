@@ -38,7 +38,6 @@ export type {
 export {
   visibilityTarget,
   visibilityMutation,
-  visibilityToMutations,
   dataSetPlan,
   dataSetBatch,
   type VisibilityTargetKind,

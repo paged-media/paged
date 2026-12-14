@@ -207,9 +207,10 @@ export async function lowerBinding(env: DataEnv): Promise<void> {
   const before = await prop(env, "frameStrokeWeight");
   m = env.mark();
   await run(env, `${D}.command.lowerBinding`);
-  // ONE write through host.objects, and the first record's 2 mm landed.
+  // ONE write, the engine's property writer (PM-0023 D9), and the first
+  // record's 2 mm landed.
   expect(env.writesSince(m)).toEqual([
-    { door: "objects.batch", op: "set", applied: true },
+    { door: "model", op: "dataApply", applied: true },
   ]);
   expect(await prop(env, "frameStrokeWeight")).toBeCloseTo(2 * MM, 5);
   await env.undo();

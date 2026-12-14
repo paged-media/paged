@@ -15,6 +15,7 @@
 import type { BundleHost, Mutation, ObjectOp } from "@paged-media/plugin-api";
 
 import {
+  oidSelector,
   planProperties,
   targetSelector,
   type PropertyApply,
@@ -40,8 +41,64 @@ export interface PropertyLaneResult {
 }
 
 /**
- * Commit one apply's property writes. `hostOids` maps a binding carried by
- * its element's label (`target: "host"`) to that element's oid.
+ * Hand one apply's property writes (visibility ones as their
+ * `elementVisible` property) to the engine's one property writer (PM-0023
+ * D9; `doc.dataApply({ lowered: { kind: "properties" } })`,
+ * `paged_merge::property`, the writer `paged data apply` uses): it resolves
+ * every selector, finds or mints each colour's swatch and writes the lot as
+ * one batch, one undo step, a refused write reported and the rest written.
+ * `hostOids` maps a binding carried by its element's label (`target:
+ * "host"`) to that element's oid. One host call.
+ */
+export async function writeProperties(
+  host: BundleHost,
+  applies: readonly PropertyApply[],
+  hostOids: Readonly<Record<string, string>> = {},
+): Promise<PropertyLaneResult> {
+  const result: PropertyLaneResult = {
+    applied: 0,
+    undoSteps: 0,
+    skipped: {},
+    written: {},
+    calls: 0,
+    alongside: "unsent",
+  };
+  if (applies.length === 0) return result;
+  const hosts: Record<string, string> = {};
+  for (const a of applies) {
+    const oid = hostOids[a.binding];
+    if (a.property.target === "host" && oid)
+      hosts[a.binding] = oidSelector(oid);
+  }
+  const refuse = (why: string) => {
+    for (const a of applies) result.skipped[a.binding] = why;
+    return result;
+  };
+  const model = (host as { model?: BundleHost["model"] }).model;
+  result.calls++;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) return refuse("the engine cannot write the properties here");
+    const report = (await doc.dataApply({
+      lowered: { kind: "properties", applies: [...applies], hosts },
+    })) as Partial<PropertyLaneResult>;
+    result.applied = report.applied ?? 0;
+    result.undoSteps = report.undoSteps ?? 0;
+    Object.assign(result.written, report.written ?? {});
+    Object.assign(result.skipped, report.skipped ?? {});
+    return result;
+  } catch (err) {
+    return refuse(
+      `the engine refused the properties: ${err instanceof Error ? err.message : String(err)}`,
+    );
+  }
+}
+
+/**
+ * Commit one apply's property writes with a data set's field writes in the
+ * same batch (`alongside`), the data set's apply until its kind moves to the
+ * engine (PM-0023 D9). `hostOids` maps a binding carried by its element's
+ * label (`target: "host"`) to that element's oid.
  */
 export async function commitProperties(
   host: BundleHost,

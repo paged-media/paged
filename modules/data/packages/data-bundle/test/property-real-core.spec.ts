@@ -162,9 +162,11 @@ describe.skipIf(!ready && !required)(
       expect(label.data.sources.map((x) => x.id)).toEqual(["products"]);
 
       const before = await get(h, "frameStrokeWeight");
-      const batch = vi.spyOn(host.objects, "batch");
+      // One write, the engine's property writer (PM-0023 D9).
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       await s.lowerAll();
-      expect(batch).toHaveBeenCalledTimes(1);
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      engineWrite.mockRestore();
       expect((await get(h, "frameStrokeWeight")).value).toBeCloseTo(
         (2 * 72) / 25.4,
         6,
@@ -245,9 +247,13 @@ describe.skipIf(!ready && !required)(
       });
       const batch = vi.spyOn(host.objects, "batch");
       const mutate = vi.spyOn(host.document, "mutate");
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       await s.previewRecord("badge", 1);
-      expect(batch).toHaveBeenCalledTimes(1);
+      // The engine's property writer (PM-0023 D9): one handover.
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(batch).not.toHaveBeenCalled();
       expect(mutate).not.toHaveBeenCalled();
+      engineWrite.mockRestore();
       expect((await get(h, "elementVisible")).value).toBe(false);
       await host.document.undo();
       expect((await get(h, "elementVisible")).value).not.toBe(false);
@@ -581,7 +587,7 @@ describe.skipIf(!ready && !required)(
       });
     });
 
-    it("count budget: 50 property bindings apply as ONE host.objects batch, one undo step [data.perf.gates]", async () => {
+    it("count budget: 50 property bindings apply as ONE engine write, one undo step [data.perf.gates]", async () => {
       const mod = await loadBundleModule();
       const { h, host, s } = await open(mod);
       await seed(s);
@@ -607,14 +613,18 @@ describe.skipIf(!ready && !required)(
       const batch = vi.spyOn(host.objects, "batch");
       const query = vi.spyOn(host.objects, "query");
       const mutate = vi.spyOn(host.document, "mutate");
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       const result = await s.applyProperties();
       expect(result.applied).toBe(50);
       expect(result.undoSteps).toBe(1);
-      expect(batch).toHaveBeenCalledTimes(1);
+      // ONE host call (PM-0023 D9): the engine's property writer resolves the
+      // fifty selectors itself (was: fifty objects.query and one batch, 51).
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(batch).not.toHaveBeenCalled();
+      expect(query).not.toHaveBeenCalled();
       expect(mutate).not.toHaveBeenCalled();
-      // One query per distinct target selector (each frame has its own oid).
-      expect(query).toHaveBeenCalledTimes(50);
-      expect(result.calls).toBe(51);
+      expect(result.calls).toBe(1);
+      engineWrite.mockRestore();
       expect((await h.objects.get(frames[49]!, "frameStrokeWeight")).kind).toBe(
         "value",
       );

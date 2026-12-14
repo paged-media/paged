@@ -52,6 +52,12 @@ use serde_json::{Map, Value};
 ///   a refresh's changed values [`crate::variable::write_values`] writes
 ///   into the placeholder fields at `offset` in `story`, or into the text
 ///   variable `variable`, in one batch: `{ written, skipped }`.
+/// - `properties`: `{ applies: [{ binding, property }], hosts? }`, the
+///   property bindings (visibility ones as their `elementVisible` property)
+///   of one apply as the data engine resolved them, which
+///   [`crate::property::write`] writes in one batch; `hosts` maps a binding
+///   whose target is the element carrying it in its label to that element's
+///   selector: `{ applied, undoSteps, written, skipped, rows }`.
 ///
 /// With `docLabel: { key, value }` the document label the caller's session
 /// names (the editor's `x-paged:<plugin>` label, editor ADR 291) is set after
@@ -98,6 +104,7 @@ fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String>
     match lowered["kind"].as_str() {
         Some("variable") => return variables(model, lowered),
         Some("fieldValues") => return field_values(model, lowered),
+        Some("properties") => return properties(model, lowered),
         _ => {}
     }
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
@@ -172,6 +179,35 @@ fn field_values(model: &mut CanvasModel, lowered: &Value) -> Result<Value, Strin
         });
     }
     Ok(crate::variable::write_values(model, &writes))
+}
+
+/// One property binding's lowering for an apply, as the data engine's
+/// `resolve_properties_at` answers it.
+#[derive(serde::Deserialize)]
+struct PropertyApply {
+    binding: String,
+    property: data_lower::LoweredProperty,
+}
+
+/// The `properties` kind: one apply's property bindings, in one batch.
+fn properties(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let applies: Vec<PropertyApply> = serde_json::from_value(lowered["applies"].clone())
+        .map_err(|e| format!("the lowered properties (applies): {e}"))?;
+    if applies.is_empty() {
+        return Err("no property to write".into());
+    }
+    let hosts = lowered["hosts"].as_object();
+    let writes: Vec<crate::property::PropertyWrite> = applies
+        .iter()
+        .map(|a| crate::property::PropertyWrite {
+            binding: &a.binding,
+            property: &a.property,
+            host: hosts
+                .and_then(|h| h.get(&a.binding))
+                .and_then(Value::as_str),
+        })
+        .collect();
+    Ok(crate::property::write(model, &writes).to_json())
 }
 
 /// The `variable` kind: one variable or several, placed in one batch.

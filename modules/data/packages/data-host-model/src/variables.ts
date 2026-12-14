@@ -13,7 +13,6 @@
 import type { ElementId, Mutation, Value } from "@paged-media/plugin-api";
 
 import { fieldWriteMutation } from "./text-variables";
-import type { LoweredVisibility } from "./lowered";
 
 // ── §9.8 — the visibility variable ──────────────────────────────────────────
 
@@ -50,17 +49,6 @@ export function visibilityMutation(
       value: { type: "bool", value: visible } satisfies Value,
     },
   };
-}
-
-/** Translate a lowered visibility decision into mutations (§9.8). Returns an
- *  EMPTY array for `visible: null` — the `Leave` missing policy, whose whole
- *  point is that nothing is written. Pure: the engine decided; this shapes. */
-export function visibilityToMutations(
-  lowered: LoweredVisibility,
-  target: ElementId,
-): Mutation[] {
-  if (lowered.visible === null) return [];
-  return [visibilityMutation(target, lowered.visible)];
 }
 
 // ── §9.9 — applying a data set ──────────────────────────────────────────────

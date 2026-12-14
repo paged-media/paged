@@ -281,9 +281,10 @@ before. The decisions are recorded as [ADR 558](adr/558-universal-property-bindi
 
 - **Property bindings** (ADR 558): any property `host.objects` can set, bound to an
   expression over a query, coerced in Rust against the target's schema row. One apply is
-  one `host.objects.batch` (one undo step); 50 bindings on 50 frames measured at 51 host
-  calls (one query per distinct selector plus the batch). Record stepping, pin/link, the
-  change report and data sets work over them. Visibility writes through the same lane.
+  one write by the engine's one property writer (`paged_merge::property`, PM-0023 D9; the
+  one `paged data apply` uses), one undo step; 50 bindings on 50 frames measured at one host
+  call (the engine resolves the selectors; it was 51). Record stepping, pin/link, the
+  change report and data sets work over them. Visibility writes through the same writer.
 - **Bindings in the document** (ADR 559): each binding on a page item lives in that item's
   label as well as in the `session` part. A `.paged` with its parts stripped, and InDesign
   2025's own re-save of one (`conformance/indesign-binding/`), reopen with every binding;
@@ -315,8 +316,8 @@ With engine protocol 71 (`test/protocol71-real-core.spec.ts`):
   variables are placeholder fields keeps being refreshed through them; nothing is converted.
   The Data Merge template turns each instance into a `<<field>>` placeholder (InDesign merged
   it, `dm-template71.json`).
-- **A new swatch is created in the apply's batch**: a literal colour no swatch has is a
-  `create` op in the same `host.objects.batch`, so swatch and apply are one undo step.
+- **A new swatch is created in the apply's batch**: a literal colour no swatch has is
+  minted in the same batch as the apply, so swatch and apply are one undo step.
 - **Table rules write `appliedCellStyle` on `cell:` addresses** through `host.objects`, the
   cell style created in the same batch (one undo step; the old path took two). The rule's
   label stays on the table's frame and names the table by its place in the story
@@ -341,7 +342,7 @@ Not done:
   refusing a value with one sentence:
   - `media.paged.data.record` `{ query, label? }`: which record of a query fills the
     document, a choice (`"1"` is the first record; `label` names the column the options show).
-    The property and visibility bindings over the query move in one `host.objects` batch, one
+    The property and visibility bindings over the query move in one engine write, one
     undo step; the other per-record kinds follow through their preview lanes. The chosen record
     is saved with the session (`preview` in the session part), so a reopened document reads it.
   - `media.paged.data.bindingValue` `{ binding }`: a property or visibility binding's value,

@@ -225,17 +225,12 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
             None => by_record.entry(0).or_default().push(id.clone()),
         }
     }
+    // Every record's property writes in one batch, one undo step.
+    let mut properties = Vec::new();
     for (record, ids) in &by_record {
-        for p in data.resolve_properties_at(*record, true, Some(ids.as_slice())) {
-            applied.push(apply_property(
-                session,
-                &p.binding,
-                &p.property.target,
-                &p.property.path,
-                &p.property.outcome,
-            ));
-        }
+        properties.extend(data.resolve_properties_at(*record, true, Some(ids.as_slice())));
     }
+    applied.extend(apply_properties(session, &properties));
     let facts = &recipe.facts;
     let mut doc_assets = DocumentAssets::of(run.container);
     let mut rules = Vec::new();

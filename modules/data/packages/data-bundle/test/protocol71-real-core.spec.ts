@@ -335,8 +335,10 @@ describe.skipIf(!ready && !required)(
       const r = await s.applyProperties({ record: 0 });
       expect(r.applied).toBe(1);
       expect(r.undoSteps).toBe(1);
-      // One query (the target), one swatches read, one batch — the create rides it.
-      expect(r.calls).toBe(3);
+      // One host call (PM-0023 D9): the engine's property writer resolves the
+      // target, reads the swatches and mints the new one in the apply's batch
+      // (was: one query, one swatches read, one batch).
+      expect(r.calls).toBe(1);
       expect(mutate).not.toHaveBeenCalled();
       expect(
         (

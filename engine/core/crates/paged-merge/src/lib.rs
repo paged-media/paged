@@ -46,6 +46,8 @@ pub mod compose;
 pub mod flow;
 pub mod image;
 pub mod lowered;
+pub mod property;
+pub mod set_plan;
 pub mod table;
 pub mod template;
 pub mod variable;

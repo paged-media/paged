@@ -235,3 +235,35 @@ same undo step (none when the write changed nothing), and answers `label: "writt
 values back to front in one undo step; a refused write skipped; the label in the write's undo
 step, none for a write that changed nothing), the bundle's rider spec and the refresh specs on
 the shared engine fake (`src/__tests__/engine-doc.ts`).
+
+## Amendment 2026-12-14: one property writer, the engine's (PM-0023 D9)
+
+Property bindings (data ADR 558), and visibility bindings, which are the `elementVisible`
+property (§9.8), had two writers. The session planned an apply in `src/property-lane.ts`
+(`commitProperties` over `data-host-model`'s `planProperties`): one `objects.query` per
+distinct selector, a read of the swatches when a value was a colour, a swatch minted for a
+literal colour, one `host.objects.batch`, a refused op dropped and the batch sent again.
+`paged data apply` repeated it in `paged-host` (`apply_property`, `swatch_for`), one `set`
+and one mint at a time: an apply was not one undo step there, and a write it planned through
+the virtual path could read a value differently from the object batch.
+
+One writer replaces both: `paged_merge::property::write`. It takes the decisions the data
+engine resolved (`resolve_properties_at`, the same on both hosts), resolves every selector
+once, finds a colour's swatch by self id, name or `Color/<name>` or mints it for a literal
+colour (once, in the same batch), and plans every write through the set planner `paged.set`
+plans with (engine ADR 1319; `paged_merge::set_plan`, moved down from `paged-script`, which
+re-exports it as `plan`). One batch, one undo step; a write the document refuses is reported
+and the rest written, a refused swatch takes the writes that need it. The editor hands the
+apply over as `doc.dataApply({ lowered: { kind: "properties", applies, hosts } })` through
+`host.model` (`writeProperties` in `src/property-lane.ts`), `hosts` naming the selector of a
+binding carried by its element's label; one host call where an apply of fifty bindings made
+fifty-one. `paged data apply` calls the writer once for every record's property writes.
+
+`commitLoweredVisibility` (`src/lower.ts`) and `visibilityToMutations` leave: a visibility
+binding has gone through the property lane since ADR 558, so neither was reached. The data
+set's apply still sends its property rows with its field writes in one object batch
+(`commitProperties` with `alongside`) until the data set's kind moves. Tests: `paged-script`
+`data_property.rs` (properties and visibility in one undo step, a literal colour's swatch
+minted once and found again, every refusal named, a host target by its selector); the
+bundle's `property-real-core` specs count one engine handover; the conformance scenarios
+record `dataApply` as the model door's write.

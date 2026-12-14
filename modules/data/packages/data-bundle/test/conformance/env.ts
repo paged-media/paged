@@ -204,31 +204,46 @@ function recorded(
       return Reflect.get(o, p, r);
     },
   });
-  // paged's object model: a document's `dataMerge` and `dataCompose` are
-  // writes (the engine's merge and composition, one undo step each; a
-  // composition's preview writes nothing), recorded as the model door's.
+  // paged's object model: a document's `dataMerge`, `dataCompose` and
+  // `dataApply` are writes (the engine's merge, composition and writers,
+  // PM-0023 D9, one undo step each; a composition's preview writes nothing,
+  // an apply that wrote nothing says `applied: 0`), recorded as the model
+  // door's.
   const recordMerges = (doc: object | null) =>
     doc &&
     new Proxy(doc, {
       get(d, q, rd) {
         const f = Reflect.get(d, q, rd) as unknown;
         if (
-          (q !== "dataMerge" && q !== "dataCompose") ||
+          (q !== "dataMerge" && q !== "dataCompose" && q !== "dataApply") ||
           typeof f !== "function"
         )
           return f;
         return async (...args: unknown[]) => {
-          const out = (await (f as (...a: unknown[]) => unknown).apply(
-            d,
-            args,
-          )) as { ok?: boolean; copies?: number; preview?: boolean } | null;
+          let out: {
+            ok?: boolean;
+            copies?: number;
+            preview?: boolean;
+            applied?: unknown;
+          } | null;
+          try {
+            out = (await (f as (...a: unknown[]) => unknown).apply(
+              d,
+              args,
+            )) as typeof out;
+          } catch (err) {
+            writes.push({ door: "model", op: q, applied: false });
+            throw err;
+          }
           writes.push({
             door: "model",
             op: q,
             applied:
               q === "dataMerge"
                 ? !!out?.ok
-                : out?.copies !== undefined && !out.preview,
+                : q === "dataApply"
+                  ? out?.applied !== 0
+                  : out?.copies !== undefined && !out.preview,
           });
           return out;
         };

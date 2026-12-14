@@ -10,7 +10,6 @@ import {
   dataSetPlan,
   visibilityMutation,
   visibilityTarget,
-  visibilityToMutations,
   type DataSetApply,
 } from "../index";
 
@@ -25,23 +24,6 @@ describe("§9.8 — the visibility variable", () => {
         value: { type: "bool", value: false },
       },
     });
-  });
-
-  it("emits NOTHING for the Leave missing policy", () => {
-    const target = visibilityTarget("textFrame", "u9");
-    expect(
-      visibilityToMutations(
-        { kind: "visibility", target: "u9", visible: null },
-        target,
-      ),
-    ).toEqual([]);
-    // ...and exactly one op when the engine did decide.
-    expect(
-      visibilityToMutations(
-        { kind: "visibility", target: "u9", visible: true },
-        target,
-      ),
-    ).toHaveLength(1);
   });
 });
 

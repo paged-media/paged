@@ -409,6 +409,9 @@ replaces the other's table. Variables are the fourth (`paged_merge::variable`): 
 placement and the headless apply's update set the same custom text variable `paged:<key>`, found
 by name, and its `write_values` writes a refresh's changed values. A handover may carry the
 caller's document label (`docLabel`), which `write_lowered` sets after the write in the same
-undo step. Visibility and rules follow. The writers build
+undo step. Properties are the fifth (`paged_merge::property`), visibility with them as the
+`elementVisible` property: every selector resolved once, a literal colour's swatch minted in the
+same batch, every write planned by the set planner `paged.set` plans with (engine ADR 1319, moved
+to `paged_merge::set_plan`), one undo step on both hosts. Rules follow. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

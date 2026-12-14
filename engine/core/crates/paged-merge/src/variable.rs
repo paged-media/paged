@@ -287,7 +287,7 @@ pub struct ValueWrite<'a> {
 /// The index of the child a refused batch names: `Mutation::Batch child 3
 /// (setFieldValue): … — batch rolled back`, or, for a batch the apply layer
 /// runs as one operation, `batch failed at index 3: …`.
-fn failed_child(error: &str) -> Option<usize> {
+pub(crate) fn failed_child(error: &str) -> Option<usize> {
     ["Batch child ", "batch failed at index "]
         .iter()
         .find_map(|marker| {

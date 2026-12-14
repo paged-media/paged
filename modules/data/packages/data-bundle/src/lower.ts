@@ -43,7 +43,6 @@ import {
   setTextVariableMutation,
   textVariableId,
   toRuleApplication,
-  visibilityToMutations,
   type DataSetPlan,
   type IdmlFit,
   type ImageReference,
@@ -51,7 +50,6 @@ import {
   type LoweredImage,
   type LoweredTable,
   type LoweredVariable,
-  type LoweredVisibility,
   type RuleResult,
   type RuleTarget,
 } from "../../data-host-model/src";
@@ -597,55 +595,6 @@ export async function sceneIndex(
 interface SceneNode {
   id?: { kind: string; id: unknown } | null;
   children?: SceneNode[];
-}
-
-/** Apply a lowered visibility decision to its bound element (§9.8 — the
- *  Illustrator "visibility variable"). Writes core's OWN `elementVisible`
- *  property, so the result is the same visibility the Layers panel toggles and
- *  the IDML `Visible` attribute carries — never a parallel system, and never a
- *  delete (which would destroy the element identity every other binding on that
- *  frame is anchored to).
- *
- *  Returns true when a write was applied. `visible: null` (the `Leave` missing
- *  policy) applies NOTHING and returns false — the honest arm.
- *
- *  `elementId` may be given by a caller that already knows the kind (the panel
- *  binds from the selection); absent, it is resolved from the scene tree. */
-export async function commitLoweredVisibility(
-  host: BundleHost,
-  lowered: LoweredVisibility,
-  elementId?: ElementId | null,
-  ctx?: LowerContext,
-): Promise<boolean> {
-  if (lowered.visible === null) {
-    host.log.info(
-      `visibility "${lowered.target}": the missing policy is Leave — nothing written ` +
-        "(an unresolved binding never blanks artwork)",
-    );
-    return false;
-  }
-  const target =
-    elementId ?? (await resolveElementId(host, lowered.target, ctx));
-  if (!target) {
-    host.log.warn(
-      `visibility "${lowered.target}": the bound element is not in the document ` +
-        "(deleted, or the host exposes no scene tree) — nothing written",
-    );
-    return false;
-  }
-  const muts = visibilityToMutations(lowered, target);
-  if (muts.length === 0) return false;
-  const outcome = await host.document.mutate(muts[0]);
-  if (!outcome.applied) {
-    host.log.warn(
-      `visibility "${lowered.target}": setElementProperty rejected`,
-    );
-    return false;
-  }
-  host.log.info(
-    `visibility "${lowered.target}" set to ${lowered.visible ? "shown" : "hidden"}`,
-  );
-  return true;
 }
 
 /** Commit a planned data-set application as ONE undoable batch (§9.9).

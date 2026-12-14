@@ -48,12 +48,9 @@
 
 use anyhow::{anyhow, bail, Context, Result};
 
-use data_core::{
-    Binding, BindingId, ColorIntent, ImageReference, ImageStatus, ImgFit, PropertyOutcome,
-    RecordKey, StyleAction, TargetRef,
-};
+use data_core::{Binding, BindingId, ImageReference, ImageStatus, ImgFit, RecordKey, StyleAction};
 use data_session::core::keys::Unresolved;
-use data_session::core::{DataSession, LoweredOutput};
+use data_session::core::{DataSession, LoweredOutput, PropertyApply};
 use data_session::labels::{
     document_recipe, label_data, restore_from_labels, sources_to_relink, ElementRef, HostFacts,
     LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
@@ -360,86 +357,51 @@ fn set(session: &mut Session, address: &str, path: &str, value: &Value) -> Resul
     }
 }
 
-fn apply_property(
-    session: &mut Session,
-    binding: &str,
-    target: &TargetRef,
-    path: &str,
-    outcome: &PropertyOutcome,
-) -> Applied {
-    let mut row = Applied::new(binding, "written");
-    row.path = Some(path.to_string());
-    let value = match outcome {
-        PropertyOutcome::Keep { reason } => {
-            return Applied {
-                outcome: "kept",
-                ..row
-            }
-            .because(reason.clone())
-        }
-        PropertyOutcome::Fail { message } => {
-            return Applied {
-                outcome: "failed",
-                ..row
-            }
-            .because(message.clone())
-        }
-        PropertyOutcome::Write { value, color } => match color {
-            // A colour is written as the swatch it names, minted first when
-            // a literal colour has none.
-            Some(intent) => match swatch_for(session, intent) {
-                Ok(self_id) => Value::String(self_id),
-                Err(e) => {
-                    return Applied {
-                        outcome: "failed",
-                        ..row
-                    }
-                    .because(e.to_string())
-                }
-            },
-            None => serde_json::to_value(value).unwrap_or(Value::Null),
-        },
-    };
-    row.value = Some(value.clone());
-    let selector = match target {
-        TargetRef::Selector(s) => s.clone(),
-        TargetRef::Host => {
-            return Applied {
-                outcome: "failed",
-                ..row
-            }
-            .because("a host target outside a label")
-        }
-    };
-    let targets = match query(session, &selector) {
-        Ok(t) if !t.is_empty() => t,
-        Ok(_) => {
-            return Applied {
-                outcome: "failed",
-                ..row
-            }
-            .because(format!("{selector} names nothing"))
-        }
-        Err(e) => {
-            return Applied {
-                outcome: "failed",
-                ..row
-            }
-            .because(e.to_string())
-        }
-    };
-    for t in &targets {
-        if let Err(e) = set(session, t, path, &value) {
-            return Applied {
-                outcome: "failed",
-                targets: targets.clone(),
-                ..row
-            }
-            .because(format!("{t}: {e}"));
-        }
+/// Every property binding (and visibility binding, its `elementVisible`
+/// property) of one apply, written by the engine's one property writer
+/// (`paged_merge::property`, PM-0023 D9): one batch, one undo step, a
+/// write the document refuses reported and the rest written.
+fn apply_properties(session: &mut Session, applies: &[PropertyApply]) -> Vec<Applied> {
+    if applies.is_empty() {
+        return Vec::new();
     }
-    row.targets = targets;
-    row
+    let writes: Vec<paged_merge::property::PropertyWrite> = applies
+        .iter()
+        .map(|a| paged_merge::property::PropertyWrite {
+            binding: &a.binding,
+            property: &a.property,
+            host: None,
+        })
+        .collect();
+    let report = match session.model_mut() {
+        Ok(model) => paged_merge::property::write(model, &writes),
+        Err(e) => {
+            return applies
+                .iter()
+                .map(|a| Applied::new(&a.binding, "failed").because(e.to_string()))
+                .collect()
+        }
+    };
+    report
+        .rows
+        .into_iter()
+        .map(|r| {
+            use paged_merge::property::Outcome;
+            let outcome = match r.outcome {
+                Outcome::Written => "written",
+                Outcome::Kept => "kept",
+                Outcome::Failed => "failed",
+            };
+            let mut row = Applied::new(&r.binding, outcome);
+            row.path = Some(r.path);
+            row.value = r.value;
+            row.targets = r.targets;
+            match r.reason {
+                Some(reason) => row.because(reason),
+                None => row,
+            }
+        })
+        .collect()
 }
 
 fn apply_variable(session: &mut Session, binding: &str, key: &str, text: &str) -> Applied {
@@ -1285,46 +1247,6 @@ fn cell_style(session: &mut Session, name: &str) -> Result<String> {
         },
     )?;
     Ok(self_id)
-}
-
-/// The swatch a colour value names, minted when a literal colour has none
-/// (`property.ts` `findSwatch` / `mintSwatch`): by `Self`, by name, or as
-/// `Color/<name>`. The swatches are read first, so applying again finds the
-/// one an earlier apply minted rather than minting a second.
-fn swatch_for(session: &mut Session, intent: &ColorIntent) -> Result<String> {
-    let swatches = session.model()?.swatches();
-    let named = format!("Color/{}", intent.name);
-    if let Some(s) = swatches
-        .iter()
-        .find(|s| s.self_id == intent.name)
-        .or_else(|| swatches.iter().find(|s| s.name == intent.name))
-        .or_else(|| swatches.iter().find(|s| s.self_id == named))
-    {
-        return Ok(s.self_id.clone());
-    }
-    let Some(spec) = &intent.spec else {
-        bail!("no swatch named \"{}\" in this document", intent.name);
-    };
-    mutate(
-        session,
-        Mutation::CreateSwatch {
-            spec: paged_mutate::SwatchSpec {
-                self_id: Some(named.clone()),
-                name: Some(intent.name.clone()),
-                space: spec.space.clone(),
-                value: spec.value.iter().map(|v| *v as f32).collect(),
-                model: Some("Process".into()),
-                alternate_space: None,
-                alternate_value: Vec::new(),
-                tint: None,
-                alpha: None,
-                pattern: None,
-                theme_ref: None,
-            },
-        },
-    )
-    .map_err(|e| anyhow!("mint the swatch {named}: {e}"))?;
-    Ok(named)
 }
 
 /// An image path an image binding names, read where the run says (beside

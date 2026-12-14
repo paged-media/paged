@@ -44,13 +44,14 @@
 
 - id: data.variable.visibility
   title: Visibility variable — a field value shows/hides a bound element (§9.8)
-  spec: plugin-data data-core/src/binding.rs Binding::Visibility + data-bind resolve_visibility + data-lower lower_visibility
+  spec: plugin-data data-core/src/binding.rs Binding::Visibility + data-bind resolve_visibility + data-lower lower_visibility + engine/core paged-merge/src/property.rs
   status: implemented
   provenance:
     [
       "writes core's OWN elementVisible property via setElementProperty (the same visibility the Layers panel toggles and the IDML Visible attribute carries) — never a parallel visibility system, never a delete-and-reinsert (which would destroy the element identity other bindings anchor to). No new core door was needed: elementVisible was already in the PropertyPath vocabulary",
       "three missing policies: hide (default), show, and LEAVE — which writes nothing at all, so an unresolvable binding can never blank a designer's artwork. A value that is present but not coercible to a bool takes the same policy; the engine never guesses a visibility",
       "the element KIND that setElementProperty needs is read from host.document.tree(), not guessed — an unresolvable element is skipped",
+      "PM-0023 D9 (2026-12-14): written by the engine's one property writer (paged_merge::property, doc.dataApply kind properties) with the apply's property bindings, as the elementVisible property, one batch and one undo step on both hosts; the editor's own visibility writer (commitLoweredVisibility) is gone",
     ]
   tests:
     rust:
