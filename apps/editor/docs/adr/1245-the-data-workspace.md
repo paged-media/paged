@@ -111,3 +111,13 @@ the builders below and to Bind to data… on a property.
 Still to come before the Data overview panel retires: the rules and map forms of the shell's bind
 popover, the display format (today in the bindings list) and the targets a binding cannot reach,
 each with its reason.
+
+## Amendment (2026-12-15): the review list
+
+Validate opens with the review list (`panels/review-list.tsx`): what a refresh would change (data
+ADR 570, `reviewRefresh`, a read) and what the placed content may get wrong (data ADR 564, the
+data door's `issues`), in one list grouped by cause, record, field or page (a page item's page
+from one read of the scene tree). Show goes to the frame's page and selects the frame. The
+workspace keeps the grouping and the item last shown while the user leaves Validate to fix it, so
+the list comes back where they were, read afresh. The list decides nothing: accepting, keeping or
+deferring a change stays in the refresh review below it.

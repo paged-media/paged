@@ -821,3 +821,34 @@ export const INSPECTOR = defineMessages("data.inspector", {
   remove: "Remove binding",
   refused: "The change was refused.",
 });
+
+/** Editor ADR 1245: the data workspace's review list
+ *  (`panels/review-list.tsx`). */
+export const REVIEW_LIST = defineMessages("data.reviewList", {
+  title: "Review",
+  titleHint:
+    "What a refresh would change and what the placed content may get wrong, in one list",
+  groupBy: "Group by",
+  byCause: "Cause",
+  byRecord: "Record",
+  byField: "Field",
+  byPage: "Page",
+  checkAgain: "Check again",
+  checking: "Checking…",
+  clear: "Nothing to review: no change waits and no issue was found.",
+  count: "{count, plural, one {# item to review} other {# items to review}}",
+  show: "Show",
+  nowhere: "Not placed in a frame",
+  change: "{binding}: “{current}” → “{incoming}”",
+  causeChange: "Changes from the source",
+  causeOverset: "Text that does not fit",
+  causeMissingAsset: "Missing pictures",
+  causeLowResolution: "Low resolution",
+  causeEmptyValue: "Empty values",
+  causeError: "Errors",
+  causeUnplaced: "Records not placed",
+  record: "Record {n}",
+  noRecord: "No single record",
+  noField: "No field",
+  noPage: "Not on a page",
+});

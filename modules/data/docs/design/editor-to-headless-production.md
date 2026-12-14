@@ -232,11 +232,12 @@ toolbar, the Data menu, the rail and every command that raised a data panel open
 Choose records opens with the output scope: the query or view the output reads, with the records
 it is drawn from and the records in the output. Bind fields opens with the binding inspector: the bindings in
 the selected frames, their value at the record shown, and their expression, missing policy, sync
-state and removal, edited through the object model.
+state and removal, edited through the object model. Validate opens with the review list: a refresh's
+changes and the issues together, grouped by cause, record, field or page, each shown on the page.
 
 Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the
 field writes it tries on a copy); kept text per record for a binding that shows many records;
 the workspace's own parts (the binding inspector's rules, map and format forms and
-unreachable targets, so it can replace Data overview; the review list; the output dialog naming a
+unreachable targets, so it can replace Data overview; the output dialog naming a
 picture placeholder among its controls) and then the old panel ids going; sign-off in the editor and run
 inputs as a repository release (D7).

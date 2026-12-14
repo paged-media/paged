@@ -215,8 +215,10 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   and the records of what it is drawn from; Data Merge, Repeat with data and the batch plan
   read it. Bind fields opens with the binding inspector: the selected frames' bindings, their
   value at the record shown, and their expression, missing policy, sync state and removal,
-  edited through the object model. The panels stay registered until the workspace holds every
-  part.
+  edited through the object model. Validate opens with the review list: a refresh's changes and
+  the issues together, grouped by cause, record, field or page; Show goes to the frame, and the
+  list keeps its place while the user fixes it. The panels stay registered until the workspace
+  holds every part.
 - **Data set tools** (Dataset preview panel): a column list for a query; a batch plan per
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a

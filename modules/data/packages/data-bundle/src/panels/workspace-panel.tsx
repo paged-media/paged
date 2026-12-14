@@ -43,6 +43,7 @@ import {
 } from "../workflow";
 import type { StepRequests } from "../workspace";
 import { BindingInspector } from "./binding-inspector";
+import { ReviewList, type ReviewPosition } from "./review-list";
 import { makeBindingsPanel } from "./bindings-panel";
 import { WorkflowSteps } from "./data-workflow";
 import { makeDatasetPanel } from "./dataset-panel";
@@ -82,6 +83,12 @@ export function makeWorkspacePanel(
     // The Bindings panel reports what the steps are read from; until it
     // has, the session's counts stand in.
     const [facts, setFacts] = useState<WorkflowFacts | null>(null);
+    // The review list's grouping and the item last shown, kept while the
+    // user leaves Validate to fix it.
+    const [review, setReview] = useState<ReviewPosition>({
+      group: "cause",
+      at: null,
+    });
     const states = workflowStates(
       facts ?? {
         sources: snapshot.sources.length,
@@ -116,6 +123,14 @@ export function makeWorkspacePanel(
           )}
           {step === "bind" && (
             <BindingInspector host={host} session={session} />
+          )}
+          {step === "validate" && (
+            <ReviewList
+              host={host}
+              session={session}
+              position={review}
+              onPosition={setReview}
+            />
           )}
           <Bindings step={step} go={setStep} onFacts={setFacts} />
           <Dataset step={step} go={setStep} />

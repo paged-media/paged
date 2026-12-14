@@ -310,6 +310,12 @@ describe.skipIf(!gate.ready && !gate.required)(
       });
       expect(selected()).toBe("preview");
       expect(env.opened).toEqual([PANEL.workspace, PANEL.workspace]);
+      // Validate opens with the review list, read from the real session:
+      // nothing placed, so nothing to review.
+      fireEvent.click(q(root, '[data-data-step="validate"]'));
+      await waitFor(() =>
+        expect(root.querySelector("[data-data-review-clear]")).not.toBeNull(),
+      );
     });
 
     it("the data workspace's output scope: a view as the output, its two counts, and every part reading it (editor ADR 1245) [data.workspace]", async () => {

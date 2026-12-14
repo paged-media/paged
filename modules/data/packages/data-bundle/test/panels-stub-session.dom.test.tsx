@@ -26,7 +26,7 @@
 
 import { afterEach, describe, expect, it } from "bun:test";
 import { act, cleanup, fireEvent, render } from "@testing-library/react";
-import { createElement, type ComponentType } from "react";
+import { createElement, useState, type ComponentType } from "react";
 
 import type { BundleHost } from "@paged-media/plugin-api";
 import {
@@ -35,6 +35,7 @@ import {
 } from "@paged-media/plugin-sdk";
 
 import { BindingInspector } from "../src/panels/binding-inspector";
+import { ReviewList, type ReviewPosition } from "../src/panels/review-list";
 import { makeBindingsPanel, queryOptions } from "../src/panels/bindings-panel";
 import { makeDatasetPanel } from "../src/panels/dataset-panel";
 import { makeSourcesPanel } from "../src/panels/sources-panel";
@@ -861,5 +862,216 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
       address: "plugin:media.paged.data/binding/weight",
     });
     expect(v.need("data-data-inspector-unbound")).toBeTruthy();
+  });
+});
+
+// Editor ADR 1245 — the review list: a refresh's changes and the issues in
+// one list, grouped four ways; Show selects the frame and goes to its page;
+// the position outlives the list (the workspace keeps it).
+describe("the data workspace's review list [data.workspace]", () => {
+  it("groups changes and issues by cause, record, field and page; Show goes to the frame and the list keeps its place", async () => {
+    const selected: unknown[] = [];
+    const pagesVisited: string[] = [];
+    let reads = 0;
+    const session = stubSession({
+      reviewRefresh: async () => {
+        reads += 1;
+        return [
+          {
+            binding: "price",
+            record: 1,
+            current: "39.90",
+            incoming: "44.90",
+            status: "stale",
+            kept: false,
+          },
+        ];
+      },
+      dataDoor: () =>
+        ({
+          service: {
+            issues: async () => [
+              {
+                kind: "overset",
+                severity: "warning",
+                message: "The title does not fit its frame at record 2.",
+                binding: "title",
+                address: "textFrame:t2",
+                record: 1,
+              },
+              {
+                kind: "missingAsset",
+                severity: "error",
+                message: "The picture lamp.jpg is missing.",
+                binding: "photo",
+                address: "rectangle:r1",
+                record: 0,
+              },
+            ],
+          },
+        }) as never,
+      placements: async () => [
+        { binding: "price", address: "textFrame:p2" },
+        { binding: "title", address: "textFrame:t2" },
+      ],
+    } as unknown as Partial<DataSourceSession>);
+    const reviewHost = {
+      ...host,
+      supports: () => true,
+      document: {
+        tree: async () => [
+          {
+            kind: "spread",
+            label: "Spread 1",
+            children: [
+              {
+                kind: "page",
+                label: "1",
+                children: [
+                  {
+                    kind: "rectangle",
+                    label: "r1",
+                    id: { kind: "rectangle", id: "r1" },
+                  },
+                ],
+              },
+              {
+                kind: "page",
+                label: "2",
+                children: [
+                  {
+                    kind: "textFrame",
+                    label: "t2",
+                    id: { kind: "textFrame", id: "t2" },
+                  },
+                  {
+                    kind: "textFrame",
+                    label: "p2",
+                    id: { kind: "textFrame", id: "p2" },
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+        elementGeometry: async (ids: { id: string }[]) =>
+          ids.map((e) => ({ pageId: e.id === "r1" ? "page-1" : "page-2" })),
+      },
+      viewport: {
+        goToPage: async (id: string) => {
+          pagesVisited.push(id);
+          return true;
+        },
+      },
+      selection: {
+        get: () => selected,
+        set: async (ids: unknown[]) => {
+          selected.splice(0, selected.length, ...ids);
+          return ids;
+        },
+        onDidChange: () => ({ dispose() {} }),
+      },
+    } as unknown as BundleHost;
+    // The workspace's state, outside the list.
+    let position: ReviewPosition = { group: "cause", at: null };
+    let rerender: () => void = () => {};
+    function Review() {
+      const [, bump] = useState(0);
+      rerender = () => bump((n) => n + 1);
+      return createElement(ReviewList, {
+        host: reviewHost,
+        session,
+        position,
+        onPosition: (p: ReviewPosition) => {
+          position = p;
+          rerender();
+        },
+      });
+    }
+    const v = await mount(Review);
+    expect(v.need("data-data-review-count").textContent).toBe(
+      "3 items to review",
+    );
+    const sections = () =>
+      [...v.c.querySelectorAll("[data-data-review-section]")].map((e) =>
+        e.getAttribute("data-data-review-section"),
+      );
+    // By cause: errors first, the source's changes last.
+    expect(sections()).toEqual([
+      "Text that does not fit",
+      "Missing pictures",
+      "Changes from the source",
+    ]);
+    expect(v.c.textContent).toContain("price: “39.90” → “44.90”");
+    const group = v.need("data-data-review-group") as HTMLSelectElement;
+    await act(async () => {
+      fireEvent.change(group, { target: { value: "record" } });
+    });
+    expect(sections()).toEqual(["Record 1", "Record 2"]);
+    await act(async () => {
+      fireEvent.change(group, { target: { value: "page" } });
+    });
+    expect(sections()).toEqual(["1", "2"]);
+    await act(async () => {
+      fireEvent.change(group, { target: { value: "field" } });
+    });
+    expect(sections()).toEqual(["photo", "price", "title"]);
+    // Show: the frame's page, then the frame selected; the item is marked.
+    const title = v.c.querySelector<HTMLElement>(
+      '[data-data-review-section="title"] [data-data-review-show]',
+    )!;
+    await act(async () => {
+      fireEvent.click(title);
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(pagesVisited).toEqual(["page-2"]);
+    expect(selected).toEqual([{ kind: "textFrame", id: "t2" }]);
+    expect(position).toEqual({
+      group: "field",
+      at: "overset|title|textFrame:t2|1",
+    });
+    // Leaving and coming back (the list remounts): the same grouping, the
+    // same item marked, read afresh.
+    v.unmount();
+    const again = await mount(Review);
+    expect(
+      (again.need("data-data-review-group") as HTMLSelectElement).value,
+    ).toBe("field");
+    expect(
+      again.c
+        .querySelector('[aria-current="true"]')
+        ?.getAttribute("data-data-review-item"),
+    ).toBe("overset");
+    expect(reads).toBe(2);
+    // Check again reads once more.
+    await act(async () => {
+      fireEvent.click(again.need("data-data-review-check"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(reads).toBe(3);
+  });
+
+  it("says when there is nothing to review", async () => {
+    const session = stubSession({
+      reviewRefresh: async () => [],
+      dataDoor: () => ({ service: { issues: async () => [] } }) as never,
+      placements: async () => [],
+    } as unknown as Partial<DataSourceSession>);
+    const emptyHost = {
+      ...host,
+      document: { tree: async () => [] },
+    } as unknown as BundleHost;
+    function Review() {
+      return createElement(ReviewList, {
+        host: emptyHost,
+        session,
+        position: { group: "cause", at: null },
+        onPosition: () => {},
+      });
+    }
+    const v = await mount(Review);
+    expect(v.need("data-data-review-clear").textContent).toBe(
+      "Nothing to review: no change waits and no issue was found.",
+    );
   });
 });
