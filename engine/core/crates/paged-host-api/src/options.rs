@@ -688,6 +688,11 @@ pub struct DataComposeOptions {
     /// Compose in a copy of the document and answer the report only (each
     /// copy's measured height and page); nothing is written or kept.
     pub preview: bool,
+    /// The document label the caller's session names (`{ key, value }`, the
+    /// editor's `x-paged:<plugin>` label), set after a write made on the
+    /// document's model (`flow`, `plan`, `records`) in the same undo step;
+    /// the report's `label` says `written` or `refused`.
+    pub doc_label: Option<serde_json::Value>,
     /// Picture placeholders beyond the template's own (`IMG_<field>`
     /// hyperlinks): template frame id → field. Kept with the layout.
     pub image_fields: std::collections::BTreeMap<String, String>,

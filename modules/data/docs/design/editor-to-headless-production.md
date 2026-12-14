@@ -219,7 +219,8 @@ What landed, and how it departs from section 5 where the code showed a better wa
   ADR 1014 amendment 7), and so are a barcode, an image, a table, a variable's placement,
   a refresh's values, the property and visibility bindings, the rules, a record dropped
   on a design and a data set's switch (`doc.dataApply`
-  with `lowered`, which carries the session's document label in the write's undo step;
+  with `lowered`; it and `doc.dataCompose` carry the session's document label in the write's
+  undo step;
   amendment 8, data ADR 551).
 
 The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the

@@ -82,9 +82,22 @@ use serde_json::{Map, Value};
 /// write that changed nothing carries no label. The report's `label` says
 /// `written` or `refused` (the write stays).
 pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    with_doc_label(model, lowered.get("docLabel"), |m| write_kind(m, lowered))
+}
+
+/// Run `write` on `model`, then set the document label `label` (`{ key,
+/// value }`, the caller's session's) in the same undo step, so that an
+/// undo takes both back: `dataApply`'s `lowered.docLabel`, `dataCompose`'s
+/// `docLabel`. A write that changed nothing carries no label; the report's
+/// `label` says `written` or `refused` (the write stays).
+pub fn with_doc_label(
+    model: &mut CanvasModel,
+    label: Option<&Value>,
+    write: impl FnOnce(&mut CanvasModel) -> Result<Value, String>,
+) -> Result<Value, String> {
     let mark = model.last_applied_seq();
-    let mut report = write_kind(model, lowered)?;
-    let Some(label) = lowered["docLabel"].as_object() else {
+    let mut report = write(model)?;
+    let Some(label) = label.and_then(Value::as_object) else {
         return Ok(report);
     };
     if model.last_applied_seq() == mark {

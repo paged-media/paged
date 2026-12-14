@@ -343,3 +343,17 @@ field and a missing element reported, the rest written; every malformed handover
 bundle's unit tests check what the session hands over; the conformance scenarios record
 `dataApply` as the model door's write, and on the headless host a property and a visibility
 binding still undo in one step.
+
+## Amendment 2026-12-14: the label rides a composition too (PM-0023 D9)
+
+The label rider wrapped `host.model`'s documents for `dataApply` only. A catalogue, a record
+flow and a repeat group, which the engine composes for `doc.dataCompose` (`page` with `plan`,
+`binding` with `flow`, `records`), left the pending label to the next write, in another undo
+step: an undo of the composition kept a label that named it. The rider now adds the pending
+label to a `dataCompose` call's options as `docLabel` (`DataComposeOptions::doc_label`), and
+the engine sets it after the composition in the same undo step through the step
+`write_lowered` uses (`paged_merge::with_doc_label`): none for a preview or a composition
+that changed nothing, and `label: "written"` or `"refused"` in the report. Tests:
+`paged-script` `data_flow.rs` (a flow and its label in one undo step, none for a preview);
+the bundle's rider spec (the composition carries the pending label, none when nothing is
+pending).

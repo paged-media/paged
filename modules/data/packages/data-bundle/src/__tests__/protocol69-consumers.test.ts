@@ -159,6 +159,49 @@ describe("the label rides the document write [data.plugin.persistence]", () => {
     expect(rec.sent).toEqual([]);
   });
 
+  it("a composition the engine writes carries the pending label as its docLabel [data.plugin.persistence]", async () => {
+    const handed: Record<string, unknown>[] = [];
+    const rec = recordingDoc();
+    let pending: string | null = hash;
+    const written: string[] = [];
+    const host = labelRider(
+      {
+        ...rec.host,
+        manifest: { id: "media.paged.data", version: "0.0.1" },
+        model: {
+          activeDocument: async () => ({
+            dataCompose: async (o: Record<string, unknown>) => (
+              handed.push(o),
+              { frames: 1, label: "written" }
+            ),
+          }),
+        },
+      } as unknown as BundleHost,
+      {
+        pending: () => pending,
+        written: (h) => (written.push(h), (pending = null)),
+        refused: () => {},
+      },
+    );
+    const doc = (await host.model.activeDocument())!;
+    await doc.dataCompose({ binding: "b", page: "p", flow: {} } as never);
+    expect(handed[0]).toEqual({
+      binding: "b",
+      page: "p",
+      flow: {},
+      docLabel: (
+        labelMutation(hash, "x-paged:media.paged.data") as {
+          args: unknown;
+        }
+      ).args,
+    });
+    expect(written).toEqual([hash]);
+    // Nothing pending: the composition goes as it is.
+    await doc.dataCompose({ binding: "b", page: "p", flow: {} } as never);
+    expect(handed[1]).toEqual({ binding: "b", page: "p", flow: {} });
+    expect(rec.sent).toEqual([]);
+  });
+
   it("an engine that refuses the label op: the write goes again without it, and the rider stops [data.plugin.persistence]", async () => {
     const rec = recordingDoc((m) =>
       m.op === "batch"

@@ -631,7 +631,8 @@ pub(crate) fn data_override(_: &JsValue, args: &[JsValue], ctx: &mut Context) ->
 /// with `page`, a catalogue (data ADR 560), and with `page` and `plan` (a
 /// data engine's catalogue plan) one written on the model with no host; with
 /// `binding`, `page` and `flow` (a data engine's paginated record flow) the
-/// flow written from that page on, with no host (PM-0023 D9).
+/// flow written from that page on, with no host (PM-0023 D9). A write on the
+/// model sets the caller's `docLabel` in its undo step.
 pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let opts: paged_host_api::DataComposeOptions =
         options(args.get_or_undefined(0), "dataCompose", ctx)?;
@@ -646,7 +647,9 @@ pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> 
             ));
         }
         let report = crate::with_model(|m| {
-            paged_merge::record_flow(m, &opts.binding, &opts.page, flow, opts.preview)
+            paged_merge::with_doc_label(m, opts.doc_label.as_ref(), |m| {
+                paged_merge::record_flow(m, &opts.binding, &opts.page, flow, opts.preview)
+            })
         })
         .map_err(|e| throw("composeFailed", e, ctx))?;
         return json_value(&report, ctx);
@@ -662,9 +665,12 @@ pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> 
             ));
         }
         let copies = paged_merge::copies_from_plan(plan).map_err(|e| throw("refused", e, ctx))?;
-        let report =
-            crate::with_model(|m| paged_merge::catalogue(m, &opts.page, &copies, opts.preview))
-                .map_err(|e| throw("composeFailed", e, ctx))?;
+        let report = crate::with_model(|m| {
+            paged_merge::with_doc_label(m, opts.doc_label.as_ref(), |m| {
+                paged_merge::catalogue(m, &opts.page, &copies, opts.preview)
+            })
+        })
+        .map_err(|e| throw("composeFailed", e, ctx))?;
         return json_value(&report, ctx);
     }
     if let Some(records) = opts.records.clone() {
@@ -679,8 +685,12 @@ pub(crate) fn data_compose(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> 
         }
         let records =
             paged_merge::records_from_json(records).map_err(|e| throw("invalidValue", e, ctx))?;
-        let report = crate::with_model(|m| paged_merge::compose(m, &records, &spec, &opts.key))
-            .map_err(|e| throw("composeFailed", e, ctx))?;
+        let report = crate::with_model(|m| {
+            paged_merge::with_doc_label(m, opts.doc_label.as_ref(), |m| {
+                paged_merge::compose(m, &records, &spec, &opts.key)
+            })
+        })
+        .map_err(|e| throw("composeFailed", e, ctx))?;
         return json_value(&report, ctx);
     }
     let doc = doc_arg(&JsValue::undefined(), ctx)?;

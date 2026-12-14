@@ -891,6 +891,11 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                  plug-in hands the flow its data engine paginated",
             ),
             ("binding", "the binding of a paginated flow, with flow"),
+            (
+                "docLabel",
+                "a plug-in's session names its document label, set in the write's undo step; the \
+                 command line writes the recipe with the document",
+            ),
         ],
         not_options: &[
             ("doc", "the document: paged.open's path"),

@@ -152,3 +152,47 @@ fn a_flow_needs_its_binding_and_a_page_of_the_document__feat__data_lower_recordf
     );
     assert_eq!(r["pages"], 1, "{r:#}");
 }
+
+/// The caller's document label rides the flow's write in its undo step: one
+/// undo takes the frames and the label back; a preview carries none.
+#[test]
+fn the_document_label_rides_a_composition_in_its_undo_step__feat__data_plugin_persistence() {
+    const KEY: &str = "x-paged:media.paged.data";
+    let label = |m: &CanvasModel| {
+        m.scene()
+            .designmap
+            .labels
+            .iter()
+            .find(|(k, _)| k == KEY)
+            .map(|(_, v)| v.clone())
+    };
+    let mut model = CanvasModel::new_blank("flow", 420.0, 595.0, CanvasOptions::default())
+        .expect("a blank document");
+    let r = execute_script(
+        &mut model,
+        &format!(
+            r#"{FLOWS}
+        const docLabel = {{ key: "{KEY}", value: JSON.stringify({{ v: 1, data: {{ session: "0123456789abcdef" }} }}) }};
+        const preview = paged.dataCompose({{ binding: "products", page: pid, flow: three, preview: true, docLabel }});
+        const written = paged.dataCompose({{ binding: "products", page: pid, flow: three, docLabel }});
+        console.log(JSON.stringify({{ preview: preview.label ?? null, written: written.label ?? null }}));
+        "#
+        ),
+    );
+    assert!(r.error.is_none(), "{:?} {:?}", r.error, r.output);
+    let line = r.output.last().expect("a report");
+    let report: Value = serde_json::from_str(line.trim_start_matches("[log] ")).unwrap();
+    assert_eq!(report["preview"], Value::Null, "{report:#}");
+    assert_eq!(report["written"], "written", "{report:#}");
+    assert!(label(&model).is_some_and(|v| v.contains("0123456789abcdef")));
+    // One undo step takes the flow and the label back.
+    model.undo();
+    assert_eq!(label(&model), None);
+    assert_eq!(
+        model
+            .query("frame[label=x-paged:media.paged.data]")
+            .map(|v| v.len())
+            .unwrap_or(0),
+        0
+    );
+}
