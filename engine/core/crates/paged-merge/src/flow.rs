@@ -37,7 +37,7 @@
 
 use paged_canvas::channel::{MintedElement, Mutation, PageSummary};
 use paged_canvas::element_selection::ElementId;
-use paged_canvas::CanvasModel;
+use paged_canvas::{CanvasModel, PageId};
 use serde_json::{json, Map, Value};
 
 use crate::compose::envelope;
@@ -153,16 +153,13 @@ pub fn record_flow(
     out
 }
 
+/// The batch's mutations are built typed: deserializing `Mutation` from
+/// JSON would link its whole deserializer into the editor's wasm.
 fn apply(
     model: &mut CanvasModel,
-    ops: Vec<Value>,
+    ops: Vec<Mutation>,
     what: &str,
 ) -> Result<Vec<MintedElement>, String> {
-    let ops = ops
-        .into_iter()
-        .map(serde_json::from_value)
-        .collect::<Result<Vec<Mutation>, _>>()
-        .map_err(|e| format!("{what}: {e}"))?;
     model
         .apply_mutation(&Mutation::Batch { ops })
         .map(|o| o.minted)
@@ -216,7 +213,10 @@ fn write(
     if !old.is_empty() {
         let ops = old
             .iter()
-            .map(|(id, _)| json!({ "op": "deleteFrame", "args": { "frameId": id, "withStory": true } }))
+            .map(|(id, _)| Mutation::DeleteFrame {
+                frame_id: id.clone(),
+                with_story: true,
+            })
             .collect();
         apply(model, ops, "remove the previous flow's frames")?;
     }
@@ -229,7 +229,9 @@ fn write(
     if !added.is_empty() {
         let ops = added
             .iter()
-            .map(|p| json!({ "op": "deletePage", "args": { "pageId": p } }))
+            .map(|p| Mutation::DeletePage {
+                page_id: PageId(p.clone()),
+            })
             .collect();
         apply(model, ops, "remove the pages the previous flow added")?;
     }
@@ -255,7 +257,10 @@ fn write(
     //    the frames, each holding its blocks and its stamp.
     if frames.len() > 1 {
         let ops = (1..frames.len())
-            .map(|_| json!({ "op": "insertPage", "args": { "afterPageId": start, "masterId": null } }))
+            .map(|_| Mutation::InsertPage {
+                after_page_id: Some(PageId(start.to_string())),
+                master_id: None,
+            })
             .collect();
         apply(model, ops, "add the flow's pages")?;
     }
@@ -275,12 +280,19 @@ fn write(
         let h = format!("flow{i}");
         let blocks = f["blocks"].as_array().map_or(&[][..], Vec::as_slice);
         let text = flow_frame_text(blocks);
-        ops.push(json!({ "op": "insertTextFrame", "args": { "pageId": on[i], "bounds": bounds } }));
-        ops.push(json!({ "op": "bindCreated", "args": { "handle": h } }));
+        let [top, left, bottom, right] = bounds;
+        ops.push(Mutation::InsertTextFrame {
+            page_id: PageId(on[i].clone()),
+            bounds: (top, left, bottom, right),
+        });
+        ops.push(Mutation::BindCreated { handle: h.clone() });
         if !text.is_empty() {
-            ops.push(json!({ "op": "insertText", "args": {
-                "storyId": format!("$h:{h}"), "offset": 0, "text": text,
-            }}));
+            ops.push(Mutation::InsertText {
+                story_id: format!("$h:{h}"),
+                offset: 0,
+                text,
+                cell: None,
+            });
         }
         let mut stamp = if i == 0 { carried.clone() } else { Map::new() };
         stamp.insert("kind".into(), json!("recordFlow"));
@@ -293,11 +305,12 @@ fn write(
         if i > 0 {
             stamp.insert("createdPage".into(), json!(true));
         }
-        ops.push(json!({ "op": "setPluginMetadata", "args": {
-            "elementId": { "kind": "textFrame", "id": format!("$h:{h}") },
-            "key": LABEL_KEY,
-            "value": envelope(Value::Object(stamp)),
-        }}));
+        ops.push(Mutation::SetPluginMetadata {
+            element_id: ElementId::TextFrame(format!("$h:{h}")),
+            key: LABEL_KEY.into(),
+            value: Some(envelope(Value::Object(stamp))),
+            caller: None,
+        });
     }
     let minted = apply(model, ops, "place the flow's frames")?;
 

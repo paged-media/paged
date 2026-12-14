@@ -517,7 +517,7 @@ fn has_placeholder(text: &str) -> bool {
         .unwrap_or(false)
 }
 
-fn path_of(name: &str) -> Option<PropertyPath> {
+pub(crate) fn path_of(name: &str) -> Option<PropertyPath> {
     serde_json::from_value(Json::String(name.to_string())).ok()
 }
 

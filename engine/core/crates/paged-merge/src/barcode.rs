@@ -34,14 +34,18 @@
 //! without `Color/Black` (one read back from a PDF) gets it in the same
 //! batch.
 
+use data_core::PropValue;
 use data_lower::{LoweredBarcode, BARCODE_FILL_SWATCH};
 use paged_canvas::channel::Mutation;
 use paged_canvas::element_selection::ElementId;
-use paged_canvas::CanvasModel;
+use paged_canvas::{CanvasModel, PageId};
 use paged_model::FrameRef;
+use paged_mutate::operation::{PathAnchorSpec, SwatchSpec};
+use paged_mutate::{PropertyPath, Value as MutateValue};
 use serde_json::{json, Map, Value};
 
 use crate::compose::envelope;
+use crate::template::path_of;
 use crate::write::LABEL_KEY;
 
 /// Where a symbol goes when it has no frame: the start of the page's
@@ -173,8 +177,12 @@ fn write(
     };
     let [a, b, c, d, tx, ty] = matrix;
     let at = |x: f64, y: f64| {
-        let p = [a * x + c * y + tx, b * x + d * y + ty];
-        json!({ "anchor": p, "left": p, "right": p })
+        let p = [(a * x + c * y + tx) as f32, (b * x + d * y + ty) as f32];
+        PathAnchorSpec {
+            anchor: p,
+            left: p,
+            right: p,
+        }
     };
 
     // 2. The symbol the last run drew, and the paint the bars take.
@@ -192,20 +200,25 @@ fn write(
     if symbol.modules.is_empty() && old.is_empty() {
         return Ok(report);
     }
-    let mut paint: Vec<(String, Value)> = symbol
-        .paint
-        .iter()
-        .map(|p| {
-            (
-                p.path.clone(),
-                serde_json::to_value(&p.value).unwrap_or(Value::Null),
-            )
-        })
-        .collect();
+    // The batch is built typed: deserializing `Mutation` from JSON would
+    // link its whole deserializer into the editor's wasm.
+    let mut paint: Vec<(PropertyPath, Option<String>)> = Vec::new();
+    for p in &symbol.paint {
+        let path = path_of(&p.path).ok_or_else(|| format!("no paint property {}", p.path))?;
+        let swatch = match &p.value {
+            PropValue::Text(t) => Some(t.clone()),
+            PropValue::Null => None,
+            other => return Err(format!("{} takes a swatch, not {other:?}", p.path)),
+        };
+        paint.push((path, swatch));
+    }
     if paint.is_empty() {
         paint = vec![
-            ("frameFillColor".into(), json!(BARCODE_FILL_SWATCH)),
-            ("frameStrokeColor".into(), json!("Swatch/None")),
+            (
+                PropertyPath::FrameFillColor,
+                Some(BARCODE_FILL_SWATCH.into()),
+            ),
+            (PropertyPath::FrameStrokeColor, Some("Swatch/None".into())),
         ];
     }
     let mut label = stamp.clone();
@@ -219,7 +232,9 @@ fn write(
     //    old ones' removal (core refuses inserts that follow deletes of the
     //    same spread's items).
     let mut ops = Vec::new();
-    let black = paint.iter().any(|(_, v)| v == &json!(BARCODE_FILL_SWATCH));
+    let black = paint
+        .iter()
+        .any(|(_, v)| v.as_deref() == Some(BARCODE_FILL_SWATCH));
     if black
         && !symbol.modules.is_empty()
         && !model
@@ -227,40 +242,56 @@ fn write(
             .iter()
             .any(|s| s.self_id == BARCODE_FILL_SWATCH)
     {
-        ops.push(json!({ "op": "createSwatch", "args": { "spec": {
-            "selfId": BARCODE_FILL_SWATCH, "name": "Black", "space": "CMYK",
-            "value": [0, 0, 0, 100], "model": "Process",
-        }}}));
+        ops.push(Mutation::CreateSwatch {
+            spec: SwatchSpec {
+                self_id: Some(BARCODE_FILL_SWATCH.into()),
+                name: Some("Black".into()),
+                space: "CMYK".into(),
+                value: vec![0.0, 0.0, 0.0, 100.0],
+                model: Some("Process".into()),
+                alternate_space: None,
+                alternate_value: Vec::new(),
+                tint: None,
+                alpha: None,
+                pattern: None,
+                theme_ref: None,
+            },
+        });
     }
     let (left, top) = origin;
     for m in &symbol.modules {
         let (x, y) = (left + m.x_pt, top + m.y_pt);
-        ops.push(json!({ "op": "insertPath", "args": {
-            "pageId": page_id,
-            "anchors": [at(x, y), at(x + m.w_pt, y), at(x + m.w_pt, y + m.h_pt), at(x, y + m.h_pt)],
-            "open": false,
-        }}));
-        for (path, value) in &paint {
-            ops.push(json!({ "op": "setElementProperty", "args": {
-                "elementId": { "kind": "polygon", "id": "$created" },
-                "path": path,
-                "value": { "type": "colorRef", "value": value },
-            }}));
+        ops.push(Mutation::InsertPath {
+            page_id: PageId(page_id.clone()),
+            anchors: vec![
+                at(x, y),
+                at(x + m.w_pt, y),
+                at(x + m.w_pt, y + m.h_pt),
+                at(x, y + m.h_pt),
+            ],
+            open: false,
+            smooth: false,
+        });
+        for (path, swatch) in &paint {
+            ops.push(Mutation::SetElementProperty {
+                element_id: ElementId::Polygon("$created".into()),
+                path: *path,
+                value: MutateValue::ColorRef(swatch.clone()),
+            });
         }
-        ops.push(json!({ "op": "setPluginMetadata", "args": {
-            "elementId": { "kind": "polygon", "id": "$created" },
-            "key": LABEL_KEY,
-            "value": label,
-        }}));
+        ops.push(Mutation::SetPluginMetadata {
+            element_id: ElementId::Polygon("$created".into()),
+            key: LABEL_KEY.into(),
+            value: Some(label.clone()),
+            caller: None,
+        });
     }
     for id in &old {
-        ops.push(json!({ "op": "deleteFrame", "args": { "frameId": id } }));
+        ops.push(Mutation::DeleteFrame {
+            frame_id: id.clone(),
+            with_story: false,
+        });
     }
-    let ops = ops
-        .into_iter()
-        .map(serde_json::from_value)
-        .collect::<Result<Vec<Mutation>, _>>()
-        .map_err(|e| format!("shape the barcode batch: {e}"))?;
     let minted = model
         .apply_mutation(&Mutation::Batch { ops })
         .map_err(|e| format!("the barcode batch was refused: {e}"))?
