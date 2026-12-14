@@ -20,7 +20,8 @@ next to the code you change. This file holds only what crosses components.
   public SDK (`plugin-sdk`, which ships the contract as its `./api` entry).
   Built-in-only code must not leak into it: community extensions consume it.
 - `apps/editor`, `apps/server`, `apps/cli` (`paged-node`), `apps/ml-host` (the local
-  generative-image sidecar, its own Cargo workspace) — applications.
+  generative-image sidecar, its own Cargo workspace), `apps/desktop` (Paged for macOS: the
+  editor and the native `paged` in one signed, universal Electron app; PM-0024) — applications.
 - `packages/paged` — the published `@paged-media/paged`, assembled from the engine's
   `canvas-wasm` and the bundled Node CLI (its `paged-node` bin), with `bin/paged.js`, the
   launcher of the native `paged`; `packages/paged-<platform>` — the five platform packages
@@ -42,7 +43,7 @@ next to the code you change. This file holds only what crosses components.
 Moon (`.moon/`, version pinned in `.prototools`) runs every component's tasks
 from anywhere in the repository. One project per Cargo workspace and JS component root:
 `core`, `core-idml-viewer`, `publish`, `image`, `draw`, `sheet`, `data`, `doc`,
-`slide`, `web`, `web-render`, `extensions`, `editor`, `server`, `ml-host`, `cli`, and the
+`slide`, `web`, `web-render`, `extensions`, `editor`, `server`, `ml-host`, `cli`, `desktop`, and the
 shared packages (`ai`, `dml-chart`, `dml-geom`, `dml-native`, `helpers`, `ooxml`, `panel-kit`,
 `react-live`, `strings`, `test-kit`, `test-resources`, `vector-geometry`, `vector-tools`, `wasm-boot`).
 

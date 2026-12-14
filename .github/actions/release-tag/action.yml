@@ -1,0 +1,70 @@
+name: release tag
+description: >-
+  The version a release tag names, and the proof that the tagged commit is on
+  main. Every job that publishes from a tag runs it first: release.yml's
+  `npm` job (the packages) and its `macos-attach` job (Paged for macOS,
+  docs/adr/PM-0024).
+
+# A dispatch accepts any ref; from a branch it would version a release
+# "main", so only a tag ref passes. A release is cut from main's history: the
+# tagged commit is main's tip or one of its ancestors. A tag on a commit that
+# never reached main (a work branch, a rewritten history) would publish code no
+# check workflow of main ever ran, with the calling job's publish rights. Asked
+# of GitHub (compare main...tag), so a shallow checkout needs no history:
+# "identical" and "behind" mean the tag is on main.
+
+outputs:
+  version:
+    description: "The tag without its leading v: MAJOR.MINOR.PATCH[-prerelease]."
+    value: ${{ steps.ver.outputs.version }}
+  tag:
+    description: "The npm dist-tag: `next` for a prerelease, `latest` otherwise."
+    value: ${{ steps.ver.outputs.tag }}
+  prerelease:
+    description: '"true" when the version has a -prerelease part.'
+    value: ${{ steps.ver.outputs.prerelease }}
+
+runs:
+  using: composite
+  steps:
+    - name: the version is the tag
+      id: ver
+      shell: bash
+      run: |
+        set -euo pipefail
+        if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
+          echo "::error::ref ${GITHUB_REF_NAME} is a ${GITHUB_REF_TYPE}, not a tag — nothing to version a release from."
+          exit 1
+        fi
+        if ! printf '%s' "${GITHUB_REF_NAME}" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+          echo "::error::tag ${GITHUB_REF_NAME} is not vMAJOR.MINOR.PATCH[-prerelease]."
+          exit 1
+        fi
+        V="${GITHUB_REF_NAME#v}"
+        echo "version=$V" >> "$GITHUB_OUTPUT"
+        # The dist-tag rider (engine/core/docs/reference/protocol-governance.md,
+        # Release coupling): a prerelease never becomes `latest`.
+        if [[ "$V" == *-* ]]; then
+          echo "tag=next" >> "$GITHUB_OUTPUT"
+          echo "prerelease=true" >> "$GITHUB_OUTPUT"
+        else
+          echo "tag=latest" >> "$GITHUB_OUTPUT"
+          echo "prerelease=false" >> "$GITHUB_OUTPUT"
+        fi
+        echo "release $V"
+
+    - name: the tagged commit is on main
+      shell: bash
+      env:
+        GH_TOKEN: ${{ github.token }}
+      run: |
+        set -euo pipefail
+        STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .status)
+        echo "main...${GITHUB_SHA}: ${STATUS}"
+        case "$STATUS" in
+          identical|behind) echo "tag ${GITHUB_REF_NAME} (${GITHUB_SHA}) is on main" ;;
+          *)
+            echo "::error::tag ${GITHUB_REF_NAME} points at ${GITHUB_SHA}, which is not an ancestor of origin/main (compare status: ${STATUS}). Releases are cut from main."
+            exit 1
+            ;;
+        esac

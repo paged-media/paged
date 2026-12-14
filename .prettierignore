@@ -139,6 +139,7 @@ tooling/archive/import/
 # --- Build outputs (gitignored in nested .gitignore files) ----------------
 **/dist/
 **/dist-demo/
+apps/desktop/out/
 **/target/
 **/pkg/
 **/*.tsbuildinfo

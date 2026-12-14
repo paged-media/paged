@@ -1,0 +1,3 @@
+# Build outputs: the bundled main process and the packaged app.
+/dist/
+/out/

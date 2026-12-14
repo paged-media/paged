@@ -41,15 +41,11 @@
 //   dynamic import only), and THIRD-PARTY-NOTICES.md carries the licence of
 //   every third-party package inlined.
 
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  readdirSync,
-  writeFileSync,
-} from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
+
+import { npmNotices, npmPackages } from "../../../tooling/js/npm-notices.mjs";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const pkg = resolve(here, "..");
@@ -106,57 +102,23 @@ if (bad.length) {
   process.exit(1);
 }
 
-// The third-party packages inlined, from the inputs under node_modules.
-const packages = new Map();
-for (const input of Object.keys(result.metafile.inputs)) {
-  const path = input.split("\\").join("/");
-  const at = path.lastIndexOf("node_modules/");
-  if (at < 0) continue;
-  const rest = path.slice(at + "node_modules/".length).split("/");
-  const name = rest[0].startsWith("@") ? `${rest[0]}/${rest[1]}` : rest[0];
-  const dir = resolve(pkg, path.slice(0, at), "node_modules", name);
-  if (packages.has(dir)) continue;
-  const manifest = JSON.parse(readFileSync(join(dir, "package.json"), "utf8"));
-  const licenceFile = existsSync(dir)
-    ? readdirSync(dir).find((f) => /^(licen[cs]e|copying)(\..*)?$/i.test(f))
-    : undefined;
-  packages.set(dir, {
-    name: manifest.name,
-    version: manifest.version,
-    license:
-      typeof manifest.license === "string"
-        ? manifest.license
-        : JSON.stringify(manifest.license ?? null),
-    text: licenceFile
-      ? readFileSync(join(dir, licenceFile), "utf8").trim()
-      : null,
-  });
-}
-const sorted = [...packages.values()].sort((a, b) =>
-  a.name.localeCompare(b.name),
-);
-const missing = sorted.filter((p) => !p.text && !p.license);
-if (missing.length) {
-  console.error(
-    `bundle: no licence found for ${missing.map((p) => p.name).join(", ")}`,
+// The third-party packages inlined, from the inputs under node_modules
+// (tooling/js/npm-notices.mjs, the writer every shipped bundle uses).
+let sorted;
+try {
+  sorted = npmPackages(
+    Object.keys(result.metafile.inputs).map((input) => resolve(pkg, input)),
   );
+} catch (error) {
+  console.error(`bundle: ${error.message}`);
   process.exit(1);
 }
 writeFileSync(
   join(outdir, "THIRD-PARTY-NOTICES.md"),
-  [
-    `# Third-party notices`,
-    "",
+  npmNotices(
+    sorted,
     `\`${bin}.js\` (the \`${bin}\` command) includes the following packages, each under its own licence.`,
-    "",
-    ...sorted.flatMap((p) => [
-      `## ${p.name} ${p.version}`,
-      "",
-      `Licence: ${p.license}`,
-      "",
-      ...(p.text ? ["```text", p.text, "```", ""] : []),
-    ]),
-  ].join("\n"),
+  ),
 );
 
 const kib = (n) => `${(n / 1024).toFixed(0)} KiB`;

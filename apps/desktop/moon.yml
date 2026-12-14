@@ -1,0 +1,26 @@
+$schema: "../../.moon/cache/schemas/project.json"
+
+# Paged for macOS (docs/adr/PM-0024): the Electron shell that serves the
+# editor's production build at app://paged/ and carries the native `paged` in
+# Contents/Helpers. A private application of the root Bun workspace. js-check
+# and js-test are the inherited `bun run typecheck` and `bun run test` (no
+# Electron, no editor build). Packaging is macOS-only and takes the editor's
+# dist/ and the two native slices as arguments (scripts/package.mjs), so the
+# project has no edge to the editor.
+language: "typescript"
+layer: "application"
+stack: "frontend"
+tags: ["node"]
+
+project:
+  title: "apps/desktop"
+  description: "Paged for macOS: the editor and the native paged in one signed, universal app."
+
+tasks:
+  js-build:
+    description: "bun scripts/build.mjs: the main process bundled into dist/main.cjs."
+    command: "bun run build"
+    inputs:
+      - "@group(js-sources)"
+    outputs:
+      - "dist/**/*"

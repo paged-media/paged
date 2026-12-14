@@ -1,0 +1,340 @@
+name: desktop / macOS app
+
+# Paged for macOS (apps/desktop, docs/adr/PM-0024): the editor's production
+# build and the native `paged` of both Mac architectures in one universal
+# Paged.app, uploaded as the `paged-mac-universal` artifact
+# (Paged-mac-universal.zip). It never touches a release:
+#
+#   release.yml          on a tag: signed, notarized, the public update feed;
+#                        its `macos-attach` job puts the verified ZIP on the
+#                        tag's draft release (stable tags only).
+#   release-dry-run.yml  nightly: unsigned, no update feed, so a change that
+#                        breaks the packaging is found before a tag.
+#   a dispatch           from any branch: the native `paged` built here too;
+#                        `sign` for the first signed build of a branch,
+#                        artifact only.
+#
+# Jobs: `editor` builds the editor on Linux (the engine and every module wasm,
+# then `bun run --filter paged-canvas build`, never the demo build) and writes
+# the app's THIRD-PARTY-NOTICES.md from that build; `package`
+# builds, signs, notarizes and checks the app on Apple silicon
+# (apps/desktop/scripts/package.mjs); `verify` checks the ZIP itself on Apple
+# silicon and on Intel, down to the app's own start checks
+# (scripts/verify.mjs --run).
+#
+# Signing reads six secrets (organization secrets selected for this
+# repository): APPLE_DEVELOPER_ID_P12_BASE64 and APPLE_DEVELOPER_ID_P12_PASSWORD
+# (the Developer ID Application certificate with its key, base64), and
+# APPLE_API_KEY_P8_BASE64, APPLE_API_KEY_ID, APPLE_API_ISSUER_ID (an App Store
+# Connect team API key, for notarytool), APPLE_TEAM_ID (the team every
+# signature must name). The certificate lives in a keychain of this job only,
+# deleted at its end.
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: "The version of the app and of its `paged`, with or without a leading v."
+        required: true
+        type: string
+      sign:
+        description: "Sign with Developer ID, notarize and staple."
+        required: false
+        type: boolean
+        default: false
+      update-feed:
+        description: '"public" (update.electronjs.org, the release), or empty: no updates.'
+        required: false
+        type: string
+        default: ""
+      build-binaries:
+        description: "Build the native paged here. A caller whose run already has paged-cli-darwin-arm64 and -x64 leaves it false."
+        required: false
+        type: boolean
+        default: false
+  workflow_dispatch:
+    inputs:
+      version:
+        description: "The version (default 0.0.0-dispatch.<run number>)."
+        required: false
+        type: string
+        default: ""
+      sign:
+        description: "Sign with Developer ID, notarize and staple (needs the APPLE_* secrets)."
+        required: false
+        type: boolean
+        default: false
+      build-binaries:
+        description: "Build the native paged (a dispatch has no other source of it)."
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    name: the version
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    outputs:
+      version: ${{ steps.v.outputs.version }}
+    steps:
+      - id: v
+        env:
+          V: ${{ inputs.version }}
+          RUN: ${{ github.run_number }}
+        run: |
+          set -euo pipefail
+          V="${V#v}"
+          [ -n "$V" ] || V="0.0.0-dispatch.${RUN}"
+          if ! printf '%s' "$V" | grep -qE '^[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
+            echo "::error::$V is not MAJOR.MINOR.PATCH[-prerelease]."
+            exit 1
+          fi
+          echo "version=$V" >> "$GITHUB_OUTPUT"
+          echo "Paged for macOS $V"
+
+  # A dispatch only: the native paged of every platform (paged-binaries.yml
+  # has no subset), of which `package` takes the two Mac ones.
+  binaries:
+    name: native paged
+    needs: version
+    if: inputs.build-binaries
+    permissions:
+      contents: read
+    uses: ./.github/workflows/paged-binaries.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
+  editor:
+    name: the editor (production build) and the app's notices
+    needs: version
+    runs-on: ubuntu-latest
+    # The engine and every module wasm (a release builds the engine fresh),
+    # then the editor: about an hour cold. Holds the engine-wasm action's
+    # wait and a build after it (tooling/ci/engine-wasm-callers.test.mjs).
+    timeout-minutes: 120
+    permissions:
+      contents: read
+      # .github/actions/engine-wasm asks for the `engine / wasm` run of the commit.
+      actions: read
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Bun and Node at the versions in /.prototools, installed by proto.
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - name: bun install (root workspace)
+        run: bun install --frozen-lockfile
+      # A release never takes the engine's wasm from a cache (release.yml's
+      # `npm` job); the dry run and a dispatch may.
+      - name: engine wasm packages
+        uses: ./.github/actions/engine-wasm
+        with:
+          cache: ${{ inputs.update-feed == 'public' && 'false' || 'true' }}
+          artifact: "false"
+      - name: module wasm (doc)
+        uses: ./.github/actions/module-wasm
+        with: { module: doc }
+      - name: module wasm (slide)
+        uses: ./.github/actions/module-wasm
+        with: { module: slide }
+      - name: module wasm (sheet)
+        uses: ./.github/actions/module-wasm
+        with: { module: sheet }
+      - name: module wasm (data)
+        uses: ./.github/actions/module-wasm
+        with: { module: data }
+      - name: module wasm (web)
+        uses: ./.github/actions/module-wasm
+        with: { module: web }
+      - name: module wasm (draw)
+        uses: ./.github/actions/module-wasm
+        with: { module: draw }
+      - name: module wasm (image)
+        uses: ./.github/actions/module-wasm
+        with: { module: image }
+      - name: module wasm (publish)
+        uses: ./.github/actions/module-wasm
+        with: { module: publish }
+      # PAGED_MODULES_HOSTED unset: every module's wasm is in the build and
+      # the module door answers none (editor ADR 223). The app works offline.
+      - name: the editor's production build
+        run: bun run --filter paged-canvas build
+      - name: the build is self-contained
+        working-directory: apps/editor/apps/canvas/dist
+        run: |
+          set -euo pipefail
+          [ -f index.html ] && [ -f _headers ] || { echo "::error::no index.html or _headers in the build"; exit 1; }
+          [ ! -e _redirects ] || { echo "::error::the build has a _redirects (the demo build's module host)"; exit 1; }
+          echo "$(find . -type f | wc -l) files, $(du -sh . | cut -f1)"
+      # Here, on the build: its source maps name what each chunk inlines and
+      # resolve into this checkout (apps/desktop/scripts/notices.mjs; cargo
+      # for the crates).
+      - name: the app's third-party notices
+        env:
+          V: ${{ needs.version.outputs.version }}
+        run: |
+          set -euo pipefail
+          mkdir -p "$RUNNER_TEMP/notices"
+          bun apps/desktop/scripts/notices.mjs --editor=apps/editor/apps/canvas/dist \
+            --out="$RUNNER_TEMP/notices/THIRD-PARTY-NOTICES.md" --version="$V"
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paged-editor-app
+          path: apps/editor/apps/canvas/dist
+          if-no-files-found: error
+          retention-days: 3
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paged-mac-notices
+          path: ${{ runner.temp }}/notices/THIRD-PARTY-NOTICES.md
+          if-no-files-found: error
+          retention-days: 3
+
+  package:
+    name: Paged.app (universal${{ inputs.sign && ', signed, notarized' || ', unsigned' }})
+    needs: [version, binaries, editor]
+    # `binaries` is skipped unless this run builds them.
+    if: ${{ !cancelled() && needs.version.result == 'success' && needs.editor.result == 'success' && (needs.binaries.result == 'success' || needs.binaries.result == 'skipped') }}
+    runs-on: macos-latest
+    # Two Electron downloads, two apps merged, signing and Apple's notary
+    # service (usually minutes, at worst an hour).
+    timeout-minutes: 120
+    permissions:
+      contents: read
+    env:
+      V: ${{ needs.version.outputs.version }}
+      SIGN: ${{ inputs.sign }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - name: bun install (root workspace)
+        run: bun install --frozen-lockfile
+      - name: the editor's build
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: paged-editor-app
+          path: ${{ runner.temp }}/editor
+      - name: the app's notices
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: paged-mac-notices
+          path: ${{ runner.temp }}/notices
+      - name: the native paged (darwin-arm64, darwin-x64)
+        uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          pattern: paged-cli-darwin-*
+          path: ${{ runner.temp }}/cli
+
+      - name: a keychain for this job, with the Developer ID
+        if: inputs.sign
+        env:
+          P12_BASE64: ${{ secrets.APPLE_DEVELOPER_ID_P12_BASE64 }}
+          P12_PASSWORD: ${{ secrets.APPLE_DEVELOPER_ID_P12_PASSWORD }}
+          P8_BASE64: ${{ secrets.APPLE_API_KEY_P8_BASE64 }}
+        run: |
+          set -euo pipefail
+          for s in P12_BASE64 P12_PASSWORD P8_BASE64; do
+            [ -n "${!s}" ] || { echo "::error::signing needs the APPLE_* secrets (see this workflow's header)"; exit 1; }
+          done
+          KEYCHAIN="$RUNNER_TEMP/signing.keychain-db"
+          KEYCHAIN_PASSWORD=$(openssl rand -hex 24)
+          printf '%s' "$P12_BASE64" | base64 --decode > "$RUNNER_TEMP/developer-id.p12"
+          security create-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security set-keychain-settings -lut 7200 "$KEYCHAIN"
+          security unlock-keychain -p "$KEYCHAIN_PASSWORD" "$KEYCHAIN"
+          security import "$RUNNER_TEMP/developer-id.p12" -k "$KEYCHAIN" -P "$P12_PASSWORD" \
+            -f pkcs12 -T /usr/bin/codesign -T /usr/bin/security
+          security set-key-partition-list -S apple-tool:,apple: -s -k "$KEYCHAIN_PASSWORD" "$KEYCHAIN" > /dev/null
+          security list-keychains -d user -s "$KEYCHAIN" $(security list-keychains -d user | tr -d '"')
+          rm -f "$RUNNER_TEMP/developer-id.p12"
+          security find-identity -v -p codesigning "$KEYCHAIN"
+          printf '%s' "$P8_BASE64" | base64 --decode > "$RUNNER_TEMP/notary-key.p8"
+          echo "KEYCHAIN=$KEYCHAIN" >> "$GITHUB_ENV"
+
+      - name: package, sign, notarize, verify
+        working-directory: apps/desktop
+        env:
+          FEED: ${{ inputs.update-feed }}
+          APPLE_API_KEY_ID: ${{ secrets.APPLE_API_KEY_ID }}
+          APPLE_API_ISSUER: ${{ secrets.APPLE_API_ISSUER_ID }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          ARGS=(
+            "--editor=$RUNNER_TEMP/editor"
+            "--cli-arm64=$RUNNER_TEMP/cli/paged-cli-darwin-arm64/paged"
+            "--cli-x64=$RUNNER_TEMP/cli/paged-cli-darwin-x64/paged"
+            "--version=$V"
+            "--notices=$RUNNER_TEMP/notices/THIRD-PARTY-NOTICES.md"
+            "--out=$RUNNER_TEMP/out"
+          )
+          [ -z "$FEED" ] || ARGS+=("--update-feed=$FEED")
+          if [ "$SIGN" = "true" ]; then
+            [ -n "$APPLE_TEAM_ID" ] || { echo "::error::signing needs APPLE_TEAM_ID"; exit 1; }
+            export APPLE_API_KEY_PATH="$RUNNER_TEMP/notary-key.p8"
+            ARGS+=("--sign=Developer ID Application" "--keychain=$KEYCHAIN" "--team=$APPLE_TEAM_ID" "--notarize")
+          fi
+          bun scripts/package.mjs "${ARGS[@]}"
+
+      - name: delete the keychain and the notary key
+        if: ${{ always() && inputs.sign }}
+        run: |
+          security delete-keychain "$RUNNER_TEMP/signing.keychain-db" 2>/dev/null || true
+          rm -f "$RUNNER_TEMP/notary-key.p8" "$RUNNER_TEMP/developer-id.p12"
+
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: paged-mac-universal
+          path: ${{ runner.temp }}/out/Paged-mac-universal.zip
+          if-no-files-found: error
+          # Zipped already.
+          compression-level: 0
+          retention-days: 14
+
+  # The ZIP a person downloads, on both architectures: versions, signatures,
+  # Gatekeeper, the native paged making, exporting and rendering a document,
+  # and the app's start checks (an isolated origin, OPFS, the engine started,
+  # no policy report).
+  verify:
+    name: verify (${{ matrix.runner }})
+    needs: [version, package]
+    if: ${{ !cancelled() && needs.package.result == 'success' }}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    permissions:
+      contents: read
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [macos-latest, macos-15-intel]
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: |
+            apps/desktop/scripts
+          sparse-checkout-cone-mode: true
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: paged-mac-universal
+          path: ${{ runner.temp }}/zip
+      - name: verify.mjs --run
+        env:
+          V: ${{ needs.version.outputs.version }}
+          SIGNED: ${{ inputs.sign }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: |
+          set -euo pipefail
+          ARGS=("$RUNNER_TEMP/zip/Paged-mac-universal.zip" "--version=$V" --notices --run)
+          [ "$SIGNED" != "true" ] || ARGS+=(--signed "--team=$APPLE_TEAM_ID" --notarized)
+          bun apps/desktop/scripts/verify.mjs "${ARGS[@]}"

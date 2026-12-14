@@ -1,6 +1,6 @@
 name: release
 
-# The repository's one release workflow (docs/adr/PM-0008). Two jobs, chosen
+# The repository's one release workflow (docs/adr/PM-0008). Its jobs, chosen
 # by what triggered the run (`deploy` behind its gate job, `checks`):
 #
 #   binaries  The same tag: the native `paged` for each platform it ships
@@ -19,6 +19,10 @@ name: release
 #           installs the tarballs in a clean room, hosts the module wasm the
 #           editor does not ship, and publishes them with provenance, the
 #           platform packages first.
+#   macos   The same tag, after `binaries`: Paged for macOS (docs/adr/PM-0024),
+#           the universal Paged.app signed, notarized and verified
+#           (desktop-macos.yml); `macos-attach` puts Paged-mac-universal.zip
+#           on the tag's draft release, for a stable tag only.
 #   deploy  A push to main that changes what the editor consumes, a dispatch
 #           on main, or the engine-updated repository_dispatch: the editor
 #           playground (apps/canvas `demo` build) to Cloudflare Pages
@@ -136,48 +140,12 @@ jobs:
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
 
-      # The version is the tag. A dispatch accepts any ref; from a branch it
-      # would version a release "main", so only a tag ref passes.
-      - name: the version is the tag
+      # The version is the tag, and the tagged commit is on main
+      # (.github/actions/release-tag: a dispatch from a branch, a tag on a
+      # commit main never had, and a malformed tag stop here).
+      - name: the version is the tag, the tagged commit is on main
         id: ver
-        run: |
-          set -euo pipefail
-          if [ "${GITHUB_REF_TYPE}" != "tag" ]; then
-            echo "::error::ref ${GITHUB_REF_NAME} is a ${GITHUB_REF_TYPE}, not a tag — nothing to version a release from."
-            exit 1
-          fi
-          if ! printf '%s' "${GITHUB_REF_NAME}" | grep -qE '^v[0-9]+\.[0-9]+\.[0-9]+(-[0-9A-Za-z.-]+)?$'; then
-            echo "::error::tag ${GITHUB_REF_NAME} is not vMAJOR.MINOR.PATCH[-prerelease]."
-            exit 1
-          fi
-          V="${GITHUB_REF_NAME#v}"
-          echo "version=$V" >> "$GITHUB_OUTPUT"
-          # The dist-tag rider (engine/core/docs/reference/protocol-governance.md,
-          # Release coupling): a prerelease never becomes `latest`.
-          if [[ "$V" == *-* ]]; then TAG=next; else TAG=latest; fi
-          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
-          echo "release $V under the npm dist-tag $TAG"
-
-      # A release is cut from main's history: the tagged commit is main's
-      # tip or one of its ancestors. A tag on a commit that never reached
-      # main (a work branch, a rewritten history) would publish code no
-      # check workflow of main ever ran, with this job's publish rights.
-      # Asked of GitHub (compare main...tag), so the shallow checkout needs
-      # no history: "identical" and "behind" mean the tag is on main.
-      - name: the tagged commit is on main
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          STATUS=$(gh api "repos/${GITHUB_REPOSITORY}/compare/main...${GITHUB_SHA}" --jq .status)
-          echo "main...${GITHUB_SHA}: ${STATUS}"
-          case "$STATUS" in
-            identical|behind) echo "tag ${GITHUB_REF_NAME} (${GITHUB_SHA}) is on main" ;;
-            *)
-              echo "::error::tag ${GITHUB_REF_NAME} points at ${GITHUB_SHA}, which is not an ancestor of origin/main (compare status: ${STATUS}). Releases are cut from main."
-              exit 1
-              ;;
-          esac
+        uses: ./.github/actions/release-tag
 
       # Node and Bun at the versions in /.prototools, installed by proto.
       - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
@@ -535,6 +503,100 @@ jobs:
 
       - name: dist-tags of every package
         run: node tooling/release/assert-dist-tags.mjs "${{ steps.ver.outputs.version }}" "${{ steps.ver.outputs.tag }}"
+
+  # Paged for macOS (docs/adr/PM-0024). The tag's checks first, as `npm`
+  # runs them: a tag on a commit main never had is not signed with the
+  # Developer ID.
+  macos-tag:
+    name: Paged for macOS — the tag
+    if: github.ref_type == 'tag'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    outputs:
+      version: ${{ steps.ver.outputs.version }}
+      prerelease: ${{ steps.ver.outputs.prerelease }}
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          sparse-checkout: .github/actions
+          sparse-checkout-cone-mode: true
+      - name: the version is the tag, the tagged commit is on main
+        id: ver
+        uses: ./.github/actions/release-tag
+
+  # The universal app from the binaries `npm` packs, signed, notarized,
+  # verified on both architectures (desktop-macos.yml), independently of
+  # `npm`: a failed notarization does not hold the packages back, nor the
+  # other way round.
+  macos:
+    name: Paged for macOS
+    needs: [binaries, macos-tag]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/desktop-macos.yml
+    with:
+      version: ${{ needs.macos-tag.outputs.version }}
+      sign: true
+      update-feed: public
+    secrets: inherit
+
+  # The verified ZIP onto the tag's DRAFT release, which release-notes.yml
+  # creates (the one workflow that creates releases); the owner publishes it
+  # after apps/desktop/docs/release-checks.md. A stable tag only:
+  # release-notes.yml does not mark a prerelease's draft as one, and
+  # update.electronjs.org would offer a published -rc to everyone, so a
+  # prerelease keeps the app as the run's artifact. A published release's
+  # assets are never replaced: re-running this job on one fails.
+  macos-attach:
+    name: Paged for macOS — onto the draft release
+    needs: [macos-tag, macos]
+    if: needs.macos-tag.outputs.prerelease == 'false'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+    concurrency:
+      group: release-macos-attach-${{ github.ref_name }}
+      cancel-in-progress: false
+    steps:
+      - uses: actions/download-artifact@d3f86a106a0bac45b974a628896c90dbdf5c8093 # v4.3.0
+        with:
+          name: paged-mac-universal
+          path: ${{ runner.temp }}/mac
+      - name: wait for the draft, attach Paged-mac-universal.zip
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          ZIP="$RUNNER_TEMP/mac/Paged-mac-universal.zip"
+          [ -s "$ZIP" ] || { echo "::error::no Paged-mac-universal.zip in the artifact"; exit 1; }
+          state=none
+          # release-notes.yml makes the draft within minutes of the push;
+          # twenty minutes without one is a failure of that workflow.
+          for _ in $(seq 1 40); do
+            state=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 200 --json tagName,isDraft \
+              --jq "map(select(.tagName == \"$TAG\")) | if length == 0 then \"none\" elif .[0].isDraft then \"draft\" else \"published\" end")
+            [ "$state" = none ] || break
+            sleep 30
+          done
+          case "$state" in
+            draft)
+              gh release upload "$TAG" "$ZIP" --repo "$GITHUB_REPOSITORY" --clobber
+              echo "Paged-mac-universal.zip is on the draft release $TAG"
+              ;;
+            published)
+              echo "::error::$TAG is already published: its assets are not replaced. Attach the run's paged-mac-universal artifact by hand if it is missing."
+              exit 1
+              ;;
+            *)
+              echo "::error::no draft release for $TAG after twenty minutes (release-notes.yml)"
+              exit 1
+              ;;
+          esac
 
   # THE DEPLOY GATE. A deploy publishes only a commit whose checks succeeded:
   # this job waits for every workflow GitHub started for the commit by its

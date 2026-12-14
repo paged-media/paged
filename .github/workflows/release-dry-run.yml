@@ -10,7 +10,9 @@ name: release / dry run
 # from the native binaries of every platform (paged-binaries.yml, the same
 # reusable workflow; PM-0021) and a fresh engine build to the clean-room
 # consumer test, at a version made up for the run, and stops before anything
-# leaves the runner.
+# leaves the runner. Its `macos` job packages Paged for macOS from the same
+# binaries (desktop-macos.yml, release.yml's reusable workflow; PM-0024),
+# unsigned.
 #
 # What it leaves out, all of it on purpose: the tag checks (there is no tag),
 # the questions to npm (what is already published, trusted publishing, the
@@ -252,12 +254,27 @@ jobs:
       # release.yml goes on from here: it hosts the editor's module wasm,
       # publishes the tarballs and asserts the dist-tags. This run ends.
 
+  # release.yml: macos. Paged for macOS from the same binaries, through the
+  # same reusable workflow (desktop-macos.yml), unsigned and without an
+  # update feed: no secret reaches this run. Its verify jobs run the app on
+  # Apple silicon and Intel. The notarization and the attach to a draft are
+  # release.yml's alone.
+  macos:
+    name: Paged for macOS (unsigned)
+    needs: [version, binaries]
+    permissions:
+      contents: read
+      actions: read
+    uses: ./.github/workflows/desktop-macos.yml
+    with:
+      version: ${{ needs.version.outputs.version }}
+
   # A scheduled run that fails has no commit to turn red: it opens (or
   # updates) an issue instead, and the first green night closes it
   # (.github/workflows/scheduled-failure-issue.yml). Scheduled runs only.
   notify:
     name: issue on a failing scheduled run
-    needs: [version, binaries, dry-run]
+    needs: [version, binaries, dry-run, macos]
     if: ${{ always() && github.event_name == 'schedule' }}
     permissions:
       issues: write

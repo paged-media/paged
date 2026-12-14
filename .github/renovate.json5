@@ -301,6 +301,11 @@
       matchFileNames: ["apps/editor/**"],
       groupName: "js: editor",
     },
+    {
+      matchManagers: ["bun"],
+      matchFileNames: ["apps/desktop/**"],
+      groupName: "js: desktop",
+    },
 
     // ---- Development tooling: one group per language ----------------
     // Patch and minor updates of dev-dependencies leave their project's
@@ -482,6 +487,12 @@
         "zune-*",
         "tiny-skia",
       ],
+      automerge: false,
+    },
+    {
+      description: "Paged for macOS ships Electron's Chromium and Node to every user (docs/adr/PM-0024): each update is reviewed and released, never automerged; the packaging tools with it.",
+      matchPackageNames: ["electron", "@electron/*", "update-electron-app"],
+      labels: ["dependencies", "desktop"],
       automerge: false,
     },
   ],

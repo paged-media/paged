@@ -235,6 +235,12 @@
       "files": ["apps/cli/test/**"]
     },
     {
+      "name": "desktop (typecheck + bun test)",
+      "workflow": "desktop.yml",
+      "evidence": "bun run --filter @paged-media/desktop test",
+      "files": ["apps/desktop/test/**"]
+    },
+    {
       "name": "shared / helpers",
       "workflow": "shared-test.yml",
       "evidence": "--filter './platform/shared/helpers'",

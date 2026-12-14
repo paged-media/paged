@@ -51,6 +51,7 @@
 // walk (@paged-media/viewer: engine/core/web/idml-viewer/scripts/third-party-notices.mjs):
 //
 //   --crate=<name>[:<feature>+<feature>]   a shipped wasm crate (repeatable); replaces the three above
+//   --workspace=<dir>                      another Cargo workspace of the repository (default engine/core)
 //   --target=<triple>                      the target it is built for (default wasm32-unknown-unknown)
 //   --title=<text>                         the file's heading
 //   --intro=<text>                         the paragraphs under the heading
@@ -68,7 +69,8 @@ import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const workspace = resolve(pkg, "..", "..", "engine", "core");
+const repository = resolve(pkg, "..", "..");
+const engine = join(repository, "engine", "core");
 
 const args = process.argv.slice(2);
 /** The values of every `--<name>=<value>` argument. */
@@ -76,6 +78,12 @@ const option = (name) =>
   args
     .filter((a) => a.startsWith(`--${name}=`))
     .map((a) => a.slice(name.length + 3));
+
+// The Cargo workspace to walk: engine/core's, or another of the repository's
+// (--workspace, relative to the repository root).
+const workspace = option("workspace")[0]
+  ? resolve(repository, option("workspace")[0])
+  : engine;
 
 /** The crates whose wasm this package ships, with their build features. */
 const PAGED = [
@@ -167,10 +175,14 @@ while (queue.length > 0) {
   }
 }
 
-// A path crate is first-party unless it is a vendored copy (engine/core/vendor).
-const vendorDir = join(workspace, "vendor") + sep;
+// A path crate is first-party unless it is a vendored copy (engine/core/vendor,
+// or the walked workspace's own vendor/).
+const vendorDirs = [...new Set([engine, workspace])].map(
+  (w) => join(w, "vendor") + sep,
+);
 const thirdParty = (p) =>
-  p.source !== null || resolve(p.manifest_path).startsWith(vendorDir);
+  p.source !== null ||
+  vendorDirs.some((v) => resolve(p.manifest_path).startsWith(v));
 const crates = [...linked]
   .map((id) => packages.get(id))
   .filter(thirdParty)
