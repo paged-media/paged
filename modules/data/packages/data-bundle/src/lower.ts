@@ -18,10 +18,9 @@
 
 // The page lower — the ONLY place the bundle calls host.document.mutate. The
 // engine (Rust) resolves + lowers to the IR; the host-model translator (pure)
-// shapes the mutations; this drives the host writes. The table path lowers to a
-// NATIVE table via the `insertTable` op (D-02 retired); if the host is too old
-// to support it, it degrades to the spec §2.2 fallback (tab-aligned text +
-// drawn rules) into the same frame.
+// shapes the mutations; this drives the host writes. Tables, images, barcodes
+// and record flows go to the engine's own writers instead (`doc.dataApply`
+// with `lowered`, PM-0023 D9), the ones `paged data apply` uses.
 
 import type {
   BundleHost,
@@ -30,7 +29,6 @@ import type {
   PageId,
 } from "@paged-media/plugin-api";
 import {
-  bindingMetadata,
   cellStyleSelf,
   createRuleCellStyle,
   createTextVariableMutation,
@@ -39,15 +37,11 @@ import {
   idmlFit,
   insertFieldMutation,
   insertTextVariableMutation,
-  makeEnvelope,
   paragraphRanges,
   placeableUri,
   ruleCellOps,
   ruleMutations,
   setTextVariableMutation,
-  tableCellInserts,
-  tableInsertMutation,
-  tableInsertSpec,
   textVariableId,
   toRuleApplication,
   visibilityToMutations,
@@ -62,7 +56,6 @@ import {
   type RuleResult,
   type RuleTarget,
 } from "../../data-host-model/src";
-import { transformBounds } from "./merge";
 import { t as tr } from "@paged-media/strings";
 import { STATUS } from "./messages";
 import { ownTextVariables, textVariablesOn } from "./text-variables";
@@ -116,28 +109,12 @@ function mintedFrame(
   );
 }
 
-/** The table id of a minted table element (`{ story_id, table_id }`). */
-function tableIdOf(created: ElementId): string {
-  const id = created.id as unknown;
-  if (typeof id === "string") return id;
-  if (id && typeof id === "object" && "table_id" in id)
-    return String((id as { table_id: unknown }).table_id);
-  return "";
-}
-
 /** The active page id (meta first, else the first page). */
 async function activePageId(host: BundleHost): Promise<PageId | null> {
   const meta = await host.document.meta();
   if (meta.activePage) return meta.activePage;
   const pages = await host.document.collection<{ selfId: string }>("pages");
   return pages.length > 0 ? (pages[0].selfId as unknown as PageId) : null;
-}
-
-/** Raw frame id from a created ElementId. */
-function frameIdOf(id: ElementId): string | null {
-  if (id.kind === "textFrame" || id.kind === "rectangle")
-    return id.id as string;
-  return null;
 }
 
 /** What a lowering records in the metadata label of the content it creates:
@@ -150,199 +127,72 @@ export interface LowerStamp {
   session: string | null;
 }
 
-/** Where a table binding's previous lowering lives, for an update in place. */
+/** Where a table binding's table is: its frame, the frame's story, the table. */
 export interface LoweredTableAt {
   frame: ElementId;
   storyId: string;
   tableId: string;
 }
 
-/** How a re-lower replaces what an earlier lowering made (`relower.ts`). */
-export interface TableReplace {
-  /** Swap the table inside this frame and story. */
-  inPlace?: LoweredTableAt;
-  /** Removals (duplicates older lowerings left) that ride the same batch. */
-  clear?: Mutation[];
-  /** Told where the table now is, for the next update in place. */
-  onTable?: (at: LoweredTableAt) => void;
-  /** Put the table in this frame's story (a table dropped on a text frame,
-   *  editor ADR 291) instead of a fresh frame. */
-  into?: { frame: ElementId; storyId: string };
-  /** Where the frame stood that `clear` removes because its table could not
-   *  be addressed in place (a re-lower after a reload): the fresh frame takes
-   *  its page and top-left, not the active page. */
-  at?: { pageId: PageId; topPt: number; leftPt: number };
+/** Where a table goes: the text frame it was dropped on (editor ADR 291),
+ *  and the table an earlier lowering placed there as the session saw it. */
+export interface TableTarget {
+  frame?: string;
+  tableId?: string;
 }
 
-/** Commit a lowered dynamic table to a fresh page frame as ONE batch — one
- *  rebuild and one undo step: the frame, the native table in its story, every
- *  cell, and the binding label. The batch names what it mints (C-15
- *  `bindCreated`), so the table addresses the frame's story as `$h:frame`
- *  and the cells address the table as `$h:table`; the ids come back in
- *  `minted`. No hitTest (D-16) and no second read.
- *
- *  If core refuses the `insertTable` child (a host without native tables),
- *  the §2.2 degradation — tab-aligned text plus drawn rules — goes into a
- *  fresh frame instead, also as one batch. Returns the created frame's id,
- *  or null on any failure (mutate-never-throws: outcomes are checked). */
+/** Place a lowered dynamic table through the engine's one table writer
+ *  (`doc.dataApply` with `lowered: { kind: "table" }`, PM-0023 D9), the one
+ *  `paged data apply` uses: in the frame it was dropped on, else in the frame
+ *  an earlier lowering labelled (its table swapped in place), else in a fresh
+ *  frame on the active page, which is then selected. Older copies go in the
+ *  same step; one undo step. Answers where the table now is, or null when
+ *  the engine refused it. */
 export async function commitLoweredTable(
   host: BundleHost,
   table: LoweredTable,
   stamp?: LowerStamp,
   ctx?: LowerContext,
-  replace?: TableReplace,
-): Promise<string | null> {
-  const envelopeEarly = makeEnvelope({
-    kind: "table",
-    region: table.region,
-    ...(stamp ?? {}),
-  });
-  // UPDATE IN PLACE (Wave 5): the table this binding lowered before is
-  // swapped inside its own frame and story — deleteTable, insertTable, cells,
-  // label — as one batch, so the user's frame (moved, resized) stays and no
-  // duplicate appears. Duplicates older lowerings left go in the same batch.
-  if (replace?.inPlace) {
-    const { frame, storyId, tableId } = replace.inPlace;
-    const ops: Mutation[] = [
-      ...(replace.clear ?? []),
-      { op: "deleteTable", args: { storyId, tableId } },
-      tableInsertMutation(storyId, tableInsertSpec(table)),
-      { op: "bindCreated", args: { handle: "table" } } as Mutation,
-      ...tableCellInserts(table, storyId, "$h:table"),
-      bindingMetadata(frame, envelopeEarly),
-    ];
-    const outcome = await host.document.mutate({ op: "batch", args: { ops } });
-    if (outcome.applied) {
-      const t = (outcome.minted ?? []).find(
-        (m) => m.element.kind === "table",
-      )?.element;
-      const id = t ? tableIdOf(t) : "";
-      if (id) replace.onTable?.({ frame, storyId, tableId: id });
-      return frame.id as string;
-    }
-    host.log.warn(
-      `lower: replacing the table in place was refused (${String(errorText(outcome.error))}) — placing it afresh`,
-    );
-  }
-  if (replace?.into) {
-    const { frame, storyId } = replace.into;
-    const ops: Mutation[] = [
-      ...(replace.clear ?? []),
-      tableInsertMutation(storyId, tableInsertSpec(table)),
-      { op: "bindCreated", args: { handle: "table" } } as Mutation,
-      ...tableCellInserts(table, storyId, "$h:table"),
-      bindingMetadata(frame, envelopeEarly),
-    ];
-    const outcome = await host.document.mutate({ op: "batch", args: { ops } });
-    if (!outcome.applied) {
-      host.log.warn(
-        `lower: the table was not placed in its frame (${String(errorText(outcome.error))})`,
-      );
+  target?: TableTarget,
+): Promise<LoweredTableAt | null> {
+  const binding = stamp?.binding ?? String(table.region);
+  const page = target?.frame ? null : await pageFor(host, ctx);
+  const model = (host as { model?: BundleHost["model"] }).model;
+  let made: { frame: string; story: string | null; tableId: string };
+  let fresh = false;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
+      host.log.warn(`table "${binding}": the engine cannot place it`);
       return null;
     }
-    const t = (outcome.minted ?? []).find(
-      (m) => m.element.kind === "table",
-    )?.element;
-    const id = t ? tableIdOf(t) : "";
-    if (id) replace.onTable?.({ frame, storyId, tableId: id });
-    return frame.id as string;
-  }
-  const pageId = replace?.at?.pageId ?? (await pageFor(host, ctx));
-  if (!pageId) {
-    host.log.warn("lower: no page to place the data table into");
+    const report = (await doc.dataApply({
+      lowered: {
+        kind: "table",
+        binding,
+        table,
+        ...(stamp ? { stamp } : {}),
+        ...(target?.frame ? { frame: target.frame } : {}),
+        ...(target?.tableId ? { tableId: target.tableId } : {}),
+        ...(page ? { page } : {}),
+      },
+    })) as typeof made & { placed?: string };
+    made = report;
+    fresh = report.placed === "fresh";
+  } catch (e) {
+    host.log.warn(`table "${binding}": ${errorText(e)} — nothing placed`);
     return null;
   }
-  const placement = defaultPlacement(pageId, table.bounds, replace?.at);
-  const envelope = makeEnvelope({
-    kind: "table",
-    region: table.region,
-    ...(stamp ?? {}),
-  });
-  const [top, left] = placement.bounds;
-  const FRAME = "$h:frame";
-  const frameRef = { kind: "textFrame", id: FRAME } as unknown as ElementId;
-  const head: Mutation[] = [
-    { op: "insertTextFrame", args: { pageId, bounds: placement.bounds } },
-    { op: "bindCreated", args: { handle: "frame" } } as Mutation,
-  ];
-  const label = bindingMetadata(frameRef, envelope);
-
-  // NATIVE: frame, table, cells, label.
-  const TABLE_CHILD = head.length;
-  const native: Mutation[] = [
-    ...head,
-    tableInsertMutation(FRAME, tableInsertSpec(table)),
-    { op: "bindCreated", args: { handle: "table" } } as Mutation,
-    ...tableCellInserts(table, FRAME, "$h:table"),
-    label,
-  ];
-  if (replace?.clear?.length) native.unshift(...replace.clear);
-  const tableChild = TABLE_CHILD + (replace?.clear?.length ?? 0);
-  let outcome = await host.document.mutate({
-    op: "batch",
-    args: { ops: native },
-  });
-  if (!outcome.applied) {
-    const child = failedBatchChild(outcome.error);
-    if (child !== tableChild) {
-      host.log.warn(
-        `lower: the table batch was rejected (${String(errorText(outcome.error))})`,
-      );
-      return null;
-    }
-    // FALLBACK — no native table: the §2.2 degradation (D-02 fallback).
-    host.log.info(
-      "lower: insertTable unsupported — degrading to tab-text + drawn rules (D-02)",
-    );
-    const degraded: Mutation[] = [
-      ...(replace?.clear ?? []),
-      ...head,
-      ...table.rules.map((r): Mutation => ({
-        op: "insertLine",
-        args: {
-          pageId,
-          start: [left + r.x1Pt, top + r.y1Pt] as [number, number],
-          end: [left + r.x2Pt, top + r.y2Pt] as [number, number],
-        },
-      })),
-      ...(table.text.length > 0
-        ? [
-            {
-              op: "insertText",
-              args: { storyId: FRAME, offset: 0, text: table.text },
-            } as Mutation,
-          ]
-        : []),
-      label,
-    ];
-    outcome = await host.document.mutate({
-      op: "batch",
-      args: { ops: degraded },
-    });
-    if (!outcome.applied) {
-      host.log.warn(
-        `lower: the degraded table batch was rejected (${String(errorText(outcome.error))})`,
-      );
-      return null;
-    }
-  }
-  const minted = mintedFrame(outcome, "frame");
-  const frame = minted?.element ?? null;
-  const frameId = frame ? frameIdOf(frame) : null;
-  if (!frame || !frameId) {
-    host.log.warn(
-      "lower: the batch applied but did not report the frame it minted",
-    );
+  if (typeof made?.frame !== "string") {
+    host.log.warn(`table "${binding}": the engine named no frame`);
     return null;
   }
-  const t = (outcome.minted ?? []).find(
-    (m) => m.element.kind === "table",
-  )?.element;
-  const tableId = t ? tableIdOf(t) : "";
-  if (tableId && minted?.storyId)
-    replace?.onTable?.({ frame, storyId: minted.storyId, tableId });
-  await host.selection.set([frame]);
-  return frameId;
+  const frame = {
+    kind: "textFrame",
+    id: made.frame.slice(made.frame.indexOf(":") + 1),
+  } as unknown as ElementId;
+  if (fresh) await host.selection.set([frame]);
+  return { frame, storyId: made.story ?? "", tableId: made.tableId };
 }
 
 /** The index of the batch child a rejected batch names, or null. Core rolls a
@@ -1063,34 +913,6 @@ export async function commitLoweredBarcode(
       (barcode.text ? ` (HRI "${barcode.text}")` : ""),
   );
   return barcode.modules.length;
-}
-
-/** Where a page item stands: its page and its page-local top-left. */
-export interface FrameOrigin {
-  /** Null: the item sits on the pasteboard, on no page. Undefined: the host
-   *  predates C-23 and names no page (the caller falls back to the active
-   *  page, as every lowering did before). */
-  pageId: PageId | null | undefined;
-  topPt: number;
-  leftPt: number;
-}
-
-/** Read where `element` stands, or null when the document has no such item.
- *  Its bounds go through its item transform: page-local on its own page, the
- *  space the inserts take (on a verso the bounds alone sit a page width into
- *  the spread). */
-export async function frameOrigin(
-  host: BundleHost,
-  element: ElementId,
-): Promise<FrameOrigin | null> {
-  const geom = await host.document.elementGeometry([element]);
-  const g = geom[0];
-  if (!g?.bounds) return null;
-  const [topPt, leftPt] = transformBounds(
-    g.bounds as [number, number, number, number],
-    g.itemTransform as number[] | null | undefined,
-  );
-  return { pageId: g.pageId, topPt, leftPt };
 }
 
 /** What a barcode lowering tells its caller. */

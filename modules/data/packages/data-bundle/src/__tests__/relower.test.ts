@@ -1,7 +1,8 @@
 // Update in place (campaign Wave 5): the pure re-lower planner. Given the
 // scene tree with our labels and what the session remembers minting, a
-// re-lower removes the old content (or reuses a table's frame) instead of
-// minting a duplicate beside it.
+// merge's re-lower removes the old content instead of minting a duplicate
+// beside it. Tables, barcodes and record flows are the engine's writers' to
+// replace (PM-0023 D9; paged-script's data_table.rs and its siblings).
 
 import { describe, expect, it } from "bun:test";
 
@@ -91,18 +92,6 @@ describe("re-lower updates in place [data.lower.relower-in-place]", () => {
     ]);
   });
 
-  it("a table reuses its frame and removes the duplicates older lowerings left", () => {
-    const plan = planRelower(
-      documentElements(TREE),
-      { kind: "table", binding: "tb" },
-      { pages: PAGES },
-    );
-    expect(plan.reuse).toEqual({ kind: "textFrame", id: "t1" });
-    expect(plan.remove).toEqual([
-      { op: "deleteFrame", args: { frameId: "t0", withStory: true } },
-    ]);
-  });
-
   it("a merge removes its frames with their stories and the pages it added once they are empty", () => {
     const plan = planRelower(
       documentElements(TREE),
@@ -149,15 +138,14 @@ describe("re-lower updates in place [data.lower.relower-in-place]", () => {
     expect(plan.removedPages).toEqual([]);
   });
 
-  it("nothing recorded: nothing removed, nothing reused", () => {
+  it("nothing recorded: nothing removed", () => {
     const plan = planRelower(
       documentElements(TREE),
-      { kind: "table", binding: "never-lowered" },
+      { kind: "merge", merge: "never-lowered" },
       { pages: PAGES },
     );
     expect(plan).toEqual({
       remove: [],
-      reuse: null,
       removed: [],
       removedPages: [],
     });

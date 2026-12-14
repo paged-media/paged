@@ -181,7 +181,6 @@ import {
   commitLoweredVisibility,
   commitRule,
   failedBatchChild,
-  frameOrigin,
   frameStory,
   resolveElementId,
   type LowerContext,
@@ -4438,60 +4437,23 @@ export function createSession(
         }
         const lowered = resolveFor(e, id, true) as { kind?: string } | null;
         if (lowered?.kind === "table") {
-          const plan = await relowerPlan({ kind: "table", binding: id });
-          const known = tableAt.get(id);
-          // A dropped table stays in the user's frame: never deleted, its
-          // table swapped in place (or, unaddressable, placed in it again).
+          // The engine's writer (D9) keeps a dropped table in the user's
+          // frame, else the labelled one, swapping its table in place.
           const into = tableInto.get(id);
-          const inPlace =
-            known &&
-            ((plan.reuse && plan.reuse.id === known.frame.id) ||
-              (into && into.frame.id === known.frame.id))
-              ? known
-              : undefined;
-          const own = (m: Mutation) =>
-            !!into &&
-            (m.args as { frameId?: unknown }).frameId === into.frame.id;
-          // A labelled frame whose table we cannot address goes, too.
-          const clear = plan.remove.filter((m) => !own(m as Mutation));
-          const replaced =
-            plan.reuse && !inPlace && plan.reuse.id !== into?.frame.id
-              ? plan.reuse
-              : null;
-          if (replaced)
-            clear.push({
-              op: "deleteFrame",
-              args: { frameId: replaced.id as string, withStory: true },
-            });
-          // The table it replaces stays where it stood: the fresh frame goes
-          // on that frame's page and corner, not on the active page.
-          const was = replaced ? await frameOrigin(host, replaced) : null;
-          const frameId = await commitLoweredTable(
+          const known = tableAt.get(id);
+          const at = await commitLoweredTable(
             host,
             lowered as never,
             await stampFor(id),
             lowerCtx,
             {
-              inPlace,
-              clear,
-              onTable: (at) => tableAt.set(id, at),
-              ...(into ? { into } : {}),
-              ...(was?.pageId
-                ? {
-                    at: {
-                      pageId: was.pageId,
-                      topPt: was.topPt,
-                      leftPt: was.leftPt,
-                    },
-                  }
-                : {}),
+              ...(into ? { frame: String(into.frame.id) } : {}),
+              ...(known ? { tableId: known.tableId } : {}),
             },
           );
-          if (frameId) {
-            loweredInto.set(id, {
-              kind: "textFrame",
-              id: frameId,
-            } as ElementId);
+          if (at) {
+            tableAt.set(id, at);
+            loweredInto.set(id, at.frame);
             markDirty();
           }
         } else if (lowered?.kind === "variable") {

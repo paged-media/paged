@@ -16,74 +16,15 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// THE load-bearing translator (spec §9; degradation D-02): the engine has
-// ALREADY computed the lowered IR (column/row geometry, formatted cell text,
-// grid rules); this turns that pure data into host Mutations. ZERO
-// binding/expression semantics live here (CLAUDE.md hard rule) — it is
-// arithmetic over already-decided geometry plus the host mutation vocabulary.
-//
-// TWO-PHASE (mirrors plugin-sheet S-03). The wire has no `insertTable` op, and
-// `insertText` keys off a `storyId` that exists only AFTER the frame applies.
-// So the table lower degrades to the spec §2.2 fallback — tab-aligned text in a
-// text frame + drawn rules — split across two phases:
-//
-//   Phase 1 (`tableToMutations`): a `batch` of insertTextFrame + an insertLine
-//     per grid rule + setPluginMetadata writing the binding envelope onto the
-//     batch-created frame (the `$created` sentinel). ONE undoable step.
-//   Phase 2 (the caller, lower.ts): resolve the frame's storyId, then
-//     `insertText` the tab/newline-joined `text` this function also returns.
+// The binding envelope a lowering stamps onto the content it writes. The
+// table translators that used to live here left with PM-0023 D9: a lowered
+// table goes to the engine's one table writer (`paged_merge::table`) through
+// `doc.dataApply({ lowered: { kind: "table" } })`, the writer `paged data
+// apply` uses.
 
 import type { ElementId, Mutation } from "@paged-media/plugin-api";
-import {
-  nativeCellTextOp,
-  nativeTabTextFrameOps,
-  nativeTableInsertOp,
-} from "@paged-media/plugin-sdk";
 
 import { BINDING_KEY } from "./binding";
-import type { LoweredTable } from "./lowered";
-import type { Placement } from "./placement";
-
-/** Phase-1 batch + the phase-2 text to pour once the new frame's story id is
- *  known. */
-export interface TableLowerResult {
-  /** One undoable `batch`: frame + rules + binding metadata. */
-  batch: Mutation;
-  /** The cells joined tab-within-row, newline-between-rows (the D-02 text). */
-  text: string;
-}
-
-/** Translate a lowered table + a resolved placement + the binding envelope into
- *  the phase-1 batch and the phase-2 text. Pure: no host import beyond wire
- *  TYPES. */
-export function tableToMutations(
-  table: LoweredTable,
-  placement: Placement,
-  bindingJson: string,
-): TableLowerResult {
-  const { pageId, bounds } = placement;
-  const [top, left] = bounds;
-
-  // (1) The frame, (2) one drawn line per grid rule — the IR carries
-  // content-space coordinates (offsets from the region's top-left, §9.6), so
-  // add the frame's [top, left] page origin — and (3) the binding envelope
-  // on the batch-created frame. ONE undo removes the frame, its rules, AND
-  // the binding.
-  const ops = nativeTabTextFrameOps({
-    pageId,
-    bounds,
-    lines: table.rules.map((rule) => ({
-      start: [left + rule.x1Pt, top + rule.y1Pt],
-      end: [left + rule.x2Pt, top + rule.y2Pt],
-    })),
-    metadata: { key: BINDING_KEY, value: bindingJson },
-  });
-
-  return {
-    batch: { op: "batch", args: { ops } },
-    text: table.text,
-  };
-}
 
 /** Stamp the binding envelope onto an existing element (the variable path: at
  *  M0 there is no tagged-placeholder content model — BREAKAGE D-01 — so a
@@ -97,69 +38,4 @@ export function bindingMetadata(
     op: "setPluginMetadata",
     args: { elementId: element, key: BINDING_KEY, value: bindingJson },
   };
-}
-
-// ── Native table lowering (D-02 — consumes the insertTable op) ──────────────
-//
-// The wire now has `insertTable` ({ storyId, rows, cols, headerRows,
-// columnWidths }) + `insertText` with a `cell: { tableId, row, col }`
-// qualifier, so a dynamic table lowers to a REAL native table instead of the
-// tab-text + drawn-rules degradation (D-02 retired). The table id is the
-// `insertTable` mutation's `createdId`, so this is a THREE-phase commit the
-// caller (lower.ts) threads: insertTextFrame → resolve storyId → insertTable
-// (get tableId) → fill cells. The pure translation here produces the
-// insertTable args and the per-cell insertText ops (given the resolved ids);
-// orchestration + the degraded fallback are the caller's.
-
-/** The `insertTable` args derived from the lowered IR (rows / cols / header /
- *  content-space column widths). */
-export interface TableInsertSpec {
-  rows: number;
-  cols: number;
-  headerRows: number;
-  columnWidths: number[];
-}
-
-/** Derive the `insertTable` spec from a lowered table. The first IR row is the
- *  header when present (`headerRows: 1`); column widths are the content-space
- *  widths the engine computed. */
-export function tableInsertSpec(table: LoweredTable): TableInsertSpec {
-  const headerRows = table.rows.length > 0 && table.rows[0].header ? 1 : 0;
-  return {
-    rows: table.rows.length,
-    cols: table.columns.length,
-    headerRows,
-    columnWidths: table.columns.map((c) => c.widthPt),
-  };
-}
-
-/** The `insertTable` mutation for a story (phase 2 of the native commit). */
-export function tableInsertMutation(
-  storyId: string,
-  spec: TableInsertSpec,
-): Mutation {
-  return nativeTableInsertOp(storyId, {
-    rows: spec.rows,
-    cols: spec.cols,
-    headerRows: spec.headerRows,
-    columnWidths: spec.columnWidths,
-  });
-}
-
-/** The per-cell `insertText` ops once the table's id is known (phase 3). Empty
- *  cells are skipped (nothing to insert). Each addresses its cell by
- *  `(tableId, row, col)`. */
-export function tableCellInserts(
-  table: LoweredTable,
-  storyId: string,
-  tableId: string,
-): Mutation[] {
-  const ops: Mutation[] = [];
-  table.rows.forEach((row, r) => {
-    row.cells.forEach((text, c) => {
-      if (text.length === 0) return;
-      ops.push(nativeCellTextOp(storyId, tableId, r, c, text));
-    });
-  });
-  return ops;
 }

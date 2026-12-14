@@ -126,7 +126,7 @@ fn a_lowered_barcode_needs_its_binding_and_its_frame__feat__data_barcode_symbolo
         console.log(JSON.stringify({
           unnamed: tried({ kind: "barcode", frame, barcode: symbol(1) }),
           nowhere: tried({ kind: "barcode", binding: "sku", frame: "u999", barcode: symbol(1) }),
-          other: tried({ kind: "table", binding: "t" }),
+          other: tried({ kind: "variable", binding: "v" }),
           modules: modules(),
         }));
         "#);

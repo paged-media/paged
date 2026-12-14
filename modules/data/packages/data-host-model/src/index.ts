@@ -61,15 +61,7 @@ export {
   type Placement,
 } from "./placement";
 
-export {
-  bindingMetadata,
-  tableToMutations,
-  tableInsertSpec,
-  tableInsertMutation,
-  tableCellInserts,
-  type TableInsertSpec,
-  type TableLowerResult,
-} from "./lower-to-mutations";
+export { bindingMetadata } from "./lower-to-mutations";
 
 export {
   FIELD_PLUGIN,

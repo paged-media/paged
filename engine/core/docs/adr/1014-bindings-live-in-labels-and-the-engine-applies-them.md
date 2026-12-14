@@ -403,6 +403,8 @@ run on a host refuses it). The barcode is the first kind (data ADR 551, amendmen
 not yet moved is refused by name. The image is the second (`paged_merge::image`, the same day): the
 editor hands it the link its asset pipeline resolved, `paged data apply` the bytes it read, and a
 link clears the bytes and the last picture's transform so that the two hosts no longer disagree on
-which picture a frame shows. Tables, variables, visibility and rules follow. The writers build
+which picture a frame shows. The table is the third (`paged_merge::table`): one undo step where
+the headless apply needed two, its table id kept in the frame's label so that either host
+replaces the other's table. Variables, visibility and rules follow. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

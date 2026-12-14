@@ -46,6 +46,7 @@ pub mod compose;
 pub mod flow;
 pub mod image;
 pub mod lowered;
+pub mod table;
 pub mod template;
 pub mod write;
 

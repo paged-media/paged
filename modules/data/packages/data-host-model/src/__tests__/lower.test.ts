@@ -25,13 +25,10 @@ import { describe, expect, it } from "bun:test";
 
 import {
   BINDING_KEY,
+  bindingMetadata,
   defaultPlacement,
   makeEnvelope,
   parseEnvelope,
-  tableCellInserts,
-  tableInsertMutation,
-  tableInsertSpec,
-  tableToMutations,
 } from "../index";
 import type { LoweredTable } from "../lowered";
 
@@ -77,65 +74,18 @@ describe("data-host-model", () => {
   });
 
   it("default placement sizes to the content box", () => {
-    const p = defaultPlacement("page-1" as never, {
-      widthPt: 90,
-      heightPt: 28,
-    });
+    const p = defaultPlacement("page-1" as never, table().bounds);
     const [top, left, bottom, right] = p.bounds;
     expect(right - left).toBe(90);
     expect(bottom - top).toBe(28);
   });
 
-  it("lowers a table to the two-phase batch + text", () => {
-    const placement = defaultPlacement("page-1" as never, table().bounds);
-    const { batch, text } = tableToMutations(
-      table(),
-      placement,
+  it("stamps the binding envelope under the module's label key", () => {
+    const m = bindingMetadata(
+      { kind: "textFrame", id: "u1" } as never,
       makeEnvelope({ region: "r1" }),
-    );
-    expect(batch.op).toBe("batch");
-    const ops = (batch as { op: "batch"; args: { ops: { op: string }[] } }).args
-      .ops;
-    // insertTextFrame + 2 rules + setPluginMetadata.
-    expect(ops[0].op).toBe("insertTextFrame");
-    expect(ops.filter((o) => o.op === "insertLine")).toHaveLength(2);
-    const meta = ops.find((o) => o.op === "setPluginMetadata") as
-      { args: { key: string } } | undefined;
-    expect(meta?.args.key).toBe(BINDING_KEY);
-    expect(text).toBe("SKU\tPrice\nA-1\t$9.99");
-  });
-
-  it("derives the native insertTable spec from the IR (D-02)", () => {
-    const spec = tableInsertSpec(table());
-    expect(spec.rows).toBe(2); // header + 1 data row
-    expect(spec.cols).toBe(2);
-    expect(spec.headerRows).toBe(1); // first IR row is the header
-    expect(spec.columnWidths).toEqual([40, 50]);
-    const m = tableInsertMutation("story-1", spec);
-    expect(m.op).toBe("insertTable");
-    expect((m as { args: { rows: number; cols: number } }).args.rows).toBe(2);
-  });
-
-  it("fills native cells by (tableId, row, col), skipping empties", () => {
-    const ops = tableCellInserts(table(), "story-1", "tbl-1");
-    // 2 rows × 2 cols, all non-empty → 4 inserts.
-    expect(ops).toHaveLength(4);
-    const first = ops[0] as {
-      op: string;
-      args: {
-        storyId: string;
-        text: string;
-        cell: { tableId: string; row: number; col: number };
-      };
-    };
-    expect(first.op).toBe("insertText");
-    expect(first.args.cell).toEqual({ tableId: "tbl-1", row: 0, col: 0 });
-    expect(first.args.text).toBe("SKU");
-    // An empty cell is skipped.
-    const withEmpty: LoweredTable = {
-      ...table(),
-      rows: [{ cells: ["only", ""], yPt: 0, heightPt: 14, header: false }],
-    };
-    expect(tableCellInserts(withEmpty, "s", "t")).toHaveLength(1);
+    ) as { op: string; args: { key: string } };
+    expect(m.op).toBe("setPluginMetadata");
+    expect(m.args.key).toBe(BINDING_KEY);
   });
 });

@@ -590,11 +590,11 @@ fn tables_in(session: &mut Session, story: &str) -> Result<Vec<String>> {
 }
 
 /// A table binding: a native table in the story of the text frame that
-/// carries the binding (`lower.ts` `commitLoweredTable`, its `into` and
-/// in-place paths), the cells filled in the same batch. The table an
-/// earlier apply placed — its id is kept in the frame's label, under
-/// `extra.<binding>.tableId` — is deleted in that batch, so applying again
-/// replaces it rather than adding a second.
+/// carries the binding, the cells filled in the same step, by the one table
+/// writer (`paged_merge::table`, PM-0023 D9), the editor's too. The table an
+/// earlier apply placed (its id kept in the frame's label, under
+/// `extra.<binding>.tableId`) is replaced, so applying again never adds a
+/// second.
 fn apply_table(
     session: &mut Session,
     data: &mut DataSession,
@@ -610,7 +610,7 @@ fn apply_table(
     };
     let host = facts.lowered.get(binding);
     let raw = host.map_or_else(|| table.region.to_string(), |e| e.id.clone());
-    let Some(story) = story_of_frame(session, &raw) else {
+    if story_of_frame(session, &raw).is_none() {
         return match host {
             Some(e) => failed(
                 binding,
@@ -620,81 +620,36 @@ fn apply_table(
                 "no text frame carries this table binding (placing a fresh frame is the data module's)",
             ),
         };
-    };
-    let mut label = label_of(session, &raw)
-        .as_deref()
-        .and_then(label_data)
-        .unwrap_or_default();
-    let previous = label
-        .get("extra")
-        .and_then(|x| x.get(binding))
-        .and_then(|x| x.get("tableId"))
-        .and_then(Value::as_str)
-        .map(str::to_string);
-    let tables = match tables_in(session, &story) {
-        Ok(t) => t,
-        Err(e) => return failed(binding, e.to_string()),
-    };
-    let replaced = previous.filter(|t| tables.contains(t));
-
-    let header_rows = u32::from(table.rows.first().is_some_and(|r| r.header));
-    let mut ops = Vec::new();
-    if let Some(old) = &replaced {
-        ops.push(json!({ "op": "deleteTable", "args": { "storyId": story, "tableId": old } }));
     }
-    ops.push(json!({ "op": "insertTable", "args": {
-        "storyId": story,
-        "rows": table.rows.len(),
-        "cols": table.columns.len(),
-        "headerRows": header_rows,
-        "columnWidths": table.columns.iter().map(|c| c.width_pt).collect::<Vec<_>>(),
-    }}));
-    ops.push(json!({ "op": "bindCreated", "args": { "handle": "table" } }));
-    for (r, row) in table.rows.iter().enumerate() {
-        for (c, text) in row.cells.iter().enumerate() {
-            if text.is_empty() {
-                continue;
-            }
-            ops.push(json!({ "op": "insertText", "args": {
-                "storyId": story, "offset": 0, "text": text,
-                "cell": { "tableId": "$h:table", "row": r, "col": c },
-            }}));
-        }
-    }
-    let minted = match batch(session, ops) {
-        Ok(m) => m,
-        Err(e) => return failed(binding, format!("the table batch was refused: {e}")),
+    let placed = session
+        .model_mut()
+        .map_err(|e| e.to_string())
+        .and_then(|m| {
+            paged_merge::table::table(
+                m,
+                binding,
+                &table,
+                paged_merge::table::TableAt {
+                    frame: Some(&raw),
+                    ..Default::default()
+                },
+                &serde_json::Map::new(),
+                false,
+            )
+        });
+    let report = match placed {
+        Ok(r) => r,
+        Err(e) => return failed(binding, e),
     };
-    let Some(table_id) = minted.iter().find_map(|m| match &m.element {
-        ElementId::Table { table_id, .. } => Some(table_id.clone()),
-        _ => None,
-    }) else {
-        return failed(binding, "the table batch applied but named no table");
-    };
-    // Where the table is now, for the next apply to replace it.
-    let extra = label.entry("extra").or_insert_with(|| json!({}));
-    if !extra.is_object() {
-        *extra = json!({});
-    }
-    extra[binding] = json!({ "tableId": table_id });
-    let stamp = Mutation::SetPluginMetadata {
-        element_id: ElementId::TextFrame(raw.clone()),
-        key: DATA_LABEL_KEY.to_string(),
-        value: Some(ascii_json(&json!({ "v": 1, "data": Value::Object(label) }))),
-        caller: None,
-    };
-    if let Err(e) = mutate(session, stamp) {
-        return failed(binding, format!("the table was placed, its label not: {e}"));
-    }
     let mut row = Applied::new(binding, "written");
     row.path = Some("table".into());
     row.targets = vec![format!("textFrame:{raw}")];
     row.value = Some(json!({
-        "tableId": table_id,
+        "tableId": report["tableId"],
         "rows": table.rows.len(),
         "cols": table.columns.len(),
     }));
-    if let Some(old) = replaced {
+    if let Some(old) = report["replaced"].as_str() {
         row.message = Some(format!("replaced table {old}"));
     }
     row

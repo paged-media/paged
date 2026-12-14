@@ -35,8 +35,17 @@ function fakeHost(tree: unknown[] = []) {
   const host = {
     model: {
       activeDocument: async () => ({
-        dataApply: async (o: { lowered?: { barcode?: { modules: [] } } }) => {
+        dataApply: async (o: {
+          lowered?: { kind?: string; barcode?: { modules: [] } };
+        }) => {
           applied.push(o);
+          if (o.lowered?.kind === "table")
+            return {
+              frame: "textFrame:table-p2",
+              story: "s2",
+              tableId: "t9",
+              placed: "fresh",
+            };
           const n = o.lowered?.barcode?.modules.length ?? 0;
           return {
             targets: Array.from({ length: n }, (_, i) => `polygon:m${i}`),
@@ -199,10 +208,11 @@ describe("lowerAll lands every binding on its frame's page [data.barcode.symbolo
     ]);
   });
 
-  it("re-lowers a table whose frame it cannot address in place onto that frame's page and corner", async () => {
+  it("hands a re-lowered table to the engine's writer, which finds the frame the last lowering labelled", async () => {
     // The table this binding lowered before a reload: a labelled frame on
-    // page 2. The session no longer knows its table id, so the frame goes and
-    // a fresh one takes its place — on page 2, where it stood.
+    // page 2. The session knows no frame or table id for it; the engine's
+    // writer finds the frame by its label and, its table gone, places a fresh
+    // one where it stood (paged-script data_table.rs).
     const tree = [
       {
         kind: "Spread",
@@ -249,16 +259,11 @@ describe("lowerAll lands every binding on its frame's page [data.barcode.symbolo
     ]);
     await s.lowerAll();
 
-    const ops = fake.batches.find((b) =>
-      b.some((o) => o.op === "insertTextFrame"),
-    )!;
-    expect(ops).toContainEqual({
-      op: "deleteFrame",
-      args: { frameId: "table-p2", withStory: true },
-    });
-    expect(ops.find((o) => o.op === "insertTextFrame")!.args).toEqual({
-      pageId: "p2",
-      bounds: [120, 48, 132, 98],
-    });
+    const table = fake.applied.find((a) => a.lowered?.kind === "table");
+    expect(table?.lowered).toMatchObject({ kind: "table", binding: "t1" });
+    expect(table?.lowered).not.toHaveProperty("frame");
+    expect(
+      fake.batches.some((b) => b.some((o) => o.op === "insertTextFrame")),
+    ).toBe(false);
   });
 });
