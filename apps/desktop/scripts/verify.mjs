@@ -28,7 +28,7 @@
 //
 // - the app's version (Info.plist) and `paged --version` are the release's;
 // - the licences are in Contents/Resources (with --notices, the
-//   THIRD-PARTY-NOTICES.md of scripts/notices.mjs too);
+//   THIRD-PARTY-NOTICES.md of scripts/third-party.mjs too);
 // - both executables carry the architectures of --arch (universal: both);
 // - the signature holds (`codesign --verify --deep --strict`); with
 //   --signed it is a Developer ID one with the hardened runtime (of the team

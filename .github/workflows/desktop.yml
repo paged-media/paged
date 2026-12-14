@@ -23,7 +23,7 @@ on:
       - "apps/editor/apps/canvas/public/_headers"
       # verify.mjs and package.mjs check the native slices with these.
       - "packages/paged/scripts/platforms.mjs"
-      # The notices writer the tests cover (scripts/notices.mjs uses it).
+      # The notices writer the tests cover (scripts/third-party.mjs uses it).
       - "tooling/js/npm-notices.mjs"
       - ".github/workflows/desktop.yml"
       # The TypeScript base every package's tsconfig extends.

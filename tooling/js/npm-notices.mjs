@@ -19,7 +19,7 @@
 // The notices of the npm packages a bundle inlines: the one implementation
 // for every bundle the repository ships. The `paged-node` bin
 // (apps/cli/scripts/bundle.mjs, from its bundler's inputs) and Paged for
-// macOS (apps/desktop/scripts/notices.mjs, from the editor's source maps and
+// macOS (apps/desktop/scripts/third-party.mjs, from the editor's source maps and
 // the main process's inputs) both use it.
 //
 // A bundle's input is a file path. The package a path belongs to is the
@@ -27,6 +27,10 @@
 // is right for Bun's isolated store (node_modules/.bun/<key>/node_modules/
 // <name>) and for a hoisted layout alike. A path outside node_modules is the
 // workspace's own code.
+//
+// It also holds the two Markdown helpers every notices file uses: `fenced`
+// (packages/paged/scripts/third-party-notices.mjs fences its crate licence
+// texts with it too) and `demote`, which nests one file inside another.
 
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -101,7 +105,53 @@ export function npmNotices(packages, intro, title = "Third-party notices") {
       "",
       `Licence: ${p.license ?? "not declared (the text below)"}`,
       "",
-      ...(p.text ? ["```text", p.text, "```", ""] : []),
+      ...(p.text ? [fenced(p.text), ""] : []),
     ]),
   ].join("\n");
+}
+
+/**
+ * `text` as a fenced block, its fence one backtick longer than any run of
+ * backticks in it, so a licence that quotes code cannot close it early.
+ */
+export function fenced(text, info = "text") {
+  const longest = Math.max(
+    2,
+    ...(text.match(/`+/g) ?? []).map((run) => run.length),
+  );
+  const fence = "`".repeat(longest + 1);
+  return [`${fence}${info}`, text, fence].join("\n");
+}
+
+/**
+ * Every ATX heading of `md` one level down (to at most six), outside fenced
+ * blocks, so a whole notices file becomes a section of another. A fence
+ * closes only on the same character, at least as long and with nothing
+ * after it (CommonMark), so a longer fence's text may hold a shorter one.
+ */
+export function demote(md) {
+  let open;
+  return md
+    .split("\n")
+    .map((line) => {
+      const fence = line.match(/^ {0,3}(`{3,}|~{3,})(.*)$/);
+      if (fence) {
+        const [, run, rest] = fence;
+        if (!open) {
+          // A backtick fence's info string has no backtick.
+          if (!(run[0] === "`" && rest.includes("`"))) open = run;
+        } else if (
+          run[0] === open[0] &&
+          run.length >= open.length &&
+          !rest.trim()
+        ) {
+          open = undefined;
+        }
+        return line;
+      }
+      return !open && /^ {0,3}#{1,5}( |$)/.test(line)
+        ? line.replace("#", "##")
+        : line;
+    })
+    .join("\n");
 }

@@ -35,7 +35,7 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 
 /**
  * Bundles src/main.ts into dist/main.cjs. Returns the absolute paths of the
- * modules the bundle inlined (scripts/notices.mjs lists the npm packages
+ * modules the bundle inlined (scripts/third-party.mjs lists the npm packages
  * among them).
  */
 export async function buildMain(feed = "") {
@@ -58,8 +58,9 @@ export async function buildMain(feed = "") {
     typeof result.metafile === "string"
       ? JSON.parse(result.metafile)
       : result.metafile;
+  // The metafile's paths are relative to the working directory.
   return Object.keys(metafile?.inputs ?? {}).map((input) =>
-    resolve(ROOT, input),
+    resolve(process.cwd(), input),
   );
 }
 

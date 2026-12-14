@@ -27,7 +27,7 @@ contains:
   merged with `lipo`, in `Contents/Helpers/paged`;
 - the main process, bundled into one file in `app.asar`;
 - the licences in `Contents/Resources`: the app's `LICENSE.md`, Electron's `LICENSE.electron.txt`
-  and `LICENSES.chromium.html`, and `THIRD-PARTY-NOTICES.md` (`scripts/notices.mjs`). That file
+  and `LICENSES.chromium.html`, and `THIRD-PARTY-NOTICES.md` (`scripts/third-party.mjs`). That file
   covers the editor's bundled data and fonts (`apps/editor/NOTICE`) and PDFium. It lists the npm
   packages that the editor's chunks inline (read from their source maps) and that the main process
   inlines, with the writer `paged-node`'s bundle uses (`tooling/js/npm-notices.mjs`). It lists the

@@ -68,6 +68,8 @@ import { readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve, sep } from "node:path";
 import { fileURLToPath } from "node:url";
 
+import { fenced } from "../../../tooling/js/npm-notices.mjs";
+
 const pkg = resolve(dirname(fileURLToPath(import.meta.url)), "..");
 const repository = resolve(pkg, "..", "..");
 const engine = join(repository, "engine", "core");
@@ -280,19 +282,11 @@ const ordered = [...texts.values()].sort(
   (a, b) => b.users.length - a.users.length || a.text.localeCompare(b.text),
 );
 for (const entry of ordered) {
-  // A fence longer than any run of backticks in the text.
-  const longest = Math.max(
-    2,
-    ...(entry.text.match(/`+/g) ?? []).map((run) => run.length),
-  );
-  const fence = "`".repeat(longest + 1);
   lines.push(
     `### ${entry.name}: ${entry.users.length === 1 ? entry.users[0] : `${entry.users.length} crates`}`,
     "",
     ...(entry.users.length > 1 ? [entry.users.join(", "), ""] : []),
-    `${fence}text`,
-    entry.text,
-    fence,
+    fenced(entry.text),
     "",
   );
 }

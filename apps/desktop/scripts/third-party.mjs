@@ -19,7 +19,7 @@
 // THIRD-PARTY-NOTICES.md of Paged for macOS (docs/adr/PM-0024), in
 // Contents/Resources beside Electron's own LICENSE and LICENSES.chromium.html:
 //
-//   bun scripts/notices.mjs --editor=<the editor's dist> --out=<file> [--version=<X.Y.Z>]
+//   bun scripts/third-party.mjs --editor=<the editor's dist> --out=<file> [--version=<X.Y.Z>]
 //
 // Run where the editor was built, right after its build: the source maps of
 // every chunk (workers included) name the modules each chunk inlines, and
@@ -39,21 +39,43 @@
 // binary in the app gets its notices before it ships.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync, statSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  statSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { npmNotices, npmPackages } from "../../../tooling/js/npm-notices.mjs";
+import {
+  demote,
+  fenced,
+  npmNotices,
+  npmPackages,
+} from "../../../tooling/js/npm-notices.mjs";
 import { buildMain } from "./build.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..");
 const REPO = resolve(ROOT, "..", "..");
-const CRATE_NOTICES = join(REPO, "packages/paged/scripts/third-party-notices.mjs");
-const PDFIUM_LICENSES = join(REPO, "modules/publish/packages/pdf-bundle/bin/PDFIUM-LICENSES.txt");
+const CRATE_NOTICES = join(
+  REPO,
+  "packages/paged/scripts/third-party-notices.mjs",
+);
+const PDFIUM_LICENSES = join(
+  REPO,
+  "modules/publish/packages/pdf-bundle/bin/PDFIUM-LICENSES.txt",
+);
 
 const args = process.argv.slice(2);
-const option = (name) => args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
+const option = (name) =>
+  args.find((a) => a.startsWith(`--${name}=`))?.slice(name.length + 3);
 const fail = (message) => {
   console.error(`notices: ${message}`);
   process.exit(1);
@@ -61,7 +83,8 @@ const fail = (message) => {
 const editor = option("editor") && resolve(option("editor"));
 const outFile = option("out") && resolve(option("out"));
 const version = option("version") ?? "";
-if (!editor || !existsSync(join(editor, "index.html"))) fail("--editor=<the editor's dist> is required");
+if (!editor || !existsSync(join(editor, "index.html")))
+  fail("--editor=<the editor's dist> is required");
 if (!outFile) fail("--out=<file> is required");
 
 const files = (dir) =>
@@ -75,17 +98,28 @@ const built = files(editor);
 const modules = readdirSync(join(REPO, "modules"))
   .filter((m) => existsSync(join(REPO, "modules", m, "scripts/build-wasm.sh")))
   .map((m) => {
-    const script = readFileSync(join(REPO, "modules", m, "scripts/build-wasm.sh"), "utf8")
+    const script = readFileSync(
+      join(REPO, "modules", m, "scripts/build-wasm.sh"),
+      "utf8",
+    )
       .split("\n")
       .filter((line) => !line.trim().startsWith("#"))
       .join("\n");
-    const arg = (name) => script.match(new RegExp(`--${name}\\s+([^\\s\\\\]+)`))?.[1];
+    const arg = (name) =>
+      script.match(new RegExp(`--${name}\\s+([^\\s\\\\]+)`))?.[1];
     const crateDir = arg("crate-dir");
-    const crate = arg("package") ?? readFileSync(join(REPO, "modules", m, crateDir, "Cargo.toml"), "utf8").match(/^name\s*=\s*"([^"]+)"/m)?.[1];
+    const crate =
+      arg("package") ??
+      readFileSync(
+        join(REPO, "modules", m, crateDir, "Cargo.toml"),
+        "utf8",
+      ).match(/^name\s*=\s*"([^"]+)"/m)?.[1];
     if (!crate) fail(`modules/${m}/scripts/build-wasm.sh names no crate`);
     // Every feature any of its modes builds with: the list may name more
     // than one mode links, never fewer.
-    const features = [...script.matchAll(/--features\s+([\w,+-]+)/g)].flatMap((f) => f[1].split(/[,+]/));
+    const features = [...script.matchAll(/--features\s+([\w,+-]+)/g)].flatMap(
+      (f) => f[1].split(/[,+]/),
+    );
     return {
       module: m,
       crate,
@@ -97,7 +131,11 @@ const modules = readdirSync(join(REPO, "modules"))
   });
 
 // Every wasm in the build is named here.
-const ENGINE_STEMS = ["paged_canvas_wasm_bg", "paged_introspect_wasm_bg", "paged_repo_wasm_bg"];
+const ENGINE_STEMS = [
+  "paged_canvas_wasm_bg",
+  "paged_introspect_wasm_bg",
+  "paged_repo_wasm_bg",
+];
 const NPM_WASM = [{ prefix: "ort-wasm", package: "onnxruntime-web" }];
 const stemOf = (file) =>
   file
@@ -117,14 +155,23 @@ const real = (path) => {
 const editorInputs = built
   .filter((f) => f.endsWith(".map"))
   .flatMap((map) => {
-    const { sources = [], sourceRoot = "" } = JSON.parse(readFileSync(map, "utf8"));
-    return sources.filter((s) => s && !s.startsWith("\0") && s.includes("node_modules/")).map((s) => real(resolve(dirname(map), sourceRoot, s)));
+    const { sources = [], sourceRoot = "" } = JSON.parse(
+      readFileSync(map, "utf8"),
+    );
+    return sources
+      .filter((s) => s && !s.startsWith("\0") && s.includes("node_modules/"))
+      .map((s) => real(resolve(dirname(map), sourceRoot, s)));
   })
   // A workspace package reached through a link is the repository's own.
   .filter((p) => p.includes("/node_modules/"));
-if (!built.some((f) => f.endsWith(".map"))) fail(`${editor} has no source maps: run this on the build, before the maps are left out`);
+if (!built.some((f) => f.endsWith(".map")))
+  fail(
+    `${editor} has no source maps: run this on the build, before the maps are left out`,
+  );
 const editorPackages = npmPackages(editorInputs);
-const mainPackages = npmPackages((await buildMain()).map(real).filter((p) => p.includes("/node_modules/")));
+const mainPackages = npmPackages(
+  (await buildMain()).map(real).filter((p) => p.includes("/node_modules/")),
+);
 
 const unnamed = built
   .filter((f) => f.endsWith(".wasm"))
@@ -134,15 +181,28 @@ const unnamed = built
       !ENGINE_STEMS.includes(stem) &&
       !modules.some((m) => m.stem === stem) &&
       stem !== "pdfium.esm" &&
-      !NPM_WASM.some((w) => stem.startsWith(w.prefix) && editorPackages.some((p) => p.name === w.package)),
+      !NPM_WASM.some(
+        (w) =>
+          stem.startsWith(w.prefix) &&
+          editorPackages.some((p) => p.name === w.package),
+      ),
   );
-if (unnamed.length) fail(`the build has wasm these notices do not name: ${[...new Set(unnamed)].join(", ")}`);
+if (unnamed.length)
+  fail(
+    `the build has wasm these notices do not name: ${[...new Set(unnamed)].join(", ")}`,
+  );
 
 // 4. The Rust crates.
 const scratch = mkdtempSync(join(tmpdir(), "paged-notices-"));
 const crates = (name, { crate = [], target, workspace, title, intro }) => {
   const file = join(scratch, `${name}.md`);
-  const argv = [CRATE_NOTICES, file, ...crate.map((c) => `--crate=${c}`), `--title=${title}`, `--intro=${intro}`];
+  const argv = [
+    CRATE_NOTICES,
+    file,
+    ...crate.map((c) => `--crate=${c}`),
+    `--title=${title}`,
+    `--intro=${intro}`,
+  ];
   if (target) argv.push(`--target=${target}`);
   if (workspace) argv.push(`--workspace=${workspace}`);
   const r = spawnSync("bun", argv, { stdio: ["ignore", "inherit", "inherit"] });
@@ -150,11 +210,17 @@ const crates = (name, { crate = [], target, workspace, title, intro }) => {
   return readFileSync(file, "utf8");
 };
 const listFor = (target) => {
-  const r = spawnSync("bun", [CRATE_NOTICES, "--list", "--crate=paged-cli", `--target=${target}`], { encoding: "utf8" });
-  if (r.status !== 0) fail(`the crate list of paged-cli for ${target} failed: ${r.stderr}`);
+  const r = spawnSync(
+    "bun",
+    [CRATE_NOTICES, "--list", "--crate=paged-cli", `--target=${target}`],
+    { encoding: "utf8" },
+  );
+  if (r.status !== 0)
+    fail(`the crate list of paged-cli for ${target} failed: ${r.stderr}`);
   return r.stdout;
 };
-const GENERATED = "Generated by `apps/desktop/scripts/notices.mjs` from the lockfiles when the app is built. The list is resolved for the whole Cargo workspace, so it may name a crate the binary does not link, never fewer.";
+const GENERATED =
+  "Generated by `apps/desktop/scripts/third-party.mjs` from the lockfiles when the app is built. The list is resolved for the whole Cargo workspace, so it may name a crate the binary does not link, never fewer.";
 const rust = [];
 rust.push(
   crates("engine", {
@@ -165,7 +231,9 @@ rust.push(
 const joined = modules.filter((m) => !m.workspace);
 rust.push(
   crates("modules", {
-    crate: joined.map((m) => (m.features.length ? `${m.crate}:${m.features.join("+")}` : m.crate)),
+    crate: joined.map((m) =>
+      m.features.length ? `${m.crate}:${m.features.join("+")}` : m.crate,
+    ),
     title: "Rust crates: the modules (WebAssembly)",
     intro: `The WebAssembly of the built-in modules ${joined.map((m) => `${m.module} (\`${m.crate}\`)`).join(", ")} is built from these crates.\n\n${GENERATED}`,
   }),
@@ -173,15 +241,23 @@ rust.push(
 for (const m of modules.filter((x) => x.workspace)) {
   rust.push(
     crates(`module-${m.module}`, {
-      crate: [m.features.length ? `${m.crate}:${m.features.join("+")}` : m.crate],
+      crate: [
+        m.features.length ? `${m.crate}:${m.features.join("+")}` : m.crate,
+      ],
       workspace: m.workspace,
       title: `Rust crates: the ${m.module} module (WebAssembly)`,
       intro: `The ${m.module} module's WebAssembly (\`${m.crate}\`) is built from these crates.\n\n${GENERATED}`,
     }),
   );
 }
-const sameCli = listFor("aarch64-apple-darwin") === listFor("x86_64-apple-darwin");
-for (const [target, arch] of sameCli ? [["aarch64-apple-darwin", "arm64 and x86_64"]] : [["aarch64-apple-darwin", "arm64"], ["x86_64-apple-darwin", "x86_64"]]) {
+const sameCli =
+  listFor("aarch64-apple-darwin") === listFor("x86_64-apple-darwin");
+for (const [target, arch] of sameCli
+  ? [["aarch64-apple-darwin", "arm64 and x86_64"]]
+  : [
+      ["aarch64-apple-darwin", "arm64"],
+      ["x86_64-apple-darwin", "x86_64"],
+    ]) {
   rust.push(
     crates(`paged-${target}`, {
       crate: ["paged-cli"],
@@ -192,20 +268,6 @@ for (const [target, arch] of sameCli ? [["aarch64-apple-darwin", "arm64 and x86_
   );
 }
 rmSync(scratch, { recursive: true, force: true });
-
-// Every heading one level down, outside fenced blocks: each part becomes a
-// section of the one file.
-const demote = (md) => {
-  let fence = false;
-  return md
-    .split("\n")
-    .map((line) => {
-      if (/^(```|~~~)/.test(line)) fence = !fence;
-      return !fence && /^#{1,5} /.test(line) ? `#${line}` : line;
-    })
-    .join("\n");
-};
-const fenced = (text) => ["```text", text.trim(), "```"].join("\n");
 
 const notice = readFileSync(join(REPO, "apps/editor/NOTICE"), "utf8");
 const doc = [
@@ -219,22 +281,35 @@ const doc = [
   `- **JavaScript packages**: ${editorPackages.length} in the editor, ${mainPackages.length} in the app's main process.`,
   "- **Rust crates**: the engine's and the modules' WebAssembly, and the native `paged`.",
   "",
-  "Generated by `apps/desktop/scripts/notices.mjs` when the app is built: do not edit.",
+  "Generated by `apps/desktop/scripts/third-party.mjs` when the app is built: do not edit.",
   "",
   "## The editor's bundled data and fonts",
   "",
-  fenced(notice),
+  fenced(notice.trim()),
   "",
   "## PDFium",
   "",
   "PDFium, the PDF library of the Chromium project, compiled to WebAssembly (`pdfium.esm.wasm`). Its licence texts:",
   "",
-  fenced(readFileSync(PDFIUM_LICENSES, "utf8")),
+  fenced(readFileSync(PDFIUM_LICENSES, "utf8").trim()),
   "",
-  demote(npmNotices(editorPackages, "The editor's JavaScript includes these packages, each under its own licence.", "JavaScript packages: the editor")),
-  demote(npmNotices(mainPackages, "The app's main process (`Contents/Resources/app.asar`) includes these packages, each under its own licence.", "JavaScript packages: the main process")),
+  demote(
+    npmNotices(
+      editorPackages,
+      "The editor's JavaScript includes these packages, each under its own licence.",
+      "JavaScript packages: the editor",
+    ),
+  ),
+  demote(
+    npmNotices(
+      mainPackages,
+      "The app's main process (`Contents/Resources/app.asar`) includes these packages, each under its own licence.",
+      "JavaScript packages: the main process",
+    ),
+  ),
   ...rust.map(demote),
 ].join("\n");
+mkdirSync(dirname(outFile), { recursive: true });
 writeFileSync(outFile, `${doc.trimEnd()}\n`);
 console.log(
   `notices: ${outFile} (${(doc.length / 1024).toFixed(0)} KiB; npm ${editorPackages.length} + ${mainPackages.length}; modules ${modules.map((m) => m.crate).join(", ")})`,

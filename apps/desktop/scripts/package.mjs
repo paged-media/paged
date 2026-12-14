@@ -22,7 +22,7 @@
 //   bun scripts/package.mjs --editor=<dist> --cli-arm64=<paged> --cli-x64=<paged>
 //       --version=<X.Y.Z> [--arch=universal|arm64|x64] [--update-feed=public|<url>]
 //       [--sign=<Developer ID Application identity> [--keychain=<path>] [--team=<id>]]
-//       [--notarize] [--notices=<THIRD-PARTY-NOTICES.md of scripts/notices.mjs>]
+//       [--notarize] [--notices=<THIRD-PARTY-NOTICES.md of scripts/third-party.mjs>]
 //       [--out=<dir>]
 //
 // 1. The editor's production build (`bun run --filter paged-canvas build`,
