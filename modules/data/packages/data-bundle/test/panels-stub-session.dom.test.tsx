@@ -769,7 +769,16 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
         emit();
         return { applied: true, undoSteps: 1 };
       },
+      async schema() {
+        return [
+          { path: "frameStrokeWeight", title: "Stroke weight", type: "number" },
+          { path: "geometricBounds", title: "Bounds", access: "derived" },
+          { path: "id", title: "Id", access: "readOnly" },
+          { path: "itemLayer", title: "Layer", bindable: false },
+        ];
+      },
     };
+    const drafts: unknown[] = [];
     const changes = new Set<() => void>();
     const emit = () => {
       for (const l of changes) l();
@@ -788,6 +797,7 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
       },
       placements: async () =>
         bound ? [{ binding: "weight", address: "textFrame:f1" }] : [],
+      setPropertyDraft: (d: unknown) => void drafts.push(d),
       queryMappings: async () => [
         { column: "weight_mm" },
         { column: "category" },
@@ -895,6 +905,37 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
       address: "plugin:media.paged.data/binding/weight",
     });
     expect(v.need("data-data-inspector-unbound")).toBeTruthy();
+    // What of the frame a binding can reach: one property to bind, three
+    // that cannot be, each with why.
+    expect(
+      [...v.need("data-data-bind-target").querySelectorAll("option")].map(
+        (o) => o.textContent,
+      ),
+    ).toEqual(["Stroke weight"]);
+    expect(v.need("data-data-bind-unreachable").textContent).toContain(
+      "3 properties cannot be bound",
+    );
+    expect(
+      [...v.c.querySelectorAll("[data-data-bind-unreachable-row]")].map(
+        (li) => li.textContent,
+      ),
+    ).toEqual([
+      "Bounds — computed from other properties",
+      "Id — read only",
+      "Layer — not open to data",
+    ]);
+    fireEvent.click(v.need("data-data-bind-target-start"));
+    expect(drafts).toEqual([
+      {
+        selector: "textFrame:f1",
+        path: "frameStrokeWeight",
+        schema: JSON.stringify({
+          path: "frameStrokeWeight",
+          title: "Stroke weight",
+          type: "number",
+        }),
+      },
+    ]);
   });
 });
 
@@ -910,6 +951,9 @@ describe("the binding inspector's format editor [data.workspace]", () => {
     const objects = {
       async get(_address: string, path: string) {
         return { kind: "value", value: props[path] ?? null };
+      },
+      async schema() {
+        return [];
       },
     };
     const state = stubSession({}, { queries: ["q"] }).getState();

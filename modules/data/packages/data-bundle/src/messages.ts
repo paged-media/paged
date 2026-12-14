@@ -806,8 +806,7 @@ export const INSPECTOR = defineMessages("data.inspector", {
     "The bindings placed in the selected frames: what each reads, its value at the record shown, and its settings",
   noSelection: "Select a frame to see what it is bound to.",
   reading: "Reading the bindings…",
-  nothingBound:
-    "Nothing in the selection is bound to data. Bind a field below, or use Bind to data… on a property.",
+  nothingBound: "Nothing in the selection is bound to data yet.",
   from: "from {query}",
   expr: "Expression",
   apply: "Apply",
@@ -838,6 +837,13 @@ export const INSPECTOR = defineMessages("data.inspector", {
   mapValue: "Result",
   addEntry: "Add value",
   otherwise: "Otherwise",
+  bindProperty: "Bind a property",
+  bindStart: "Bind…",
+  unreachable:
+    "{count, plural, one {# property cannot be bound} other {# properties cannot be bound}}",
+  readOnly: "read only",
+  derived: "computed from other properties",
+  notBindable: "not open to data",
 });
 
 /** Editor ADR 1245: the data workspace's review list

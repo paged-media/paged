@@ -40,6 +40,7 @@ import { PLUGIN_ID } from "../object-model";
 import type { BindingSync, LocaleInfo, SyncStatus } from "../review";
 import type { DataSourceSession } from "../session";
 import { BindForm } from "./bind-form";
+import { BindTargets } from "./bind-targets";
 import { FormatEditor } from "./format-editor";
 import { useSessionSnapshot } from "./use-session";
 
@@ -314,6 +315,9 @@ export function BindingInspector({
             </div>
           );
         })
+      )}
+      {addresses.length === 1 && (
+        <BindTargets host={host} session={session} address={addresses[0]!} />
       )}
       {refusal && (
         <p

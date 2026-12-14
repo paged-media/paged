@@ -108,8 +108,9 @@ the Data overview panel, scripts and the command line take, so it is one undo st
 is shown with its reason. With nothing selected it says so; a selection with no binding points to
 the builders below and to Bind to data… on a property.
 
-Still to come before the Data overview panel retires: the targets a binding cannot reach, each
-with its reason.
+What the Data overview panel still holds beyond the workspace is the object model's raw rows of
+each kind (a query's SQL and shape, a binding's target, path, coercion and definition): it stays
+registered as the object model's view until the old panel ids go.
 
 ## Amendment (2026-12-15): the review list
 
@@ -149,3 +150,8 @@ object model. A rule's condition is an expression only.
 The inspector shows a variable binding's display format with the editor the Bindings panel's list
 uses (`panels/format-editor.tsx`, one component for both): the pattern and the binding's locale,
 applied through the session and previewed at the first record.
+
+With one item selected, the inspector shows what of it a binding can reach (`panels/bind-targets.tsx`,
+the object model's schema of the item): the properties a binding can set, one of which Bind…
+starts as the draft Bind to data… starts (finished by the Bindings part below), and the others with
+why not: read only, computed from other properties, or not open to data.
