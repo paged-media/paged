@@ -206,6 +206,21 @@ function extraOf(b: BindingJson, facts: HostFacts): unknown {
 
 const sameId = (a: ElementId, b: ElementId) => a.id === b.id;
 
+/** JSON with every object's keys sorted, so that two labels compare by
+ *  content: the engine's writers (PM-0023 D9) write theirs in key order. */
+function sorted(v: unknown): unknown {
+  if (Array.isArray(v)) return v.map(sorted);
+  if (v === null || typeof v !== "object") return v;
+  return Object.fromEntries(
+    Object.keys(v)
+      .sort()
+      .map((k) => [k, sorted((v as Record<string, unknown>)[k])]),
+  );
+}
+
+const sameJson = (a: unknown, b: unknown) =>
+  JSON.stringify(sorted(a)) === JSON.stringify(sorted(b));
+
 type Patch = {
   oid: string;
   bind: BindingJson[];
@@ -347,7 +362,12 @@ export function planLabels(
       patches.set(el.id, entry);
     }
     addToPatch(entry.patch as Patch, b, queries, sources);
-    const extra = extraOf(b, facts);
+    // A table's extra is the engine writer's (where it placed the table,
+    // PM-0023 D9): the label keeps what the writer recorded.
+    const extra =
+      b.kind === "table"
+        ? (current.data?.extra as Record<string, unknown> | undefined)?.[b.id]
+        : extraOf(b, facts);
     if (extra !== undefined) (entry.patch as Patch).extra[b.id] = extra;
   }
   for (const e of elements) {
@@ -373,7 +393,7 @@ export function planLabels(
           PERSIST_KEYS.filter((k) => k in e.data!).map((k) => [k, e.data![k]]),
         )
       : {};
-    if (patch && JSON.stringify(before) === JSON.stringify(patch)) continue;
+    if (patch && sameJson(before, patch)) continue;
     const value = mergeLabel(e.data, patch);
     plan.ops.push({
       op: "setPluginMetadata",

@@ -424,16 +424,16 @@ query, expr }` (an expression property binding, which `apply` writes with the se
   extensions and the editor's importer registry gives a contested extension to the first
   bundle that registers it; paged.data loads first, so claiming them would take the import
   away from the spreadsheet plugin. They are imported from Data sources ▸ Import file….
-- **Tables and barcodes are updated in place.** A re-lower swaps a table inside its own frame
-  and story (`src/relower.ts`: deleteTable, insertTable, cells, label: one batch). The table's
-  address comes from what the session saw minted; after a reopen only the labels are known, so
-  a table frame is replaced rather than reused; the new frame takes the old one's page and
-  top-left. A barcode is drawn by the engine's one barcode writer (`paged_merge::barcode`,
-  [ADR 551](adr/551-compiled-to-native-content.md), amendment 2026-12-14), on its frame's page
-  whatever page is active; every module is stamped, so a re-lower or preview step removes the
-  whole previous symbol in the batch that draws the new one, after a reopen too. A new table
-  still goes into a new frame at a fixed inset on the active page, with column widths
-  estimated from character counts.
+- **Tables and barcodes are updated in place.** A table is placed by the engine's one table
+  writer (`paged_merge::table`, [ADR 551](adr/551-compiled-to-native-content.md), amendment
+  2026-12-14), the one `paged data apply` uses: a re-lower swaps the table inside its own frame
+  and story in one undo step, the table's id kept in the frame's label, so after a reopen too.
+  A labelled frame whose table is gone is replaced by a fresh frame on its page and top-left.
+  A barcode is drawn by the engine's one barcode writer (`paged_merge::barcode`, same
+  amendment), on its frame's page whatever page is active; every module is stamped, so a
+  re-lower or preview step removes the whole previous symbol in the batch that draws the new
+  one, after a reopen too. A new table still goes into a new frame at a fixed inset on the
+  active page, with column widths estimated from character counts.
 - **Sync review limits.** Accepting the source of a table only re-links it: a table is
   written again as a whole when lowered ([ADR 551](adr/551-compiled-to-native-content.md)),
   so the panel says to lower it. Nothing marks a field `Overridden` when a user types into

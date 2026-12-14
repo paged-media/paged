@@ -194,10 +194,11 @@ describe.skipIf(!ready && !required)(
       await sk.whenRestored();
       expect(sk.getState().diagnostics).toEqual([]);
 
-      // Undo the lower. It is several undo steps today (frame, table, cell
-      // fill, label); the label is the last of them, so the first undo takes
-      // it. The session part is not undone. Reopen says the binding no longer
-      // has labelled content.
+      // Undo the lower: one step, since the engine's table writer places the
+      // frame, the table, its cells and the label as one (PM-0023 D9), and
+      // the save after it finds the label as it would write it. The session
+      // part is not undone. Reopen says the binding no longer has labelled
+      // content.
       let undos = 0;
       while (
         (await h1.host.document.getMetadata(frame)) !== null &&

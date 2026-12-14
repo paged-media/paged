@@ -151,7 +151,7 @@ describe.skipIf(!run)(
       }
     });
 
-    it("a table re-lowered over its old frame lands on that frame's page and corner", async () => {
+    it("a table whose table is gone is placed again on its old frame's page and corner", async () => {
       h = await openRealHost();
       const { host, p2 } = await twoPages(h);
       // The first lowering, on page 2.
@@ -159,25 +159,25 @@ describe.skipIf(!run)(
         page: Promise.resolve(p2),
       });
       expect(first).not.toBeNull();
-      const old = { kind: "textFrame", id: first! } as ElementId;
-      const [was] = await placed(h, [old]);
+      const [was] = await placed(h, [first!.frame]);
       expect(was!.pageId).toBe(p2);
+      // The user deletes the table; its labelled frame stays.
+      const gone = await host.document.mutate({
+        op: "deleteTable",
+        args: { storyId: first!.storyId, tableId: first!.tableId },
+      } as never);
+      expect(gone.applied).toBe(true);
 
-      // The re-lower that cannot swap it in place: the old frame goes in the
-      // batch that places the new one, from page 1.
-      const next = await commitLoweredTable(host, table, undefined, undefined, {
-        clear: [{ op: "deleteFrame", args: { frameId: first! } }],
-        at: { pageId: p2, topPt: was!.box[0], leftPt: was!.box[1] },
-      });
+      // The engine's writer (PM-0023 D9) finds the labelled frame, and with
+      // its table gone places a fresh one where it stood, from page 1.
+      const next = await commitLoweredTable(host, table);
       expect(next).not.toBeNull();
-      expect(next).not.toBe(first);
-      const [now] = await placed(h, [
-        { kind: "textFrame", id: next! } as ElementId,
-      ]);
+      expect(next!.frame.id).not.toBe(first!.frame.id);
+      const [now] = await placed(h, [next!.frame]);
       expect(now!.pageId).toBe(p2);
       expect(now!.box[0]).toBeCloseTo(was!.box[0], 1);
       expect(now!.box[1]).toBeCloseTo(was!.box[1], 1);
-      expect(await placed(h, [old])).toEqual([]);
+      expect(await placed(h, [first!.frame])).toEqual([]);
     });
   },
 );

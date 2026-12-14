@@ -177,12 +177,18 @@ describe.skipIf(!RUN_BUDGETS)(
     // reopen moved off it): +2 parts.write (the session part and the
     // version), +1 supports, +1 payload +1 sync_report — work a save did
     // after the command before, not new work.
+    // One writer (PM-0023 D9, data ADR 551 amendment 2026-12-14): the table
+    // goes to the engine's table writer through `doc.dataApply` on
+    // `host.model`, which finds the frame an earlier run labelled itself: the
+    // tree read and the mutate leave, `model.activeDocument` is one call.
+    // hostCalls 7 → 6, reads 3 → 2, mutates 1 → 0, mutation ops 1 507 → 0;
+    // still one undo step.
     const W1_LOWER: Measured = onLabelled(
       {
-        hostCalls: 7,
-        hostReads: 3,
-        mutates: 1,
-        mutationOps: 1506,
+        hostCalls: 6,
+        hostReads: 2,
+        mutates: 0,
+        mutationOps: 0,
         undoSteps: 1,
         placeholdersRead: 0,
         wasmCalls: 5,
@@ -196,7 +202,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 1,
       },
-      { mutationOps: 1507, hostCalls: 7, wasmCalls: 7 },
+      { mutationOps: 0, hostCalls: 6, wasmCalls: 7 },
     );
     it("W1 imports a 500-row CSV and lowers it as one table [data.perf.gates]", async () => {
       h = await openDataHost();
@@ -253,13 +259,15 @@ describe.skipIf(!RUN_BUDGETS)(
         bytesOut: engine.log.bytesOut,
       };
       const pre = measure(lowerWork, engine, d, null);
-      // Behaviour: one table of 501 rows (header + 500) × 3, every cell filled —
-      // the frame, the table, 1,503 cells and the label in ONE batch (the two
-      // bindCreated names are not counted), which applied: the minted frame is
-      // selected.
-      expect(lowerWork.mutations.map((m) => `${m.op}(${m.ops})`)).toEqual([
-        `batch(${2 + 501 * 3 + 1 + (LABELLED ? 1 : 0)})`,
-      ]);
+      // Behaviour: the engine's table writer placed the frame, the table of
+      // 501 rows (header + 500) × 3 and the label (one host operation,
+      // `doc.dataApply`, PM-0023 D9); the session sent no batch of its own,
+      // and the minted frame is selected.
+      expect(lowerWork.mutations.length).toBe(0);
+      expect(lowerWork.count("model.activeDocument")).toBe(1);
+      // The frame's label names the table the writer placed in its story.
+      const tree = JSON.stringify(await h.host.document.tree());
+      expect(tree).toMatch(/\\"extra\\":\{\\"t1\\":\{\\"tableId\\":\\"u\w+\\"/);
       expect(s.getState().status).toBe("ready");
       expect(h.host.selection.get().map((e) => e.kind)).toEqual(["textFrame"]);
       const undo = await undoSteps(h, mark);

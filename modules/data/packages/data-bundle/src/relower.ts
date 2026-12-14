@@ -25,15 +25,12 @@
 // Content is found two ways, and both count:
 //
 // - its LABEL — the binding envelope (`x-paged:media.paged.data`) a lowering
-//   writes onto what it creates: a table's frame, a merge's frames;
+//   writes onto what it creates: a merge's frames;
 // - the session's record of what a lowering MINTED (`MutationOutcome.minted`).
 //
-// A table's frame is REUSED (the new table goes into the same story, where the
-// user may have moved or resized it); every further labelled frame of the same
-// binding is a duplicate from an older lowering and is removed. Merged frames
-// are removed and drawn again. Pages a merge added are removed when nothing
-// else is left on them. Barcodes and record flows are the engine's to replace
-// (PM-0023 D9: its writers find their own stamps).
+// Merged frames are removed and drawn again. Pages a merge added are removed
+// when nothing else is left on them. Tables, barcodes and record flows are the
+// engine's to replace (PM-0023 D9: its writers find their own stamps).
 
 import type { ElementId, Mutation, PageId } from "@paged-media/plugin-api";
 
@@ -91,10 +88,8 @@ export function documentElements(
 
 /** What is being lowered again. */
 export interface RelowerTarget {
-  kind: "table" | "merge";
-  /** The binding id (tables). */
-  binding?: string;
-  /** The merge id (merges). */
+  kind: "merge";
+  /** The merge id. */
   merge?: string;
 }
 
@@ -111,8 +106,6 @@ export interface RelowerPlan {
   /** Clears the old content; run it in the same batch as the new content so
    *  the replacement is one undo step. Empty when there is nothing to clear. */
   remove: Mutation[];
-  /** The frame to write the new content into (tables), or null. */
-  reuse: ElementId | null;
   /** The elements `remove` deletes. */
   removed: ElementId[];
   /** The pages `remove` deletes. */
@@ -128,9 +121,7 @@ function matches(
   t: RelowerTarget,
 ): boolean {
   if (!data || data.kind !== t.kind) return false;
-  if (t.kind === "merge")
-    return t.merge !== undefined && data.merge === t.merge;
-  return t.binding !== undefined && data.binding === t.binding;
+  return t.merge !== undefined && data.merge === t.merge;
 }
 
 /** Only frame-like page items can be deleted with `deleteFrame`. */
@@ -145,8 +136,7 @@ function deletable(e: ElementId): boolean {
 
 /**
  * Plan the update in place of `target`: the old content to remove (labelled
- * or remembered as minted), the frame to reuse (a table's), and the pages a
- * merge added that are left empty.
+ * or remembered as minted), and the pages the merge added that are left empty.
  */
 export function planRelower(
   elements: readonly RecordedElement[],
@@ -154,15 +144,8 @@ export function planRelower(
   memory: RelowerMemory,
 ): RelowerPlan {
   const labelled = elements.filter((e) => matches(e.data, target));
-  let reuse: ElementId | null = null;
-  let old: ElementId[] = labelled.map((e) => e.element);
-  if (target.kind === "table") {
-    const frame = labelled.find((e) => e.element.kind === "textFrame");
-    reuse = frame?.element ?? null;
-    old = old.filter((e) => !reuse || !sameElement(e, reuse));
-  }
+  const old: ElementId[] = labelled.map((e) => e.element);
   for (const m of memory.minted ?? []) {
-    if (reuse && sameElement(m, reuse)) continue;
     // Only what is still in the document: an undone lowering left nothing.
     if (!elements.some((e) => sameElement(e.element, m))) continue;
     if (!old.some((o) => sameElement(o, m))) old.push(m);
@@ -195,5 +178,5 @@ export function planRelower(
   }
   for (const pageId of removedPages)
     remove.push({ op: "deletePage", args: { pageId } });
-  return { remove, reuse, removed, removedPages };
+  return { remove, removed, removedPages };
 }

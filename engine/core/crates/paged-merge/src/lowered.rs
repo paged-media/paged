@@ -23,7 +23,7 @@
 //! writers from the recipe. The kinds move here one by one; a kind not yet
 //! here is refused by name.
 
-use data_lower::LoweredBarcode;
+use data_lower::{LoweredBarcode, LoweredTable};
 use paged_canvas::CanvasModel;
 use serde_json::{Map, Value};
 
@@ -37,6 +37,10 @@ use serde_json::{Map, Value};
 /// - `image`: `{ binding, frame, uri, fit? }`, the picture at `uri` (a link
 ///   the host's resolver serves) [`crate::image::image`] places in the
 ///   graphic frame `frame` with the IDML fit `fit`.
+/// - `table`: `{ binding, table, frame?, tableId?, page?, stamp? }`, the
+///   table [`crate::table::table`] places in text frame `frame`, else in the
+///   frame an earlier run labelled, else in a fresh frame on `page`;
+///   `tableId` names the table an earlier run placed there.
 pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
     let text = |k: &str| lowered[k].as_str().filter(|s| !s.is_empty());
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
@@ -64,6 +68,24 @@ pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, 
             text("fit"),
             false,
         ),
+        Some("table") => {
+            let table: LoweredTable = serde_json::from_value(lowered["table"].clone())
+                .map_err(|e| format!("the lowered table: {e}"))?;
+            let stamp: Map<String, Value> =
+                lowered["stamp"].as_object().cloned().unwrap_or_default();
+            crate::table::table(
+                model,
+                binding,
+                &table,
+                crate::table::TableAt {
+                    frame: text("frame"),
+                    table_id: text("tableId"),
+                    page: text("page"),
+                },
+                &stamp,
+                false,
+            )
+        }
         Some(other) => Err(format!(
             "a lowered {other} is written by the module's writer yet, not by the engine"
         )),

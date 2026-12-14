@@ -11,10 +11,10 @@
     rust: ["data-conformance/tests/it/lower.rs::data_lower_variable"]
 
 - id: data.lower.table
-  title: Single-region dynamic table (degraded to tab-text + drawn rules, D-02)
+  title: Single-region dynamic table (the lowered IR — columns, rows, cell text, grid rules)
   spec: plugin-data data-lower/src/lib.rs (base-idea §9.3, §2.2)
   status: implemented
-  provenance: ["no insertTable op yet -> §2.2 degradation, like sheet S-03"]
+  provenance: ["lower_table computes the IR; the engine's table writer places it as a native table (data.lower.table-native); the §2.2 tab-text degradation is no longer needed, the engine always has insertTable"]
   tests:
     rust: ["data-conformance/tests/it/lower.rs::data_lower_table"]
 
@@ -115,11 +115,11 @@
 
 - id: data.lower.table-native
   title: Native table lowering (insertTable + per-cell insertText; D-02 retired)
-  spec: plugin-data packages/data-host-model (base-idea §9.3, D-02)
+  spec: engine/core/crates/paged-merge/src/table.rs (the one table writer, PM-0023 D9) (base-idea §9.3, D-02)
   status: implemented
-  provenance: ["consumes the landed insertTable op; pure tableInsertSpec/tableCellInserts translation; tab-text+rules retained as fallback"]
+  provenance: ["the engine's table writer (paged_merge::table) places the lowered IR as a native table with its cells in one undo step: in the frame a table was dropped on, else in the frame an earlier run labelled (the table swapped in place, its id kept in the label), else in a fresh frame on the active page; the editor hands it over through doc.dataApply and paged data apply calls it itself; paged-script's data_table.rs tests the writer"]
   tests:
-    vitest: ["packages/data-host-model/src/__tests__/lower.test.ts"]
+    vitest: ["packages/data-bundle/src/__tests__/lower-table.test.ts"]
 
 - id: data.lower.rule
   title: Data-driven formatting rules (when -> document style, §9.5) — applied via host mutations (D-13)

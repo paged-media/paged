@@ -1,11 +1,13 @@
-// The table lower is ONE batch: the frame, the native table in the frame's
-// story, every cell and the binding label, addressed through C-15 handles
-// (`$h:frame`, `$h:table`). When core refuses the `insertTable` child, the
-// §2.2 degradation (tab text + drawn rules) is one batch too.
+// A lowered table goes to the engine's one table writer (PM-0023 D9,
+// `paged_merge::table`): the module hands it, with its stamp and where it
+// goes, to `doc.dataApply({ lowered: { kind: "table" } })` and writes
+// nothing itself. The writer's own behaviour (fresh frame, in place, a
+// dropped table's frame, duplicates removed, one undo step) is tested in
+// paged-script's data_table.rs.
 
 import { describe, expect, it } from "bun:test";
 
-import type { BundleHost, Mutation } from "@paged-media/plugin-api";
+import type { BundleHost } from "@paged-media/plugin-api";
 
 import { commitLoweredTable } from "../lower";
 
@@ -26,12 +28,12 @@ const table = {
   bounds: { widthPt: 130, heightPt: 24 },
 };
 
-function fakeHost(
-  reply: (ops: Mutation[]) => { applied: boolean; error?: unknown },
-) {
-  const sent: Mutation[][] = [];
+type Lowered = Record<string, unknown>;
+
+function fakeHost(reply: (lowered: Lowered) => unknown) {
+  const sent: Lowered[] = [];
   const selected: unknown[] = [];
-  const frame = { kind: "textFrame", id: "u1" };
+  const mutated: unknown[] = [];
   const host = {
     manifest: { id: "media.paged.data", version: "0.0.1" },
     log: silent,
@@ -41,110 +43,83 @@ function fakeHost(
       set: async (ids: unknown[]) => void selected.push(...ids),
     },
     document: {
-      mutate: async (m: Mutation) => {
-        const ops = (m.args as { ops: Mutation[] }).ops;
-        sent.push(ops);
-        const r = reply(ops);
-        return r.applied
-          ? {
-              applied: true,
-              createdId: frame,
-              pageIds: [],
-              minted: [
-                { handle: "frame", element: frame, storyId: "Story/u2" },
-              ],
-            }
-          : r;
+      mutate: async (m: unknown) => {
+        mutated.push(m);
+        return { applied: true };
       },
       meta: async () => ({ activePage: "p1" }),
       collection: async () => [{ selfId: "p1" }],
-      hitTest: async () => {
-        throw new Error("the table lower must not hitTest (D-16)");
-      },
+    },
+    model: {
+      activeDocument: async () => ({
+        dataApply: async (o: { lowered: Lowered }) => {
+          sent.push(o.lowered);
+          return reply(o.lowered);
+        },
+      }),
     },
   } as unknown as BundleHost;
-  return { host, sent, selected };
+  return { host, sent, selected, mutated };
 }
 
-describe("commitLoweredTable is one batch [data.lower.content]", () => {
-  it("frame, table, cells and label in ONE mutate, addressed by handle [data.lower.content]", async () => {
-    const fake = fakeHost(() => ({ applied: true }));
-    const frameId = await commitLoweredTable(fake.host, table, {
-      binding: "t1",
-      def: "d",
-      session: "s",
-    });
-    expect(frameId).toBe("u1");
-    expect(fake.sent.length).toBe(1);
-    const ops = fake.sent[0]!;
-    expect(ops.map((o) => o.op)).toEqual([
-      "insertTextFrame",
-      "bindCreated",
-      "insertTable",
-      "bindCreated",
-      "insertText",
-      "insertText",
-      "insertText", // the empty cell is skipped
-      "setPluginMetadata",
-    ]);
-    expect((ops[2]!.args as { storyId: string }).storyId).toBe("$h:frame");
-    expect(
-      (ops[4]!.args as { storyId: string; cell: { tableId: string } }).cell
-        .tableId,
-    ).toBe("$h:table");
-    expect((ops[7]!.args as { elementId: { id: string } }).elementId.id).toBe(
-      "$h:frame",
-    );
-    expect(fake.selected).toEqual([{ kind: "textFrame", id: "u1" }]);
-  });
-
-  it("degrades to tab text + rules in one batch when core refuses insertTable [data.lower.content]", async () => {
-    const fake = fakeHost((ops) =>
-      ops.some((o) => o.op === "insertTable")
-        ? {
-            applied: false,
-            error: {
-              what: "Mutation::Batch child 2 (InsertTable): unsupported — batch rolled back",
-            },
-          }
-        : { applied: true },
-    );
-    expect(await commitLoweredTable(fake.host, table)).toBe("u1");
-    expect(fake.sent.length).toBe(2);
-    expect(fake.sent[1]!.map((o) => o.op)).toEqual([
-      "insertTextFrame",
-      "bindCreated",
-      "insertLine",
-      "insertText",
-      "setPluginMetadata",
-    ]);
-  });
-
-  it("a re-lower that replaces its frame keeps the frame's page and corner, not the active page [data.lower.content]", async () => {
-    const fake = fakeHost(() => ({ applied: true }));
-    const clear: Mutation[] = [
-      { op: "deleteFrame", args: { frameId: "uOld" } } as Mutation,
-    ];
-    await commitLoweredTable(fake.host, table, undefined, undefined, {
-      clear,
-      at: { pageId: "p2" as never, topPt: 200, leftPt: 60 },
-    });
-    const insert = fake.sent[0]!.find((o) => o.op === "insertTextFrame")!;
-    expect(insert.args).toEqual({
-      pageId: "p2",
-      bounds: [200, 60, 224, 190],
-    });
-    expect(fake.sent[0]!).toContainEqual(clear[0]);
-  });
-
-  it("any other rejection places nothing and does not degrade [data.lower.content]", async () => {
+describe("a lowered table goes to the engine's writer [data.lower.content]", () => {
+  it("hands the table, its stamp and the active page over, and selects a fresh frame [data.lower.content]", async () => {
     const fake = fakeHost(() => ({
-      applied: false,
-      error: {
-        what: "Mutation::Batch child 7 (SetPluginMetadata): foreign key — batch rolled back",
-      },
+      frame: "textFrame:u1",
+      story: "u2",
+      tableId: "u9",
+      placed: "fresh",
     }));
+    const stamp = { binding: "t1", def: "d", session: "s" };
+    const at = await commitLoweredTable(fake.host, table, stamp);
+    expect(fake.sent).toEqual([
+      { kind: "table", binding: "t1", table, stamp, page: "p1" },
+    ]);
+    expect(at).toEqual({
+      frame: { kind: "textFrame", id: "u1" } as never,
+      storyId: "u2",
+      tableId: "u9",
+    });
+    expect(fake.selected).toEqual([{ kind: "textFrame", id: "u1" }]);
+    expect(fake.mutated).toEqual([]);
+  });
+
+  it("a dropped table names its frame and the table it last placed there, and the selection stays [data.lower.content]", async () => {
+    const fake = fakeHost(() => ({
+      frame: "textFrame:mine",
+      story: "u7",
+      tableId: "u10",
+      placed: "inPlace",
+    }));
+    const at = await commitLoweredTable(
+      fake.host,
+      table,
+      undefined,
+      undefined,
+      {
+        frame: "mine",
+        tableId: "u8",
+      },
+    );
+    expect(fake.sent).toEqual([
+      {
+        kind: "table",
+        binding: "region",
+        table,
+        frame: "mine",
+        tableId: "u8",
+      },
+    ]);
+    expect(at?.tableId).toBe("u10");
+    expect(fake.selected).toEqual([]);
+  });
+
+  it("a refusal places nothing and answers null [data.lower.content]", async () => {
+    const fake = fakeHost(() => {
+      throw new Error("name the table's frame or a page");
+    });
     expect(await commitLoweredTable(fake.host, table)).toBeNull();
-    expect(fake.sent.length).toBe(1);
+    expect(fake.selected).toEqual([]);
+    expect(fake.mutated).toEqual([]);
   });
 });

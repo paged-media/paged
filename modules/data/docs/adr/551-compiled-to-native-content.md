@@ -166,3 +166,24 @@ through `host.model`, as `lowered: { kind: "image", binding, frame, uri, fit }`,
 `data-host-model`'s `placeImageMutation` is removed. Tests: `paged-script` `data_image.rs` (the
 bytes, then a link over them, one undo step back; a text frame, a missing frame and undecodable
 bytes refused) and the bundle's asset-column specs, which follow the link handed to the engine.
+
+## Amendment 2026-12-14: one table writer, the engine's (PM-0023 D9)
+
+The editor placed a lowered table itself (`commitLoweredTable` building insertTextFrame,
+insertTable, the cells and the label as one batch, with a replace plan from `src/relower.ts`
+and the table ids the session remembered), with a fallback to tab text and drawn rules for a
+host without native tables; `paged data apply` placed it in the frame that carries the binding,
+then wrote the frame's label in a second step. One writer replaces both: `paged_merge::table`
+(`engine/core/crates/paged-merge/src/table.rs`), one undo step. It puts the table in the text
+frame the caller names (a table dropped on the user's frame, the frame a recipe's binding sits
+on), else in the frame an earlier run labelled, else in a fresh frame on the page the caller
+names; the table an earlier run placed (its id kept in the frame's label under
+`extra.<binding>.tableId`, or named by the caller) is swapped in place, a labelled frame whose
+table is gone is replaced where it stood, and older labelled copies go with their stories. The
+frame's label keeps what it carried, with the stamp laid over it. The editor hands the table
+over through `doc.dataApply` with `lowered: { kind: "table", binding, table, frame?, tableId?,
+page?, stamp? }`; the tab-text fallback, the table part of the replace plan and
+`data-host-model`'s table translators are removed. Tests: `paged-script` `data_table.rs` (fresh,
+in place and one undo step back; a dropped table's frame kept and older copies removed; a frame
+whose table is gone replaced on its page; refusals), the bundle's `lower-table` handover test and
+its real-core lower-page spec.
