@@ -108,9 +108,8 @@ the Data overview panel, scripts and the command line take, so it is one undo st
 is shown with its reason. With nothing selected it says so; a selection with no binding points to
 the builders below and to Bind to data… on a property.
 
-Still to come before the Data overview panel retires: the rules and map forms of the shell's bind
-popover, the display format (today in the bindings list) and the targets a binding cannot reach,
-each with its reason.
+Still to come before the Data overview panel retires: the display format (today in the bindings
+list) and the targets a binding cannot reach, each with its reason.
 
 ## Amendment (2026-12-15): the review list
 
@@ -138,3 +137,11 @@ state kept as a library release with the run's inputs) is not reachable from a m
 public contract has no door to write the publication contract or to make a release, and no
 identity of the person approving. It comes with that door (an extensions record and a plugin-sdk
 version), implemented by the editor over the one approval and release it already has.
+
+## Amendment (2026-12-15): the inspector binds with a field, rules, a map or an expression
+
+The binding inspector's form (`panels/bind-form.tsx`) offers what the shell's bind popover offers
+(editor ADR 292): a field of the query, rules (first match wins, else a value), a map of the
+field's values, or an expression, each compiled by the one compiler both now share
+(`platform/shared/helpers` `bind-expr.ts`) and written as the binding's expression through the
+object model. A rule's condition is an expression only.

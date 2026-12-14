@@ -87,6 +87,23 @@ export function verdictOf(report: unknown): OutputVerdict {
   };
 }
 
+/** Run the engine's contract check on the open document. */
+async function runCheck(
+  host: BundleHost,
+  noDocument: string,
+): Promise<OutputVerdict> {
+  try {
+    const doc = await host.model?.activeDocument();
+    if (!doc) return { kind: "failed", reason: noDocument };
+    return verdictOf(await doc.preflight({ profile: "contract" }));
+  } catch (e) {
+    return {
+      kind: "failed",
+      reason: e instanceof Error ? e.message : String(e),
+    };
+  }
+}
+
 export function OutputCheck({
   host,
   session,
@@ -105,18 +122,8 @@ export function OutputCheck({
 
   async function check() {
     setChecking(true);
-    try {
-      const doc = await host.model?.activeDocument();
-      if (!doc) setVerdict({ kind: "failed", reason: t(M.noDocument) });
-      else setVerdict(verdictOf(await doc.preflight({ profile: "contract" })));
-    } catch (e) {
-      setVerdict({
-        kind: "failed",
-        reason: e instanceof Error ? e.message : String(e),
-      });
-    } finally {
-      setChecking(false);
-    }
+    setVerdict(await runCheck(host, t(M.noDocument)));
+    setChecking(false);
   }
 
   const canOpen = host.supports("shell.openPanel@1");

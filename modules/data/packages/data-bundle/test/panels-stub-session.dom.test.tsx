@@ -788,6 +788,10 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
       },
       placements: async () =>
         bound ? [{ binding: "weight", address: "textFrame:f1" }] : [],
+      queryMappings: async () => [
+        { column: "weight_mm" },
+        { column: "category" },
+      ],
       evaluateAt: async (_q: string, expr: string, record: number) => ({
         display: `${expr}@${record}`,
         value: null,
@@ -844,6 +848,34 @@ describe("the data workspace's binding inspector [data.workspace]", () => {
     });
     expect(props.get("expr")).toBe("MM(weight_mm) * 2");
     expect(v.find("data-data-inspector-refusal")).toBeNull();
+    // Rules, compiled as the shell's bind popover compiles them.
+    await act(async () => {
+      fireEvent.click(
+        v.c.querySelector<HTMLElement>('[data-data-bind-mode="rules"]')!,
+      );
+    });
+    const rule = v.need("data-data-bind-rule");
+    const [field, , value, result] = [
+      ...rule.querySelectorAll<HTMLInputElement | HTMLSelectElement>(
+        "select, input",
+      ),
+    ];
+    await act(async () => {
+      fireEvent.change(field!, { target: { value: "category" } });
+      fireEvent.change(value!, { target: { value: "Lighting" } });
+      fireEvent.change(result!, { target: { value: "2" } });
+      fireEvent.change(v.need("data-data-bind-otherwise"), {
+        target: { value: "1" },
+      });
+    });
+    expect(v.need("data-data-bind-compiled").textContent).toBe(
+      'IF(category = "Lighting", 2, 1)',
+    );
+    await act(async () => {
+      fireEvent.click(v.need("data-data-inspected-apply"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(props.get("expr")).toBe('IF(category = "Lighting", 2, 1)');
     // A property's missing policy.
     await act(async () => {
       fireEvent.change(v.need("data-data-inspected-missing"), {

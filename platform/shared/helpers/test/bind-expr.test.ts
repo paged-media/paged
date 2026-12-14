@@ -29,7 +29,7 @@ import {
   fieldRef,
   literal,
   quote,
-} from "../../src/catalog/bind-expr";
+} from "../src/bind-expr.ts";
 
 describe("the bind popover's expressions [editor-shell.bind-popover]", () => {
   test("a value is a number, an expression or a string", () => {

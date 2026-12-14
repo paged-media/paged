@@ -1,6 +1,5 @@
 /*
- * This file is part of paged (https://paged.media), the commercial editor
- * for the paged IDML engine.
+ * This file is part of paged (https://paged.media).
  *
  * paged is free software: you may redistribute it and/or modify it under the
  * terms of the GNU Affero General Public License, version 3, as published by
@@ -17,11 +16,12 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// The bind popover's four ways to bind a property (editor ADR 292), compiled
-// to paged.data's binding language: a field is its bare name; rules are
-// `IF(condition, value, IF(…, else))`; a map is `SWITCH(field, key, value, …,
-// default)`; an expression is itself. Pure: the popover renders, this writes
-// the expression, and the engine evaluates and coerces it (ADR 558).
+// The four ways to bind a property (editor ADR 292), compiled to paged.data's
+// binding language: a field is its bare name; rules are `IF(condition,
+// value, IF(…, else))`; a map is `SWITCH(field, key, value, …, default)`; an
+// expression is itself. Pure: the shell's bind popover and the data
+// workspace's binding inspector (editor ADR 1245) render, this writes the
+// expression, and the engine evaluates and coerces it (ADR 558).
 
 /** A comparison a rule's condition makes. */
 export type RuleOp =

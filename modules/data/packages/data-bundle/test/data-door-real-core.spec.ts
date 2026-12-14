@@ -155,7 +155,7 @@ describe.skipIf(!ready && !required)(
       ).toEqual([[3]]);
 
       // Editor ADR 292: the bind popover's compiled rules and maps
-      // (apps/editor shell bind-expr.ts) evaluate in the engine, over the
+      // (platform/shared/helpers bind-expr.ts) evaluate in the engine, over the
       // query's refreshed rows (a write reaches bindings at the refresh).
       await s.refreshData();
       const rule =

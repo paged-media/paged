@@ -39,6 +39,7 @@ import { BINDINGS as B, INSPECTOR as M } from "../messages";
 import { PLUGIN_ID } from "../object-model";
 import type { SyncStatus } from "../review";
 import type { DataSourceSession } from "../session";
+import { BindForm } from "./bind-form";
 import { useSessionSnapshot } from "./use-session";
 
 /** One binding as the inspector shows it. */
@@ -53,6 +54,8 @@ interface Inspected {
   record: number;
   display: string | null;
   error: string | null;
+  /** The query's fields, for the form's field, rules and map. */
+  fields: string[];
 }
 
 const MISSING: Record<string, string> = {
@@ -103,6 +106,10 @@ async function inspect(
   const q = typeof query === "string" ? query : "";
   const e = typeof expr === "string" ? expr : "";
   const at = record(q);
+  const fields =
+    q && kind !== "rule"
+      ? (await session.queryMappings(q).catch(() => [])).map((c) => c.column)
+      : [];
   let display: string | null = null;
   let error: string | null = null;
   if (q && e) {
@@ -121,6 +128,7 @@ async function inspect(
     record: at + 1,
     display,
     error,
+    fields,
   };
 }
 
@@ -143,7 +151,6 @@ export function BindingInspector({
     key: string;
     rows: Inspected[];
   } | null>(null);
-  const [drafts, setDrafts] = useState<Record<string, string>>({});
   const [refusal, setRefusal] = useState<string | null>(null);
   useEffect(() => {
     if (key === "") return;
@@ -191,7 +198,6 @@ export function BindingInspector({
         </p>
       ) : (
         rows.map((b) => {
-          const draft = drafts[b.id] ?? b.expr;
           return (
             <div key={b.id} style={card} data-data-inspected={b.id}>
               <div style={row}>
@@ -205,30 +211,13 @@ export function BindingInspector({
                   </span>
                 )}
               </div>
-              <label style={row}>
-                {t(M.expr)}
-                <input
-                  data-data-inspected-expr
-                  type="text"
-                  value={draft}
-                  onChange={(e) =>
-                    setDrafts({ ...drafts, [b.id]: e.target.value })
-                  }
-                  style={{
-                    flex: "1 1 120px",
-                    minWidth: 0,
-                    fontFamily: "monospace",
-                  }}
-                />
-                <button
-                  type="button"
-                  data-data-inspected-apply
-                  disabled={draft.trim() === "" || draft === b.expr}
-                  onClick={() => void write(b.id, "expr", draft.trim())}
-                >
-                  {t(M.apply)}
-                </button>
-              </label>
+              <BindForm
+                key={b.expr}
+                expr={b.expr}
+                fields={b.fields}
+                expressionOnly={b.kind === "rule"}
+                onApply={(expr) => void write(b.id, "expr", expr)}
+              />
               <span style={note} data-data-inspected-value>
                 {b.error !== null
                   ? t(M.valueError, { n: b.record, error: b.error })

@@ -22,6 +22,17 @@
 // `data:` URI encoding) stay in the public SDK, which cannot import this.
 
 export {
+  compileMap,
+  compileRules,
+  fieldRef,
+  literal,
+  quote,
+  type BindMapEntry,
+  type BindRule,
+  type CompileResult,
+  type RuleOp,
+} from "./bind-expr.ts";
+export {
   crc32,
   fnv1a32,
   fnv1a32Hex,

@@ -27,7 +27,7 @@
 //   · Map        — a field's values looked up, with a default;
 //   · Expression — any expression of the binding language.
 //
-// Each mode compiles to one expression (`bind-expr.ts`); the record stepper
+// Each mode compiles to one expression (helpers' `bind-expr.ts`); the record stepper
 // asks the service what it gives at each record (`data.evaluate`), so the
 // author sees the value before binding, and the engine coerces it to the
 // property's schema row when it applies (ADR 558). Bind hands the service
@@ -60,7 +60,7 @@ import {
   type BindRule,
   type CompileResult,
   type RuleOp,
-} from "./bind-expr";
+} from "@paged-media/helpers";
 import { BIND } from "./messages";
 
 export type BindMode = "field" | "rules" | "map" | "expression";

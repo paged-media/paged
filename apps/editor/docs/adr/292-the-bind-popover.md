@@ -64,3 +64,9 @@ command registry (`BIND_PROPERTY_*`, the registry's declared-args table). paged.
 served (or in an embedding that loads no data bundle) the dialog shows the request with a not-yet
 message and writes nothing, as it did. The data bundle keeps its `bindProperty` command for
 programmatic callers; the editor just does not route through it.
+
+## Amendment (2026-12-15): one compiler for the popover and the binding inspector
+
+The popover's compiler (`bind-expr.ts`: a field, rules, a map, each to one expression) moved from
+the shell to `platform/shared/helpers`, so the data workspace's binding inspector (editor ADR
+1245) compiles the same choice to the same expression. Its test moved with it.
