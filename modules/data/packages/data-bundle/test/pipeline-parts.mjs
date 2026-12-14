@@ -434,7 +434,7 @@ export async function partD() {
   );
 
   // D-14 — an image binding classifies the reference + applies the fit/missing
-  // policy; the host places it via placeImage onto the bound rectangle.
+  // policy; the engine's image writer places it in the bound frame (D9).
   engine.define_binding({
     id: "img1",
     kind: "image",
@@ -454,7 +454,7 @@ export async function partD() {
   );
   eq(img.fit, "fill", "Part D: image fit (ImgFit camelCase) crossed");
   console.log(
-    `  ✓ D-14 image → LoweredImage uri "${img.reference.uri}" fit "${img.fit}" (host placeImage)`,
+    `  ✓ D-14 image → LoweredImage uri "${img.reference.uri}" fit "${img.fit}" (engine image writer)`,
   );
 
   // D-13 — a rule's `when` fires over stabilized records; the engine returns the

@@ -9,15 +9,18 @@ import type { BundleHost } from "@paged-media/plugin-api";
 import { commitLoweredImage } from "../lower";
 import { carriedHash } from "../persist";
 
+/** A host whose engine records what its image writer was handed. */
 function fakeHost() {
   const sent: any[] = [];
   const host = {
     log: { info() {}, warn() {}, debug() {} },
-    document: {
-      mutate: async (m: any) => {
-        sent.push(m);
-        return { applied: true };
-      },
+    model: {
+      activeDocument: async () => ({
+        dataApply: async (o: any) => {
+          sent.push(o);
+          return {};
+        },
+      }),
     },
   } as unknown as BundleHost;
   return { host, sent };
@@ -47,7 +50,11 @@ describe("commitLoweredImage, an asset id [data.assets.columns]", () => {
     );
     expect(placed).toBe(true);
     expect(asked).toEqual(["logo-a"]);
-    expect(JSON.stringify(sent[0])).toContain("data:image/png;base64,AAAA");
+    expect(sent[0].lowered).toMatchObject({
+      kind: "image",
+      frame: "u1",
+      uri: "data:image/png;base64,AAAA",
+    });
   });
 
   it("places nothing when the resolver says why not", async () => {

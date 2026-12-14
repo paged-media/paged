@@ -59,7 +59,6 @@ use data_session::labels::{
     LabelledElement, RestoredRecipe, DATA_LABEL_KEY,
 };
 use paged_canvas::channel::{MainToWorkerKind, MintedElement, Mutation, WorkerToMainKind};
-use paged_mutate::{PropertyPath, Value as MutateValue};
 use paged_wire::{Address, ElementId};
 use serde::Serialize;
 use serde_json::{json, Value};
@@ -710,32 +709,6 @@ fn idml_fit(fit: ImgFit) -> &'static str {
     }
 }
 
-/// The inner image transform `fit` resolves to in the Rectangle `raw`
-/// (what `paged place --fit` writes; InDesign resolves a fit on place).
-fn fitted(session: &Session, raw: &str, fit: &str, bytes: &[u8]) -> Option<[f32; 6]> {
-    use paged_model::fitting::{fit_transform, FitMode};
-    let mode = FitMode::from_idml(fit)?;
-    let info = paged_raster::probe(bytes).ok()?;
-    let model = session.model().ok()?;
-    let rect = model
-        .scene()
-        .spreads
-        .iter()
-        .flat_map(|parsed| &parsed.spread.rectangles)
-        .find(|r| r.self_id.as_deref() == Some(raw))?;
-    let reference = rect
-        .frame_fitting
-        .as_ref()
-        .and_then(|f| f.reference_point.as_deref());
-    fit_transform(
-        mode,
-        reference,
-        rect.bounds,
-        info.width as f32,
-        info.height as f32,
-    )
-}
-
 /// The `.paged` container part paged.data keeps its asset index in (data
 /// ADR 563, amendment 2026-10-28): `{ v: 1, refs: { <reference>: { hash,
 /// columns } }, assets: { <hash>: { mediaType, bytes } } }`.
@@ -935,52 +908,32 @@ fn apply_image(
             format!("{shown}: not an image the engine decodes ({e})"),
         );
     }
-    let placed = mutate(
-        session,
-        Mutation::ReplaceImageBytes {
-            element_id: address.clone(),
-            bytes: Some(bytes.clone().into()),
-        },
-    );
-    if let Err(e) = placed {
-        return failed(binding, format!("{address}: {e}"));
-    }
     let fit = host
         .fit
         .clone()
         .unwrap_or_else(|| idml_fit(image.fit).to_string());
+    // The one image writer (PM-0023 D9), the editor's too: bytes, fitting
+    // and the fitted transform as one step.
+    let placed = session
+        .model_mut()
+        .map_err(|e| e.to_string())
+        .and_then(|m| {
+            paged_merge::image::image(
+                m,
+                binding,
+                &address,
+                paged_merge::image::Picture::Bytes(&bytes),
+                Some(&fit),
+                false,
+            )
+        });
+    if let Err(e) = placed {
+        return failed(binding, e);
+    }
     let mut row = Applied::new(binding, "written");
     row.path = Some("image".into());
     row.targets = vec![address.clone()];
     row.value = Some(json!({ "image": shown, "fit": fit }));
-    // Only a Rectangle carries a fitting (IDML `<FrameFittingOption>`).
-    if let Some(element) = ElementId::parse(&address).filter(|_| address.starts_with("rectangle:"))
-    {
-        let set_fit = mutate(
-            session,
-            Mutation::SetElementProperty {
-                element_id: element.clone(),
-                path: PropertyPath::FrameFittingType,
-                value: MutateValue::Text(fit.clone()),
-            },
-        );
-        if let Err(e) = set_fit {
-            return failed(binding, format!("the image was placed, its fit not: {e}"));
-        }
-        if let Some(t) = fitted(session, &host.element_id, &fit, &bytes) {
-            let set_transform = mutate(
-                session,
-                Mutation::SetElementProperty {
-                    element_id: element,
-                    path: PropertyPath::ImageContentTransform,
-                    value: MutateValue::Transform(Some(t)),
-                },
-            );
-            if let Err(e) = set_transform {
-                return failed(binding, format!("the image was placed, its fit not: {e}"));
-            }
-        }
-    }
     row
 }
 

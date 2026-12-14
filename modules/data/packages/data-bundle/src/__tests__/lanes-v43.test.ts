@@ -95,8 +95,18 @@ function fakeHost(opts?: {
   geometry?: (id: string) => [number, number, number, number];
 }) {
   const mutations: Mutation[] = [];
+  /** What the session handed the engine's writers (`doc.dataApply`). */
+  const applied: { lowered?: Record<string, unknown> }[] = [];
   let changeListener: ((e: { reflow?: unknown }) => void) | null = null;
   const host = {
+    model: {
+      activeDocument: async () => ({
+        dataApply: async (o: { lowered?: Record<string, unknown> }) => {
+          applied.push(o);
+          return {};
+        },
+      }),
+    },
     manifest: { id: "media.paged.data", version: "0.0.1" },
     log: silent,
     supports: (f: string) => (opts?.supports ? opts.supports(f) : true),
@@ -145,6 +155,7 @@ function fakeHost(opts?: {
   return {
     host,
     mutations,
+    applied,
     fireReflow: (frameId = "f0") =>
       changeListener?.({ reflow: { frameId, contentBox: [0, 0, 80, 200] } }),
     fireTransformOnly: () => changeListener?.({}),
@@ -261,14 +272,17 @@ describe("data_lower_image_place session lane (D-14)", () => {
       fit: "FillProportionally",
     });
     await s.lowerBinding("img1");
-    const place = fake.mutations.find((m) => m.op === "placeImage");
-    expect(
-      (place as { args: { elementId: string; uri: string; fit: string } }).args,
-    ).toEqual({
-      elementId: "urect",
-      uri: "https://x/y.png",
-      fit: "FillProportionally",
-    });
+    // The engine's image writer places it (PM-0023 D9), not a mutation here.
+    expect(fake.mutations.find((m) => m.op === "placeImage")).toBeUndefined();
+    expect(fake.applied.map((o) => o.lowered)).toEqual([
+      {
+        kind: "image",
+        binding: "img1",
+        frame: "urect",
+        uri: "https://x/y.png",
+        fit: "FillProportionally",
+      },
+    ]);
   });
 
   it("skips placement honestly for a missing reference (no fake placeImage)", async () => {
@@ -286,6 +300,7 @@ describe("data_lower_image_place session lane (D-14)", () => {
     s.addImageBinding("img1", "urect", "q1", "photo");
     await s.lowerBinding("img1");
     expect(fake.mutations.find((m) => m.op === "placeImage")).toBeUndefined();
+    expect(fake.applied).toEqual([]);
   });
 });
 

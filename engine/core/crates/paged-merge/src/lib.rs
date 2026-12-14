@@ -44,6 +44,7 @@ pub mod barcode;
 pub mod catalogue;
 pub mod compose;
 pub mod flow;
+pub mod image;
 pub mod lowered;
 pub mod template;
 pub mod write;

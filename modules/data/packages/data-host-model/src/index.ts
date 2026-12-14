@@ -80,7 +80,6 @@ export {
   ownFields,
   idmlFit,
   placeableUri,
-  placeImageMutation,
   ruleMutations,
   paragraphRanges,
   createRuleCellStyle,

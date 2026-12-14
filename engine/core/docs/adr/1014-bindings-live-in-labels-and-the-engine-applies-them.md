@@ -400,4 +400,9 @@ writer on the document's model, which `paged data apply` calls with what it lowe
 recipe and a plug-in reaches with what its data engine lowered, through `doc.dataApply` with
 `lowered: { kind, binding, … }` (`DataApplyOptions.lowered`, `paged_merge::write_lowered`; a data
 run on a host refuses it). The barcode is the first kind (data ADR 551, amendment 2026-12-14); a kind
-not yet moved is refused by name. Images, tables, variables, visibility and rules follow.
+not yet moved is refused by name. The image is the second (`paged_merge::image`, the same day): the
+editor hands it the link its asset pipeline resolved, `paged data apply` the bytes it read, and a
+link clears the bytes and the last picture's transform so that the two hosts no longer disagree on
+which picture a frame shows. Tables, variables, visibility and rules follow. The writers build
+their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
+enum's whole JSON deserializer into the editor's wasm.

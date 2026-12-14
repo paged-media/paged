@@ -30,7 +30,6 @@ import {
   idmlFit,
   insertFieldMutation,
   ownFields,
-  placeImageMutation,
   placeableUri,
   ruleMutations,
   paragraphRanges,
@@ -162,22 +161,6 @@ describe("data_lower_image_place (D-14 image placement)", () => {
       placeableUri({ ref: "bytes", bytes: [1, 2] } as ImageReference),
     ).toBeNull();
     expect(placeableUri({ ref: "none" } as ImageReference)).toBeNull();
-  });
-
-  it("emits a placeImage mutation on the bound rectangle", () => {
-    const m = placeImageMutation(
-      "urect",
-      "https://x/y.png",
-      "FillProportionally",
-    );
-    expect(m.op).toBe("placeImage");
-    expect(
-      (m as { args: { elementId: string; uri: string; fit: string } }).args,
-    ).toEqual({
-      elementId: "urect",
-      uri: "https://x/y.png",
-      fit: "FillProportionally",
-    });
   });
 });
 

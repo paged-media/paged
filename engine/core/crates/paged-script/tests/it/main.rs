@@ -18,6 +18,7 @@ mod data_barcode;
 mod data_catalogue;
 mod data_compose;
 mod data_flow;
+mod data_image;
 mod dtp_examples;
 mod embed;
 mod engines;

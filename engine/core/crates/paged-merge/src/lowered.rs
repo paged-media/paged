@@ -34,6 +34,9 @@ use serde_json::{Map, Value};
 ///   [`crate::barcode::barcode`] draws into frame `frame` (its `Self`), or
 ///   with no frame at the start of `page`; `stamp` holds the caller's keys
 ///   for the modules' labels.
+/// - `image`: `{ binding, frame, uri, fit? }`, the picture at `uri` (a link
+///   the host's resolver serves) [`crate::image::image`] places in the
+///   graphic frame `frame` with the IDML fit `fit`.
 pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
     let text = |k: &str| lowered[k].as_str().filter(|s| !s.is_empty());
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
@@ -53,6 +56,14 @@ pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, 
                 false,
             )
         }
+        Some("image") => crate::image::image(
+            model,
+            binding,
+            text("frame").ok_or("name the graphic frame the picture goes in")?,
+            crate::image::Picture::Link(text("uri").ok_or("name the picture's uri")?),
+            text("fit"),
+            false,
+        ),
         Some(other) => Err(format!(
             "a lowered {other} is written by the module's writer yet, not by the engine"
         )),

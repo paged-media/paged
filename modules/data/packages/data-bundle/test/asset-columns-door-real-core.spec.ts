@@ -9,7 +9,7 @@
 // Gate: skips without canvas-wasm or the built data-js wasm, EXCEPT under
 // REQUIRE_REAL_CORE=1 / REQUIRE_REAL_ENGINE=1.
 
-import { afterEach, describe, expect, it, mock, vi } from "bun:test";
+import { afterEach, describe, expect, it, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
 import { existsSync } from "node:fs";
 
@@ -20,7 +20,12 @@ import type {
 } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { ENGINE_ANCHOR, openRealHost, REQUIRE_REAL_CORE } from "./real-core";
+import {
+  ENGINE_ANCHOR,
+  linksPlaced,
+  openRealHost,
+  REQUIRE_REAL_CORE,
+} from "./real-core";
 import {
   bootRealEngine,
   DATA_JS_WASM,
@@ -139,14 +144,9 @@ describe.skipIf(!ready && !required)(
 
       // The declared column is the one an image binding reads.
       s.addImageBinding("img", "urect", "q", "photo");
-      const mutate = vi.spyOn(dataHost.document, "mutate");
+      const links = linksPlaced(dataHost);
       await s.lowerBinding("img");
-      const placed = mutate.mock.calls
-        .map(([m]) => m as { op: string; args?: { uri?: string } })
-        .find((m) => m.op === "placeImage");
-      expect(placed?.args?.uri?.startsWith("data:image/png;base64,")).toBe(
-        true,
-      );
+      expect(links[0]?.uri.startsWith("data:image/png;base64,")).toBe(true);
       expect(calls).toBe(1);
 
       await panel.data.setAssetColumn("q", "photo", null);

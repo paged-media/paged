@@ -652,7 +652,7 @@ export interface DataSourceSession
    *  symbol fills). `symbology` is the symbology to render; `expr` resolves to the
    *  value to encode (an EAN/UPC number, or arbitrary text for Code-128/QR). The
    *  engine encodes (clean-room, in Rust) + scales the module grid to the frame's
-   *  content box; lowering emits native `insertPath` filled-rect VECTOR modules.
+   *  content box; the engine's barcode writer draws native vector modules.
    *  `quietZone` widens the symbology default margin; `missing` governs an empty
    *  value (skip/flag). */
   addBarcodeBinding(
@@ -4388,10 +4388,8 @@ export function createSession(
           state.message = tr(STATUS.appliedRule, { id });
           return;
         }
-        // §9.7: a barcode is encoded + scaled to the bound frame's content box,
-        // then drawn as native VECTOR modules (insertPath). It is NOT a
-        // resolve_lowered kind — it needs the frame box, like record flow needs a
-        // chain — so route it through lower_barcode(id, w, h).
+        // §9.7: lower_barcode(id, w, h) encodes and scales to the frame's box (not
+        // resolve_lowered: it needs the box); the engine's writer draws it (D9).
         if (bindingKinds.get(id) === "barcode") {
           const tgt = barcodeTargets.get(id);
           let boxW = 72;
@@ -4537,6 +4535,7 @@ export function createSession(
               tgt.fit,
               resolver,
               assetIdResolverOf(id),
+              id,
             );
             // A plain link: the host is asked the picture's pixel size.
             if (placed && !resolver) imageNotes.set(id, { linked: true });
@@ -4829,6 +4828,7 @@ export function createSession(
               tgt.fit,
               assetResolverOf(bindingId),
               assetIdResolverOf(bindingId),
+              bindingId,
             );
           }
         }

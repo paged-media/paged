@@ -17,7 +17,12 @@ import { existsSync } from "node:fs";
 import type { BundleHost, PluginManifest } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
-import { ENGINE_ANCHOR, openRealHost, REQUIRE_REAL_CORE } from "./real-core";
+import {
+  ENGINE_ANCHOR,
+  linksPlaced,
+  openRealHost,
+  REQUIRE_REAL_CORE,
+} from "./real-core";
 import { ASSET_INDEX_PART, decodeAssetIndex } from "../src/persist";
 import {
   bootRealEngine,
@@ -100,18 +105,15 @@ describe.skipIf(!ready && !required)(
       s.setAssetColumn("q", "remote", {});
       s.addImageBinding("img", "urect", "q", "photo");
       s.addImageBinding("img2", "urect", "q", "remote");
-      const mutate = vi.spyOn(dataHost.document, "mutate");
+      const links = linksPlaced(dataHost);
       const logs: string[] = [];
       for (const k of ["info", "warn"] as const)
         vi.spyOn(dataHost.log, k).mockImplementation(
           (m: unknown) => void logs.push(String(m)),
         );
       await s.lowerBinding("img");
-      const placed = mutate.mock.calls
-        .map(([m]) => m as { op: string; args?: { uri?: string } })
-        .find((m) => m.op === "placeImage");
       expect(
-        placed?.args?.uri?.startsWith("data:image/png;base64,"),
+        links[0]?.uri.startsWith("data:image/png;base64,"),
         logs.join("\n"),
       ).toBe(true);
       expect(calls).toBe(1);
@@ -119,13 +121,9 @@ describe.skipIf(!ready && !required)(
         "q.photo": { chain: [{ action: "com.example.painter/stamp" }] },
       });
 
-      mutate.mockClear();
+      links.length = 0;
       await s.lowerBinding("img2");
-      expect(
-        mutate.mock.calls.some(
-          ([m]) => (m as { op: string }).op === "placeImage",
-        ),
-      ).toBe(false);
+      expect(links).toEqual([]);
     });
 
     it("a save carries a fetched asset in the .paged; reopened elsewhere it is placed from its part, not fetched", async () => {
@@ -158,11 +156,6 @@ describe.skipIf(!ready && !required)(
           await s.whenRestored();
           return { bh, s };
         };
-        const placedUri = (calls: readonly (readonly unknown[])[]) =>
-          calls
-            .map(([m]) => m as { op: string; args?: { uri?: string } })
-            .find((m) => m.op === "placeImage")?.args?.uri;
-
         // ── one host: fetch (consented), place, save ──────────────────────
         const h1 = await openRealHost();
         hosts.push(h1);
@@ -200,11 +193,9 @@ describe.skipIf(!ready && !required)(
         const two = await bind(h2, []);
         await two.s.refreshData();
         const reads = vi.spyOn(two.bh.parts, "read");
-        const mutate = vi.spyOn(two.bh.document, "mutate");
+        const links = linksPlaced(two.bh);
         await two.s.lowerBinding("img");
-        expect(
-          placedUri(mutate.mock.calls)?.startsWith("data:image/png;base64,"),
-        ).toBe(true);
+        expect(links[0]?.uri.startsWith("data:image/png;base64,")).toBe(true);
         expect(fetchSpy).not.toHaveBeenCalled();
         expect(reads.mock.calls.map(([p]) => p)).toContain(`assets/${hash}`);
 

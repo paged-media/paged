@@ -217,19 +217,6 @@ export function placeableUri(reference: ImageReference): string | null {
   }
 }
 
-/** The `placeImage` mutation for a lowered image onto a bound rectangle (D-14).
- *  `elementId` is the target frame's raw Self id; `fit` is the explicit IDML
- *  vocab (caller may override the default `idmlFit` mapping with a panel
- *  choice). The op is Rectangle-only (the IDML `<FrameFittingOption>` nests
- *  there). */
-export function placeImageMutation(
-  elementId: string,
-  uri: string,
-  fit: IdmlFit,
-): Mutation {
-  return { op: "placeImage", args: { elementId, uri, fit } };
-}
-
 // ── D-13 — data-driven rule application ─────────────────────────────────────
 
 /** A character-range applyStyle for a story (the paragraph/character rule path).

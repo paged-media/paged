@@ -158,7 +158,7 @@
   status: implemented
   provenance:
     [
-      "v43 placeImage op: the engine classifies the reference (uri/path/assetId/bytes) + applies the missing policy; the host-model placeImageMutation drives placeImage onto the bound RECTANGLE through the core asset mechanism (never plugin-image, §2.1); idmlFit maps ImgFit -> the IDML FittingOnEmptyFrame vocabulary (Proportionally/FillProportionally/FitContentToFrame), with an explicit panel override; a non-URI reference (inline bytes/assetId) or an absent reference is an honest skip, never a fake placement",
+      "v43 placeImage op: the engine classifies the reference (uri/path/assetId/bytes) + applies the missing policy; the engine's image writer (paged_merge::image, handed the link through doc.dataApply) places it on the bound RECTANGLE through the core asset mechanism (never plugin-image, §2.1); idmlFit maps ImgFit -> the IDML FittingOnEmptyFrame vocabulary (Proportionally/FillProportionally/FitContentToFrame), with an explicit panel override; a non-URI reference (inline bytes/assetId) or an absent reference is an honest skip, never a fake placement",
     ]
   tests:
     vitest:

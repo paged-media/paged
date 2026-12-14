@@ -40,7 +40,6 @@ import {
   insertFieldMutation,
   insertTextVariableMutation,
   makeEnvelope,
-  placeImageMutation,
   paragraphRanges,
   placeableUri,
   ruleCellOps,
@@ -896,15 +895,47 @@ function describeRef(r: ImageReference): string {
   }
 }
 
-/** Place a lowered image onto its bound rectangle (D-14, protocol v43). The
- *  engine resolved + classified the reference and applied the missing policy;
- *  this drives the `placeImage` mutation through the core asset mechanism (never
- *  `plugin-image`, §2.1). `elementId` is the bound RECTANGLE's raw Self id
- *  (placeImage is Rectangle-only — the IDML `<FrameFittingOption>` nests there).
- *  `fitOverride` lets the bindings panel pick an explicit IDML
- *  `FittingOnEmptyFrame` value; absent, the engine `ImgFit` maps via `idmlFit`.
- *  Returns true on a placed image, false on a skipped/missing/unplaceable
- *  reference (honest — no fake placement, no grey-X). */
+/** Hand the link an image binding resolved to the engine's one image writer
+ *  (PM-0023 D9; `doc.dataApply({ lowered })`, `paged_merge::image`, the
+ *  writer `paged data apply` places its bytes with): the frame takes the
+ *  link whatever the last run left in it (bytes, the last picture's
+ *  transform), fit included, as one undo step. */
+async function placeLink(
+  host: BundleHost,
+  image: LoweredImage,
+  elementId: string,
+  uri: string,
+  fit: IdmlFit,
+  binding: string,
+): Promise<boolean> {
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
+      host.log.warn(`image "${image.target}": the engine cannot place it`);
+      return false;
+    }
+    await doc.dataApply({
+      lowered: { kind: "image", binding, frame: elementId, uri, fit },
+    });
+    return true;
+  } catch (e) {
+    host.log.warn(
+      `image "${image.target}": ${errorText(e)} on ${elementId} — nothing placed`,
+    );
+    return false;
+  }
+}
+
+/** Place a lowered image onto its bound graphic frame (D-14, protocol v43).
+ *  The engine resolved + classified the reference and applied the missing
+ *  policy; the asset pipeline here turns it into a link the host serves, and
+ *  the engine's image writer places it (`placeLink`; never `plugin-image`,
+ *  §2.1). `elementId` is the bound frame's raw Self id. `fitOverride` lets
+ *  the bindings panel pick an explicit IDML `FittingOnEmptyFrame` value;
+ *  absent, the engine `ImgFit` maps via `idmlFit`. Returns true on a placed
+ *  image, false on a skipped/missing/unplaceable reference (honest — no fake
+ *  placement, no grey-X). */
 export async function commitLoweredImage(
   host: BundleHost,
   image: LoweredImage,
@@ -916,6 +947,8 @@ export async function commitLoweredImage(
   /** Data ADR 563 (amended 2026-10-28): an `asset:<id>` reference is read
    *  from the bytes the document carries; without this, it is not placed. */
   resolveAsset?: (id: string) => Promise<{ uri: string } | { reason: string }>,
+  /** The binding placed, for the engine's report. */
+  binding: string = String(image.target),
 ): Promise<boolean> {
   if (image.status !== "present") {
     host.log.info(
@@ -935,15 +968,8 @@ export async function commitLoweredImage(
       return false;
     }
     const fit = fitOverride ?? idmlFit(image.fit);
-    const outcome = await host.document.mutate(
-      placeImageMutation(elementId, r.uri, fit),
-    );
-    if (!outcome.applied) {
-      host.log.warn(
-        `image "${image.target}": placeImage rejected on ${elementId}`,
-      );
+    if (!(await placeLink(host, image, elementId, r.uri, fit, binding)))
       return false;
-    }
     host.log.info(
       `image "${image.target}" placed on ${elementId} (asset:${id}, fit ${fit})`,
     );
@@ -968,15 +994,8 @@ export async function commitLoweredImage(
     placed = r.uri;
   }
   const fit = fitOverride ?? idmlFit(image.fit);
-  const outcome = await host.document.mutate(
-    placeImageMutation(elementId, placed, fit),
-  );
-  if (!outcome.applied) {
-    host.log.warn(
-      `image "${image.target}": placeImage rejected on ${elementId}`,
-    );
+  if (!(await placeLink(host, image, elementId, placed, fit, binding)))
     return false;
-  }
   host.log.info(
     `image "${image.target}" placed on ${elementId} (uri ${placed === uri ? uri : `${uri} → asset`}, fit ${fit})`,
   );

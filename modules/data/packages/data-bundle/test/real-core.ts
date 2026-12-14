@@ -106,6 +106,33 @@ export function dataModuleHost(h: HeadlessHost): BundleHost {
   return captured;
 }
 
+/** The pictures the engine's image writer placed for `bh`'s module
+ *  (`doc.dataApply({ lowered: { kind: "image" } })`, PM-0023 D9): the frame
+ *  and the link of each placement the engine took (a refused one is not
+ *  listed). */
+export function linksPlaced(bh: BundleHost): { frame: string; uri: string }[] {
+  const out: { frame: string; uri: string }[] = [];
+  const model = bh.model as unknown as {
+    activeDocument: () => Promise<{ dataApply: (o: unknown) => unknown }>;
+  };
+  const active = model.activeDocument.bind(model);
+  model.activeDocument = async () => {
+    const doc = await active();
+    const apply = doc.dataApply.bind(doc);
+    return Object.assign(Object.create(doc) as typeof doc, {
+      dataApply: async (o: {
+        lowered?: { kind?: string } & Record<string, string>;
+      }) => {
+        const report = await apply(o);
+        if (o?.lowered?.kind === "image")
+          out.push({ frame: o.lowered.frame!, uri: o.lowered.uri! });
+        return report;
+      },
+    });
+  };
+  return out;
+}
+
 /** One of paged.data's variable fields as a test reads it, whatever carries
  *  it: a placeholder field (every engine) or, from protocol 71, a custom
  *  text variable `paged:<key>` (ADR 559) — then `storyId` is its address,

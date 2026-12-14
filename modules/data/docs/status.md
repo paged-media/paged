@@ -143,8 +143,9 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   comma-separated columns, show/hide on the selected element, a style rule (condition and
   document style, on the selected table cell's column or the caret's story) and a record
   flow (fields per record, optional grouping) with a preview list of what it would place. "Lower to document" writes native content: a variable as a
-  tagged placeholder field, an image through `placeImage`, a barcode (EAN-13, UPC-A,
-  Code-128, QR) as one closed vector path per dark module, scaled to the rectangle.
+  tagged placeholder field, an image through the engine's image writer (data ADR 551,
+  amendment 2026-12-14), a barcode (EAN-13, UPC-A, Code-128, QR) as one closed vector path
+  per dark module, scaled to the rectangle.
 - **Refresh.** "Refresh data" runs the queries again (an unchanged result is recognised and
   not decoded again); "Refresh fields" rewrites the placeholder fields whose value changed in
   one back-to-front batch, which is one undo step, and skips pinned and overridden fields; "What changed?" lists the bindings whose resolved

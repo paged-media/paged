@@ -150,3 +150,19 @@ undo step, a symbol stamped on its last module only removed whole, the pasteboar
 swatch made), `data_cli.rs`'s barcode test, and the bundle's real-core barcode specs
 (`barcode-black-real-core.spec.ts`, `barcode-paint-real-core.spec.ts`,
 `lower-page-real-core.spec.ts`).
+
+## Amendment 2026-12-14: one image writer, the engine's (PM-0023 D9)
+
+The editor placed a data picture as a link (`placeImage`, the fit as the frame's fitting); `paged
+data apply` placed its bytes, then the fitting, then the fitted transform, as three steps. A frame
+the command line had filled kept showing those bytes after the editor's next update, because a
+frame's own bytes outrank a link. One writer replaces both: `paged_merge::image`
+(`engine/core/crates/paged-merge/src/image.rs`), one step either way. A link (the editor's asset
+store, a file the host resolves) clears bytes and the last picture's transform, so the fit
+applies to the new picture; bytes go in as the frame's picture with the fit resolved into its
+transform, as InDesign does on place. The editor's asset pipeline (data ADR 563: fetch, keep,
+act) still turns the reference into the link; `commitLoweredImage` hands it to `doc.dataApply`
+through `host.model`, as `lowered: { kind: "image", binding, frame, uri, fit }`, and
+`data-host-model`'s `placeImageMutation` is removed. Tests: `paged-script` `data_image.rs` (the
+bytes, then a link over them, one undo step back; a text frame, a missing frame and undecodable
+bytes refused) and the bundle's asset-column specs, which follow the link handed to the engine.

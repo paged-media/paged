@@ -15,6 +15,8 @@ paged-canvas = { path = "../paged-canvas" }
 paged-wire = { path = "../paged-wire" }
 paged-model = { path = "../paged-model" }
 paged-mutate = { path = "../paged-mutate" }
+# The picture's pixel size, to resolve a data image's fit on place.
+paged-raster = { path = "../paged-raster" }
 paged-introspect = { path = "../paged-introspect", default-features = false }
 # The planner (InDesign's Single / Multiple Record layout) and the data
 # source reader.

@@ -4855,6 +4855,7 @@ dependencies = [
  "paged-introspect",
  "paged-model",
  "paged-mutate",
+ "paged-raster",
  "paged-wire",
  "serde",
  "serde_json",
