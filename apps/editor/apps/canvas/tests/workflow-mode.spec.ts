@@ -297,32 +297,25 @@ test.describe("Cockpit — per-mode REAL context-toolbar pills (W2.8)", () => {
     await setMode(page, "design");
   });
 
-  test("Data — the Field-mapping pill raises its dock (real focus) @feat:editor-shell.cockpit-modes @level:happy", async ({
+  test("Data — the Data workspace pill raises its dock (real focus) @feat:editor-shell.cockpit-modes @level:happy", async ({
     page,
   }) => {
     await openCanvas(page);
     await setMode(page, "data");
-    const mapping = page.locator('[data-cockpit-action="data-mapping"]');
-    await expect(mapping).toBeEnabled();
-    // The LIVE paged.data bindings panel is Data mode's seeded inspector,
-    // so the pill reads as the active panel and its content renders — a
-    // REAL, observable focus state (`data-on` + the panel body present).
-    await mapping.click();
-    await expect(mapping).toHaveAttribute("data-on", "");
-    // With no data source yet its body is the empty state, which offers
-    // the next step ("Open Data sources") rather than dead controls.
+    const workspace = page.locator('[data-cockpit-action="data-workspace"]');
+    await expect(workspace).toBeEnabled();
+    // The paged.data workspace (editor ADR 1245) is Data mode's seeded
+    // dock, so the pill reads as the active panel and its content renders
+    // — a REAL, observable focus state (`data-on` + the panel body).
+    await workspace.click();
+    await expect(workspace).toHaveAttribute("data-on", "");
+    // With no data source yet it opens at Connect source; Bind fields
+    // says what is missing and leads back to it rather than dead controls.
+    await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
+    await page.getByRole("tab", { name: "Bind fields" }).click();
     await expect(page.locator("[data-data-bind-empty]")).toBeVisible();
-    await expect(page.locator("[data-data-bind-open-sources]")).toHaveText(
-      "Open Data sources",
-    );
-    // Connect source / Generate are REAL pills now (they raise the live
-    // sources / dataset panels), not ComingSoon seams.
-    await expect(
-      page.locator('[data-cockpit-action="data-sources"]'),
-    ).toBeEnabled();
-    await expect(
-      page.locator('[data-cockpit-action="data-generate"]'),
-    ).toBeEnabled();
+    await page.locator("[data-data-bind-open-sources]").click();
+    await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
     await setMode(page, "design");
   });
 

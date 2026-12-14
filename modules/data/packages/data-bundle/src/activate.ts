@@ -47,6 +47,9 @@ import { makeDatasetPanel } from "./panels/dataset-panel";
 import { makeQueryPanel } from "./panels/query-panel";
 import { makeTemplatesPanel } from "./panels/templates-panel";
 import { makePaginationPanel } from "./panels/pagination-panel";
+import { makeWorkspacePanel } from "./panels/workspace-panel";
+import { stepRequests, WORKSPACE_PANEL_ID } from "./workspace";
+import type { WorkflowStepId } from "./workflow";
 import { contributeObjectModel } from "./object-model";
 import {
   dataObjectsPanel,
@@ -107,6 +110,24 @@ export function activate(host: BundleHost): BundleHandle {
   const documentOpenedSub = host.document.onDidOpen(
     () => void session.documentOpened(),
   );
+
+  // Editor ADR 1245 — the data workspace: the six steps as tabs over the
+  // panels below. Every command, menu row and import that used to raise
+  // one of them opens the workspace at that panel's step; the panels stay
+  // registered (the Window menu, embedders' layouts) until the workspace
+  // has every part of them.
+  const steps = stepRequests();
+  const showStep = (step: WorkflowStepId): void => {
+    steps.request(step);
+    host.shell.openPanel(WORKSPACE_PANEL_ID);
+  };
+  contributePanel(host, {
+    id: WORKSPACE_PANEL_ID,
+    title: t(M.workspacePanel),
+    icon: "ui-flow",
+    component: makeWorkspacePanel(host, session, steps),
+    defaultDock: "right",
+  });
 
   contributePanel(host, {
     id: SOURCES_PANEL_ID,
@@ -189,7 +210,7 @@ export function activate(host: BundleHost): BundleHandle {
       await session.whenRestored();
       await session.importFile(file.name, file.bytes);
       try {
-        host.shell.openPanel(SOURCES_PANEL_ID);
+        showStep("connect");
       } catch {
         // a headless host has no panels; the import itself is done
       }
@@ -200,13 +221,13 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.data.command.importData",
     title: t(M.importData),
     category: "Data",
-    handler: () => host.shell.openPanel(SOURCES_PANEL_ID),
+    handler: () => showStep("connect"),
   });
   host.contribute.command({
     id: "media.paged.data.command.defineBinding",
     title: t(M.defineBinding),
     category: "Data",
-    handler: () => host.shell.openPanel(BINDINGS_PANEL_ID),
+    handler: () => showStep("bind"),
   });
   host.contribute.command({
     id: "media.paged.data.command.resolveBindings",
@@ -231,9 +252,8 @@ export function activate(host: BundleHost): BundleHandle {
     // through the typed command `media.paged.data.merge` (object-model.ts).
     handler: (_paged, payload) =>
       runMergeCommand(
-        host,
         session,
-        BINDINGS_PANEL_ID,
+        () => showStep("publish"),
         (payload ?? {}) as Partial<import("./session").SessionMergeOptions>,
       ),
   });
@@ -248,7 +268,7 @@ export function activate(host: BundleHost): BundleHandle {
     handler: (_paged, payload) => {
       const p = (payload ?? {}) as Partial<RepeatOptions>;
       if (!p.group) {
-        host.shell.openPanel(BINDINGS_PANEL_ID);
+        showStep("publish");
         return null;
       }
       const query = p.query || session.getState().queries[0] || "";
@@ -259,7 +279,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.data.command.openDataset",
     title: t(M.openDataset),
     category: "Data",
-    handler: () => host.shell.openPanel(DATASET_PANEL_ID),
+    handler: () => showStep("records"),
   });
 
   // §9.9 — the two data-set verbs as COMMANDS, not just panel buttons.
@@ -297,8 +317,8 @@ export function activate(host: BundleHost): BundleHandle {
       const p = (payload ?? {}) as { name?: string };
       if (!p.name) {
         // No set named (the menu row, the palette): picking one is the
-        // user's choice, made in the Dataset preview panel's data-set list.
-        host.shell.openPanel(DATASET_PANEL_ID);
+        // user's choice, made in the data sets of Preview variants.
+        showStep("preview");
         return { applied: 0, skipped: {} };
       }
       return session.applyDataSet(p.name);
@@ -310,7 +330,7 @@ export function activate(host: BundleHost): BundleHandle {
     id: "media.paged.data.command.editQuery",
     title: t(M.editQuery),
     category: "Data",
-    handler: () => host.shell.openPanel(QUERY_PANEL_ID),
+    handler: () => showStep("records"),
   });
 
   // ADR 024 — the dataBinding edit context.
@@ -351,14 +371,14 @@ export function activate(host: BundleHost): BundleHandle {
     // data context.
     matches: (c) => isLoweredContent(c.metadata),
     toolIds: [],
-    panelIds: [BINDINGS_PANEL_ID],
+    panelIds: [WORKSPACE_PANEL_ID],
   });
 
   // ADR 323 — paged.data's own objects (sources, queries, bindings, data
   // sets, variables) and typed commands, for scripts, the CLI and the
   // editor's "Bind to data…". A host without the door skips it.
   const objectModel = contributeObjectModel(host, session, {
-    bindings: BINDINGS_PANEL_ID,
+    open: showStep,
   });
   // ADR 323 §4 — the same objects as host-rendered PropertyFields: a schema
   // panel of property rows ("Data objects"; needs the object model and the
@@ -391,7 +411,7 @@ export function activate(host: BundleHost): BundleHandle {
         host.log.warn(
           "bindProperty: the payload needs { selector, path, schema }",
         );
-        host.shell.openPanel(BINDINGS_PANEL_ID);
+        showStep("bind");
         return null;
       }
       session.setPropertyDraft({
@@ -399,7 +419,7 @@ export function activate(host: BundleHost): BundleHandle {
         path: p.path,
         schema: p.schema ?? "",
       });
-      host.shell.openPanel(BINDINGS_PANEL_ID);
+      showStep("bind");
       return { status: "draft", opened: true };
     },
   });

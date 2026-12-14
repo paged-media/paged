@@ -98,12 +98,9 @@ const M = defineMessages("app.cockpitToolbars", {
   normalView: "Back to normal view",
   showBleed: "Show the bleed area",
   bleed: "Bleed",
-  dataSourcesTitle: "Data sources — import a file or connect a remote source",
-  dataSources: "Data sources",
-  bindingsTitle: "Bindings — map fields to frames",
-  bindings: "Bindings",
-  datasetTitle: "Dataset preview — data sets and the batch plan",
-  dataset: "Dataset preview",
+  dataWorkspaceTitle:
+    "Data workspace — connect, choose records, bind, preview, validate, publish",
+  dataWorkspace: "Data workspace",
   comments: "Comments",
   approve: "Approve",
   requestChanges: "Request changes",
@@ -496,46 +493,22 @@ export function PrepressToolbar(_props: ModeToolbarProps) {
 
 export function DataToolbar(_props: ModeToolbarProps) {
   const strings = useStrings();
-  // The three pills raise the LIVE paged.data panels, in the order the
-  // work goes (sources → bindings → data sets), named as the panels are
-  // named. They were "Field mapping", "Connect source" and "Generate" —
-  // and the last generates no pages.
-  const sources = usePanelRaise("media.paged.data.panel.sources");
-  const mapping = usePanelRaise("media.paged.data.panel.bindings");
-  const dataset = usePanelRaise("media.paged.data.panel.dataset");
+  // Editor ADR 1245 — one pill, the data workspace. Its six step tabs are
+  // where the work goes (they replaced the Data sources / Bindings /
+  // Dataset preview pills, which raised three panels for three of the
+  // steps).
+  const workspace = usePanelRaise("media.paged.data.panel.workspace");
   return (
-    <>
-      <Chip
-        icon="ui-flow"
-        testId="data-sources"
-        on={sources.active}
-        disabled={!sources.raise}
-        title={strings.t(M.dataSourcesTitle)}
-        onClick={sources.raise}
-      >
-        {strings.t(M.dataSources)}
-      </Chip>
-      <Chip
-        icon="ui-database"
-        testId="data-mapping"
-        on={mapping.active}
-        disabled={!mapping.raise}
-        title={strings.t(M.bindingsTitle)}
-        onClick={mapping.raise}
-      >
-        {strings.t(M.bindings)}
-      </Chip>
-      <Chip
-        icon="ui-bolt"
-        testId="data-generate"
-        on={dataset.active}
-        disabled={!dataset.raise}
-        title={strings.t(M.datasetTitle)}
-        onClick={dataset.raise}
-      >
-        {strings.t(M.dataset)}
-      </Chip>
-    </>
+    <Chip
+      icon="ui-flow"
+      testId="data-workspace"
+      on={workspace.active}
+      disabled={!workspace.raise}
+      title={strings.t(M.dataWorkspaceTitle)}
+      onClick={workspace.raise}
+    >
+      {strings.t(M.dataWorkspace)}
+    </Chip>
   );
 }
 

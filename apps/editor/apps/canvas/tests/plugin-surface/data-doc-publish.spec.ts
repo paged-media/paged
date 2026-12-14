@@ -106,6 +106,7 @@ const DATA_MANIFEST = JSON.parse(
 //    drift between these lists and the live registries fails below. ──
 
 const DATA_PANELS = [
+  "media.paged.data.panel.workspace",
   "media.paged.data.panel.sources",
   "media.paged.data.panel.bindings",
   "media.paged.data.panel.dataset",
@@ -1519,13 +1520,13 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
       );
       expect(m.disabled, `${m.path} is still disabled`).not.toBe(true);
     }
-    // The host's three open the same paged.data panels the toolbar pills
-    // raise. (Checked by membership, not by equality: the plugin's own
-    // rows now share this menu.)
+    // The host's three run paged.data's own commands, which open the data
+    // workspace at their step (editor ADR 1245). (Checked by membership,
+    // not by equality: the plugin's own rows now share this menu.)
     for (const cmd of [
-      "paged.panel.show.media.paged.data.panel.sources",
-      "paged.panel.show.media.paged.data.panel.bindings",
-      "paged.panel.show.media.paged.data.panel.dataset",
+      "media.paged.data.command.importData",
+      "media.paged.data.command.defineBinding",
+      "media.paged.data.command.openDataset",
     ]) {
       expect(dataMenu.map((m) => m.command)).toContain(cmd);
     }
@@ -1551,17 +1552,14 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
     ).toHaveCount(0);
     await page.keyboard.press("Escape");
 
-    // ── 2. THE LIVE PILLS THAT DUPLICATE THEM. Data mode's toolbar
-    //    carries "Data sources" / "Bindings" / "Dataset preview" — the
-    //    panels' own names — and each one RAISES a live paged.data panel.
-    //    So the verbs exist; only the menu is dead.
+    // ── 2. THE LIVE PILL. Data mode's toolbar carries one pill, "Data
+    //    workspace" (editor ADR 1245): it RAISES the paged.data workspace,
+    //    whose six step tabs replaced the three pills of the three panels.
     await page.evaluate(() =>
       (globalThis as unknown as CanvasProbe).__canvas.setMode("data"),
     );
     for (const [action, panel] of [
-      ["data-sources", "media.paged.data.panel.sources"],
-      ["data-mapping", "media.paged.data.panel.bindings"],
-      ["data-generate", "media.paged.data.panel.dataset"],
+      ["data-workspace", "media.paged.data.panel.workspace"],
     ] as const) {
       const pill = page.locator(`[data-cockpit-action="${action}"]`);
       await expect(pill, `the ${action} pill is present`).toBeVisible({
@@ -1580,14 +1578,14 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
     // ── 3. AND THE RAIL SLOT THE PLUGIN NEVER ASKED FOR. paged.data is
     //    the only bundle with a panel-rail entry, and its manifest
     //    requests no such thing: `cockpit-modes.ts` PANEL_RAIL hardcodes
-    //    the bindings panel by id, exactly as it hardcodes Data mode's
+    //    the data workspace by id, exactly as it hardcodes Data mode's
     //    slots. The contract has no door for either.
     await page.evaluate(() =>
       (globalThis as unknown as CanvasProbe).__canvas.setMode("design"),
     );
     await expect(
-      page.locator('[data-panel-rail-item="media.paged.data.panel.bindings"]'),
-      "the host puts data's bindings panel in the rail",
+      page.locator('[data-panel-rail-item="media.paged.data.panel.workspace"]'),
+      "the host puts data's workspace in the rail",
     ).toBeVisible({ timeout: 10_000 });
 
     // No OTHER bundle got a rail slot — the asymmetry is the finding.
@@ -1596,6 +1594,6 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
       .evaluateAll((els) =>
         els.map((e) => e.getAttribute("data-panel-rail-item")),
       );
-    expect(railPluginItems).toEqual(["media.paged.data.panel.bindings"]);
+    expect(railPluginItems).toEqual(["media.paged.data.panel.workspace"]);
   });
 });

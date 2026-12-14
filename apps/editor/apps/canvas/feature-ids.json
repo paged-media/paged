@@ -6,7 +6,7 @@
     "command": 988,
     "keybinding": 218,
     "menu": 712,
-    "panel": 158,
+    "panel": 159,
     "tool": 123
   },
   "features": [
@@ -9652,6 +9652,11 @@
     },
     {
       "id": "panel:media.paged.data.panel.templates",
+      "kind": "panel",
+      "owner": "media.paged.data"
+    },
+    {
+      "id": "panel:media.paged.data.panel.workspace",
       "kind": "panel",
       "owner": "media.paged.data"
     },

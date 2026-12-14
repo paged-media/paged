@@ -43,6 +43,7 @@
   },
   "contributes": {
     "panels": [
+      "media.paged.data.panel.workspace",
       "media.paged.data.panel.sources",
       "media.paged.data.panel.bindings",
       "media.paged.data.panel.dataset",

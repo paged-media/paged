@@ -557,7 +557,8 @@ film("database-publishing", async (k) => {
   const row = page.locator("[data-data-merge]");
   await k.scene("merge-setup", async () => {
     k.unfocus();
-    await press(k, page.getByText("Bindings", { exact: true }).last());
+    // The data workspace's Publish step holds Data Merge (editor ADR 1245).
+    await press(k, page.getByRole("tab", { name: "Publish" }));
     await expect(row).toBeVisible({ timeout: 10_000 });
     await focusOn(k, row, 16, 1.7);
     const mode = row.locator("[data-data-merge-mode]");

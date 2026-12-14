@@ -59,24 +59,24 @@ describe.skipIf(!gate.ready && !gate.required)(
     });
     afterEach(() => env.dispose());
 
-    it("command.importData — opens Data sources and writes nothing", async () => {
+    it("command.importData — opens the workspace (Connect source) and writes nothing", async () => {
       covers("command:media.paged.data.command.importData");
-      await S.opensPanel(env, `${S.D}.command.importData`, S.PANEL.sources);
+      await S.opensPanel(env, `${S.D}.command.importData`, S.PANEL.workspace);
     });
 
-    it("command.defineBinding — opens Bindings and writes nothing", async () => {
+    it("command.defineBinding — opens the workspace (Bind fields) and writes nothing", async () => {
       covers("command:media.paged.data.command.defineBinding");
-      await S.opensPanel(env, `${S.D}.command.defineBinding`, S.PANEL.bindings);
+      await S.opensPanel(env, `${S.D}.command.defineBinding`, S.PANEL.workspace);
     });
 
-    it("command.openDataset — opens Dataset preview and writes nothing", async () => {
+    it("command.openDataset — opens the workspace (Choose records) and writes nothing", async () => {
       covers("command:media.paged.data.command.openDataset");
-      await S.opensPanel(env, `${S.D}.command.openDataset`, S.PANEL.dataset);
+      await S.opensPanel(env, `${S.D}.command.openDataset`, S.PANEL.workspace);
     });
 
-    it("command.editQuery — opens Data query and writes nothing", async () => {
+    it("command.editQuery — opens the workspace (Choose records) and writes nothing", async () => {
       covers("command:media.paged.data.command.editQuery");
-      await S.opensPanel(env, `${S.D}.command.editQuery`, S.PANEL.query);
+      await S.opensPanel(env, `${S.D}.command.editQuery`, S.PANEL.workspace);
     });
 
     it("command.resolveBindings — reads every source again; writes nothing to the document", async () => {
@@ -89,7 +89,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       await S.lowerBinding(env);
     });
 
-    it("command.mergeRecords — without a query opens Bindings; with a template merges every record as one write", async () => {
+    it("command.mergeRecords — without a query opens the workspace; with a template merges every record as one write", async () => {
       covers("command:media.paged.data.command.mergeRecords");
       await S.mergeRecords(env);
     });
@@ -99,12 +99,12 @@ describe.skipIf(!gate.ready && !gate.required)(
       await S.captureDataSetCommand(env);
     });
 
-    it("command.applyDataSet — without a name opens Dataset preview; with one applies the set in one write", async () => {
+    it("command.applyDataSet — without a name opens the workspace; with one applies the set in one write", async () => {
       covers("command:media.paged.data.command.applyDataSet");
       await S.applyDataSetCommand(env);
     });
 
-    it("bindProperty — without a target opens Bindings; with one drafts the binding, palette and typed", async () => {
+    it("bindProperty — without a target opens the workspace; with one drafts the binding, palette and typed", async () => {
       covers("command:media.paged.data.bindProperty");
       await S.bindPropertyCommand(env);
     });
@@ -154,7 +154,7 @@ describe.skipIf(!gate.ready && !gate.required)(
       await S.merge(env);
     });
 
-    it("repeatWithData — without a group opens the Bindings panel; with one, the engine's composition, one undo", async () => {
+    it("repeatWithData — without a group opens the workspace; with one, the engine's composition, one undo", async () => {
       covers("command:media.paged.data.command.repeatWithData");
       await S.repeatWithData(env);
     });

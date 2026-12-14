@@ -546,7 +546,8 @@ test("stills · a catalogue merged from product data", async ({ page }) => {
     .toBe("ready");
 
   // The merge: several records to a page, the template making way.
-  await page.getByText("Bindings", { exact: true }).last().click();
+  // The data workspace's Publish step holds Data Merge (editor ADR 1245).
+  await page.getByRole("tab", { name: "Publish" }).click();
   const row = page.locator("[data-data-merge]");
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.locator("[data-data-merge-mode]").selectOption("multiple");

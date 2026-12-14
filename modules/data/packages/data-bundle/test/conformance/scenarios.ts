@@ -41,6 +41,8 @@ import type { DataEnv } from "./env";
 
 export const D = "media.paged.data";
 export const PANEL = {
+  // Editor ADR 1245: every command that raised a panel opens the workspace.
+  workspace: "media.paged.data.panel.workspace",
   sources: "media.paged.data.panel.sources",
   bindings: "media.paged.data.panel.bindings",
   dataset: "media.paged.data.panel.dataset",
@@ -247,7 +249,7 @@ export async function mergeRecords(env: DataEnv): Promise<void> {
   // No query yet: the Bindings panel opens (it says what is missing).
   let m = env.mark();
   expect(await run(env, `${D}.command.mergeRecords`)).toBeNull();
-  expect(env.opened).toEqual([PANEL.bindings]);
+  expect(env.opened).toEqual([PANEL.workspace]);
   expect(env.writesSince(m)).toEqual([]);
   await seed(env);
   if (env.kind === "unit") {
@@ -400,7 +402,7 @@ export async function applyDataSetCommand(env: DataEnv): Promise<void> {
     applied: 0,
     skipped: {},
   });
-  expect(env.opened).toEqual([PANEL.dataset]);
+  expect(env.opened).toEqual([PANEL.workspace]);
   expect(env.writesSince(m)).toEqual([]);
   await seed(env);
   await bindBadge(env);
@@ -482,7 +484,7 @@ export async function bindPropertyCommand(env: DataEnv): Promise<void> {
   // Without a target there is nothing to draft: the Bindings panel opens.
   expect(await run(env, `${D}.bindProperty`)).toBeNull();
   expect(said(env, "bindProperty: the payload needs")).toBe(true);
-  expect(env.opened).toEqual([PANEL.bindings]);
+  expect(env.opened).toEqual([PANEL.workspace]);
   expect(env.session.getPropertyDraft()).toBeNull();
   const m = env.mark();
   expect(
@@ -624,7 +626,7 @@ interface Repeated {
 export async function repeatWithData(env: DataEnv): Promise<void> {
   // No group: the Bindings panel, whose Repeat with data section takes the
   // selected group, the columns and the gaps.
-  await opensPanel(env, `${D}.command.repeatWithData`, PANEL.bindings);
+  await opensPanel(env, `${D}.command.repeatWithData`, PANEL.workspace);
   // A group but no query: refused by name, nothing written.
   let m = env.mark();
   const none = (await run(env, `${D}.command.repeatWithData`, {

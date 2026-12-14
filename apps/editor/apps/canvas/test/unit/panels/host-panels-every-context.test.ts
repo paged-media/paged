@@ -89,7 +89,7 @@ const CONTEXTS = [
   {
     type: "dataBinding",
     toolIds: [],
-    panelIds: ["media.paged.data.panel.bindings"],
+    panelIds: ["media.paged.data.panel.workspace"],
   },
 ];
 

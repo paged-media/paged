@@ -267,9 +267,10 @@ describe.skipIf(!RUN_BUDGETS)(
     // schema panel and object model are static — −4 supports() calls.
     // Repeat with data (data ADR 571): +2 — contribute.command
     // (repeatWithData), contribute.menu (Data ▸ Repeat the selected group).
+    // The data workspace (editor ADR 1245): +1 — contribute.panel.
     const W7: Measured = onLabelled(
       {
-        hostCalls: 42,
+        hostCalls: 43,
         hostReads: 2,
         mutates: 0,
         mutationOps: 0,
@@ -283,7 +284,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { hostCalls: 41, hostReads: 4 },
+      { hostCalls: 42, hostReads: 4 },
     );
     it("W7 activates without booting either engine [data.perf.gates]", async () => {
       h = await openRealHost();
@@ -317,9 +318,10 @@ describe.skipIf(!RUN_BUDGETS)(
       await settle();
       const snap = work!.snapshot();
       const m = measure(snap, null, null, null);
-      // Behaviour: six React panels and the "Data objects" schema panel, the
+      // Behaviour: the workspace, six React panels and the "Data objects"
+      // schema panel, the
       // commands and the importer registered, no engine booted.
-      expect(h.panelsContributed().length).toBe(7);
+      expect(h.panelsContributed().length).toBe(8);
       expect(h.schemaPanelsContributed().map((p) => p.id)).toEqual([
         "media.paged.data.panel.objects",
       ]);

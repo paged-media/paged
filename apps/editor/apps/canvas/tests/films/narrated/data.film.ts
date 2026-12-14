@@ -509,7 +509,8 @@ film("data", async (k) => {
   const row = page.locator("[data-data-merge]");
   await k.scene("merge-setup", async () => {
     k.unfocus();
-    await press(k, page.getByText("Bindings", { exact: true }).last());
+    // The data workspace's Publish step holds Data Merge (editor ADR 1245).
+    await press(k, page.getByRole("tab", { name: "Publish" }));
     await expect(row).toBeVisible({ timeout: 10_000 });
     await focusOn(k, row, 16, 1.7);
     await k.hold(500);
@@ -590,7 +591,7 @@ film("data", async (k) => {
       { speed: 1.4 },
     );
     await expect.poll(rects).toBe(before + 1);
-    await press(k, page.getByText("Bindings", { exact: true }).last());
+    await press(k, page.getByRole("tab", { name: "Bind fields" }));
     const author = page.locator("[data-data-bind-author]");
     await focusOn(k, author, 14, 1.6);
     await choose(k, author.locator("[data-data-bind-kind]"), "barcode");
@@ -691,7 +692,7 @@ film("data", async (k) => {
       await pagePoint(k, n, x1, y1),
       { speed: 1.4 },
     );
-    await press(k, page.getByText("Bindings", { exact: true }).last());
+    await press(k, page.getByRole("tab", { name: "Bind fields" }));
     const author = page.locator("[data-data-bind-author]");
     await choose(k, author.locator("[data-data-bind-kind]"), "barcode");
     await choose(

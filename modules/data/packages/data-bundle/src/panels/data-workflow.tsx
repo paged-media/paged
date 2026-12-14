@@ -60,17 +60,45 @@ const STEP_HINT = {
 export function WorkflowSteps({
   states,
   onGo,
+  selected,
+  controls,
 }: {
   states: Record<WorkflowStepId, WorkflowStepState>;
   onGo(step: WorkflowStepId): void;
+  /** The step shown (the data workspace, editor ADR 1245): the steps are
+   *  then its tabs, moved between with the arrow keys, Home and End. */
+  selected?: WorkflowStepId;
+  /** The id of the element the tabs show the step in; each tab's own id is
+   *  `<controls>-tab-<step>`. */
+  controls?: string;
 }) {
   const { t } = useStrings();
+  const tabs = selected !== undefined;
+  const move = (from: WorkflowStepId, key: string): WorkflowStepId | null => {
+    const at = WORKFLOW_STEPS.indexOf(from);
+    const last = WORKFLOW_STEPS.length - 1;
+    if (key === "ArrowRight") return WORKFLOW_STEPS[at === last ? 0 : at + 1]!;
+    if (key === "ArrowLeft") return WORKFLOW_STEPS[at === 0 ? last : at - 1]!;
+    if (key === "Home") return WORKFLOW_STEPS[0]!;
+    if (key === "End") return WORKFLOW_STEPS[last]!;
+    return null;
+  };
   return (
-    <ol data-data-workflow="" aria-label={t(WORKFLOW.title)} style={steps}>
+    <ol
+      data-data-workflow=""
+      role={tabs ? "tablist" : undefined}
+      aria-label={t(WORKFLOW.title)}
+      style={steps}
+    >
       {WORKFLOW_STEPS.map((id, i) => {
         const state = states[id];
+        const chosen = tabs && selected === id;
         return (
-          <li key={id} style={{ display: "flex", alignItems: "center" }}>
+          <li
+            key={id}
+            role={tabs ? "presentation" : undefined}
+            style={{ display: "flex", alignItems: "center" }}
+          >
             {i > 0 ? (
               <span aria-hidden="true" style={arrow}>
                 →
@@ -78,12 +106,37 @@ export function WorkflowSteps({
             ) : null}
             <button
               type="button"
+              id={tabs && controls ? `${controls}-tab-${id}` : undefined}
+              role={tabs ? "tab" : undefined}
+              aria-selected={tabs ? chosen : undefined}
+              aria-controls={tabs ? controls : undefined}
+              tabIndex={tabs ? (chosen ? 0 : -1) : undefined}
               data-data-step={id}
               data-state={state}
-              aria-current={state === "current" ? "step" : undefined}
+              data-selected={chosen ? "" : undefined}
+              aria-current={!tabs && state === "current" ? "step" : undefined}
               title={t(STEP_HINT[id])}
               onClick={() => onGo(id)}
-              style={{ ...step, ...STEP_LOOK[state] }}
+              onKeyDown={
+                tabs
+                  ? (e) => {
+                      const next = move(id, e.key);
+                      if (next === null) return;
+                      e.preventDefault();
+                      onGo(next);
+                      e.currentTarget.parentElement?.parentElement
+                        ?.querySelector<HTMLElement>(
+                          `[data-data-step="${next}"]`,
+                        )
+                        ?.focus();
+                    }
+                  : undefined
+              }
+              style={{
+                ...step,
+                ...STEP_LOOK[state],
+                ...(chosen ? SELECTED : {}),
+              }}
             >
               {state === "done" ? "✓ " : state === "attention" ? "⚠ " : ""}
               {t(STEP_LABEL[id])}
@@ -368,6 +421,11 @@ const STEP_LOOK: Record<WorkflowStepState, CSSProperties> = {
     color: "var(--pg-warning, #b54708)",
     fontWeight: 600,
   },
+};
+/** The step a workspace shows. */
+const SELECTED: CSSProperties = {
+  background: "var(--pg-primary-subtle, #e6eefc)",
+  borderColor: "var(--pg-primary, #2b6cb0)",
 };
 const KIND_LOOK: Record<Outlier["kind"], CSSProperties> = {
   overflow: { background: "#fde2e1", color: "#b42318" },

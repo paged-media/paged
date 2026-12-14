@@ -133,19 +133,17 @@ export const COCKPIT_MODES: ModeContribution[] = [
     // The Data menu is a context menu (it shows while a binding is
     // selected or entered); in this mode it is the workspace's own.
     menus: ["Data"],
-    // The paged.data bundle's LIVE panels, not the ComingSoon stubs the
-    // mode shipped with: sources = the record/field intake, bindings = the
-    // field mapping. No canvas override — lowered bindings render INTO the
-    // document, so the real canvas IS the generated-layout preview.
-    // NOTE: `tabs` wins over `inspector` when both are set
-    // (cockpit-state-context seeds tabs ?? [inspector]) — declare the
-    // seeded dock as tabs, bindings first (the active tab).
+    // Editor ADR 1245 — the data workspace: the paged.data bundle's one
+    // panel whose tabs are the six steps (connect, records, bind, preview,
+    // validate, publish), in place of the sources on the left and the
+    // Bindings and Dataset tabs on the right. The left is the pages the
+    // data fills. No canvas override — bound content renders INTO the
+    // document, so the real canvas IS the generated-layout preview. NOTE:
+    // `tabs` wins over `inspector` when both are set (cockpit-state-context
+    // seeds tabs ?? [inspector]).
     slots: {
-      left: "media.paged.data.panel.sources",
-      tabs: [
-        "media.paged.data.panel.bindings",
-        "media.paged.data.panel.dataset",
-      ],
+      left: "paged.pages",
+      tabs: ["media.paged.data.panel.workspace"],
     },
   },
   {
@@ -223,11 +221,11 @@ export const PANEL_RAIL: PanelRailItem[] = [
     },
     icon: "panel-swatches",
   },
-  // The live paged.data bindings panel (the rail's first plugin panel).
-  // U8: the ComingSoon mapping stub it replaced (`paged.data-mapping`)
-  // is retired — the live panel owns the surface.
+  // The paged.data workspace (editor ADR 1245; the rail's first plugin
+  // panel). U8: the ComingSoon mapping stub (`paged.data-mapping`) is
+  // retired — the live panel owns the surface.
   {
-    panelId: "media.paged.data.panel.bindings",
+    panelId: "media.paged.data.panel.workspace",
     get title() {
       return t(M.railData);
     },

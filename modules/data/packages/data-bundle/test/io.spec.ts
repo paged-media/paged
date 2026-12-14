@@ -71,7 +71,7 @@ describe.skipIf(!gate.ready && !gate.required)(
         expect(imp.extensions).not.toContain(contested);
     });
 
-    it("a JSON array becomes a source named after the file, its rows queryable, and Data sources opens", async () => {
+    it("a JSON array becomes a source named after the file, its rows queryable, and the data workspace opens", async () => {
       covers("importer:media.paged.data.importer.table");
       const m = env.mark();
       await env.importer(IMPORTER).import({
@@ -85,7 +85,7 @@ describe.skipIf(!gate.ready && !gate.required)(
         mimeType: "application/json",
       });
       await env.settle();
-      expect(env.opened).toEqual([PANEL.sources]);
+      expect(env.opened).toEqual([PANEL.workspace]);
       expect(env.session.getState().sources).toContain("stock");
       // Importing defines a source; it does not touch the document.
       expect(env.writesSince(m)).toEqual([]);

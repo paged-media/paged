@@ -149,3 +149,10 @@ checked"), never a pass. The check is `src/overflow.ts`.
 [ADR 569](569-preview-is-a-read.md): stepping through records draws each record on a copy of the
 page in view and writes nothing; "Place this record" writes the record shown. The overflow
 check's module is `src/candidates.ts` (it was `src/overflow.ts` in the amendment above).
+
+## Amendment (2026-12-14): the steps are the data workspace's tabs
+
+[Editor ADR 1245](../../../../apps/editor/docs/adr/1245-the-data-workspace.md): the six steps are
+the tabs of one panel, the data workspace, each showing the parts of the data panels that do it
+(the scrubber under Preview variants, the outlier finder under Validate). The docked Bindings
+panel keeps its steps as buttons; in the workspace a step is a tab and changes what it shows.

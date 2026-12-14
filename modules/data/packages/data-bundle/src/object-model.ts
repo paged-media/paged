@@ -43,6 +43,7 @@ import type { RepeatOptions } from "./repeat";
 import type { PropertyBindingSpec } from "./property-session";
 import type { BarcodeSymbology, DataSourceSession } from "./session";
 import { dataTemplateFields, inspectionCommands } from "./template-fields";
+import type { WorkflowStepId } from "./workflow";
 
 export const PLUGIN_ID = "media.paged.data";
 
@@ -517,9 +518,8 @@ export async function defineBinding(
 }
 
 function commands(
-  host: BundleHost,
   session: DataSourceSession,
-  panels: { bindings: string },
+  panels: { open(step: WorkflowStepId): void },
 ): TypedCommandContribution[] {
   const spec = (id: string) => declared.commands.find((c) => c.id === id)!;
   const cmd = <A>(
@@ -545,7 +545,7 @@ function commands(
         });
         let opened = false;
         try {
-          host.shell.openPanel(panels.bindings);
+          panels.open("bind");
           opened = true;
         } catch {
           opened = false; // headless: define it with media.paged.data.defineProperty
@@ -665,9 +665,8 @@ function commands(
     cmd<MergeCommandArgs>("media.paged.data.merge", async (a) =>
       mergeCommandResult(
         await runMergeCommand(
-          host,
           session,
-          panels.bindings,
+          () => panels.open("publish"),
           mergeOptionsOf(a ?? {}),
         ),
         session,
@@ -813,14 +812,11 @@ function defineSessionBinding(
 export function contributeObjectModel(
   host: BundleHost,
   session: DataSourceSession,
-  panels: { bindings: string },
+  panels: { open(step: WorkflowStepId): void },
 ): Disposable {
   return host.contribute.objectModel({
     kinds: kinds(host, session),
-    commands: [
-      ...commands(host, session, panels),
-      ...inspectionCommands(session),
-    ],
+    commands: [...commands(session, panels), ...inspectionCommands(session)],
     // Plan G3: the parts of the data a template opens to a filler.
     templateFields: dataTemplateFields(session),
   });

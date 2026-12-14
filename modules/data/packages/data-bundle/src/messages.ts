@@ -37,6 +37,7 @@ export const COMMANDS = defineMessages("data.commands", {
   queryPanel: "Data query",
   templatesPanel: "Record templates",
   paginationPanel: "Record flow pagination",
+  workspacePanel: "Data workspace",
   importerTitle: "Data source (JSON, Parquet)",
   importData: "Data sources…",
   defineBinding: "Bindings…",

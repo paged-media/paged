@@ -1,0 +1,85 @@
+# ADR 1245 — The data workspace
+
+- **Status:** Accepted 2026-12-14. Reserved by
+  [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md);
+  amends [ADR 002](002-cockpit-over-dockview.md) (Data layout's slots and toolbar) and data
+  [ADR 566](../../../../modules/data/docs/adr/566-the-variable-data-workflow-is-legible.md)
+  (the six steps are the workspace's tabs).
+- **Scope:** paged.data's `src/panels/workspace-panel.tsx` (the workspace), `src/workspace.ts`
+  (the step a command asks for), the `step` of `panels/bindings-panel.tsx` and
+  `panels/dataset-panel.tsx` and the `go` of `panels/templates-panel.tsx` and
+  `panels/pagination-panel.tsx`, `panels/data-workflow.tsx` (the steps as tabs), `activate.ts`,
+  `merge-command.ts`, `object-model.ts`; this editor's `apps/canvas/src/cockpit-modes.ts` (Data
+  layout's slots, the panel rail), `cockpit/toolbars.tsx` (`DataToolbar`), `solo/profiles.ts`
+  (the paged.data profile), `insert-commands.ts` (the Data menu's three rows). Tests: the
+  bundle's `test/panels.dom.test.tsx` (the workspace), its command and conformance scenarios;
+  `tests/cockpit-panels.spec.ts`, `tests/workflow-mode.spec.ts`,
+  `tests/plugin-surface/menus-data.spec.ts`, `tests/plugin-surface/data-doc-publish.spec.ts`,
+  `tests/e2e/insert-menu.spec.ts`.
+
+## Context
+
+Data layout showed paged.data's sources on the left and its Bindings and Dataset preview panels
+as tabs on the right; the Data query, Record templates, Record flow pagination and Data objects
+panels opened from the Window menu, seven panels in all. The Bindings panel alone held the
+binding builders, the field mapping, Data Merge, Repeat with data, the refresh and its review,
+the record scrubber and the outlier finder. The six steps of data ADR 566 (connect source, choose
+records, bind fields, preview variants, validate, publish) sat at its top as buttons that raised
+other panels or scrolled this one. The work had an order the screen did not show, and the toolbar's
+three pills, the Data menu's three rows and the panel rail each raised a different panel for it.
+The owner decided (2026-12-14): one data workspace; the docked data panels fold into it.
+
+## Decision
+
+1. **One panel, its tabs the six steps.** paged.data contributes `media.paged.data.panel.workspace`
+   ("Data workspace"). Its tabs are the steps of data ADR 566, each with its state (done, the
+   current one, to do, or done with something to look at); they are WAI-ARIA tabs, moved between
+   with the arrow keys, Home and End. Each step shows the parts of the data panels that do it:
+
+   | Step | What it shows |
+   | --- | --- |
+   | Connect source | Data sources (import, sheets, refresh policy, remote consent); a source to re-link |
+   | Choose records | Data query (SQL, builders, preview grid); the formatting locale, the rows and the catalogue |
+   | Bind fields | A "Bind to data…" draft, the binding builders, the field mapping, the bindings and a record flow's preview, the template's fields, Record templates |
+   | Preview variants | The record navigator (data ADR 569's scrubber and Place this record), the variables and data sets |
+   | Validate | Refresh data, What changed?, Update document, Review refresh (data ADR 570); the outliers; the change report |
+   | Publish | Data Merge, Repeat with data (data ADR 571), the batch plan and its runs, Record flow pagination |
+
+   With no source yet the workspace opens at Connect source, else at Bind fields. A step whose
+   parts need a query and has none says so and leads to Connect source.
+
+2. **One Bindings and one Dataset instance across the steps.** The workspace mounts the Bindings
+   and Dataset panel components once and passes them the step (`step`): a step change keeps the
+   record shown, the outliers found and the rows read. The Bindings component reports the facts
+   the step states are read from (`onFacts`). A part's own "go to" button changes the step (`go`)
+   rather than opening a panel. Without a step, the same components are the docked panels,
+   unchanged.
+
+3. **A command asks for a step.** Every command, menu row and import that raised a data panel now
+   opens the workspace at that panel's step: Data ▸ Data sources… and an import at Connect source;
+   Data ▸ Data query… and Data ▸ Dataset preview… at Choose records; Data ▸ Bindings…, Object ▸
+   Insert data binding… and "Bind to data…" at Bind fields; Apply a data set without a name at
+   Preview variants; Merge records with no query and Repeat with data with no group at Publish.
+   The request lives in one store per activation (`stepRequests`), so two editors on a page never
+   steer each other's workspace. The data-binding edit context names the workspace.
+
+4. **Data layout.** Its right dock is the workspace, its left the Pages panel (the pages the data
+   fills). Its toolbar carries one pill, Data workspace, which raises it; the three pills that
+   raised three panels are gone. The panel rail's Data entry and the solo paged.data profile open
+   the workspace.
+
+5. **The panels stay registered for now.** The six React panels and the Data objects schema panel
+   keep their ids (the Window menu, embedders' layouts, the journeys that open them by id) until
+   the workspace holds every part still to come: the output scope with its two counts (Choose
+   records), the record navigator as PM-0023 names it (Preview variants), the binding inspector
+   that replaces Data objects (Bind fields), the review list (Validate) and the output dialog with
+   sign-off (Publish). Then their ids go, and the specs that open them move to the workspace.
+
+## Consequences
+
+- One surface for variable-data work: the toolbar, the Data menu, the rail, the commands and the
+  edit context all lead to it, and the step they lead to is the panel they used to raise.
+- The docked panels and the workspace are the same components; a part changes in one place.
+- Activation registers one panel more (the boot budget's host calls: +1).
+- The bundle's tests name the workspace where a command opened a panel; the step a command asks
+  for is asserted where the workspace renders (`test/panels.dom.test.tsx`).

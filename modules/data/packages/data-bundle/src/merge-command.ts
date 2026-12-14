@@ -5,8 +5,6 @@
 // (`SessionMergeOptions`); without a query the first one merges, Single
 // Record, through the <<field>> frames on the active page.
 
-import type { BundleHost } from "@paged-media/plugin-api";
-
 import type { MergeResult, RecordsPerPage } from "./merge";
 import type { DataSourceSession, SessionMergeOptions } from "./session";
 
@@ -20,15 +18,14 @@ export const NO_QUERY_TO_MERGE =
  * opened then, where the host has panels.
  */
 export function runMergeCommand(
-  host: BundleHost,
   session: DataSourceSession,
-  bindingsPanel: string,
+  open: () => void,
   payload: Partial<SessionMergeOptions>,
 ): Promise<MergeResult> | null {
   const query = payload.query || session.getState().queries[0];
   if (!query) {
     try {
-      host.shell.openPanel(bindingsPanel);
+      open();
     } catch {
       // headless: nothing to open; the caller reports NO_QUERY_TO_MERGE
     }

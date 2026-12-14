@@ -207,6 +207,11 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   overridden. The pattern is the field's own expression wrapped in a format function;
   per-field locales are saved in the engine recipe. The canonical value and every content
   hash stay locale-free.
+- **Data workspace** (editor ADR 1245): one panel whose tabs are the six steps (connect
+  source, choose records, bind fields, preview variants, validate, publish), each showing the
+  parts of the panels below that do it; Data layout's dock, its toolbar pill, the Data menu,
+  the panel rail and every command that raised a data panel open it at that panel's step. The
+  panels stay registered until the workspace holds every part.
 - **Data set tools** (Dataset preview panel): a column list for a query; a batch plan per
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a

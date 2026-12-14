@@ -838,7 +838,8 @@ film("home", async (k) => {
       await pt(k, CODE.x1, CODE.y1),
       { speed: 1.4 },
     );
-    await press(k, page.getByText("Bindings", { exact: true }).last());
+    // The data workspace's Bind fields step (editor ADR 1245).
+    await press(k, page.getByRole("tab", { name: "Bind fields" }));
     const author = page.locator("[data-data-bind-author]");
     await choose(k, author.locator("[data-data-bind-kind]"), "barcode");
     await choose(

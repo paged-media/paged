@@ -29,7 +29,8 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import type { BundleHost } from "@paged-media/plugin-api";
+import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import type { WorkflowStepId } from "../workflow";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import {
   ConfirmButton,
@@ -95,12 +96,18 @@ const well: CSSProperties = {
   listStyle: "none",
 };
 
+/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
+ *  passes where the panel's "go to" button leads. */
+export interface TemplatesPanelProps extends Partial<PanelProps> {
+  go?(step: WorkflowStepId): void;
+}
+
 export function makeTemplatesPanel(
   host: BundleHost,
   session: DataSourceSession,
-): () => ReactElement {
+): (props: TemplatesPanelProps) => ReactElement {
   // A declaration, so the React Compiler sees the component (editor ADR 229).
-  function TemplatesPanel(): ReactElement {
+  function TemplatesPanel({ go }: TemplatesPanelProps): ReactElement {
     const live = useLive(session, onDidChangeOf);
     const { t } = useStrings();
     const library = live.templateLibrary();
@@ -166,7 +173,9 @@ export function makeTemplatesPanel(
             type="button"
             style={{ alignSelf: "flex-start" }}
             data-data-tmpl-open-sources
-            onClick={() => host.shell.openPanel(SOURCES_PANEL_ID)}
+            onClick={() =>
+              go ? go("connect") : host.shell.openPanel(SOURCES_PANEL_ID)
+            }
           >
             {t(M.openSources)}
           </button>

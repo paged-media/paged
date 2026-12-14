@@ -534,17 +534,14 @@ const DATA_PROFILE: SoloProfile = {
     "Window",
     "Help",
   ],
+  // Editor ADR 1245: the data workspace holds the sources, the bindings
+  // and the dataset as steps.
   slots: {
-    left: "media.paged.data.panel.sources",
-    tabs: [
-      "media.paged.data.panel.bindings",
-      "media.paged.data.panel.dataset",
-      "paged.properties",
-    ],
+    left: "paged.pages",
+    tabs: ["media.paged.data.panel.workspace", "paged.properties"],
   },
   panelRailIds: [
-    "media.paged.data.panel.sources",
-    "media.paged.data.panel.bindings",
+    "media.paged.data.panel.workspace",
     "paged.pages",
     "paged.problems",
   ],

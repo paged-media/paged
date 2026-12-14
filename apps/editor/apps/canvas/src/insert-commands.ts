@@ -1253,25 +1253,24 @@ const PLUGIN_INSERT_ENTRIES: {
   order: number;
   icon?: string;
 }[] = [
-  // The three Data-menu entries raise the same panels the Data-mode
-  // pills do, named as the panels are named. They were "Connect
-  // source…", "Field mapping…" and "Generate pages…" — three names for
-  // panels titled Data sources, Bindings and Dataset preview, the last
-  // of which generates no pages.
+  // The three Data-menu entries open the data workspace (editor ADR 1245)
+  // at their step: Connect source, Bind fields, Choose records. They run
+  // paged.data's own commands, which ask the workspace for the step; the
+  // rows keep the names users know.
   {
     path: "Data/Data sources…",
-    command: "paged.panel.show.media.paged.data.panel.sources",
+    command: "media.paged.data.command.importData",
     order: 10,
   },
   {
     path: "Data/Bindings…",
-    command: "paged.panel.show.media.paged.data.panel.bindings",
+    command: "media.paged.data.command.defineBinding",
     order: 20,
   },
 
   {
     path: "Data/Dataset preview…",
-    command: "paged.panel.show.media.paged.data.panel.dataset",
+    command: "media.paged.data.command.openDataset",
     order: 30,
   },
 ];

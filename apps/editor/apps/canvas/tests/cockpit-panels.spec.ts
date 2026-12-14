@@ -150,14 +150,14 @@ test.describe("Cockpit — Publication health + stubs", () => {
     ).toBeVisible();
 
     await page.evaluate(() => window.__canvas.setMode("data"));
-    // Data mode seeds the LIVE paged.data bindings panel (the mapping
-    // ComingSoon stub is off the mode surface, Window-menu only).
-    // With no data source yet its body is the empty state, which offers
-    // the next step ("Open Data sources") rather than dead controls.
-    await expect(page.locator("[data-data-bind-empty]")).toBeVisible();
-    await expect(page.locator("[data-data-bind-open-sources]")).toHaveText(
-      "Open Data sources",
-    );
+    // Data mode seeds the paged.data workspace (editor ADR 1245). With no
+    // data source yet it opens at its first step, Connect source, whose
+    // body is the sources' import rather than dead controls.
+    await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
+    await expect(
+      page.getByRole("tab", { name: "Connect source", selected: true }),
+    ).toBeVisible();
+    await expect(page.locator("[data-data-import-file]")).toBeVisible();
 
     await page.evaluate(() => window.__canvas.setMode("design"));
   });

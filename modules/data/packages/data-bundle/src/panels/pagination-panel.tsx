@@ -30,7 +30,8 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import type { BundleHost } from "@paged-media/plugin-api";
+import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import type { WorkflowStepId } from "../workflow";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import {
   Refusal,
@@ -101,12 +102,18 @@ const splitFields = (text: string): string[] =>
     .map((f) => f.trim())
     .filter((f) => f !== "");
 
+/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
+ *  passes where the panel's "go to" button leads. */
+export interface PaginationPanelProps extends Partial<PanelProps> {
+  go?(step: WorkflowStepId): void;
+}
+
 export function makePaginationPanel(
   host: BundleHost,
   session: DataSourceSession,
-): () => ReactElement {
+): (props: PaginationPanelProps) => ReactElement {
   // A declaration, so the React Compiler sees the component (editor ADR 229).
-  function PaginationPanel(): ReactElement {
+  function PaginationPanel({ go }: PaginationPanelProps): ReactElement {
     const live = useLive(session, onDidChangeOf);
     const { t } = useStrings();
     const flows = live
@@ -134,7 +141,9 @@ export function makePaginationPanel(
             type="button"
             style={{ alignSelf: "flex-start" }}
             data-data-flow-open-bindings
-            onClick={() => host.shell.openPanel(BINDINGS_PANEL_ID)}
+            onClick={() =>
+              go ? go("bind") : host.shell.openPanel(BINDINGS_PANEL_ID)
+            }
           >
             {t(M.openBindings)}
           </button>

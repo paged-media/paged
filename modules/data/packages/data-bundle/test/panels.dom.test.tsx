@@ -239,6 +239,79 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(env.session.getState().sources).toEqual(["products"]);
     });
 
+    it("the data workspace: six step tabs; a command opens it at its step; the panels' own buttons change the step (editor ADR 1245)", async () => {
+      covers("panel:media.paged.data.panel.workspace");
+      const root = mount(env, PANEL.workspace);
+      const steps = [...root.querySelectorAll('[role="tab"]')].map((tab) =>
+        tab.getAttribute("data-data-step"),
+      );
+      expect(steps).toEqual([
+        "connect",
+        "records",
+        "bind",
+        "preview",
+        "validate",
+        "publish",
+      ]);
+      const selected = () =>
+        root
+          .querySelector('[role="tab"][aria-selected="true"]')
+          ?.getAttribute("data-data-step");
+      const panel = q(root, '[role="tabpanel"]');
+      // Nothing connected yet: Connect source, the sources' import.
+      expect(selected()).toBe("connect");
+      expect(panel.getAttribute("aria-labelledby")).toBe(
+        q(root, '[data-data-step="connect"]').id,
+      );
+      expect(root.querySelector("[data-data-import-file]")).not.toBeNull();
+      expect(root.querySelector("[data-data-bind-empty]")).toBeNull();
+      // A command asks for its step and opens the workspace.
+      await act(async () => {
+        await env
+          .command("media.paged.data.command.defineBinding")
+          .handler(null, undefined);
+      });
+      expect(env.opened).toEqual([PANEL.workspace]);
+      expect(selected()).toBe("bind");
+      expect(q(root, "[data-data-bind-empty]").textContent).toContain(
+        "Import a data source to start binding.",
+      );
+      expect(root.querySelector("[data-data-import-file]")).toBeNull();
+      // The Bindings part's own "Open Data sources" changes the step; it
+      // opens no panel.
+      fireEvent.click(q(root, "[data-data-bind-open-sources]"));
+      expect(selected()).toBe("connect");
+      expect(env.opened).toEqual([PANEL.workspace]);
+      // The arrow keys, Home and End move between the tabs (WAI-ARIA tabs).
+      fireEvent.keyDown(q(root, '[data-data-step="connect"]'), {
+        key: "ArrowRight",
+      });
+      expect(selected()).toBe("records");
+      expect(document.activeElement?.getAttribute("data-data-step")).toBe(
+        "records",
+      );
+      // Choose records: the Dataset part's rows say what is missing, and
+      // lead back to Connect source.
+      fireEvent.click(q(root, "[data-data-dataset-open-sources]"));
+      expect(selected()).toBe("connect");
+      fireEvent.keyDown(q(root, '[data-data-step="connect"]'), {
+        key: "End",
+      });
+      expect(selected()).toBe("publish");
+      fireEvent.keyDown(q(root, '[data-data-step="publish"]'), {
+        key: "ArrowRight",
+      });
+      expect(selected()).toBe("connect");
+      // Apply a data set with no name: the data sets, in Preview variants.
+      await act(async () => {
+        await env
+          .command("media.paged.data.command.applyDataSet")
+          .handler(null, {});
+      });
+      expect(selected()).toBe("preview");
+      expect(env.opened).toEqual([PANEL.workspace, PANEL.workspace]);
+    });
+
     it("Bindings: with no source it says so and leads to Data sources; with one, Merge records reports the outcome", async () => {
       covers("panel:media.paged.data.panel.bindings");
       let root = mount(env, PANEL.bindings);

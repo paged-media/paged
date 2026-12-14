@@ -226,7 +226,7 @@ test.describe("journey · solo mode (paged.draw)", () => {
     {
       name: "paged.data",
       sizePt: [612, 792],
-      ownPanel: "media.paged.data.panel.sources",
+      ownPanel: "media.paged.data.panel.workspace",
       // KEEPS Layout AND Data: its headline verb GENERATES pages.
       menusPresent: ["Data", "File", "Layout"],
       menusAbsent: ["Draw", "Sheet"],

@@ -44,7 +44,7 @@ const CONTEXTS = [
   { type: "vectorGraphic", panelIds: ["media.paged.draw.panel.properties"] },
   { type: "rasterImage", panelIds: ["media.paged.image.panel.adjustments"] },
   { type: "webFrame", panelIds: ["media.paged.web.panel.source"] },
-  { type: "dataBinding", panelIds: ["media.paged.data.panel.bindings"] },
+  { type: "dataBinding", panelIds: ["media.paged.data.panel.workspace"] },
 ];
 
 const standingIn = (type: string | null) => ({

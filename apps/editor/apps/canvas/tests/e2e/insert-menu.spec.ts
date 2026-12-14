@@ -118,15 +118,12 @@ test.describe("C1 — the Insert menu reaches plugin content", () => {
 
     // Named by id, not only by path, so the surface-coverage gate counts
     // them: it asks whether any spec mentions each registered id, and a
-    // path is not an id. These are the registry-DERIVED panel-show
-    // commands the shell mints for every registered panel.
+    // path is not an id. These are paged.data's own commands, which open
+    // the data workspace at their step (editor ADR 1245).
     const expected = new Map([
-      ["Data/Data sources…", "paged.panel.show.media.paged.data.panel.sources"],
-      ["Data/Bindings…", "paged.panel.show.media.paged.data.panel.bindings"],
-      [
-        "Data/Dataset preview…",
-        "paged.panel.show.media.paged.data.panel.dataset",
-      ],
+      ["Data/Data sources…", "media.paged.data.command.importData"],
+      ["Data/Bindings…", "media.paged.data.command.defineBinding"],
+      ["Data/Dataset preview…", "media.paged.data.command.openDataset"],
     ]);
     for (const [path, command] of expected) {
       const entry = items.find((i) => i.path === path);

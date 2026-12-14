@@ -24,8 +24,18 @@
 // commit real mutations; the table path uses the native insertTable op (D-02
 // retired). The variable CARET position is still coarse (no caret-read door).
 
-import { useRef, useState, type CSSProperties, type ReactElement } from "react";
-import type { BundleHost, ElementId } from "@paged-media/plugin-api";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type CSSProperties,
+  type ReactElement,
+} from "react";
+import type {
+  BundleHost,
+  ElementId,
+  PanelProps,
+} from "@paged-media/plugin-api";
 import type {
   IdmlFit,
   RuleTarget,
@@ -49,9 +59,9 @@ import type {
   StyleOption,
   SyncStatus,
 } from "../review";
-import { defineBinding } from "../object-model";
 import { hasDocumentsDoors } from "../session";
 import { DiagnosticsList } from "./diagnostics";
+import { PropertyDraftRow } from "./property-draft-row";
 import { RepeatSection } from "./repeat-section";
 import { TemplateFieldsSection } from "./template-fields-section";
 import { useSessionSnapshot } from "./use-session";
@@ -64,7 +74,11 @@ import {
   type FieldValues,
   type Outlier,
 } from "../outliers";
-import { workflowStates, type WorkflowStepId } from "../workflow";
+import {
+  workflowStates,
+  type WorkflowFacts,
+  type WorkflowStepId,
+} from "../workflow";
 import { RefreshReview } from "./refresh-review";
 import { dataUrl } from "@paged-media/helpers";
 import {
@@ -322,102 +336,27 @@ const row: CSSProperties = {
   flexWrap: "wrap",
 };
 
-/** "Bind to data…" (ADR 558): the editor names the object and the property;
- *  this asks for the query and the expression, then defines the binding. */
-function PropertyDraftRow(props: {
-  host: BundleHost;
-  session: DataSourceSession;
-  queries: readonly string[];
-  onDone: () => void;
-}): ReactElement | null {
-  const { host, session, queries, onDone } = props;
-  const { t } = useStrings();
-  const draft = session.getPropertyDraft?.() ?? null;
-  const [query, setQuery] = useState("");
-  const [expr, setExpr] = useState("");
-  const [msg, setMsg] = useState<string | null>(null);
-  if (!draft) return null;
-  const bind = async () => {
-    const q = query || queries[0];
-    if (!q || !expr.trim()) {
-      setMsg(t(M.draftNeeds));
-      return;
-    }
-    const id = `${draft.path}-${Date.now().toString(36)}`;
-    // The same path as host.objects (the Data objects panel, Boa, the CLI):
-    // the definition and its labels are ONE undo step the session follows.
-    const r = await defineBinding(host, session, id, {
-      target: draft.selector,
-      path: draft.path,
-      query: q,
-      expr: expr.trim(),
-      ...(draft.schema ? { schema: draft.schema } : {}),
-    });
-    setMsg(r.ok ? null : (r.reason ?? t(M.refused)));
-    if (r.ok) {
-      session.setPropertyDraft(null);
-      await session.applyProperties({ ids: [id] });
-    }
-    onDone();
-  };
-  return (
-    <div
-      style={{
-        display: "flex",
-        flexWrap: "wrap",
-        gap: 6,
-        alignItems: "center",
-      }}
-      data-data-bind-property
-    >
-      <span>
-        {t(M.draftBind)} <code>{draft.path}</code> {t(M.draftOf)}{" "}
-        <code>{draft.selector}</code> {t(M.draftTo)}
-      </span>
-      <select
-        data-data-bind-property-query
-        value={query}
-        onChange={(e) => setQuery(e.target.value)}
-      >
-        {queries.map((q) => (
-          <option key={q} value={q}>
-            {q}
-          </option>
-        ))}
-      </select>
-      <input
-        data-data-bind-property-expr
-        type="text"
-        value={expr}
-        placeholder={t(M.exprPlaceholder)}
-        onChange={(e) => setExpr(e.target.value)}
-        style={{ flex: "1 1 140px", minWidth: 0 }}
-      />
-      <button
-        type="button"
-        data-data-bind-property-define
-        onClick={() => void bind()}
-      >
-        {t(M.bind)}
-      </button>
-      <button
-        type="button"
-        onClick={() => (session.setPropertyDraft(null), onDone())}
-      >
-        {t(M.cancel)}
-      </button>
-      {msg && <span data-data-bind-property-msg>{msg}</span>}
-    </div>
-  );
+/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
+ *  passes the step it shows, where the panel's own step buttons go, and
+ *  where to report the facts the steps are read from. */
+export interface BindingsPanelProps extends Partial<PanelProps> {
+  /** Show only this step's parts (none: every part, the docked panel). */
+  step?: WorkflowStepId;
+  go?(step: WorkflowStepId): void;
+  onFacts?(facts: WorkflowFacts): void;
 }
 
 export function makeBindingsPanel(
   host: BundleHost,
   session: DataSourceSession,
-): () => ReactElement {
+): (props: BindingsPanelProps) => ReactElement | null {
   // A declaration, so the React Compiler sees the component (it cannot
   // see `return function BindingsPanel()`, editor ADR 229).
-  function BindingsPanel(): ReactElement {
+  function BindingsPanel({
+    step,
+    go,
+    onFacts,
+  }: BindingsPanelProps): ReactElement | null {
     // `live`: the session read during render, renewed with the snapshot.
     const [snapshot, refresh, live] = useSessionSnapshot(session);
     const { t } = useStrings();
@@ -1041,7 +980,7 @@ export function makeBindingsPanel(
     }
 
     // Data ADR 566 — the six steps, read from the session as it is.
-    const states = workflowStates({
+    const facts: WorkflowFacts = {
       sources: snapshot.sources.length,
       records: recordTotal,
       bindings: snapshot.bindings.length,
@@ -1049,23 +988,57 @@ export function makeBindingsPanel(
         stepQuery !== null && snapshot.preview?.[stepQuery] !== undefined,
       problems: outliers === null ? null : outliers.length,
       published,
-    });
-    const goTo = (step: WorkflowStepId) => {
-      if (step === "connect") host.shell.openPanel(SOURCES_PANEL_ID);
-      else if (step === "records") host.shell.openPanel(QUERY_PANEL_ID);
-      else if (step === "bind") void openWizard();
-      else if (step === "validate") void scanOutliers();
+    };
+    const states = workflowStates(facts);
+    // The data workspace's tabs are read from these facts (editor ADR
+    // 1245): the facts are this panel's, the tabs the workspace's.
+    const {
+      records: nRecords,
+      bindings: nBindings,
+      previewed,
+      problems,
+    } = facts;
+    const nSources = facts.sources;
+    useEffect(() => {
+      onFacts?.({
+        sources: nSources,
+        records: nRecords,
+        bindings: nBindings,
+        previewed,
+        problems,
+        published,
+      });
+    }, [
+      onFacts,
+      nSources,
+      nRecords,
+      nBindings,
+      previewed,
+      problems,
+      published,
+    ]);
+    /** Whether a part shows: every part when docked, a step's own parts in
+     *  the workspace. */
+    const shows = (...steps: WorkflowStepId[]): boolean =>
+      step === undefined || steps.includes(step);
+    const goTo = (to: WorkflowStepId) => {
+      if (to === "connect") host.shell.openPanel(SOURCES_PANEL_ID);
+      else if (to === "records") host.shell.openPanel(QUERY_PANEL_ID);
+      else if (to === "bind") void openWizard();
+      else if (to === "validate") void scanOutliers();
       else {
-        const at = step === "preview" ? "preview-stepper" : "merge-records";
+        const at = to === "preview" ? "preview-stepper" : "merge-records";
         rootRef.current
           ?.querySelector(`[data-testid="${at}"]`)
           ?.scrollIntoView({ block: "nearest" });
       }
     };
+    // Choosing records is the Query and Dataset panels' step.
+    if (step === "records") return null;
     return (
       <div style={wrap} ref={rootRef}>
-        <WorkflowSteps states={states} onGo={goTo} />
-        {(snapshot.relink ?? []).length > 0 && (
+        {step === undefined && <WorkflowSteps states={states} onGo={goTo} />}
+        {shows("connect") && (snapshot.relink ?? []).length > 0 && (
           <div style={note} data-data-relink>
             {t(M.relink, { sources: (snapshot.relink ?? []).join(", ") })}
           </div>
@@ -1073,13 +1046,15 @@ export function makeBindingsPanel(
         {/* A "Bind to data…" draft (from any panel's field) shows whether
             or not a source exists yet: it names the target being bound,
             and with no source it is where the user learns what to import. */}
-        <PropertyDraftRow
-          host={host}
-          session={session}
-          queries={snapshot.queries}
-          onDone={refresh}
-        />
-        {options.length === 0 ? (
+        {shows("bind") && (
+          <PropertyDraftRow
+            host={host}
+            session={session}
+            queries={snapshot.queries}
+            onDone={refresh}
+          />
+        )}
+        {step === "connect" ? null : options.length === 0 ? (
           <div style={{ ...row, alignItems: "center" }} data-data-bind-empty>
             <p style={{ ...note, margin: 0, flexBasis: "100%" }}>
               {t(M.emptyStart)}
@@ -1089,7 +1064,8 @@ export function makeBindingsPanel(
               data-data-bind-open-sources
               onClick={() => {
                 try {
-                  host.shell.openPanel(SOURCES_PANEL_ID);
+                  if (go) go("connect");
+                  else host.shell.openPanel(SOURCES_PANEL_ID);
                 } catch {
                   // a headless host has no panels
                 }
@@ -1122,426 +1098,456 @@ export function makeBindingsPanel(
                 ))}
               </select>
             </label>
-            <div style={row} data-data-bind-author>
-              <select
-                data-data-bind-kind
-                value={bindKind}
-                onChange={(e) => setBindKind(e.target.value as BindKind)}
-              >
-                {KIND_OPTIONS.map((o) => (
-                  <option key={o.value} value={o.value}>
-                    {t(o.label)}
-                  </option>
-                ))}
-              </select>
-              <input
-                data-data-bind-field
-                type="text"
-                value={bindField}
-                onChange={(e) => setBindField(e.target.value)}
-                placeholder={t(
-                  KIND_OPTIONS.find((k) => k.value === bindKind)!.field,
-                )}
-                style={{ flex: "1 1 120px", minWidth: 0 }}
-              />
-              {bindKind === "visibility" && (
-                <label style={note}>
+            {shows("bind") && (
+              <>
+                <div style={row} data-data-bind-author>
+                  <select
+                    data-data-bind-kind
+                    value={bindKind}
+                    onChange={(e) => setBindKind(e.target.value as BindKind)}
+                  >
+                    {KIND_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {t(o.label)}
+                      </option>
+                    ))}
+                  </select>
                   <input
-                    data-data-bind-invert
-                    type="checkbox"
-                    style={kitCheckbox}
-                    checked={invert}
-                    onChange={(e) => setInvert(e.target.checked)}
-                  />{" "}
-                  {t(M.hideWhenTrue)}
-                </label>
-              )}
-              {bindKind === "rule" && (
-                <>
-                  <select
-                    data-data-bind-rule-action
-                    value={ruleAction}
-                    onChange={(e) => {
-                      const next = e.target.value as typeof ruleAction;
-                      setRuleAction(next);
-                      void loadRuleStyles(next);
-                    }}
-                  >
-                    {RULE_ACTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {t(o.label)}
-                      </option>
-                    ))}
-                  </select>
-                  {ruleStyles.length > 0 ? (
-                    <select
-                      data-data-bind-rule-style
-                      value={ruleStyle}
-                      onChange={(e) => setRuleStyle(e.target.value)}
-                      title={t(M.styleTitle)}
-                    >
-                      {ruleStyles.map((st) => (
-                        <option key={st.selfId} value={st.selfId}>
-                          {st.name}
-                        </option>
-                      ))}
-                    </select>
-                  ) : (
-                    <input
-                      data-data-bind-rule-style
-                      type="text"
-                      value={ruleStyle}
-                      onChange={(e) => setRuleStyle(e.target.value)}
-                      placeholder={t(M.stylePlaceholder)}
-                      title={t(M.noStylesTitle)}
-                      style={{ width: 110 }}
-                    />
+                    data-data-bind-field
+                    type="text"
+                    value={bindField}
+                    onChange={(e) => setBindField(e.target.value)}
+                    placeholder={t(
+                      KIND_OPTIONS.find((k) => k.value === bindKind)!.field,
+                    )}
+                    style={{ flex: "1 1 120px", minWidth: 0 }}
+                  />
+                  {bindKind === "visibility" && (
+                    <label style={note}>
+                      <input
+                        data-data-bind-invert
+                        type="checkbox"
+                        style={kitCheckbox}
+                        checked={invert}
+                        onChange={(e) => setInvert(e.target.checked)}
+                      />{" "}
+                      {t(M.hideWhenTrue)}
+                    </label>
                   )}
-                  <button
-                    type="button"
-                    data-data-rule-styles
-                    title={t(M.stylesTitle)}
-                    onClick={() => {
-                      void loadRuleStyles(ruleAction);
-                    }}
-                  >
-                    {t(M.styles)}
-                  </button>
-                  {ruleAction !== "tableStyle" && (
-                    <select
-                      data-data-bind-rule-scope
-                      value={ruleScope}
-                      onChange={(e) =>
-                        setRuleScope(e.target.value as "story" | "paragraphs")
-                      }
-                      title={t(M.scopeTitle)}
-                    >
-                      <option value="story">{t(M.scopeStory)}</option>
-                      <option value="paragraphs">{t(M.scopeParagraphs)}</option>
-                    </select>
-                  )}
-                  <button
-                    type="button"
-                    data-data-rule-preview
-                    title={t(M.rulePreviewTitle)}
-                    onClick={() => {
-                      void previewRule();
-                    }}
-                  >
-                    {t(M.preview)}
-                  </button>
-                </>
-              )}
-              {bindKind === "recordFlow" && (
-                <input
-                  data-data-bind-group-by
-                  type="text"
-                  value={groupBy}
-                  onChange={(e) => setGroupBy(e.target.value)}
-                  placeholder={t(M.groupByPlaceholder)}
-                  style={{ width: 120 }}
-                />
-              )}
-              {bindKind === "image" && (
-                <label style={note}>
-                  {t(M.fit)}{" "}
-                  <select
-                    value={fit}
-                    onChange={(e) => setFit(e.target.value as IdmlFit)}
-                  >
-                    {FIT_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {t(o.label)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              {bindKind === "barcode" && (
-                <label style={note}>
-                  {t(M.symbology)}{" "}
-                  <select
-                    value={symbology}
-                    onChange={(e) =>
-                      setSymbology(e.target.value as BarcodeSymbology)
-                    }
-                  >
-                    {SYMBOLOGY_OPTIONS.map((o) => (
-                      <option key={o.value} value={o.value}>
-                        {t(o.label)}
-                      </option>
-                    ))}
-                  </select>
-                </label>
-              )}
-              <button
-                type="button"
-                data-data-bind-add
-                onClick={() => {
-                  void addBinding();
-                }}
-              >
-                {t(M.addBinding)}
-              </button>
-            </div>
-            {bindMsg && (
-              <p style={note} data-data-bind-msg>
-                {bindMsg}
-              </p>
-            )}
-            {bindKind === "rule" && (ruleCheck || rulePreview) && (
-              <p style={note} data-data-rule-preview-out>
-                {ruleCheck && !ruleCheck.ok ? (
-                  <span style={{ color: status.error }}>
-                    {ruleCheck.error ?? t(M.conditionDoesNotParse)}
-                  </span>
-                ) : rulePreview ? (
-                  rulePreview.error ? (
-                    <span style={{ color: status.error }}>
-                      {rulePreview.error}
-                    </span>
-                  ) : (
+                  {bindKind === "rule" && (
                     <>
-                      {t(M.firesOn, {
-                        fired: rulePreview.fires.length,
-                        total: rulePreview.total,
-                      })}
-                      {rulePreview.fires.length > 0 &&
-                        `: ${rulePreview.fires
-                          .slice(0, 20)
-                          .map((i) => `#${i + 1}`)
-                          .join(
-                            ", ",
-                          )}${rulePreview.fires.length > 20 ? " …" : ""}`}
+                      <select
+                        data-data-bind-rule-action
+                        value={ruleAction}
+                        onChange={(e) => {
+                          const next = e.target.value as typeof ruleAction;
+                          setRuleAction(next);
+                          void loadRuleStyles(next);
+                        }}
+                      >
+                        {RULE_ACTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {t(o.label)}
+                          </option>
+                        ))}
+                      </select>
+                      {ruleStyles.length > 0 ? (
+                        <select
+                          data-data-bind-rule-style
+                          value={ruleStyle}
+                          onChange={(e) => setRuleStyle(e.target.value)}
+                          title={t(M.styleTitle)}
+                        >
+                          {ruleStyles.map((st) => (
+                            <option key={st.selfId} value={st.selfId}>
+                              {st.name}
+                            </option>
+                          ))}
+                        </select>
+                      ) : (
+                        <input
+                          data-data-bind-rule-style
+                          type="text"
+                          value={ruleStyle}
+                          onChange={(e) => setRuleStyle(e.target.value)}
+                          placeholder={t(M.stylePlaceholder)}
+                          title={t(M.noStylesTitle)}
+                          style={{ width: 110 }}
+                        />
+                      )}
+                      <button
+                        type="button"
+                        data-data-rule-styles
+                        title={t(M.stylesTitle)}
+                        onClick={() => {
+                          void loadRuleStyles(ruleAction);
+                        }}
+                      >
+                        {t(M.styles)}
+                      </button>
+                      {ruleAction !== "tableStyle" && (
+                        <select
+                          data-data-bind-rule-scope
+                          value={ruleScope}
+                          onChange={(e) =>
+                            setRuleScope(
+                              e.target.value as "story" | "paragraphs",
+                            )
+                          }
+                          title={t(M.scopeTitle)}
+                        >
+                          <option value="story">{t(M.scopeStory)}</option>
+                          <option value="paragraphs">
+                            {t(M.scopeParagraphs)}
+                          </option>
+                        </select>
+                      )}
+                      <button
+                        type="button"
+                        data-data-rule-preview
+                        title={t(M.rulePreviewTitle)}
+                        onClick={() => {
+                          void previewRule();
+                        }}
+                      >
+                        {t(M.preview)}
+                      </button>
                     </>
-                  )
-                ) : null}
-              </p>
+                  )}
+                  {bindKind === "recordFlow" && (
+                    <input
+                      data-data-bind-group-by
+                      type="text"
+                      value={groupBy}
+                      onChange={(e) => setGroupBy(e.target.value)}
+                      placeholder={t(M.groupByPlaceholder)}
+                      style={{ width: 120 }}
+                    />
+                  )}
+                  {bindKind === "image" && (
+                    <label style={note}>
+                      {t(M.fit)}{" "}
+                      <select
+                        value={fit}
+                        onChange={(e) => setFit(e.target.value as IdmlFit)}
+                      >
+                        {FIT_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {t(o.label)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  {bindKind === "barcode" && (
+                    <label style={note}>
+                      {t(M.symbology)}{" "}
+                      <select
+                        value={symbology}
+                        onChange={(e) =>
+                          setSymbology(e.target.value as BarcodeSymbology)
+                        }
+                      >
+                        {SYMBOLOGY_OPTIONS.map((o) => (
+                          <option key={o.value} value={o.value}>
+                            {t(o.label)}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                  )}
+                  <button
+                    type="button"
+                    data-data-bind-add
+                    onClick={() => {
+                      void addBinding();
+                    }}
+                  >
+                    {t(M.addBinding)}
+                  </button>
+                </div>
+                {bindMsg && (
+                  <p style={note} data-data-bind-msg>
+                    {bindMsg}
+                  </p>
+                )}
+                {bindKind === "rule" && (ruleCheck || rulePreview) && (
+                  <p style={note} data-data-rule-preview-out>
+                    {ruleCheck && !ruleCheck.ok ? (
+                      <span style={{ color: status.error }}>
+                        {ruleCheck.error ?? t(M.conditionDoesNotParse)}
+                      </span>
+                    ) : rulePreview ? (
+                      rulePreview.error ? (
+                        <span style={{ color: status.error }}>
+                          {rulePreview.error}
+                        </span>
+                      ) : (
+                        <>
+                          {t(M.firesOn, {
+                            fired: rulePreview.fires.length,
+                            total: rulePreview.total,
+                          })}
+                          {rulePreview.fires.length > 0 &&
+                            `: ${rulePreview.fires
+                              .slice(0, 20)
+                              .map((i) => `#${i + 1}`)
+                              .join(
+                                ", ",
+                              )}${rulePreview.fires.length > 20 ? " …" : ""}`}
+                        </>
+                      )
+                    ) : null}
+                  </p>
+                )}
+              </>
             )}
-            <div style={row} data-data-merge>
-              <strong title={t(M.mergeTitle)}>{t(M.dataMerge)}</strong>
-              <select
-                data-data-merge-mode
-                value={mergeMode}
-                onChange={(e) =>
-                  setMergeMode(e.target.value as "single" | "multiple")
-                }
-              >
-                <option value="single">{t(M.mergeSingle)}</option>
-                <option value="multiple">{t(M.mergeMultiple)}</option>
-              </select>
-              {mergeMode === "multiple" && (
-                <>
+            {shows("publish") && (
+              <>
+                <div style={row} data-data-merge>
+                  <strong title={t(M.mergeTitle)}>{t(M.dataMerge)}</strong>
                   <select
-                    data-data-merge-arrange
-                    value={mergeArrange}
+                    data-data-merge-mode
+                    value={mergeMode}
                     onChange={(e) =>
-                      setMergeArrange(e.target.value as "rows" | "columns")
+                      setMergeMode(e.target.value as "single" | "multiple")
                     }
                   >
-                    <option value="rows">{t(M.rowsFirst)}</option>
-                    <option value="columns">{t(M.columnsFirst)}</option>
+                    <option value="single">{t(M.mergeSingle)}</option>
+                    <option value="multiple">{t(M.mergeMultiple)}</option>
                   </select>
+                  {mergeMode === "multiple" && (
+                    <>
+                      <select
+                        data-data-merge-arrange
+                        value={mergeArrange}
+                        onChange={(e) =>
+                          setMergeArrange(e.target.value as "rows" | "columns")
+                        }
+                      >
+                        <option value="rows">{t(M.rowsFirst)}</option>
+                        <option value="columns">{t(M.columnsFirst)}</option>
+                      </select>
+                      <label>
+                        {t(M.rowSpacing)}{" "}
+                        <host.widgets.NumericField
+                          value={mergeRowSpacing}
+                          length
+                          min={0}
+                          ariaLabel={t(M.rowSpacing)}
+                          onCommit={(v) => setMergeRowSpacing(v)}
+                        />
+                      </label>
+                      <label>
+                        {t(M.columnSpacing)}{" "}
+                        <host.widgets.NumericField
+                          value={mergeColSpacing}
+                          length
+                          min={0}
+                          ariaLabel={t(M.columnSpacing)}
+                          onCommit={(v) => setMergeColSpacing(v)}
+                        />
+                      </label>
+                    </>
+                  )}
                   <label>
-                    {t(M.rowSpacing)}{" "}
-                    <host.widgets.NumericField
-                      value={mergeRowSpacing}
-                      length
-                      min={0}
-                      ariaLabel={t(M.rowSpacing)}
-                      onCommit={(v) => setMergeRowSpacing(v)}
-                    />
+                    <input
+                      type="checkbox"
+                      style={kitCheckbox}
+                      checked={mergeBlank}
+                      onChange={(e) => setMergeBlank(e.target.checked)}
+                    />{" "}
+                    {t(M.removeBlankLines)}
                   </label>
-                  <label>
-                    {t(M.columnSpacing)}{" "}
-                    <host.widgets.NumericField
-                      value={mergeColSpacing}
-                      length
-                      min={0}
-                      ariaLabel={t(M.columnSpacing)}
-                      onCommit={(v) => setMergeColSpacing(v)}
-                    />
+                  <label title={t(M.keepTemplateTitle)}>
+                    <input
+                      type="checkbox"
+                      style={kitCheckbox}
+                      checked={mergeKeep}
+                      onChange={(e) => setMergeKeep(e.target.checked)}
+                    />{" "}
+                    {t(M.keepTemplate)}
                   </label>
-                </>
-              )}
-              <label>
-                <input
-                  type="checkbox"
-                  style={kitCheckbox}
-                  checked={mergeBlank}
-                  onChange={(e) => setMergeBlank(e.target.checked)}
-                />{" "}
-                {t(M.removeBlankLines)}
-              </label>
-              <label title={t(M.keepTemplateTitle)}>
-                <input
-                  type="checkbox"
-                  style={kitCheckbox}
-                  checked={mergeKeep}
-                  onChange={(e) => setMergeKeep(e.target.checked)}
-                />{" "}
-                {t(M.keepTemplate)}
-              </label>
-              <label
-                title={
-                  hasDocumentsDoors(host)
-                    ? t(M.newDocumentTitle)
-                    : t(M.noNewDocumentDoor)
-                }
-              >
-                <input
-                  type="checkbox"
-                  style={kitCheckbox}
-                  data-data-merge-new-doc
-                  disabled={!hasDocumentsDoors(host)}
-                  checked={mergeNewDoc}
-                  onChange={(e) => setMergeNewDoc(e.target.checked)}
-                />{" "}
-                {t(M.intoNewDocument)}
-              </label>
-              <button
-                type="button"
-                data-data-merge-run
-                data-testid="merge-records"
-                title={t(M.mergeRunTitle)}
-                onClick={() => {
-                  void runMerge();
-                }}
-              >
-                {t(M.mergeRecords)}
-              </button>
-            </div>
-            {mergeMsg && (
-              <p style={note} data-data-merge-msg>
-                {mergeMsg}
-              </p>
-            )}
-            <RepeatSection
-              host={host}
-              session={session}
-              pickQuery={ensurePicked}
-            />
-            <TemplateFieldsSection
-              session={session}
-              pickQuery={ensurePicked}
-              version={snapshot}
-            />
-            <div style={row}>
-              <button
-                type="button"
-                onClick={() => {
-                  void session.refreshData().then(refresh);
-                }}
-              >
-                {t(M.refreshData)}
-              </button>
-              <button
-                type="button"
-                title={t(M.whatChangedTitle)}
-                onClick={() => {
-                  void refreshAndReport();
-                }}
-              >
-                {t(M.whatChanged)}
-              </button>
-              <button
-                type="button"
-                onClick={() => {
-                  void session.lowerAll().then(() => {
-                    setPublished(true);
-                    refresh();
-                  });
-                }}
-              >
-                {t(M.lower)}
-              </button>
-              {/* Data ADR 570: a refresh is reviewed before it writes. */}
-              <RefreshReview session={session} onDone={refresh} />
-            </div>
-            <RecordScrubber
-              index={previewIndex}
-              total={recordTotal}
-              canRun={!!stepQuery}
-              onPreview={(n) => void showRecord(n)}
-              NumericField={host.widgets.NumericField}
-              message={stepMsg}
-              picture={picture?.record === previewIndex ? picture : null}
-              onPlace={() => void stepTo(previewIndex)}
-            />
-            <OutlierFinder
-              outliers={outliers}
-              scanning={scanning}
-              checking={checking}
-              onScan={() => void scanOutliers()}
-              onCheckOverflow={() => void checkOverflow()}
-              unchecked={unchecked}
-              onPreview={(n) => void showRecord(n)}
-              current={recordTotal > 0 ? previewIndex : null}
-            />
-            <small style={note} data-data-badges-hint>
-              {t(WORKFLOW.badgesHint)}
-            </small>
-            <div style={row} data-testid="field-mapping-wizard">
-              <button
-                type="button"
-                title={t(M.mapFieldsTitle)}
-                onClick={() => {
-                  void openWizard();
-                }}
-              >
-                {t(M.mapFields)}
-              </button>
-              {mappings.length > 0 && (
-                <button
-                  type="button"
-                  onClick={confirmWizard}
-                  data-testid="wizard-confirm"
-                >
-                  {t(M.createBindings, { count: chosen.size })}
-                </button>
-              )}
-            </div>
-            {mappings.length > 0 && (
-              <div
-                data-testid="wizard-columns"
-                style={{ display: "flex", flexDirection: "column", gap: "4px" }}
-              >
-                {mappings.map((m) => (
                   <label
-                    key={m.column}
-                    style={note}
-                    title={m.mappable ? m.expr : t(M.manualExprTitle)}
+                    title={
+                      hasDocumentsDoors(host)
+                        ? t(M.newDocumentTitle)
+                        : t(M.noNewDocumentDoor)
+                    }
                   >
                     <input
                       type="checkbox"
                       style={kitCheckbox}
-                      disabled={!m.mappable}
-                      checked={chosen.has(m.column)}
-                      onChange={(e) => {
-                        setChosen((prev) => {
-                          const nextSet = new Set(prev);
-                          if (e.target.checked) nextSet.add(m.column);
-                          else nextSet.delete(m.column);
-                          return nextSet;
-                        });
-                      }}
+                      data-data-merge-new-doc
+                      disabled={!hasDocumentsDoors(host)}
+                      checked={mergeNewDoc}
+                      onChange={(e) => setMergeNewDoc(e.target.checked)}
                     />{" "}
-                    {m.header}{" "}
-                    <span style={{ opacity: 0.6 }}>({m.fieldType})</span> →{" "}
-                    {m.mappable ? (
-                      <code>{m.expr}</code>
-                    ) : (
-                      <span style={{ color: status.warn }}>
-                        {t(M.manualExpr)}
-                      </span>
-                    )}
+                    {t(M.intoNewDocument)}
                   </label>
-                ))}
+                  <button
+                    type="button"
+                    data-data-merge-run
+                    data-testid="merge-records"
+                    title={t(M.mergeRunTitle)}
+                    onClick={() => {
+                      void runMerge();
+                    }}
+                  >
+                    {t(M.mergeRecords)}
+                  </button>
+                </div>
+                {mergeMsg && (
+                  <p style={note} data-data-merge-msg>
+                    {mergeMsg}
+                  </p>
+                )}
+                <RepeatSection
+                  host={host}
+                  session={session}
+                  pickQuery={ensurePicked}
+                />
+              </>
+            )}
+            {shows("bind") && (
+              <TemplateFieldsSection
+                session={session}
+                pickQuery={ensurePicked}
+                version={snapshot}
+              />
+            )}
+            {shows("validate") && (
+              <div style={row}>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void session.refreshData().then(refresh);
+                  }}
+                >
+                  {t(M.refreshData)}
+                </button>
+                <button
+                  type="button"
+                  title={t(M.whatChangedTitle)}
+                  onClick={() => {
+                    void refreshAndReport();
+                  }}
+                >
+                  {t(M.whatChanged)}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    void session.lowerAll().then(() => {
+                      setPublished(true);
+                      refresh();
+                    });
+                  }}
+                >
+                  {t(M.lower)}
+                </button>
+                {/* Data ADR 570: a refresh is reviewed before it writes. */}
+                <RefreshReview session={session} onDone={refresh} />
               </div>
+            )}
+            {shows("preview") && (
+              <RecordScrubber
+                index={previewIndex}
+                total={recordTotal}
+                canRun={!!stepQuery}
+                onPreview={(n) => void showRecord(n)}
+                NumericField={host.widgets.NumericField}
+                message={stepMsg}
+                picture={picture?.record === previewIndex ? picture : null}
+                onPlace={() => void stepTo(previewIndex)}
+              />
+            )}
+            {shows("validate") && (
+              <OutlierFinder
+                outliers={outliers}
+                scanning={scanning}
+                checking={checking}
+                onScan={() => void scanOutliers()}
+                onCheckOverflow={() => void checkOverflow()}
+                unchecked={unchecked}
+                onPreview={(n) => void showRecord(n)}
+                current={recordTotal > 0 ? previewIndex : null}
+              />
+            )}
+            {shows("preview") && (
+              <small style={note} data-data-badges-hint>
+                {t(WORKFLOW.badgesHint)}
+              </small>
+            )}
+            {shows("bind") && (
+              <>
+                <div style={row} data-testid="field-mapping-wizard">
+                  <button
+                    type="button"
+                    title={t(M.mapFieldsTitle)}
+                    onClick={() => {
+                      void openWizard();
+                    }}
+                  >
+                    {t(M.mapFields)}
+                  </button>
+                  {mappings.length > 0 && (
+                    <button
+                      type="button"
+                      onClick={confirmWizard}
+                      data-testid="wizard-confirm"
+                    >
+                      {t(M.createBindings, { count: chosen.size })}
+                    </button>
+                  )}
+                </div>
+                {mappings.length > 0 && (
+                  <div
+                    data-testid="wizard-columns"
+                    style={{
+                      display: "flex",
+                      flexDirection: "column",
+                      gap: "4px",
+                    }}
+                  >
+                    {mappings.map((m) => (
+                      <label
+                        key={m.column}
+                        style={note}
+                        title={m.mappable ? m.expr : t(M.manualExprTitle)}
+                      >
+                        <input
+                          type="checkbox"
+                          style={kitCheckbox}
+                          disabled={!m.mappable}
+                          checked={chosen.has(m.column)}
+                          onChange={(e) => {
+                            setChosen((prev) => {
+                              const nextSet = new Set(prev);
+                              if (e.target.checked) nextSet.add(m.column);
+                              else nextSet.delete(m.column);
+                              return nextSet;
+                            });
+                          }}
+                        />{" "}
+                        {m.header}{" "}
+                        <span style={{ opacity: 0.6 }}>({m.fieldType})</span> →{" "}
+                        {m.mappable ? (
+                          <code>{m.expr}</code>
+                        ) : (
+                          <span style={{ color: status.warn }}>
+                            {t(M.manualExpr)}
+                          </span>
+                        )}
+                      </label>
+                    ))}
+                  </div>
+                )}
+              </>
             )}
           </>
         )}
-        {changes && (
+        {shows("validate") && changes && (
           <div
             data-testid="change-report"
             style={{ display: "flex", flexDirection: "column", gap: "4px" }}
@@ -1586,7 +1592,7 @@ export function makeBindingsPanel(
             )}
           </div>
         )}
-        {rowDiff && (
+        {shows("validate") && rowDiff && (
           <div
             data-testid="row-diff"
             style={{ display: "flex", flexDirection: "column", gap: 4 }}
@@ -1684,219 +1690,223 @@ export function makeBindingsPanel(
             ))}
           </div>
         )}
-        <div data-data-bindings>
-          {t(M.bindingsLabel)}{" "}
-          <button
-            type="button"
-            data-data-sync-reload
-            title={t(M.syncStatesTitle)}
-            onClick={() => {
-              void reloadSync();
-            }}
-          >
-            {t(M.syncStates)}
-          </button>
-          {snapshot.bindings.length === 0 ? (
-            <span style={note}>{t(M.none)}</span>
-          ) : (
-            <ul style={{ margin: 0, paddingLeft: space[3] }}>
-              {(live.listBindings() ?? []).map((b) => {
-                const sync = syncRows?.find((r) => r.id === b.id) ?? null;
-                const status = sync?.status ?? null;
-                return (
-                  <li key={b.id} data-binding-kind={b.kind}>
-                    <span style={mono}>{b.id}</span>{" "}
-                    <span style={note}>({b.kind})</span>
-                    {status && (
-                      <span
-                        data-sync-status={status}
-                        title={t(M.syncStatusTitle)}
-                        style={{ marginLeft: 6, color: SYNC_COLOR[status] }}
-                      >
-                        {t(SYNC_LABEL[status])}
-                      </span>
-                    )}
-                    {sync?.locale && <span style={note}> · {sync.locale}</span>}
-                    {status &&
-                      status !== "pinned" &&
-                      status !== "overridden" &&
-                      b.kind !== "rule" && (
+        {shows("bind") && (
+          <div data-data-bindings>
+            {t(M.bindingsLabel)}{" "}
+            <button
+              type="button"
+              data-data-sync-reload
+              title={t(M.syncStatesTitle)}
+              onClick={() => {
+                void reloadSync();
+              }}
+            >
+              {t(M.syncStates)}
+            </button>
+            {snapshot.bindings.length === 0 ? (
+              <span style={note}>{t(M.none)}</span>
+            ) : (
+              <ul style={{ margin: 0, paddingLeft: space[3] }}>
+                {(live.listBindings() ?? []).map((b) => {
+                  const sync = syncRows?.find((r) => r.id === b.id) ?? null;
+                  const status = sync?.status ?? null;
+                  return (
+                    <li key={b.id} data-binding-kind={b.kind}>
+                      <span style={mono}>{b.id}</span>{" "}
+                      <span style={note}>({b.kind})</span>
+                      {status && (
+                        <span
+                          data-sync-status={status}
+                          title={t(M.syncStatusTitle)}
+                          style={{ marginLeft: 6, color: SYNC_COLOR[status] }}
+                        >
+                          {t(SYNC_LABEL[status])}
+                        </span>
+                      )}
+                      {sync?.locale && (
+                        <span style={note}> · {sync.locale}</span>
+                      )}
+                      {status &&
+                        status !== "pinned" &&
+                        status !== "overridden" &&
+                        b.kind !== "rule" && (
+                          <button
+                            type="button"
+                            data-data-sync-pin
+                            title={t(M.pinTitle)}
+                            onClick={() => {
+                              void decide(() => session.pin(b.id));
+                            }}
+                          >
+                            {t(M.pin)}
+                          </button>
+                        )}
+                      {status === "pinned" && (
                         <button
                           type="button"
-                          data-data-sync-pin
-                          title={t(M.pinTitle)}
+                          data-data-sync-unpin
+                          title={t(M.unpinTitle)}
                           onClick={() => {
-                            void decide(() => session.pin(b.id));
+                            void decide(() => session.unpin(b.id));
                           }}
                         >
-                          {t(M.pin)}
+                          {t(M.unpin)}
                         </button>
                       )}
-                    {status === "pinned" && (
-                      <button
-                        type="button"
-                        data-data-sync-unpin
-                        title={t(M.unpinTitle)}
-                        onClick={() => {
-                          void decide(() => session.unpin(b.id));
-                        }}
-                      >
-                        {t(M.unpin)}
-                      </button>
-                    )}
-                    {(status === "pinned" || status === "overridden") && (
-                      <button
-                        type="button"
-                        data-data-sync-accept
-                        title={t(M.acceptTitle)}
-                        onClick={() => {
-                          void decide(() => session.acceptSource(b.id));
-                        }}
-                      >
-                        {t(M.accept)}
-                      </button>
-                    )}
-                    {b.kind === "variable" && sync && (
-                      <button
-                        type="button"
-                        data-data-format-open
-                        title={t(M.formatTitle)}
-                        onClick={() => openFormat(sync)}
-                      >
-                        {t(M.format)}
-                      </button>
-                    )}
-                    {formatOpen === b.id && draft && (
-                      <div
-                        data-data-format-editor
-                        style={{ ...row, marginTop: 4 }}
-                      >
-                        <select
-                          data-data-format-kind
-                          value={draft.kind}
-                          onChange={(e) => {
-                            setDraft({
-                              ...draft,
-                              kind: e.target.value as FormatPattern["kind"],
-                            });
-                            refresh();
-                          }}
-                        >
-                          {FORMAT_KINDS.map((k) => (
-                            <option key={k.value} value={k.value}>
-                              {t(k.label)}
-                            </option>
-                          ))}
-                        </select>
-                        {(draft.kind === "number" ||
-                          draft.kind === "currency" ||
-                          draft.kind === "percent") && (
-                          <label style={note}>
-                            {t(M.decimals)}{" "}
-                            <span
-                              data-data-format-decimals
-                              style={{ display: "inline-flex" }}
-                            >
-                              <host.widgets.NumericField
-                                value={
-                                  draft.decimals === ""
-                                    ? null
-                                    : Number(draft.decimals)
-                                }
-                                min={0}
-                                max={10}
-                                step={1}
-                                precision={0}
-                                ariaLabel={t(M.decimals)}
-                                onCommit={(v) => {
-                                  setDraft({
-                                    ...draft,
-                                    decimals: String(Math.round(v)),
-                                  });
-                                  refresh();
-                                }}
-                              />
-                            </span>
-                          </label>
-                        )}
-                        {draft.kind === "currency" && (
-                          <input
-                            data-data-format-symbol
-                            type="text"
-                            value={draft.symbol}
-                            placeholder={t(M.symbolPlaceholder)}
-                            style={{ width: 90 }}
-                            onChange={(e) => {
-                              setDraft({ ...draft, symbol: e.target.value });
-                              refresh();
-                            }}
-                          />
-                        )}
-                        {draft.kind === "date" && (
-                          <input
-                            data-data-format-date
-                            type="text"
-                            value={draft.date}
-                            placeholder={t(M.datePlaceholder)}
-                            style={{ width: 110 }}
-                            onChange={(e) => {
-                              setDraft({ ...draft, date: e.target.value });
-                              refresh();
-                            }}
-                          />
-                        )}
-                        <select
-                          data-data-format-locale
-                          value={draft.locale}
-                          title={t(M.localeTitle)}
-                          onChange={(e) => {
-                            setDraft({ ...draft, locale: e.target.value });
-                            refresh();
-                          }}
-                        >
-                          <option value="">
-                            {t(M.sessionLocale, { locale: live.getLocale() })}
-                          </option>
-                          {locales.map((l) => (
-                            <option key={l.tag} value={l.tag}>
-                              {l.tag} — {l.currency} · {l.date}
-                            </option>
-                          ))}
-                        </select>
+                      {(status === "pinned" || status === "overridden") && (
                         <button
                           type="button"
-                          data-data-format-apply
+                          data-data-sync-accept
+                          title={t(M.acceptTitle)}
                           onClick={() => {
-                            void applyFormat(b.id);
+                            void decide(() => session.acceptSource(b.id));
                           }}
                         >
-                          {t(M.apply)}
+                          {t(M.accept)}
                         </button>
-                        {formatPreview !== null && (
-                          <span data-data-format-preview style={mono}>
-                            → {formatPreview}
-                          </span>
-                        )}
-                      </div>
-                    )}
-                    {b.kind === "recordFlow" && (
-                      <button
-                        type="button"
-                        data-data-flow-preview
-                        onClick={() => {
-                          void previewFlow(b.id);
-                        }}
-                      >
-                        {t(M.preview)}
-                      </button>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
-          )}
-        </div>
-        {flowPreview && (
+                      )}
+                      {b.kind === "variable" && sync && (
+                        <button
+                          type="button"
+                          data-data-format-open
+                          title={t(M.formatTitle)}
+                          onClick={() => openFormat(sync)}
+                        >
+                          {t(M.format)}
+                        </button>
+                      )}
+                      {formatOpen === b.id && draft && (
+                        <div
+                          data-data-format-editor
+                          style={{ ...row, marginTop: 4 }}
+                        >
+                          <select
+                            data-data-format-kind
+                            value={draft.kind}
+                            onChange={(e) => {
+                              setDraft({
+                                ...draft,
+                                kind: e.target.value as FormatPattern["kind"],
+                              });
+                              refresh();
+                            }}
+                          >
+                            {FORMAT_KINDS.map((k) => (
+                              <option key={k.value} value={k.value}>
+                                {t(k.label)}
+                              </option>
+                            ))}
+                          </select>
+                          {(draft.kind === "number" ||
+                            draft.kind === "currency" ||
+                            draft.kind === "percent") && (
+                            <label style={note}>
+                              {t(M.decimals)}{" "}
+                              <span
+                                data-data-format-decimals
+                                style={{ display: "inline-flex" }}
+                              >
+                                <host.widgets.NumericField
+                                  value={
+                                    draft.decimals === ""
+                                      ? null
+                                      : Number(draft.decimals)
+                                  }
+                                  min={0}
+                                  max={10}
+                                  step={1}
+                                  precision={0}
+                                  ariaLabel={t(M.decimals)}
+                                  onCommit={(v) => {
+                                    setDraft({
+                                      ...draft,
+                                      decimals: String(Math.round(v)),
+                                    });
+                                    refresh();
+                                  }}
+                                />
+                              </span>
+                            </label>
+                          )}
+                          {draft.kind === "currency" && (
+                            <input
+                              data-data-format-symbol
+                              type="text"
+                              value={draft.symbol}
+                              placeholder={t(M.symbolPlaceholder)}
+                              style={{ width: 90 }}
+                              onChange={(e) => {
+                                setDraft({ ...draft, symbol: e.target.value });
+                                refresh();
+                              }}
+                            />
+                          )}
+                          {draft.kind === "date" && (
+                            <input
+                              data-data-format-date
+                              type="text"
+                              value={draft.date}
+                              placeholder={t(M.datePlaceholder)}
+                              style={{ width: 110 }}
+                              onChange={(e) => {
+                                setDraft({ ...draft, date: e.target.value });
+                                refresh();
+                              }}
+                            />
+                          )}
+                          <select
+                            data-data-format-locale
+                            value={draft.locale}
+                            title={t(M.localeTitle)}
+                            onChange={(e) => {
+                              setDraft({ ...draft, locale: e.target.value });
+                              refresh();
+                            }}
+                          >
+                            <option value="">
+                              {t(M.sessionLocale, { locale: live.getLocale() })}
+                            </option>
+                            {locales.map((l) => (
+                              <option key={l.tag} value={l.tag}>
+                                {l.tag} — {l.currency} · {l.date}
+                              </option>
+                            ))}
+                          </select>
+                          <button
+                            type="button"
+                            data-data-format-apply
+                            onClick={() => {
+                              void applyFormat(b.id);
+                            }}
+                          >
+                            {t(M.apply)}
+                          </button>
+                          {formatPreview !== null && (
+                            <span data-data-format-preview style={mono}>
+                              → {formatPreview}
+                            </span>
+                          )}
+                        </div>
+                      )}
+                      {b.kind === "recordFlow" && (
+                        <button
+                          type="button"
+                          data-data-flow-preview
+                          onClick={() => {
+                            void previewFlow(b.id);
+                          }}
+                        >
+                          {t(M.preview)}
+                        </button>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            )}
+          </div>
+        )}
+        {shows("bind") && flowPreview && (
           <div
             data-testid="flow-preview"
             style={{ display: "flex", flexDirection: "column", gap: 2 }}
@@ -1926,26 +1936,30 @@ export function makeBindingsPanel(
             <span style={note}>{t(M.flowNote)}</span>
           </div>
         )}
-        <div
-          data-status={snapshot.status}
-          // The message, not the engine's state name: "status: idle — …"
-          // read as a debug line. The state stays on `data-status`.
-          style={{
-            color: /error|missing|fail/i.test(String(snapshot.status))
-              ? "var(--status-error)"
-              : "var(--pg-muted-fg)",
-          }}
-        >
-          {snapshot.message}
-        </div>
-        <DiagnosticsList
-          diagnostics={snapshot.diagnostics}
-          sources={["refresh", "preview", "binding", "flow"]}
-          onClear={() => {
-            session.clearDiagnostics();
-            refresh();
-          }}
-        />
+        {step !== "connect" && (
+          <>
+            <div
+              data-status={snapshot.status}
+              // The message, not the engine's state name: "status: idle — …"
+              // read as a debug line. The state stays on `data-status`.
+              style={{
+                color: /error|missing|fail/i.test(String(snapshot.status))
+                  ? "var(--status-error)"
+                  : "var(--pg-muted-fg)",
+              }}
+            >
+              {snapshot.message}
+            </div>
+            <DiagnosticsList
+              diagnostics={snapshot.diagnostics}
+              sources={["refresh", "preview", "binding", "flow"]}
+              onClear={() => {
+                session.clearDiagnostics();
+                refresh();
+              }}
+            />
+          </>
+        )}
         {/* Developer knowledge (was user-facing copy) — the live lanes as of
             v43: in-text variables place a tagged FIELD and re-resolve via the
             refresh loop (D-01); images place onto the bound rectangle with the
@@ -1959,7 +1973,7 @@ export function makeBindingsPanel(
             user's text caret when the host exposes one (C-9,
             host.text.caret), else at the start of the selected frame's
             story, else in a fresh frame. */}
-        <p style={note}>{t(M.reresolveNote)}</p>
+        {shows("bind") && <p style={note}>{t(M.reresolveNote)}</p>}
       </div>
     );
   }

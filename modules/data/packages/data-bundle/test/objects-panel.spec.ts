@@ -140,8 +140,9 @@ describe("Data objects panel (property rows) [data.object-model]", () => {
     }
   });
 
-  it("is declared in the manifest beside the six React panels", () => {
+  it("is declared in the manifest beside the seven React panels", () => {
     expect(manifest.contributes.panels).toEqual([
+      "media.paged.data.panel.workspace",
       "media.paged.data.panel.sources",
       "media.paged.data.panel.bindings",
       "media.paged.data.panel.dataset",

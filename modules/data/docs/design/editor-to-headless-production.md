@@ -226,8 +226,13 @@ What landed, and how it departs from section 5 where the code showed a better wa
 The editor's contract panel reads the engine's check (editor ADR 1244): the worker runs the
 `contract` profile after each change and the editor words its findings from their `detail`.
 The data door's fields read are the engine's parse. The Data panel's grid selects records and
-saves them as a view's keys (data ADR 568).
+saves them as a view's keys (data ADR 568). The data workspace (editor ADR 1245) is one panel
+whose tabs are the six steps, each showing the data panels' parts that do it; Data layout, its
+toolbar, the Data menu, the rail and every command that raised a data panel open it at a step.
 
-Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the field writes it tries on a copy); kept text per record for a binding that shows many records; the data
-workspace (editor ADR 1245), naming a picture placeholder among its controls;
-sign-off in the editor and run inputs as a repository release (D7).
+Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the
+field writes it tries on a copy); kept text per record for a binding that shows many records;
+the workspace's own parts (the output scope with its two counts under Choose records, the
+binding inspector replacing Data objects, the review list, the output dialog naming a picture
+placeholder among its controls) and then the old panel ids going; sign-off in the editor and run
+inputs as a repository release (D7).

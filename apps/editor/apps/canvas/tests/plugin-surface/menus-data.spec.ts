@@ -58,7 +58,7 @@ test.describe.serial("plugin menus — paged.data", () => {
     await close();
   });
 
-  test("Object/Insert data binding… — Insert ▸ Data binding… raises the Bindings panel", async () => {
+  test("Object/Insert data binding… — Insert ▸ Data binding… opens the data workspace at Bind fields", async () => {
     covers("menu:Object/Insert data binding…");
     await expectGreyedAndInert(bare, "Object/Insert data binding…");
     const out = await clickEntry(
@@ -67,14 +67,14 @@ test.describe.serial("plugin menus — paged.data", () => {
       "media.paged.data.command.defineBinding",
     );
     expect(out.shell).toEqual([
-      { door: "openPanel", arg: "media.paged.data.panel.bindings" },
+      { door: "openPanel", arg: "media.paged.data.panel.workspace" },
     ]);
     expect(out.after, "opening a panel leaves the document alone").toBe(
       out.before,
     );
   });
 
-  test("Data/Data query… — raises the Query panel", async () => {
+  test("Data/Data query… — opens the data workspace at Choose records", async () => {
     covers("menu:Data/Data query…");
     await expectGreyedAndInert(bare, "Data/Data query…");
     const out = await clickEntry(
@@ -83,7 +83,7 @@ test.describe.serial("plugin menus — paged.data", () => {
       "media.paged.data.command.editQuery",
     );
     expect(out.shell).toEqual([
-      { door: "openPanel", arg: "media.paged.data.panel.query" },
+      { door: "openPanel", arg: "media.paged.data.panel.workspace" },
     ]);
     expect(out.after, "opening a panel leaves the document alone").toBe(
       out.before,
@@ -112,7 +112,7 @@ test.describe.serial("plugin menus — paged.data", () => {
     expect(out.shell).toEqual([]);
   });
 
-  test("Data/Merge records into the document — raises the Bindings panel to set the merge up", async () => {
+  test("Data/Merge records into the document — opens the data workspace to set the merge up", async () => {
     covers("menu:Data/Merge records into the document");
     await expectGreyedAndInert(bare, "Data/Merge records into the document");
     const out = await clickEntry(
@@ -121,14 +121,14 @@ test.describe.serial("plugin menus — paged.data", () => {
       "media.paged.data.command.mergeRecords",
     );
     expect(out.shell).toEqual([
-      { door: "openPanel", arg: "media.paged.data.panel.bindings" },
+      { door: "openPanel", arg: "media.paged.data.panel.workspace" },
     ]);
     expect(out.after, "opening a panel leaves the document alone").toBe(
       out.before,
     );
   });
 
-  test("Data/Repeat the selected group with data… — raises the Bindings panel to set the repeat up", async () => {
+  test("Data/Repeat the selected group with data… — opens the data workspace to set the repeat up", async () => {
     covers("menu:Data/Repeat the selected group with data…");
     await expectGreyedAndInert(
       bare,
@@ -140,7 +140,7 @@ test.describe.serial("plugin menus — paged.data", () => {
       "media.paged.data.command.repeatWithData",
     );
     expect(out.shell).toEqual([
-      { door: "openPanel", arg: "media.paged.data.panel.bindings" },
+      { door: "openPanel", arg: "media.paged.data.panel.workspace" },
     ]);
     expect(out.after, "opening a panel leaves the document alone").toBe(
       out.before,
@@ -161,7 +161,7 @@ test.describe.serial("plugin menus — paged.data", () => {
     expect(out.shell).toEqual([]);
   });
 
-  test("Data/Apply a data set… — raises the Data sets panel", async () => {
+  test("Data/Apply a data set… — opens the data workspace at its data sets", async () => {
     covers("menu:Data/Apply a data set…");
     await expectGreyedAndInert(bare, "Data/Apply a data set…");
     const out = await clickEntry(
@@ -170,7 +170,7 @@ test.describe.serial("plugin menus — paged.data", () => {
       "media.paged.data.command.applyDataSet",
     );
     expect(out.shell).toEqual([
-      { door: "openPanel", arg: "media.paged.data.panel.dataset" },
+      { door: "openPanel", arg: "media.paged.data.panel.workspace" },
     ]);
     expect(out.after, "opening a panel leaves the document alone").toBe(
       out.before,
