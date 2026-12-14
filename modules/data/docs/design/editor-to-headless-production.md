@@ -230,10 +230,13 @@ saves them as a view's keys (data ADR 568). The data workspace (editor ADR 1245)
 whose tabs are the six steps, each showing the data panels' parts that do it; Data layout, its
 toolbar, the Data menu, the rail and every command that raised a data panel open it at a step. Its
 Choose records opens with the output scope: the query or view the output reads, with the records
-it is drawn from and the records in the output.
+it is drawn from and the records in the output. Bind fields opens with the binding inspector: the bindings in
+the selected frames, their value at the record shown, and their expression, missing policy, sync
+state and removal, edited through the object model.
 
 Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the
 field writes it tries on a copy); kept text per record for a binding that shows many records;
-the workspace's own parts (the binding inspector replacing Data objects, the review list, the output dialog naming a picture
-placeholder among its controls) and then the old panel ids going; sign-off in the editor and run
+the workspace's own parts (the binding inspector's rules, map and format forms and
+unreachable targets, so it can replace Data overview; the review list; the output dialog naming a
+picture placeholder among its controls) and then the old panel ids going; sign-off in the editor and run
 inputs as a repository release (D7).

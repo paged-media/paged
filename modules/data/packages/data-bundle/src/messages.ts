@@ -797,3 +797,27 @@ export const SCOPE = defineMessages("data.scope", {
   uncounted: "The records could not be counted: {error}",
   none: "No query yet: define one under Data query, or bind a source's rows.",
 });
+
+/** Editor ADR 1245: the data workspace's binding inspector
+ *  (`panels/binding-inspector.tsx`). */
+export const INSPECTOR = defineMessages("data.inspector", {
+  title: "Selection",
+  titleHint:
+    "The bindings placed in the selected frames: what each reads, its value at the record shown, and its settings",
+  noSelection: "Select a frame to see what it is bound to.",
+  reading: "Reading the bindings…",
+  nothingBound:
+    "Nothing in the selection is bound to data. Bind a field below, or use Bind to data… on a property.",
+  from: "from {query}",
+  expr: "Expression",
+  apply: "Apply",
+  value: "Record {n}: {value}",
+  valueError: "Record {n}: {error}",
+  missing: "When the value is missing",
+  missingKeepLast: "Keep the last value",
+  missingClear: "Clear it",
+  missingDefault: "Use the default",
+  missingError: "Report an error",
+  remove: "Remove binding",
+  refused: "The change was refused.",
+});

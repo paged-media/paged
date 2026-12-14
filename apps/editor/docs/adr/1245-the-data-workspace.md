@@ -94,3 +94,20 @@ session's (`setOutput`, `outputQuery`, `src/output.ts`), kept in memory like the
 the Bindings panel's "Records from" and the Dataset panel's query show it and set it, and Data
 Merge, Repeat with data, the batch plan and their typed commands read it when no query is named
 (the first query until one is chosen). A production run names its own records.
+
+## Amendment (2026-12-15): the binding inspector
+
+Bind fields opens with the binding inspector (`panels/binding-inspector.tsx`): the bindings placed
+in the selected frames, found through the session's `placements` (the labels and facts, then a
+property binding's selector), each with its kind and query, its sync state, and its value at the
+record Preview variants shows (`evaluateAt`, a read). It edits what a binding reads (the
+expression; a rule's condition), a property binding's missing policy (keep the last value, clear,
+the default, an error), pins, unpins and accepts the source, and removes the binding. Every edit
+goes through the object model (`host.objects`, `plugin:media.paged.data/binding/<id>`), the path
+the Data overview panel, scripts and the command line take, so it is one undo step and a refusal
+is shown with its reason. With nothing selected it says so; a selection with no binding points to
+the builders below and to Bind to data… on a property.
+
+Still to come before the Data overview panel retires: the rules and map forms of the shell's bind
+popover, the display format (today in the bindings list) and the targets a binding cannot reach,
+each with its reason.

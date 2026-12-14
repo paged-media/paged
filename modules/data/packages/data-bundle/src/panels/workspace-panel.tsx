@@ -18,7 +18,7 @@
 // Editor ADR 1245 — the data workspace: one panel whose tabs are the six
 // steps of data ADR 566, each showing the parts of the data panels that do
 // that step. Connect source: the sources. Choose records: the output scope
-// (which query the output reads, with its counts), the query and the rows. Bind fields: the binding builders, the field mapping, the bindings,
+// (which query the output reads, with its counts), the query and the rows. Bind fields: the binding inspector (the selection's bindings), the binding builders, the field mapping, the bindings,
 // the record templates. Preview variants: the record navigator and the data
 // sets. Validate: the refresh review, the outliers, the change report.
 // Publish: Data Merge, Repeat with data, the batch plan, the record flow's
@@ -42,6 +42,7 @@ import {
   type WorkflowStepId,
 } from "../workflow";
 import type { StepRequests } from "../workspace";
+import { BindingInspector } from "./binding-inspector";
 import { makeBindingsPanel } from "./bindings-panel";
 import { WorkflowSteps } from "./data-workflow";
 import { makeDatasetPanel } from "./dataset-panel";
@@ -112,6 +113,9 @@ export function makeWorkspacePanel(
               <OutputScope session={session} />
               <Query />
             </>
+          )}
+          {step === "bind" && (
+            <BindingInspector host={host} session={session} />
           )}
           <Bindings step={step} go={setStep} onFacts={setFacts} />
           <Dataset step={step} go={setStep} />

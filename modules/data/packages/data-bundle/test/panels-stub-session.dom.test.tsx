@@ -34,6 +34,7 @@ import {
   silentConsole as silent,
 } from "@paged-media/plugin-sdk";
 
+import { BindingInspector } from "../src/panels/binding-inspector";
 import { makeBindingsPanel, queryOptions } from "../src/panels/bindings-panel";
 import { makeDatasetPanel } from "../src/panels/dataset-panel";
 import { makeSourcesPanel } from "../src/panels/sources-panel";
@@ -723,5 +724,142 @@ describe("sources panel — a refused remote URL is said in the panel [data.plug
     expect(add().disabled).toBe(false);
     await click(add());
     expect(p.need("data-data-remote-error").textContent).toMatch(/credentials/);
+  });
+});
+
+// Editor ADR 1245 — the binding inspector over a host whose selection and
+// object model are plain stubs (the unit env's fake object model resolves
+// no page item, so the real session cannot place a property binding there).
+describe("the data workspace's binding inspector [data.workspace]", () => {
+  it("shows the selection's bindings with their value, edits through the object model, removes one", async () => {
+    let selected: { kind: string; id: string }[] = [];
+    const listeners = new Set<(ids: unknown[]) => void>();
+    const props = new Map<string, unknown>([
+      ["kind", "property"],
+      ["query", "q"],
+      ["expr", "MM(weight_mm)"],
+      ["missing", "keepLast"],
+      ["status", "linked"],
+    ]);
+    let bound = true;
+    const writes: unknown[] = [];
+    const objects = {
+      async get(address: string, path: string) {
+        if (!bound || address !== "plugin:media.paged.data/binding/weight")
+          return { kind: "unknown", reason: `no ${address}` };
+        return { kind: "value", value: props.get(path) ?? null };
+      },
+      async set(address: string, path: string, value: unknown) {
+        writes.push({ op: "set", address, path, value });
+        if (path === "expr" && value === "nope(")
+          return {
+            applied: false,
+            reason: "the expression does not parse",
+            undoSteps: 0,
+          };
+        props.set(path, value);
+        emit();
+        return { applied: true, undoSteps: 1 };
+      },
+      async batch(ops: unknown[]) {
+        writes.push(...ops);
+        bound = false;
+        emit();
+        return { applied: true, undoSteps: 1 };
+      },
+    };
+    const changes = new Set<() => void>();
+    const emit = () => {
+      for (const l of changes) l();
+    };
+    // A fresh state on every read, as the real session's getState gives
+    // after a change.
+    const state = stubSession(
+      {},
+      { queries: ["q"], preview: { q: 2 } },
+    ).getState();
+    const session = stubSession({
+      getState: () => ({ ...state }),
+      onDidChange: (l: () => void) => {
+        changes.add(l);
+        return { dispose: () => changes.delete(l) };
+      },
+      placements: async () =>
+        bound ? [{ binding: "weight", address: "textFrame:f1" }] : [],
+      evaluateAt: async (_q: string, expr: string, record: number) => ({
+        display: `${expr}@${record}`,
+        value: null,
+      }),
+    } as unknown as Partial<DataSourceSession>);
+    const inspectorHost = {
+      ...host,
+      selection: {
+        get: () => selected,
+        onDidChange: (l: (ids: unknown[]) => void) => {
+          listeners.add(l);
+          return { dispose: () => listeners.delete(l) };
+        },
+      },
+      objects,
+    } as unknown as BundleHost;
+    function Inspector() {
+      return createElement(BindingInspector, {
+        host: inspectorHost,
+        session,
+      });
+    }
+    const v = await mount(Inspector);
+    expect(v.need("data-data-inspector-empty").textContent).toBe(
+      "Select a frame to see what it is bound to.",
+    );
+    await act(async () => {
+      selected = [{ kind: "textFrame", id: "f1" }];
+      for (const l of listeners) l(selected);
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    const card = v.need("data-data-inspected");
+    expect(card.getAttribute("data-data-inspected")).toBe("weight");
+    expect(card.textContent).toContain("property · from q");
+    expect(card.textContent).toContain("Synced");
+    // The value at the record the navigator shows (0-based 2: record 3).
+    expect(v.need("data-data-inspected-value").textContent).toBe(
+      "Record 3: MM(weight_mm)@2",
+    );
+    // An edit the object model refuses says why; one it takes is written.
+    const expr = v.need("data-data-inspected-expr") as HTMLInputElement;
+    await act(async () => {
+      fireEvent.change(expr, { target: { value: "nope(" } });
+      fireEvent.click(v.need("data-data-inspected-apply"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(v.need("data-data-inspector-refusal").textContent).toBe(
+      "the expression does not parse",
+    );
+    await act(async () => {
+      fireEvent.change(expr, { target: { value: "MM(weight_mm) * 2" } });
+      fireEvent.click(v.need("data-data-inspected-apply"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(props.get("expr")).toBe("MM(weight_mm) * 2");
+    expect(v.find("data-data-inspector-refusal")).toBeNull();
+    // A property's missing policy.
+    await act(async () => {
+      fireEvent.change(v.need("data-data-inspected-missing"), {
+        target: { value: "clear" },
+      });
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(props.get("missing")).toBe("clear");
+    // Removal is a delete through the object model; the selection is then
+    // unbound.
+    await act(async () => {
+      fireEvent.click(v.need("data-data-inspected-remove"));
+      await new Promise<void>((r) => setTimeout(r, 0));
+    });
+    expect(writes.at(-1)).toEqual({
+      op: "delete",
+      address: "plugin:media.paged.data/binding/weight",
+    });
+    expect(v.need("data-data-inspector-unbound")).toBeTruthy();
   });
 });

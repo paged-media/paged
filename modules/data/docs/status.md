@@ -213,7 +213,10 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   the panel rail and every command that raised a data panel open it at that panel's step.
   Choose records opens with the output scope: the query or view the output reads, its records
   and the records of what it is drawn from; Data Merge, Repeat with data and the batch plan
-  read it. The panels stay registered until the workspace holds every part.
+  read it. Bind fields opens with the binding inspector: the selected frames' bindings, their
+  value at the record shown, and their expression, missing policy, sync state and removal,
+  edited through the object model. The panels stay registered until the workspace holds every
+  part.
 - **Data set tools** (Dataset preview panel): a column list for a query; a batch plan per
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a
