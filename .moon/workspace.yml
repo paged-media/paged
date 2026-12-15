@@ -42,6 +42,7 @@ projects:
   extensions: "platform/extensions"
   # Applications
   cli: "apps/cli"
+  desktop: "apps/desktop"
   editor: "apps/editor"
   ml-host: "apps/ml-host"
   server: "apps/server/server"

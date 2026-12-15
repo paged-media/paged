@@ -1,0 +1,78 @@
+# Paged for macOS (apps/desktop, docs/adr/PM-0024): the shell's typecheck and
+# its own tests (the editor's _headers parsed and routed, the command line
+# link planned, the identity pinned). They need neither Electron nor the
+# editor's build, so they run on Linux. Packaging, signing and the start
+# checks of a packaged app are desktop-macos.yml's, nightly through
+# release-dry-run.yml and on every tag through release.yml.
+name: desktop / bun test
+concurrency:
+  # A newer push to a pull request cancels the older run. Main pushes share
+  # one group per event type: a running main run always finishes, and a newer
+  # push replaces the one still waiting, so direct pushes queue at most one.
+  # A re-dispatch on the same wip/* branch cancels its older dispatched run,
+  # running or not: only a work branch's newest commit needs checking.
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || format('{0}-{1}', github.ref, github.event_name) }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' || (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/wip/')) }}
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "apps/desktop/**"
+      # serve.test.ts reads the editor's committed _headers.
+      - "apps/editor/apps/canvas/public/_headers"
+      # verify.mjs and package.mjs check the native slices with these.
+      - "packages/paged/scripts/platforms.mjs"
+      # The notices writer the tests cover (scripts/third-party.mjs uses it).
+      - "tooling/js/npm-notices.mjs"
+      - ".github/workflows/desktop.yml"
+      # The TypeScript base every package's tsconfig extends.
+      - "tsconfig.base.json"
+      # The tool versions (Bun, Node, moon) every job installs.
+      - ".prototools"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "package.json"
+      - "tooling/js/bun-test-setup.ts"
+  pull_request:
+    paths:
+      - "apps/desktop/**"
+      - "apps/editor/apps/canvas/public/_headers"
+      - "packages/paged/scripts/platforms.mjs"
+      - "tooling/js/npm-notices.mjs"
+      - ".github/workflows/desktop.yml"
+      - "tsconfig.base.json"
+      - ".prototools"
+      - "bun.lock"
+      - "bunfig.toml"
+      - "package.json"
+      - "tooling/js/bun-test-setup.ts"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: typecheck + bun test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+      # Bun and Node at the versions in /.prototools, installed by proto.
+      - uses: moonrepo/setup-toolchain@261c62cb5b0f580c7be7c8cd0f023a2e96756095 # v0.6.4
+        with:
+          auto-install: true
+          proto-version: "0.63.1"
+      # Electron 45 downloads its binary on first use, not at install: nothing
+      # here runs it.
+      - name: bun install (root workspace)
+        run: bun install --frozen-lockfile
+      - name: typecheck
+        run: bun run --filter @paged-media/desktop typecheck
+      - name: bun test
+        run: bun run --filter @paged-media/desktop test
+      # The main process bundles (a module it imports that Bun cannot bundle
+      # fails here, not in the macOS packaging job an hour into a release).
+      - name: build the main process
+        run: bun run --filter @paged-media/desktop build

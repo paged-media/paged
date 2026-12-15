@@ -42,6 +42,8 @@ on:
       # it builds: @paged-media/ai and paged-node.
       - "platform/shared/ai/**"
       - "apps/cli/**"
+      # The notices writer of the CLI bundle (apps/cli/scripts/bundle.mjs).
+      - "tooling/js/npm-notices.mjs"
       # paged-node's merge goldens read paged.data's InDesign Data Merge lane.
       - "modules/data/conformance/indesign-merge/**"
       # paged-node's suite (the `cli` job) loads every built-in from source
@@ -87,6 +89,8 @@ on:
       # it builds: @paged-media/ai and paged-node.
       - "platform/shared/ai/**"
       - "apps/cli/**"
+      # The notices writer of the CLI bundle (apps/cli/scripts/bundle.mjs).
+      - "tooling/js/npm-notices.mjs"
       # paged-node's merge goldens read paged.data's InDesign Data Merge lane.
       - "modules/data/conformance/indesign-merge/**"
       # paged-node's suite (the `cli` job) loads every built-in from source

@@ -16,6 +16,7 @@
   "workspaces": {
     "packages": [
       "apps/cli",
+      "apps/desktop",
       "apps/editor",
       "apps/editor/apps/*",
       "apps/editor/packages/*",

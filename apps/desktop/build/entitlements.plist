@@ -1,0 +1,30 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!--
+This file is part of paged (https://paged.media).
+
+paged is free software: you may redistribute it and/or modify it under the
+terms of the GNU Affero General Public License, version 3, as published by
+the Free Software Foundation, OR under the Paged Media Enterprise License
+(PMEL), a commercial license available from And The Next GmbH. Full
+copyright and license information is available in LICENSE.md, distributed
+with this source code.
+
+paged is distributed in the hope that it will be useful, but WITHOUT ANY
+WARRANTY; without even the implied warranty of MERCHANTABILITY or FITNESS
+FOR A PARTICULAR PURPOSE. See the licenses for details.
+
+ @copyright  Copyright (c) And The Next GmbH
+ @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
+
+The hardened runtime's one exception for Electron's executables: V8
+compiles JavaScript and WebAssembly to machine code at run time. The native
+`paged` in Contents/Helpers is signed with the hardened runtime and no
+entitlement (scripts/package.mjs).
+-->
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+  <key>com.apple.security.cs.allow-jit</key>
+  <true/>
+</dict>
+</plist>
