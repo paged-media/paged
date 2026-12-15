@@ -31,7 +31,7 @@ import {
   type HostFacts,
   type PayloadJson,
 } from "./labels";
-import { commitProperties, type PropertyLaneResult } from "./property-lane";
+import { writeProperties, type PropertyLaneResult } from "./property-lane";
 import {
   engineRecordStatus,
   ownRecords,
@@ -659,7 +659,6 @@ export function propertyMethods(ctx: PropertyContext) {
           skipped: {},
           written: {},
           calls: 0,
-          alongside: "unsent",
         };
       }
       const withVisibility = opts.withVisibility ?? false;
@@ -706,7 +705,7 @@ export function propertyMethods(ctx: PropertyContext) {
           opts.ids ? [...opts.ids] : undefined,
         ) ?? []) as PropertyApply[];
       }
-      const result = await commitProperties(
+      const result = await writeProperties(
         host,
         applies,
         Object.fromEntries(ctx.hostOids),

@@ -207,9 +207,10 @@ export async function lowerBinding(env: DataEnv): Promise<void> {
   const before = await prop(env, "frameStrokeWeight");
   m = env.mark();
   await run(env, `${D}.command.lowerBinding`);
-  // ONE write through host.objects, and the first record's 2 mm landed.
+  // ONE write, the engine's property writer (PM-0023 D9), and the first
+  // record's 2 mm landed.
   expect(env.writesSince(m)).toEqual([
-    { door: "objects.batch", op: "set", applied: true },
+    { door: "model", op: "dataApply", applied: true },
   ]);
   expect(await prop(env, "frameStrokeWeight")).toBeCloseTo(2 * MM, 5);
   await env.undo();
@@ -405,17 +406,31 @@ export async function applyDataSetCommand(env: DataEnv): Promise<void> {
   await bindBadge(env);
   await run(env, `${D}.command.captureDataSet`, { name: "Hidden", record: 1 });
   m = env.mark();
-  expect(
-    await run(env, `${D}.command.applyDataSet`, { name: "Hidden" }),
-  ).toEqual({ applied: 1, skipped: {} });
-  // ONE write: one undo step.
+  const applied = await run(env, `${D}.command.applyDataSet`, {
+    name: "Hidden",
+  });
+  if (env.kind === "unit") {
+    engineAbsent(env, m, applied);
+    return;
+  }
+  expect(applied).toEqual({ applied: 1, skipped: {} });
+  // ONE write, the engine's data set writer (PM-0023 D9): one undo step.
   expect(env.writesSince(m)).toEqual([
-    { door: "mutate", op: "batch", applied: true },
+    { door: "model", op: "dataApply", applied: true },
   ]);
-  if (env.kind !== "headless") return;
   expect(await prop(env, "elementVisible")).toBe(false);
   await env.undo();
   expect(await prop(env, "elementVisible")).toBe(true);
+}
+
+/** The fake editor runs no script: the engine's data set writer (its
+ *  document's `dataApply`) is not there to answer, and the apply says so,
+ *  every variable skipped with the reason, instead of writing. */
+function engineAbsent(env: DataEnv, m: number, applied: unknown): void {
+  const r = applied as { applied: number; skipped: Record<string, string> };
+  expect(r.applied).toBe(0);
+  expect(r.skipped.badge).toContain("the engine refused the data set");
+  expect(env.writesSince(m)).toEqual([]);
 }
 
 export async function applyDataSet(env: DataEnv): Promise<void> {
@@ -424,12 +439,12 @@ export async function applyDataSet(env: DataEnv): Promise<void> {
   await invoke(env, `${D}.captureDataSet`, { name: "Shown", record: 0 });
   await invoke(env, `${D}.captureDataSet`, { name: "Hidden", record: 1 });
   const m = env.mark();
-  expect(await invoke(env, `${D}.applyDataSet`, { name: "Hidden" })).toEqual({
-    applied: 1,
-    skipped: {},
-  });
-  expect(env.writesSince(m)).toHaveLength(1);
-  if (env.kind === "headless") {
+  const applied = await invoke(env, `${D}.applyDataSet`, { name: "Hidden" });
+  if (env.kind === "unit") {
+    engineAbsent(env, m, applied);
+  } else {
+    expect(applied).toEqual({ applied: 1, skipped: {} });
+    expect(env.writesSince(m)).toHaveLength(1);
     expect(await prop(env, "elementVisible")).toBe(false);
     await invoke(env, `${D}.applyDataSet`, { name: "Shown" });
     expect(await prop(env, "elementVisible")).toBe(true);

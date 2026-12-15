@@ -18,9 +18,11 @@
 
 //! The set planner at the value level (engine ADR 1319): the ONE mutation a
 //! write of `value` to `path` on an address plans, or why there is none.
-//! `paged.set` reaches it with a JavaScript value converted here first; a
-//! second runtime (an adapter's object model, a command line) reaches it with
-//! JSON, and plans exactly what `paged.set` would.
+//! `paged.set` reaches it with a JavaScript value converted first
+//! (`paged_script::plan` is this module); a second runtime (an adapter's
+//! object model, a command line) and the data property writer
+//! ([`crate::property`], PM-0023 D9) reach it with JSON, and plan exactly
+//! what `paged.set` would.
 
 use paged_canvas::channel::Mutation;
 use paged_canvas::element_selection::ElementId;
@@ -269,9 +271,7 @@ fn json_point(v: &serde_json::Value) -> Option<[f32; 2]> {
 
 /// One anchor in its script spellings: `[x, y]` (a corner) or
 /// `{ anchor, left?, right? }` (a missing handle sits on the anchor).
-pub(crate) fn json_anchor(
-    v: &serde_json::Value,
-) -> Option<paged_mutate::operation::PathAnchorSpec> {
+pub fn json_anchor(v: &serde_json::Value) -> Option<paged_mutate::operation::PathAnchorSpec> {
     if v.is_array() {
         let p = json_point(v)?;
         return Some(paged_mutate::operation::PathAnchorSpec {

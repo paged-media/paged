@@ -208,15 +208,20 @@ describe.skipIf(!ready && !required)(
       await s.registerCsvSource("products", CSV2);
       await s.refreshData();
       const mutate = vi.spyOn(host.document, "mutate");
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       expect(await s.refreshFields()).toBe(1);
-      // ONE write: the Set (the session label rides it in the same batch).
-      expect(mutate).toHaveBeenCalledTimes(1);
+      // ONE write, the engine's (PM-0023 D9): the Set, with the session label
+      // in the same undo step; the session sends no batch of its own.
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(0);
       expect(await contents(h)).toBe("Alpha Two");
       expect(await allText(host)).toContain("Alpha Two");
       // Nothing changed: no write at all.
       expect(await s.refreshFields()).toBe(0);
-      expect(mutate).toHaveBeenCalledTimes(1);
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(mutate).toHaveBeenCalledTimes(0);
       mutate.mockRestore();
+      engineWrite.mockRestore();
 
       await host.document.undo();
       expect(await contents(h)).toBe("Alpha");
@@ -330,8 +335,10 @@ describe.skipIf(!ready && !required)(
       const r = await s.applyProperties({ record: 0 });
       expect(r.applied).toBe(1);
       expect(r.undoSteps).toBe(1);
-      // One query (the target), one swatches read, one batch — the create rides it.
-      expect(r.calls).toBe(3);
+      // One host call (PM-0023 D9): the engine's property writer resolves the
+      // target, reads the swatches and mints the new one in the apply's batch
+      // (was: one query, one swatches read, one batch).
+      expect(r.calls).toBe(1);
       expect(mutate).not.toHaveBeenCalled();
       expect(
         (
@@ -352,7 +359,7 @@ describe.skipIf(!ready && !required)(
       );
     });
 
-    it("a table rule writes appliedCellStyle on cell: addresses, its style created in the same batch: ONE undo step [data.rule.authoring]", async () => {
+    it("a table rule writes appliedCellStyle on cell: addresses, its style created in the same batch, by the engine's one rule writer: ONE undo step [data.rule.authoring]", async () => {
       const mod = await loadBundleModule();
       const { h, host, s } = await open(mod);
       await seed(s);
@@ -385,8 +392,11 @@ describe.skipIf(!ready && !required)(
       const before = await h.objects.get(cell, "appliedCellStyle");
       const batch = vi.spyOn(host.objects, "batch");
       const mutate = vi.spyOn(host.document, "mutate");
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       expect(await s.applyRule("r")).toBe(1);
-      expect(batch).toHaveBeenCalledTimes(1);
+      // PM-0023 D9: one handover to the engine, which writes it.
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(batch).not.toHaveBeenCalled();
       expect(mutate).not.toHaveBeenCalled();
       expect(
         ((await h.objects.get(cell, "appliedCellStyle")) as { value: unknown })

@@ -43,11 +43,16 @@
 pub mod barcode;
 pub mod catalogue;
 pub mod compose;
+pub mod data_set;
 pub mod flow;
 pub mod image;
 pub mod lowered;
+pub mod property;
+pub mod rule;
+pub mod set_plan;
 pub mod table;
 pub mod template;
+pub mod variable;
 pub mod write;
 
 use std::collections::BTreeMap;

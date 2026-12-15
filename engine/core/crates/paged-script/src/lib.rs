@@ -97,9 +97,9 @@ mod labels;
 mod text_ops;
 use text_ops::{paged_delete_range, paged_find, paged_find_replace, paged_insert_text};
 mod path_ops;
-/// The set planner at the value level (engine ADR 1319).
-pub mod plan;
 use paged_canvas::{CanvasModel, PageId};
+/// The set planner at the value level (engine ADR 1319; `paged_merge::set_plan`).
+pub use paged_merge::set_plan as plan;
 use path_ops::*;
 use plan::SetRefusal;
 use serde::{Deserialize, Serialize};

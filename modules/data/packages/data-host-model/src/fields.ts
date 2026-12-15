@@ -16,21 +16,20 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Pure translators for the v43 in-text-variable + image-placement + rule lanes
-// (D-01 / D-14 / D-13). ZERO binding/expression semantics live here (CLAUDE.md
-// hard rule): the Rust engine has ALREADY resolved every display string, image
-// reference, fit, and rule-firing decision; this turns those decided values into
-// host Mutations. Data in, mutations out.
+// Pure translators for the v43 in-text-variable and image-placement lanes
+// (D-01 / D-14). ZERO binding/expression semantics live here (CLAUDE.md hard
+// rule): the Rust engine has ALREADY resolved every display string, image
+// reference and fit; this turns those decided values into host Mutations. Data
+// in, mutations out. A fired rule's style is written by the engine's one rule
+// writer (`paged_merge::rule`, PM-0023 D9); `RuleTarget` names where.
 //
 // The shapes are the wire `Mutation` discriminated union (insertField /
-// setFieldValue / placeImage / applyStyle / setElementProperty), so the
-// type-checker pins us to the real op vocabulary — no FieldKind/StyleScope named
-// import needed (the union inlines them).
+// setFieldValue / placeImage), so the type-checker pins us to the real op
+// vocabulary — no FieldKind named import needed (the union inlines it).
 
-import type { Mutation, Value } from "@paged-media/plugin-api";
+import type { Mutation } from "@paged-media/plugin-api";
 
 import type { ImageReference, LoweredImage } from "./lowered";
-import type { RuleApplication } from "./rule";
 
 // ── D-01 — in-text variable placeholders ────────────────────────────────────
 
@@ -39,41 +38,6 @@ import type { RuleApplication } from "./rule";
  *  to the calling plugin's own namespace, so a paged.data refresh can only ever
  *  see and re-resolve ITS OWN fields. */
 export const FIELD_PLUGIN = "media.paged.data";
-
-/** Insert a tagged placeholder field for a variable binding (D-01). `key` is the
- *  binding id (the refresh loop resolves a `{plugin, key}` back to its binding);
- *  `value` is the engine-resolved display (null ⇒ the field shows its `<key>`
- *  token until refreshed).
- *
- *  `offset` is caller-supplied, in core's field convention: chars of the
- *  story's runs, no paragraph separators. The bundle takes it from the user's
- *  caret (C-9) when there is one, else story start.
- *
- *  `contentOffset` (engine protocol 69) is the same point in the CARET unit
- *  (UTF-8 bytes of the runs plus one `\n` per paragraph boundary): a v69
- *  engine converts it against the story at apply time and ignores `offset`;
- *  an older engine ignores `contentOffset` and uses `offset`. So a caller
- *  holding a caret passes it as both, and either engine does its best. */
-export function insertFieldMutation(
-  storyId: string,
-  offset: number,
-  key: string,
-  value: string | null,
-  contentOffset?: number,
-): Mutation {
-  return {
-    op: "insertField",
-    args: {
-      storyId,
-      offset,
-      field: {
-        placeholder: { plugin: FIELD_PLUGIN, key, value: value ?? undefined },
-      },
-      // Typed since plugin-api 0.2.41 (protocol 69); an older engine ignores it.
-      ...(contentOffset !== undefined ? { contentOffset } : {}),
-    },
-  } as Mutation;
-}
 
 /** Re-resolve an existing placeholder field to a new value (D-01). `offset` is a
  *  FRESH-READ address from `placeholders()` (re-enumerate before each write
@@ -219,46 +183,11 @@ export function placeableUri(reference: ImageReference): string | null {
 
 // ── D-13 — data-driven rule application ─────────────────────────────────────
 
-/** A character-range applyStyle for a story (the paragraph/character rule path).
- *  `scope` selects whether the named style is a paragraph or character style. */
-function applyStyleMutation(
-  storyId: string,
-  start: number,
-  end: number,
-  style: string,
-  scope: "paragraph" | "character",
-): Mutation {
-  return { op: "applyStyle", args: { storyId, start, end, style, scope } };
-}
-
-/** A per-cell appliedCellStyle for a lowered-table cell (the table rule path):
- *  `setElementProperty { NodeId::TableCell, appliedCellStyle }` — the S-04
- *  composition (no new wire). The named cell style must already exist (the
- *  caller `createCellStyle`s it once). */
-function appliedCellStyleMutation(
-  storyId: string,
-  tableId: string,
-  row: number,
-  col: number,
-  styleName: string,
-): Mutation {
-  return {
-    op: "setElementProperty",
-    args: {
-      elementId: {
-        kind: "tableCell",
-        id: { story_id: storyId, table_id: tableId, row, col },
-      },
-      path: "appliedCellStyle",
-      value: { type: "text", value: styleName } satisfies Value,
-    },
-  };
-}
-
 /** The address a fired rule applies its style to. The engine decided WHICH
- *  records fired (`evaluate_rule`); the host decides WHERE — a story range, or a
- *  table column over the fired rows. Caller-supplied (resolved from the bound
- *  region's lowered geometry), never inferred here. */
+ *  records fired (`evaluate_rule`); the target names WHERE — a story range, a
+ *  paragraph per record, or a table column over the fired rows (the engine's
+ *  rule writer reads the same shape, `paged_merge::lowered`). Caller-supplied
+ *  (resolved from the bound region's lowered geometry), never inferred here. */
 export type RuleTarget =
   | { kind: "storyRange"; storyId: string; start: number; end: number }
   | { kind: "storyParagraphs"; storyId: string; firstParagraph: number }
@@ -269,102 +198,3 @@ export type RuleTarget =
       col: number;
       headerRows: number;
     };
-
-/** One paragraph's character range in its story, read live by the caller
- *  (`[start, end)` in core's offset space, where a break is not a character). */
-export interface ParagraphRange {
-  start: number;
-  end: number;
-}
-
-/** The character range of each paragraph of a story read through
- *  `storyContent`, in core's story offset space: run texts are contiguous and
- *  a paragraph break is NOT a character (core paged-mutate
- *  apply/paragraph.rs, "the paragraph break is not a character here"; the
- *  placeholder offsets count the same way). Counted in Unicode scalar values,
- *  as core counts `chars()`. */
-export function paragraphRanges(
-  paragraphs: readonly { runs: readonly { text: string }[] }[],
-): ParagraphRange[] {
-  const out: ParagraphRange[] = [];
-  let at = 0;
-  for (const p of paragraphs) {
-    let len = 0;
-    for (const r of p.runs) len += [...r.text].length;
-    out.push({ start: at, end: at + len });
-    at += len;
-  }
-  return out;
-}
-
-/** Translate a fired rule into host Mutations (D-13). Pure: the engine's
- *  `fires`/`apply` decided everything; this is op shaping.
- *
- *  - `storyRange` + a character/paragraph action: one `applyStyle` over the
- *    range when ANY record fired, none when none did.
- *  - `storyParagraphs` + a character/paragraph action: one `applyStyle` per
- *    fired record, over the paragraph that holds it (record i is paragraph
- *    `firstParagraph + i`; `paragraphs` are the story's live ranges). A record
- *    past the story's last paragraph is skipped.
- *  - `tableColumn` + a cell action: one `appliedCellStyle` per fired record's
- *    cell (the record index offset past the header rows). */
-export function ruleMutations(
-  rule: RuleApplication,
-  target: RuleTarget,
-  paragraphs: readonly ParagraphRange[] = [],
-): Mutation[] {
-  const { apply, fires } = rule;
-  if (apply.kind === "character" || apply.kind === "paragraph") {
-    if (target.kind === "storyRange") {
-      if (fires.length === 0) return [];
-      return [
-        applyStyleMutation(
-          target.storyId,
-          target.start,
-          target.end,
-          apply.name,
-          apply.kind,
-        ),
-      ];
-    }
-    if (target.kind === "storyParagraphs") {
-      const out: Mutation[] = [];
-      for (const recordIndex of fires) {
-        const p = paragraphs[target.firstParagraph + recordIndex];
-        if (!p) continue;
-        out.push(
-          applyStyleMutation(
-            target.storyId,
-            p.start,
-            p.end,
-            apply.name,
-            apply.kind,
-          ),
-        );
-      }
-      return out;
-    }
-    return [];
-  }
-  // Table style action → per-cell over the fired rows of the target column.
-  if (target.kind !== "tableColumn") return [];
-  return fires.map((recordIndex) =>
-    appliedCellStyleMutation(
-      target.storyId,
-      target.tableId,
-      recordIndex + target.headerRows,
-      target.col,
-      apply.name,
-    ),
-  );
-}
-
-/** The `createCellStyle` mutation to mint a rule's table style by name once
- *  (idempotent at the host: re-creating an existing self id is a no-op there).
- *  Paragraph/character rules use their named style as-is (assumed to exist). */
-export function createRuleCellStyle(styleName: string): Mutation {
-  return {
-    op: "createCellStyle",
-    args: { selfId: styleName, name: styleName },
-  };
-}

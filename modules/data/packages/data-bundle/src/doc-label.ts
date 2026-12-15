@@ -162,6 +162,11 @@ const WRAPPABLE = new Set(["setFieldValue", "insertField", "set"]);
  * The caller's options (`amend`, a step's `label`) ride every send: the
  * batch that carries the label joins and names the step the write would
  * have.
+ *
+ * A write the engine's own writer makes (`doc.dataApply({ lowered })` on
+ * `host.model`, PM-0023 D9) carries it too: the handover names it as
+ * `docLabel`, the engine sets it after the write in the same undo step and
+ * says whether it took it (`label: "written" | "refused"`).
  */
 export function labelRider(
   host: BundleHost,
@@ -201,6 +206,45 @@ export function labelRider(
     if (bare.applied) state.refused();
     return bare;
   };
+  const engineDoc = <D extends object>(d: D): D =>
+    new Proxy(d, {
+      get(target, prop, receiver) {
+        const v = Reflect.get(target, prop, receiver);
+        if (prop !== "dataApply" || typeof v !== "function")
+          return typeof v === "function" ? v.bind(target) : v;
+        return async (o: { lowered?: Record<string, unknown> } | undefined) => {
+          const hash = state.pending();
+          if (!hash || !o?.lowered) return v.call(target, o);
+          const { args } = labelMutation(
+            hash,
+            key,
+            state.recipe?.() ?? undefined,
+          ) as { args: { key: string; value: string } };
+          const out = (await v.call(target, {
+            ...o,
+            lowered: { ...o.lowered, docLabel: args },
+          })) as { label?: string } | null;
+          if (out?.label === "written") state.written(hash);
+          else if (out?.label === "refused") state.refused();
+          return out;
+        };
+      },
+    });
+  const model = (host as { model?: BundleHost["model"] }).model;
+  const ridden =
+    model && typeof model === "object"
+      ? new Proxy(model, {
+          get(target, prop, receiver) {
+            const v = Reflect.get(target, prop, receiver);
+            if (prop !== "activeDocument" || typeof v !== "function")
+              return typeof v === "function" ? v.bind(target) : v;
+            return async (...a: unknown[]) => {
+              const d = await v.apply(target, a);
+              return d && typeof d === "object" ? engineDoc(d) : d;
+            };
+          },
+        })
+      : model;
   // A host without a document surface (a headless or partial one) is used
   // as it is.
   if (!doc || typeof doc !== "object") return host;
@@ -214,6 +258,7 @@ export function labelRider(
   return new Proxy(host, {
     get(target, prop, receiver) {
       if (prop === "document") return document;
+      if (prop === "model") return ridden;
       return Reflect.get(target, prop, receiver);
     },
   });

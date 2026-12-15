@@ -62,9 +62,7 @@ import type {
 
 import {
   FIELD_PLUGIN,
-  backToFront,
-  dataSetPlan,
-  fieldWriteMutation,
+  oidSelector,
   visibilityTarget,
   type DataSetApply,
   type DataSetTargets,
@@ -173,14 +171,13 @@ import {
 } from "./refresh";
 import {
   commitDataSet,
+  commitFieldValues,
   commitLoweredBarcode,
   commitLoweredImage,
   commitLoweredTable,
   commitLoweredVariable,
   commitLoweredVariables,
-  commitLoweredVisibility,
   commitRule,
-  failedBatchChild,
   frameStory,
   resolveElementId,
   type LowerContext,
@@ -1834,30 +1831,27 @@ export function createSession(
       variable?: string;
     }[],
   ): Promise<number> {
-    if (writes.length > 0) await settleLabel();
-    let pending = backToFront(writes);
-    const rejected = (w: (typeof pending)[number], err: unknown) =>
+    if (writes.length === 0) return 0;
+    await settleLabel();
+    // PM-0023 D9: the engine's variable writer orders and batches them.
+    const out = await commitFieldValues(host, writes);
+    const rejected = (
+      w: { key: string; story: string; offset: number },
+      err: unknown,
+    ) =>
       report({
         level: "error",
         source,
         binding: w.key,
-        message: `the host rejected the field write at ${w.storyId}:${w.offset} (${errText(err)})`,
+        message: `the host rejected the field write at ${w.story}:${w.offset} (${errText(err)})`,
       });
-    while (pending.length > 0) {
-      const ops = pending.map((w) => fieldWriteMutation(w, w.value));
-      const out = await host.document.mutate(
-        ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
-      );
-      if (out.applied) return pending.length;
-      const child = ops.length === 1 ? 0 : failedBatchChild(out.error);
-      if (child === null || child >= pending.length) {
-        for (const w of pending) rejected(w, out.error);
-        return 0;
-      }
-      rejected(pending[child]!, out.error);
-      pending = pending.filter((_, i) => i !== child);
+    if ("error" in out) {
+      for (const w of writes)
+        rejected({ key: w.key, story: w.storyId, offset: w.offset }, out.error);
+      return 0;
     }
-    return 0;
+    for (const w of out.skipped) rejected(w, w.error);
+    return out.written;
   }
 
   /** The host's currently-consented origins; [] when the door is unavailable
@@ -4080,54 +4074,16 @@ export function createSession(
       try {
         const applies = (e.apply_data_set(name) as DataSetApply[] | null) ?? [];
         // The engine decided WHAT; the host knows WHERE. Resolve each applicable
-        // row's address from the live document, then commit the lot as ONE batch.
+        // row's address from the live document, then hand the lot to the
+        // engine's data set writer: ONE batch, one undo step (DAT-2).
         const targets = await resolveDataSetTargets(applies);
-        const plan = dataSetPlan(
-          applies.filter((a) => a.kind !== "property"),
-          targets,
-        );
-        // ADR 558: the property rows — any property of any object — in ONE
-        // host.objects batch, and the field and visibility writes in that
-        // same batch as typed core commands: one undo step (DAT-2).
-        const propertyRows = applies.filter(
-          (a) =>
-            a.kind === "property" &&
-            a.applicable &&
-            (a as { property?: unknown }).property,
-        ) as unknown as {
-          variable: string;
-          property: import("../../data-host-model/src").LoweredProperty;
-        }[];
-        let result = { applied: 0, skipped: { ...plan.skipped } };
-        let fieldsWritten = false;
-        if (propertyRows.length > 0) {
-          const { commitProperties } = await import("./property-lane");
-          const r = await commitProperties(
-            host,
-            propertyRows.map((a) => ({
-              binding: a.variable,
-              property: a.property,
-            })),
-            Object.fromEntries(hostOids),
-            `Apply data set "${name}"`,
-            plan.ops,
-          );
-          if (r.alongside === "applied") {
-            fieldsWritten = true;
-            result.applied += plan.ops.length;
-          }
-          result.applied += Object.keys(r.written).length;
-          Object.assign(result.skipped, r.skipped);
+        const hosts: Record<string, string> = {};
+        for (const a of applies) {
+          const oid = hostOids.get(a.variable);
+          if (oid && a.property?.target === "host")
+            hosts[a.variable] = oidSelector(oid);
         }
-        if (!fieldsWritten && plan.ops.length > 0) {
-          // No batch carried the field writes (no property row wrote, or
-          // the host has no typed core commands): their own one batch.
-          const fields = await commitDataSet(host, plan);
-          result = {
-            applied: result.applied + fields.applied,
-            skipped: { ...result.skipped, ...fields.skipped },
-          };
-        }
+        const result = await commitDataSet(host, applies, targets, hosts);
         state.status = "ready";
         if (result.applied > 0) {
           appliedSet = name;
@@ -4506,13 +4462,6 @@ export function createSession(
               `image binding "${id}" has no bound rectangle target — define it via addImageBinding`,
             );
           }
-        } else if (lowered?.kind === "visibility") {
-          // §9.8: show/hide the bound element via its own elementVisible property.
-          const tgt = visibilityTargets.get(id);
-          const el = tgt?.kind
-            ? visibilityTarget(tgt.kind, tgt.elementId)
-            : null;
-          await commitLoweredVisibility(host, lowered as never, el, lowerCtx);
         }
         state.status = "ready";
         state.message = tr(STATUS.lowered, { id });
@@ -4815,7 +4764,7 @@ export function createSession(
       }
       const e = await ensureEngine();
       const result = e.evaluate_rule(ruleId, meta.query) as RuleResult;
-      return commitRule(host, result, meta.target);
+      return commitRule(host, result, meta.target, ruleId);
     },
 
     async paginateChain(bindingId, storyId) {

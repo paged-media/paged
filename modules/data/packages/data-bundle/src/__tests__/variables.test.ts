@@ -1,11 +1,12 @@
 // The §9.8 visibility lane and the §9.9 data-set lane wired through the SESSION
-// against a capturing fake host + a fake engine. The pure translation is proven
-// in data-host-model/src/__tests__/variables.test.ts; this pins the bundle
-// ORCHESTRATION and, above all, the two claims that are only true end-to-end:
+// against a capturing fake host + a fake engine. The engine's writers are
+// proven in engine/core paged-script tests/it (data_variable.rs, data_set.rs);
+// this pins the bundle ORCHESTRATION and, above all, the two claims that are
+// only true end-to-end:
 //
 //   1. the C-9 caret decides WHERE a new variable field lands — both branches;
-//   2. switching a data set costs the user ONE undo step, MEASURED as the count
-//      of `host.document.mutate` calls the session makes.
+//   2. switching a data set costs the user ONE undo step: ONE handover to the
+//      engine's data set writer, no `host.document.mutate` at all.
 
 import { describe, expect, it, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
@@ -45,6 +46,38 @@ interface FakeOpts {
 function fakeHost(opts?: FakeOpts) {
   const mutations: Mutation[] = [];
   let mutateCalls = 0;
+  /** What the engine's variable writer was handed (`doc.dataApply`). */
+  const handed: {
+    variables: { key: string }[];
+    story?: string;
+    offset?: number;
+    caret?: number;
+    frame?: string;
+    page?: string;
+  }[] = [];
+  /** What the engine's data set writer was handed. */
+  const sets: DataSetHandover[] = [];
+  const doc = {
+    dataApply: async ({
+      lowered,
+    }: {
+      lowered: (typeof handed)[number] | DataSetHandover;
+    }) => {
+      if ("kind" in lowered && lowered.kind === "dataSet")
+        return answerDataSet(sets, lowered);
+      lowered = lowered as (typeof handed)[number];
+      handed.push(lowered);
+      return {
+        placed: lowered.variables.map((v) => ({
+          key: v.key,
+          story:
+            lowered.story ??
+            (lowered.frame ? `story-of-${lowered.frame}` : "story-new"),
+          offset: lowered.caret ?? lowered.offset ?? 0,
+        })),
+      };
+    },
+  };
   const text: Record<string, unknown> = {
     measureString: async () => ({ advance: 0, ascender: 0, descender: 0 }),
   };
@@ -62,6 +95,7 @@ function fakeHost(opts?: FakeOpts) {
       requestConsent: async () => ({ granted: [], denied: [] }),
     },
     text,
+    model: { activeDocument: async () => doc },
     document: {
       onWillSave: () => ({ dispose() {} }),
       mutate: async (m: Mutation) => {
@@ -105,7 +139,43 @@ function fakeHost(opts?: FakeOpts) {
       onDidChange: () => ({ dispose() {} }),
     },
   } as unknown as BundleHost;
-  return { host, mutations, calls: () => mutateCalls };
+  return { host, mutations, handed, sets, calls: () => mutateCalls };
+}
+
+interface DataSetHandover {
+  kind: "dataSet";
+  applies: { variable: string; kind: string }[];
+  targets: {
+    fields: Record<string, { storyId: string; offset: number }>;
+    frames: Record<string, string>;
+    elements: Record<string, string>;
+  };
+  hosts: Record<string, string>;
+}
+
+/** The fake engine's data set writer: a row with a target is written, one
+ *  without is skipped, as `paged_merge::data_set` reports. */
+function answerDataSet(sets: DataSetHandover[], lowered: DataSetHandover) {
+  sets.push(lowered);
+  const written: Record<string, number> = {};
+  const skipped: Record<string, string> = {};
+  for (const a of lowered.applies) {
+    const t = lowered.targets;
+    const at =
+      a.kind === "text"
+        ? t.fields[a.variable]
+        : a.kind === "image"
+          ? t.frames[a.variable]
+          : t.elements[a.variable];
+    if (at) written[a.variable] = 1;
+    else skipped[a.variable] = "no placeholder field for this variable";
+  }
+  return {
+    applied: Object.keys(written).length,
+    undoSteps: 1,
+    written,
+    skipped,
+  };
 }
 
 function fakeEngine(over?: Partial<DataEngineLike>): DataEngineLike {
@@ -180,15 +250,14 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
 
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as {
-      args: { storyId: string; offset: number };
-    };
-    expect(inserted.args).toMatchObject({ storyId: "s7", offset: 42 });
-    // ...and it did NOT need to mint a frame: ONE mutate call, one undo step.
-    expect(fake.calls()).toBe(1);
+    // The engine's variable writer is handed the caret point, in the caret's
+    // unit — ONE call, one undo step, and no batch of the session's own.
+    expect(fake.handed).toHaveLength(1);
+    expect(fake.handed[0]).toMatchObject({ story: "s7", caret: 42 });
+    expect(fake.calls()).toBe(0);
   });
 
-  it("falls back to story start when the host reports the door but injects none", async () => {
+  it("falls back to the selected frame when the host reports the door but injects none", async () => {
     // The exact shape of an out-of-date host: supports() says yes (or the
     // capability list is stale) but host.text has no caret member.
     const fake = fakeHost({
@@ -198,13 +267,11 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
     const s = await sessionWith(fake.host, engine());
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as {
-      args: { storyId: string; offset: number };
-    };
-    expect(inserted.args.offset).toBe(0);
+    expect(fake.handed[0]).toMatchObject({ frame: "f1" });
+    expect(fake.handed[0]!.caret).toBeUndefined();
   });
 
-  it("falls back to story start when the host does not support text.caret@1", async () => {
+  it("falls back to the selected frame when the host does not support text.caret@1", async () => {
     const fake = fakeHost({
       supports: (f) => f !== "text.caret@1",
       // A caret reader is PRESENT but uncapable-gated — it must not be consulted.
@@ -214,10 +281,8 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
     const s = await sessionWith(fake.host, engine());
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
-    const inserted = fake.mutations.find((m) => m.op === "insertField") as {
-      args: { storyId: string; offset: number };
-    };
-    expect(inserted.args.offset).toBe(0);
+    expect(fake.handed[0]).toMatchObject({ frame: "f1" });
+    expect(fake.handed[0]!.story).toBeUndefined();
   });
 
   it("ignores a caret that is in a DIFFERENT story than the pinned one", async () => {
@@ -235,32 +300,21 @@ describe("data_lower_variable_caret placement (C-9 / the D-01 residual)", () => 
       "pinned-story",
     );
     expect(placed).toEqual({ storyId: "pinned-story", offset: 0 });
+    expect(fake.handed[0]).toMatchObject({ story: "pinned-story", offset: 0 });
+    expect(fake.handed[0]!.caret).toBeUndefined();
     void s;
   });
 
-  it("the mint-a-frame path is ONE mutate: frame + field in one batch, story by handle (RFI D-16)", async () => {
-    // No caret, no selection ⇒ the bundle mints a frame and inserts the field
-    // in ONE batch (one undo step): `bindCreated` names the frame and a
-    // `storyId` of `$h:frame` addresses the story it mints (core C-15). It
-    // was two mutates, plus a hitTest to find the new story.
+  it("with no caret and no selection the engine mints the frame on the active page, in one call", async () => {
+    // No caret, no selection ⇒ the engine's writer mints a frame on the active
+    // page and places the variable in it, one batch, one undo step.
     const fake = fakeHost({ caret: () => null, selection: () => [] });
     const s = await sessionWith(fake.host, engine());
     s.addVariableBinding("Name", "anchor", "q1", "name");
     await s.lowerBinding("Name");
-    expect(fake.calls()).toBe(1);
-    const batch = fake.mutations[0] as {
-      op: string;
-      args: { ops: Mutation[] };
-    };
-    expect(batch.op).toBe("batch");
-    expect(batch.args.ops.map((m) => m.op)).toEqual([
-      "insertTextFrame",
-      "bindCreated",
-      "insertField",
-    ]);
-    expect(
-      (batch.args.ops[2] as { args: { storyId: string } }).args.storyId,
-    ).toBe("$h:frame");
+    expect(fake.calls()).toBe(0);
+    expect(fake.handed).toHaveLength(1);
+    expect(fake.handed[0]).toMatchObject({ page: "p1" });
   });
 });
 
@@ -327,35 +381,35 @@ describe("data_dataset_apply session lane (§9.9)", () => {
     return { fake, s };
   }
 
-  it("MEASURES the undo cost: switching a data set is ONE mutate call", async () => {
+  it("MEASURES the undo cost: switching a data set is ONE engine handover", async () => {
     const { fake, s } = await wired();
     const result = await s.applyDataSet("Beta");
 
     expect(result.applied).toBe(3);
     expect(result.skipped).toEqual({});
-    // THREE variables moved. The host was asked ONCE. That is one undo step.
-    expect(fake.calls()).toBe(1);
-    expect(fake.mutations[0].op).toBe("batch");
-    const ops = (fake.mutations[0].args as { ops: Mutation[] }).ops;
-    expect(ops.map((o) => o.op)).toEqual([
-      "setFieldValue",
-      "placeImage",
-      "setElementProperty",
+    // THREE variables moved. The engine's writer was handed them ONCE, in one
+    // batch: one undo step; the module wrote nothing itself.
+    expect(fake.sets).toHaveLength(1);
+    expect(fake.calls()).toBe(0);
+    expect(fake.sets[0]!.applies.map((a) => a.variable)).toEqual([
+      "Name",
+      "Photo",
+      "Badge",
     ]);
+    expect(fake.sets[0]!.targets.frames).toEqual({ Photo: "u55" });
+    expect(fake.sets[0]!.targets.elements).toEqual({ Badge: "rectangle:u77" });
   });
 
   it("reads the placeholder offset FRESH rather than from the place-time cache", async () => {
     const { fake, s } = await wired();
     await s.applyDataSet("Beta");
-    const ops = (fake.mutations[0].args as { ops: Mutation[] }).ops;
     // 12 is what placeholders() answers NOW, not the 0 a first insert used.
-    expect(ops[0]).toEqual({
-      op: "setFieldValue",
-      args: { storyId: "s1", offset: 12, value: "Beta" },
+    expect(fake.sets[0]!.targets.fields).toEqual({
+      Name: { storyId: "s1", offset: 12 },
     });
   });
 
-  it("skips — with a reason — a variable whose address cannot be resolved", async () => {
+  it("skips — with the engine's reason — a variable whose address cannot be resolved", async () => {
     const fake = fakeHost({ placeholders: () => [] }); // the field was never placed
     const s = await sessionWith(fake.host, engineWithSets());
     s.addImageBinding("Photo", "u55", "q1", "photo");
@@ -363,6 +417,7 @@ describe("data_dataset_apply session lane (§9.9)", () => {
       kind: "rectangle",
     });
     const result = await s.applyDataSet("Beta");
+    expect(fake.sets[0]!.targets.fields).toEqual({});
     expect(result.applied).toBe(2);
     expect(Object.keys(result.skipped)).toEqual(["Name"]);
     expect(result.skipped.Name).toContain("no placeholder field");

@@ -299,6 +299,12 @@ describe.skipIf(!RUN_BUDGETS)(
     // Labelled (editor ADR 291): the applied snapshot's session version is
     // written before the write that carries its label: +2 parts.write, +1
     // supports, +1 payload +1 sync_report (a save's work, moved forward).
+    // One writer (PM-0023 D9, data ADR 551 amendment 2026-12-14): the hundred
+    // values go to the engine's variable writer in ONE `doc.dataApply` on
+    // `host.model`, which orders them back to front, writes them as one
+    // batch and sets the session label in the same undo step: the mutate
+    // leaves and `model.activeDocument` is one call (hostCalls unchanged),
+    // mutates 1 → 0, mutation ops 101 → 0; still one undo step.
     const W2: Measured = onTextVariables(
       onLabelled(
         {
@@ -318,7 +324,7 @@ describe.skipIf(!RUN_BUDGETS)(
         },
         { mutationOps: 101, hostCalls: 6, wasmCalls: 4 },
       ),
-      { hostCalls: LABELLED ? 5 : 4 },
+      { hostCalls: LABELLED ? 5 : 4, mutates: 0, mutationOps: 0 },
     );
     it("W2 refreshes 100 fields in one story [data.perf.gates]", async () => {
       h = await openDataHost();
@@ -425,6 +431,11 @@ describe.skipIf(!RUN_BUDGETS)(
     // 20 steps), the two part writes and the label op the write carries
     // (mutationOps 21 → 40; hostCalls 23 → 102). Step 20 wraps to record 0,
     // the default, which drops the record again.
+    // One writer (PM-0023 D9, data ADR 551 amendment 2026-12-14): each step's
+    // value goes to the engine's variable writer through `doc.dataApply` on
+    // `host.model`, the label in the same undo step: per step the mutate
+    // leaves and `model.activeDocument` is one call (hostCalls unchanged),
+    // mutates 20 → 0, mutation ops 40 → 0; still one undo step per step.
     const W3: Measured = onTextVariables(
       onLabelled(
         {
@@ -453,7 +464,7 @@ describe.skipIf(!RUN_BUDGETS)(
         },
         { mutationOps: 40, wasmCalls: 60 },
       ),
-      { hostCalls: 62, placeholdersRead: 0 },
+      { hostCalls: 62, placeholdersRead: 0, mutates: 0, mutationOps: 0 },
     );
     it("W3 steps the preview through 20 records [data.perf.gates]", async () => {
       h = await openDataHost();
@@ -625,6 +636,12 @@ describe.skipIf(!RUN_BUDGETS)(
     // Labelled (editor ADR 291): the applied snapshot's session version is
     // written before the batch that carries its label: +2 parts.write, +1
     // supports, +1 payload +1 sync_report (a save's work, moved forward).
+    // One writer (PM-0023 D9, data ADR 551 amendment 2026-12-14): the twenty
+    // variables go to the engine's variable writer in ONE `doc.dataApply` on
+    // `host.model`, which tells a new definition from an existing one itself:
+    // the text-variable query and the mutate leave, `model.activeDocument`
+    // is one call. hostCalls 9 → 8, mutates 1 → 0, mutation ops 61 → 0;
+    // still one undo step.
     const W5: Measured = onTextVariables(
       onLabelled(
         {
@@ -644,7 +661,7 @@ describe.skipIf(!RUN_BUDGETS)(
         },
         { mutationOps: 41, hostCalls: 10, wasmCalls: 24 },
       ),
-      { hostCalls: LABELLED ? 9 : 8, mutationOps: 61 },
+      { hostCalls: LABELLED ? 8 : 7, mutates: 0, mutationOps: 0 },
     );
     it("W5 lowers 20 variable bindings at once [data.perf.gates]", async () => {
       h = await openDataHost();
@@ -676,7 +693,11 @@ describe.skipIf(!RUN_BUDGETS)(
         bytesIn: engine.log.bytesIn,
         bytesOut: engine.log.bytesOut,
       };
-      // Behaviour: twenty fields, each with its own binding's value.
+      // Behaviour: the engine placed twenty variables (one host operation,
+      // `doc.dataApply`), each with its own binding's value; the session sent
+      // no batch of its own.
+      expect(snap.mutations.length).toBe(0);
+      expect(snap.count("model.activeDocument")).toBe(1);
       const fields = await ourFields(h);
       expect(fields.map((f) => f.key).sort()).toEqual(
         Array.from({ length: 20 }, (_, i) => `v${i}`).sort(),

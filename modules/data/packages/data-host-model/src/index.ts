@@ -37,14 +37,9 @@ export type {
 
 export {
   visibilityTarget,
-  visibilityMutation,
-  visibilityToMutations,
-  dataSetPlan,
-  dataSetBatch,
   type VisibilityTargetKind,
   type DataSetApply,
   type DataSetTargets,
-  type DataSetPlan,
 } from "./variables";
 
 export {
@@ -65,49 +60,34 @@ export { bindingMetadata } from "./lower-to-mutations";
 
 export {
   FIELD_PLUGIN,
-  insertFieldMutation,
   setFieldValueMutation,
   diffFields,
   backToFront,
   ownFields,
   idmlFit,
   placeableUri,
-  ruleMutations,
-  paragraphRanges,
-  createRuleCellStyle,
   type PlaceholderField,
   type FieldRefresh,
   type IdmlFit,
   type RuleTarget,
-  type ParagraphRange,
 } from "./fields";
 
-export {
-  toRuleApplication,
-  type RuleResult,
-  type RuleApplication,
-} from "./rule";
+export { type RuleResult } from "./rule";
 
 export {
   DATA_LABEL_KEY,
   PERSIST_KEYS,
   asciiJson,
   decodeAid,
-  findSwatch,
   labelData,
   mergeLabel,
-  mintSwatch,
   oidOfSelector,
   oidSelector,
-  planProperties,
-  targetSelector,
   type ColorIntent,
   type LoweredProperty,
   type PropValue,
   type PropertyApply,
   type PropertyOutcome,
-  type PropertyPlan,
-  type SwatchRow,
   type TargetRef,
 } from "./property";
 
@@ -115,19 +95,13 @@ export {
   OWN_TEXT_VARIABLES,
   TEXT_VARIABLE_PREFIX,
   TEXT_VARIABLE_SELF,
-  cellAddress,
-  cellStyleSelf,
-  createTextVariableMutation,
   encodeAddressPart,
   fieldWriteMutation,
-  insertTextVariableMutation,
   keyOfTextVariable,
-  ruleCellOps,
   setTextVariableMutation,
   textVariableAddress,
   textVariableContents,
   textVariableField,
-  textVariableId,
   textVariableName,
   valueOfContents,
 } from "./text-variables";

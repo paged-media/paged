@@ -32,6 +32,7 @@ import { storeDouble } from "./store-double";
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "../engine";
+import { engineDoc } from "./engine-doc";
 
 import { silentConsole as silent } from "@paged-media/plugin-sdk";
 // bun:test hoists no vi.mock and has no vi.doMock / vi.resetModules: the
@@ -103,7 +104,31 @@ function fakeHost(opts?: {
       activeDocument: async () => ({
         dataApply: async (o: { lowered?: Record<string, unknown> }) => {
           applied.push(o);
-          return {};
+          // A refresh's values: the engine writes them as one batch.
+          if (o.lowered?.kind === "fieldValues")
+            return engineDoc(
+              host as unknown as Parameters<typeof engineDoc>[0],
+            ).doc.dataApply(o);
+          // The rule writer reports what it styled.
+          if (o.lowered?.kind === "rule") {
+            const fires = (o.lowered.result as { fires: number[] }).fires;
+            return {
+              outcome: "written",
+              style: "CellStyle/low-stock",
+              applied: fires.length,
+            };
+          }
+          // The variable writer reports where each variable landed.
+          const vars = o.lowered?.variables as { key: string }[] | undefined;
+          return vars
+            ? {
+                placed: vars.map((v) => ({
+                  key: v.key,
+                  story: "story-new",
+                  offset: 0,
+                })),
+              }
+            : {};
         },
       }),
     },
@@ -237,13 +262,14 @@ describe("data_lower_variable_field session lane (D-01)", () => {
     });
     const s = await sessionWith(fake.host, engine);
     s.addVariableBinding("v_price", "anchor", "q1", "CURRENCY(price)");
-    await s.lowerBinding("v_price"); // first lower → insertField
-    const inserted = fake.mutations.find((m) => m.op === "insertField");
-    expect(inserted).toBeDefined();
-    expect(
-      (inserted as { args: { field: { placeholder: { key: string } } } }).args
-        .field.placeholder.key,
-    ).toBe("v_price");
+    await s.lowerBinding("v_price"); // first lower → the engine places it
+    const handed = fake.applied.map((a) => a.lowered);
+    expect(handed).toHaveLength(1);
+    expect(handed[0]).toMatchObject({
+      kind: "variable",
+      variables: [{ binding: "v_price", key: "v_price" }],
+    });
+    expect(fake.mutations.find((m) => m.op === "insertField")).toBeUndefined();
 
     // Refresh: the resolved value (€ 9,99) differs from the field value (old) → setFieldValue.
     const written = await s.refreshFields();
@@ -440,45 +466,37 @@ function manualClock() {
 }
 
 describe("data_lower_rule session lane (D-13)", () => {
-  it("evaluates a rule and applies appliedCellStyle per fired cell", async () => {
+  it("hands the evaluated rule and its target to the engine's one rule writer (PM-0023 D9)", async () => {
     const fake = fakeHost();
-    const engine = fakeEngine({
-      evaluate_rule: () => ({
-        scope: "table-region",
-        fires: [0, 2],
-        apply: { action: "tableStyle", name: "low-stock" },
-        total: 3,
-      }),
-    });
+    const result = {
+      scope: "table-region",
+      fires: [0, 2],
+      apply: { action: "tableStyle", name: "low-stock" },
+      total: 3,
+    };
+    const engine = fakeEngine({ evaluate_rule: () => result });
     const s = await sessionWith(fake.host, engine);
+    const target = {
+      kind: "tableColumn",
+      storyId: "s1",
+      tableId: "t1",
+      col: 1,
+      headerRows: 1,
+    } as const;
     s.addRuleBinding(
       "r1",
       "table-region",
       "q1",
       "stock < 5",
       { action: "tableStyle", name: "low-stock" },
-      {
-        kind: "tableColumn",
-        storyId: "s1",
-        tableId: "t1",
-        col: 1,
-        headerRows: 1,
-      },
+      target,
     );
-    const applied = await s.applyRule("r1");
-    expect(applied).toBe(2);
-    // createCellStyle once + a batch of 2 appliedCellStyle setElementProperty ops.
-    expect(
-      fake.mutations.find((m) => m.op === "createCellStyle"),
-    ).toBeDefined();
-    const batch = fake.mutations.find((m) => m.op === "batch") as
-      { args: { ops: { op: string; args: { path: string } }[] } } | undefined;
-    expect(batch?.args.ops).toHaveLength(2);
-    expect(
-      batch?.args.ops.every(
-        (o) =>
-          o.op === "setElementProperty" && o.args.path === "appliedCellStyle",
-      ),
-    ).toBe(true);
+    expect(await s.applyRule("r1")).toBe(2);
+    // One handover: the engine creates the cell style in the batch that
+    // styles the fired cells (paged-script data_rule.rs).
+    expect(fake.applied.filter((o) => o.lowered?.kind === "rule")).toEqual([
+      { lowered: { kind: "rule", binding: "r1", result, target } },
+    ]);
+    expect(fake.mutations).toEqual([]);
   });
 });

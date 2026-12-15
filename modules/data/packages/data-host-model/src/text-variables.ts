@@ -9,7 +9,7 @@
 // Also here: the address spellings the binding writes need (core 71's
 // grammar, ADR 131). Pure: data in, ops out.
 
-import type { Mutation, ObjectOp } from "@paged-media/plugin-api";
+import type { Mutation } from "@paged-media/plugin-api";
 
 import type { PlaceholderField } from "./fields";
 
@@ -31,11 +31,6 @@ export const OWN_TEXT_VARIABLES = `textVariable[name^="${"paged:"}"]`;
 /** The text variable name of variable binding `key`. */
 export function textVariableName(key: string): string {
   return `${TEXT_VARIABLE_PREFIX}${key}`;
-}
-
-/** The `Self` of variable binding `key`'s text variable. */
-export function textVariableId(key: string): string {
-  return `${TEXT_VARIABLE_SELF}${textVariableName(key)}`;
 }
 
 /** `textVariable:<id>`. The id runs to the end of the address, so nothing in
@@ -73,39 +68,6 @@ export function valueOfContents(
   contents: string | null,
 ): string | null {
   return contents === null || contents === `<${key}>` ? null : contents;
-}
-
-/** Define binding `key`'s custom text variable with its first value. */
-export function createTextVariableMutation(
-  key: string,
-  value: string | null,
-): Mutation {
-  return {
-    op: "createTextVariable",
-    args: {
-      name: textVariableName(key),
-      contents: textVariableContents(key, value),
-    },
-  } as Mutation;
-}
-
-/** Insert an instance of text variable `id` (its `Self`) into a story. The
- *  offsets follow `insertFieldMutation` (`contentOffset` is the caret unit). */
-export function insertTextVariableMutation(
-  storyId: string,
-  offset: number,
-  id: string,
-  contentOffset?: number,
-): Mutation {
-  return {
-    op: "insertField",
-    args: {
-      storyId,
-      offset,
-      field: { textVariable: { variableId: id } },
-      ...(contentOffset !== undefined ? { contentOffset } : {}),
-    },
-  } as Mutation;
 }
 
 /** Switch the value of a text variable (`id`, its `Self`): one wire `Set` on
@@ -171,48 +133,4 @@ export function encodeAddressPart(id: string, delimiters: string): string {
     }
   }
   return out;
-}
-
-/** `cell:<table>/<row>,<col>` (zero-based); the table id stops at `/`, so a
- *  `/` or `%` in it is escaped. */
-export function cellAddress(tableId: string, row: number, col: number): string {
-  return `cell:${encodeAddressPart(tableId, "/")}/${row},${col}`;
-}
-
-/** The style ref a cell style is applied by: its `Self`. */
-export function cellStyleSelf(name: string): string {
-  return name.startsWith("CellStyle/") ? name : `CellStyle/${name}`;
-}
-
-/** The ops a fired table rule writes on protocol 71 (ADR 558: the rule is a
- *  property binding over `appliedCellStyle`): the cell style created in the
- *  same batch when the document has none by that name (one undo step), then
- *  one `set` per fired record's cell. `existing` is the style's `Self` when the
- *  document has it. */
-export function ruleCellOps(
-  tableId: string,
-  col: number,
-  headerRows: number,
-  fires: readonly number[],
-  styleName: string,
-  existing: string | null,
-): ObjectOp[] {
-  if (fires.length === 0) return [];
-  const ops: ObjectOp[] = [];
-  const self = existing ?? cellStyleSelf(styleName);
-  if (!existing)
-    ops.push({
-      op: "create",
-      kind: "style",
-      props: { family: "cell", name: styleName.replace(/^CellStyle\//, "") },
-    });
-  for (const r of fires) {
-    ops.push({
-      op: "set",
-      address: cellAddress(tableId, r + headerRows, col),
-      path: "appliedCellStyle",
-      value: self,
-    });
-  }
-  return ops;
 }

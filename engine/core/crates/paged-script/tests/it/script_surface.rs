@@ -69,13 +69,13 @@ fn ops_the_bridge_names() -> BTreeSet<String> {
     // The bridge's source: lib.rs, the modules it keeps the path
     // operations, the XML structure (engine ADR 1358) and the labels
     // (engine ADR 1343) in, and the set planner `paged.set` plans through
-    // (engine ADR 1319).
+    // (engine ADR 1319; `paged_merge::set_plan`, re-exported as `plan`).
     let src = [
         include_str!("../../src/lib.rs"),
         include_str!("../../src/path_ops.rs"),
         include_str!("../../src/item_ops.rs"),
         include_str!("../../src/text_ops.rs"),
-        include_str!("../../src/plan.rs"),
+        include_str!("../../../paged-merge/src/set_plan.rs"),
         include_str!("../../src/xml.rs"),
         include_str!("../../src/labels.rs"),
     ]

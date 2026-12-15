@@ -9,7 +9,7 @@
 // Gate: skips without canvas-wasm or the built data-js wasm, EXCEPT under
 // REQUIRE_REAL_CORE=1 / REQUIRE_REAL_ENGINE=1.
 
-import { afterEach, describe, expect, it, mock } from "bun:test";
+import { afterEach, describe, expect, it, mock, vi } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
 import { existsSync } from "node:fs";
 
@@ -192,7 +192,15 @@ describe.skipIf(!ready && !required)(
       } as never)) as Minted;
       const group = g.minted!.find((m) => m.element.kind === "group")!.element
         .id;
+      const mutate = vi.spyOn(dataHost.document, "mutate");
+      const engineWrite = vi.spyOn(dataHost.model, "activeDocument");
       const placed = await data.placeRecord!(`group:${group}`, "q", 1);
+      // PM-0023 D9: the spans are replaced by the engine's variable writer,
+      // one handover and one batch; the module writes nothing itself.
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      expect(mutate).not.toHaveBeenCalled();
+      mutate.mockRestore();
+      engineWrite.mockRestore();
       expect(placed.map((p) => p.kind)).toEqual([
         "variable",
         "variable",

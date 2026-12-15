@@ -1,13 +1,10 @@
-// ADR 558 — the universal property binding's host translation. The engine
+// ADR 558 — the universal property binding's types and labels. The engine
 // (data-js `resolve_properties_at`) has ALREADY evaluated and coerced every
-// value against the target's schema row; this turns those decided triples
-// into `host.objects` ops. Data in, ops out (CLAUDE.md hard rule): the only
-// choices made here are the two the engine cannot make — which document
-// objects a selector names today, and which swatch a colour is.
+// value against the target's schema row, and the engine's one property writer
+// (`paged_merge::property`, PM-0023 D9) resolves the selectors, finds or mints
+// each colour's swatch and writes the lot; the module hands it over.
 
-import type { Mutation, ObjectOp } from "@paged-media/plugin-api";
 import { asciiJson } from "@paged-media/helpers";
-import { nativeSwatchMintOps } from "@paged-media/plugin-sdk";
 
 /** `data-core` `TargetRef`: `"host"` or `{ selector }`. */
 export type TargetRef = "host" | { selector: string };
@@ -40,26 +37,6 @@ export interface PropertyApply {
   property: LoweredProperty;
 }
 
-/** A document swatch as the `swatches` collection lists it. */
-export interface SwatchRow {
-  selfId: string;
-  name: string;
-}
-
-/** What one apply turns into. */
-export interface PropertyPlan {
-  /** Every `set`, for ONE `host.objects.batch`. */
-  ops: ObjectOp[];
-  /** Which binding each op came from (`ops[i]` ← `bindings[i]`). */
-  bindings: string[];
-  /** Swatches to create first (a literal colour no swatch has yet). */
-  mint: Mutation[];
-  /** `binding → why nothing was written` (keep, fail, no target). */
-  skipped: Record<string, string>;
-  /** `binding → number of objects written`. */
-  written: Record<string, number>;
-}
-
 /** The label key every paged.data label lives under (the engine's caller
  *  gate allows exactly one key per plugin, `x-paged:<plugin id>`). */
 export const DATA_LABEL_KEY = "x-paged:media.paged.data";
@@ -74,118 +51,6 @@ export function oidSelector(oid: string): string {
 export function oidOfSelector(selector: string): string | null {
   const m = /\\"oid\\":\\"([A-Za-z0-9_-]+)\\"/.exec(selector);
   return m ? m[1]! : null;
-}
-
-/** The selector string a target ref resolves through (`host` → the oid). */
-export function targetSelector(
-  target: TargetRef,
-  hostOid?: string | null,
-): string | null {
-  if (target === "host") return hostOid ? oidSelector(hostOid) : null;
-  return target.selector;
-}
-
-/** Find the swatch a colour intent names: by self id, by name, or as
- *  `Color/<name>` (InDesign's `Self` for a named colour). */
-export function findSwatch(
-  intent: ColorIntent,
-  swatches: readonly SwatchRow[],
-): SwatchRow | null {
-  return (
-    swatches.find((s) => s.selfId === intent.name) ??
-    swatches.find((s) => s.name === intent.name) ??
-    swatches.find((s) => s.selfId === `Color/${intent.name}`) ??
-    null
-  );
-}
-
-/** The `createSwatch` for a literal colour no swatch has, under the name
- *  InDesign gives an unnamed colour (`R=255 G=0 B=0`). */
-export function mintSwatch(intent: ColorIntent): Mutation | null {
-  if (!intent.spec) return null;
-  const [op] = nativeSwatchMintOps([
-    {
-      selfId: `Color/${intent.name}`,
-      name: intent.name,
-      space: intent.spec.space,
-      value: [...intent.spec.value],
-      model: "Process",
-    },
-  ]);
-  return op ?? null;
-}
-
-/**
- * Plan one apply: every `write` becomes one `set` per object its target
- * names (`targets`: selector → addresses, resolved by the caller through
- * `host.objects.query`), a colour becomes the swatch it names (minted when a
- * literal colour has none). `keep`, `fail` and unresolved targets are skipped
- * with a reason — never guessed.
- */
-export function planProperties(
-  applies: readonly PropertyApply[],
-  targets: ReadonlyMap<string, readonly string[]>,
-  swatches: readonly SwatchRow[],
-  hostOids: Readonly<Record<string, string>> = {},
-): PropertyPlan {
-  const plan: PropertyPlan = {
-    ops: [],
-    bindings: [],
-    mint: [],
-    skipped: {},
-    written: {},
-  };
-  const minted = new Set<string>();
-  const known = [...swatches];
-  for (const { binding, property } of applies) {
-    const o = property.outcome;
-    if (o.outcome === "keep") {
-      plan.skipped[binding] = o.reason;
-      continue;
-    }
-    if (o.outcome === "fail") {
-      plan.skipped[binding] = o.message;
-      continue;
-    }
-    const selector = targetSelector(property.target, hostOids[binding]);
-    const addresses = selector ? targets.get(selector) : undefined;
-    if (!selector || !addresses) {
-      plan.skipped[binding] = "the target was not resolved";
-      continue;
-    }
-    if (addresses.length === 0) {
-      plan.skipped[binding] =
-        `the target ${selector} names no object in this document`;
-      continue;
-    }
-    let value: unknown = o.value;
-    if (o.color) {
-      const found = findSwatch(o.color, known);
-      if (found) {
-        value = found.selfId;
-      } else {
-        const create = mintSwatch(o.color);
-        if (!create) {
-          plan.skipped[binding] =
-            `no swatch named "${o.color.name}" in this document`;
-          continue;
-        }
-        const selfId = `Color/${o.color.name}`;
-        if (!minted.has(selfId)) {
-          plan.mint.push(create);
-          minted.add(selfId);
-          known.push({ selfId, name: o.color.name });
-        }
-        value = selfId;
-      }
-    }
-    for (const address of addresses) {
-      plan.ops.push({ op: "set", address, path: property.path, value });
-      plan.bindings.push(binding);
-    }
-    plan.written[binding] = addresses.length;
-  }
-  return plan;
 }
 
 // ── labels (ADR 559) ────────────────────────────────────────────────────────

@@ -144,6 +144,15 @@ pub fn image(
     write(model, binding, frame, picture, fit)
 }
 
+/// A picture's placement, planned: the frame's address, the ops that place
+/// it (one batch), and what the report shows.
+pub struct Planned {
+    pub address: String,
+    pub ops: Vec<Mutation>,
+    pub shown: Value,
+    pub transform: Option<[f32; 6]>,
+}
+
 fn write(
     model: &mut CanvasModel,
     binding: &str,
@@ -151,6 +160,28 @@ fn write(
     picture: Picture<'_>,
     fit: Option<&str>,
 ) -> Result<Value, String> {
+    let planned = plan(model, frame, picture, fit)?;
+    model
+        .apply_mutation(&Mutation::Batch { ops: planned.ops })
+        .map_err(|e| format!("{}: the picture was refused: {e}", planned.address))?;
+    Ok(json!({
+        "binding": binding,
+        "frame": planned.address,
+        "picture": planned.shown,
+        "fit": fit.filter(|s| !s.is_empty()),
+        "transform": planned.transform,
+    }))
+}
+
+/// Plan placing `picture` in the graphic frame `frame` with the fit `fit`,
+/// writing nothing: the batch a placement writes, which a caller may send
+/// with other writes (a data set's).
+pub fn plan(
+    model: &CanvasModel,
+    frame: &str,
+    picture: Picture<'_>,
+    fit: Option<&str>,
+) -> Result<Planned, String> {
     let f = frame_of(model, frame).ok_or_else(|| {
         format!("no graphic frame {frame} in the document (a rectangle, an oval or a polygon)")
     })?;
@@ -217,14 +248,10 @@ fn write(
             )
         }
     };
-    model
-        .apply_mutation(&Mutation::Batch { ops })
-        .map_err(|e| format!("{}: the picture was refused: {e}", f.address))?;
-    Ok(json!({
-        "binding": binding,
-        "frame": f.address,
-        "picture": shown,
-        "fit": fit,
-        "transform": transform,
-    }))
+    Ok(Planned {
+        address: f.address,
+        ops,
+        shown,
+        transform,
+    })
 }

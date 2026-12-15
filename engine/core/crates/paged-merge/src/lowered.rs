@@ -41,8 +41,92 @@ use serde_json::{Map, Value};
 ///   table [`crate::table::table`] places in text frame `frame`, else in the
 ///   frame an earlier run labelled, else in a fresh frame on `page`;
 ///   `tableId` names the table an earlier run placed there.
+/// - `variable`: `{ binding, variable, key?, story?, offset?, caret?, frame?,
+///   page? }`, or several as `variables: [{ binding, variable, key? }]`: the
+///   text variables `paged:<key>` (`key` defaults to the binding)
+///   [`crate::variable::place`] defines and puts an instance of at offset
+///   `offset` or caret point `caret` in `story`, else at the start of text
+///   frame `frame`'s story, else in a fresh frame per variable on `page`; a
+///   variable's `text` is its value, `hidden` shows its `<key>` token.
+/// - `fieldValues`: `{ writes: [{ key, value, story, offset, variable? }] }`,
+///   a refresh's changed values [`crate::variable::write_values`] writes
+///   into the placeholder fields at `offset` in `story`, or into the text
+///   variable `variable`, in one batch: `{ written, skipped }`.
+/// - `variableSpans`: `{ spans: [{ binding?, key, value, story, start, end }] }`,
+///   the `<<field>>` spans a record dropped on a design replaces, which
+///   [`crate::variable::replace_spans`] writes as instances of their
+///   variables in one batch: `{ placed }`.
+/// - `properties`: `{ applies: [{ binding, property }], hosts? }`, the
+///   property bindings (visibility ones as their `elementVisible` property)
+///   of one apply as the data engine resolved them, which
+///   [`crate::property::write`] writes in one batch; `hosts` maps a binding
+///   whose target is the element carrying it in its label to that element's
+///   selector: `{ applied, undoSteps, written, skipped, rows }`.
+/// - `rule`: `{ result, target }`, a formatting rule the data engine
+///   evaluated (`result`: `{ fires, total, apply }`) that
+///   [`crate::rule::write`] writes on `target`: `{ kind: "tableColumn",
+///   storyId, tableId?, tableIndex?, col, headerRows? }`, `{ kind:
+///   "storyRange", storyId, start, end }` or `{ kind: "storyParagraphs",
+///   storyId, firstParagraph? }`: `{ outcome, reason?, style, fired, of,
+///   applied, targets }`.
+/// - `dataSet`: `{ applies, targets, hosts?, fit? }`, a data set's rows as
+///   the data engine's `apply_data_set` answers them, with where each lands
+///   (`targets`: `{ fields: { variable: { storyId, offset, variable? } },
+///   frames: { variable: frame }, elements: { variable: element } }`), which
+///   [`crate::data_set::write`] writes in one batch, as the `properties`
+///   kind reports.
+///
+/// With `docLabel: { key, value }` the document label the caller's session
+/// names (the editor's `x-paged:<plugin>` label, editor ADR 291) is set after
+/// the write, in the same undo step, so that an undo takes both back; a
+/// write that changed nothing carries no label. The report's `label` says
+/// `written` or `refused` (the write stays).
 pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let mark = model.last_applied_seq();
+    let mut report = write_kind(model, lowered)?;
+    let Some(label) = lowered["docLabel"].as_object() else {
+        return Ok(report);
+    };
+    if model.last_applied_seq() == mark {
+        return Ok(report);
+    }
+    let key = label
+        .get("key")
+        .and_then(Value::as_str)
+        .ok_or("the document label names its key")?;
+    let set = paged_canvas::channel::Mutation::SetDocumentMetadata {
+        key: key.to_string(),
+        value: label
+            .get("value")
+            .and_then(Value::as_str)
+            .map(str::to_string),
+        caller: None,
+    };
+    let outcome = match model.apply_mutation(&set) {
+        Ok(_) => {
+            model.group_undo_runs_since(mark, |_| true);
+            "written"
+        }
+        Err(_) => "refused",
+    };
+    if let Some(r) = report.as_object_mut() {
+        r.insert("label".into(), Value::from(outcome));
+    }
+    Ok(report)
+}
+
+/// The writer of `lowered`'s kind.
+fn write_kind(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
     let text = |k: &str| lowered[k].as_str().filter(|s| !s.is_empty());
+    match lowered["kind"].as_str() {
+        Some("variable") => return variables(model, lowered),
+        Some("fieldValues") => return field_values(model, lowered),
+        Some("variableSpans") => return variable_spans(model, lowered),
+        Some("properties") => return properties(model, lowered),
+        Some("rule") => return rule(model, lowered),
+        Some("dataSet") => return data_set(model, lowered),
+        _ => {}
+    }
     let binding = text("binding").ok_or("name the binding the content is lowered for")?;
     match lowered["kind"].as_str() {
         Some("barcode") => {
@@ -91,4 +175,279 @@ pub fn write_lowered(model: &mut CanvasModel, lowered: &Value) -> Result<Value, 
         )),
         None => Err("name the lowered content's kind".into()),
     }
+}
+
+/// The `fieldValues` kind: a refresh's value writes, in one batch.
+fn field_values(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let list = lowered["writes"]
+        .as_array()
+        .ok_or("name the field values to write (writes)")?;
+    let mut writes = Vec::with_capacity(list.len());
+    for w in list {
+        let key = w["key"].as_str().ok_or("a field value names its key")?;
+        let story = w["story"].as_str().ok_or("a field value names its story")?;
+        let offset = w["offset"]
+            .as_u64()
+            .and_then(|n| u32::try_from(n).ok())
+            .ok_or("a field value names its offset")?;
+        writes.push(crate::variable::ValueWrite {
+            key,
+            value: w["value"].as_str(),
+            story,
+            offset,
+            variable: w["variable"].as_str().filter(|s| !s.is_empty()),
+        });
+    }
+    Ok(crate::variable::write_values(model, &writes))
+}
+
+/// The `variableSpans` kind: the `<<field>>` spans a record dropped on a
+/// design replaces with its variables, in one batch.
+fn variable_spans(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let list = lowered["spans"]
+        .as_array()
+        .ok_or("name the spans to replace (spans)")?;
+    let num = |w: &Value, k: &str| w[k].as_u64().and_then(|n| u32::try_from(n).ok());
+    let mut spans = Vec::with_capacity(list.len());
+    for w in list {
+        let key = w["key"].as_str().ok_or("a span names its key")?;
+        let story = w["story"].as_str().ok_or("a span names its story")?;
+        let (Some(start), Some(end)) = (num(w, "start"), num(w, "end")) else {
+            return Err(format!("the span of {key} names no range (start, end)"));
+        };
+        spans.push(crate::variable::Span {
+            binding: w["binding"].as_str().unwrap_or(key),
+            key,
+            value: w["value"].as_str(),
+            story,
+            start,
+            end,
+        });
+    }
+    crate::variable::replace_spans(model, &spans)
+}
+
+/// One property binding's lowering for an apply, as the data engine's
+/// `resolve_properties_at` answers it.
+#[derive(serde::Deserialize)]
+struct PropertyApply {
+    binding: String,
+    property: data_lower::LoweredProperty,
+}
+
+/// The `properties` kind: one apply's property bindings, in one batch.
+fn properties(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let applies: Vec<PropertyApply> = serde_json::from_value(lowered["applies"].clone())
+        .map_err(|e| format!("the lowered properties (applies): {e}"))?;
+    if applies.is_empty() {
+        return Err("no property to write".into());
+    }
+    let hosts = lowered["hosts"].as_object();
+    let writes: Vec<crate::property::PropertyWrite> = applies
+        .iter()
+        .map(|a| crate::property::PropertyWrite {
+            binding: &a.binding,
+            property: &a.property,
+            host: hosts
+                .and_then(|h| h.get(&a.binding))
+                .and_then(Value::as_str),
+        })
+        .collect();
+    Ok(crate::property::write(model, &writes).to_json())
+}
+
+/// One row of a data set, as the data engine's `apply_data_set` answers it.
+#[derive(serde::Deserialize)]
+struct DataSetRow {
+    variable: String,
+    kind: String,
+    #[serde(default)]
+    text: Option<String>,
+    #[serde(default)]
+    href: Option<String>,
+    #[serde(default)]
+    visible: Option<bool>,
+    #[serde(default)]
+    property: Option<data_lower::LoweredProperty>,
+    applicable: bool,
+    #[serde(default)]
+    note: Option<String>,
+}
+
+/// The `dataSet` kind: a data set's rows, in one batch.
+fn data_set(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let rows: Vec<DataSetRow> = serde_json::from_value(lowered["applies"].clone())
+        .map_err(|e| format!("the data set's rows (applies): {e}"))?;
+    if rows.is_empty() {
+        return Err("no data set row to apply".into());
+    }
+    let targets = &lowered["targets"];
+    let at = |group: &str, variable: &str| targets[group].get(variable).filter(|v| !v.is_null());
+    fn text(v: &Value) -> Option<&str> {
+        v.as_str().filter(|s| !s.is_empty())
+    }
+    let mut list = Vec::with_capacity(rows.len());
+    for r in &rows {
+        let variable = r.variable.as_str();
+        if !r.applicable {
+            list.push(crate::data_set::Row::Skipped {
+                variable,
+                kind: &r.kind,
+                reason: r.note.clone().unwrap_or_else(|| "not applicable".into()),
+            });
+            continue;
+        }
+        list.push(match (r.kind.as_str(), &r.property) {
+            ("text", _) => {
+                let field = match at("fields", variable) {
+                    Some(f) => {
+                        let story =
+                            f["storyId"]
+                                .as_str()
+                                .filter(|s| !s.is_empty())
+                                .ok_or_else(|| {
+                                    format!("the field of {variable} names no story (storyId)")
+                                })?;
+                        let offset = f["offset"]
+                            .as_u64()
+                            .and_then(|n| u32::try_from(n).ok())
+                            .ok_or_else(|| format!("the field of {variable} names no offset"))?;
+                        Some(crate::data_set::FieldAt {
+                            story,
+                            offset,
+                            variable: text(&f["variable"]),
+                        })
+                    }
+                    None => None,
+                };
+                crate::data_set::Row::Text {
+                    variable,
+                    text: r.text.as_deref(),
+                    field,
+                }
+            }
+            ("image", _) => crate::data_set::Row::Image {
+                variable,
+                href: r.href.as_deref(),
+                frame: at("frames", variable).and_then(text),
+            },
+            ("visibility", _) => crate::data_set::Row::Visibility {
+                variable,
+                visible: r.visible,
+                element: at("elements", variable).and_then(text),
+            },
+            ("property", Some(property)) => crate::data_set::Row::Property {
+                variable,
+                property,
+                host: lowered["hosts"].get(variable).and_then(text),
+            },
+            ("property", None) => crate::data_set::Row::Skipped {
+                variable,
+                kind: "property",
+                reason: "no property write was captured for it".into(),
+            },
+            ("graphData", _) => crate::data_set::Row::Skipped {
+                variable,
+                kind: "graphData",
+                reason: "graph-data variables are carried through the library, never applied"
+                    .into(),
+            },
+            (kind, _) => crate::data_set::Row::Skipped {
+                variable,
+                kind,
+                reason: format!("a {kind} row is not one a data set applies"),
+            },
+        });
+    }
+    Ok(crate::data_set::write(model, &list, text(&lowered["fit"])).to_json())
+}
+
+/// A rule as the data engine's `evaluate_rule` answers it.
+#[derive(serde::Deserialize)]
+struct EvaluatedRule {
+    fires: Vec<usize>,
+    total: usize,
+    apply: data_core::StyleAction,
+}
+
+/// The `rule` kind: an evaluated rule's style on its target, in one batch.
+fn rule(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let result: EvaluatedRule = serde_json::from_value(lowered["result"].clone())
+        .map_err(|e| format!("the evaluated rule (result): {e}"))?;
+    let t = &lowered["target"];
+    let story = t["storyId"]
+        .as_str()
+        .filter(|s| !s.is_empty())
+        .ok_or("name the rule's story (target.storyId)")?;
+    let num = |k: &str| t[k].as_u64().and_then(|n| u32::try_from(n).ok());
+    let target = match t["kind"].as_str() {
+        Some("storyRange") => match (num("start"), num("end")) {
+            (Some(start), Some(end)) => crate::rule::RuleTarget::StoryRange { story, start, end },
+            _ => return Err("the rule's story range is incomplete".into()),
+        },
+        Some("storyParagraphs") => crate::rule::RuleTarget::StoryParagraphs {
+            story,
+            first: num("firstParagraph").unwrap_or(0),
+        },
+        Some("tableColumn") => crate::rule::RuleTarget::TableColumn {
+            story,
+            table: t["tableId"].as_str().filter(|s| !s.is_empty()),
+            index: num("tableIndex").unwrap_or(0),
+            col: num("col").ok_or("the rule's target names no column")?,
+            header: num("headerRows").unwrap_or(0),
+        },
+        _ => {
+            return Err(
+                "name the rule's target (tableColumn, storyRange or storyParagraphs)".into(),
+            )
+        }
+    };
+    let rule = crate::rule::Rule {
+        fires: &result.fires,
+        total: result.total,
+        apply: &result.apply,
+    };
+    Ok(crate::rule::write(model, &rule, &target)?.to_json(&rule))
+}
+
+/// The `variable` kind: one variable or several, placed in one batch.
+fn variables(model: &mut CanvasModel, lowered: &Value) -> Result<Value, String> {
+    let text = |v: &Value, k: &str| v[k].as_str().filter(|s| !s.is_empty()).map(str::to_string);
+    let entries: Vec<&Value> = match lowered["variables"].as_array() {
+        Some(list) => list.iter().collect(),
+        None => vec![lowered],
+    };
+    let mut owned = Vec::with_capacity(entries.len());
+    for e in entries {
+        let binding = text(e, "binding").ok_or("name the binding the variable is lowered for")?;
+        let v = &e["variable"];
+        if !v.is_object() {
+            return Err(format!("the lowered variable of {binding} is missing"));
+        }
+        let value = if v["hidden"].as_bool() == Some(true) {
+            None
+        } else {
+            v["text"].as_str().map(str::to_string)
+        };
+        let key = text(e, "key").unwrap_or_else(|| binding.clone());
+        owned.push((binding, key, value));
+    }
+    let items: Vec<crate::variable::Variable<'_>> = owned
+        .iter()
+        .map(|(binding, key, value)| crate::variable::Variable {
+            binding,
+            key,
+            value: value.as_deref(),
+        })
+        .collect();
+    let number = |k: &str| lowered[k].as_u64().and_then(|n| u32::try_from(n).ok());
+    let name = |k: &str| lowered[k].as_str().filter(|s| !s.is_empty());
+    let at = crate::variable::VariableAt {
+        story: name("story"),
+        offset: number("offset"),
+        caret: number("caret"),
+        frame: name("frame"),
+        page: name("page"),
+    };
+    crate::variable::place(model, &items, at, false)
 }

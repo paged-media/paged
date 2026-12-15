@@ -14,6 +14,7 @@ import { storeDouble } from "./store-double";
 import type { BundleHost, Mutation } from "@paged-media/plugin-api";
 
 import type { DataEngineLike } from "../engine";
+import { engineDoc, type EngineDocOptions } from "./engine-doc";
 
 import { silentConsole as silent } from "@paged-media/plugin-sdk";
 // bun:test hoists no vi.mock and has no vi.doMock / vi.resetModules: the
@@ -30,9 +31,15 @@ type Field = {
   value: string | null;
 };
 
-function fakeHost(opts?: { placeholders?: () => Field[] | Promise<Field[]> }) {
+function fakeHost(opts?: {
+  placeholders?: () => Field[] | Promise<Field[]>;
+  refuse?: EngineDocOptions["refuse"];
+}) {
   const mutations: Mutation[] = [];
+  const engine: { doc?: ReturnType<typeof engineDoc>["doc"] } = {};
+  let handed: Record<string, unknown>[] = [];
   const host = {
+    model: { activeDocument: async () => engine.doc },
     manifest: { id: "media.paged.data", version: "0.0.1" },
     log: silent,
     supports: () => true,
@@ -57,7 +64,12 @@ function fakeHost(opts?: { placeholders?: () => Field[] | Promise<Field[]> }) {
       onDidChange: () => ({ dispose() {} }),
     },
   } as unknown as BundleHost;
-  return { host, mutations };
+  const made = engineDoc(host as unknown as Parameters<typeof engineDoc>[0], {
+    refuse: opts?.refuse,
+  });
+  engine.doc = made.doc;
+  handed = made.handed;
+  return { host, mutations, handed };
 }
 
 function fakeEngine(over?: Partial<DataEngineLike>): DataEngineLike {
@@ -191,7 +203,7 @@ describe("refreshFields honours sync state (ADR 553) [data.bind.engine]", () => 
 });
 
 describe("refreshFields writes back to front off one read [data.lower.v43-consumers]", () => {
-  it("orders writes per story by descending offset [data.lower.v43-consumers]", async () => {
+  it("hands every changed value to the engine's writer in ONE call [data.lower.v43-consumers]", async () => {
     const fake = fakeHost({
       placeholders: () => [
         field("a", 0, "1"),
@@ -207,52 +219,43 @@ describe("refreshFields writes back to front off one read [data.lower.v43-consum
     for (const id of ["a", "b", "c"])
       s.addVariableBinding(id, "anchor", "q", id);
     expect(await s.refreshFields()).toBe(4);
-    // ONE mutate: a batch, which core applies as one rebuild and one undo step.
-    expect(fake.mutations.length).toBe(1);
-    const batch = fake.mutations[0] as {
-      op: string;
-      args: { ops: Mutation[] };
-    };
-    expect(batch.op).toBe("batch");
-    const order = batch.args.ops.map((m) => {
-      const a = (m as { args: { storyId: string; offset: number } }).args;
-      return `${a.storyId}@${a.offset}`;
-    });
-    expect(order).toEqual(["s1@25", "s1@10", "s1@0", "s2@3"]);
+    // ONE handover (the engine orders the writes back to front and applies
+    // them as one batch, one undo step: paged-script data_variable.rs).
+    const values = fake.handed.filter((h) => h.kind === "fieldValues");
+    expect(values).toHaveLength(1);
+    expect(
+      (
+        values[0]!.writes as {
+          key: string;
+          story: string;
+          offset: number;
+          value: string;
+        }[]
+      )
+        .map((w) => `${w.key}=${w.value}@${w.story}:${w.offset}`)
+        .sort(),
+    ).toEqual([
+      "a=a-new@s1:0",
+      "a=a-new@s1:25",
+      "b=b-new@s1:10",
+      "c=c-new@s2:3",
+    ]);
+    // One batch reached the document: the engine's.
+    expect(
+      fake.mutations.filter((m) => m.op !== "setDocumentMetadata"),
+    ).toHaveLength(1);
   });
 
-  it("a rejected batch names its child: that field is reported, the rest are written [data.lower.v43-consumers]", async () => {
+  it("a write the engine refuses is reported, the rest are written [data.lower.v43-consumers]", async () => {
     const fake = fakeHost({
       placeholders: () => [
         field("a", 0, "1"),
         field("b", 10, "2"),
         field("c", 20, "3"),
       ],
+      refuse: (w) =>
+        w.offset === 10 ? "no placeholder field at offset 10" : null,
     });
-    const sent: number[] = [];
-    (fake.host.document as { mutate: unknown }).mutate = async (m: {
-      op: string;
-      args: { ops: Mutation[] };
-    }) => {
-      const ops = m.op === "batch" ? m.args.ops : [m];
-      sent.push(ops.length);
-      // Core rolls the batch back and names the child (b, at offset 10).
-      const bad = ops.findIndex(
-        (o) => (o as { args: { offset: number } }).args.offset === 10,
-      );
-      if (bad >= 0) {
-        return {
-          applied: false,
-          error: {
-            kind: "notImplemented",
-            details: {
-              what: `Mutation::Batch child ${bad} (SetFieldValue): no placeholder field at offset 10 — batch rolled back`,
-            },
-          },
-        };
-      }
-      return { applied: true, createdId: null, pageIds: [] };
-    };
     const s = await sessionWith(
       fake.host,
       fakeEngine({ resolve_lowered: (id: string) => variable(`${id}-new`) }),
@@ -260,7 +263,6 @@ describe("refreshFields writes back to front off one read [data.lower.v43-consum
     for (const id of ["a", "b", "c"])
       s.addVariableBinding(id, "anchor", "q", id);
     expect(await s.refreshFields()).toBe(2);
-    expect(sent).toEqual([3, 2]); // the batch, then the batch without b
     const d = s
       .getState()
       .diagnostics.filter((x) => x.message.includes("rejected"));

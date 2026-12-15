@@ -50,8 +50,9 @@ transforms and asset actions run in the engine's script interpreter. On `main`:
 - the Data panel's drops (editor ADR 291) through `data@1`: a field onto a frame (`place`), a
   query as a table into a text frame's own story (`placeTable`; an update swaps it there and
   keeps the frame), a record onto a group or a frame (`placeRecord`: each `<<field>>` of its
-  text frames becomes a variable at that record, found by the engine's `placeholder_spans`,
-  and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
+  text frames becomes a variable at that record, found by the engine's `placeholder_spans`
+  and written by its variable writer in one batch and one undo step (`paged_merge::variable`,
+  PM-0023 D9), and a graphic frame named `<<@field>>` that record's picture; the record is saved, so a
   refresh keeps it; over a query with a key it is placed by its key and follows it, data ADR
   568, extensions ADR 1113), a view saved from the grid's filter and sort (`saveView`: a query
   the engine compiles and compiles again when its base changes, `src/query-defs.ts`, data ADR
@@ -210,7 +211,9 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a
   provider registry; a variables palette that captures the current values or one data set
-  per record, applies a data set in one undo step, and imports or exports a variable library.
+  per record, applies a data set in one undo step (the engine's data set writer, every row
+  in one batch, a row with nowhere to land reported), and imports or exports a variable
+  library.
 - **Ten commands, seven menu entries, five panels, one importer** and a `dataBinding` edit
   context: double-click on an
   element that carries this plugin's metadata; no canvas tools, the Bindings panel. The
@@ -281,9 +284,10 @@ before. The decisions are recorded as [ADR 558](adr/558-universal-property-bindi
 
 - **Property bindings** (ADR 558): any property `host.objects` can set, bound to an
   expression over a query, coerced in Rust against the target's schema row. One apply is
-  one `host.objects.batch` (one undo step); 50 bindings on 50 frames measured at 51 host
-  calls (one query per distinct selector plus the batch). Record stepping, pin/link, the
-  change report and data sets work over them. Visibility writes through the same lane.
+  one write by the engine's one property writer (`paged_merge::property`, PM-0023 D9; the
+  one `paged data apply` uses), one undo step; 50 bindings on 50 frames measured at one host
+  call (the engine resolves the selectors; it was 51). Record stepping, pin/link, the
+  change report and data sets work over them. Visibility writes through the same writer.
 - **Bindings in the document** (ADR 559): each binding on a page item lives in that item's
   label as well as in the `session` part. A `.paged` with its parts stripped, and InDesign
   2025's own re-save of one (`conformance/indesign-binding/`), reopen with every binding;
@@ -301,7 +305,11 @@ before. The decisions are recorded as [ADR 558](adr/558-universal-property-bindi
 With engine protocol 71 (`test/protocol71-real-core.spec.ts`):
 
 - **Variables are custom text variables** (ADR 559). A variable binding `k` is placed as the
-  text variable `paged:k` (created in the batch that inserts its instance); a refresh, a
+  text variable `paged:k` (created in the batch that inserts its instance) by the engine's one
+  variable writer (`paged_merge::variable`, PM-0023 D9), which `paged data apply` uses to set
+  it too: at the caret, in the selected frame's story or in a fresh frame per variable on the
+  active page, every variable of one Lower in one batch; a refresh (its values written by the
+  same writer, back to front, one batch), a
   preview step or a data set switches it with one `Set` on `textVariableContents`, which
   re-bakes every instance (one undo step). The IDML has InDesign's own `<TextVariable>` and
   `<TextVariableInstance>`. InDesign 2025 kept the variable with its value through a save
@@ -311,10 +319,12 @@ With engine protocol 71 (`test/protocol71-real-core.spec.ts`):
   variables are placeholder fields keeps being refreshed through them; nothing is converted.
   The Data Merge template turns each instance into a `<<field>>` placeholder (InDesign merged
   it, `dm-template71.json`).
-- **A new swatch is created in the apply's batch**: a literal colour no swatch has is a
-  `create` op in the same `host.objects.batch`, so swatch and apply are one undo step.
-- **Table rules write `appliedCellStyle` on `cell:` addresses** through `host.objects`, the
-  cell style created in the same batch (one undo step; the old path took two). The rule's
+- **A new swatch is created in the apply's batch**: a literal colour no swatch has is
+  minted in the same batch as the apply, so swatch and apply are one undo step.
+- **Table rules write `appliedCellStyle` on `cell:` addresses** through the engine's one
+  rule writer (`paged_merge::rule`, PM-0023 D9; the one `paged data apply` uses), the cell
+  style created in the same batch (one undo step; the old path took two); a paragraph or
+  character rule is one undo step and one host call too. The rule's
   label stays on the table's frame and names the table by its place in the story
   (`story:<id> > table`), because InDesign renumbers the table's `Self`.
 - The document label is exported in `designmap.xml` (InDesign kept it, `bound71.json`) and
@@ -337,7 +347,7 @@ Not done:
   refusing a value with one sentence:
   - `media.paged.data.record` `{ query, label? }`: which record of a query fills the
     document, a choice (`"1"` is the first record; `label` names the column the options show).
-    The property and visibility bindings over the query move in one `host.objects` batch, one
+    The property and visibility bindings over the query move in one engine write, one
     undo step; the other per-record kinds follow through their preview lanes. The chosen record
     is saved with the session (`preview` in the session part), so a reopened document reads it.
   - `media.paged.data.bindingValue` `{ binding }`: a property or visibility binding's value,

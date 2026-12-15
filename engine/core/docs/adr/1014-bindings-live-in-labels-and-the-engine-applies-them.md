@@ -405,6 +405,21 @@ editor hands it the link its asset pipeline resolved, `paged data apply` the byt
 link clears the bytes and the last picture's transform so that the two hosts no longer disagree on
 which picture a frame shows. The table is the third (`paged_merge::table`): one undo step where
 the headless apply needed two, its table id kept in the frame's label so that either host
-replaces the other's table. Variables, visibility and rules follow. The writers build
+replaces the other's table. Variables are the fourth (`paged_merge::variable`): the editor's
+placement and the headless apply's update set the same custom text variable `paged:<key>`, found
+by name, and its `write_values` writes a refresh's changed values. A handover may carry the
+caller's document label (`docLabel`), which `write_lowered` sets after the write in the same
+undo step. Properties are the fifth (`paged_merge::property`), visibility with them as the
+`elementVisible` property: every selector resolved once, a literal colour's swatch minted in the
+same batch, every write planned by the set planner `paged.set` plans with (engine ADR 1319, moved
+to `paged_merge::set_plan`), one undo step on both hosts. Rules are the sixth
+(`paged_merge::rule`): the style a rule the data engine evaluated names, over a story range, over
+each fired record's paragraph or on the fired rows' cells of a table column, its cell style created
+in the same batch, one undo step on both hosts. A record dropped on a design is the variable
+writer's too (`replace_spans`): each `<<field>>` span replaced by an instance of its variable, back
+to front per story, one undo step. A data set is the last (`paged_merge::data_set`): its rows
+written in one batch, each by the writer of its kind (a text variable or placeholder field, a
+picture, a visibility, a property), so that switching a data set is one undo step however many
+variables it moves; a row with nowhere to land is reported. The writers build
 their batches as typed mutations: a batch built as JSON and deserialized would link the mutation
 enum's whole JSON deserializer into the editor's wasm.

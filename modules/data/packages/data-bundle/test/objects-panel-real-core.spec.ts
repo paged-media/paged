@@ -170,12 +170,13 @@ describe.skipIf(!ready && !required)(
       // The document is untouched until the binding applies again.
       expect(await weight()).toBeCloseTo((2 * 72) / 25.4, 6);
 
-      // Re-apply: ONE host.objects batch, ONE undo step.
-      const batch = vi.spyOn(host.objects, "batch");
+      // Re-apply: ONE engine write (PM-0023 D9), ONE undo step.
+      const engineWrite = vi.spyOn(host.model, "activeDocument");
       const applied = await s.applyProperties();
       expect(applied.applied).toBe(1);
       expect(applied.undoSteps).toBe(1);
-      expect(batch).toHaveBeenCalledTimes(1);
+      expect(engineWrite).toHaveBeenCalledTimes(1);
+      engineWrite.mockRestore();
       expect(await weight()).toBeCloseTo((3 * 72) / 25.4, 6);
 
       // One undo takes exactly the re-apply back.

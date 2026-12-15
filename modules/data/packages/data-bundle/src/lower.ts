@@ -22,43 +22,21 @@
 // and record flows go to the engine's own writers instead (`doc.dataApply`
 // with `lowered`, PM-0023 D9), the ones `paged data apply` uses.
 
-import type {
-  BundleHost,
-  ElementId,
-  Mutation,
-  PageId,
-} from "@paged-media/plugin-api";
+import type { BundleHost, ElementId, PageId } from "@paged-media/plugin-api";
 import {
-  cellStyleSelf,
-  createRuleCellStyle,
-  createTextVariableMutation,
-  dataSetBatch,
-  defaultPlacement,
   idmlFit,
-  insertFieldMutation,
-  insertTextVariableMutation,
-  paragraphRanges,
   placeableUri,
-  ruleCellOps,
-  ruleMutations,
-  setTextVariableMutation,
-  textVariableId,
-  toRuleApplication,
-  visibilityToMutations,
-  type DataSetPlan,
+  type DataSetApply,
+  type DataSetTargets,
   type IdmlFit,
   type ImageReference,
   type LoweredBarcode,
   type LoweredImage,
   type LoweredTable,
   type LoweredVariable,
-  type LoweredVisibility,
   type RuleResult,
   type RuleTarget,
 } from "../../data-host-model/src";
-import { t as tr } from "@paged-media/strings";
-import { STATUS } from "./messages";
-import { ownTextVariables, textVariablesOn } from "./text-variables";
 
 /** What one command's lowerings share: the active page, read once. */
 export interface LowerContext {
@@ -85,28 +63,6 @@ export interface VariablePlacement {
 function pageFor(host: BundleHost, ctx?: LowerContext): Promise<PageId | null> {
   if (!ctx) return activePageId(host);
   return (ctx.page ??= activePageId(host));
-}
-
-/** The text frame (and its story) a batch minted, from the outcome's
- *  `minted` list: the entry named `handle` by a `bindCreated`, else the first
- *  text frame. (Core 0.67 reports `handle: null` even for a named element,
- *  so the name alone cannot find it; every batch here mints one frame.) */
-function mintedFrame(
-  outcome: {
-    minted?: readonly {
-      handle: string | null;
-      element: ElementId;
-      storyId: string | null;
-    }[];
-  },
-  handle: string,
-): { element: ElementId; storyId: string | null } | null {
-  const minted = outcome.minted ?? [];
-  return (
-    minted.find((m) => m.handle === handle) ??
-    minted.find((m) => m.element.kind === "textFrame") ??
-    null
-  );
 }
 
 /** The active page id (meta first, else the first page). */
@@ -195,14 +151,6 @@ export async function commitLoweredTable(
   return { frame, storyId: made.story ?? "", tableId: made.tableId };
 }
 
-/** The index of the batch child a rejected batch names, or null. Core rolls a
- *  failed batch back and says which child failed:
- *  `Mutation::Batch child 3 (setFieldValue): … — batch rolled back`. */
-export function failedBatchChild(error: unknown): number | null {
-  const m = /Batch child (\d+)/.exec(errorText(error));
-  return m ? Number(m[1]) : null;
-}
-
 /** A host error as text (a string, an Error, or the wire's error object). */
 function errorText(error: unknown): string {
   if (typeof error === "string") return error;
@@ -224,10 +172,9 @@ function errorText(error: unknown): string {
  *  (UTF-8 bytes of the runs plus one synthetic `\n` per paragraph boundary),
  *  while `insertField.offset`, `setFieldValue` and `placeholders()` count
  *  CHARS with no paragraph separators. The two agree only in the first
- *  paragraph of ASCII text. Engine protocol 69 takes the caret as
- *  `insertField.contentOffset` and converts it, so a caret point is sent as
- *  both (`insertFieldMutation`): a v69 engine lands it in any paragraph, an
- *  older one ignores `contentOffset` and lands early past the first. */
+ *  paragraph of ASCII text, so a caret point goes to the engine's variable
+ *  writer as `at.caret`, which it converts (`insertField.contentOffset`,
+ *  engine protocol 69). */
 function readCaret(
   host: BundleHost,
 ): { storyId: string; offset: number } | null {
@@ -239,59 +186,89 @@ function readCaret(
   }
 }
 
-/** A point in existing text. `caret`: the offset is the user's caret, in the
- *  caret unit (sent as `contentOffset` as well, see `insertFieldMutation`). */
-interface InsertionPoint {
-  storyId: string;
-  offset: number;
-  caret?: boolean;
-}
+/** Where new variables go, as the engine's variable writer takes it
+ *  (`paged_merge::variable::VariableAt`): a point in a story (`caret`: the
+ *  user's caret, in the caret unit, which the engine converts), the start of
+ *  a text frame's story, or a fresh frame per variable on a page. */
+type VariablePoint =
+  | { story: string; offset?: number; caret?: number }
+  | { frame: string }
+  | { page: PageId };
 
-/** Where a NEW variable field goes: a `{story, offset}` in existing text, or
- *  `{mint}` — a fresh text frame on that page, minted in the same batch as
- *  the field.
- *
- *  Precedence, best first:
+/** Where a NEW variable goes, best first:
  *   1. **the user's caret** (C-9) — a real insertion point, which is what
  *      "insert a variable here" has always meant (see [`readCaret`] for the
  *      offset-convention caveat).
- *   2. the SELECTED text frame's story, at offset 0.
- *   3. a fresh text frame minted on the active page, at offset 0.
+ *   2. the SELECTED text frame, at the start of its story.
+ *   3. a fresh text frame on the active page.
  *
- *  A field placed at story start is a real tagged run either way — it survives
- *  edits and re-resolves live; only WHERE a new field first lands differs. */
-async function variableInsertionPoint(
+ *  A variable placed at story start is a real instance either way — it
+ *  survives edits and re-resolves live; only WHERE it first lands differs. */
+async function variablePoint(
   host: BundleHost,
   ctx?: LowerContext,
-): Promise<InsertionPoint | { mint: PageId } | null> {
+): Promise<VariablePoint | null> {
   const caret = readCaret(host);
   if (caret) {
     host.log.info(
       `lower: inserting at the user's caret (story ${caret.storyId}, offset ${caret.offset})`,
     );
-    return { storyId: caret.storyId, offset: caret.offset, caret: true };
+    return { story: caret.storyId, caret: caret.offset };
   }
-
-  // Selection: a selected text frame's story is the natural anchor.
   let selected: readonly ElementId[] = [];
   try {
     selected = host.selection.get();
   } catch {
     selected = [];
   }
-  for (const el of selected) {
-    if (el.kind === "textFrame") {
-      const hit = await frameStory(host, el.id as string);
-      if (hit) return { storyId: hit, offset: 0 };
-    }
-  }
-
-  // Else a fresh frame on the active page. The frame and the field go in ONE
-  // batch: `bindCreated` names the frame and a `storyId` of `$h:<name>`
-  // addresses the story it mints (C-15), so this is one undo step and needs
-  // no hitTest to find the new story (D-16, closed by core's handles).
+  const frame = selected.find((el) => el.kind === "textFrame");
+  if (frame) return { frame: String(frame.id) };
   const pageId = await pageFor(host, ctx);
-  return pageId ? { mint: pageId } : null;
+  return pageId ? { page: pageId } : null;
+}
+
+/** What the engine's variable writer reports for each variable it placed. */
+interface PlacedVariable {
+  key: string;
+  story: string;
+  offset: number;
+}
+
+/** Hand `items` to the engine's variable writer (PM-0023 D9) through
+ *  `host.model`: one batch, one undo step. Each key's story and offset, or
+ *  null (logged) when the engine refused or cannot be reached. */
+async function placeVariables(
+  host: BundleHost,
+  items: readonly VariablePlacement[],
+  point: VariablePoint,
+): Promise<PlacedVariable[] | null> {
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
+      host.log.warn(
+        `${items.length} variable(s): the engine cannot place them`,
+      );
+      return null;
+    }
+    const report = (await doc.dataApply({
+      lowered: {
+        kind: "variable",
+        variables: items.map((it) => ({
+          binding: it.key,
+          key: it.key,
+          variable: it.variable,
+        })),
+        ...point,
+      },
+    })) as { placed?: PlacedVariable[] };
+    return report.placed ?? [];
+  } catch (e) {
+    host.log.warn(
+      `${items.map((it) => `variable "${it.variable.target}"`).join(", ")}: ${errorText(e)} — nothing placed`,
+    );
+    return null;
+  }
 }
 
 /** Resolve an EXISTING frame's story via the hitTest read door (the frame's
@@ -314,63 +291,16 @@ export async function frameStory(
   return hit?.storyId ?? null;
 }
 
-/** What a variable is placed as (ADR 559): from engine protocol 71 a custom
- *  TEXT VARIABLE `paged:<key>` (InDesign keeps it), before that a placeholder
- *  field. `existing` maps the keys of our text variables already defined to
- *  their `Self`, so a second instance re-uses the definition instead of
- *  creating it twice (and finds it under the id an InDesign save gave it). */
-interface VariableCarrier {
-  textVariables: boolean;
-  existing: Map<string, string>;
-}
-
-/** Read the carrier once per placement command: no host call before
- *  protocol 71 (the detection answers from the object model's probe); one
- *  text-variable query from it on. */
-async function variableCarrier(host: BundleHost): Promise<VariableCarrier> {
-  if (!(await textVariablesOn(host)))
-    return { textVariables: false, existing: new Map() };
-  try {
-    return { textVariables: true, existing: await ownTextVariables(host) };
-  } catch {
-    return { textVariables: true, existing: new Map() };
-  }
-}
-
-/** The ops that place variable `key` at a point: the placeholder field, or
- *  (protocol 71) the text variable's definition — created, or its contents
- *  set when it exists — followed by an instance of it. */
-function placeVariableOps(
-  carrier: VariableCarrier,
-  storyId: string,
-  offset: number,
-  key: string,
-  value: string | null,
-  contentOffset?: number,
-): Mutation[] {
-  if (!carrier.textVariables)
-    return [insertFieldMutation(storyId, offset, key, value, contentOffset)];
-  const known = carrier.existing.get(key);
-  const id = known ?? textVariableId(key);
-  const head = known
-    ? setTextVariableMutation(id, key, value)
-    : createTextVariableMutation(key, value);
-  carrier.existing.set(key, id);
-  return [head, insertTextVariableMutation(storyId, offset, id, contentOffset)];
-}
-
-/** Place a lowered variable as a tagged placeholder FIELD (D-01, protocol v43).
- *  Inserts an `insertField` with the `placeholder` FieldKind keyed by the
- *  BINDING id (so the refresh loop resolves `{plugin, key}` back to the binding)
- *  carrying the engine-resolved display as the initial value. Returns the
- *  `{storyId, offset}` the field landed at, or null on any failure
- *  (mutate-never-throws). The refresh loop (`refreshFields` in the session)
- *  re-enumerates `placeholders()` and `setFieldValue`s changed values.
+/** Place a lowered variable (D-01; ADR 559: the custom text variable
+ *  `paged:<bindingKey>`) through the engine's variable writer, carrying the
+ *  engine-resolved display as its value. Returns the `{storyId, offset}` it
+ *  landed at, or null on any failure (logged). The refresh loop
+ *  (`refreshFields` in the session) re-reads the document's variables and
+ *  writes changed values.
  *
- *  `bindingKey` is the field key; `targetStoryId` (when supplied) pins the story
- *  — the caret still supplies the OFFSET within it when the caret is in that
- *  story (see `variableInsertionPoint` for the full precedence + the honest
- *  status of the D-01 caret residual). Every path is ONE mutate. */
+ *  `targetStoryId` (when supplied) pins the story — the caret still supplies
+ *  the point within it when the caret is in that story (see `variablePoint`
+ *  for the full precedence). One engine call, one undo step. */
 export async function commitLoweredVariable(
   host: BundleHost,
   variable: LoweredVariable,
@@ -378,20 +308,18 @@ export async function commitLoweredVariable(
   targetStoryId?: string | null,
   ctx?: LowerContext,
 ): Promise<{ storyId: string; offset: number } | null> {
-  let point: InsertionPoint | { mint: PageId } | null;
+  let point: VariablePoint | null;
   if (targetStoryId) {
-    // A caller-pinned story still honors the caret's OFFSET, but only when the
-    // caret is actually inside that story — using a foreign story's offset would
-    // insert at an arbitrary point in the pinned one.
+    // A caller-pinned story still honors the caret, but only when the caret
+    // is actually inside that story — a foreign story's offset would insert
+    // at an arbitrary point in the pinned one.
     const caret = readCaret(host);
-    const inStory = !!caret && caret.storyId === targetStoryId;
-    point = {
-      storyId: targetStoryId,
-      offset: inStory ? caret!.offset : 0,
-      caret: inStory,
-    };
+    point =
+      caret && caret.storyId === targetStoryId
+        ? { story: targetStoryId, caret: caret.offset }
+        : { story: targetStoryId, offset: 0 };
   } else {
-    point = await variableInsertionPoint(host, ctx);
+    point = await variablePoint(host, ctx);
   }
   if (!point) {
     host.log.warn(
@@ -399,68 +327,22 @@ export async function commitLoweredVariable(
     );
     return null;
   }
-  // The HideParagraph missing policy resolves to a null value (the field shows
-  // its <key> token).
-  const value = variable.hidden ? null : variable.text;
-  const carrier = await variableCarrier(host);
-  if ("mint" in point) {
-    const placement = defaultPlacement(point.mint, {
-      widthPt: 160,
-      heightPt: 60,
-    });
-    const outcome = await host.document.mutate({
-      op: "batch",
-      args: {
-        ops: [
-          {
-            op: "insertTextFrame",
-            args: { pageId: point.mint, bounds: placement.bounds },
-          },
-          { op: "bindCreated", args: { handle: "frame" } } as Mutation,
-          ...placeVariableOps(carrier, "$h:frame", 0, bindingKey, value),
-        ],
-      },
-    });
-    const storyId = outcome.applied
-      ? (mintedFrame(outcome, "frame")?.storyId ?? null)
-      : null;
-    if (!storyId) {
-      host.log.warn(
-        `variable "${variable.target}": the frame + field batch was rejected`,
-      );
-      return null;
-    }
-    host.log.info(
-      `variable "${variable.target}" placed as field "${bindingKey}" in a new frame (story ${storyId})`,
-    );
-    return { storyId, offset: 0 };
-  }
-  const { storyId, offset } = point;
-  const ops = placeVariableOps(
-    carrier,
-    storyId,
-    offset,
-    bindingKey,
-    value,
-    point.caret ? offset : undefined,
-  );
-  const outcome = await host.document.mutate(
-    ops.length === 1 ? ops[0]! : { op: "batch", args: { ops } },
-  );
-  if (!outcome.applied) {
-    host.log.warn(`variable "${variable.target}": insertField rejected`);
-    return null;
-  }
+  const placed = (
+    await placeVariables(host, [{ variable, key: bindingKey }], point)
+  )?.[0];
+  if (!placed) return null;
   host.log.info(
-    `variable "${variable.target}" placed as field "${bindingKey}" in story ${storyId}`,
+    `variable "${variable.target}" placed as "${bindingKey}" ${"page" in point ? "in a new frame" : "in"} (story ${placed.story})`,
   );
-  return { storyId, offset };
+  return { storyId: placed.story, offset: placed.offset };
 }
 
 /** Editor ADR 291, a record dropped on a design: each `<<field>>` span of
- *  the stories becomes a variable carrying its value, as ONE batch (one
- *  undo step). Spans go back to front per story, so a replacement moves no
- *  offset a later one uses. False when the host refused the batch. */
+ *  the stories becomes a variable carrying its value, written by the
+ *  engine's variable writer (PM-0023 D9; `doc.dataApply` with kind
+ *  `variableSpans`, `paged_merge::variable::replace_spans`) as ONE batch (one
+ *  undo step), the spans back to front per story so that a replacement moves
+ *  no offset a later one uses. False when the engine refused it. */
 export async function commitSpanVariables(
   host: BundleHost,
   spans: readonly {
@@ -472,40 +354,45 @@ export async function commitSpanVariables(
   }[],
 ): Promise<boolean> {
   if (spans.length === 0) return false;
-  const carrier = await variableCarrier(host);
-  const ordered = [...spans].sort((a, b) =>
-    a.storyId === b.storyId
-      ? b.start - a.start
-      : a.storyId.localeCompare(b.storyId),
-  );
-  const ops: Mutation[] = [];
-  for (const s of ordered)
-    ops.push(
-      {
-        op: "deleteRange",
-        args: { storyId: s.storyId, start: s.start, end: s.end },
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
+      host.log.warn("record: the engine cannot place the fields here");
+      return false;
+    }
+    await doc.dataApply({
+      lowered: {
+        kind: "variableSpans",
+        spans: spans.map((s) => ({
+          binding: s.key,
+          key: s.key,
+          value: s.value,
+          story: s.storyId,
+          start: s.start,
+          end: s.end,
+        })),
       },
-      ...placeVariableOps(carrier, s.storyId, s.start, s.key, s.value),
-    );
-  const outcome = await host.document.mutate({ op: "batch", args: { ops } });
-  if (!outcome.applied)
+    });
+    return true;
+  } catch (err) {
     host.log.warn(
-      `record: the fields were not placed (${String(errorText(outcome.error))})`,
+      `record: the fields were not placed (${err instanceof Error ? err.message : String(err)})`,
     );
-  return outcome.applied;
+    return false;
+  }
 }
 
 /** Place every collected variable of one command as ONE batch — one rebuild
- *  and one undo step (perf budget W5). The insertion point is planned once
- *  for the command (caret, else the selected frame's story, else fresh frames
- *  on the active page); with fresh frames every variable mints its own frame,
- *  named `v<i>` by `bindCreated`, and its field addresses the frame's story as
- *  `$h:v<i>`, exactly as the one-variable path does. Fields placed at the same
- *  point land in the order a run of single inserts would leave them.
+ *  and one undo step (perf budget W5) — through the engine's variable
+ *  writer. The point is planned once for the command (caret, else the
+ *  selected frame's story, else fresh frames on the active page, one per
+ *  variable). Variables placed at the same point land in the order a run of
+ *  single inserts would leave them.
  *
- *  If core refuses the batch (it rolls back whole), every variable is placed
- *  on its own instead, so one bad field cannot lose the rest. Returns where
- *  each placed key landed. */
+ *  If the engine refuses the batch (it writes nothing), every variable is
+ *  placed on its own instead, so one bad variable cannot lose the rest.
+ *  Returns where each placed key landed. */
 export async function commitLoweredVariables(
   host: BundleHost,
   items: readonly VariablePlacement[],
@@ -524,79 +411,83 @@ export async function commitLoweredVariables(
     if (one) placed.set(items[0]!.key, one);
     return placed;
   }
-  const point = await variableInsertionPoint(host, ctx);
+  const point = await variablePoint(host, ctx);
   if (!point) {
     host.log.warn(
       `${items.length} variables: no target story to place the fields into`,
     );
     return placed;
   }
-  const ops: Mutation[] = [];
-  const carrier = await variableCarrier(host);
-  items.forEach((it, i) => {
-    const value = it.variable.hidden ? null : it.variable.text;
-    if ("mint" in point) {
-      const placement = defaultPlacement(point.mint, {
-        widthPt: 160,
-        heightPt: 60,
-      });
-      ops.push(
-        {
-          op: "insertTextFrame",
-          args: { pageId: point.mint, bounds: placement.bounds },
-        },
-        { op: "bindCreated", args: { handle: `v${i}` } } as Mutation,
-        ...placeVariableOps(carrier, `$h:v${i}`, 0, it.key, value),
-      );
-    } else {
-      ops.push(
-        ...placeVariableOps(
-          carrier,
-          point.storyId,
-          point.offset,
-          it.key,
-          value,
-          point.caret ? point.offset : undefined,
-        ),
-      );
-    }
-  });
-  const outcome = await host.document.mutate({ op: "batch", args: { ops } });
-  if (!outcome.applied) {
+  const all = await placeVariables(host, items, point);
+  if (!all) {
     host.log.warn(
-      `lower: the ${items.length}-variable batch was refused (${String(errorText(outcome.error))}) — placing each on its own`,
+      `lower: the ${items.length}-variable batch was refused — placing each on its own`,
     );
     for (const it of items) {
-      const one = await commitLoweredVariable(
-        host,
-        it.variable,
-        it.key,
-        null,
-        ctx,
-      );
-      if (one) placed.set(it.key, one);
+      const one = (await placeVariables(host, [it], point))?.[0];
+      if (one) placed.set(it.key, { storyId: one.story, offset: one.offset });
     }
     return placed;
   }
-  if ("mint" in point) {
-    // Core may report `handle: null` for a named element; the frames were
-    // minted in item order, so the i-th text frame is the i-th variable's.
-    const frames = (outcome.minted ?? []).filter(
-      (m) => m.element.kind === "textFrame",
-    );
-    items.forEach((it, i) => {
-      const m =
-        (outcome.minted ?? []).find((x) => x.handle === `v${i}`) ?? frames[i];
-      if (m?.storyId) placed.set(it.key, { storyId: m.storyId, offset: 0 });
-    });
-  } else {
-    for (const it of items)
-      placed.set(it.key, { storyId: point.storyId, offset: point.offset });
-  }
-  host.log.info(
-    `lower: ${placed.size} variable(s) placed as fields in one batch`,
-  );
+  for (const p of all)
+    placed.set(p.key, { storyId: p.story, offset: p.offset });
+  host.log.info(`lower: ${placed.size} variable(s) placed in one batch`);
   return placed;
+}
+
+/** One changed value of a refresh: the placeholder field at `offset` in
+ *  `storyId`, or (protocol 71) the text variable `variable`, seen as a field. */
+export interface FieldValueWrite {
+  storyId: string;
+  offset: number;
+  key: string;
+  value: string | null;
+  variable?: string;
+}
+
+/** Hand a refresh's changed values to the engine's variable writer
+ *  (`paged_merge::variable::write_values`, PM-0023 D9) through `host.model`:
+ *  one batch, one undo step, the fields back to front. `written` counts what
+ *  it wrote; `skipped` names each write it refused and why (the rest are
+ *  written). An `error` when the engine cannot be reached or refused all. */
+export async function commitFieldValues(
+  host: BundleHost,
+  writes: readonly FieldValueWrite[],
+): Promise<
+  | {
+      written: number;
+      skipped: { key: string; story: string; offset: number; error: string }[];
+    }
+  | { error: string }
+> {
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) return { error: "the engine cannot write the fields" };
+    const report = (await doc.dataApply({
+      lowered: {
+        kind: "fieldValues",
+        writes: writes.map((w) => ({
+          key: w.key,
+          value: w.value,
+          story: w.storyId,
+          offset: w.offset,
+          ...(w.variable ? { variable: w.variable } : {}),
+        })),
+      },
+    })) as {
+      written?: number;
+      skipped?: {
+        key: string;
+        story: string;
+        offset: number;
+        error: string;
+      }[];
+    };
+    return { written: report.written ?? 0, skipped: report.skipped ?? [] };
+  } catch (e) {
+    return { error: errorText(e) };
+  }
 }
 
 /** Resolve a raw Self id to a typed `ElementId` from the live scene tree
@@ -649,84 +540,64 @@ interface SceneNode {
   children?: SceneNode[];
 }
 
-/** Apply a lowered visibility decision to its bound element (§9.8 — the
- *  Illustrator "visibility variable"). Writes core's OWN `elementVisible`
- *  property, so the result is the same visibility the Layers panel toggles and
- *  the IDML `Visible` attribute carries — never a parallel system, and never a
- *  delete (which would destroy the element identity every other binding on that
- *  frame is anchored to).
- *
- *  Returns true when a write was applied. `visible: null` (the `Leave` missing
- *  policy) applies NOTHING and returns false — the honest arm.
- *
- *  `elementId` may be given by a caller that already knows the kind (the panel
- *  binds from the selection); absent, it is resolved from the scene tree. */
-export async function commitLoweredVisibility(
-  host: BundleHost,
-  lowered: LoweredVisibility,
-  elementId?: ElementId | null,
-  ctx?: LowerContext,
-): Promise<boolean> {
-  if (lowered.visible === null) {
-    host.log.info(
-      `visibility "${lowered.target}": the missing policy is Leave — nothing written ` +
-        "(an unresolved binding never blanks artwork)",
-    );
-    return false;
-  }
-  const target =
-    elementId ?? (await resolveElementId(host, lowered.target, ctx));
-  if (!target) {
-    host.log.warn(
-      `visibility "${lowered.target}": the bound element is not in the document ` +
-        "(deleted, or the host exposes no scene tree) — nothing written",
-    );
-    return false;
-  }
-  const muts = visibilityToMutations(lowered, target);
-  if (muts.length === 0) return false;
-  const outcome = await host.document.mutate(muts[0]);
-  if (!outcome.applied) {
-    host.log.warn(
-      `visibility "${lowered.target}": setElementProperty rejected`,
-    );
-    return false;
-  }
-  host.log.info(
-    `visibility "${lowered.target}" set to ${lowered.visible ? "shown" : "hidden"}`,
-  );
-  return true;
-}
-
-/** Commit a planned data-set application as ONE undoable batch (§9.9).
- *
- *  This is the undo-shape decision, made in one place and measured in
- *  `data-host-model/src/__tests__/variables.test.ts`: switching a data set moves
- *  N variables but costs the user ONE ⌘Z, because every write goes in a single
- *  `batch`. Returns `{applied, skipped}` — the count written and the per-variable
- *  reasons for everything that was not, which the panel SHOWS. A data set that
- *  half-applies in silence is the failure this reports its way out of. */
+/** Hand a data set's rows (the data engine's `apply_data_set`) with where
+ *  each lands to the engine's one data set writer (§9.9; PM-0023 D9,
+ *  `doc.dataApply({ lowered: { kind: "dataSet" } })`,
+ *  `paged_merge::data_set`): text into its placeholder field or text
+ *  variable, a picture into its frame, a visibility, a property, all in ONE
+ *  batch, so that switching a data set that moves N variables costs ONE
+ *  undo step. `hosts` maps a binding carried by its element's label to that
+ *  element's selector. Returns the variables written and, for each one that
+ *  was not, the engine's reason, which the panel SHOWS: a data set never
+ *  half-applies in silence. */
 export async function commitDataSet(
   host: BundleHost,
-  plan: DataSetPlan,
+  applies: readonly DataSetApply[],
+  targets: DataSetTargets,
+  hosts: Readonly<Record<string, string>> = {},
 ): Promise<{ applied: number; skipped: Record<string, string> }> {
-  const batch = dataSetBatch(plan);
-  if (!batch) {
-    host.log.info("data set: nothing applicable to write");
-    return { applied: 0, skipped: plan.skipped };
+  if (applies.length === 0) return { applied: 0, skipped: {} };
+  const elements: Record<string, string> = {};
+  for (const [variable, el] of Object.entries(targets.elements ?? {}))
+    elements[variable] = `${el.kind}:${String(el.id)}`;
+  const refuse = (why: string) => ({
+    applied: 0,
+    skipped: Object.fromEntries(applies.map((a) => [a.variable, why])),
+  });
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) return refuse("the engine cannot write the data set here");
+    const report = (await doc.dataApply({
+      lowered: {
+        kind: "dataSet",
+        applies: [...applies],
+        targets: {
+          fields: targets.fields ?? {},
+          frames: targets.frames ?? {},
+          elements,
+        },
+        hosts,
+        ...(targets.fit ? { fit: targets.fit } : {}),
+      },
+    })) as {
+      written?: Record<string, number>;
+      skipped?: Record<string, string>;
+    };
+    const written = Object.keys(report.written ?? {});
+    const skipped = report.skipped ?? {};
+    host.log.info(
+      `data set applied: ${written.length} variable(s) in one undo step` +
+        (Object.keys(skipped).length > 0
+          ? `; skipped ${Object.keys(skipped).join(", ")}`
+          : ""),
+    );
+    return { applied: written.length, skipped };
+  } catch (err) {
+    const why = err instanceof Error ? err.message : String(err);
+    host.log.warn(`data set: the engine refused the apply (${why})`);
+    return refuse(`the engine refused the data set: ${why}`);
   }
-  const outcome = await host.document.mutate(batch);
-  if (!outcome.applied) {
-    host.log.warn("data set: the apply batch was rejected — nothing changed");
-    return { applied: 0, skipped: plan.skipped };
-  }
-  host.log.info(
-    `data set applied: ${plan.ops.length} variable(s) in one undo step` +
-      (Object.keys(plan.skipped).length > 0
-        ? `; skipped ${Object.keys(plan.skipped).join(", ")}`
-        : ""),
-  );
-  return { applied: plan.ops.length, skipped: plan.skipped };
 }
 
 /** A short human description of a resolved image reference. */
@@ -923,105 +794,55 @@ export interface BarcodeReplace {
 
 /** Apply a data-driven formatting rule to the document (D-13, spec §9.5). The
  *  engine (`evaluate_rule`) already decided WHICH records fired WHICH style — the
- *  data-driven half; this drives the host mutations that apply the named
- *  DOCUMENT style (never a parallel styling system, never a literal). For a
- *  table rule it mints the cell style once (idempotent) then writes one per-cell
- *  `appliedCellStyle` over the fired rows of `target`; a paragraph/character rule
- *  emits one `applyStyle` over the target story range. Returns the count of
- *  applied style writes (0 when the rule fired on nothing or the target kind does
- *  not match the action). */
+ *  data-driven half; the engine's one rule writer (PM-0023 D9;
+ *  `doc.dataApply({ lowered: { kind: "rule" } })`, `paged_merge::rule`, the
+ *  writer `paged data apply` uses) writes the named DOCUMENT style (never a
+ *  parallel styling system, never a literal): for a table rule the cell style,
+ *  created in the same batch when the document has none by that name, on each
+ *  fired row's cell of the target column; for a paragraph or character rule
+ *  the style over the target story range, or over each fired record's
+ *  paragraph. One undo step. Returns the count of styled targets (0 when the
+ *  rule fired on nothing, the target kind does not take the action, or the
+ *  engine refused it). */
 export async function commitRule(
   host: BundleHost,
   result: RuleResult,
   target: RuleTarget,
+  binding?: string,
 ): Promise<number> {
-  const application = toRuleApplication(result);
-  // A table rule needs its named cell style to exist before the per-cell apply.
-  // A style picked from the document's own cell styles already does.
-  if (application.apply.kind === "table" && target.kind === "tableColumn") {
-    let existing: string | null = null;
-    let exactSelf = false;
-    try {
-      const styles = await host.document.collection<{
-        selfId: string;
-        name?: string;
-      }>("cellStyles");
-      const name = application.apply.name;
-      existing =
-        styles.find(
-          (st) =>
-            st.selfId === name ||
-            st.selfId === cellStyleSelf(name) ||
-            st.name === name,
-        )?.selfId ?? null;
-      exactSelf = styles.some((st) => st.selfId === name);
-    } catch {
-      // no collection read: mint it (idempotent at the host)
-    }
-    // ADR 558, protocol 71: the rule is a property binding over the cells'
-    // `appliedCellStyle` — `cell:` addresses need no story id — and a missing
-    // style is created in the same host.objects batch: ONE undo step.
-    if (await textVariablesOn(host)) {
-      const ops = ruleCellOps(
-        target.tableId,
-        target.col,
-        target.headerRows,
-        result.fires,
-        application.apply.name,
-        existing,
-      );
-      if (ops.length === 0) return 0;
-      const out = await host.objects.batch(ops, {
-        label: tr(STATUS.ruleUndo, { scope: result.scope }),
-      });
-      if (!out.applied) {
-        host.log.warn(
-          `rule (scope "${result.scope}"): style application batch rejected (${out.reason ?? out.code})`,
-        );
-        return 0;
-      }
-      const sets = ops.filter((o) => o.op === "set").length;
-      host.log.info(
-        `rule (scope "${result.scope}") applied cell style "${application.apply.name}" to ${sets} cell(s)`,
-      );
-      return sets;
-    }
-    if (!exactSelf)
-      await host.document.mutate(createRuleCellStyle(application.apply.name));
-  }
-  // A per-record paragraph rule addresses paragraphs by their live ranges.
-  let paragraphs: ReturnType<typeof paragraphRanges> = [];
-  if (target.kind === "storyParagraphs") {
-    try {
-      const story = await host.document.storyContent(target.storyId);
-      paragraphs = story ? paragraphRanges(story.paragraphs) : [];
-    } catch (err) {
+  const model = (host as { model?: BundleHost["model"] }).model;
+  try {
+    const doc = await model?.activeDocument();
+    if (!doc) {
       host.log.warn(
-        `rule (scope "${result.scope}"): the story could not be read (${String(err)})`,
+        `rule (scope "${result.scope}"): the engine cannot apply it`,
       );
+      return 0;
     }
-  }
-  const muts = ruleMutations(application, target, paragraphs);
-  if (muts.length === 0) {
+    const report = (await doc.dataApply({
+      lowered: { kind: "rule", binding, result, target },
+    })) as {
+      outcome?: string;
+      reason?: string;
+      style?: string;
+      applied?: number;
+    };
+    if (report.outcome !== "written") {
+      host.log.info(
+        `rule (scope "${result.scope}") fired on ${result.fires.length}/${result.total} records ` +
+          `but wrote nothing: ${report.reason ?? "no applicable target"}`,
+      );
+      return 0;
+    }
     host.log.info(
-      `rule (scope "${result.scope}") fired on ${result.fires.length}/${result.total} records ` +
-        "but produced no applicable mutations for the given target",
+      `rule (scope "${result.scope}") applied style "${report.style}" to ` +
+        `${report.applied ?? 0} target(s) (${result.fires.length}/${result.total} records fired)`,
     );
-    return 0;
-  }
-  const outcome = await host.document.mutate({
-    op: "batch",
-    args: { ops: muts },
-  });
-  if (!outcome.applied) {
+    return report.applied ?? 0;
+  } catch (err) {
     host.log.warn(
-      `rule (scope "${result.scope}"): style application batch rejected`,
+      `rule (scope "${result.scope}"): ${err instanceof Error ? err.message : String(err)}`,
     );
     return 0;
   }
-  host.log.info(
-    `rule (scope "${result.scope}") applied style "${application.apply.name}" to ` +
-      `${muts.length} target(s) (${result.fires.length}/${result.total} records fired)`,
-  );
-  return muts.length;
 }

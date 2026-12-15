@@ -148,8 +148,10 @@ binding of the current session, and writes `setFieldValue` only where the value 
 ## Other paths
 
 - **Rules.** `evaluate_rule` returns the row indices where a condition holds and a named
-  document style. `commitRule` applies it as `applyStyle` over a story range, or as a cell
-  style on the fired rows of a table column.
+  document style. `commitRule` hands that result and its target to the engine's one rule
+  writer (`doc.dataApply` with kind `rule`, `paged_merge::rule`, the writer `paged data
+apply` uses): the style over a story range or each fired record's paragraph, or a cell
+  style on the fired rows of a table column, created in the same batch; one undo step.
 - **Record flow.** `lower_record_flow` resolves a record-flow binding into grouped records
   and packs them into a list of frame heights. The session can read that list from the host
   (`host.document.frameChain` plus `elementGeometry`). The result is a `PaginatedFlow`
@@ -199,13 +201,14 @@ On branch `om/universal-binding` (2026-10-06), against plugin-api/plugin-sdk
   `clear`, `default`, `error`). The expression language gained `MM CM IN PT PX AS` and
   `RGB CMYK HEX SWATCH ENUM` (`paged-data-core/functions/{units,color}.yaml`); a length is a number
   in points and a colour is a canonical text literal, so no `Value` variant was added.
-- **One apply = one `host.objects.batch`** (`src/property-lane.ts`): `resolve_properties_at`
-  decides every value (pinned and overridden bindings answer `keep`), `data-host-model`
-  `planProperties` turns them into `set` ops, the lane resolves each distinct selector once
-  and the swatches once, and commits one batch (one undo step). A literal colour that no
-  swatch has is created as `Color/R=255 G=0 B=0` (InDesign's unnamed-colour name): from
-  protocol 71 by a `create` op in that same batch (one undo step); before 71 by a
-  `createSwatch` mutate first (a second undo step).
+- **One apply = one engine batch** (`src/property-lane.ts`): `resolve_properties_at`
+  decides every value (pinned and overridden bindings answer `keep`), and the engine's one
+  property writer (`paged_merge::property`, PM-0023 D9, handed the apply through
+  `doc.dataApply`) resolves each distinct selector once, finds or mints each colour's swatch
+  and writes one batch (one undo step). A literal colour that no swatch has is created as
+  `Color/R=255 G=0 B=0` (InDesign's unnamed-colour name) in that same batch. A data set's
+  apply goes through the data set writer (`paged_merge::data_set`), which writes its
+  property rows the same way, with its text, picture and visibility rows.
 - **Protocol 71 is detected, not assumed** (`src/text-variables.ts`): the engine's
   `textVariable` object kind, asked once as the session starts. With it, variables are
   custom text variables (`data-host-model/src/text-variables.ts`: create + instance in one
