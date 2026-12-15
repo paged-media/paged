@@ -268,9 +268,11 @@ describe.skipIf(!RUN_BUDGETS)(
     // Repeat with data (data ADR 571): +2 — contribute.command
     // (repeatWithData), contribute.menu (Data ▸ Repeat the selected group).
     // The data workspace (editor ADR 1245): +1 — contribute.panel.
+    // The Data menu's one owner per row (editor ADR 1245): +1 —
+    // contribute.menu (Data ▸ Data sources…, a host row before).
     const W7: Measured = onLabelled(
       {
-        hostCalls: 43,
+        hostCalls: 44,
         hostReads: 2,
         mutates: 0,
         mutationOps: 0,
@@ -284,7 +286,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { hostCalls: 42, hostReads: 4 },
+      { hostCalls: 43, hostReads: 4 },
     );
     it("W7 activates without booting either engine [data.perf.gates]", async () => {
       h = await openRealHost();
