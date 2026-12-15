@@ -52,8 +52,8 @@ import {
   DATA_TABLE_DRAG_TYPE,
   elementOfPlacement,
   useCanvasClient,
-  useCockpitActions,
   useDataRevision,
+  useRegistries,
   useDataService,
   useSelection,
 } from "@paged-media/shell";
@@ -95,8 +95,8 @@ const M = defineMessages("app.dataPanel", {
   step2: "Write a query over it: the records a binding reads.",
   step3:
     "Place: drag a field header onto a text or graphic frame, or right-click any property and choose Bind to data…",
-  openSources: "Open Sources",
-  openQuery: "Open Query",
+  openSources: "Connect source",
+  openQuery: "Choose records",
   noService:
     "No module serves the document's data. paged.data does: load it to work with data.",
   rows: "{count, plural, one {# record} other {# records}}",
@@ -287,8 +287,13 @@ function Start({
   sample: (() => Promise<void>) | null;
 }) {
   const { t } = useStrings();
-  const cockpit = useCockpitActions();
-  const open = (id: string) => cockpit.openPanel?.(id, { activate: true });
+  const registries = useRegistries();
+  // paged.data's commands open its data workspace (editor ADR 1245) at the
+  // step; without the module they are not registered and do nothing.
+  const open = (command: string) => {
+    if (registries.commands.get(command))
+      void registries.commands.invoke(command);
+  };
   const [loading, setLoading] = useState(false);
   const [sampleError, setSampleError] = useState<string | null>(null);
   return (
@@ -316,7 +321,7 @@ function Start({
             <button
               type="button"
               style={button}
-              onClick={() => open("media.paged.data.panel.sources")}
+              onClick={() => open("media.paged.data.command.importData")}
             >
               {t(M.openSources)}
             </button>
@@ -326,7 +331,7 @@ function Start({
             <button
               type="button"
               style={button}
-              onClick={() => open("media.paged.data.panel.query")}
+              onClick={() => open("media.paged.data.command.editQuery")}
             >
               {t(M.openQuery)}
             </button>

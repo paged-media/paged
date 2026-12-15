@@ -44,12 +44,6 @@
   "contributes": {
     "panels": [
       "media.paged.data.panel.workspace",
-      "media.paged.data.panel.sources",
-      "media.paged.data.panel.bindings",
-      "media.paged.data.panel.dataset",
-      "media.paged.data.panel.query",
-      "media.paged.data.panel.templates",
-      "media.paged.data.panel.pagination",
       "media.paged.data.panel.objects"
     ],
     "commands": [

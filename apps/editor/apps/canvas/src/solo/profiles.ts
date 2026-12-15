@@ -105,8 +105,8 @@ export interface SoloProfile {
    *  items removes the menu — no per-menu predicate needed. */
   menuTopLevels: readonly string[];
   /** The cockpit's fixed slots for this profile. May name PLUGIN panels:
-   *  the shipped `data` mode already does (`slots.left` is
-   *  `media.paged.data.panel.sources`). */
+   *  the shipped `data` mode already does (its tab is paged.data's
+   *  `media.paged.data.panel.workspace`). */
   slots: ModeCockpitSlots;
   /** Right-edge launcher entries, by panel id. */
   panelRailIds: readonly string[];

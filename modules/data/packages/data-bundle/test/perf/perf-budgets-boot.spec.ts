@@ -270,9 +270,12 @@ describe.skipIf(!RUN_BUDGETS)(
     // The data workspace (editor ADR 1245): +1 — contribute.panel.
     // The Data menu's one owner per row (editor ADR 1245): +1 —
     // contribute.menu (Data ▸ Data sources…, a host row before).
+    // The six data panels folded into the workspace (editor ADR 1245): −6 —
+    // contribute.panel for sources, bindings, dataset preview, query, record
+    // templates and record flow pagination.
     const W7: Measured = onLabelled(
       {
-        hostCalls: 44,
+        hostCalls: 38,
         hostReads: 2,
         mutates: 0,
         mutationOps: 0,
@@ -286,7 +289,7 @@ describe.skipIf(!RUN_BUDGETS)(
         fingerprints: 0,
         storeQueries: 0,
       },
-      { hostCalls: 43, hostReads: 4 },
+      { hostCalls: 37, hostReads: 4 },
     );
     it("W7 activates without booting either engine [data.perf.gates]", async () => {
       h = await openRealHost();
@@ -320,10 +323,10 @@ describe.skipIf(!RUN_BUDGETS)(
       await settle();
       const snap = work!.snapshot();
       const m = measure(snap, null, null, null);
-      // Behaviour: the workspace, six React panels and the "Data objects"
-      // schema panel, the
-      // commands and the importer registered, no engine booted.
-      expect(h.panelsContributed().length).toBe(8);
+      // Behaviour: the data workspace (editor ADR 1245) and the "Data
+      // overview" schema panel, the commands and the importer registered, no
+      // engine booted.
+      expect(h.panelsContributed().length).toBe(2);
       expect(h.schemaPanelsContributed().map((p) => p.id)).toEqual([
         "media.paged.data.panel.objects",
       ]);

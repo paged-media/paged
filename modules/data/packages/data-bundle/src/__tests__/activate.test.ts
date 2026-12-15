@@ -130,27 +130,15 @@ describe("data_plugin_bundle_activate", () => {
     expect(ctx.matches?.({ metadata: null })).toBe(false);
   });
 
-  it("registers the workspace, sources, bindings, dataset, query, record templates and pagination panels under their declared ids", () => {
+  it("registers one React panel, the data workspace (editor ADR 1245), under its declared id", () => {
     const fake = fakeHost();
     dataBundle.activate(fake.host);
+    // The six data panels (sources, bindings, dataset preview, query, record
+    // templates, record flow pagination) are the workspace's parts now.
     expect(fake.panels.map((p) => p.id)).toEqual([
       "media.paged.data.panel.workspace",
-      "media.paged.data.panel.sources",
-      "media.paged.data.panel.bindings",
-      "media.paged.data.panel.dataset",
-      "media.paged.data.panel.query",
-      "media.paged.data.panel.templates",
-      "media.paged.data.panel.pagination",
     ]);
     expect(fake.panels[0].title).toBe("Data workspace");
-    expect(fake.panels[5].title).toBe("Record templates");
-    expect(fake.panels[6].title).toBe("Record flow pagination");
-    expect(fake.panels[4].title).toBe("Data query");
-    expect(fake.panels[1].title).toBe("Data sources");
-    expect(fake.panels[2].title).toBe("Bindings");
-    // "Dataset preview" (U12): distinct from the editor Window menu's
-    // Data / Data Source / Data sources / Datasets cluster.
-    expect(fake.panels[3].title).toBe("Dataset preview");
   });
 
   it("registers the eleven commands under their declared ids", () => {

@@ -23,10 +23,9 @@
 // its one schema-driven `PropertyField` over `host.objects` (the widget and
 // read-only state come from the kind's manifest schema row; a commit goes
 // through the kind's set / batch — the same session paths the panels use).
-// The bundle declares fields, never widgets. The React panels (Sources,
-// Bindings, Dataset preview, Query) stay: they own import, consent, the
-// expression builder, preview and diagnostics; this panel is the property
-// view of the same objects.
+// The bundle declares fields, never widgets. The data workspace (editor ADR
+// 1245) owns import, consent, the expression builder, preview and
+// diagnostics; this panel is the property view of the same objects.
 
 import type {
   BundleHost,
@@ -38,7 +37,7 @@ import { t } from "@paged-media/strings";
 
 import { PANEL_FIELDS, PLUGIN_ID, type KindName } from "../object-model";
 import type { DataSourceSession } from "../session";
-import { COMMANDS, OBJECTS as M } from "../messages";
+import { OBJECTS as M, WORKFLOW } from "../messages";
 
 export const OBJECTS_PANEL_ID = "media.paged.data.panel.objects";
 
@@ -58,27 +57,33 @@ export const BIND = {
   variable: "data.objects.variable",
 } as const;
 
-/** The panels that create and edit each kind — the overview's rows
- *  open them; it is an index, not a second editor. Titles are message
- *  keys. */
-const PANEL = {
+/** Where each kind is made and edited: a step of the data workspace (editor
+ *  ADR 1245), opened by the module's command for it — the overview's rows
+ *  open it; it is an index, not a second editor. `step` is a message key. */
+const STEP = {
   sources: {
-    id: "media.paged.data.panel.sources",
-    title: COMMANDS.sourcesPanel,
+    command: "media.paged.data.command.importData",
+    step: WORKFLOW.connect,
   },
-  query: { id: "media.paged.data.panel.query", title: COMMANDS.queryPanel },
+  query: {
+    command: "media.paged.data.command.editQuery",
+    step: WORKFLOW.records,
+  },
   bindings: {
-    id: "media.paged.data.panel.bindings",
-    title: COMMANDS.bindingsPanel,
+    command: "media.paged.data.command.defineBinding",
+    step: WORKFLOW.bind,
   },
+  // With no set named, applyDataSet opens Preview variants, where the data
+  // sets and the variables are.
   dataset: {
-    id: "media.paged.data.panel.dataset",
-    title: COMMANDS.datasetPanel,
+    command: "media.paged.data.command.applyDataSet",
+    step: WORKFLOW.preview,
   },
 } as const;
 
 /** One section per kind: an empty line naming where the kind is made,
- *  the list (each row opens its panel), then the picked item's rows.
+ *  the list (each row opens the workspace at its step), then the picked
+ *  item's rows.
  *  `title` and `empty` are message keys. */
 const SECTIONS: ReadonlyArray<{
   kind: KindName;
@@ -87,7 +92,7 @@ const SECTIONS: ReadonlyArray<{
   select: string;
   labelPath?: string;
   secondaryPath?: string;
-  panel: { id: string; title: string };
+  at: { command: string; step: string };
   empty: string;
 }> = [
   {
@@ -96,7 +101,7 @@ const SECTIONS: ReadonlyArray<{
     rows: BIND.sources,
     select: BIND.source,
     secondaryPath: "type",
-    panel: PANEL.sources,
+    at: STEP.sources,
     empty: M.sourcesEmpty,
   },
   {
@@ -105,7 +110,7 @@ const SECTIONS: ReadonlyArray<{
     rows: BIND.queries,
     select: BIND.query,
     secondaryPath: "shape",
-    panel: PANEL.query,
+    at: STEP.query,
     empty: M.queriesEmpty,
   },
   {
@@ -114,7 +119,7 @@ const SECTIONS: ReadonlyArray<{
     rows: BIND.bindings,
     select: BIND.binding,
     secondaryPath: "kind",
-    panel: PANEL.bindings,
+    at: STEP.bindings,
     empty: M.bindingsEmpty,
   },
   {
@@ -122,7 +127,7 @@ const SECTIONS: ReadonlyArray<{
     title: M.dataSets,
     rows: BIND.dataSets,
     select: BIND.dataSet,
-    panel: PANEL.dataset,
+    at: STEP.dataset,
     empty: M.dataSetsEmpty,
   },
   {
@@ -131,7 +136,7 @@ const SECTIONS: ReadonlyArray<{
     rows: BIND.variables,
     select: BIND.variable,
     secondaryPath: "trait",
-    panel: PANEL.dataset,
+    at: STEP.dataset,
     empty: M.variablesEmpty,
   },
 ];
@@ -147,7 +152,7 @@ const paths = (kind: KindName) =>
 const list = (
   rows: string,
   select: string,
-  panel: { id: string; title: string },
+  at: { command: string; step: string },
 ) => ({
   widget: "paged.list",
   list: {
@@ -155,14 +160,10 @@ const list = (
     labelField: "name",
     secondaryField: "secondary",
     selectionBinding: select,
-    // The host derives `paged.panel.show.<id>` for every registered panel.
     actions: [
       {
-        label: t(M.openIn, { panel: t(panel.title) }),
-        action: {
-          kind: "command" as const,
-          command: `paged.panel.show.${panel.id}`,
-        },
+        label: t(M.openAt, { step: t(at.step) }),
+        action: { kind: "command" as const, command: at.command },
       },
     ],
   },
@@ -200,7 +201,7 @@ export const dataObjectsPanel = (): PanelSchema => ({
         // The list shows once it has rows; until then the sentence above
         // says what "No entries" would, and where to start.
         {
-          ...list(s.rows, s.select, s.panel),
+          ...list(s.rows, s.select, s.at),
           visible: { bind: hasRowsBinding(s.rows) },
         },
         ...propertyRows(qualified(s.kind), paths(s.kind), { bind: s.select }),

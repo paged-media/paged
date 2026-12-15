@@ -517,17 +517,12 @@ describe("bindings panel — the record-preview stepper [data.bind.preview-step]
 });
 
 describe("bindings panel — empty state and the query picker [data.bind.authoring]", () => {
-  it("with no data source it shows one sentence and a way to Data sources, not the authoring controls [data.bind.authoring]", async () => {
-    const opened: string[] = [];
-    const session = stubSession({}, { sources: [] });
-    const p = await mount(
-      makeBindingsPanel(
-        {
-          ...host,
-          shell: { openPanel: (id: string) => void opened.push(id) },
-        } as unknown as BundleHost,
-        session,
-      ),
+  it("with no data source it shows one sentence and a way to Connect source, not the authoring controls [data.bind.authoring]", async () => {
+    const went: string[] = [];
+    const Bindings = makeBindingsPanel(host, stubSession({}, { sources: [] }));
+    // In the data workspace (editor ADR 1245) the button goes to a step.
+    const p = await mount(() =>
+      createElement(Bindings, { go: (step) => void went.push(step) }),
     );
     expect(p.find("data-data-bind-author")).toBeNull();
     expect(p.find("data-data-merge")).toBeNull();
@@ -535,7 +530,7 @@ describe("bindings panel — empty state and the query picker [data.bind.authori
       /Import a data source/,
     );
     await click(p.need("data-data-bind-open-sources"));
-    expect(opened).toEqual(["media.paged.data.panel.sources"]);
+    expect(went).toEqual(["connect"]);
   });
 
   it("ships no demo-binding buttons [data.bind.authoring]", async () => {

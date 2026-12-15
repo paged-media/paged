@@ -78,6 +78,7 @@ import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { openPanel } from "../fidelity/canvas-driver";
+import { openDataStep, type DataStep } from "../journey/plugins/data-workspace";
 import { mutate } from "../e2e/harness/ui";
 import { treeCount } from "../e2e/harness/viewport";
 import { Designer } from "../journey/driver/designer";
@@ -105,15 +106,10 @@ const DATA_MANIFEST = JSON.parse(
 //    (apps/canvas/node_modules/@paged-media/<pkg>/manifest.json). Any
 //    drift between these lists and the live registries fails below. ──
 
+// The data workspace (editor ADR 1245) holds what the six data panels were.
 const DATA_PANELS = [
   "media.paged.data.panel.workspace",
-  "media.paged.data.panel.sources",
-  "media.paged.data.panel.bindings",
-  "media.paged.data.panel.dataset",
-  "media.paged.data.panel.query",
   "media.paged.data.panel.objects",
-  "media.paged.data.panel.pagination",
-  "media.paged.data.panel.templates",
 ] as const;
 
 const DATA_COMMANDS = [
@@ -488,68 +484,50 @@ test.describe("plugin surface · paged.data", () => {
     ).toBe(1);
   });
 
-  test("all four panels open and render their real body @feat:data.plugin.bundle @feat:editor-shell.panel-rail @level:happy", async ({
+  test("the data workspace opens at each step and renders the step's real body @feat:data.plugin.bundle @feat:editor-shell.panel-rail @level:happy", async ({
     page,
   }) => {
     const designer = new Designer(page);
     await designer.open();
     await designer.newDocument();
 
-    // Each panel gets its OWN body asserted, not just the tab — a
-    // registered id that renders nothing is exactly the dead-slot defect
-    // this tier exists to catch.
-    //
-    // NOTE on the dataset panel. Its `data-data-*` markers (batch plans,
-    // the variable library, data-set capture) all sit INSIDE the
-    // `queries.length === 0 ? … : …` branch, so on a fresh document the
-    // panel that "Open the dataset catalog & build panel" raises is a
-    // locale dropdown plus one sentence telling you to go to a different
-    // panel first. That empty state is the honest body here, and it is
-    // what this asserts — the panel is real, but it is nearly all
-    // conditional on work done elsewhere.
-    const bodies: Array<[string, (p: Page) => ReturnType<Page["locator"]>]> = [
+    // Each step gets its OWN body asserted, not just the tab — a registered
+    // id that renders nothing is exactly the dead-slot defect this tier
+    // exists to catch. On a fresh document most of a step is conditional on
+    // work done elsewhere, so the honest body is often the empty state that
+    // leads back to Connect source.
+    const bodies: Array<[DataStep, (p: Page) => ReturnType<Page["locator"]>]> =
       [
-        "media.paged.data.panel.sources",
-        (p) => p.locator("[data-data-import-csv]").first(),
-      ],
-      [
-        // No source on a fresh document: the bindings panel's body is its
-        // empty state, which links to Data sources (2026-10-11).
-        "media.paged.data.panel.bindings",
-        (p) =>
-          p
-            .locator("[data-data-bind-empty] [data-data-bind-open-sources]")
-            .first(),
-      ],
-      [
-        // The query panel: the SQL field the builders write into.
-        "media.paged.data.panel.query",
-        (p) => p.locator("[data-data-query-sql]").first(),
-      ],
-      [
-        // Last, so its locale control (asserted below) is the one in view.
-        "media.paged.data.panel.dataset",
-        (p) =>
-          p
-            .locator("[data-data-dataset-empty]")
-            .getByText(/No queries yet/i)
-            .first(),
-      ],
-    ];
+        ["connect", (p) => p.locator("[data-data-import-csv]").first()],
+        [
+          // No source: Bind fields shows its empty state, which leads to
+          // Connect source.
+          "bind",
+          (p) =>
+            p
+              .locator("[data-data-bind-empty] [data-data-bind-open-sources]")
+              .first(),
+        ],
+        [
+          // Choose records: the SQL field the builders write into, beside the
+          // dataset part's empty state.
+          "records",
+          (p) => p.locator("[data-data-query-sql]").first(),
+        ],
+      ];
 
-    for (const [id, body] of bodies) {
-      await openPanel(page, id);
+    for (const [step, body] of bodies) {
+      await openDataStep(page, step);
       await expect
         .poll(async () => (await panelState(page)).active, { timeout: 10_000 })
-        .toBe(id);
-      await expect(body(page), `${id} rendered its body`).toBeVisible({
+        .toBe("media.paged.data.panel.workspace");
+      await expect(body(page), `${step} rendered its body`).toBeVisible({
         timeout: 10_000,
       });
     }
 
-    // The dataset panel's locale control is the one always-live widget in
-    // it — proof the component mounted rather than degrading to an error
-    // card.
+    // Choose records' locale control is the one always-live widget there —
+    // proof the dataset part mounted rather than degrading to an error card.
     await expect(page.getByRole("combobox", { name: /Locale/i })).toBeVisible();
   });
 

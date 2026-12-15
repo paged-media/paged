@@ -32,6 +32,7 @@ export {
   type InspectorContext,
 } from "./cockpit-state-context";
 export { PanelHost } from "./PanelHost";
+export { PANEL_RENAMES } from "./cockpit-persistence";
 export { RightDock } from "./RightDock";
 export {
   groupSpreads,

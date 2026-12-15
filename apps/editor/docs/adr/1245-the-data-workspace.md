@@ -158,3 +158,30 @@ With one item selected, the inspector shows what of it a binding can reach (`pan
 the object model's schema of the item): the properties a binding can set, one of which Bind…
 starts as the draft Bind to data… starts (finished by the Bindings part below), and the others with
 why not: read only, computed from other properties, or not open to data.
+
+## Amendment (2026-12-15): the six panel ids go
+
+Decision 5 kept the six React panels registered until the workspace held every part still to
+come. Every part those panels held is now a part of a step, and what is still to come (sign-off at
+Publish) was never in any of them; keeping the ids only showed the same parts twice, the workspace
+and the old panel side by side, once a command had opened the workspace. So the six ids go:
+`media.paged.data.panel.sources`, `.bindings`, `.dataset`, `.query`, `.templates` and
+`.pagination`. paged.data registers the workspace and the Data overview.
+
+- Each old id is deprecated with the workspace as its replacement (`deprecated-ids.json`, 0.91.0 to
+  0.93.0, PM-0013 amendment 2): a host's profile or feature set that names one is read as the
+  workspace, and a user's saved dock layout (`paged.cockpit.v1`) opens the workspace in place of
+  the old tab (the shell's `PANEL_RENAMES`, filled from the deprecations), never an "unavailable"
+  tab. The Data menu's Bindings… and Dataset preview… rows leave the same way.
+- The Data overview's rows open the workspace at the step where each kind is made, through
+  paged.data's command for it (sources at Connect source, queries at Choose records, bindings at
+  Bind fields, data sets and variables at Preview variants); the editor's Data panel's first two
+  steps do the same.
+- A part's "go to" buttons go to a step only; mounted on its own (a test) a part shows every part
+  and steers nowhere.
+- The workspace mounts several parts at once, which made two engine boots overlap (the dataset
+  part asking for its locales while an import booted the engine): the session now boots one engine
+  at a time, a caller during a boot waiting for that engine.
+- The Data overview stays registered as the object model's view of every data object (a query's
+  SQL and shape, a binding's target, path, coercion and definition). Whether it folds into the
+  workspace as well is open.

@@ -28,6 +28,7 @@ import { covers, stubGlobal, unstubAllGlobals } from "@paged-media/test-kit";
 
 import {
   loadCockpitStore,
+  PANEL_RENAMES,
   saveModeUiState,
 } from "../../src/cockpit/cockpit-persistence";
 import { setChromeStorageScope } from "../../src/state/chrome-storage-scope";
@@ -130,6 +131,31 @@ describe("setting paged.cockpit.v1", () => {
       data: { rightTabs: ["x"], activeTab: "x" },
     });
     expect(ls.keys().sort()).toEqual([KEY, "paged.theme"]);
+  });
+
+  test("a panel that left the editor opens its replacement: renamed tabs merge, a dropped one goes (PM-0013, amendment 2)", () => {
+    covers("setting:paged.cockpit.v1");
+    const renames = scope.get(PANEL_RENAMES);
+    renames.set("old.bindings", "new.workspace");
+    renames.set("old.dataset", "new.workspace");
+    renames.set("old.gone", null);
+    ls.setItem(
+      KEY,
+      JSON.stringify({
+        data: {
+          rightTabs: ["old.bindings", "old.dataset", "kept"],
+          activeTab: "old.dataset",
+        },
+        design: { rightTabs: ["old.gone", "kept"], activeTab: "old.gone" },
+      }),
+    );
+    expect(loadCockpitStore(scope)).toEqual({
+      data: {
+        rightTabs: ["new.workspace", "kept"],
+        activeTab: "new.workspace",
+      },
+      design: { rightTabs: ["kept"], activeTab: "kept" },
+    });
   });
 
   test("the key is scoped per workspace (solo never overwrites the editor)", async () => {

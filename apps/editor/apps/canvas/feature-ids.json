@@ -6,7 +6,7 @@
     "command": 988,
     "keybinding": 218,
     "menu": 711,
-    "panel": 159,
+    "panel": 153,
     "tool": 123
   },
   "features": [
@@ -9616,37 +9616,7 @@
       "owner": "editor"
     },
     {
-      "id": "panel:media.paged.data.panel.bindings",
-      "kind": "panel",
-      "owner": "media.paged.data"
-    },
-    {
-      "id": "panel:media.paged.data.panel.dataset",
-      "kind": "panel",
-      "owner": "media.paged.data"
-    },
-    {
       "id": "panel:media.paged.data.panel.objects",
-      "kind": "panel",
-      "owner": "media.paged.data"
-    },
-    {
-      "id": "panel:media.paged.data.panel.pagination",
-      "kind": "panel",
-      "owner": "media.paged.data"
-    },
-    {
-      "id": "panel:media.paged.data.panel.query",
-      "kind": "panel",
-      "owner": "media.paged.data"
-    },
-    {
-      "id": "panel:media.paged.data.panel.sources",
-      "kind": "panel",
-      "owner": "media.paged.data"
-    },
-    {
-      "id": "panel:media.paged.data.panel.templates",
       "kind": "panel",
       "owner": "media.paged.data"
     },
@@ -11036,6 +11006,42 @@
     {
       "id": "menu:Data/Dataset preview…",
       "replacement": "menu:Data/Data query…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.bindings",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.dataset",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.pagination",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.query",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.sources",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.templates",
+      "replacement": "panel:media.paged.data.panel.workspace",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
     }

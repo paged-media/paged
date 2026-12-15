@@ -237,10 +237,12 @@ sync state and removal. With one item selected it shows which of its properties 
 reach and why the others cannot. Validate opens with the review list: a refresh's
 changes and the issues together, grouped by cause, record, field or page, each shown on the page. Publish
 opens with the output check: the records the output reads and the publication contract as the
-engine checks it, approval handed to the contract panel.
+engine checks it, approval handed to the contract panel. The six data panels' ids are gone: the
+workspace is paged.data's one panel beside the Data overview, and an old id in a host's profile
+or a saved layout opens it until the deprecation ends.
 
 Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the
 field writes it tries on a copy); kept text per record for a binding that shows many records;
-a picture placeholder among the output's controls; the old panel ids going; sign-off in the editor, which needs a door in the
+a picture placeholder among the output's controls; sign-off in the editor, which needs a door in the
 public contract to approve the publication contract and make a release, and run inputs as a
 repository release (D7).

@@ -12,6 +12,42 @@
       "replacement": "menu:Data/Data query…",
       "deprecatedIn": "0.91.0",
       "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.bindings",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.dataset",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.pagination",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.query",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.sources",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "panel:media.paged.data.panel.templates",
+      "replacement": "panel:media.paged.data.panel.workspace",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
     }
   ]
 }

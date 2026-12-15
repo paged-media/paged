@@ -387,8 +387,9 @@ export const BUILT_IN_PANELS: PanelContribution[] = [
     icon: "ui-comment",
   },
   // U8 — the old `paged.data-mapping` ComingSoon stub is retired: the
-  // LIVE paged.data bindings panel (media.paged.data.panel.bindings)
-  // superseded it and nothing referenced the stub's id.
+  // LIVE paged.data binding work (today its data workspace,
+  // media.paged.data.panel.workspace) superseded it and nothing referenced
+  // the stub's id.
   {
     id: "paged.component-library",
     get title() {

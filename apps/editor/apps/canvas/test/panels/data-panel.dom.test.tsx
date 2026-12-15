@@ -187,16 +187,38 @@ describe("Data panel", () => {
     );
   });
 
-  test("a service with no table: the three steps", async () => {
+  test("a service with no table: the three steps, the first two opening paged.data's workspace at Connect source and Choose records", async () => {
     covers("panel:paged.data");
     const { scope } = serve([]);
+    const ran: string[] = [];
     const h = await mountPanel(DataPanel, {
       id: "paged.data",
       document: "none",
       scope,
+      // paged.data's commands open its data workspace at the step (editor
+      // ADR 1245).
+      registries: (r) => {
+        for (const id of [
+          "media.paged.data.command.importData",
+          "media.paged.data.command.editQuery",
+        ])
+          r.commands.register({
+            id,
+            title: id,
+            handler: () => void ran.push(id),
+          });
+      },
     });
     await settle();
-    expect(h.root.querySelectorAll("[data-data-start] li").length).toBe(3);
+    const steps = h.root.querySelectorAll("[data-data-start] li");
+    expect(steps.length).toBe(3);
+    for (const li of [steps[0]!, steps[1]!])
+      fireEvent.click(li.querySelector("button")!);
+    await settle();
+    expect(ran).toEqual([
+      "media.paged.data.command.importData",
+      "media.paged.data.command.editQuery",
+    ]);
   });
 
   test("a table: its tab, count, rows; sort, filter and group run in the service", async () => {

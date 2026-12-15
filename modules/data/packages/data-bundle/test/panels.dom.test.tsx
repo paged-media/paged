@@ -79,6 +79,13 @@ function mount(env: DataEnv, id: string): HTMLElement {
   return container;
 }
 
+/** The data workspace (editor ADR 1245) at `step`: its tab, clicked. */
+function mountAt(env: DataEnv, step: string): HTMLElement {
+  const root = mount(env, PANEL.workspace);
+  fireEvent.click(q(root, `[data-data-step="${step}"]`));
+  return root;
+}
+
 const q = (root: ParentNode, sel: string): HTMLElement => {
   const el = root.querySelector(sel);
   if (!el) throw new Error(`no ${sel} in the panel`);
@@ -212,9 +219,9 @@ describe.skipIf(!gate.ready && !gate.required)(
       env.dispose();
     });
 
-    it("Data sources: no sources; Import file… takes the picked CSV and lists it with its format", async () => {
-      covers("panel:media.paged.data.panel.sources");
-      const root = mount(env, PANEL.sources);
+    it("the workspace's Connect source: no sources; Import file… takes the picked CSV and lists it with its format", async () => {
+      covers("panel:media.paged.data.panel.workspace");
+      const root = mountAt(env, "connect");
       expect(root.textContent).toContain("No sources yet.");
       env.pick([
         {
@@ -374,17 +381,19 @@ describe.skipIf(!gate.ready && !gate.required)(
       expect(env.session.getState().output).toBe("heavy");
     });
 
-    it("Bindings: with no source it says so and leads to Data sources; with one, Merge records reports the outcome", async () => {
-      covers("panel:media.paged.data.panel.bindings");
-      let root = mount(env, PANEL.bindings);
+    it("the workspace's Bind fields: with no source it says so and leads to Connect source; with one, Merge records (Publish) reports the outcome", async () => {
+      covers("panel:media.paged.data.panel.workspace");
+      let root = mountAt(env, "bind");
       expect(q(root, "[data-data-bind-empty]").textContent).toContain(
         "Import a data source to start binding.",
       );
       fireEvent.click(q(root, "[data-data-bind-open-sources]"));
-      expect(env.opened).toEqual([PANEL.sources]);
+      expect(root.querySelector('[data-data-workspace="connect"]')).not.toBe(
+        null,
+      );
       cleanup();
       await seed(env);
-      root = mount(env, PANEL.bindings);
+      root = mountAt(env, "publish");
       await settle(env);
       expect(root.querySelector("[data-data-bind-empty]")).toBeNull();
       await act(async () => {
@@ -399,17 +408,19 @@ describe.skipIf(!gate.ready && !gate.required)(
       );
     });
 
-    it("Dataset preview: Preview rows shows the query's first rows", async () => {
-      covers("panel:media.paged.data.panel.dataset");
-      let root = mount(env, PANEL.dataset);
+    it("the workspace's Choose records: Preview rows shows the query's first rows", async () => {
+      covers("panel:media.paged.data.panel.workspace");
+      let root = mountAt(env, "records");
       expect(q(root, "[data-data-dataset-empty]").textContent).toContain(
         "Import a data source first.",
       );
       fireEvent.click(q(root, "[data-data-dataset-open-sources]"));
-      expect(env.opened).toEqual([PANEL.sources]);
+      expect(root.querySelector('[data-data-workspace="connect"]')).not.toBe(
+        null,
+      );
       cleanup();
       await seed(env);
-      root = mount(env, PANEL.dataset);
+      root = mountAt(env, "records");
       await settle(env);
       await act(async () => {
         fireEvent.click(q(root, "[data-data-dataset-preview]"));
@@ -421,10 +432,10 @@ describe.skipIf(!gate.ready && !gate.required)(
         expect(rows.textContent).toContain(t);
     });
 
-    it("Data query: SQL previews in the grid, and Save query adds it to the session", async () => {
-      covers("panel:media.paged.data.panel.query");
+    it("the workspace's Choose records: SQL previews in the grid, and Save query adds it to the session", async () => {
+      covers("panel:media.paged.data.panel.workspace");
       await seed(env);
-      const root = mount(env, PANEL.query);
+      const root = mountAt(env, "records");
       await settle(env);
       fireEvent.change(q(root, "[data-data-query-sql]"), {
         target: { value: "SELECT name FROM products WHERE weight_mm > 3" },

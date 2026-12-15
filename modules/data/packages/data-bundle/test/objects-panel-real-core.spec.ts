@@ -107,18 +107,14 @@ describe.skipIf(!ready && !required)(
       const s = mod.sessionFor(host)!;
       await s.whenRestored();
 
-      // Registered beside the React panels (none of them removed).
+      // Registered beside the data workspace (editor ADR 1245).
       expect(h.schemaPanelsContributed().map((p) => p.id)).toEqual([
         OBJECTS_PANEL_ID,
       ]);
-      expect(h.panelsContributed().map((p) => p.id)).toEqual(
-        expect.arrayContaining([
-          "media.paged.data.panel.sources",
-          "media.paged.data.panel.bindings",
-          "media.paged.data.panel.dataset",
-          "media.paged.data.panel.query",
-        ]),
-      );
+      expect(h.panelsContributed().map((p) => p.id)).toEqual([
+        "media.paged.data.panel.workspace",
+        OBJECTS_PANEL_ID,
+      ]);
 
       await s.registerCsvSource("products", CSV);
       s.addQuery("q", "SELECT * FROM products ORDER BY sku", "recordStream");

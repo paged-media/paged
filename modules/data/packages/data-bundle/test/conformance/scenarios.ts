@@ -41,12 +41,9 @@ import type { DataEnv } from "./env";
 
 export const D = "media.paged.data";
 export const PANEL = {
-  // Editor ADR 1245: every command that raised a panel opens the workspace.
+  // Editor ADR 1245: the one data panel; every command that raised one of
+  // the data panels opens it at that panel's step.
   workspace: "media.paged.data.panel.workspace",
-  sources: "media.paged.data.panel.sources",
-  bindings: "media.paged.data.panel.bindings",
-  dataset: "media.paged.data.panel.dataset",
-  query: "media.paged.data.panel.query",
 };
 
 export const CSV =

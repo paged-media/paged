@@ -64,7 +64,7 @@ export function makeWorkspacePanel(
   const Query = makeQueryPanel(host, session);
   const Bindings = makeBindingsPanel(host, session);
   const Dataset = makeDatasetPanel(host, session);
-  const Templates = makeTemplatesPanel(host, session);
+  const Templates = makeTemplatesPanel(session);
   const Pagination = makePaginationPanel(host, session);
   // A declaration, so the React Compiler sees the component (editor ADR 229).
   function DataWorkspace(): ReactElement {

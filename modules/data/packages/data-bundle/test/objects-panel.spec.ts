@@ -131,24 +131,23 @@ describe("Data objects panel (property rows) [data.object-model]", () => {
       const select = list.list!.selectionBinding!;
       expect(binds).toContain(select);
       const open = list.list!.actions![0]!;
-      expect(open.label).toMatch(/^Open in /);
-      expect(open.action.command).toMatch(
-        /^paged\.panel\.show\.media\.paged\.data\.panel\./,
-      );
+      // Each row opens the data workspace at its step (editor ADR 1245),
+      // through the module's command for that step.
+      expect(open.label).toMatch(/^Open at /);
+      expect([
+        "media.paged.data.command.importData",
+        "media.paged.data.command.editQuery",
+        "media.paged.data.command.defineBinding",
+        "media.paged.data.command.applyDataSet",
+      ]).toContain(open.action.command);
       for (const r of props)
         expect((r as { address?: unknown }).address).toEqual({ bind: select });
     }
   });
 
-  it("is declared in the manifest beside the seven React panels", () => {
+  it("is declared in the manifest beside the data workspace", () => {
     expect(manifest.contributes.panels).toEqual([
       "media.paged.data.panel.workspace",
-      "media.paged.data.panel.sources",
-      "media.paged.data.panel.bindings",
-      "media.paged.data.panel.dataset",
-      "media.paged.data.panel.query",
-      "media.paged.data.panel.templates",
-      "media.paged.data.panel.pagination",
       OBJECTS_PANEL_ID,
     ]);
   });

@@ -32,6 +32,7 @@ export {
 export { validateProfile } from "./validate";
 export {
   createIdAliases,
+  panelRenames,
   deprecationWarning,
   migrateProfileIds,
   type IdAliases,

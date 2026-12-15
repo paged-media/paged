@@ -97,6 +97,25 @@ export function createIdAliases(
   };
 }
 
+/** The panels among `deprecations`, each to the panel that replaces it (null:
+ *  none) — what a stored layout's tab reads as (the cockpit's
+ *  `PANEL_RENAMES`). */
+export function panelRenames(
+  deprecations: readonly IdDeprecation[],
+): Map<string, string | null> {
+  const out = new Map<string, string | null>();
+  for (const d of deprecations) {
+    if (kindOf(d.id) !== "panel") continue;
+    out.set(
+      bareOf(d.id),
+      d.replacement !== null && kindOf(d.replacement) === "panel"
+        ? bareOf(d.replacement)
+        : null,
+    );
+  }
+  return out;
+}
+
 /** The kinds a region item, a panel list entry and a slot may name. */
 const ITEM_KINDS: readonly FeatureKind[] = ["command", "panel", "tool"];
 

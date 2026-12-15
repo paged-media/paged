@@ -48,6 +48,16 @@ export interface ModeUiState {
 
 export type CockpitStore = Partial<Record<WorkflowMode, ModeUiState>>;
 
+/** Panel ids that left the editor, each read in a stored layout as the panel
+ *  that replaces it (null: the tab is dropped) — the panel entries of the
+ *  app's deprecated ids (PM-0013, amendment 2), set per editor before the
+ *  cockpit mounts. A user's saved tabs then open the replacement instead of
+ *  an "unavailable" placeholder for as long as the deprecation runs. */
+export const PANEL_RENAMES = scoped(
+  "cockpitPanelRenames",
+  () => new Map<string, string | null>(),
+);
+
 /** Load the persisted per-mode state and delete the legacy dockview
  *  layout keys (one-shot migration: old snapshots are meaningless in
  *  the fixed cockpit). */
@@ -68,7 +78,7 @@ export function loadCockpitStore(scope: EditorScope): CockpitStore {
   try {
     const raw = ls.getItem(KEY(scope));
     if (!raw) return {};
-    return checkedStore(JSON.parse(raw) as unknown);
+    return checkedStore(JSON.parse(raw) as unknown, scope.get(PANEL_RENAMES));
   } catch {
     return {};
   }
@@ -77,19 +87,29 @@ export function loadCockpitStore(scope: EditorScope): CockpitStore {
 /** The stored blob with every mode entry of the wrong shape dropped, so
  *  that mode falls back to its slot seed (SH-101, ADR 247): `rightTabs`
  *  must be a list of panel ids, and an `activeTab` that is not one of
- *  them (and not null) reads as the first tab. */
-function checkedStore(parsed: unknown): CockpitStore {
+ *  them (and not null) reads as the first tab. A renamed panel's tab reads
+ *  as its replacement, once (`PANEL_RENAMES`). */
+function checkedStore(
+  parsed: unknown,
+  renames: ReadonlyMap<string, string | null>,
+): CockpitStore {
   if (!isRecord(parsed)) return {};
+  const renamed = (id: string) => (renames.has(id) ? renames.get(id)! : id);
   const out: Record<string, ModeUiState> = {};
   for (const [mode, entry] of Object.entries(parsed)) {
     if (!isRecord(entry) || !isStringArray(entry.rightTabs)) continue;
-    const rightTabs = entry.rightTabs as string[];
+    const rightTabs: string[] = [];
+    for (const id of entry.rightTabs as string[]) {
+      const tab = renamed(id);
+      if (tab !== null && !rightTabs.includes(tab)) rightTabs.push(tab);
+    }
+    const stored =
+      typeof entry.activeTab === "string" ? renamed(entry.activeTab) : null;
     const activeTab =
       entry.activeTab === null
         ? null
-        : typeof entry.activeTab === "string" &&
-            rightTabs.includes(entry.activeTab)
-          ? entry.activeTab
+        : stored !== null && rightTabs.includes(stored)
+          ? stored
           : (rightTabs[0] ?? null);
     out[mode] = { rightTabs, activeTab };
   }

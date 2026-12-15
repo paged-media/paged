@@ -53,8 +53,6 @@ import type {
 import type { DataSourceSession } from "../session";
 import { PAGINATION as M } from "../messages";
 
-const BINDINGS_PANEL_ID = "media.paged.data.panel.bindings";
-
 const wrap: CSSProperties = {
   display: "flex",
   flexDirection: "column",
@@ -102,8 +100,8 @@ const splitFields = (text: string): string[] =>
     .map((f) => f.trim())
     .filter((f) => f !== "");
 
-/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
- *  passes where the panel's "go to" button leads. */
+/** A part of the data workspace (editor ADR 1245): it passes where the
+ *  part's "go to" button leads. */
 export interface PaginationPanelProps extends Partial<PanelProps> {
   go?(step: WorkflowStepId): void;
 }
@@ -141,9 +139,7 @@ export function makePaginationPanel(
             type="button"
             style={{ alignSelf: "flex-start" }}
             data-data-flow-open-bindings
-            onClick={() =>
-              go ? go("bind") : host.shell.openPanel(BINDINGS_PANEL_ID)
-            }
+            onClick={() => go?.("bind")}
           >
             {t(M.openBindings)}
           </button>

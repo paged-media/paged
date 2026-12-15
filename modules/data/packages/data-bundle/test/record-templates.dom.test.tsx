@@ -23,8 +23,6 @@ import { readiness, unitEnv, type DataEnv } from "./conformance/env";
 import { PANEL, seed } from "./conformance/scenarios";
 
 const gate = readiness(false);
-const TEMPLATES = "media.paged.data.panel.templates";
-const PAGINATION = "media.paged.data.panel.pagination";
 
 if (gate.required && !gate.ready) {
   describe("record template panels (engines) — REQUIRED", () => {
@@ -48,6 +46,15 @@ function mount(env: DataEnv, id: string): HTMLElement {
     }),
   );
   return container;
+}
+
+/** The data workspace (editor ADR 1245) at `step`: its tab, clicked. Record
+ *  templates are a part of Bind fields, a record flow's pagination of
+ *  Publish. */
+function mountAt(env: DataEnv, step: string): HTMLElement {
+  const root = mount(env, PANEL.workspace);
+  fireEvent.click(q(root, `[data-data-step="${step}"]`));
+  return root;
 }
 
 const q = (root: ParentNode, sel: string): HTMLElement => {
@@ -95,15 +102,17 @@ describe.skipIf(!gate.ready && !gate.required)(
     });
 
     it("Record templates: made from the selected frame, previewed with record N, renamed and deleted [data.lower.record-templates]", async () => {
-      covers("panel:media.paged.data.panel.templates");
-      let root = mount(env, TEMPLATES);
+      covers("panel:media.paged.data.panel.workspace");
+      let root = mountAt(env, "bind");
       // No source: the engine is not running, and the panel says where to start.
       fireEvent.click(q(root, "[data-data-tmpl-open-sources]"));
-      expect(env.opened).toEqual([PANEL.sources]);
+      expect(root.querySelector('[data-data-workspace="connect"]')).not.toBe(
+        null,
+      );
       cleanup();
 
       await seed(env);
-      root = mount(env, TEMPLATES);
+      root = mountAt(env, "bind");
       await settle(env);
       expect(q(root, "[data-data-tmpl-empty]").textContent).toContain(
         "No record templates yet.",
@@ -206,19 +215,19 @@ describe.skipIf(!gate.ready && !gate.required)(
     });
 
     it("Pagination: the flow's options as inline controls, the summary following each change [data.lower.pagination]", async () => {
-      covers("panel:media.paged.data.panel.pagination");
+      covers("panel:media.paged.data.panel.workspace");
       await seed(env);
-      let root = mount(env, PAGINATION);
+      let root = mountAt(env, "publish");
       await settle(env);
       fireEvent.click(q(root, "[data-data-flow-open-bindings]"));
-      expect(env.opened).toEqual([PANEL.bindings]);
+      expect(root.querySelector('[data-data-workspace="bind"]')).not.toBe(null);
       cleanup();
 
       env.session.defineRecordFlow("rf", "q", [
         { expr: "name" },
         { label: "SKU ", expr: "sku" },
       ]);
-      root = mount(env, PAGINATION);
+      root = mountAt(env, "publish");
       await settle(env);
       const placed = () => q(root, "[data-data-flow-placed]").textContent;
       const perPage = () => q(root, "[data-data-flow-per-page]").textContent;

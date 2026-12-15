@@ -32,12 +32,7 @@ export const dataBundle = defineBundle({
   activate,
 });
 
-export {
-  activate,
-  sessionFor,
-  SOURCES_PANEL_ID,
-  BINDINGS_PANEL_ID,
-} from "./activate";
+export { activate, sessionFor } from "./activate";
 export {
   createSession,
   type DataSourceSession,

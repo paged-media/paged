@@ -26,7 +26,6 @@
 
 import {
   useEffect,
-  useRef,
   useState,
   type CSSProperties,
   type ReactElement,
@@ -58,7 +57,7 @@ import type {
   StyleOption,
   SyncStatus,
 } from "../review";
-import { hasDocumentsDoors } from "../session";
+import { hasDocumentsDoors } from "../merge-command";
 import { DiagnosticsList } from "./diagnostics";
 import { FormatEditor } from "./format-editor";
 import { PropertyDraftRow } from "./property-draft-row";
@@ -74,17 +73,12 @@ import {
   type FieldValues,
   type Outlier,
 } from "../outliers";
-import {
-  workflowStates,
-  type WorkflowFacts,
-  type WorkflowStepId,
-} from "../workflow";
+import { type WorkflowFacts, type WorkflowStepId } from "../workflow";
 import { RefreshReview } from "./refresh-review";
 import { dataUrl } from "@paged-media/helpers";
 import {
   OutlierFinder,
   RecordScrubber,
-  WorkflowSteps,
   measureImageRatio,
 } from "./data-workflow";
 
@@ -210,11 +204,6 @@ const mono: CSSProperties = {
   fontFamily: font.mono,
 };
 
-/** The panel the empty state sends the user to (activate.ts registers it). */
-const SOURCES_PANEL_ID = "media.paged.data.panel.sources";
-/** The query panel (Choose records). */
-const QUERY_PANEL_ID = "media.paged.data.panel.query";
-
 /** One entry of the "Records from" picker: a saved query, or all rows of a
  *  source (`sql` set: the query is defined when a binding first uses it). */
 export interface QueryOption {
@@ -285,11 +274,11 @@ const row: CSSProperties = {
   flexWrap: "wrap",
 };
 
-/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
- *  passes the step it shows, where the panel's own step buttons go, and
- *  where to report the facts the steps are read from. */
+/** A part of the data workspace (editor ADR 1245): it passes the step it
+ *  shows, where the part's own step buttons go, and where to report the
+ *  facts the steps are read from. */
 export interface BindingsPanelProps extends Partial<PanelProps> {
-  /** Show only this step's parts (none: every part, the docked panel). */
+  /** Show only this step's parts (none: every part, as a test mounts it). */
   step?: WorkflowStepId;
   go?(step: WorkflowStepId): void;
   onFacts?(facts: WorkflowFacts): void;
@@ -425,7 +414,6 @@ export function makeBindingsPanel(
       overset: number;
     } | null>(null);
     const [published, setPublished] = useState(false);
-    const rootRef = useRef<HTMLDivElement | null>(null);
     // §9 field-mapping wizard: the engine's column → binding suggestions.
     const [mappings, setMappings] = useState<ColumnMapping[]>([]);
     const [chosen, setChosen] = useState<Set<string>>(new Set());
@@ -930,7 +918,6 @@ export function makeBindingsPanel(
       problems: outliers === null ? null : outliers.length,
       published,
     };
-    const states = workflowStates(facts);
     // The data workspace's tabs are read from these facts (editor ADR
     // 1245): the facts are this panel's, the tabs the workspace's.
     const {
@@ -958,27 +945,13 @@ export function makeBindingsPanel(
       problems,
       published,
     ]);
-    /** Whether a part shows: every part when docked, a step's own parts in
-     *  the workspace. */
+    /** Whether a part shows: a step's own parts in the workspace. */
     const shows = (...steps: WorkflowStepId[]): boolean =>
       step === undefined || steps.includes(step);
-    const goTo = (to: WorkflowStepId) => {
-      if (to === "connect") host.shell.openPanel(SOURCES_PANEL_ID);
-      else if (to === "records") host.shell.openPanel(QUERY_PANEL_ID);
-      else if (to === "bind") void openWizard();
-      else if (to === "validate") void scanOutliers();
-      else {
-        const at = to === "preview" ? "preview-stepper" : "merge-records";
-        rootRef.current
-          ?.querySelector(`[data-testid="${at}"]`)
-          ?.scrollIntoView({ block: "nearest" });
-      }
-    };
     // Choosing records is the Query and Dataset panels' step.
     if (step === "records") return null;
     return (
-      <div style={wrap} ref={rootRef}>
-        {step === undefined && <WorkflowSteps states={states} onGo={goTo} />}
+      <div style={wrap}>
         {shows("connect") && (snapshot.relink ?? []).length > 0 && (
           <div style={note} data-data-relink>
             {t(M.relink, { sources: (snapshot.relink ?? []).join(", ") })}
@@ -1003,14 +976,7 @@ export function makeBindingsPanel(
             <button
               type="button"
               data-data-bind-open-sources
-              onClick={() => {
-                try {
-                  if (go) go("connect");
-                  else host.shell.openPanel(SOURCES_PANEL_ID);
-                } catch {
-                  // a headless host has no panels
-                }
-              }}
+              onClick={() => go?.("connect")}
             >
               {t(M.openSources)}
             </button>

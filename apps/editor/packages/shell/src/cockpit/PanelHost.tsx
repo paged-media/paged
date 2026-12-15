@@ -49,7 +49,7 @@ export function PanelHost({ id }: { id: string }) {
         {/* E7 — this reaches a USER, in the 262px left column, whenever
             a mode slot or a persisted tab names a panel that is not
             there — which happens when a plugin bundle fails to load.
-            "Panel media.paged.data.panel.sources not registered" is a
+            "Panel media.paged.data.panel.workspace not registered" is a
             developer's sentence in a designer's workspace. The id stays,
             in a title, because a bug report needs it. */}
         <span title={id}>{strings.t(COCKPIT.panelUnavailable)}</span>

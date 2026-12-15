@@ -31,12 +31,6 @@ import de from "../locales/de.json" with { type: "json" };
 
 /** Panel titles, runtime command titles, the importer. */
 export const COMMANDS = defineMessages("data.commands", {
-  sourcesPanel: "Data sources",
-  bindingsPanel: "Bindings",
-  datasetPanel: "Dataset preview",
-  queryPanel: "Data query",
-  templatesPanel: "Record templates",
-  paginationPanel: "Record flow pagination",
   workspacePanel: "Data workspace",
   importerTitle: "Data source (JSON, Parquet)",
   importData: "Data sources…",
@@ -425,19 +419,20 @@ export const DIAGNOSTICS = defineMessages("data.diagnostics", {
 export const OBJECTS = defineMessages("data.objects", {
   title: "Data overview",
   intro:
-    "Everything this document's data setup holds. Pick an item to see its settings; Open takes you to the panel where it is made.",
-  openIn: "Open in {panel}",
+    "Everything this document's data setup holds. Pick an item to see its settings; Open takes you to the data workspace step where it is made.",
+  openAt: "Open at {step}",
   sources: "Sources",
   sourcesEmpty:
-    "No sources yet. Import a file or add a remote source in Data sources.",
+    "No sources yet. Import a file or add a remote source at Connect source in the data workspace.",
   queries: "Queries",
-  queriesEmpty: "No saved queries. Build and save one in Data query.",
+  queriesEmpty:
+    "No saved queries. Build and save one at Choose records in the data workspace.",
   bindings: "Bindings",
   bindingsEmpty:
-    "Nothing on the page is bound yet. Bind a frame's text or image in Bindings.",
+    "Nothing on the page is bound yet. Bind a frame's text or image at Bind fields in the data workspace.",
   dataSets: "Data sets",
   dataSetsEmpty:
-    "No data sets. Capture the current values as one in Dataset preview.",
+    "No data sets. Capture the current values as one at Preview variants in the data workspace.",
   variables: "Variables",
   variablesEmpty:
     "No variables yet. They appear once a source or a query defines them.",

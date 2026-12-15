@@ -209,8 +209,9 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   hash stay locale-free.
 - **Data workspace** (editor ADR 1245): one panel whose tabs are the six steps (connect
   source, choose records, bind fields, preview variants, validate, publish), each showing the
-  parts of the panels below that do it; Data layout's dock, its toolbar pill, the Data menu,
-  the panel rail and every command that raised a data panel open it at that panel's step.
+  parts that do it (what the sources, query, bindings, dataset preview, record templates and
+  pagination panels were); Data layout's dock, its toolbar pill, the Data menu, the panel rail
+  and every command that raised a data panel open it at that panel's step.
   Choose records opens with the output scope: the query or view the output reads, its records
   and the records of what it is drawn from; Data Merge, Repeat with data and the batch plan
   read it. Bind fields opens with the binding inspector: the selected frames' bindings, their
@@ -220,23 +221,23 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   list keeps its place while the user fixes it. Publish opens with the output check: the records
   the output reads and the publication contract as the engine checks it (approval, blocking
   problems), approval handed to the contract panel. Sign-off waits for a door in the public
-  contract. The panels stay registered until the workspace holds every part.
-- **Data set tools** (Dataset preview panel): a column list for a query; a batch plan per
+  contract. The six old panel ids are gone (2026-12-15): a host's profile or a saved dock
+  layout that names one opens the workspace until 0.93.0.
+- **Data set tools** (the workspace's Choose records, Preview variants and Publish): a column list for a query; a batch plan per
   record, per group or as one catalog; the session formatting locale; publishing
   a query result as a data provider, which other plugins can read when the host has a
   provider registry; a variables palette that captures the current values or one data set
   per record, applies a data set in one undo step (the engine's data set writer, every row
   in one batch, a row with nowhere to land reported), and imports or exports a variable
   library.
-- **Ten commands, seven menu entries, five panels, one importer** and a `dataBinding` edit
-  context: double-click on an
-  element that carries this plugin's metadata; no canvas tools, the Bindings panel. The
-  panels are Data sources, Bindings, Dataset preview, Data query and Data overview. Until a
-  source exists, Bindings and Dataset preview show one sentence and a button to the panel
-  that makes one; an action that cannot run says why instead of doing nothing. Data
-  overview lists the plugin's own objects (sources, queries, bindings, data sets,
-  variables), shows the picked item's property rows, which the host renders as property
-  fields, and opens the panel that owns each kind.
+- **Eleven commands, nine menu entries, two panels, one importer** and a `dataBinding` edit
+  context: double-click on an element that carries this plugin's metadata; no canvas tools,
+  the data workspace. The panels are the data workspace and Data overview. Until a source
+  exists, Bind fields and Choose records show one sentence and a button to Connect source; an
+  action that cannot run says why instead of doing nothing. Data overview lists the plugin's
+  own objects (sources, queries, bindings, data sets, variables), shows the picked item's
+  property rows, which the host renders as property fields, and opens the workspace at the
+  step where each kind is made.
 - **The engine loads through the host's module door** where the host offers one
   (`host.modules` where `modules@1`; `hostWasm` in `src/bin-url.ts`). The data engine — the
   query store inside it, 10.9 MiB — asks the host where it serves its declared wasm and

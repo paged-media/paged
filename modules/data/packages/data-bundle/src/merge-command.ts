@@ -5,8 +5,20 @@
 // (`SessionMergeOptions`); without a query the first one merges, Single
 // Record, through the <<field>> frames on the active page.
 
+import type { BundleHost } from "@paged-media/plugin-api";
+
 import type { MergeResult, RecordsPerPage } from "./merge";
 import type { DataSourceSession, SessionMergeOptions } from "./session";
+
+/** Whether the host wired a documents backend (D-26: `exportPaged` and
+ *  `open`), which a merge to a new document needs; without one both doors
+ *  reject. */
+export function hasDocumentsDoors(host: BundleHost): boolean {
+  return (
+    host.supports("documents.open@1") &&
+    host.supports("documents.exportPaged@1")
+  );
+}
 
 /** Why a merge did not start: there is nothing to merge yet. */
 export const NO_QUERY_TO_MERGE =

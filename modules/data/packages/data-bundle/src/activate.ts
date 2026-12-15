@@ -41,12 +41,6 @@ import manifest from "../manifest.json";
 import { createSession, type DataSourceSession } from "./session";
 import { runMergeCommand } from "./merge-command";
 import type { RepeatOptions } from "./repeat";
-import { makeSourcesPanel } from "./panels/sources-panel";
-import { makeBindingsPanel } from "./panels/bindings-panel";
-import { makeDatasetPanel } from "./panels/dataset-panel";
-import { makeQueryPanel } from "./panels/query-panel";
-import { makeTemplatesPanel } from "./panels/templates-panel";
-import { makePaginationPanel } from "./panels/pagination-panel";
 import { makeWorkspacePanel } from "./panels/workspace-panel";
 import { stepRequests, WORKSPACE_PANEL_ID } from "./workspace";
 import type { WorkflowStepId } from "./workflow";
@@ -57,12 +51,6 @@ import {
   publishObjectLists,
 } from "./panels/objects-panel";
 
-const SOURCES_PANEL_ID = "media.paged.data.panel.sources";
-const BINDINGS_PANEL_ID = "media.paged.data.panel.bindings";
-const DATASET_PANEL_ID = "media.paged.data.panel.dataset";
-const QUERY_PANEL_ID = "media.paged.data.panel.query";
-const TEMPLATES_PANEL_ID = "media.paged.data.panel.templates";
-const PAGINATION_PANEL_ID = "media.paged.data.panel.pagination";
 const IMPORTER_ID = "media.paged.data.importer.table";
 
 /** The file types File ▸ Import and a drop route to this plugin.
@@ -112,10 +100,11 @@ export function activate(host: BundleHost): BundleHandle {
   );
 
   // Editor ADR 1245 — the data workspace: the six steps as tabs over the
-  // panels below. Every command, menu row and import that used to raise
-  // one of them opens the workspace at that panel's step; the panels stay
-  // registered (the Window menu, embedders' layouts) until the workspace
-  // has every part of them.
+  // parts that were the data panels (sources, query, bindings, dataset
+  // preview, record templates, record flow pagination). Every command, menu
+  // row and import that raised one of those panels opens the workspace at
+  // its step; the six panel ids are gone (an editor reads a saved layout's
+  // or a profile's old id as the workspace, feature-ids' deprecations).
   const steps = stepRequests();
   const showStep = (step: WorkflowStepId): void => {
     steps.request(step);
@@ -126,59 +115,6 @@ export function activate(host: BundleHost): BundleHandle {
     title: t(M.workspacePanel),
     icon: "ui-flow",
     component: makeWorkspacePanel(host, session, steps),
-    defaultDock: "right",
-  });
-
-  contributePanel(host, {
-    id: SOURCES_PANEL_ID,
-    title: t(M.sourcesPanel),
-    icon: "ui-database",
-    component: makeSourcesPanel(host, session),
-    defaultDock: "right",
-  });
-
-  contributePanel(host, {
-    id: BINDINGS_PANEL_ID,
-    title: t(M.bindingsPanel),
-    icon: "panel-links",
-    component: makeBindingsPanel(host, session),
-    defaultDock: "right",
-  });
-
-  contributePanel(host, {
-    id: DATASET_PANEL_ID,
-    // "Dataset preview", not "Dataset": the editor's Window menu already
-    // carries Data / Data Source / Data sources / Datasets — this title
-    // stays distinct from all of them.
-    title: t(M.datasetPanel),
-    icon: "ui-rows",
-    component: makeDatasetPanel(host, session),
-    defaultDock: "right",
-  });
-
-  contributePanel(host, {
-    id: QUERY_PANEL_ID,
-    title: t(M.queryPanel),
-    icon: "ui-filter",
-    component: makeQueryPanel(host, session),
-    defaultDock: "right",
-  });
-
-  // Record templates and a record flow's pagination (PM-0015 L4; editor ADR
-  // 291 left them to this module).
-  contributePanel(host, {
-    id: TEMPLATES_PANEL_ID,
-    title: t(M.templatesPanel),
-    icon: "ui-component",
-    component: makeTemplatesPanel(host, session),
-    defaultDock: "right",
-  });
-
-  contributePanel(host, {
-    id: PAGINATION_PANEL_ID,
-    title: t(M.paginationPanel),
-    icon: "panel-pages",
-    component: makePaginationPanel(host, session),
     defaultDock: "right",
   });
 
@@ -462,11 +398,4 @@ export function isLoweredContent(metadata: unknown): boolean {
   );
 }
 
-export {
-  manifest,
-  SOURCES_PANEL_ID,
-  BINDINGS_PANEL_ID,
-  DATASET_PANEL_ID,
-  QUERY_PANEL_ID,
-  IMPORTER_ID,
-};
+export { manifest, IMPORTER_ID };

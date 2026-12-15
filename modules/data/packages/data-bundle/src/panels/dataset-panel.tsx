@@ -73,9 +73,6 @@ const mono: CSSProperties = {
 /** How many rows "Preview rows" shows. */
 const PREVIEW_ROWS = 20;
 
-const SOURCES_PANEL_ID = "media.paged.data.panel.sources";
-const QUERY_PANEL_ID = "media.paged.data.panel.query";
-
 const row: CSSProperties = {
   display: "flex",
   gap: space[2],
@@ -85,8 +82,8 @@ const row: CSSProperties = {
 
 type ModeKind = "perRecord" | "perGroup" | "oneCatalog";
 
-/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
- *  passes the step it shows and where the panel's own buttons go. */
+/** A part of the data workspace (editor ADR 1245): it passes the step it
+ *  shows and where the part's own buttons go. */
 export interface DatasetPanelProps extends Partial<PanelProps> {
   /** Show only this step's parts: the rows (Choose records), the variables
    *  and data sets (Preview variants), the batch plan (Publish). */
@@ -317,13 +314,6 @@ export function makeDatasetPanel(
     const flowBinding = (session.listBindings?.() ?? []).find(
       (b) => b.kind === "recordFlow",
     );
-    const openPanel = (id: string): void => {
-      try {
-        host.shell.openPanel(id);
-      } catch {
-        // a headless host has no panels
-      }
-    };
     const documented = catalog?.columns.filter((c) => c.documented).length ?? 0;
     const drift = catalog?.diagnostics.length ?? 0;
     const shows = (...steps: WorkflowStepId[]): boolean =>
@@ -372,9 +362,7 @@ export function makeDatasetPanel(
               <button
                 type="button"
                 data-data-dataset-open-sources
-                onClick={() =>
-                  go ? go("connect") : openPanel(SOURCES_PANEL_ID)
-                }
+                onClick={() => go?.("connect")}
               >
                 {t(M.openSources)}
               </button>
@@ -382,7 +370,7 @@ export function makeDatasetPanel(
               <button
                 type="button"
                 data-data-dataset-open-query
-                onClick={() => (go ? go("records") : openPanel(QUERY_PANEL_ID))}
+                onClick={() => go?.("records")}
               >
                 {t(M.openQuery)}
               </button>

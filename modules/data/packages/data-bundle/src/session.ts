@@ -75,6 +75,7 @@ import {
 } from "../../data-host-model/src";
 
 import { bootEngine, ENGINE_NOT_BUILT, type DataEngineLike } from "./engine";
+import { hasDocumentsDoors } from "./merge-command";
 import { hostWasm } from "./bin-url";
 import { t as tr } from "@paged-media/strings";
 import { BINDINGS, ISSUES, SOURCES, STATUS } from "./messages";
@@ -476,15 +477,6 @@ export interface DataMergeExport {
 /** The suffix of the id a query's as-written result (its CSV fields as the
  *  file has them) is delivered under for a merge; see `asWritten`. */
 export const AS_WRITTEN = "::as-written";
-
-/** Whether the host wired a documents backend (D-26: `exportPaged` and
- *  `open`); without one both doors reject. */
-export function hasDocumentsDoors(host: BundleHost): boolean {
-  return (
-    host.supports("documents.open@1") &&
-    host.supports("documents.exportPaged@1")
-  );
-}
 
 /** The session API the panels + commands drive. */
 export interface DataSourceSession
@@ -1931,6 +1923,7 @@ export function createSession(
     }));
   }
 
+  let booting: Promise<DataEngineLike> | null = null;
   async function ensureEngine(): Promise<DataEngineLike> {
     if (
       engine &&
@@ -1950,6 +1943,11 @@ export function createSession(
       noteKeyed(saved);
     }
     if (engine) return engine;
+    // One boot at a time: two in flight made two engines, the later one
+    // replacing the earlier while a caller still held it.
+    return (booting ??= bootFresh().finally(() => (booting = null)));
+  }
+  async function bootFresh(): Promise<DataEngineLike> {
     try {
       const e = await bootEngine(today, {
         resolveWasm: hostWasm(rawHost),

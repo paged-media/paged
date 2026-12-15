@@ -29,7 +29,7 @@ import {
   type CSSProperties,
   type ReactElement,
 } from "react";
-import type { BundleHost, PanelProps } from "@paged-media/plugin-api";
+import type { PanelProps } from "@paged-media/plugin-api";
 import type { WorkflowStepId } from "../workflow";
 import { onDidChangeOf, useLive } from "@paged-media/react-live";
 import {
@@ -47,8 +47,6 @@ import { useStrings } from "@paged-media/strings";
 import type { TemplateEntry, TemplatePreview } from "../record-templates";
 import type { DataSourceSession } from "../session";
 import { RECORD_TEMPLATES as M } from "../messages";
-
-const SOURCES_PANEL_ID = "media.paged.data.panel.sources";
 
 const wrap: CSSProperties = {
   display: "flex",
@@ -96,14 +94,13 @@ const well: CSSProperties = {
   listStyle: "none",
 };
 
-/** The dock passes its PanelProps; the data workspace (editor ADR 1245)
- *  passes where the panel's "go to" button leads. */
+/** A part of the data workspace (editor ADR 1245): it passes where the
+ *  part's "go to" button leads. */
 export interface TemplatesPanelProps extends Partial<PanelProps> {
   go?(step: WorkflowStepId): void;
 }
 
 export function makeTemplatesPanel(
-  host: BundleHost,
   session: DataSourceSession,
 ): (props: TemplatesPanelProps) => ReactElement {
   // A declaration, so the React Compiler sees the component (editor ADR 229).
@@ -173,9 +170,7 @@ export function makeTemplatesPanel(
             type="button"
             style={{ alignSelf: "flex-start" }}
             data-data-tmpl-open-sources
-            onClick={() =>
-              go ? go("connect") : host.shell.openPanel(SOURCES_PANEL_ID)
-            }
+            onClick={() => go?.("connect")}
           >
             {t(M.openSources)}
           </button>

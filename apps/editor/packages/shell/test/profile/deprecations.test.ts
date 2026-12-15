@@ -27,6 +27,7 @@ import {
   createIdAliases,
   deprecationWarning,
   migrateProfileIds,
+  panelRenames,
   type IdDeprecation,
 } from "../../src/profile";
 
@@ -127,6 +128,22 @@ describe("deprecated ids", () => {
       },
     ]);
     expect(aliases.used()).toHaveLength(3);
+  });
+
+  test("the panels among them are what a stored layout's tabs read as; other kinds stay out", () => {
+    const renames = panelRenames([
+      ...LIST,
+      {
+        id: "panel:paged.dropped",
+        replacement: null,
+        deprecatedIn: "0.76.0",
+        removeIn: "0.78.0",
+      },
+    ]);
+    expect([...renames]).toEqual([
+      ["paged.old-layers", "paged.layers"],
+      ["paged.dropped", null],
+    ]);
   });
 
   test("the warning names the window and the replacement", () => {

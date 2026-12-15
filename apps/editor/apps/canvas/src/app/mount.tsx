@@ -273,20 +273,17 @@ import {
   setDataDropHandler,
 } from "@paged-media/shell";
 import { placeDropped } from "../data-drop";
+import { editorIdAliases } from "./id-deprecations";
 import {
   cockpitActionsOf,
   createEditorScope,
-  createIdAliases,
-  deprecationWarning,
   migrateProfileIds,
-  type IdDeprecation,
   memoryStorage,
   setEditorStorage,
   type EditorScope,
   type StorageAdapter,
 } from "@paged-media/shell";
 import { assertCrossOriginIsolated } from "../boot/cross-origin-isolation-check";
-import DEPRECATED_IDS from "../../deprecated-ids.json" with { type: "json" };
 import {
   APP_KEYBINDINGS,
   APP_MENU_ITEMS,
@@ -2344,14 +2341,10 @@ export interface MountOptions {
 export function createEditorInstance(
   options: MountOptions = {},
 ): EditorInstance {
-  // PM-0013, amendment 2: a host's old ids are read as their replacements, and each is
-  // reported once (the console here; the handle's `idDeprecated` event).
-  const idAliases = createIdAliases(
-    DEPRECATED_IDS.deprecated as readonly IdDeprecation[],
-  );
-  idAliases.subscribe((d) =>
-    console.warn(`[editor profile] ${deprecationWarning(d)}`),
-  );
+  // The editor's own stores, and its services over them.
+  const scope = createEditorScope();
+  // PM-0013, amendment 2: old ids keep working (id-deprecations.ts).
+  const idAliases = editorIdAliases(scope);
   const resolved =
     options.profile === undefined
       ? profileFromSearch(options.search ?? "")
@@ -2362,8 +2355,6 @@ export function createEditorInstance(
           PRESETS,
         );
   const profile = resolved.profile;
-  // The editor's own stores, and its services over them.
-  const scope = createEditorScope();
   // Namespace the chrome's localStorage before the first read. A solo
   // preset runs the cockpit under the mode id "design", and
   // `paged.cockpit.v1` is keyed BY MODE ID — unscoped, solo and the
