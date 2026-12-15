@@ -17,10 +17,11 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Journey: paged.data DATASET PANEL (openDataset) — the materialized-records
-// view over an imported source: the §7 governed catalog, the §7.1 data-provider
+// Journey: paged.data DATASET (openDataset) — the materialized-records view
+// over an imported source: the §7 governed catalog, the §7.1 data-provider
 // publish, the §9.1 locale display, and the §10 batch plan, all driven through
-// the dataset panel the `openDataset` command opens.
+// the dataset part of the data workspace (editor ADR 1245), which the
+// `openDataset` command opens at its Choose records step.
 //
 // Rows driven through THIS panel:
 //   • data.source.adapters — the inline/file source adapter the import wired is
@@ -37,29 +38,26 @@
 //   • data.query.seam — "Preview rows" re-runs the store query (the
 //     CSV→Arrow→RecordSet seam) before materializing.
 //
-// The dataset panel shows "No queries yet" until a query exists, so this
-// journey first adds a variable binding in the bindings panel over "All rows
-// of data_people" (which defines that query), then opens the dataset panel
-// and drives its controls.
+// The dataset part shows "No queries yet" until a query exists, so this
+// journey first adds a variable binding under the workspace's Bind fields step
+// over "All rows of data_people" (which defines that query), then opens the
+// dataset and drives its controls.
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { addBindingThroughPanel } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
-const DATASET_PANEL = "media.paged.data.panel.dataset";
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 const OPEN_DATASET_COMMAND = "media.paged.data.command.openDataset";
 
@@ -80,8 +78,8 @@ const invoke = (page: Page, id: string) =>
 
 async function importCsv(page: Page): Promise<boolean> {
   await invoke(page, IMPORT_COMMAND);
-  await openPanel(page, SOURCES_PANEL);
-  // data canary.6: the sources panel imports through the shell.pickFile@1
+  await openDataStep(page, "connect");
+  // data canary.6: the sources part imports through the shell.pickFile@1
   // door (programmatic input.click -> Playwright filechooser, the
   // doc.journey idiom); the raw <input> survives only in the SDK harness.
   const importButton = page.locator("[data-data-import-csv]");
@@ -134,21 +132,22 @@ test.describe("journey · paged.data dataset panel", () => {
       timeout: 6_000,
     });
 
-    // ── 2. DEFINE A QUERY — the dataset panel materializes a query; a binding
+    // ── 2. DEFINE A QUERY — the dataset part materializes a query; a binding
     //    over "All rows of data_people" defines it (SELECT * FROM the source). ──
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
     await addBindingThroughPanel(page, "variable", "name");
 
-    // ── 3. OPEN THE DATASET PANEL via the openDataset command (the menu/
-    //    palette entry). It mounts and shows the query selector (no longer the
-    //    "No queries yet" empty state). ──
+    // ── 3. OPEN THE DATASET via the openDataset command (the menu/palette
+    //    entry). It opens the data workspace at Choose records, where the
+    //    dataset part shows the query selector (no longer the "No queries yet"
+    //    empty state). ──
     await invoke(page, OPEN_DATASET_COMMAND);
-    // data canary.6 (U12): the v-header body text is gone — anchor the
-    // mounted panel on its stable variables block, then the query selector.
-    await expect(page.locator("[data-data-variables]")).toBeVisible({
+    // data canary.6 (U12): the v-header body text is gone — anchor on the
+    // workspace's step (editor ADR 1245), then the query selector.
+    await expect(page.locator('[data-data-workspace="records"]')).toBeVisible({
       timeout: 10_000,
     });
     await expect(page.locator("[data-data-dataset-empty]")).toHaveCount(0);
@@ -197,8 +196,9 @@ test.describe("journey · paged.data dataset panel", () => {
       timeout: 10_000,
     });
 
-    // Re-open via the panel id too (the openPanel door).
-    await designer.openPanel(DATASET_PANEL);
+    // Re-open via the panel id too (the openPanel door): the workspace at
+    // Preview variants, where the dataset part shows its variables block.
+    await openDataStep(page, "preview");
     await expect(page.locator("[data-data-variables]")).toBeVisible();
   });
 });

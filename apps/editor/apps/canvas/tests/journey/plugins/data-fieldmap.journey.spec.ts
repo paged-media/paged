@@ -17,8 +17,9 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Journey: paged.data FIELD-MAPPING WIZARD through the bindings panel — the §9
-// one-click "map this source's columns to variable bindings" flow.
+// Journey: paged.data FIELD-MAPPING WIZARD through the data workspace's Bind
+// fields step — the §9 one-click "map this source's columns to variable
+// bindings" flow.
 //
 // data.bind.field-mapping is a Rust kernel (`suggest_mappings(schema)`) that
 // turns a query's resolved schema into ColumnMapping[] — one row per result
@@ -29,29 +30,28 @@
 // renders these as a header → binding checklist and, on confirm, generates one
 // variable binding per CHOSEN mappable column from the engine-computed expr.
 //
-// This journey drives that wizard THROUGH the panel: import a CSV, open the
-// wizard ("Map fields…"), assert the engine surfaced a mapping row per CSV
-// column with a humanised header + a suggested expr, toggle the selection, and
+// This journey drives that wizard THROUGH the workspace: import a CSV (Connect
+// source), open the wizard ("Map fields…", Bind fields), assert the engine
+// surfaced a mapping row per CSV column with a humanised header + a suggested
+// expr, toggle the selection, and
 // confirm — asserting the chosen-count label moves and the bindings list grows
 // with the generated variable bindings. The data semantics stay in Rust; the
 // journey proves the wizard surface drives end to end.
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 
 const invoke = (page: Page, id: string) =>
@@ -71,8 +71,8 @@ const invoke = (page: Page, id: string) =>
 
 async function importCsv(page: Page): Promise<boolean> {
   await invoke(page, IMPORT_COMMAND);
-  await openPanel(page, SOURCES_PANEL);
-  // data canary.6: the sources panel imports through the shell.pickFile@1
+  await openDataStep(page, "connect");
+  // data canary.6: the sources part imports through the shell.pickFile@1
   // door (programmatic input.click -> Playwright filechooser, the
   // doc.journey idiom); the raw <input> survives only in the SDK harness.
   const importButton = page.locator("[data-data-import-csv]");
@@ -128,7 +128,7 @@ test.describe("journey · paged.data field-mapping wizard", () => {
     // ── 2. OPEN THE WIZARD — "Map fields…" refreshes the demo query, then asks
     //    the engine (`query_mappings`) for the column → variable-binding
     //    suggestions, defaulting the mappable columns to checked. ──
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });

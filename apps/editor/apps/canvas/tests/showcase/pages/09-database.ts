@@ -71,7 +71,7 @@ import { expect } from "@playwright/test";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { openPanel } from "../../fidelity/canvas-driver";
+import { openDataStep } from "../../journey/plugins/data-workspace";
 import { withActivePage } from "../active-page";
 import type { Bounds } from "../driver";
 import { STYLE, SWATCH } from "../names";
@@ -94,8 +94,6 @@ const CSV_FIXTURE = pathResolve(
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const IMPORT_CMD = "media.paged.data.command.importData";
 
 /** The CSV's first column — the field both the variable and the barcode
@@ -184,7 +182,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     // (`shell.pickFile@1`): the panel's button fires a programmatic
     // input.click(), which Playwright answers as a filechooser.
     await doc.runCommand(IMPORT_CMD);
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     const importButton = page.locator("[data-data-import-csv]");
     await expect(
       importButton,
@@ -228,7 +226,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     });
 
     // ── 2. QUERY + BINDINGS ─────────────────────────────────────────
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 15_000,
     });
@@ -281,6 +279,8 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     // returns — the panel's button hands off to an async session call.
     const polysBefore = await sceneRefs(page, "polygon");
     const framesBefore = await sceneRefs(page, "textFrame");
+    // Refresh and place: the data workspace's Validate (editor ADR 1245).
+    await openDataStep(page, "validate");
     await withActivePage(page, pageId, async () => {
       await doc.designer.placeCaret(cardStory, 0);
       await page.getByRole("button", { name: /^refresh data$/i }).click();
@@ -321,6 +321,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     const throwawayStory = await doc.storyOf(pageId, THROWAWAY);
     const beforeTableFrames = await sceneRefs(page, "textFrame");
     const beforeTablePolys = await sceneRefs(page, "polygon");
+    await openDataStep(page, "bind");
     await withActivePage(page, pageId, async () => {
       await doc.designer.placeCaret(throwawayStory, 0);
       await page.locator("[data-data-bind-kind]").selectOption("table");
@@ -332,6 +333,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
           timeout: 10_000,
         },
       );
+      await openDataStep(page, "validate");
       await page.getByRole("button", { name: /^place on page$/i }).click();
       await settle(
         page,

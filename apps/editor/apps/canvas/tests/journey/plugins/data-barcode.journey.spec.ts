@@ -17,12 +17,13 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Journey: paged.data BARCODE / QR SYMBOLOGY (§9.7) through the bindings panel
-// — a designer selects a frame, picks a symbology, binds a barcode to it, and
-// lowers; the engine clean-room-encodes the symbology and emits native VECTOR
-// modules (insertPath filled rects) scaled to the bound frame's content box.
+// Journey: paged.data BARCODE / QR SYMBOLOGY (§9.7) through the data
+// workspace — a designer selects a frame, picks a symbology, binds a barcode
+// to it, and lowers; the engine clean-room-encodes the symbology and emits
+// native VECTOR modules (insertPath filled rects) scaled to the bound frame's
+// content box.
 //
-// data.barcode.symbology is editor-surface: the bindings panel's authoring row
+// data.barcode.symbology is editor-surface: the bind tab's authoring row
 // offers the "barcode / QR" kind + a symbology <select> (EAN-13 / UPC-A /
 // Code-128 / QR) + the field to encode, and "Add binding". Binding requires a
 // SELECTED rectangle (the symbol's frame). This journey
@@ -43,21 +44,19 @@
 import { expect, test, type Page } from "@playwright/test";
 import { fitFirstPage } from "../../fidelity/canvas-driver";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { addBindingThroughPanel } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 
 const invoke = (page: Page, id: string) =>
@@ -77,8 +76,8 @@ const invoke = (page: Page, id: string) =>
 
 async function importCsv(page: Page): Promise<boolean> {
   await invoke(page, IMPORT_COMMAND);
-  await openPanel(page, SOURCES_PANEL);
-  // data canary.6: the sources panel imports through the shell.pickFile@1
+  await openDataStep(page, "connect");
+  // data canary.6: the connect tab imports through the shell.pickFile@1
   // door (programmatic input.click -> Playwright filechooser, the
   // doc.journey idiom); the raw <input> survives only in the SDK harness.
   const importButton = page.locator("[data-data-import-csv]");
@@ -132,7 +131,7 @@ test.describe("journey · paged.data barcode symbology", () => {
     });
 
     // ── 2. SELECT A FRAME — the barcode's symbol frame. Draw a rectangle and
-    //    select it (the bindings panel's barcode binding needs a selected
+    //    select it (the bind tab's barcode binding needs a selected
     //    rectangle as the target the symbol fills). ──
     const rect = await designer.drawRectangle({
       x0: 150,
@@ -144,12 +143,12 @@ test.describe("journey · paged.data barcode symbology", () => {
     await designer.selectElement("rectangle", rect);
     await fitFirstPage(page);
 
-    // ── 3. PICK A SYMBOLOGY + BIND — open the bindings panel, choose Code-128
+    // ── 3. PICK A SYMBOLOGY + BIND — open the bind tab, choose Code-128
     //    (encodes arbitrary text → modules), name the field to encode, then
     //    "Add binding" defines the barcode binding bound to the selected
     //    rectangle (the engine will encode
     //    the symbology + scale the module grid to the frame's content box). ──
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
@@ -168,15 +167,16 @@ test.describe("journey · paged.data barcode symbology", () => {
     await expect(page.locator("[data-data-bind-msg]")).toContainText(
       "(code128)",
     );
-    // The binding registered (the panel's bindings list now carries it).
+    // The binding registered (the bind tab's bindings list now carries it).
     await expect(
       page.getByText(new RegExp(`Bindings.*${id}`)).first(),
     ).toBeVisible({ timeout: 6_000 });
 
-    // ── 4. LOWER — "Lower to document" resolves the value, the engine encodes
-    //    the Code-128 modules, and the lower lane drives the per-module
-    //    insertPath ops. The session status reports the barcode resolved +
-    //    lowered (the engine encoding ran). ──
+    // ── 4. LOWER — the validate tab's "Place on page" resolves the value, the
+    //    engine encodes the Code-128 modules, and the lower lane drives the
+    //    per-module insertPath ops. The session status reports the barcode
+    //    resolved + lowered (the engine encoding ran). ──
+    await openDataStep(page, "validate");
     const before = await designer.renderBytes();
     await page.getByRole("button", { name: /^place on page$/i }).click();
     await page.waitForTimeout(1200);

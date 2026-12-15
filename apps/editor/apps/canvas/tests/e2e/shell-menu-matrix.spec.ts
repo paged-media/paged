@@ -303,9 +303,7 @@ const HOST_MENU = [
   "Object/Collect for Export/As Single Asset",
   "Object/Collect for Export/As Multiple Assets",
   "Help/Search commands…",
-  "Data/Data sources…",
-  "Data/Bindings…",
-  "Data/Dataset preview…",
+  "Data/Data workspace…",
   // Editor ADR 309 — the Transparency and Appearance panels beside Effects….
   "Object/Effects/Transparency…",
   "Object/Effects/Appearance…",
@@ -648,9 +646,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Open…",
         "menu:File/Export PDF…",
         "menu:Help/Search commands…",
-        "menu:Data/Data sources…",
-        "menu:Data/Bindings…",
-        "menu:Data/Dataset preview…",
+        "menu:Data/Data workspace…",
       );
       await openShell(page, { doc: ctx.doc });
       await ctx.setup(page);
@@ -897,9 +893,7 @@ test.describe("the host menu bar", () => {
       "menu:File/Open…",
       "menu:File/Export PDF…",
       "menu:Help/Search commands…",
-      "menu:Data/Data sources…",
-      "menu:Data/Bindings…",
-      "menu:Data/Dataset preview…",
+      "menu:Data/Data workspace…",
     );
     await openShell(page, { doc: true });
     await select(page, [SHELL.frame]);
@@ -1084,9 +1078,7 @@ test.describe("the host menu bar", () => {
         "menu:File/Open…",
         "menu:File/Export PDF…",
         "menu:Help/Search commands…",
-        "menu:Data/Data sources…",
-        "menu:Data/Bindings…",
-        "menu:Data/Dataset preview…",
+        "menu:Data/Data workspace…",
       );
       // An AI service answers (its proxy refuses a bare GET as anything but
       // 503): New from a brief is offered only with one (ADR 252, F-25).

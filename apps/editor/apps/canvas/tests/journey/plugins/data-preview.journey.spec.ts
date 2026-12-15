@@ -18,45 +18,45 @@
  */
 
 // Journey: paged.data RECORD-PREVIEW STEPPER + CHANGE-REPORT through the
-// bindings panel — the §9 "walk the records before a batch run" stepper and
-// the §8 "what changed since last sync" diff.
+// data workspace (editor ADR 1245) — the §9 "walk the records before a batch
+// run" stepper and the §8 "what changed since last sync" diff.
 //
 // data.bind.preview-step — `resolve_at(binding, record)` evaluates the
 // per-record kinds against records[record] instead of always row 0, committing
 // through the SAME lower lanes a normal lower uses (so preview == output). The
-// bindings panel renders a prev/next/jump stepper ("N / M") bound to
-// `session.recordCount` + `session.previewRecord`.
+// workspace's Preview variants step renders a prev/next/jump stepper ("N / M")
+// bound to `session.recordCount` + `session.previewRecord`.
 //
 // data.bind.change-report — `diff_resolved(before, after)` fingerprints every
 // binding's resolved content and reports per-binding changed/unchanged/added/
-// removed (+ counts) WITHOUT driving the sync-state machine. The panel's "What
-// changed?" button refreshes the data then renders the change list.
+// removed (+ counts) WITHOUT driving the sync-state machine. The Validate
+// step's "What changed?" button refreshes the data then renders the change
+// list.
 //
-// This journey drives both surfaces THROUGH the panel: import a CSV, add a
-// variable binding over "All rows of data_people" (which defines the query the
-// stepper walks), step the
-// preview across records and assert the "N / M" position advances, then run the
-// change report and assert it surfaces (the first diff reports the bindings as
-// the baseline). the data engine boot is the unblocked gateway; this SKIPS with the
-// engine status only if it does not boot.
+// This journey drives both surfaces THROUGH the workspace: import a CSV
+// (Connect source), add a variable binding over "All rows of data_people"
+// (Bind fields; it defines the query the stepper walks), refresh (Validate),
+// step the preview across records (Preview variants) and assert the "N / M"
+// position advances, then find outliers and run the change report (Validate)
+// and assert it surfaces (the first diff reports the bindings as the
+// baseline). the data engine boot is the unblocked gateway; this SKIPS with
+// the engine status only if it does not boot.
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { addBindingThroughPanel } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 
 const invoke = (page: Page, id: string) =>
@@ -76,8 +76,8 @@ const invoke = (page: Page, id: string) =>
 
 async function importCsv(page: Page): Promise<boolean> {
   await invoke(page, IMPORT_COMMAND);
-  await openPanel(page, SOURCES_PANEL);
-  // data canary.6: the sources panel imports through the shell.pickFile@1
+  await openDataStep(page, "connect");
+  // data canary.6: the sources part imports through the shell.pickFile@1
   // door (programmatic input.click -> Playwright filechooser, the
   // doc.journey idiom); the raw <input> survives only in the SDK harness.
   const importButton = page.locator("[data-data-import-csv]");
@@ -132,20 +132,23 @@ test.describe("journey · paged.data preview stepper + change report", () => {
 
     // ── 2. WIRE — add a variable binding through the authoring row (it
     //    defines the all-rows query the stepper walks on first use), then
-    //    refresh the data so the records are ingested (the stepper's "of N"
-    //    bound). ──
-    await openPanel(page, BINDINGS_PANEL);
+    //    refresh the data (a Validate step action) so the records are
+    //    ingested (the stepper's "of N" bound). ──
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
     await addBindingThroughPanel(page, "variable", "name");
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /refresh data/i }).click();
     await page.waitForTimeout(500);
 
     // ── 3. RECORD SCRUBBER (data ADR 566) — the fixture has 3 records. Jump
     //    to record 2 through the scrubber's record number (which reads `recordCount` for the
     //    of-N bound + resolves every binding against the chosen record), then
-    //    assert the position label reflects the stepped-to record of the total. ──
+    //    assert the position label reflects the stepped-to record of the total.
+    //    The scrubber is the Preview variants step's. ──
+    await openDataStep(page, "preview");
     const stepper = page.locator('[data-testid="preview-stepper"]');
     await expect(stepper).toBeVisible();
     const position = page.locator('[data-testid="preview-position"]');
@@ -169,7 +172,8 @@ test.describe("journey · paged.data preview stepper + change report", () => {
 
     // ── 3b. OUTLIER FINDER (data ADR 566) — reading every bound field over
     //    the records writes nothing; the people fixture has no missing or
-    //    unusually long name, so nothing stands out and Validate is done. ──
+    //    unusually long name, so nothing stands out and Validate (the
+    //    workspace's tab) is done. ──
     const undoLen = () =>
       page.evaluate(
         async () =>
@@ -184,6 +188,7 @@ test.describe("journey · paged.data preview stepper + change report", () => {
           ).undoLen,
       );
     const before = await undoLen();
+    await openDataStep(page, "validate");
     await page.locator("[data-data-outliers-scan]").click();
     await expect(page.locator("[data-data-outliers-none]")).toBeVisible({
       timeout: 10_000,
@@ -195,9 +200,10 @@ test.describe("journey · paged.data preview stepper + change report", () => {
     expect(await undoLen()).toBe(before);
 
     // ── 4. CHANGE REPORT — "What changed?" refreshes the data then diffs every
-    //    binding's resolved content vs the prior snapshot. The first report is
-    //    the baseline (every wired binding reported as `added`); the panel
-    //    renders the rolled-up "changed since last sync" headline + entries. ──
+    //    binding's resolved content vs the prior snapshot (still under
+    //    Validate). The first report is the baseline (every wired binding
+    //    reported as `added`); the workspace renders the rolled-up "changed
+    //    since last sync" headline + entries. ──
     await page.getByRole("button", { name: /what changed/i }).click();
     const report = page.locator('[data-testid="change-report"]');
     await expect(report).toBeVisible({ timeout: 8_000 });

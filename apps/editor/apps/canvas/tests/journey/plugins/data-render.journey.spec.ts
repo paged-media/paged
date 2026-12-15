@@ -37,21 +37,19 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { addBindingThroughPanel } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 
 const invoke = (page: Page, id: string) =>
@@ -77,11 +75,12 @@ test.describe("journey · paged.data render output", () => {
     await designer.open();
     await designer.newDocument();
 
-    // ── 1. IMPORT GATEWAY — feed the CSV into the sources panel; the session
-    //    lazily boots the data engine and registers the table.
-    //    Reaching "ready" means the query engine booted (the unblocked path). ──
+    // ── 1. IMPORT GATEWAY — feed the CSV into the data workspace's connect
+    //    tab; the session lazily boots the data engine and registers the
+    //    table. Reaching "ready" means the query engine booted (the
+    //    unblocked path). ──
     await invoke(page, IMPORT_COMMAND);
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     // data canary.6: import goes through the shell.pickFile@1 door
     // (programmatic input.click -> Playwright filechooser, the doc.journey
     // idiom); the raw <input> survives only in the SDK harness.
@@ -119,20 +118,21 @@ test.describe("journey · paged.data render output", () => {
       );
     }
 
-    // The source registered (the panel sanitises `data-people.csv` →
+    // The source registered (the import sanitises `data-people.csv` →
     // `data_people`). The sanitised name surfaces in more than one place once
     // wired (the source row + a query referencing it), so target the first.
     await expect(page.getByText(/data_people/).first()).toBeVisible({
       timeout: 6_000,
     });
 
-    // ── 2. WIRE + LOWER — open the bindings panel, add bindings through its
-    //    authoring row (a variable field and a table over "All rows of
-    //    data_people", which defines that query on first use), then
-    //    lower it to the document. `lowerAll` refreshes the data through the store
-    //    and commits the resolved content as native Paged Mutations — the page,
-    //    blank before, now carries the data-driven content. ──
-    await openPanel(page, BINDINGS_PANEL);
+    // ── 2. WIRE + LOWER — open the data workspace's bind tab, add bindings
+    //    through its authoring row (a variable field and a table over "All
+    //    rows of data_people", which defines that query on first use), then
+    //    lower it to the document from the validate tab. `lowerAll`
+    //    refreshes the data through the store and commits the resolved
+    //    content as native Paged Mutations — the page, blank before, now
+    //    carries the data-driven content. ──
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
@@ -140,6 +140,7 @@ test.describe("journey · paged.data render output", () => {
     const beforeLower = await designer.renderBytes();
     await addBindingThroughPanel(page, "variable", "name");
     await addBindingThroughPanel(page, "table", "name, role");
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /^place on page$/i }).click();
 
     // ── 3. RENDER ASSERTION (HARD) — the bound content visibly reached the

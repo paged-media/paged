@@ -650,6 +650,7 @@
   "data.workflow.recordShort": "#{n}",
   "data.workflow.badgesHint": "Bindungsmarken auf der Seite: Ansicht ▸ Bearbeitungshilfen ▸ Datenbindungen",
   "menu.Data query…": "Datenabfrage…",
+  "menu.Data sources…": "Datenquellen…",
   "data.sources.intervalSeconds": "Intervall in Sekunden",
   "data.query.recordsNamedBy": "Datensätze benannt nach {fields}",
   "data.query.recordsByPosition": "Datensätze nach Position",

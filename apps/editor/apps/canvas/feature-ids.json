@@ -5,7 +5,7 @@
     "chrome": 4,
     "command": 988,
     "keybinding": 218,
-    "menu": 712,
+    "menu": 711,
     "panel": 159,
     "tool": 123
   },
@@ -6181,11 +6181,6 @@
       "owner": "media.paged.data"
     },
     {
-      "id": "menu:Data/Bindings…",
-      "kind": "menu",
-      "owner": "editor"
-    },
-    {
       "id": "menu:Data/Capture current values as a data set",
       "kind": "menu",
       "owner": "media.paged.data"
@@ -6198,10 +6193,10 @@
     {
       "id": "menu:Data/Data sources…",
       "kind": "menu",
-      "owner": "editor"
+      "owner": "media.paged.data"
     },
     {
-      "id": "menu:Data/Dataset preview…",
+      "id": "menu:Data/Data workspace…",
       "kind": "menu",
       "owner": "editor"
     },
@@ -11031,5 +11026,18 @@
       "owner": "editor"
     }
   ],
-  "deprecated": []
+  "deprecated": [
+    {
+      "id": "menu:Data/Bindings…",
+      "replacement": "menu:Object/Insert data binding…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    },
+    {
+      "id": "menu:Data/Dataset preview…",
+      "replacement": "menu:Data/Data query…",
+      "deprecatedIn": "0.91.0",
+      "removeIn": "0.93.0"
+    }
+  ]
 }

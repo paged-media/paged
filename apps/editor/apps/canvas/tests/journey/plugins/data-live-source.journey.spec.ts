@@ -23,13 +23,16 @@
 // the data origins its build lists (`PAGED_DATA_ORIGINS`, editor ADR 218), and
 // only after the user consents (D-03):
 //
-//   · ADD — the Sources panel adds http://localhost:<port>/people.csv as a
-//     remote source: nothing is fetched (the server counts requests).
+//   · ADD — the data workspace's Connect source step (editor ADR 1245) adds
+//     http://localhost:<port>/people.csv as a remote source: nothing is
+//     fetched (the server counts requests).
 //   · CONSENT — Request consent opens the editor's consent dialog; Allow.
-//   · LOAD — Load fetches it once; bind `name`, Lower: the first record.
-//   · INTERVAL — the source's refresh policy is set to every 15 s; the
-//     server's CSV changes; the next poll sees new content and re-runs the
-//     queries; Review refresh and Apply write the new value.
+//   · LOAD — Load fetches it once; bind `name` (Bind fields), Place on page
+//     (Validate): the first record.
+//   · INTERVAL — the source's refresh policy is set to every 15 s (Connect
+//     source); the server's CSV changes; the next poll sees new content and
+//     re-runs the queries; Review refresh and Apply (Validate) write the new
+//     value.
 //
 // Run with PAGED_DATA_ORIGINS=http://localhost:5297 in the environment the
 // dev server starts in; without that origin listed the journey skips (and
@@ -39,17 +42,15 @@ import { createServer, type Server } from "node:http";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { dataFields, reviewAndApply } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const PORT = 5297;
 const ORIGIN = `http://localhost:${PORT}`;
 const URL_ = `${ORIGIN}/people.csv`;
 const NAME = `localhost_${PORT}_people`;
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const LISTED = (process.env.PAGED_DATA_ORIGINS ?? "")
   .split(/[\s,]+/)
   .includes(ORIGIN);
@@ -100,7 +101,7 @@ test.describe("journey · paged.data live remote source", () => {
 
     // ── 1. ADD — a descriptor, nothing fetched ───────────────────────────
     await designer.runCommand("media.paged.data.command.importData");
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     await page.getByPlaceholder("https://example.com/data.csv").fill(URL_);
     await page.getByRole("button", { name: "Add remote" }).click();
     const item = page.locator("li[data-consent]").filter({ hasText: NAME });
@@ -146,19 +147,20 @@ test.describe("journey · paged.data live remote source", () => {
       );
     }
     expect(requests).toBe(1);
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await page.locator("[data-data-bind-field]").fill("name");
     await page.locator("[data-data-bind-add]").click();
     await expect(page.locator("[data-data-bind-msg]")).toContainText(
       "Variable binding",
     );
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /^place on page$/i }).click();
     await expect
       .poll(() => values(page), { timeout: 20_000 })
       .toEqual(["Ada Lovelace"]);
 
     // ── 4. INTERVAL — the server's data changes; the poll picks it up ─────
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     await item
       .locator(`[data-data-refresh-policy="${NAME}"] select`)
       .selectOption("interval");
@@ -175,7 +177,7 @@ test.describe("journey · paged.data live remote source", () => {
       .toBeGreaterThan(before);
     // The poll re-runs the queries once it has the new content; a reviewed
     // refresh then writes the new value (asked until the re-run has landed).
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "validate");
     await expect
       .poll(
         async () => {

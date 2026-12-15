@@ -20,13 +20,14 @@
 // Journey: a refresh from data is ONE undo step, and the saved session
 // follows it back.
 //
-//   · BIND + LOWER — import a CSV, bind `name` and `role`, Lower: two fields
-//     with the first record's values.
-//   · CHANGE THE QUERY — the Data query panel saves a new SQL for the
-//     bindings' query (q_all): a session change no document write carries.
-//   · REFRESH — Refresh data, Review refresh and Apply (data ADR 570): both
-//     fields take the new first
-//     record's values in ONE write.
+//   · BIND + LOWER — import a CSV, bind `name` and `role` (the data
+//     workspace's Bind fields step), Place on page (its Validate step): two
+//     fields with the first record's values.
+//   · CHANGE THE QUERY — the workspace's Choose records step saves a new SQL
+//     for the bindings' query (q_all): a session change no document write
+//     carries.
+//   · REFRESH — under Validate, Refresh data, Review refresh and Apply (data
+//     ADR 570): both fields take the new first record's values in ONE write.
 //   · UNDO — one Edit ▸ Undo puts BOTH old values back.
 //   · LABEL (engine protocol 69) — the refresh's write carried the document
 //     label naming the session version with the new query; the undo takes
@@ -42,7 +43,6 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
 import {
@@ -51,14 +51,12 @@ import {
   reviewAndApply,
   sessionLabel,
 } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
-const QUERY_PANEL = "media.paged.data.panel.query";
 const CMD = {
   importData: "media.paged.data.command.importData",
   undo: "paged.editor.undo",
@@ -66,7 +64,7 @@ const CMD = {
 
 async function importCsv(page: Page, designer: Designer): Promise<void> {
   await designer.runCommand(CMD.importData);
-  await openPanel(page, SOURCES_PANEL);
+  await openDataStep(page, "connect");
   const importButton = page.locator("[data-data-import-csv]");
   await expect(importButton).toBeVisible({ timeout: 10_000 });
   const chooser = page.waitForEvent("filechooser");
@@ -113,12 +111,14 @@ test.describe("journey · paged.data refresh and undo", () => {
 
     // ── 1. BIND + LOWER ───────────────────────────────────────────────────
     await importCsv(page, designer);
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
     await bind(page, "name");
     await bind(page, "role");
+    // Place on page is a Validate step action (editor ADR 1245).
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /^place on page$/i }).click();
     await expect
       .poll(() => values(page), { timeout: 20_000 })
@@ -128,7 +128,7 @@ test.describe("journey · paged.data refresh and undo", () => {
 
     // ── 2. CHANGE THE QUERY — a session change, no document write ────────
     await designer.runCommand("media.paged.data.command.editQuery");
-    await openPanel(page, QUERY_PANEL);
+    await openDataStep(page, "records");
     await page
       .locator("[data-data-query-sql]")
       .fill("SELECT * FROM data_people WHERE name <> 'Ada Lovelace'");
@@ -145,7 +145,7 @@ test.describe("journey · paged.data refresh and undo", () => {
     expect(await sessionLabel(page)).toBe(lowered);
 
     // ── 3. REFRESH — both fields in one write ─────────────────────────────
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /refresh data/i }).click();
     await expect(page.getByText(/Data refreshed from sources/)).toBeVisible({
       timeout: 30_000,

@@ -29,10 +29,11 @@
 // 3 pages, 26 + 26 + 5 records.
 //
 //   · OPEN the template (File ▸ Open, the .idml InDesign saved);
-//   · IMPORT the CSV in the Sources panel (the engine reads and types it);
-//   · MERGE from the Bindings panel's Data Merge row (Multiple records,
-//     columns first, the template page consumed): 3 pages, and on every page
-//     exactly InDesign's record texts;
+//   · IMPORT the CSV in the data workspace's connect tab (the engine reads
+//     and types it);
+//   · MERGE from the publish tab's Data Merge row (Multiple records, columns
+//     first, the template page consumed): 3 pages, and on every page exactly
+//     InDesign's record texts;
 //   · MERGE AGAIN: the first run is replaced, not added to (InDesign's texts
 //     again, on the same 3 pages);
 //   · UNDO: on engine protocol 69 a merge is one undo step (pages and content
@@ -49,9 +50,9 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
+import { openDataStep } from "./data-workspace";
 
 const HARNESS = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -65,8 +66,6 @@ const RECORDED = JSON.parse(
   merged: { page_count: number; pages: { text_frames: { text: string }[] }[] };
 };
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const CMD = {
   importData: "media.paged.data.command.importData",
   undo: "paged.editor.undo",
@@ -152,7 +151,7 @@ async function openTemplate(page: Page, designer: Designer): Promise<void> {
 
 async function importCsv(page: Page, designer: Designer): Promise<void> {
   await designer.runCommand(CMD.importData);
-  await openPanel(page, SOURCES_PANEL);
+  await openDataStep(page, "connect");
   const importButton = page.locator("[data-data-import-csv]");
   await expect(importButton).toBeVisible({ timeout: 10_000 });
   const chooser = page.waitForEvent("filechooser");
@@ -180,7 +179,7 @@ async function importCsv(page: Page, designer: Designer): Promise<void> {
 }
 
 async function merge(page: Page): Promise<void> {
-  await openPanel(page, BINDINGS_PANEL);
+  await openDataStep(page, "publish");
   const row = page.locator("[data-data-merge]");
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.locator("[data-data-merge-mode]").selectOption("multiple");

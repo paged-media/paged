@@ -42,19 +42,12 @@
 
 import { expect } from "@playwright/test";
 
-import { openPanel } from "../../../fidelity/canvas-driver";
+import { openDataStep } from "../../../journey/plugins/data-workspace";
 import { reviewAndApply } from "../../../journey/plugins/data-engine";
 import { marginNote, proseFrame, specLabel } from "../../annual-support";
 import { STYLE, p } from "../../names-annual";
 import type { PageContext, PageReport } from "../../types";
-import {
-  BINDINGS_PANEL,
-  DATASET_PANEL,
-  DATA_CMD,
-  chapterData,
-  fieldValue,
-  invokeFor,
-} from "./00-support";
+import { DATA_CMD, chapterData, fieldValue, invokeFor } from "./00-support";
 
 const SET_BASELINE = "Order 1001 — as imported";
 const SET_OTHER = "Order 1003 — Kettner";
@@ -126,8 +119,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
 
     // ── the preview stepper ─────────────────────────────────────────
     // The record scrubber (data ADR 566): its record number is the host's
-    // numeric field, and Enter commits it.
-    await openPanel(page, BINDINGS_PANEL);
+    // numeric field, and Enter commits it: the data workspace's Preview
+    // variants (editor ADR 1245).
+    await openDataStep(page, "preview");
     const jump = page
       .locator('[data-testid="preview-stepper"]')
       .locator("[data-data-record-field] input");
@@ -214,7 +208,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
     // then the field-refresh loop — an applied set is Overridden and a
     // refresh must not clobber it. Measured, then printed as measured.
     await doc.runCommand(`${DATA_CMD}.resolveBindings`);
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "validate");
     // Data ADR 570: the refresh is reviewed; an Overridden field starts as
     // Keep mine, and Apply takes every row as it starts.
     await reviewAndApply(page);
@@ -247,7 +241,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
 
     // ── the locale probe (measured, claimed only if it moves) ───────
     try {
-      await openPanel(page, DATASET_PANEL);
+      await openDataStep(page, "records");
       const localePick = page
         .locator("select")
         .filter({ has: page.locator('option[value="de"]') })
@@ -257,13 +251,13 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       }
       const before = price ? await fieldValue(page, price) : null;
       await localePick.selectOption("de", { timeout: 30_000 });
-      await openPanel(page, BINDINGS_PANEL);
+      await openDataStep(page, "preview");
       await goTo(1);
       await page.waitForTimeout(1_200);
       const inGerman = price ? await fieldValue(page, price) : null;
-      await openPanel(page, DATASET_PANEL);
+      await openDataStep(page, "records");
       await localePick.selectOption("en", { timeout: 30_000 });
-      await openPanel(page, BINDINGS_PANEL);
+      await openDataStep(page, "preview");
       await goTo(1);
       await page.waitForTimeout(1_200);
       if (inGerman !== null && before !== null && inGerman !== before) {

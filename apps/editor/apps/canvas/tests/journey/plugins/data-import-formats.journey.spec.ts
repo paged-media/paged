@@ -24,23 +24,22 @@
 // store and readers inside it, ADR 561): nothing is fetched to read a file.
 // (The engine before it fetched its JSON and Parquet readers at first use,
 // which the editor's CSP refused.) The journey imports one file of each
-// format through the Sources panel and checks each became a source, no
-// import failed, and no request left the editor's origin.
+// format through the data workspace's connect tab and checks each became a
+// source, no import failed, and no request left the editor's origin.
 import { readFileSync } from "node:fs";
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
+import { openDataStep } from "./data-workspace";
 
 const HARNESS = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness",
 );
-const SOURCES_PANEL = "media.paged.data.panel.sources";
 const IMPORT = "media.paged.data.command.importData";
 
 const FILES: {
@@ -133,7 +132,7 @@ test.describe("journey · paged.data import formats", () => {
     await designer.open();
     await designer.newDocument();
     await designer.runCommand(IMPORT);
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     await expect(page.locator("[data-data-import-file]")).toBeVisible({
       timeout: 10_000,
     });

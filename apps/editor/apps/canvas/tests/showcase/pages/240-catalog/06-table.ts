@@ -43,7 +43,7 @@
 
 import { expect } from "@playwright/test";
 
-import { openPanel } from "../../../fidelity/canvas-driver";
+import { openDataStep } from "../../../journey/plugins/data-workspace";
 import { marginNote, proseFrame, specLabel } from "../../annual-support";
 import { withActivePage } from "../../active-page";
 import { LAYER, STYLE, p } from "../../names-annual";
@@ -56,7 +56,6 @@ import {
 } from "../../plugin-support";
 import type { PageContext, PageReport } from "../../types";
 import {
-  DATASET_PANEL,
   addAuthoredBinding,
   assignLayerBatch,
   ensureOrdersReady,
@@ -325,7 +324,9 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       return (await hit.innerText()).split("\n")[0].trim();
     };
 
-    await openPanel(page, DATASET_PANEL);
+    // The data workspace (editor ADR 1245): the catalogue and the rows
+    // under Choose records, the batch plan under Publish.
+    await openDataStep(page, "records");
     await page.getByRole("button", { name: /^preview rows$/i }).click();
     const catalogLine = await firstLine(/^\d+ columns? · \d+ documented/);
     if (catalogLine) {
@@ -346,6 +347,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       notes.push("the governed catalog never rendered its readout.");
     }
 
+    await openDataStep(page, "publish");
     await page.getByRole("button", { name: /^per group$/i }).click();
     const perGroup = await firstLine(/^\d+ outputs? from \d+ records?/);
     if (perGroup) {
@@ -375,6 +377,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       );
     }
 
+    await openDataStep(page, "records");
     await page.getByRole("button", { name: /publish provider/i }).click();
     const provider = await firstLine(/Provider "/);
     if (provider) {

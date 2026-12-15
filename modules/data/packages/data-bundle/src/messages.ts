@@ -57,6 +57,7 @@ export const COMMANDS = defineMessages("data.commands", {
  *  the menus' identities. */
 export const MENU = defineMessages("menu", {
   "Insert data binding…": "Insert data binding…",
+  "Data sources…": "Data sources…",
   "Data query…": "Data query…",
   "Refresh from sources": "Refresh from sources",
   "Place bindings on the page": "Place bindings on the page",

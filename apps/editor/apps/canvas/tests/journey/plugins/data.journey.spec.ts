@@ -27,7 +27,8 @@
 // host facades → Mutation), here on a blank File ▸ New document.
 //
 // LEVELS — the HOST-INTEGRATION surface (the bundle's commands are registered
-// + its three panels open and MOUNT in the DOM) is HARD — it gates the test
+// + its data workspace opens and MOUNTS three of its steps in the DOM) is
+// HARD — it gates the test
 // and proves plugin-bundles wiring. The engine-dependent steps (import →
 // source ready → resolve → lower) are COLLECTED, so one run reports exactly
 // how far the real engine drove; under REQUIRE_REAL_ENGINE=1 they are gated
@@ -37,21 +38,17 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { REQUIRE_REAL_ENGINE } from "./data-engine-gate";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
-
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
-const DATASET_PANEL = "media.paged.data.panel.dataset";
 
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 const DEFINE_COMMAND = "media.paged.data.command.defineBinding";
@@ -125,43 +122,44 @@ test.describe("journey · paged.data plugin", () => {
       ).toContain(id);
     }
 
-    // ── 2. PANELS MOUNT (HARD) — invoke importData (its handler opens the
-    //    sources panel) and assert the sources panel actually MOUNTS in the
-    //    DOM (the panel header text the factory renders). Then prove the
-    //    other two panels open + mount too. This is the host-integration
-    //    proof: a bundle's React panel factory reaches the cockpit dock. ──
+    // ── 2. WORKSPACE MOUNTS (HARD) — invoke importData (its handler opens
+    //    the data workspace at its connect tab) and assert the sources part
+    //    actually MOUNTS in the DOM. Then prove the bind and records tabs
+    //    mount their parts too. This is the host-integration proof: a
+    //    bundle's React panel factory reaches the cockpit dock. ──
     await invokeCommand(page, IMPORT_COMMAND);
-    // data canary.6 (U12): the v-header body text is gone — the panel's
-    // stable mount anchor is its import affordance.
+    // data canary.6 (U12): the v-header body text is gone — the connect
+    // tab's stable mount anchor is its import affordance.
     await expect(page.locator("[data-data-import-csv]")).toBeVisible({
       timeout: 10_000,
     });
 
-    // Before any source exists the bindings panel mounts its empty state,
-    // which offers the next step instead of controls that cannot work
-    // (2026-10-11); the authoring row appears once a source is imported
-    // (asserted after the import below).
-    await openPanel(page, BINDINGS_PANEL);
+    // Before any source exists the workspace's bind tab mounts the Bindings
+    // part's empty state, which offers the next step instead of controls
+    // that cannot work (2026-10-11); the authoring row appears once a source
+    // is imported (asserted after the import below).
+    await openDataStep(page, "bind");
     await expect(
       page.locator("[data-data-bind-empty] [data-data-bind-open-sources]"),
     ).toBeVisible({
       timeout: 10_000,
     });
 
-    await openPanel(page, DATASET_PANEL);
-    // Mount anchor: the locale row renders unconditionally; the variables
-    // block only appears once a query exists.
+    await openDataStep(page, "records");
+    // Mount anchor: the records tab's locale row renders unconditionally;
+    // the variables block (the preview tab) needs a query first.
     await expect(page.getByText(/Locale:/)).toBeVisible({
       timeout: 10_000,
     });
 
-    // ── 3. IMPORT (best-effort) — feed the CSV into the sources panel's file
-    //    input. The panel's onFile reads file.text() → session.registerCsv-
-    //    Source, which lazily boots the data-js wasm and loads the table into
-    //    its query store. The honest status flips to "ready" on success; it
-    //    lands on "engine-missing"/"error" when the engine won't boot.
+    // ── 3. IMPORT (best-effort) — feed the CSV into the data workspace's
+    //    connect tab (the sources part's file input). Its onFile reads
+    //    file.text() → session.registerCsvSource, which lazily boots the
+    //    data-js wasm and loads the table into its query store. The honest
+    //    status flips to "ready" on success; it lands on
+    //    "engine-missing"/"error" when the engine won't boot.
     //    Collected so a partial drive is reported, never flaked. ──
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     await expect(page.locator("[data-data-import-csv]")).toBeVisible({
       timeout: 10_000,
     });
@@ -178,10 +176,10 @@ test.describe("journey · paged.data plugin", () => {
       await (await chooser).setFiles(CSV_FIXTURE);
 
       // The session boots the data-js wasm lazily, reads the CSV into its
-      // store, and defines the source. The [data-status] block the panel
-      // renders honestly carries the engine state. `:visible`: a panel in a
-      // dock tab nobody is looking at keeps its last snapshot until it is
-      // shown again (use-session.ts), so only the shown one says.
+      // store, and defines the source. The [data-status] block the sources
+      // part renders honestly carries the engine state. `:visible`: a panel
+      // in a dock tab nobody is looking at keeps its last snapshot until it
+      // is shown again (use-session.ts), so only the shown one says.
       const status = page.locator("[data-status]:visible").last();
       await expect
         .poll(
@@ -217,9 +215,9 @@ test.describe("journey · paged.data plugin", () => {
     //    With no defined binding these are no-ops, but they exercise the
     //    session lanes end-to-end when the engine booted. ──
     if (importDrove) {
-      // With a source, the bindings panel trades its empty state for the
-      // authoring row, reading "All rows of data_people" (HARD).
-      await openPanel(page, BINDINGS_PANEL);
+      // With a source, the workspace's bind tab trades the empty state for
+      // the authoring row, reading "All rows of data_people" (HARD).
+      await openDataStep(page, "bind");
       await expect(page.locator("[data-data-bind-author]")).toBeVisible({
         timeout: 10_000,
       });
@@ -240,8 +238,8 @@ test.describe("journey · paged.data plugin", () => {
     }
 
     // One run, the full report. The host-integration surface above is HARD
-    // (commands registered + all three panels mounted — the @level:smoke
-    // guarantee). The engine-dependent steps are collected: a green `drove`
+    // (commands registered + the workspace's three steps mounted — the
+    // @level:smoke guarantee). The engine-dependent steps are collected: a green `drove`
     // list with an empty `failures` would promote this run to a happy-path
     // drive; a populated `failures` is the honest record that the heavy
     // engine did not boot headless (the documented fallback).

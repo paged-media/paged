@@ -11,7 +11,7 @@
   `panels/pagination-panel.tsx`, `panels/data-workflow.tsx` (the steps as tabs), `activate.ts`,
   `merge-command.ts`, `object-model.ts`; this editor's `apps/canvas/src/cockpit-modes.ts` (Data
   layout's slots, the panel rail), `cockpit/toolbars.tsx` (`DataToolbar`), `solo/profiles.ts`
-  (the paged.data profile), `insert-commands.ts` (the Data menu's three rows). Tests: the
+  (the paged.data profile), `insert-commands.ts` (the Data menu's host row). Tests: the
   bundle's `test/panels.dom.test.tsx` (the workspace), its command and conformance scenarios;
   `tests/cockpit-panels.spec.ts`, `tests/workflow-mode.spec.ts`,
   `tests/plugin-surface/menus-data.spec.ts`, `tests/plugin-surface/data-doc-publish.spec.ts`,
@@ -57,9 +57,12 @@ The owner decided (2026-12-14): one data workspace; the docked data panels fold 
 
 3. **A command asks for a step.** Every command, menu row and import that raised a data panel now
    opens the workspace at that panel's step: Data ▸ Data sources… and an import at Connect source;
-   Data ▸ Data query… and Data ▸ Dataset preview… at Choose records; Data ▸ Bindings…, Object ▸
-   Insert data binding… and "Bind to data…" at Bind fields; Apply a data set without a name at
-   Preview variants; Merge records with no query and Repeat with data with no group at Publish.
+   Data ▸ Data query… at Choose records; Object ▸ Insert data binding… and "Bind to data…" at
+   Bind fields; Apply a data set without a name at Preview variants; Merge records with no query
+   and Repeat with data with no group at Publish. The Data menu has one owner per row: the host's
+   one row, Data ▸ Data workspace…, shows the workspace (the panel-show command the shell mints
+   for every panel); paged.data files the steps' rows itself (Data sources…, Data query…), and the
+   binding verb once, under Object.
    The request lives in one store per activation (`stepRequests`), so two editors on a page never
    steer each other's workspace. The data-binding edit context names the workspace.
 

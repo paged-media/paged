@@ -367,7 +367,8 @@ test.describe("plugin surface · paged.data", () => {
     expect(ctx, "the dataBinding edit context is registered").toBeTruthy();
     expect(ctx!.entry).toBe("doubleClick");
     expect(ctx!.metadataKey).toBe("x-paged:media.paged.data");
-    expect(ctx!.panelIds).toContain("media.paged.data.panel.bindings");
+    // Entering a binding shows the data workspace (editor ADR 1245).
+    expect(ctx!.panelIds).toContain("media.paged.data.panel.workspace");
     // Declared EMPTY on purpose: inside a data binding no canvas tool has
     // anything to act on. (paged.doc is the exception — see below.)
     expect(ctx!.toolIds, "dataBinding restricts the rail to nothing").toEqual(
@@ -471,10 +472,9 @@ test.describe("plugin surface · paged.data", () => {
     //   · 2026-08-23 (F1) — the plugin files its own, via
     //     `contribute.menu()` (plugin-api 0.2.33).
     //
-    // Since 2026-10-11 the command titles name the panels they open
-    // ("Data sources…", "Bindings…", "Dataset preview…"), and the plugin
-    // files no second row for the three panels the host's Data menu
-    // already raises by those names.
+    // Since 2026-10-11 the command titles name what they open; since editor
+    // ADR 1245 the host's Data menu shows the data workspace and paged.data
+    // files the steps' rows itself, the binding verb once.
     const dataMenuCmds = dataIo.menus.filter((m) =>
       m.startsWith("media.paged.data"),
     );
@@ -576,14 +576,16 @@ test.describe("plugin surface · paged.data", () => {
       "Data sources…",
     );
 
-    // Start somewhere else so a raise is observable.
-    await openPanel(page, "media.paged.data.panel.bindings");
-    await expect
-      .poll(async () => (await panelState(page)).active, { timeout: 10_000 })
-      .toBe("media.paged.data.panel.bindings");
+    // Start somewhere else so a raise is observable: the data workspace
+    // (editor ADR 1245) at Choose records.
+    await invoke(page, "media.paged.data.command.editQuery");
+    await expect(page.locator('[data-data-workspace="records"]')).toBeVisible({
+      timeout: 10_000,
+    });
 
-    // The command raises the sources panel and asks for no file — and
-    // now nothing in its label says it would.
+    // The command raises the workspace at Connect source, where the
+    // sources are, and asks for no file — and nothing in its label says
+    // it would.
     const chooser = page
       .waitForEvent("filechooser", { timeout: 3_000 })
       .then(() => "filechooser" as const)
@@ -595,10 +597,11 @@ test.describe("plugin surface · paged.data", () => {
       "'Data sources…' raises a panel; it opens no file picker",
     ).toBe("none");
     expect((await panelState(page)).active).toBe(
-      "media.paged.data.panel.sources",
+      "media.paged.data.panel.workspace",
     );
+    await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
 
-    // The import door is the panel's own button, and it does open a picker.
+    // The import door is the step's own button, and it does open a picker.
     const realChooser = page.waitForEvent("filechooser", { timeout: 10_000 });
     await page.locator("[data-data-import-csv]").first().click();
     await (await realChooser).setFiles([]); // cancel — no ingest here
@@ -708,22 +711,22 @@ test.describe("plugin surface · paged.data", () => {
     expect(pagesAfter, "…and adds no pages").toBe(pagesBefore);
 
     // The four panel-raising verbs land on the panels they name.
-    for (const [cmd, panel] of [
-      [
-        "media.paged.data.command.defineBinding",
-        "media.paged.data.panel.bindings",
-      ],
-      [
-        "media.paged.data.command.openDataset",
-        "media.paged.data.panel.dataset",
-      ],
-      ["media.paged.data.command.importData", "media.paged.data.panel.sources"],
-      ["media.paged.data.command.editQuery", "media.paged.data.panel.query"],
+    // Each panel-raising verb opens the data workspace (editor ADR 1245)
+    // at its step.
+    for (const [cmd, step] of [
+      ["media.paged.data.command.defineBinding", "bind"],
+      ["media.paged.data.command.openDataset", "records"],
+      ["media.paged.data.command.importData", "connect"],
+      ["media.paged.data.command.editQuery", "records"],
     ] as const) {
       await invoke(page, cmd);
       await expect
         .poll(async () => (await panelState(page)).active, { timeout: 10_000 })
-        .toBe(panel);
+        .toBe("media.paged.data.panel.workspace");
+      await expect(
+        page.locator(`[data-data-workspace="${step}"]`),
+        `${cmd} opens the workspace at ${step}`,
+      ).toBeVisible({ timeout: 10_000 });
     }
   });
 
@@ -813,7 +816,8 @@ test.describe("plugin surface · paged.data", () => {
 
     // DRIVE IT with real bytes — the path PagedShell's `onFile` takes for
     // a dropped / File ▸ Open… .json: the importer hands the file to the
-    // data session and raises the Sources panel, where the source lists.
+    // data session and raises the data workspace at Connect source (editor
+    // ADR 1245), where the source lists.
     await page.evaluate(async () => {
       const r = (globalThis as unknown as CanvasProbe).__canvas.registries;
       const imp = r.importers.resolve("catalog.json", "application/json") as {
@@ -834,7 +838,8 @@ test.describe("plugin surface · paged.data", () => {
     });
     await expect
       .poll(async () => (await panelState(page)).active, { timeout: 10_000 })
-      .toBe("media.paged.data.panel.sources");
+      .toBe("media.paged.data.panel.workspace");
+    await expect(page.locator('[data-data-workspace="connect"]')).toBeVisible();
 
     // JSON needs the data engine (its json extension); skip — or fail under
     // REQUIRE_REAL_ENGINE=1 — when it cannot boot, as every data journey does.
@@ -1120,8 +1125,8 @@ test.describe("plugin surface · paged.doc", () => {
       timeout: 10_000,
     });
 
-    // INVOCABLE — unlike paged.data's importData (which raises a panel, as
-    // its title "Data sources…" says), placeDoc's handler really does
+    // INVOCABLE — unlike paged.data's importData (which raises the data
+    // workspace at Connect source, as its title "Data sources…" says), placeDoc's handler really does
     // reach `host.shell.pickFile`, so a chooser fires. Cancel
     // it: the DOCX ingest itself is doc.journey's job, not this tier's.
     const chooser = page.waitForEvent("filechooser", { timeout: 15_000 });
@@ -1494,16 +1499,12 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
           disabled: m.disabled === true,
         })),
     );
-    // The host's three rows are still here and still first. paged.data
-    // now MERGES its own verbs into the same menu (F1), so this asserts
-    // the host's three survive rather than that they are alone —
-    // "alone" stopped being the interesting fact the moment the plugin
-    // could speak for itself.
-    const hostRows = [
-      "Data/Data sources…",
-      "Data/Bindings…",
-      "Data/Dataset preview…",
-    ];
+    // The host's row is here: it shows the data workspace (editor ADR
+    // 1245), the one panel the data panels folded into. paged.data MERGES
+    // its own verbs into the same menu (F1) — among them the steps' rows,
+    // Data sources… and Data query… — so this asserts the host's row
+    // survives rather than that it is alone.
+    const hostRows = ["Data/Data workspace…"];
     for (const row of hostRows) {
       expect(
         dataMenu.map((m) => m.path),
@@ -1520,13 +1521,13 @@ test.describe("plugin surface · host-hardcoded chrome", () => {
       );
       expect(m.disabled, `${m.path} is still disabled`).not.toBe(true);
     }
-    // The host's three run paged.data's own commands, which open the data
-    // workspace at their step (editor ADR 1245). (Checked by membership,
-    // not by equality: the plugin's own rows now share this menu.)
+    // The host's row shows the workspace; paged.data's own rows open it at
+    // their step. (Checked by membership, not by equality: the plugin's
+    // own rows share this menu.)
     for (const cmd of [
+      "paged.panel.show.media.paged.data.panel.workspace",
       "media.paged.data.command.importData",
-      "media.paged.data.command.defineBinding",
-      "media.paged.data.command.openDataset",
+      "media.paged.data.command.editQuery",
     ]) {
       expect(dataMenu.map((m) => m.command)).toContain(cmd);
     }

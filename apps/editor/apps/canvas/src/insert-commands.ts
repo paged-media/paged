@@ -134,9 +134,7 @@ const M = defineMessages("app.insertCommands", {
 // The words of this file's menu rows; the shell's menu bar shows each
 // path segment through them (`menu.<segment>`).
 defineMessages("menu", {
-  "Data sources…": "Data sources…",
-  "Bindings…": "Bindings…",
-  "Dataset preview…": "Dataset preview…",
+  "Data workspace…": "Data workspace…",
   "Keyboard shortcuts": "Keyboard shortcuts",
   "Insert text frame": "Insert text frame",
   "Insert rectangle": "Insert rectangle",
@@ -1253,25 +1251,14 @@ const PLUGIN_INSERT_ENTRIES: {
   order: number;
   icon?: string;
 }[] = [
-  // The three Data-menu entries open the data workspace (editor ADR 1245)
-  // at their step: Connect source, Bind fields, Choose records. They run
-  // paged.data's own commands, which ask the workspace for the step; the
-  // rows keep the names users know.
+  // The Data menu's host row shows the data workspace (editor ADR 1245),
+  // the one panel the data panels folded into; paged.data files its own
+  // rows for the steps (Data sources…, Data query…, Insert data binding…
+  // and its verbs), so no row is filed twice.
   {
-    path: "Data/Data sources…",
-    command: "media.paged.data.command.importData",
+    path: "Data/Data workspace…",
+    command: "paged.panel.show.media.paged.data.panel.workspace",
     order: 10,
-  },
-  {
-    path: "Data/Bindings…",
-    command: "media.paged.data.command.defineBinding",
-    order: 20,
-  },
-
-  {
-    path: "Data/Dataset preview…",
-    command: "media.paged.data.command.openDataset",
-    order: 30,
   },
 ];
 

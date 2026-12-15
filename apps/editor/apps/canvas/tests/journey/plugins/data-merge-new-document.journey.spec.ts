@@ -42,9 +42,9 @@ import { fileURLToPath } from "node:url";
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 import { skipWithoutEngine } from "./data-engine-gate";
+import { openDataStep } from "./data-workspace";
 
 const HARNESS = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
@@ -58,8 +58,6 @@ const RECORDED = JSON.parse(
   merged: { page_count: number; pages: { text_frames: { text: string }[] }[] };
 };
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const CMD = {
   importData: "media.paged.data.command.importData",
   undo: "paged.editor.undo",
@@ -145,7 +143,7 @@ async function openTemplate(page: Page, designer: Designer): Promise<void> {
 
 async function importCsv(page: Page, designer: Designer): Promise<void> {
   await designer.runCommand(CMD.importData);
-  await openPanel(page, SOURCES_PANEL);
+  await openDataStep(page, "connect");
   const importButton = page.locator("[data-data-import-csv]");
   await expect(importButton).toBeVisible({ timeout: 10_000 });
   const chooser = page.waitForEvent("filechooser");
@@ -173,7 +171,7 @@ async function importCsv(page: Page, designer: Designer): Promise<void> {
 }
 
 async function mergeToNewDocument(page: Page): Promise<void> {
-  await openPanel(page, BINDINGS_PANEL);
+  await openDataStep(page, "publish");
   const row = page.locator("[data-data-merge]");
   await expect(row).toBeVisible({ timeout: 10_000 });
   await row.locator("[data-data-merge-mode]").selectOption("multiple");
@@ -202,7 +200,7 @@ test.describe("journey · paged.data merge into a new document", () => {
     await openTemplate(page, designer);
     await importCsv(page, designer);
 
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "publish");
     const newDoc = page.locator("[data-data-merge-new-doc]");
     await expect(newDoc).toBeVisible({ timeout: 10_000 });
     test.skip(

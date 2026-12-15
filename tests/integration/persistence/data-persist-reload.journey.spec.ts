@@ -25,18 +25,20 @@
 // (paged/media.paged.data/session.json) and restored when a document opens.
 // This journey drives that through the real editor:
 //
-//   · IMPORT + BIND — import a CSV in the Sources panel (the engine boots), define
-//     a variable binding on the `name` column in the Bindings panel, Place on
-//     page: a tagged field with the first record's value lands in the document.
+//   · IMPORT + BIND — import a CSV under the data workspace's Connect source
+//     step (editor ADR 1245; the engine boots), define a variable binding on
+//     the `name` column under Bind fields, Place on page (Validate): a tagged
+//     field with the first record's value lands in the document.
 //   · SAVE — Save (.paged) through the real command; the will-save hook
 //     writes the session part first, and the downloaded file carries it.
 //   · REOPEN — File ▸ New (nothing of the document stays), then File ▸ Open
-//     the saved file: the Bindings panel lists the binding again and the
-//     Sources panel lists the source, with no re-import.
-//   · REFRESH — stepping the preview to record 2 re-runs the query in the store
-//     (the restored CSV is loaded into the store on first use) and writes the
-//     SAME field in place; Place on page again re-resolves it without placing
-//     a second field.
+//     the saved file: Bind fields lists the binding again and Connect source
+//     lists the source, with no re-import.
+//   · REFRESH — Refresh data (Validate), then stepping the preview to record 2
+//     (Preview variants) re-runs the query in the store (the restored CSV is
+//     loaded into the store on first use) and writes the SAME field in place;
+//     Place on page (Validate) again re-resolves it without placing a second
+//     field.
 //   · UNDO — Edit ▸ Undo puts the previous field value back; the session part
 //     is container state and does not change with an undo that changes no
 //     session.
@@ -58,21 +60,19 @@ import {
   readZipText,
   zipEntryNames,
 } from "../../../apps/editor/apps/canvas/tests/e2e/harness/read-zip";
-import { openPanel } from "../../../apps/editor/apps/canvas/tests/fidelity/canvas-driver";
 import { Designer } from "../../../apps/editor/apps/canvas/tests/journey/driver/designer";
 import { skipWithoutEngine } from "../../../apps/editor/apps/canvas/tests/journey/plugins/data-engine-gate";
 import {
   dataFields as engineDataFields,
   sessionLabel,
 } from "../../../apps/editor/apps/canvas/tests/journey/plugins/data-engine";
+import { openDataStep } from "../../../apps/editor/apps/canvas/tests/journey/plugins/data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../../apps/editor/apps/canvas/tests/e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const SESSION_PART = "paged/media.paged.data/session.json";
 const CMD = {
   importData: "media.paged.data.command.importData",
@@ -105,7 +105,7 @@ async function partText(page: Page, path: string): Promise<string | null> {
 
 async function importCsv(page: Page, designer: Designer): Promise<void> {
   await designer.runCommand(CMD.importData);
-  await openPanel(page, SOURCES_PANEL);
+  await openDataStep(page, "connect");
   const importButton = page.locator("[data-data-import-csv]");
   await expect(importButton).toBeVisible({ timeout: 10_000 });
   const chooser = page.waitForEvent("filechooser");
@@ -149,7 +149,7 @@ test.describe("journey · paged.data persistence", () => {
 
     // ── 1. IMPORT + BIND + LOWER ──────────────────────────────────────────
     await importCsv(page, designer);
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
@@ -161,6 +161,8 @@ test.describe("journey · paged.data persistence", () => {
     await expect(page.locator("[data-data-bind-msg]")).toContainText(
       "Variable binding",
     );
+    // Place on page is a Validate step action (editor ADR 1245).
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /^place on page$/i }).click();
     await expect
       .poll(async () => (await dataFields(page)).map((f) => f.value), {
@@ -195,7 +197,7 @@ test.describe("journey · paged.data persistence", () => {
       await dataFields(page),
       "the new document has no data field",
     ).toEqual([]);
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     // The header carries a "Sync states" button between the label and the
     // list since the bundle's sync-state view; "None" is the empty list
     // (sentence case since data ADR 566).
@@ -217,10 +219,13 @@ test.describe("journey · paged.data persistence", () => {
         timeout: 30_000,
       })
       .toEqual(["Ada Lovelace"]);
+    // Ask for Bind fields again: the workspace may have mounted afresh with
+    // the reopened document, at another step.
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bindings]")).toContainText(key, {
       timeout: 20_000,
     });
-    await openPanel(page, SOURCES_PANEL);
+    await openDataStep(page, "connect");
     await expect(page.getByText(/data_people/).first()).toBeVisible({
       timeout: 10_000,
     });
@@ -235,13 +240,14 @@ test.describe("journey · paged.data persistence", () => {
       ).toBe(labelled);
 
     // ── 4. REFRESH — step to record 2: the store re-runs the restored query ──
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /refresh data/i }).click();
     await expect(page.getByText(/Data refreshed from sources/)).toBeVisible({
       timeout: 30_000,
     });
-    // The record scrubber's record number (data ADR 566) is the host's
-    // numeric field: Enter commits it.
+    // The record scrubber's record number (data ADR 566), under Preview
+    // variants, is the host's numeric field: Enter commits it.
+    await openDataStep(page, "preview");
     const record = page
       .getByTestId("preview-stepper")
       .locator("[data-data-record-field] input");
@@ -269,8 +275,9 @@ test.describe("journey · paged.data persistence", () => {
       // numbers them): Ada, Grace, Alan. Before it, records were numbered in
       // a stabilized sort (Ada, Alan, Grace) and record 2 read Alan Turing.
       .toEqual(["Grace Hopper"]);
-    // Place on page re-resolves the same field (record 1); it does not place
-    // a second.
+    // Place on page (Validate) re-resolves the same field (record 1); it
+    // does not place a second.
+    await openDataStep(page, "validate");
     await page.getByRole("button", { name: /^place on page$/i }).click();
     await expect
       .poll(async () => (await dataFields(page)).map((f) => f.value), {

@@ -28,6 +28,9 @@ const ENTRIES: [path: string, suffix: string, group: string][] = [
   // KEEPS THE PATH users and a spec know (`Object ▸ Insert data
   // binding…`, where the host once curated it), and paged.data owns it.
   ["Object/Insert data binding…", "defineBinding", "insert-plugin"],
+  // The data workspace's first steps (editor ADR 1245): Connect source,
+  // Choose records.
+  ["Data/Data sources…", "importData", "panel"],
   ["Data/Data query…", "editQuery", "panel"],
   ["Data/Refresh from sources", "resolveBindings", "resolve"],
   ["Data/Place bindings on the page", "lowerBinding", "resolve"],

@@ -74,6 +74,22 @@ test.describe.serial("plugin menus — paged.data", () => {
     );
   });
 
+  test("Data/Data sources… — opens the data workspace at Connect source", async () => {
+    covers("menu:Data/Data sources…");
+    await expectGreyedAndInert(bare, "Data/Data sources…");
+    const out = await clickEntry(
+      live,
+      "Data/Data sources…",
+      "media.paged.data.command.importData",
+    );
+    expect(out.shell).toEqual([
+      { door: "openPanel", arg: "media.paged.data.panel.workspace" },
+    ]);
+    expect(out.after, "opening a panel leaves the document alone").toBe(
+      out.before,
+    );
+  });
+
   test("Data/Data query… — opens the data workspace at Choose records", async () => {
     covers("menu:Data/Data query…");
     await expectGreyedAndInert(bare, "Data/Data query…");

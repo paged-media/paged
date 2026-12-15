@@ -18,9 +18,10 @@
  */
 
 // Shared vocabulary for the catalog chapter (240) — paged.data driven
-// through its real surfaces (the sources panel's import gateway, the
-// bindings panel's wizard + authoring row, the dataset panel's palette
-// and the payload-carrying commands) and FOUND on the page afterwards.
+// through its real surfaces (the data workspace of editor ADR 1245: its
+// Connect source step's import gateway, its Bind fields step's wizard +
+// authoring row, its Preview variants step's palette; and the
+// payload-carrying commands) and FOUND on the page afterwards.
 //
 // THE ONE SESSION. The plugin's data session is in-memory and lives for
 // the whole chapter run, so the modules SHARE it: the spread imports the
@@ -48,16 +49,13 @@ import { fileURLToPath } from "node:url";
 import type { Page } from "@playwright/test";
 import { expect } from "@playwright/test";
 
-import { openPanel } from "../../../fidelity/canvas-driver";
+import { openDataStep } from "../../../journey/plugins/data-workspace";
 import type { ShowcaseDoc } from "../../driver";
 import { geometryOf, settle } from "../../plugin-support";
 import type { PageContext } from "../../types";
 
 const HERE = dirname(fileURLToPath(import.meta.url));
 
-export const SOURCES_PANEL = "media.paged.data.panel.sources";
-export const BINDINGS_PANEL = "media.paged.data.panel.bindings";
-export const DATASET_PANEL = "media.paged.data.panel.dataset";
 export const DATA_CMD = "media.paged.data.command";
 
 /** The order book: 48 deterministic rows, 4 regions, valid EAN-13 /
@@ -356,9 +354,10 @@ export async function invokeFor<T>(
 
 /**
  * Register the order book: the importData command (which opens the
- * sources panel), the panel's host file-picker door, and the honest
- * wait for the data engine to reach "ready". Returns
- * the final engine status; only "ready" means a query can run.
+ * data workspace at Connect source), the sources part's host
+ * file-picker door, and the honest wait for the data engine to reach
+ * "ready". Returns the final engine status; only "ready" means a query
+ * can run.
  */
 export async function importOrders(
   ctx: PageContext,
@@ -366,11 +365,15 @@ export async function importOrders(
 ): Promise<string> {
   const { page, doc } = ctx;
   await doc.runCommand(`${DATA_CMD}.importData`);
-  await openPanel(page, SOURCES_PANEL);
+  await expect(
+    page.locator("[data-data-workspace]"),
+    "the paged.data workspace mounted",
+  ).toBeVisible({ timeout: 120_000 });
+  await openDataStep(page, "connect");
   const importButton = page.locator("[data-data-import-csv]");
   await expect(
     importButton,
-    "the paged.data sources panel mounted",
+    "the paged.data Connect source step shows the import",
   ).toBeVisible({ timeout: 120_000 });
   const chooser = page.waitForEvent("filechooser");
   await importButton.click();
@@ -425,7 +428,7 @@ export async function wizardMapSingle(
   page: Page,
   column: string,
 ): Promise<void> {
-  await openPanel(page, BINDINGS_PANEL);
+  await openDataStep(page, "bind");
   await page.getByRole("button", { name: /map fields/i }).click();
   const wizard = page.locator('[data-testid="wizard-columns"]');
   await expect(
@@ -464,10 +467,11 @@ export async function wizardMapSingle(
   await confirm.click();
 }
 
-/** Click the bindings panel's Lower button (session.lowerAll behind an
- *  unawaited handler — callers settle on their own oracle after). */
+/** Click the data workspace's Lower button, Place on page under its
+ *  Validate step (session.lowerAll behind an unawaited handler — callers
+ *  settle on their own oracle after). */
 export async function clickLower(page: Page): Promise<void> {
-  await openPanel(page, BINDINGS_PANEL);
+  await openDataStep(page, "validate");
   await page.getByRole("button", { name: /^place on page$/i }).click();
 }
 
@@ -502,17 +506,17 @@ export async function placeBindings(page: Page): Promise<void> {
   await invokeFor<void>(page, PLACE_BINDINGS_CMD);
 }
 
-/** Author one binding through the panel's authoring row (kind picker +
- *  field/expression input + Add). Image/barcode kinds bind the SELECTED
- *  rectangle — the caller selects it first; a table takes its columns as
- *  a comma-separated list. */
+/** Author one binding through the Bind fields step's authoring row (kind
+ *  picker + field/expression input + Add). Image/barcode kinds bind the
+ *  SELECTED rectangle — the caller selects it first; a table takes its
+ *  columns as a comma-separated list. */
 export async function addAuthoredBinding(
   page: Page,
   kind: "variable" | "image" | "barcode" | "table",
   fieldExpr: string,
   symbology?: "ean13" | "upca" | "code128" | "qr",
 ): Promise<void> {
-  await openPanel(page, BINDINGS_PANEL);
+  await openDataStep(page, "bind");
   await expect(page.locator("[data-data-bind-author]")).toBeVisible({
     timeout: 120_000,
   });

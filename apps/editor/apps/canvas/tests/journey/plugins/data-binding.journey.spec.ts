@@ -17,18 +17,19 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// Journey: paged.data BINDING ENGINE + EXPRESSION DSL through the bindings
-// panel — a designer imports a CSV, wires a binding over the imported source,
-// resolves it through the Rust resolution engine, and lowers the computed
-// value INTO the layout where it VISIBLY renders.
+// Journey: paged.data BINDING ENGINE + EXPRESSION DSL through the data
+// workspace — a designer imports a CSV, wires a binding over the imported
+// source, resolves it through the Rust resolution engine, and lowers the
+// computed value INTO the layout where it VISIBLY renders.
 //
-// This drives the two engine-backed rows that surface THROUGH the bindings
-// panel (NOT left to the in-repo suite alone):
+// This drives the two engine-backed rows that surface THROUGH the data
+// workspace's bind tab (NOT left to the in-repo suite alone):
 //   • data.bind.engine — the salsa-shaped ResolutionEngine: define → resolve →
-//     sync states (Linked/Stale). The panel's authoring row ("Add binding")
+//     sync states (Linked/Stale). The bind tab's authoring row ("Add binding")
 //     defines a variable + a table binding against the records picked under
-//     "Records from" (all rows of the imported source); "Lower to document"
-//     refreshes the data through the store and commits the resolved content.
+//     "Records from" (all rows of the imported source); the validate tab's
+//     "Place on page" refreshes the data through the store and commits the
+//     resolved content.
 //   • data.expr.engine — the binding-expression DSL. The field-mapping wizard
 //     ("Map fields…") asks the Rust engine for column → variable-binding
 //     suggestions, each carrying an engine-COMPUTED DSL expression (a bare
@@ -46,21 +47,19 @@
 
 import { expect, test, type Page } from "@playwright/test";
 
-import { openPanel } from "../../fidelity/canvas-driver";
 import { Designer } from "../driver/designer";
 
 import { dirname, resolve as pathResolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { skipWithoutEngine } from "./data-engine-gate";
 import { addBindingThroughPanel } from "./data-engine";
+import { openDataStep } from "./data-workspace";
 
 const CSV_FIXTURE = pathResolve(
   dirname(fileURLToPath(import.meta.url)),
   "../../e2e/harness/data-people.csv",
 );
 
-const SOURCES_PANEL = "media.paged.data.panel.sources";
-const BINDINGS_PANEL = "media.paged.data.panel.bindings";
 const IMPORT_COMMAND = "media.paged.data.command.importData";
 
 const invoke = (page: Page, id: string) =>
@@ -78,13 +77,14 @@ const invoke = (page: Page, id: string) =>
     id,
   );
 
-/** Import the CSV through the sources panel + wait for the store query engine
- *  to reach "ready" (the data.query.seam ran). Returns true when ready; false
- *  → the caller skips honestly (the heavy engine did not boot). */
+/** Import the CSV through the data workspace's connect tab + wait for the
+ *  store query engine to reach "ready" (the data.query.seam ran). Returns
+ *  true when ready; false → the caller skips honestly (the heavy engine did
+ *  not boot). */
 async function importCsv(page: Page): Promise<boolean> {
   await invoke(page, IMPORT_COMMAND);
-  await openPanel(page, SOURCES_PANEL);
-  // data canary.6: the sources panel imports through the shell.pickFile@1
+  await openDataStep(page, "connect");
+  // data canary.6: the connect tab imports through the shell.pickFile@1
   // door (programmatic input.click -> Playwright filechooser, the
   // doc.journey idiom); the raw <input> survives only in the SDK harness.
   const importButton = page.locator("[data-data-import-csv]");
@@ -146,12 +146,12 @@ test.describe("journey · paged.data binding engine + expression DSL", () => {
       timeout: 6_000,
     });
 
-    // ── 2. BIND ENGINE — open the bindings panel and DEFINE bindings against
+    // ── 2. BIND ENGINE — open the bind tab and DEFINE bindings against
     //    the imported source. The authoring row defines a variable binding
     //    and a table binding over "All rows of data_people" (which defines
     //    that query on first use) on the Rust ResolutionEngine
     //    (data.bind.engine). ──
-    await openPanel(page, BINDINGS_PANEL);
+    await openDataStep(page, "bind");
     await expect(page.locator("[data-data-bind-author]")).toBeVisible({
       timeout: 10_000,
     });
@@ -161,7 +161,7 @@ test.describe("journey · paged.data binding engine + expression DSL", () => {
 
     await addBindingThroughPanel(page, "variable", "name");
     await addBindingThroughPanel(page, "table", "name, role");
-    // The panel's snapshot now lists the wired bindings (the engine accepted
+    // The bind tab now lists the wired bindings (the engine accepted
     // the define_binding calls — the resolution graph has nodes).
     await expect(page.getByText(/Bindings\s*(?!None)/).first()).toBeVisible({
       timeout: 6_000,
@@ -189,10 +189,12 @@ test.describe("journey · paged.data binding engine + expression DSL", () => {
     await page.getByTestId("wizard-confirm").click();
     await page.waitForTimeout(300);
 
-    // ── 4. RESOLVE + LOWER (render) — "Lower to document" refreshes the data
-    //    through the store (resolving every expression binding against the live
-    //    records) and commits the resolved content as native Paged Mutations.
-    //    The blank page now carries the data-driven content. ──
+    // ── 4. RESOLVE + LOWER (render) — the validate tab's "Place on page"
+    //    refreshes the data through the store (resolving every expression
+    //    binding against the live records) and commits the resolved content
+    //    as native Paged Mutations. The blank page now carries the data-driven
+    //    content. ──
+    await openDataStep(page, "validate");
     const beforeLower = await designer.renderBytes();
     await page.getByRole("button", { name: /^place on page$/i }).click();
 
