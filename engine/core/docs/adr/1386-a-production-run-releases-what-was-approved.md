@@ -59,3 +59,20 @@ or the other.
 
 A signature says the pages differ, not which: it keeps one digest, a candidate's answer one per
 page.
+
+## Amendment (2026-12-16): a signed document brings its own data
+
+`--approved` named the pages to reproduce and still asked its caller for the files they were made
+from. A `.paged` the editor saved carries them: the data session's part (`session.json`, data
+ADR 552) holds each imported file, inline or as a part named by its SHA-256, the worksheet read
+and the locale. An approved run takes from the document what its caller does not name:
+
+1. each source's file, read as the editor read it, its bytes checked against the part's name;
+   the report and the manifest list it with `carried: true` and its SHA-256;
+2. the locale;
+3. the evaluation date: the day of the last signature.
+
+What the caller names wins, and the pages still decide: a file that draws other pages is withheld.
+A document that carries nothing (an IDML, a remote source) is withheld for each source not given,
+as before. A recurring run takes nothing from the document: its data is the caller's, or a stale
+file would be published as today's.

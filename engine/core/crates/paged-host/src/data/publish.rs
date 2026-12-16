@@ -25,7 +25,7 @@
 use anyhow::Result;
 use serde_json::{json, Value};
 
-use super::{apply, candidate, ApplyRun};
+use super::{apply, candidate, carried, ApplyRun, RunSource};
 use crate::session::DocSession as Session;
 
 /// Why a candidate may not be released: each error of its preflight and,
@@ -87,8 +87,10 @@ pub enum Proof<'a> {
     /// A candidate's JSON answer, or its `digest`.
     Candidate(&'a Value),
     /// The pages the document's own contract was signed for (engine ADR
-    /// 1388).
-    Signed,
+    /// 1388), from what that document carries: the files and the locale the
+    /// caller does not name and, unless it names a date (`dated`), the day
+    /// of the signature.
+    Signed { dated: bool },
 }
 
 /// Publish `run` on `session`'s document: the candidate, its verdict and,
@@ -103,15 +105,18 @@ pub fn publish(
     run: &mut ApplyRun<'_>,
     proof: Option<Proof<'_>>,
 ) -> Result<Value> {
-    let sources: Vec<Value> = run
-        .sources
-        .iter()
-        .map(|(id, file, bytes)| json!({ "id": id, "file": file, "sha256": super::sha256_hex(bytes) }))
-        .collect();
     let signed = match proof {
-        Some(Proof::Signed) => Some(paged_preflight::sign_off::signed(session.model()?)),
+        Some(Proof::Signed { dated }) => {
+            carried::complete(session, run)?;
+            let signed = paged_preflight::sign_off::signed(session.model()?);
+            if let (false, Ok(Some(day))) = (dated, signed.as_ref().map(|s| s.day)) {
+                run.today = day;
+            }
+            Some(signed)
+        }
         _ => None,
     };
+    let sources: Vec<Value> = run.sources.iter().map(RunSource::row).collect();
     let (cand, _) = candidate(session, run)?;
     let mut reasons = verdict(
         &cand,

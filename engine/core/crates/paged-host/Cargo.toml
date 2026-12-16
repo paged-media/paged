@@ -29,6 +29,8 @@ paged-introspect = { path = "../paged-introspect", default-features = false }
 # XML escaping has one owner (engine ADR 1358's writer uses it).
 paged-fmt = { path = "../paged-fmt" }
 sha2 = "0.11"
+# A data file a document carries inline (engine ADR 1386, amendment).
+base64 = { workspace = true }
 # Template fill (engine ADR 1001): the filler role, the field kinds.
 paged-template = { path = "../paged-template" }
 # CMYK profile resolution (`--cmyk-profile` → `PAGED_CMYK_PROFILE` → the

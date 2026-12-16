@@ -645,7 +645,11 @@ impl App {
         let mut dirs = Vec::new();
         for (id, file) in &options.sources {
             let at = VPath::root().join(file)?;
-            sources.push((id.clone(), file.clone(), self.fs.read(&at)?));
+            sources.push(crate::data::RunSource::given(
+                id.clone(),
+                file.clone(),
+                self.fs.read(&at)?,
+            ));
             dirs.push(at.parent().unwrap_or_else(VPath::root));
         }
         let fs = self.fs.clone();
@@ -1044,7 +1048,9 @@ impl DocumentHost for App {
         let mut report = self.data_run(doc, options, |session, run| {
             let proof = match &proof {
                 Some((value, _)) => Some(Proof::Candidate(value)),
-                None => options.approved.then_some(Proof::Signed),
+                None => options.approved.then_some(Proof::Signed {
+                    dated: options.evaluation_date.is_some(),
+                }),
             };
             crate::data::publish(session, run, proof)
         })?;

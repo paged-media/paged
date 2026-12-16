@@ -90,7 +90,7 @@ fn layout_of(spec: &ComposeSpec) -> RepeatLayout {
 /// Where a run's relative picture references resolve: beside its first
 /// source's file, as a Data Merge source run resolves them.
 pub(super) fn source_base(run: &ApplyRun<'_>) -> Option<String> {
-    let (_, file, _) = run.sources.first()?;
+    let file = &run.sources.first()?.file;
     let dir = std::path::Path::new(file).parent()?.to_string_lossy();
     (!dir.is_empty()).then(|| dir.into_owned())
 }

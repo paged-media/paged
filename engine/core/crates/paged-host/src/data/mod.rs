@@ -64,11 +64,13 @@ use crate::session::DocSession as Session;
 
 mod apply;
 mod candidate;
+mod carried;
 mod compose;
 mod publish;
 mod script;
 pub use apply::{apply, evaluation_day, problems, set_override, ApplyRun, OverrideSpec};
 pub use candidate::{candidate, check, parse_records};
+pub use carried::RunSource;
 pub use compose::{compose, Compose};
 pub use paged_merge::ComposeSpec;
 pub use publish::{manifest, publish, verdict, Proof, ENGINE_VERSION};

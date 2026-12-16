@@ -577,6 +577,8 @@ pub struct DataApplyOptions {
     pub proof: Option<String>,
     /// For a production run: reproduce the pages the document's publication
     /// contract was signed off for (engine ADR 1388), instead of a `proof`.
+    /// The sources, locale and evaluation date not given here are the signed
+    /// document's: the data it carries and the day of the signature.
     pub approved: bool,
     /// A binding's content as a data engine lowered it (`{ kind, binding,
     /// … }`), written on the document's model by the engine's writer for its

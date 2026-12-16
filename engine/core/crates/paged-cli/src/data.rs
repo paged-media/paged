@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
-use paged_host::data::{ApplyRun, Fetch, Proof};
+use paged_host::data::{ApplyRun, Fetch, Proof, RunSource};
 use paged_jobs::FetchPolicy;
 use serde_json::Value;
 
@@ -104,12 +104,9 @@ pub fn bindings(doc: &Path, assets: &DocumentOptions, json: bool) -> Result<()> 
     Ok(())
 }
 
-/// A source a run names, read: its id, its file's name and its bytes.
-pub type ReadSource = (String, String, Vec<u8>);
-
 /// The sources a run names (`ID=FILE`), read, and the folders their files
 /// are in (where an image binding's relative path is read).
-pub fn read_sources(specs: &[String]) -> Result<(Vec<ReadSource>, Vec<PathBuf>)> {
+pub fn read_sources(specs: &[String]) -> Result<(Vec<RunSource>, Vec<PathBuf>)> {
     let mut sources = Vec::new();
     let mut dirs = Vec::new();
     for spec in specs {
@@ -118,7 +115,11 @@ pub fn read_sources(specs: &[String]) -> Result<(Vec<ReadSource>, Vec<PathBuf>)>
         if let Some(dir) = file.parent() {
             dirs.push(dir.to_path_buf());
         }
-        sources.push((id, file.to_string_lossy().into_owned(), bytes));
+        sources.push(RunSource::given(
+            id,
+            file.to_string_lossy().into_owned(),
+            bytes,
+        ));
     }
     Ok((sources, dirs))
 }
@@ -416,7 +417,7 @@ pub struct PublishArgs<'a> {
     pub manifest: Option<&'a Path>,
 }
 
-/// `paged data publish DOC --source ID=FILE … [--record N | --key FIELD=VALUE]
+/// `paged data publish DOC [--source ID=FILE]… [--record N | --key FIELD=VALUE]
 /// [--proof PROOF.json | --approved] -o OUT [--manifest FILE]` (engine ADR 1386).
 pub fn publish(
     doc: &Path,
@@ -459,7 +460,9 @@ pub fn publish(
         },
         match &proof {
             Some(value) => Some(Proof::Candidate(value)),
-            None => a.approved.then_some(Proof::Signed),
+            None => a.approved.then_some(Proof::Signed {
+                dated: a.date.is_some(),
+            }),
         },
     )?;
     let released = report["disposition"] == "released";

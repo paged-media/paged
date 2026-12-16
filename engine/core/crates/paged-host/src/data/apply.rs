@@ -63,8 +63,8 @@ pub struct ApplyRun<'a> {
     /// The locale values are formatted in (`de-AT`), for every binding
     /// without one of its own; `None`: `en`.
     pub locale: Option<String>,
-    /// Each source's id, its file's name and its bytes.
-    pub sources: Vec<(String, String, Vec<u8>)>,
+    /// The sources' files.
+    pub sources: Vec<RunSource>,
     /// Reads an image binding's local path.
     pub read_image: &'a mut ReadImage<'a>,
     /// Fetches a remote image from a consented origin.
@@ -145,17 +145,16 @@ pub(super) fn load(session: &mut Session, run: &ApplyRun<'_>, bindings: bool) ->
         .as_array()
         .cloned()
         .unwrap_or_default();
-    for (id, name, bytes) in &run.sources {
+    for given in &run.sources {
         let source = declared
             .iter()
-            .find(|s| s.get("id").and_then(Value::as_str) == Some(id))
-            .ok_or_else(|| anyhow!("the document has no source {id:?}"))?;
-        data.store_import(id, format_of(source, name)?, bytes, None)
-            .map_err(|e| anyhow!("import {id}: {e}"))?;
+            .find(|s| s.get("id").and_then(Value::as_str) == Some(given.id.as_str()))
+            .ok_or_else(|| anyhow!("the document has no source {:?}", given.id))?;
+        given.import(&mut data, source)?;
     }
     let missing: Vec<String> = sources_to_relink(&recipe.payload)
         .into_iter()
-        .filter(|s| !run.sources.iter().any(|(id, ..)| *id == s.id))
+        .filter(|s| !run.sources.iter().any(|given| given.id == s.id))
         .map(|s| s.id)
         .collect();
 

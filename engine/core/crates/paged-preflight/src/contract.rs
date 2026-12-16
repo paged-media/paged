@@ -96,6 +96,8 @@ pub struct Approval {
 #[serde(default)]
 pub struct Signature {
     pub by: String,
+    /// When, in milliseconds since 1970.
+    pub at: f64,
     pub digest: String,
 }
 

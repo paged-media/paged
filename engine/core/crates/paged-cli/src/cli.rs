@@ -1257,7 +1257,9 @@ pub enum DataCommand {
         proof: Option<PathBuf>,
         /// Reproduce the pages the document's publication contract was signed
         /// off for (`paged sign-off`). Withheld when it is not approved, or
-        /// when they draw differently.
+        /// when they draw differently. What is not named here the signed
+        /// document brings: the data it carries (a `.paged`), its locale and
+        /// the day of the signature.
         #[arg(long, conflicts_with = "proof")]
         approved: bool,
         /// The published document. The format follows the extension.

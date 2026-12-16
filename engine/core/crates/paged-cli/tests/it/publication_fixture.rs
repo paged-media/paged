@@ -949,6 +949,130 @@ fn a_signed_publication_is_its_own_proof__feat__data_sign_off() {
     withheld(&report, "does not draw as the pages Ada Reader signed");
 }
 
+/// Engine ADR 1386, amendment: the run of a signed document takes what its
+/// caller does not name from the document: the data the editor kept in it,
+/// the locale and the day it was signed. A document that carries no data is
+/// withheld, and one whose data part is not what its name says is refused.
+#[test]
+fn a_signed_document_brings_its_own_data__feat__data_sign_off() {
+    let d = dir("carried");
+    let doc = template(&d);
+    let csv = std::fs::read_to_string(file("rows-v1.csv")).unwrap();
+    let v1 = format!("products={}", s(&file("rows-v1.csv")));
+    let card = d.join("card.paged");
+    ok(paged(&[
+        "data",
+        "apply",
+        s(&doc),
+        "--source",
+        &v1,
+        "--key",
+        "sku=P-101",
+        "--locale",
+        "de-AT",
+        "-o",
+        s(&card),
+    ]));
+    let js = d.join("contract.js");
+    std::fs::write(
+        &js,
+        r#"paged.setDocumentMetadata("x-paged:contract", JSON.stringify({ v: 1, data: {
+             standard: "pdf17", approval: { status: "in-review", reviewers: [] } } }));"#,
+    )
+    .unwrap();
+    let draft = d.join("draft.paged");
+    ok(paged(&["script", s(&card), s(&js), "-o", s(&draft)]));
+    let part = |doc: &Path, at: &str, bytes: &[u8], out: &Path| {
+        let from = d.join("part");
+        std::fs::write(&from, bytes).unwrap();
+        let at = format!("paged/media.paged.data/{at}");
+        ok(paged(&[
+            "parts",
+            "write",
+            s(doc),
+            &at,
+            s(&from),
+            "--save",
+            s(out),
+        ]));
+    };
+    // What the editor's data session keeps: the file inline, or by its hash.
+    let session = |data: Value| {
+        let mut entry = serde_json::json!({
+            "source": "products", "format": "csv", "fileName": "products.csv"
+        });
+        entry
+            .as_object_mut()
+            .unwrap()
+            .extend(data.as_object().unwrap().clone());
+        serde_json::to_vec(&serde_json::json!({ "v": 1, "locale": "de-AT", "data": [entry] }))
+            .unwrap()
+    };
+    let hash = &paged_host::data::sha256_hex(csv.as_bytes())[..32];
+    let inline = d.join("inline.paged");
+    part(
+        &draft,
+        "session.json",
+        &session(serde_json::json!({ "text": csv })),
+        &inline,
+    );
+    let by_hash = session(serde_json::json!({ "ref": { "hash": hash, "bytes": csv.len() } }));
+    let named = d.join("named.paged");
+    part(&draft, "session.json", &by_hash, &named);
+    let at = format!("data/{hash}.csv");
+    let parted = d.join("parted.paged");
+    part(&named, &at, csv.as_bytes(), &parted);
+    let wrong = d.join("wrong.paged");
+    part(&named, &at, b"sku,name\n", &wrong);
+
+    let run = |doc: &Path| {
+        let signed = d.join("signed.paged");
+        ok(paged(&[
+            "sign-off",
+            s(doc),
+            "--by",
+            "Ada Reader",
+            "-o",
+            s(&signed),
+        ]));
+        let out = d.join("out.paged");
+        let _ = std::fs::remove_file(&out);
+        let run = paged(&[
+            "data",
+            "publish",
+            s(&signed),
+            "--approved",
+            "-o",
+            s(&out),
+            "--json",
+        ]);
+        assert_eq!(run.status.success(), out.exists());
+        run
+    };
+    for doc in [&inline, &parted] {
+        let report: Value = serde_json::from_str(&ok(run(doc))).unwrap();
+        assert_eq!(report["disposition"], "released", "{report:#}");
+        assert_eq!(report["apply"]["locale"], "de-AT");
+        let source = &report["sources"][0];
+        assert_eq!(source["file"], "products.csv");
+        assert_eq!(source["carried"], true);
+        assert_eq!(
+            source["sha256"],
+            paged_host::data::sha256_hex(csv.as_bytes())
+        );
+    }
+    // Nothing carried: the source the run was not given withholds it.
+    let none = run(&draft);
+    let report: Value = serde_json::from_slice(&none.stdout).unwrap();
+    assert_eq!(report["disposition"], "withheld", "{report:#}");
+    assert!(report["reasons"].to_string().contains("products"));
+    let refused = run(&wrong);
+    assert!(
+        String::from_utf8_lossy(&refused.stderr).contains("does not hold the bytes"),
+        "{refused:?}"
+    );
+}
+
 /// Engine ADR 1387, the briefing's milestone: P-101's long title overflows
 /// its card; a shorter text kept for P-101 (by its key) fixes it, and the
 /// production run publishes the card with it. When the supplier changes the

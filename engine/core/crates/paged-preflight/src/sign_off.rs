@@ -62,6 +62,8 @@ pub struct Signed {
     pub digest: String,
     /// Who signed them.
     pub by: Vec<String>,
+    /// The day of the last signature (days since 1970-01-01), when it says.
+    pub day: Option<i32>,
 }
 
 /// The signed pages of `model`, or why it is not signed off.
@@ -94,6 +96,7 @@ pub fn signed(model: &CanvasModel) -> Result<Signed, String> {
     Ok(Signed {
         digest: last.digest.clone(),
         by,
+        day: (last.at > 0.0).then(|| (last.at / 86_400_000.0) as i32),
     })
 }
 
@@ -300,6 +303,7 @@ mod tests {
         assert_eq!(a["status"], "approved");
         assert_eq!(a["by"], "Ada Reader");
         assert_eq!(a["at"], 5);
+        assert_eq!(signed(&m).map(|s| s.day), Ok(Some(0)));
         assert_eq!(a["reviewers"], json!(["Production"]));
         assert_eq!(a["signatures"][0]["verified"], false);
         // Text, not a 64-bit number a JavaScript reader would round.
