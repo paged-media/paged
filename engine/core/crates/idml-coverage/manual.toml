@@ -42,7 +42,7 @@ name = "blending"
 elements = ["BlendingSetting"]
 
 [[fn]]
-file = "crates/idml-import/src/story.rs"
+file = "crates/idml-import/src/anchored_item.rs"
 name = "anchored_rectangle_attrs"
 elements = ["Rectangle"]
 
