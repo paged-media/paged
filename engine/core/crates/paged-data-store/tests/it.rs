@@ -124,6 +124,35 @@ fn a_query_reads_declared_types_back__feat__data_store_turso() {
 }
 
 #[test]
+fn a_window_is_typed_and_counted_as_the_whole_result__feat__data_store_turso() {
+    let s = Store::new().unwrap();
+    let csv = "sku,qty\nA-1,\nA-2,\nA-3,3\nA-4,4\nA-5,5\n";
+    s.import("p", Format::Csv, csv.as_bytes(), None).unwrap();
+    // `double` is computed and has no value in the first two rows.
+    let sql = "SELECT sku, qty * 2 AS double FROM p ORDER BY sku";
+    let whole = s.query(sql).unwrap();
+    let skus = |rs: &data_core::RecordSet| -> Vec<String> {
+        (0..rs.row_count)
+            .map(|r| text(rs.value(r, 0).unwrap()))
+            .collect()
+    };
+    for (offset, limit, rows) in [
+        (0, Some(2), vec!["A-1", "A-2"]),
+        (3, Some(10), vec!["A-4", "A-5"]),
+        (4, None, vec!["A-5"]),
+        (0, Some(0), vec![]),
+        (9, Some(2), vec![]),
+        (usize::MAX, Some(1), vec![]),
+    ] {
+        let (rs, total) = s.query_window(sql, offset, limit).unwrap();
+        assert_eq!(total, 5);
+        assert_eq!(rs.schema, whole.schema, "{offset} {limit:?}");
+        assert_eq!(skus(&rs), rows, "{offset} {limit:?}");
+    }
+    assert_eq!(whole.schema.fields[1].ty, FieldType::Int);
+}
+
+#[test]
 fn the_query_connection_refuses_writes__feat__data_store_turso() {
     let s = Store::new().unwrap();
     s.import("t", Format::Csv, b"k\na\n", None).unwrap();

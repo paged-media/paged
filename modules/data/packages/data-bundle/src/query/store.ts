@@ -109,6 +109,13 @@ export interface QueryHandle {
   edit?(table: string, edits: readonly DataRowEdit[]): Awaitable<number>;
   /** A query's rows, typed, in the provider shape (the guard has run). */
   queryRecords?(sql: string): Awaitable<ProviderRecordSet>;
+  /** The rows `offset .. offset + limit` of a query and its row count
+   *  (`total`): only the window leaves the store (the guard has run). */
+  queryWindow?(
+    sql: string,
+    offset: number,
+    limit: number,
+  ): Awaitable<ProviderRecordSet & { total: number }>;
 }
 
 /** The store of a booted engine, or null for an engine built before it. */
@@ -145,7 +152,8 @@ export function storeHandle(e: DataEngineLike): QueryHandle | null {
     },
     ...(typeof e.store_records === "function" &&
     typeof e.store_edit === "function" &&
-    typeof e.store_query_records === "function"
+    typeof e.store_query_records === "function" &&
+    typeof e.store_query_window === "function"
       ? {
           records(table: string, offset: number, limit: number) {
             return e.store_records!(table, offset, limit) as ProviderRecordSet;
@@ -155,6 +163,13 @@ export function storeHandle(e: DataEngineLike): QueryHandle | null {
           },
           queryRecords(sql: string) {
             return e.store_query_records!(sql) as ProviderRecordSet;
+          },
+          queryWindow(sql: string, offset: number, limit: number) {
+            return e.store_query_window!(
+              sql,
+              offset,
+              limit,
+            ) as ProviderRecordSet & { total: number };
           },
         }
       : {}),

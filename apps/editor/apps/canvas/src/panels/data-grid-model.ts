@@ -67,6 +67,28 @@ function condition(f: FilterRow): string {
 /** The column `gridSql` numbers each record in (with `withRecord`). */
 export const RECORD_FIELD = "__record";
 
+function whereSql(filters: readonly FilterRow[], match: "all" | "any"): string {
+  const where = filters.filter((f) => f.field !== "");
+  return where.length === 0
+    ? ""
+    : ` WHERE ${where.map(condition).join(match === "all" ? " AND " : " OR ")}`;
+}
+
+/** The query that counts what the grid shows: one row, or, grouped by a
+ *  field, a row per value (the value, its count) in the order `gridSql`
+ *  sorts the values. No record is read into the panel to be counted. */
+export function countSql(
+  table: string,
+  filters: readonly FilterRow[],
+  match: "all" | "any",
+  group: string | null,
+): string {
+  const from = `FROM ${ident(table)}${whereSql(filters, match)}`;
+  return group === null
+    ? `SELECT count(*) AS n ${from}`
+    : `SELECT ${ident(group)}, count(*) AS n ${from} GROUP BY ${ident(group)} ORDER BY ${ident(group)}`;
+}
+
 /** The query the grid shows: the table, filtered (all or any), sorted.
  *  `withRecord` numbers every row as delivered first (`RECORD_FIELD`, from
  *  0), so a sorted or filtered row still names its record (editor ADR 291's
@@ -78,12 +100,10 @@ export function gridSql(
   sort: readonly SortKey[],
   withRecord = false,
 ): string {
-  const where = filters.filter((f) => f.field !== "");
   let sql = withRecord
     ? `SELECT * FROM (SELECT row_number() OVER () - 1 AS ${ident(RECORD_FIELD)}, * FROM ${ident(table)})`
     : `SELECT * FROM ${ident(table)}`;
-  if (where.length > 0)
-    sql += ` WHERE ${where.map(condition).join(match === "all" ? " AND " : " OR ")}`;
+  sql += whereSql(filters, match);
   if (sort.length > 0)
     sql += ` ORDER BY ${sort.map((s) => `${ident(s.field)}${s.desc ? " DESC" : ""}`).join(", ")}`;
   return sql;
@@ -110,30 +130,75 @@ export type GridRow =
   | { kind: "record"; index: number }
   | { kind: "group"; value: string; count: number; open: boolean };
 
+/** A group: its value as shown and how many records it holds. */
+export interface GridGroup {
+  value: string;
+  count: number;
+}
+
+/** The groups of a grouped `countSql` answer. Two values shown alike (an
+ *  empty text beside no value) are one group. */
+export function gridGroups(
+  values: readonly unknown[],
+  counts: readonly unknown[],
+): GridGroup[] {
+  const out: GridGroup[] = [];
+  values.forEach((v, i) => {
+    const value = String(v ?? "");
+    const count = Number(counts[i] ?? 0);
+    const last = out[out.length - 1];
+    if (last?.value === value) last.count += count;
+    else out.push({ value, count });
+  });
+  return out;
+}
+
+/** The grid's rows by position: only the rows in view are made, so a table
+ *  of 100,000 records costs what its groups cost. */
+export interface GridRows {
+  length: number;
+  at(i: number): GridRow | undefined;
+}
+
 /** The rows the grid shows: records, or, grouped by a field, each group's
- *  header with its count and, when open, its records (in the sorted order;
- *  a group is the run of equal values the sort put together). */
-export function groupRows(
-  values: readonly unknown[] | null,
+ *  header with its count and, when open, its records (in the sorted order). */
+export function gridRows(
+  groups: readonly GridGroup[] | null,
   count: number,
   closed: ReadonlySet<string>,
-): GridRow[] {
-  if (!values)
-    return Array.from({ length: count }, (_, index) => ({
-      kind: "record",
-      index,
-    }));
-  const out: GridRow[] = [];
-  let i = 0;
-  while (i < count) {
-    const v = String(values[i] ?? "");
-    let j = i;
-    while (j < count && String(values[j] ?? "") === v) j++;
-    const open = !closed.has(v);
-    out.push({ kind: "group", value: v, count: j - i, open });
-    if (open)
-      for (let k = i; k < j; k++) out.push({ kind: "record", index: k });
-    i = j;
+): GridRows {
+  if (!groups)
+    return {
+      length: count,
+      at: (i) =>
+        i >= 0 && i < count ? { kind: "record", index: i } : undefined,
+    };
+  // Where each group's header stands, and its first record.
+  const heads: number[] = [];
+  const firsts: number[] = [];
+  let row = 0;
+  let record = 0;
+  for (const g of groups) {
+    heads.push(row);
+    firsts.push(record);
+    row += 1 + (closed.has(g.value) ? 0 : g.count);
+    record += g.count;
   }
-  return out;
+  return {
+    length: row,
+    at(i) {
+      if (i < 0 || i >= row) return undefined;
+      let lo = 0;
+      let hi = heads.length - 1;
+      while (lo < hi) {
+        const mid = (lo + hi + 1) >> 1;
+        if (heads[mid]! <= i) lo = mid;
+        else hi = mid - 1;
+      }
+      const g = groups[lo]!;
+      return i === heads[lo]
+        ? { kind: "group", ...g, open: !closed.has(g.value) }
+        : { kind: "record", index: firsts[lo]! + (i - heads[lo]! - 1) };
+    },
+  };
 }

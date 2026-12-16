@@ -276,6 +276,19 @@ impl Store {
     /// A column that reads a table column has that column's declared type; a
     /// computed one is typed by its first value.
     pub fn query(&self, sql: &str) -> Result<RecordSet> {
+        Ok(self.query_window(sql, 0, None)?.0)
+    }
+
+    /// The rows `offset .. offset + limit` of a query and how many rows it
+    /// has. Every row is read, so a computed column has the type it has in
+    /// the whole result, but only the window's values are kept.
+    pub fn query_window(
+        &self,
+        sql: &str,
+        offset: usize,
+        limit: Option<usize>,
+    ) -> Result<(RecordSet, usize)> {
+        let end = limit.map_or(usize::MAX, |l| offset.saturating_add(l));
         let mut stmt = self.reader.prepare(sql).map_err(sql_err(sql))?;
         let n = stmt.num_columns();
         let names: Vec<String> = (0..n)
@@ -289,14 +302,22 @@ impl Store {
             .collect();
         let mut columns: Vec<Vec<Value>> = vec![Vec::new(); n];
         let mut seen: Vec<Option<FieldType>> = vec![None; n];
+        let mut total = 0;
         self.drive(&mut stmt, sql, |row| {
+            let kept = (offset..end).contains(&total);
             for (c, column) in columns.iter_mut().enumerate() {
+                if !kept && seen[c].is_some() {
+                    continue;
+                }
                 let raw = row.get_value(c);
                 if seen[c].is_none() {
                     seen[c] = observed(raw);
                 }
-                column.push(to_value(raw, declared[c].map(|d| d.0)));
+                if kept {
+                    column.push(to_value(raw, declared[c].map(|d| d.0)));
+                }
             }
+            total += 1;
             true
         })?;
         let fields = names
@@ -311,13 +332,14 @@ impl Store {
                 nullable: true,
                 scale: declared[c].and_then(|d| d.1),
             });
-        RecordSet::new(
+        let window = RecordSet::new(
             Schema {
                 fields: fields.collect(),
             },
             columns,
         )
-        .map_err(|e| StoreError::Read(e.to_string()))
+        .map_err(|e| StoreError::Read(e.to_string()))?;
+        Ok((window, total))
     }
 
     /// Run `sql` over the CSV `sources` as written: for the one query, each

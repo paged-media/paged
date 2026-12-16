@@ -62,13 +62,16 @@ import { defineMessages, useStrings } from "@paged-media/strings";
 
 import { DataIssuesLine } from "./data-issues";
 import {
+  countSql,
+  gridGroups,
+  gridRows,
   gridSql,
-  groupRows,
-  ident,
   nextSort,
   RECORD_FIELD,
   type FilterOp,
   type FilterRow,
+  type GridGroup,
+  type GridRow,
   type SortKey,
 } from "./data-grid-model";
 import {
@@ -401,7 +404,7 @@ function Grid({
   const [pages, setPages] = useState<ReadonlyMap<number, ProviderRecordSet>>(
     new Map(),
   );
-  const [groupValues, setGroupValues] = useState<unknown[] | null>(null);
+  const [groups, setGroups] = useState<GridGroup[] | null>(null);
   const [failure, setFailure] = useState<string | null>(null);
   const [scrollTop, setScrollTop] = useState(0);
   const [height, setHeight] = useState(300);
@@ -434,19 +437,24 @@ function Grid({
     (keyFields.length > 0 ||
       (keys.length === 0 && filters.every((f) => f.field === "")));
 
-  // The count, and (grouped) the group field's values in order.
+  // The count, and (grouped) each group's, counted in the store.
+  const counts = countSql(table.name, filters, match, group || null);
   useEffect(() => {
     let live = true;
     const run = async () => {
-      const n = await service.query?.(`SELECT count(*) AS n FROM (${sql})`);
+      const n = await service.query?.(counts);
       if (!live || !n) return;
-      setCount(Number(n.columns[0]?.[0] ?? 0));
+      const by = group
+        ? gridGroups(n.columns[0] ?? [], n.columns[1] ?? [])
+        : null;
+      setCount(
+        by
+          ? by.reduce((sum, g) => sum + g.count, 0)
+          : Number(n.columns[0]?.[0] ?? 0),
+      );
+      setGroups(by);
       setPages(new Map());
       setFailure(null);
-      if (group) {
-        const g = await service.query?.(`SELECT ${ident(group)} FROM (${sql})`);
-        if (live) setGroupValues(g?.columns[0] ?? []);
-      } else if (live) setGroupValues(null);
     };
     run().catch((err: unknown) => {
       if (live) setFailure(err instanceof Error ? err.message : String(err));
@@ -454,7 +462,7 @@ function Grid({
     return () => {
       live = false;
     };
-  }, [service, sql, group, revision]);
+  }, [service, sql, counts, group, revision]);
 
   useEffect(() => {
     const el = scroller.current;
@@ -464,16 +472,19 @@ function Grid({
     return () => ro.disconnect();
   }, []);
 
-  const rows = groupRows(groupValues, count, closed);
+  const rows = gridRows(groups, count, closed);
   const first = Math.max(0, Math.floor(scrollTop / ROW_H) - 10);
   const last = Math.min(
     rows.length,
     Math.ceil((scrollTop + height) / ROW_H) + 10,
   );
+  // The rows in view; no other row is made.
+  const view: GridRow[] = [];
   const neededPages = new Set<number>();
   for (let i = first; i < last; i++) {
-    const r = rows[i];
-    if (r?.kind === "record") neededPages.add(Math.floor(r.index / PAGE));
+    const r = rows.at(i)!;
+    view.push(r);
+    if (r.kind === "record") neededPages.add(Math.floor(r.index / PAGE));
   }
   const wanted = [...neededPages].filter((p) => !pages.has(p)).join(",");
 
@@ -1023,7 +1034,7 @@ function Grid({
           })}
         </div>
         <div style={{ height: rows.length * ROW_H, position: "relative" }}>
-          {rows.slice(first, last).map((r, k) => {
+          {view.map((r, k) => {
             const top = (first + k) * ROW_H;
             if (r.kind === "group")
               return (

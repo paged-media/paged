@@ -269,3 +269,20 @@ shows the query's own order, the cases in which the row drags. A refusal is said
 The record preview no longer writes: a stepped record is drawn on a copy of the page in view,
 and only "Place this record" places it (and saves it as the session's stepped record), so the
 amendment of 2026-10-25 holds for a placed record only.
+
+## Amendment 2026-12-16 (PM-0023): the grid's reads are the store's
+
+What the grid asks for does not grow with the table. The count is the store's (`countSql`);
+grouped, the same one query gives a count per value instead of the whole column; the rows are a
+page of 200 at a time, and only the rows in view are made (`gridRows` answers a row by its
+position instead of listing every record). Through the data door, `tables()` learns a query's
+schema and row count and `records()` a window of it without the query's other rows crossing
+(`Store::query_window`: every row is read, so a computed column keeps the type it has in the
+whole result, and only the window's values leave the store).
+
+The budgets are counts of cells that cross into the page, the same at 1,000, 10,000 and 100,000
+records: `modules/data/packages/data-bundle/test/perf/perf-budgets-door.spec.ts` (the real store:
+4 cells for `tables()` over a source and a query of three fields each, 1 for a count, 2 per
+group, a page's own cells) and `test/panels/data-panel.dom.test.tsx` (the grid: two queries, at
+most 40 rows drawn). Every row is still read by the store, so the time grows: at 100,000 records
+the slowest read, the last page, took 163 ms on the machine that measured it.

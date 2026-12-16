@@ -27,7 +27,6 @@ import type {
   DataService,
   DataTableInfo,
   DataView,
-  ProviderRecordSet,
 } from "@paged-media/plugin-api";
 
 import { checkQuery, tablesRead, trimSql } from "./query/sql";
@@ -169,15 +168,8 @@ function namesTable(sql: string, table: string): boolean {
 const NO_RECORDS =
   "the data engine has no records door — rebuild it (`bash scripts/build-wasm.sh`)";
 
-function window(
-  rs: ProviderRecordSet,
-  offset = 0,
-  limit?: number,
-): ProviderRecordSet {
-  const end = limit === undefined ? undefined : offset + limit;
-  const columns = rs.columns.map((c) => c.slice(offset, end));
-  return { schema: rs.schema, columns, rowCount: columns[0]?.length ?? 0 };
-}
+/** More rows than a store holds: a window without an end (a wasm `usize`). */
+const ALL_ROWS = 0xffff_ffff;
 
 /** An asset column's definition as the session keeps it, or why not. */
 function assetDef(def: DataAssetColumnDef): {
@@ -215,7 +207,8 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
   const revision = (t: string) => String(revisions.get(t) ?? 0);
   const store = async () => {
     const d = await deps.ensureStore();
-    if (!d.records || !d.edit || !d.queryRecords) throw new Error(NO_RECORDS);
+    if (!d.records || !d.edit || !d.queryRecords || !d.queryWindow)
+      throw new Error(NO_RECORDS);
     return d as Required<QueryHandle>;
   };
   const guarded = (sql: string) => {
@@ -279,12 +272,13 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
       }
       for (const q of deps.queries()) {
         try {
-          const rs = await d.queryRecords(guarded(q.sql));
+          // The schema and the count: no row crosses.
+          const rs = await d.queryWindow(guarded(q.sql), 0, 0);
           out.push({
             name: q.id,
             kind: "query",
             schema: rs.schema,
-            rowCount: rs.rowCount,
+            rowCount: rs.total,
             revision: revision(q.id),
             writable: false,
             ...(q.key && q.key.length > 0 ? { key: [...q.key] } : {}),
@@ -300,12 +294,14 @@ export function createDataDoor(deps: DataDoorDeps): DataDoor {
     async records(table, range) {
       const d = await store();
       const q = queryOf(table);
-      if (q)
-        return window(
-          await d.queryRecords(guarded(q.sql)),
-          range?.offset,
-          range?.limit,
+      if (q) {
+        const { schema, columns, rowCount } = await d.queryWindow(
+          guarded(q.sql),
+          range?.offset ?? 0,
+          range?.limit ?? ALL_ROWS,
         );
+        return { schema, columns, rowCount };
+      }
       if (
         !deps.sourceNames().includes(table) &&
         !deps.transforms().includes(table)

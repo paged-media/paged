@@ -1150,6 +1150,23 @@ mod wasm {
             to_js_json(&out)
         }
 
+        /// The rows `offset .. offset + limit` of a query in the provider
+        /// shape, with `total`, the rows the whole query has (the bundle's
+        /// guard has checked `sql`). `limit` 0 means no rows: the schema
+        /// and the count.
+        pub fn store_query_window(
+            &mut self,
+            sql: &str,
+            offset: usize,
+            limit: usize,
+        ) -> Result<JsValue, JsValue> {
+            let out = self
+                .session
+                .store_query_window(sql, offset, Some(limit))
+                .map_err(|e| store_error(&e))?;
+            to_js_json(&out)
+        }
+
         /// Apply row edits (`[{op: "set", row, field, value} | {op:
         /// "insert", values} | {op: "delete", row}]`) to a source table in
         /// one transaction (the data door's `write`). Returns the row count.

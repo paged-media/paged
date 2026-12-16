@@ -63,13 +63,22 @@ const FIELDS = [
 ];
 
 /** Runs exactly the SQL the grid writes (data-grid-model.ts): SELECT * FROM
- *  "t" [WHERE "f" op v (AND|OR) …] [ORDER BY "f" [DESC], …], wrapped in a
- *  count, a column read or a LIMIT/OFFSET window. */
+ *  "t" [WHERE "f" op v (AND|OR) …] [ORDER BY "f" [DESC], …], a LIMIT/OFFSET
+ *  window of it, its count, or its count per value of a field. */
 function run(sql: string): Row[] {
-  let m = /^SELECT count\(\*\) AS n FROM \((.*)\)$/s.exec(sql);
-  if (m) return [{ n: run(m[1]!).length }];
-  m = /^SELECT "(\w+)" FROM \((.*)\)$/s.exec(sql);
-  if (m) return run(m[2]!).map((r) => ({ [m![1]!]: r[m![1]!] ?? null }));
+  let m = /^SELECT count\(\*\) AS n (FROM .*)$/s.exec(sql);
+  if (m) return [{ n: run(`SELECT * ${m[1]!}`).length }];
+  m =
+    /^SELECT "(\w+)", count\(\*\) AS n (FROM .*) GROUP BY "\1" ORDER BY "\1"$/s.exec(
+      sql,
+    );
+  if (m) {
+    const field = m[1]!;
+    const by = new Map<Row[string], number>();
+    for (const r of run(`SELECT * ${m[2]!} ORDER BY "${field}"`))
+      by.set(r[field]!, (by.get(r[field]!) ?? 0) + 1);
+    return [...by].map(([v, n]) => ({ [field]: v, n }));
+  }
   m = /^(.*) LIMIT (\d+) OFFSET (\d+)$/s.exec(sql);
   if (m) return run(m[1]!).slice(Number(m[3]), Number(m[3]) + Number(m[2]));
   m = /^SELECT \* FROM "products"(?: WHERE (.*?))?(?: ORDER BY (.*))?$/s.exec(
@@ -315,6 +324,53 @@ describe("Data panel", () => {
     );
     expect(groups).toEqual(["New", "Sale"]);
   });
+
+  test.each([1_000, 10_000, 100_000])(
+    "%i records: the rows in view are made, a page of them is read [editor-shell.data-panel]",
+    async (rowCount) => {
+      covers("panel:paged.data");
+      const asked: string[] = [];
+      let cells = 0;
+      const { scope } = serve([{ ...TABLE, rowCount }], [], undefined, {
+        async query(sql) {
+          asked.push(sql);
+          const at = /LIMIT (\d+) OFFSET (\d+)$/.exec(sql);
+          const rows: Row[] = !at
+            ? [{ n: rowCount }]
+            : Array.from(
+                {
+                  length: Math.min(Number(at[1]), rowCount - Number(at[2])),
+                },
+                (_, i) => ({
+                  sku: `S-${Number(at[2]) + i}`,
+                  cat: "Sale",
+                  price: i,
+                }),
+              );
+          cells += rows.length * Object.keys(rows[0]!).length;
+          return recordSet(rows);
+        },
+      });
+      const h = await mountPanel(DataPanel, {
+        id: "paged.data",
+        document: "none",
+        scope,
+      });
+      await settle();
+      expect(
+        h.root.querySelector("[data-data-grid]")?.getAttribute("aria-rowcount"),
+      ).toBe(String(rowCount));
+      // The budget: the same at every size.
+      expect(asked).toEqual([
+        'SELECT count(*) AS n FROM "products"',
+        'SELECT * FROM "products" LIMIT 200 OFFSET 0',
+      ]);
+      expect(cells).toBe(1 + 200 * 3);
+      expect(
+        h.root.querySelectorAll("[data-data-grid] [data-data-row]").length,
+      ).toBeLessThanOrEqual(40);
+    },
+  );
 
   test("double-click a bound field's header: its bindings' placed frames are selected [editor-shell.data-panel]", async () => {
     covers("panel:paged.data");

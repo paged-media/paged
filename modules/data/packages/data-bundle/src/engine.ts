@@ -324,6 +324,8 @@ export interface DataEngineLike {
   }[];
   /** A query's rows in the provider shape (the guard has run). */
   store_query_records?(sql: string): unknown;
+  /** A window of a query's rows, with `total` (`limit` 0 = no rows). */
+  store_query_window?(sql: string, offset: number, limit: number): unknown;
   /** Apply row edits to a source table; the row count. */
   store_edit?(table: string, edits: unknown): number;
   /** §9.1: override one binding's formatting locale (a tag; `null` clears).
