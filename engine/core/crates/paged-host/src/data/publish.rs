@@ -82,25 +82,54 @@ pub fn verdict(candidate: &Value, proof: Option<&Value>) -> Vec<String> {
     reasons
 }
 
+/// What an approved run must reproduce.
+pub enum Proof<'a> {
+    /// A candidate's JSON answer, or its `digest`.
+    Candidate(&'a Value),
+    /// The pages the document's own contract was signed for (engine ADR
+    /// 1388).
+    Signed,
+}
+
 /// Publish `run` on `session`'s document: the candidate, its verdict and,
 /// when nothing stands in the way, the apply. Answers the run's report:
 /// `disposition` (`released` or `withheld`), the `reasons`, the `mode`
 /// (`approved` against a proof, else `recurring`), the candidate's pages,
 /// overset stories, preflight counts and digest, and the apply's report when
 /// released, with whether the written document draws as its candidate did
-/// (`reproduced`).
+/// (`reproduced`). Against the signature, `signed` says who signed.
 pub fn publish(
     session: &mut Session,
     run: &mut ApplyRun<'_>,
-    proof: Option<&Value>,
+    proof: Option<Proof<'_>>,
 ) -> Result<Value> {
     let sources: Vec<Value> = run
         .sources
         .iter()
         .map(|(id, file, bytes)| json!({ "id": id, "file": file, "sha256": super::sha256_hex(bytes) }))
         .collect();
+    let signed = match proof {
+        Some(Proof::Signed) => Some(paged_preflight::sign_off::signed(session.model()?)),
+        _ => None,
+    };
     let (cand, _) = candidate(session, run)?;
-    let reasons = verdict(&cand, proof);
+    let mut reasons = verdict(
+        &cand,
+        match proof {
+            Some(Proof::Candidate(value)) => Some(value),
+            _ => None,
+        },
+    );
+    match &signed {
+        Some(Err(why)) => reasons.push(why.clone()),
+        Some(Ok(s)) if paged_preflight::sign_off::pages_digest(&cand["digest"]) != s.digest => {
+            reasons.push(format!(
+                "the publication does not draw as the pages {} signed",
+                s.by.join(" and ")
+            ));
+        }
+        _ => {}
+    }
     let mut report = json!({
         "disposition": if reasons.is_empty() { "released" } else { "withheld" },
         "reasons": reasons,
@@ -118,6 +147,9 @@ pub fn publish(
             },
         },
     });
+    if let Some(Ok(s)) = signed {
+        report["signed"] = json!({ "by": s.by, "digest": s.digest });
+    }
     if report["disposition"] == "released" {
         let applied = apply(session, run)?;
         let drawn = session.model()?.digest_report();
@@ -152,6 +184,7 @@ pub fn manifest(report: &Value, name: &str, output: &[u8], engine: &str) -> Valu
         "key": apply["key"],
         "sources": report["sources"],
         "proof": report["proofSha256"].as_str().map(|sha| json!({ "sha256": sha })),
+        "signed": report["signed"],
     })
 }
 

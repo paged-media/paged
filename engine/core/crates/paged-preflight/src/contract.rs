@@ -86,6 +86,17 @@ pub struct Approval {
     pub status: String,
     pub reviewers: Vec<String>,
     pub by: Option<String>,
+    /// Two different names sign (engine ADR 1388).
+    pub second_person: bool,
+    pub signatures: Vec<Signature>,
+}
+
+/// One signature: who, on which pages (`sign_off::pages_digest`).
+#[derive(Debug, Clone, Default, Deserialize)]
+#[serde(default)]
+pub struct Signature {
+    pub by: String,
+    pub digest: String,
 }
 
 #[derive(Deserialize)]

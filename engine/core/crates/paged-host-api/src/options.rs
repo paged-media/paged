@@ -571,9 +571,13 @@ pub struct DataApplyOptions {
     /// 1-based) or `all`. An apply refuses it: a document shows one record.
     pub records: Option<String>,
     /// For a production run (engine ADR 1386): the approved proof it must
-    /// reproduce, a path to a candidate's JSON answer. Absent: the run is
-    /// recurring, its checks alone decide. Only a production run reads it.
+    /// reproduce, a path to a candidate's JSON answer. Absent, and without
+    /// `approved`: the run is recurring, its checks alone decide. Only a
+    /// production run reads it.
     pub proof: Option<String>,
+    /// For a production run: reproduce the pages the document's publication
+    /// contract was signed off for (engine ADR 1388), instead of a `proof`.
+    pub approved: bool,
     /// A binding's content as a data engine lowered it (`{ kind, binding,
     /// … }`), written on the document's model by the engine's writer for its
     /// kind, with no host and no sources: how a plug-in writes what its data
@@ -625,6 +629,7 @@ impl DataOverrideOptions {
             allow_origins: self.allow_origins.clone(),
             records: None,
             proof: None,
+            approved: false,
             lowered: None,
         }
     }

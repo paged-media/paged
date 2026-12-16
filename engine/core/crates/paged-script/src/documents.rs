@@ -632,8 +632,8 @@ pub(crate) fn data_candidate(
 }
 
 /// `paged.dataPublish(options?)` → the production run's report (engine ADR
-/// 1386): the candidate checked and, with `proof`, compared with the
-/// approved proof; released, applied to the document (one undo step), which
+/// 1386): the candidate checked and, with `proof` or `approved`, compared
+/// with the approved proof or the signed pages; released, applied to the document (one undo step), which
 /// the script then saves.
 pub(crate) fn data_publish(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
     let opts: paged_host_api::DataApplyOptions =

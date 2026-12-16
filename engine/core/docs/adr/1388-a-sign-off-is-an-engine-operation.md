@@ -42,6 +42,8 @@ approve, and a contract could not ask for a second person.
 ## Consequences
 
 - `paged sign-off DOC --by NAME -o OUT` writes nothing and exits non-zero when blocked.
-- The approved state's pages are in the document (`signatures[].digest`), which is what a
-  production run ([ADR 1386](1386-a-production-run-releases-what-was-approved.md)) compares with
-  when it is given the proof; a run that takes its proof from the document is not built yet.
+- The signature is the proof: `paged data publish --approved` (`approved` in a script or a job)
+  reproduces the pages the document was signed off for, or is withheld
+  ([ADR 1386](1386-a-production-run-releases-what-was-approved.md), amendment).
+- The digest is written as text: a 64-bit number does not survive a JavaScript reader that writes
+  the label back.

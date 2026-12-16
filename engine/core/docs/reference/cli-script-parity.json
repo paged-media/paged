@@ -1692,6 +1692,10 @@
           "reason": "a proof is reproduced by a production run (paged data publish --proof)"
         },
         {
+          "field": "approved",
+          "reason": "the signed pages are reproduced by a production run (paged data publish --approved)"
+        },
+        {
           "field": "lowered",
           "reason": "the command line lowers the recipe's bindings; a plug-in hands the content its data engine lowered to a script's dataApply"
         }
@@ -1762,6 +1766,10 @@
         {
           "field": "proof",
           "reason": "a proof is reproduced by a production run (paged data publish --proof)"
+        },
+        {
+          "field": "approved",
+          "reason": "the signed pages are reproduced by a production run (paged data publish --approved)"
         },
         {
           "field": "lowered",
@@ -2080,6 +2088,12 @@
             "proof"
           ],
           "flag": "proof"
+        },
+        {
+          "fields": [
+            "approved"
+          ],
+          "flag": "approved"
         }
       ],
       "flags": "data publish",

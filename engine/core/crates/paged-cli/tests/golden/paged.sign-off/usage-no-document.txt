@@ -1,0 +1,13 @@
+$ paged sign-off
+--- exit: 2
+--- stdout
+(empty)
+--- stderr
+error: the following required arguments were not provided:
+  --by <NAME>
+  --out <OUT>
+  <DOC>
+
+Usage: paged sign-off --by <NAME> --out <OUT> <DOC>
+
+For more information, try '--help'.

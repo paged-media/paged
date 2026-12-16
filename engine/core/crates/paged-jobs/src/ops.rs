@@ -323,7 +323,8 @@ struct MergeParams {
 struct PublishParams {
     /// The run's options (`paged data publish`'s flags): `sources` (files
     /// of the working folder), `record` or `key`, `evaluationDate`,
-    /// `locale`, `allowOrigins` and `proof` (a file of the working folder).
+    /// `locale`, `allowOrigins` and `proof` (a file of the working folder) or
+    /// `approved` (the pages the document was signed off for).
     #[serde(default)]
     options: DataApplyOptions,
 }

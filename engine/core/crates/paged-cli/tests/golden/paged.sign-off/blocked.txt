@@ -1,0 +1,7 @@
+$ paged sign-off broken.paged --by 'Ada Reader' --at 1000 -o signed.paged
+--- exit: 1
+--- stdout
+not signed off
+blocked	contract.page: page(s) 1 are not 10 × 10 pt
+--- stderr
+Error: the publication contract is not met; nothing was written

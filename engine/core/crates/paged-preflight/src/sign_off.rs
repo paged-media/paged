@@ -54,6 +54,49 @@ pub fn pages_digest(report: &Value) -> String {
     format!("{:016x}", report["combined"].as_u64().unwrap_or_default())
 }
 
+/// The pages an approved contract was signed for: what a production run in
+/// approved mode reproduces (engine ADR 1386).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Signed {
+    /// [`pages_digest`] of the pages signed.
+    pub digest: String,
+    /// Who signed them.
+    pub by: Vec<String>,
+}
+
+/// The signed pages of `model`, or why it is not signed off.
+pub fn signed(model: &CanvasModel) -> Result<Signed, String> {
+    let Some(contract) = contract_of(model)? else {
+        return Err("the document has no publication contract: nothing was signed off".into());
+    };
+    let approval = contract.approval;
+    if approval.status != "approved" {
+        return Err("the publication contract is not approved".into());
+    }
+    let Some(last) = approval.signatures.last() else {
+        return Err(
+            "the publication contract was approved without a signature: sign it off".into(),
+        );
+    };
+    let mut by: Vec<String> = Vec::new();
+    for s in approval
+        .signatures
+        .iter()
+        .filter(|s| s.digest == last.digest)
+    {
+        if !by.iter().any(|b| name_key(b) == name_key(&s.by)) {
+            by.push(s.by.clone());
+        }
+    }
+    if approval.second_person && by.len() < 2 {
+        return Err("the publication contract asks for two people to sign the same pages".into());
+    }
+    Ok(Signed {
+        digest: last.digest.clone(),
+        by,
+    })
+}
+
 /// Sign `model`'s publication contract off as `options.by`, at `options.at`
 /// or else the host's clock (`now`). Refused (an `Err`) when no one signs,
 /// no one says when, or there is no contract to sign;
@@ -263,6 +306,11 @@ mod tests {
         let digest = a["signatures"][0]["digest"].as_str().unwrap();
         assert_eq!(digest, pages_digest(&m.digest_report()));
         assert_eq!(digest.len(), 16);
+        let pages = signed(&m).unwrap();
+        assert_eq!(
+            (pages.digest.as_str(), pages.by),
+            (digest, vec!["Ada Reader".to_string()])
+        );
         // A field this engine does not know stays in the contract.
         let labels = &m.scene().designmap.labels;
         assert!(labels.iter().any(|(_, v)| v.contains("\"later\"")));
@@ -277,11 +325,19 @@ mod tests {
         }));
         assert_eq!(sign(&mut m, "Ada Reader", 1)["status"], "awaitingSecond");
         assert_eq!(approval(&m)["status"], "in-review");
+        assert!(signed(&m).unwrap_err().contains("not approved"));
         // The same name again, however it is typed, is the same person.
         assert_eq!(sign(&mut m, "ada  READER", 2)["status"], "awaitingSecond");
         let r = sign(&mut m, "Ben Writer", 3);
         assert_eq!(r["status"], "approved");
         assert_eq!(r["signatures"].as_array().unwrap().len(), 2);
+        assert_eq!(signed(&m).unwrap().by, ["ada READER", "Ben Writer"]);
+        // A label that says approved and holds one signature is not enough.
+        let mut a = approval(&m);
+        a["signatures"].as_array_mut().unwrap().remove(0);
+        let label = json!({ "v": 1, "data": { "standard": "pdf17", "approval": a } });
+        write(&mut m, &label.to_string());
+        assert!(signed(&m).unwrap_err().contains("two people"));
     }
 
     #[test]

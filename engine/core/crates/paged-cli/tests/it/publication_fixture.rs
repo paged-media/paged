@@ -857,6 +857,98 @@ fn a_publication_is_released_as_its_proof_and_withheld_when_it_is_not__feat__dat
     assert_eq!(frame_text(&stale, PRICE), "€44.90");
 }
 
+/// Engine ADRs 1386 and 1388: a card signed off is its own proof. The run
+/// that draws it again is released and the manifest names who signed; a
+/// changed price, or a document no one signed, is withheld.
+#[test]
+fn a_signed_publication_is_its_own_proof__feat__data_sign_off() {
+    let d = dir("signed");
+    let doc = template(&d);
+    let v1 = format!("products={}", s(&file("rows-v1.csv")));
+    let v2 = format!("products={}", s(&file("rows-v2.csv")));
+    let run_of = |source: &str| {
+        [
+            "--source",
+            source,
+            "--key",
+            "sku=P-100",
+            "--date",
+            "2026-12-12",
+        ]
+        .map(str::to_string)
+    };
+    let card = d.join("card.paged");
+    let mut args = vec!["data", "apply", s(&doc), "-o", s(&card)];
+    let first = run_of(&v1);
+    args.extend(first.iter().map(String::as_str));
+    ok(paged(&args));
+    // The contract, as the editor writes it.
+    let js = d.join("contract.js");
+    std::fs::write(
+        &js,
+        r#"paged.setDocumentMetadata("x-paged:contract", JSON.stringify({ v: 1, data: {
+             standard: "pdf17", approval: { status: "in-review", reviewers: [] } } }));"#,
+    )
+    .unwrap();
+    let draft = d.join("draft.paged");
+    ok(paged(&["script", s(&card), s(&js), "-o", s(&draft)]));
+    let publish = |doc: &Path, source: &str, out: &Path| {
+        let mut args = vec![
+            "data",
+            "publish",
+            s(doc),
+            "--approved",
+            "-o",
+            s(out),
+            "--json",
+        ];
+        let run = run_of(source);
+        args.extend(run.iter().map(String::as_str));
+        let run = paged(&args);
+        let report: Value = serde_json::from_slice(&run.stdout)
+            .unwrap_or_else(|e| panic!("{e}: {}", String::from_utf8_lossy(&run.stderr)));
+        (run.status.success(), report)
+    };
+    let withheld = |report: &Value, why: &str| {
+        assert_eq!(report["disposition"], "withheld", "{report:#}");
+        assert!(
+            report["reasons"]
+                .as_array()
+                .unwrap()
+                .iter()
+                .any(|r| r.as_str().unwrap().contains(why)),
+            "{report:#}"
+        );
+    };
+
+    let out = d.join("out.paged");
+    let (released, report) = publish(&draft, &v1, &out);
+    assert!(!released && !out.exists());
+    withheld(&report, "not approved");
+
+    let signed = d.join("signed.paged");
+    ok(paged(&[
+        "sign-off",
+        s(&draft),
+        "--by",
+        "Ada Reader",
+        "-o",
+        s(&signed),
+    ]));
+    let (released, report) = publish(&signed, &v1, &out);
+    assert!(released, "{report:#}");
+    assert_eq!(report["mode"], "approved");
+    assert_eq!(report["signed"]["by"][0], "Ada Reader");
+    let manifest: Value =
+        serde_json::from_slice(&std::fs::read(d.join("out.paged.manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["signed"], report["signed"]);
+
+    let stale = d.join("stale.paged");
+    let (released, report) = publish(&signed, &v2, &stale);
+    assert!(!released && !stale.exists());
+    withheld(&report, "does not draw as the pages Ada Reader signed");
+}
+
 /// Engine ADR 1387, the briefing's milestone: P-101's long title overflows
 /// its card; a shorter text kept for P-101 (by its key) fixes it, and the
 /// production run publishes the card with it. When the supplier changes the

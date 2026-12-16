@@ -1900,9 +1900,9 @@
     {
       "name": "paged.dataPublish",
       "params": "(options?)",
-      "returns": "{disposition, reasons, mode, sources, candidate, apply?, reproduced?} JSON",
+      "returns": "{disposition, reasons, mode, sources, candidate, signed?, apply?, reproduced?} JSON",
       "kind": "document",
-      "summary": "The production run (engine ADR 1386) of the document the call acts on, with DataApplyOptions and proof (a path to a candidate's JSON answer the run must reproduce; absent: recurring, its checks alone decide): the candidate checked as it would be published; released, applied (one undo step) and the script saves it; withheld, nothing is written and reasons says why. What `paged data publish` does, which also writes the output and its manifest. Needs a document host."
+      "summary": "The production run (engine ADR 1386) of the document the call acts on, with DataApplyOptions and proof (a path to a candidate's JSON answer the run must reproduce) or approved (true: reproduce the pages the publication contract was signed off for, engine ADR 1388); with neither it is recurring, its checks alone decide: the candidate checked as it would be published; released, applied (one undo step) and the script saves it; withheld, nothing is written and reasons says why. What `paged data publish` does, which also writes the output and its manifest. Needs a document host."
     },
     {
       "name": "paged.dataOverride",

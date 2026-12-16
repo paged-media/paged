@@ -1,0 +1,6 @@
+$ paged sign-off draft.paged --by 'Ada Reader' --at 1000 -o signed.paged
+--- exit: 0
+--- stdout
+approved by Ada Reader
+--- stderr
+(empty)

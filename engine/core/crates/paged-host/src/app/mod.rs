@@ -45,6 +45,7 @@ use paged_host_api::{
 };
 use paged_script::{ScriptBudget, ScriptResult};
 
+use crate::data::Proof;
 use crate::error::{Error, ErrorKind, IoContext, Result};
 use crate::export::ExportFormat;
 use crate::link::Placed;
@@ -923,7 +924,7 @@ impl DocumentHost for App {
                 "a range of records is checked by a candidate (dataCandidate): a document shows one record",
             ));
         }
-        if options.proof.is_some() {
+        if options.proof.is_some() || options.approved {
             return Err(HostError::new(
                 HostErrorKind::Invalid,
                 "a proof is reproduced by a production run (dataPublish), not an apply",
@@ -1020,6 +1021,12 @@ impl DocumentHost for App {
                 "a production run publishes one document: give a record or a key, not a range",
             ));
         }
+        if options.proof.is_some() && options.approved {
+            return Err(HostError::new(
+                HostErrorKind::Invalid,
+                "a production run reproduces a proof or the signed pages (approved), not both",
+            ));
+        }
         let proof = match &options.proof {
             Some(path) => {
                 let bytes = self.fs.read(&VPath::root().join(path)?)?;
@@ -1034,7 +1041,11 @@ impl DocumentHost for App {
             None => None,
         };
         let mut report = self.data_run(doc, options, |session, run| {
-            crate::data::publish(session, run, proof.as_ref().map(|(v, _)| v))
+            let proof = match &proof {
+                Some((value, _)) => Some(Proof::Candidate(value)),
+                None => options.approved.then_some(Proof::Signed),
+            };
+            crate::data::publish(session, run, proof)
         })?;
         if let Some((_, sha)) = proof {
             report["proofSha256"] = sha.into();
@@ -1047,7 +1058,7 @@ impl DocumentHost for App {
         doc: DocHandle,
         options: &DataApplyOptions,
     ) -> std::result::Result<serde_json::Value, HostError> {
-        if options.proof.is_some() {
+        if options.proof.is_some() || options.approved {
             return Err(HostError::new(
                 HostErrorKind::Invalid,
                 "a proof is reproduced by a production run (dataPublish), not a candidate",

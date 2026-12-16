@@ -71,7 +71,7 @@ pub use apply::{apply, evaluation_day, problems, set_override, ApplyRun, Overrid
 pub use candidate::{candidate, check, parse_records};
 pub use compose::{compose, Compose};
 pub use paged_merge::ComposeSpec;
-pub use publish::{manifest, publish, verdict, ENGINE_VERSION};
+pub use publish::{manifest, publish, verdict, Proof, ENGINE_VERSION};
 pub use script::{script_data, ScriptDataSession};
 
 /// What a fetch of a remote image brought back.

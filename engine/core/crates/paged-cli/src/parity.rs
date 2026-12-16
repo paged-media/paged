@@ -780,6 +780,10 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "a proof is reproduced by a production run (paged data publish --proof)",
             ),
             (
+                "approved",
+                "the signed pages are reproduced by a production run (paged data publish --approved)",
+            ),
+            (
                 "lowered",
                 "the command line lowers the recipe's bindings; a plug-in hands the content its \
                  data engine lowered to a script's dataApply",
@@ -814,6 +818,10 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             (
                 "proof",
                 "a proof is reproduced by a production run (paged data publish --proof)",
+            ),
+            (
+                "approved",
+                "the signed pages are reproduced by a production run (paged data publish --approved)",
             ),
             (
                 "lowered",
@@ -945,6 +953,7 @@ pub const OPTION_MAPS: &[OptionMap] = &[
             ("locale", &["locale"]),
             ("allow-origin", &["allowOrigins"]),
             ("proof", &["proof"]),
+            ("approved", &["approved"]),
         ],
         unflagged: &[
             (

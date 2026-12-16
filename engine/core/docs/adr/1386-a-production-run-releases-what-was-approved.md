@@ -1,6 +1,6 @@
 # ADR 1386 — A production run releases what was approved, or withholds it and says why
 
-- **Status:** Accepted 2026-12-13.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-16: a signed document is its own proof.
 - **Scope:** `paged-host` (`data::publish`, `verdict`, `manifest`, `ENGINE_VERSION`,
   `data/publish.rs`; `App::data_publish`), `paged-host-api` (`DocumentHost::data_publish`,
   `DataApplyOptions::proof`), `paged-script` (`paged.dataPublish`, `doc.dataPublish`),
@@ -46,3 +46,16 @@ publication whose checks alone decide.
   not the job's.
 - A sign-off in the editor (the contract's approval, a library release holding the template, the
   recipe and the proof) is what produces the proof a run reproduces.
+
+## Amendment (2026-12-16): a signed document is its own proof
+
+`approved` (`--approved`) takes the proof from the document: the publication contract is approved,
+its signatures are as many as it asks for on the same pages
+([ADR 1388](1388-a-sign-off-is-an-engine-operation.md)), and the run's candidate draws as those
+pages did. Otherwise the run is withheld, saying which. The report and the manifest name who
+signed and the digest (`signed`). It is one document at one record, as it was signed; a
+publication of many records is still proven with a candidate's answer (`proof`), and a run takes one
+or the other.
+
+A signature says the pages differ, not which: it keeps one digest, a candidate's answer one per
+page.

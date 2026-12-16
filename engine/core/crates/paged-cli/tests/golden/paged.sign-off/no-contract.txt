@@ -1,0 +1,6 @@
+$ paged sign-off blank.paged --by 'Ada Reader' --at 1000 -o signed.paged
+--- exit: 1
+--- stdout
+(empty)
+--- stderr
+Error: the document has no publication contract to sign off

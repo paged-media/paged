@@ -26,7 +26,7 @@ use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 
 use anyhow::{anyhow, Context, Result};
-use paged_host::data::{ApplyRun, Fetch};
+use paged_host::data::{ApplyRun, Fetch, Proof};
 use paged_jobs::FetchPolicy;
 use serde_json::Value;
 
@@ -411,12 +411,13 @@ pub struct PublishArgs<'a> {
     pub locale: Option<&'a str>,
     pub allow_origins: &'a [String],
     pub proof: Option<&'a Path>,
+    pub approved: bool,
     pub out: &'a Path,
     pub manifest: Option<&'a Path>,
 }
 
 /// `paged data publish DOC --source ID=FILE … [--record N | --key FIELD=VALUE]
-/// [--proof PROOF.json] -o OUT [--manifest FILE]` (engine ADR 1386).
+/// [--proof PROOF.json | --approved] -o OUT [--manifest FILE]` (engine ADR 1386).
 pub fn publish(
     doc: &Path,
     assets: &DocumentOptions,
@@ -456,7 +457,10 @@ pub fn publish(
             fetch: &origins,
             container,
         },
-        proof.as_ref(),
+        match &proof {
+            Some(value) => Some(Proof::Candidate(value)),
+            None => a.approved.then_some(Proof::Signed),
+        },
     )?;
     let released = report["disposition"] == "released";
     if released {

@@ -1215,7 +1215,8 @@ pub enum DataCommand {
     /// checked as it would be published (its preflight, the run's data
     /// findings and the document's contract) and, with `--proof`, compared
     /// with an approved proof (a `paged data candidate --json` answer: its
-    /// pages must draw the same). Released, the apply is written whole to
+    /// pages must draw the same) or, with `--approved`, with the pages the
+    /// document was signed off for (`paged sign-off`). Released, the apply is written whole to
     /// `--out` and a manifest after it (the output's SHA-256, the sources',
     /// the engine version, the evaluation date and locale, the digest);
     /// withheld, nothing is written, the reasons are printed and the command
@@ -1242,10 +1243,15 @@ pub enum DataCommand {
         #[arg(long = "allow-origin", value_name = "ORIGIN")]
         allow_origins: Vec<String>,
         /// The approved proof the run must reproduce: a `paged data candidate
-        /// --json` answer. Without it the run is recurring: its checks alone
-        /// decide.
+        /// --json` answer. Without it, or `--approved`, the run is recurring:
+        /// its checks alone decide.
         #[arg(long, value_name = "FILE")]
         proof: Option<PathBuf>,
+        /// Reproduce the pages the document's publication contract was signed
+        /// off for (`paged sign-off`). Withheld when it is not approved, or
+        /// when they draw differently.
+        #[arg(long, conflicts_with = "proof")]
+        approved: bool,
         /// The published document. The format follows the extension.
         #[arg(short, long)]
         out: PathBuf,

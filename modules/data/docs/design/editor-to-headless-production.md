@@ -245,5 +245,6 @@ or a saved layout opens it until the deprecation ends.
 
 Not yet: a record's candidate written by the engine's writers (D9; the module still shapes the
 field writes it tries on a copy); kept text per record for a binding that shows many records;
-a picture placeholder among the output's controls; a production run that takes its proof and its
-inputs from the signed release (D7): `--proof` still names a candidate's saved answer.
+a picture placeholder among the output's controls; a production run that takes its inputs from the
+signed release (D7): since 2026-12-16 `paged data publish --approved` reproduces the signed pages,
+and the caller still names the sources.
