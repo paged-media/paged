@@ -1379,6 +1379,7 @@ pub fn description() -> Value {
                     { "name": "dataOverride", "calls": "paged.dataOverride", "args": "(options)" },
                     { "name": "dataCompose", "calls": "paged.dataCompose", "args": "(options)" },
                     { "name": "preflight", "calls": "paged.preflight", "args": "(options?)" },
+                    { "name": "signOff", "calls": "paged.signOff", "args": "(options)" },
                     { "name": "exportSnippet", "calls": "paged.exportSnippet", "args": "(items, path?)" },
                     { "name": "placeSnippet", "calls": "paged.placeSnippet", "args": "(path | { snippet }, { page, at }?)" },
                     { "name": "importXml", "calls": "paged.importXml", "args": "(pathOrText, options?)" },

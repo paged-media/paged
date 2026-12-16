@@ -23,10 +23,21 @@
 use std::path::Path;
 
 use anyhow::{anyhow, Result};
-use paged_host_api::PreflightOptions;
+use paged_host_api::{PreflightOptions, SignOffOptions};
 
 use crate::engine::Session;
+use crate::export::PdfOptions;
 use crate::options::DocumentOptions;
+
+/// The links and fonts as `paged links list` and `paged fonts` report them
+/// (engine ADRs 1330, 1331): resolved on disk.
+fn reports(session: &Session) -> Result<paged_preflight::Reports> {
+    Ok(paged_preflight::Reports {
+        links: paged_host::links::list(session)?,
+        fonts: paged_host::links::fonts(session)?,
+        links_on_disk: true,
+    })
+}
 
 /// `paged preflight DOC [--profile P] [--json]`.
 pub fn run(
@@ -37,13 +48,7 @@ pub fn run(
 ) -> Result<()> {
     let mut session = Session::new();
     assets.open(&mut session, doc)?;
-    // The links and fonts as `paged links list` and `paged fonts` report
-    // them (engine ADRs 1330, 1331): resolved on disk.
-    let reports = paged_preflight::Reports {
-        links: paged_host::links::list(&session)?,
-        fonts: paged_host::links::fonts(&session)?,
-        links_on_disk: true,
-    };
+    let reports = reports(&session)?;
     let report =
         paged_preflight::preflight(session.model()?, &PreflightOptions { profile }, &reports)
             .map_err(|e| anyhow!(e))?;
@@ -75,6 +80,64 @@ pub fn run(
             r.rule,
             r.why.as_deref().unwrap_or_default()
         );
+    }
+    Ok(())
+}
+
+/// `paged sign-off DOC --by NAME -o OUT` (engine ADR 1388): blocked, nothing
+/// is written and the command fails.
+pub fn sign_off(
+    doc: &Path,
+    assets: &DocumentOptions,
+    options: &SignOffOptions,
+    out: &Path,
+    pdf: &PdfOptions,
+    json: bool,
+) -> Result<()> {
+    let format = crate::export::format_for(out)?;
+    let mut session = Session::new();
+    assets.open(&mut session, doc)?;
+    let reports = reports(&session)?;
+    let now = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .map(|d| d.as_millis() as i64)
+        .ok();
+    let report = paged_preflight::sign_off::sign(session.model_mut()?, options, &reports, now)
+        .map_err(|e| anyhow!(e))?;
+    let texts = |k: &str| -> Vec<String> {
+        report[k]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter_map(|v| v.as_str().map(str::to_string))
+            .collect()
+    };
+    let blocked = report["status"] == "blocked";
+    if !blocked {
+        let bytes = crate::export::export_bytes(&mut session, format, pdf)?;
+        crate::export::write_whole(out, &bytes)?;
+    }
+    if json {
+        println!("{}", serde_json::to_string_pretty(&report)?);
+    } else {
+        let by = report["by"].as_str().unwrap_or_default();
+        match report["status"].as_str().unwrap_or_default() {
+            "approved" => println!("approved by {by}"),
+            "awaitingSecond" => println!("signed by {by}; a second person signs to approve it"),
+            _ => println!("not signed off"),
+        }
+        for r in texts("reasons") {
+            println!("blocked\t{r}");
+        }
+        for r in texts("unchecked") {
+            println!("unchecked\t{r}");
+        }
+        for r in texts("otherErrors") {
+            println!("error\t{r}");
+        }
+    }
+    if blocked {
+        anyhow::bail!("the publication contract is not met; nothing was written");
     }
     Ok(())
 }

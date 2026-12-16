@@ -85,6 +85,7 @@ and each one names the plugins that follow it and those that do not.
 | [1111](1111-a-document-names-its-pages.md) | A document names its pages (`pageNoun`, `PageNoun`): while its context holds the document context, the document map, the page lenses, the captions and Go to say "Slide 3" | Accepted 2026-11-14 |
 | [1112](1112-plugins-hold-pageds-object-model.md) | Plug-ins hold paged's object model (`host.model`, `model@1`), answered by the engine's own: every call is one `paged.*` script run, the types are generated from `object-model.json`; a call is a host operation, its run without a wall clock | Accepted 2026-12-06 (amended 2026-12-08) |
 | [1113](1113-a-data-record-is-placed-by-its-key.md) | `data@1` names a record by its key: `DataTableInfo.key`, `placeRecord` by number or `{ key }`; a key no record or several hold is refused (PM-0023) | Accepted 2026-12-13; amended 2026-12-13 (`saveView`, `DataView`) |
+| [1114](1114-a-plug-in-asks-for-a-sign-off.md) | A plug-in asks for a sign-off and a person gives it (`host.publication.signOff`, `capabilities.publication.signOff`, `publication.signOff@1`) (PM-0023) | Accepted 2026-12-16 |
 
 Decisions made in other repositories that this repository's code rests on are listed in
 [`../README.md`](../README.md).

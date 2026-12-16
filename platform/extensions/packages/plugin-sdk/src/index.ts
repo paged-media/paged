@@ -84,6 +84,9 @@ export {
   createWorkbooksSurface,
   type WorkbookEditorBackend,
 } from "./doors-workbooks.js";
+export type { DocumentsBackend } from "./doors-documents.js";
+// Extensions ADR 1114 — how a host asks the person to sign off.
+export type { PublicationBackend } from "./doors-publication.js";
 // Extensions ADR 1101 — the comments door's surface builder, the shared
 // anchor registry behind `contribute.commentAnchor`, and the row grouping.
 export {
@@ -174,7 +177,6 @@ export {
   type JournalSink,
   type BundleAssetProvider,
   type NativeDocumentBackend,
-  type DocumentsBackend,
   type PagesBackend,
   type TextRevealBackend,
   type BlobStore,

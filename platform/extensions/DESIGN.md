@@ -3438,3 +3438,12 @@ says which of a method's functions read), the lifecycle `documents.open` / `.exp
 
 **Costs.** A call is a script run (a few milliseconds headlessly): work over many objects goes
 through `everyItem()` and `properties`, which are one run and one undo step.
+
+## 35. The publication door (ADR 1114)
+
+`host.publication.signOff(request?)` asks the host to sign the open document's publication off.
+The SDK owns the gate (`capabilities.publication.signOff`) and the requester, from the manifest;
+the host's `PublicationBackend` asks the person, signs through the engine's rule (engine ADR 1388)
+and makes the release. A plug-in suggests (`release`, `note`, `dataErrors`) and never names who
+signs. `supports("publication.signOff@1")` is false where there is no one to ask, and the call
+rejects.

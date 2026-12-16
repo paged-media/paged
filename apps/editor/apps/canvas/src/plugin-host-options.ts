@@ -68,6 +68,9 @@ import {
   defineTranslations,
 } from "@paged-media/strings";
 
+import type { PagedEditor } from "@paged-media/shell";
+
+import { editorPublication } from "./contract/sign-off";
 import { createHostConsole, journal } from "./journal-sink";
 import { createEditorAssetSource } from "./plugin-asset-source";
 import { createEditorBlobStore } from "./plugin-blob-store";
@@ -351,6 +354,11 @@ export function createEditorHostOptions(
     nativeDocument: deps.nativeDocument,
     // D-26 — flips supports("documents.open@1") true.
     documents: deps.documents,
+    // Extensions ADR 1114 — the sign-off dialog; flips
+    // supports("publication.signOff@1"). The live handle is a PagedEditor.
+    publication: editorPublication(
+      () => deps.getEditor() as PagedEditor | null | undefined,
+    ),
     // v70 — page navigation and the active page (`viewport.pages@1`).
     pages: deps.pages.pages,
     // Taking the user to a range of text — an outline entry, a find hit

@@ -42,8 +42,21 @@ export type EngineContractCheck =
 /** The source the worker runs: the engine's preflight, contract profile. */
 export const CONTRACT_CHECK_SOURCE = 'paged.preflight({ profile: "contract" })';
 
-/** Ask the worker's engine to check the open document against its contract. */
+/** The contract's own findings (`contract.*`) of the engine's check. */
 export async function checkContractOnEngine(
+  client: Pick<CanvasClient, "executeScript">,
+): Promise<EngineContractCheck> {
+  const check = await preflightOnEngine(client);
+  return "error" in check
+    ? check
+    : {
+        findings: check.findings.filter((f) => f.rule.startsWith("contract.")),
+      };
+}
+
+/** Ask the worker's engine to check the open document under the contract
+ *  profile: the contract's findings and the basic ones it includes. */
+export async function preflightOnEngine(
   client: Pick<CanvasClient, "executeScript">,
 ): Promise<EngineContractCheck> {
   const reply = await client.executeScript(CONTRACT_CHECK_SOURCE);
@@ -53,11 +66,7 @@ export async function checkContractOnEngine(
     const report = JSON.parse(typeof raw === "string" ? raw : "") as {
       findings?: EngineFinding[];
     };
-    return {
-      findings: (report.findings ?? []).filter((f) =>
-        f.rule.startsWith("contract."),
-      ),
-    };
+    return { findings: report.findings ?? [] };
   } catch {
     return { error: "the engine answered no preflight report" };
   }

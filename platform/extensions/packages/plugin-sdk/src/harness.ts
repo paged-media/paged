@@ -120,6 +120,7 @@ import type {
   WorkerToMain,
 } from "@paged-media/plugin-api";
 
+import type { DocumentsBackend } from "./doors-documents.js";
 import { exportPdfSession } from "./doors-pdf-export.js";
 import {
   createBundleHost,
@@ -129,7 +130,6 @@ import {
   type DataProviderBackend,
   type BlobStore,
   type ClipboardBackend,
-  type DocumentsBackend,
   type NativeDocumentBackend,
   type TextSelectionBackend,
   type DocumentContextBackend,

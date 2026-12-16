@@ -220,8 +220,8 @@ exports still link. An `asset:<id>` image value is placed from those parts, in t
   the issues together, grouped by cause, record, field or page; Show goes to the frame, and the
   list keeps its place while the user fixes it. Publish opens with the output check: the records
   the output reads and the publication contract as the engine checks it (approval, blocking
-  problems), approval handed to the contract panel. Sign-off waits for a door in the public
-  contract. The six old panel ids are gone (2026-12-15): a host's profile or a saved dock
+  problems) and, once it is met, Sign off: the host asks the person, the engine signs and the
+  editor releases the document in its library (extensions ADR 1114, 2026-12-16). The six old panel ids are gone (2026-12-15): a host's profile or a saved dock
   layout that names one opens the workspace until 0.93.0.
 - **Data set tools** (the workspace's Choose records, Preview variants and Publish): a column list for a query; a batch plan per
   record, per group or as one catalog; the session formatting locale; publishing

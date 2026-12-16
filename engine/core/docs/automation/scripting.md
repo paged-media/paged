@@ -49,6 +49,7 @@ fresh.save("out/blank.idml");
 | `doc.fillTemplate(values)`                                           | `paged.fillTemplate`                             | What `paged template fill` does.                                  |
 | `doc.dataMerge(source, options?)`                                    | `paged.dataMerge`                                | What `paged data merge` does; see Production jobs.                |
 | `doc.preflight(options?)`                                            | `paged.preflight`                                | What `paged preflight` reports.                                   |
+| `doc.signOff({ by })`                                                | `paged.signOff`                                  | What `paged sign-off` does: approves the publication contract.    |
 | `doc.exportSnippet(items, path)`, `doc.placeSnippet(path, options?)` | `paged.exportSnippet`, `paged.placeSnippet`      | What `paged snippet export` and `place` do.                       |
 | `doc.activate()`, `doc.within(f)`                                    | `paged.activateDocument`, `paged.selectDocument` | Make it the active document; run `f` with `paged.*` acting on it. |
 
@@ -431,6 +432,13 @@ card.export("out/cards.pdf", { profile: "print" });
 // link, a font substituted or missing.
 const report = card.preflight({ profile: "basic" });
 if (!report.ok) console.warn(report.findings.map((f) => f.message));
+
+// The publication contract (preflight's profile `contract` checks it, without
+// approving), approved as a named person: `approved`, `awaitingSecond` where the contract asks for
+// two people, or `blocked` with the reasons and nothing written. The name is
+// recorded as typed (engine ADR 1388). A plug-in's script may not sign.
+const signed = card.signOff({ by: "Ada Reader", note: "prices checked" });
+if (signed.status === "blocked") console.warn(signed.reasons);
 
 // Page items as an IDML snippet (`.idms`) and back, on another document.
 card.exportSnippet(["textFrame:u100"], "out/headline.idms");

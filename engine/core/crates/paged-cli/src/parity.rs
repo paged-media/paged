@@ -201,6 +201,14 @@ pub const COMMANDS: &[(&str, Counterpart)] = &[
         ),
     ),
     (
+        "sign-off",
+        noted(
+            &["document.signOff", "paged.signOff"],
+            None,
+            "the command line writes the document after; a script saves it (doc.save)",
+        ),
+    ),
+    (
         "snippet export",
         script(
             &["document.exportSnippet", "paged.exportSnippet"],
@@ -513,6 +521,7 @@ pub const CAPABILITIES: &[(&str, Result<&str, &str>)] = &[
     ("paged.fillTemplate", Ok("template fill")),
     ("paged.dataMerge", Ok("data merge")),
     ("paged.preflight", Ok("preflight")),
+    ("paged.signOff", Ok("sign-off")),
     ("paged.exportSnippet", Ok("snippet export")),
     ("paged.placeSnippet", Ok("snippet place")),
     ("paged.dataBindings", Ok("data bindings")),
@@ -818,6 +827,25 @@ pub const OPTION_MAPS: &[OptionMap] = &[
                 "png",
                 "images of the candidate's pages: a script renders a document it holds (doc.render)",
             ),
+            (
+                "json",
+                "how the command prints its report; a script receives it as a value",
+            ),
+        ],
+    },
+    OptionMap {
+        flags: "sign-off",
+        host_type: "SignOffOptions",
+        fields: &[
+            ("by", &["by"]),
+            ("note", &["note"]),
+            ("at", &["at"]),
+            ("data-errors", &["dataErrors"]),
+        ],
+        unflagged: &[],
+        not_options: &[
+            ("doc", "the document: paged.open's path"),
+            ("out", "the file written: doc.save's path"),
             (
                 "json",
                 "how the command prints its report; a script receives it as a value",

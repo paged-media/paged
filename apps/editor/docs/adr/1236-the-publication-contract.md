@@ -1,6 +1,7 @@
 # ADR 1236 — The publication contract
 
 - **Status:** Accepted 2026-11-14. Amended 2026-12-13: the engine checks the contract too.
+  Amended 2026-12-16: approving is a sign-off.
 - **Scope:** `apps/canvas/src/contract/` (new: `model.ts` the record and its label, `assess.ts`
   the assessment, `source.ts` when it runs, the readiness and the issues, `actions.ts` writing
   it and the approval), `panels/contract-panel.tsx` (new: Publication contract),
@@ -79,3 +80,11 @@ profile (engine ADR 1384, with this panel's levels), so a production run and a h
 read the same answer; a candidate checks complete data from its data run. The panel reads the
 engine's report since [ADR 1244](1244-the-publication-contract-is-checked-by-the-engine.md): it
 words the engine's findings and no longer checks the document's facts itself.
+
+## Amendment (2026-12-16): approving is a sign-off
+
+Decision 4's Approve opens the sign-off dialog
+([ADR 1246](1246-signing-off-is-one-question.md)): the person who approves gives their name
+there, the engine signs (engine ADR 1388), and the approved document is released in the library as
+well as kept as the checkpoint "Approved". "Two people sign off" is a new requirement of the
+approval. Every other status clears the signatures.

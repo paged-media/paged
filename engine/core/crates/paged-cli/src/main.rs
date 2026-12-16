@@ -103,6 +103,25 @@ fn main() -> Result<()> {
             json,
             assets,
         } => paged_cli::preflight::run(&doc, &assets, profile, json),
+        Command::SignOff {
+            doc,
+            by,
+            note,
+            at,
+            data_errors,
+            out,
+            json,
+            pdf,
+            assets,
+        } => {
+            let options = paged_host_api::SignOffOptions {
+                by,
+                note,
+                at,
+                data_errors,
+            };
+            paged_cli::preflight::sign_off(&doc, &assets, &options, &out, &pdf, json)
+        }
         Command::Package {
             doc,
             out,

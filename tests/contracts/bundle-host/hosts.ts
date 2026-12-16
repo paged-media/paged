@@ -109,6 +109,7 @@ export function probeManifest(
       clipboard: "full",
       secrets: { sources: true },
       documents: { export: true, open: true },
+      publication: { signOff: true },
       workers: { max: 2 },
       wasm: [{ name: "probe", path: "wasm/probe.wasm", purpose: "compute" }],
     },

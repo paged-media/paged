@@ -195,6 +195,41 @@ pub enum Command {
         #[command(flatten)]
         assets: DocumentOptions,
     },
+    /// Sign the document's publication contract off (engine ADR 1388):
+    /// approve it as `--by`, unless the document does not meet it (a
+    /// `contract.*` error of `paged preflight --profile contract`); then the
+    /// reasons are printed, nothing is written and the command exits
+    /// non-zero. Other errors are printed and do not block. Where the contract
+    /// asks for a second person, two different names sign the same pages:
+    /// the first sign-off leaves it in review. A name is recorded as typed.
+    SignOff {
+        /// IDML or `.paged` document.
+        doc: PathBuf,
+        /// Who signs.
+        #[arg(long, value_name = "NAME")]
+        by: String,
+        /// What they say about it.
+        #[arg(long)]
+        note: Option<String>,
+        /// When, in ms since 1970 (default: now).
+        #[arg(long, value_name = "MS")]
+        at: Option<i64>,
+        /// The issues the last data run found: a contract that asks for
+        /// complete data is blocked by any. Without it the answer says the
+        /// data was not checked.
+        #[arg(long, value_name = "N")]
+        data_errors: Option<usize>,
+        /// Write the result here. The format follows the extension.
+        #[arg(short, long)]
+        out: PathBuf,
+        /// Answer JSON.
+        #[arg(long)]
+        json: bool,
+        #[command(flatten)]
+        pdf: crate::export::PdfOptions,
+        #[command(flatten)]
+        assets: DocumentOptions,
+    },
     /// Mint a blank document.
     New {
         /// A document profile the settings start from: a page size's name,

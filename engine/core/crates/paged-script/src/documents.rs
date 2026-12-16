@@ -396,7 +396,7 @@ pub(crate) fn install_jobs(
 ) -> JsResult<()> {
     use boa_engine::object::FunctionObjectBuilder;
     use boa_engine::property::PropertyDescriptor;
-    let functions: [(&str, boa_engine::NativeFunction, usize); 11] = [
+    let functions: [(&str, boa_engine::NativeFunction, usize); 12] = [
         ("dataMerge", on_document(data_merge), 2),
         ("dataBindings", on_document(data_bindings), 0),
         ("dataApply", on_document(data_apply), 1),
@@ -406,6 +406,7 @@ pub(crate) fn install_jobs(
         ("dataCompose", on_document(data_compose), 1),
         ("dataBatch", anywhere(data_batch), 1),
         ("preflight", on_document(preflight), 1),
+        ("signOff", on_document(sign_off), 1),
         ("exportSnippet", on_document(export_snippet), 2),
         ("placeSnippet", on_document(place_snippet), 2),
     ];
@@ -448,6 +449,40 @@ pub(crate) fn preflight(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsR
         .map_err(|e| throw("invalidValue", e, ctx))?,
     };
     json_value(&serde_json::to_value(report).unwrap_or_default(), ctx)
+}
+
+/// `paged.signOff(options)` → the document's publication contract approved
+/// (engine ADR 1388): `{status, by, reasons, unchecked, otherErrors,
+/// digest, signatures?}`, its approval written, one undo step, unless the status is
+/// `blocked`. Inside one document (no host) the options say when (`at`).
+pub(crate) fn sign_off(_: &JsValue, args: &[JsValue], ctx: &mut Context) -> JsResult<JsValue> {
+    let opts: paged_host_api::SignOffOptions = options(args.get_or_undefined(0), "signOff", ctx)?;
+    // A person signs: a plug-in's run asks its host, which asks them.
+    if let Some(caller) = crate::segment::run_caller() {
+        return Err(throw(
+            "refused",
+            format!(
+                "{} does not sign a publication off: a plug-in asks its host to",
+                caller.plugin
+            ),
+            ctx,
+        ));
+    }
+    let doc = doc_arg(&JsValue::undefined(), ctx)?;
+    host::touch_doc(doc);
+    let report = match with_host(|h| paged_preflight::sign_off_on_host(h, doc, &opts)) {
+        Some(Ok(report)) => report,
+        Some(Err(e)) if e.kind == paged_host_api::HostErrorKind::Invalid => {
+            return Err(throw("refused", e.message, ctx))
+        }
+        Some(Err(e)) => return Err(host_error(e, ctx)),
+        None => crate::with_model(|m| {
+            let reports = paged_preflight::Reports::of_model(m);
+            paged_preflight::sign_off::sign(m, &opts, &reports, None)
+        })
+        .map_err(|e| throw("refused", e, ctx))?,
+    };
+    json_value(&report, ctx)
 }
 
 /// `paged.exportSnippet(items, path?)` → page items of the document the

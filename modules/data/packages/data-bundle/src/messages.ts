@@ -899,4 +899,9 @@ export const OUTPUT = defineMessages("data.output", {
   awaitingApproval: "Waiting for the contract's approval.",
   setUpContract: "Set up a contract…",
   approve: "Review and approve…",
+  signOff: "Sign off…",
+  released: "Approved by {by} and released as “{name}”.",
+  signed: "Approved by {by}.",
+  awaitingSecond: "Signed by {by}. A second person signs to approve it.",
+  notSigned: "Not signed off: {reason}",
 });

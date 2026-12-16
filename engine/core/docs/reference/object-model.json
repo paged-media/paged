@@ -96,6 +96,11 @@
           "name": "preflight"
         },
         {
+          "args": "(options)",
+          "calls": "paged.signOff",
+          "name": "signOff"
+        },
+        {
           "args": "(items, path?)",
           "calls": "paged.exportSnippet",
           "name": "exportSnippet"

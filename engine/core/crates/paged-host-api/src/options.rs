@@ -756,6 +756,25 @@ pub struct PreflightOptions {
     pub profile: Option<String>,
 }
 
+/// A sign-off (engine ADR 1388): who approves the document's publication
+/// contract. `paged sign-off`'s flags fill it, a script's
+/// `doc.signOff(options)` object deserialises into it.
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(default, rename_all = "camelCase", deny_unknown_fields)]
+pub struct SignOffOptions {
+    /// Who signs: a typed name, recorded as unverified.
+    pub by: String,
+    /// What they say about it.
+    pub note: Option<String>,
+    /// When, in ms since 1970; absent, the host's clock. A caller inside one
+    /// document (no host) says it.
+    pub at: Option<i64>,
+    /// The issues the last data run found, when the caller knows them: a
+    /// contract that asks for complete data is blocked by any. Absent, the
+    /// answer says the data was not checked.
+    pub data_errors: Option<usize>,
+}
+
 /// A data merge's options (engine ADR 1350): the command line's `paged data
 /// merge` flags fill them, and a script's option object deserialises into
 /// them. Defined with the merge itself, in `paged-merge`.

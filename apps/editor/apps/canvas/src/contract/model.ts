@@ -33,6 +33,17 @@ export const CONTRACT_VERSION = 1;
 export type ApprovalStatus =
   "draft" | "in-review" | "approved" | "changes-requested";
 
+/** One signature (engine ADR 1388): who, when, on which pages. */
+export interface ContractSignature {
+  by: string;
+  at: number;
+  /** The digest of the pages signed; one on other pages does not count. */
+  digest: string;
+  /** The name is typed, not proven. */
+  verified: false;
+  note?: string;
+}
+
 export interface ContractApproval {
   status: ApprovalStatus;
   /** Who reviews it, as the team names them. */
@@ -41,6 +52,11 @@ export interface ContractApproval {
   by?: string;
   at?: number;
   note?: string;
+  /** Two different names sign before it is approved. */
+  secondPerson?: boolean;
+  /** Who signed these pages; the engine writes them, a change of status
+   *  clears them. */
+  signatures?: ContractSignature[];
 }
 
 export interface PublicationContract {
@@ -82,6 +98,28 @@ const strings = (v: unknown, max = 32): string[] =>
         .map((s) => s.trim().slice(0, 120))
         .slice(0, max)
     : [];
+
+function readSignatures(v: unknown): ContractSignature[] {
+  if (!Array.isArray(v)) return [];
+  return v.slice(0, 16).flatMap((s: unknown) =>
+    isRecord(s) &&
+    typeof s.by === "string" &&
+    typeof s.at === "number" &&
+    typeof s.digest === "string"
+      ? [
+          {
+            by: s.by.slice(0, 120),
+            at: s.at,
+            digest: s.digest,
+            verified: false as const,
+            ...(typeof s.note === "string"
+              ? { note: s.note.slice(0, 500) }
+              : {}),
+          },
+        ]
+      : [],
+  );
+}
 
 /** The contract of a label value, field by field (ADR 247): a field that
  *  cannot be read is left out, never guessed. Null when there is none. */
@@ -136,6 +174,9 @@ export function readContract(
       out.approval.at = a.at;
     if (typeof a.note === "string" && a.note.trim())
       out.approval.note = a.note.trim().slice(0, 500);
+    if (a.secondPerson === true) out.approval.secondPerson = true;
+    const signatures = readSignatures(a.signatures);
+    if (signatures.length) out.approval.signatures = signatures;
   }
   return out;
 }

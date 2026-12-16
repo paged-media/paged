@@ -38,6 +38,7 @@ import {
   writeContract,
 } from "../contract/actions";
 import type { ContractLevel } from "../contract/assess";
+import { approvePublication } from "../contract/sign-off";
 import type { ApprovalStatus, PublicationContract } from "../contract/model";
 import { useContractState } from "../contract/source";
 
@@ -76,6 +77,7 @@ const M = defineMessages("app.contractPanel", {
   changesRequested: "Changes requested",
   reviewers: "Reviewers (comma-separated)",
   by: "Your name",
+  secondPerson: "Two people sign off",
   requestReview: "Request review",
   approve: "Approve",
   requestChanges: "Request changes",
@@ -136,7 +138,7 @@ export function ContractPanel() {
     );
   const level = assessment?.readiness ?? "ready";
   const a = contract.approval;
-  const approve = (status: ApprovalStatus) =>
+  const setStatus = (status: Exclude<ApprovalStatus, "approved">) =>
     void setApprovalStatus(paged, status, by);
   return (
     <div
@@ -391,6 +393,22 @@ export function ContractPanel() {
             }
           />
         </Row>
+        <KitCheckbox
+          data-contract-second-person=""
+          checked={a.secondPerson === true}
+          onChange={(e) => {
+            // What was signed was signed under the other rule.
+            const { signatures: _, secondPerson: __, ...rest } = a;
+            write({
+              ...contract,
+              approval: e.target.checked
+                ? { ...rest, secondPerson: true }
+                : rest,
+            });
+          }}
+        >
+          {strings.t(M.secondPerson)}
+        </KitCheckbox>
         <Row label={strings.t(M.by)}>
           <input
             data-contract-by=""
@@ -405,7 +423,7 @@ export function ContractPanel() {
             type="button"
             data-contract-request-review=""
             disabled={a.status === "in-review" || a.status === "approved"}
-            onClick={() => approve("in-review")}
+            onClick={() => setStatus("in-review")}
             style={buttonStyle}
           >
             {strings.t(M.requestReview)}
@@ -414,7 +432,7 @@ export function ContractPanel() {
             type="button"
             data-contract-approve=""
             disabled={a.status === "approved" || level === "blocked"}
-            onClick={() => approve("approved")}
+            onClick={() => void approvePublication(paged)}
             style={buttonStyle}
           >
             {strings.t(M.approve)}
@@ -423,7 +441,7 @@ export function ContractPanel() {
             type="button"
             data-contract-request-changes=""
             disabled={a.status === "changes-requested" || a.status === "draft"}
-            onClick={() => approve("changes-requested")}
+            onClick={() => setStatus("changes-requested")}
             style={buttonStyle}
           >
             {strings.t(M.requestChanges)}
@@ -432,7 +450,7 @@ export function ContractPanel() {
             type="button"
             data-contract-draft=""
             disabled={a.status === "draft"}
-            onClick={() => approve("draft")}
+            onClick={() => setStatus("draft")}
             style={buttonStyle}
           >
             {strings.t(M.backToDraft)}

@@ -147,10 +147,11 @@ for (const seam of SEAMS) {
   }
 }
 
-// Any seam string in the source that nobody registered.
+// Any seam string in the source that nobody registered. The word, not an
+// identifier that starts with it (a status `awaitingSecond` is a value).
 const unregistered = [
   ...new Set(
-    [...blob.matchAll(/["'`]([^"'`\n]{0,120}awaiting[^"'`\n]{0,120})["'`]/gi)]
+    [...blob.matchAll(/["'`]([^"'`\n]{0,120}awaiting\b[^"'`\n]{0,120})["'`]/gi)]
       .map((m) => m[1].trim())
       .filter((t) => !/awaiting the user'/.test(t))
       .filter(

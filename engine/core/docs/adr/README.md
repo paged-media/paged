@@ -286,6 +286,7 @@ is not written yet.
 | [1385](1385-repeat-with-data-is-a-measured-host-operation.md) | Repeat with data is a host operation: a group's copies filled from their records, measured by the composer (`laid_out_bounds`), set in columns and rows onto added pages, a run replacing the last; `paged data compose` (PM-0023) | Accepted 2026-12-13 |
 | [1386](1386-a-production-run-releases-what-was-approved.md) | A production run releases what was approved, or withholds it and says why: a candidate, its verdict, the proof's digest, the output whole and its manifest last; `paged data publish` (PM-0023) | Accepted 2026-12-13 |
 | [1387](1387-kept-text-is-an-override-keyed-by-record.md) | Kept text is an override in the recipe, keyed by its record and reviewed when the data changes (`data.override.conflict`); `paged data override` (PM-0023) | Accepted 2026-12-13 |
+| [1388](1388-a-sign-off-is-an-engine-operation.md) | A sign-off is an engine operation (`paged sign-off`, `doc.signOff`): the contract is met, a name signs the pages, two different names where the contract asks for a second person; a name is recorded as typed; a plug-in's run is refused (PM-0023) | Accepted 2026-12-16 |
 
 Decisions made in other repositories that this engine's code rests on are listed in
 [`../README.md`](../README.md).

@@ -20,13 +20,14 @@
 // publication contract as the engine checks it (`doc.preflight`, profile
 // `contract`, engine ADR 1384; the check `paged preflight` and a data run
 // make): whether there is a contract, its approval, and what blocks the
-// output. Approving is the publication contract panel's (editor ADR 1236):
-// the check hands over to it rather than approve a second way.
+// output. Signing off asks the host (`host.publication`, extensions ADR
+// 1114), which asks the person and makes the release; setting a contract up
+// and reading what blocks it stay the contract panel's (editor ADR 1236).
 
 import { useState, type CSSProperties, type ReactElement } from "react";
 import type { BundleHost } from "@paged-media/plugin-api";
 import { space, status as statusColor } from "@paged-media/panel-kit";
-import { useStrings } from "@paged-media/strings";
+import { useStrings, type Strings } from "@paged-media/strings";
 
 import { OUTPUT as M } from "../messages";
 import type { DataSourceSession } from "../session";
@@ -104,6 +105,36 @@ async function runCheck(
   }
 }
 
+/** Ask the host for the sign-off and word its answer (null: the person
+ *  declined, and there is nothing to say). */
+async function askHost(
+  host: BundleHost,
+  session: DataSourceSession,
+  t: Strings["t"],
+): Promise<string | null> {
+  try {
+    // What the last data run left wrong: a contract that asks for complete
+    // data is not signed over it.
+    const issues = await session.dataDoor().service.issues?.();
+    const r = await host.publication.signOff(
+      issues ? { dataErrors: issues.length } : {},
+    );
+    if (r.signedOff)
+      return r.status === "awaitingSecond"
+        ? t(M.awaitingSecond, { by: r.by })
+        : r.release
+          ? t(M.released, { by: r.by, name: r.release.name })
+          : t(M.signed, { by: r.by });
+    if (r.reason === "blocked")
+      return t(M.notSigned, { reason: r.reasons.join("; ") });
+    return r.reason === "noContract" ? t(M.noContract) : null;
+  } catch (e) {
+    return t(M.notSigned, {
+      reason: e instanceof Error ? e.message : String(e),
+    });
+  }
+}
+
 export function OutputCheck({
   host,
   session,
@@ -117,6 +148,7 @@ export function OutputCheck({
   const { t } = useStrings();
   const [verdict, setVerdict] = useState<OutputVerdict | null>(null);
   const [checking, setChecking] = useState(false);
+  const [signed, setSigned] = useState<string | null>(null);
   const query =
     snapshot.output ?? session.outputQuery?.() ?? snapshot.queries[0] ?? null;
 
@@ -126,6 +158,18 @@ export function OutputCheck({
     setChecking(false);
   }
 
+  async function signOff() {
+    setSigned(null);
+    setSigned(await askHost(host, session, t));
+    await check();
+  }
+
+  const canSign =
+    host.supports("publication.signOff@1") &&
+    verdict?.kind === "checked" &&
+    verdict.approval !== null &&
+    verdict.approval !== "approved" &&
+    verdict.errors.length === 0;
   const canOpen = host.supports("shell.openPanel@1");
   const openContract = () => host.shell.openPanel(CONTRACT_PANEL_ID);
   const ready =
@@ -212,7 +256,23 @@ export function OutputCheck({
                 ? t(M.blocked, { count: verdict.errors.length })
                 : t(M.awaitingApproval)}
           </p>
-          {canOpen && verdict.approval !== "approved" && (
+          {signed !== null && (
+            <p style={note} data-data-output-signed role="status">
+              {signed}
+            </p>
+          )}
+          {canSign && (
+            <div style={row}>
+              <button
+                type="button"
+                data-data-output-sign
+                onClick={() => void signOff()}
+              >
+                {t(M.signOff)}
+              </button>
+            </div>
+          )}
+          {canOpen && !canSign && verdict.approval !== "approved" && (
             <div style={row}>
               <button
                 type="button"

@@ -276,6 +276,24 @@ describe("plugin-cli validate — capabilities.secrets (D-11)", () => {
   });
 });
 
+describe("plugin-cli validate — capabilities.publication (ADR 1114)", () => {
+  it("accepts signOff, and refuses any other key or value", () => {
+    const code = (publication: unknown) =>
+      validate({ ...base, capabilities: { publication } });
+    for (const ok of [{ signOff: true }, { signOff: false }, {}])
+      expect(code(ok).code, JSON.stringify(ok)).toBe(0);
+    for (const [bad, why] of [
+      [true, /"capabilities\.publication" must be an object/],
+      [{ signOff: "yes" }, /signOff" must be a boolean/],
+      [{ signOff: true, approve: true }, /unknown key\(s\): approve/],
+    ] as const) {
+      const r = code(bad);
+      expect(r.code, JSON.stringify(bad)).toBe(1);
+      expect(r.err).toMatch(why);
+    }
+  });
+});
+
 describe("plugin-cli validate — capabilities.documents (D-26)", () => {
   it("accepts export and open, alone or together", () => {
     for (const documents of [

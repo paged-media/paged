@@ -185,3 +185,14 @@ and the old panel side by side, once a command had opened the workspace. So the 
 - The Data overview stays registered as the object model's view of every data object (a query's
   SQL and shape, a binding's target, path, coercion and definition). Whether it folds into the
   workspace as well is open.
+
+## Amendment (2026-12-16): Publish signs off; the Data overview stays a panel of its own
+
+The door the output check waited for is there (extensions ADR 1114). Once the contract is met and
+not yet approved, the check shows Sign off instead of the way to the contract panel: the host asks
+the person ([ADR 1246](1246-signing-off-is-one-question.md)) with the number of issues the data
+still has, and the check says who signed and what was released, or why not. Setting a contract up
+and reading what blocks it stay the contract panel's.
+
+The open question above is decided: the Data overview does not fold into the workspace. The
+workspace is the order of the work, the overview the list of everything the document's data holds.

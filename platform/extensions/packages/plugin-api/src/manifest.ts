@@ -40,6 +40,7 @@ import type { MlCapability } from "./ml.js";
  *  the namespace prefix for every contribution id the bundle
  *  registers (`media.paged.draw.tool.pen`). */
 import type { PropertySchema, ValueType } from "./object-model.js";
+import type { PublicationCapability } from "./publication.js";
 
 export type PluginId = string;
 
@@ -233,6 +234,9 @@ export interface PluginCapabilities {
    * edits). An absent field denies that door.
    */
   documents?: DocumentsCapability;
+  /** The PUBLICATION door's grant (ADR 1114, `host.publication`): `signOff`
+   *  lets the plug-in ask; the host asks the person, who signs. */
+  publication?: PublicationCapability;
   /**
    * GPU (WebGPU) usage the bundle declares (I-07 / C-1 Stage B — the
    * buildable, realm-local half; ADR-018). DECLARE-ONLY: this does NOT hand

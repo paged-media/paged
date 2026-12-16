@@ -50,10 +50,11 @@ use paged_host_api::{
 use paged_renderer::{DiagnosticCode, Severity};
 use serde::{Deserialize, Serialize};
 
-pub use paged_host_api::PreflightOptions;
+pub use paged_host_api::{PreflightOptions, SignOffOptions};
 
 pub mod contract;
 pub mod data;
+pub mod sign_off;
 
 /// The profiles paged offers, by name.
 pub const PROFILES: &[(&str, &str)] = &[
@@ -127,6 +128,21 @@ pub fn on_host<H: DocumentHost + ?Sized>(
     profile_of(options).map_err(invalid)?;
     let reports = Reports::of_host(host, doc)?;
     preflight(host.model(doc)?, options, &reports).map_err(invalid)
+}
+
+/// Sign the publication contract of the document `doc` names off, on
+/// `host`'s links, fonts and clock (engine ADR 1388): its approval is
+/// written to the document, one undo step, unless something stands in the
+/// way. Answers [`sign_off::sign_off`]'s report.
+pub fn sign_off_on_host<H: DocumentHost + ?Sized>(
+    host: &mut H,
+    doc: DocHandle,
+    options: &SignOffOptions,
+) -> Result<serde_json::Value, HostError> {
+    let invalid = |e: String| HostError::new(HostErrorKind::Invalid, e);
+    let reports = Reports::of_host(host, doc)?;
+    let now = host.now_ms() as i64;
+    sign_off::sign(host.model(doc)?, options, &reports, Some(now)).map_err(invalid)
 }
 
 /// How bad a finding is.

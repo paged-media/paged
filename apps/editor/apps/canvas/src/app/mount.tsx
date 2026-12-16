@@ -186,8 +186,7 @@ import imageDecodeWorkerUrl from "@paged-media/image/decode-worker?worker&url";
 // from a third of a second to most of a minute on a noisy photograph.
 // @ts-ignore — `?worker&url` is a Vite affordance (string URL).
 import drawTraceWorkerUrl from "@paged-media/draw/trace-worker?worker&url";
-import { ConsentDialog } from "../ConsentDialog";
-import { SecretPromptDialog } from "../SecretPromptDialog";
+import { HostPrompts } from "../host-prompts";
 import { CoreCommandDialog } from "../core-command-dialog";
 import {
   FIND_COMMANDS,
@@ -2249,8 +2248,7 @@ function CanvasAppRoot() {
       <InstanceBridge />
       <CanvasContextMenuHost />
       <PluginBundles />
-      <ConsentDialog controller={instance.services.consent.controller} />
-      <SecretPromptDialog controller={instance.services.secrets.controller} />
+      <HostPrompts services={instance.services} />
       <CoreCommandDialog />
       <GlobalLightDialog />
       <ViewPreferencesDialog />

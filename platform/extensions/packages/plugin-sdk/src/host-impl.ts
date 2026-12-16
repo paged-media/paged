@@ -68,8 +68,6 @@ import type {
   MediaSurface,
   MediaItem,
   NativeDocumentSurface,
-  DocumentsSurface,
-  OpenDocumentResult,
   BundleHost,
   CommandContribution,
   ClipboardSurface,
@@ -213,7 +211,14 @@ import {
   type MlBackend,
 } from "./doors-ml.js";
 import { documentChangeOf } from "./document-change.js";
-import { exportPdfSession } from "./doors-pdf-export.js";
+import {
+  createDocumentsSurface,
+  type DocumentsBackend,
+} from "./doors-documents.js";
+import {
+  createPublicationSurface,
+  type PublicationBackend,
+} from "./doors-publication.js";
 import { mediaExtension, sha256Name } from "./media-names.js";
 import { bundleHostModel } from "./model.js";
 import { foreignLabelKey } from "./labels.js";
@@ -1086,28 +1091,6 @@ export interface NativeDocumentBackend {
 }
 
 /**
- * D-26 — the backend the editor injects to back `host.documents`. The SDK
- * owns the capability gate (`capabilities.documents.export` / `.open`); the
- * backend owns the IO AND the unsaved-edits decision: `open` must ask the
- * user (host UI) before discarding a dirty active document and answer
- * `{ opened: false, reason: "declined" }` when they keep it. `requester`
- * is filled by the SDK from the calling bundle's manifest (not from the
- * plugin's arguments), so the prompt can name who is asking. No backend →
- * both doors reject and `supports("documents.open@1")` /
- * `supports("documents.exportPaged@1")` are false.
- */
-export interface DocumentsBackend {
-  exportPaged(): Promise<Uint8Array>;
-  open(
-    bytes: Uint8Array,
-    request: {
-      name: string | null;
-      requester: { id: string; name: string };
-    },
-  ): Promise<OpenDocumentResult>;
-}
-
-/**
  * v70 — the backend the editor injects to back `host.viewport`'s page
  * members. The editor owns the camera and the page layout, so it answers
  * which page is active and moves the camera to one. No backend →
@@ -1889,6 +1872,9 @@ export interface CreateBundleHostOptions {
    *  `supports("documents.exportPaged@1")` / `supports("documents.open@1")`
    *  answer true. When absent, both doors reject. */
   documents?: DocumentsBackend;
+  /** ADR 1114 — how the host asks the person to sign a publication off
+   *  (`supports("publication.signOff@1")`). Absent, the door rejects. */
+  publication?: PublicationBackend;
   /** v70 — page navigation for `host.viewport` (`goToPage`,
    *  `activePage`, `onDidChangeActivePage`). When present,
    *  `supports("viewport.pages@1")` is true. */
@@ -6032,70 +6018,17 @@ export function createBundleHost(
     },
   };
 
-  // ----------------------------------------------------- documents
-  // D-26 — serialize the active document / replace it with plugin-built
-  // bytes. Both doors THROW on an undeclared use in 'enforce' (a manifest
-  // bug) and warn+proceed in 'warn', like nativeDocument. The unsaved-edits
-  // prompt is the BACKEND's (host UI); the SDK passes the requester from the
-  // manifest so the prompt names the bundle, and copies the bytes so a
-  // host that transfers buffers cannot detach the caller's array.
-  const documentsBackend = options?.documents;
-  const documents: DocumentsSurface = {
-    // The PDF export door: the engine's export session over the editor's
-    // client, no backend needed (`doors-pdf-export.ts`, the one loop).
-    async exportPdf(pdfOptions, hooks) {
-      requireDeclared(
-        hasDocuments("export"),
-        "documents.exportPdf",
-        "capabilities.documents.export must be declared",
-      );
-      return exportPdfSession(
-        (message) => getEditor().client.send(message),
-        pdfOptions,
-        hooks,
-      );
-    },
-    async exportPaged() {
-      requireDeclared(
-        hasDocuments("export"),
-        "documents.exportPaged",
-        "capabilities.documents.export must be declared",
-      );
-      if (!documentsBackend) {
-        throw new Error(
-          "host.documents.exportPaged: the host wired no documents backend " +
-            '(supports("documents.exportPaged@1") is false)',
-        );
-      }
-      return documentsBackend.exportPaged();
-    },
-    async open(bytes, opts) {
-      requireDeclared(
-        hasDocuments("open"),
-        "documents.open",
-        "capabilities.documents.open must be declared",
-      );
-      if (!documentsBackend) {
-        throw new Error(
-          "host.documents.open: the host wired no documents backend " +
-            '(supports("documents.open@1") is false)',
-        );
-      }
-      if (!(bytes instanceof Uint8Array) || bytes.byteLength === 0) {
-        throw new Error(
-          "host.documents.open: bytes must be a non-empty Uint8Array",
-        );
-      }
-      const name =
-        typeof opts?.name === "string" && opts.name.trim() !== ""
-          ? opts.name.trim()
-          : null;
-      return documentsBackend.open(bytes.slice(), {
-        name,
-        requester: { id: manifest.id, name: manifest.name },
-      });
-    },
-  };
+  const documents = createDocumentsSurface(
+    options?.documents,
+    manifest,
+    requireDeclared,
+    (message) => getEditor().client.send(message),
+  );
+  const publication = createPublicationSurface(
+    options?.publication,
+    manifest,
+    requireDeclared,
+  );
 
   // ----------------------------------------------------- clipboard
   // The capability-gated SYSTEM-clipboard door (K-6 / S-14). Read/write a
@@ -6773,6 +6706,7 @@ export function createBundleHost(
     featureSet.add("documents.exportPaged@1");
     featureSet.add("documents.open@1");
   }
+  if (options?.publication) featureSet.add("publication.signOff@1");
   if (options?.workers) {
     // The workers door always exists (no-worker fallback: spawn rejects);
     // this flag means a real WorkerBackend is wired, so a bundle can
@@ -6899,6 +6833,7 @@ export function createBundleHost(
     media,
     nativeDocument,
     documents,
+    publication,
     network,
     dataProviders,
     data,

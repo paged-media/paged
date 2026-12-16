@@ -571,6 +571,42 @@ fn preflight() {
 }
 
 #[test]
+#[allow(non_snake_case)] // the `__feat__<id>` suffix links the test to its cockpit feature
+fn sign_off__feat__data_sign_off() {
+    covers!("cli:paged sign-off", "script:paged.signOff");
+    let fx = Fx::new("conformance-sign-off");
+    fx.run(&["new", "-o", "blank.paged"]).code(0);
+    script(
+        &fx,
+        r#"const d = paged.open("blank.paged");
+           paged.setDocumentMetadata("x-paged:contract", JSON.stringify({ v: 1, data: {
+             standard: "pdf17",
+             approval: { status: "draft", reviewers: [], secondPerson: true } } }));
+           d.save("draft.paged");"#,
+    );
+    let sign = |doc: &str, by: &str, at: &str, out: &str| {
+        fx.run(&["sign-off", doc, "--by", by, "--at", at, "-o", out, "--json"])
+            .code(0)
+            .json()
+    };
+    let first = sign("draft.paged", "Ada Reader", "1797410714241", "one.paged");
+    assert_eq!(first["status"], "awaitingSecond");
+    let cli = sign("one.paged", "Ben Writer", "1797410714242", "cli.paged");
+    assert_eq!(cli["status"], "approved");
+    let out = script(
+        &fx,
+        r#"const d = paged.open("draft.paged");
+           d.signOff({ by: "Ada Reader", at: 1797410714241 });
+           const r = d.signOff({ by: "Ben Writer", at: 1797410714242 });
+           d.save("script.paged");
+           console.log(JSON.stringify(r));"#,
+    );
+    let ours: serde_json::Value = serde_json::from_str(&out[0]).unwrap();
+    assert_eq!(numbers_as_f64(ours), numbers_as_f64(cli));
+    same_file(&fx, "cli.paged", "script.paged");
+}
+
+#[test]
 fn snippets() {
     covers!(
         "cli:paged snippet export",

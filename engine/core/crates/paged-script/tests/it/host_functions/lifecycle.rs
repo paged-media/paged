@@ -359,6 +359,46 @@ fn preflight() {
     assert!(e.contains("invalidOptions"), "{e}");
 }
 
+/// Engine ADR 1388, inside one document: no clock, so the script says when.
+#[test]
+fn sign_off() {
+    covers!("script:paged.signOff");
+    let (mut m, ..) = with_story("Hello");
+    let contract = |approval: &str| {
+        format!(
+            r#"paged.setDocumentMetadata("x-paged:contract",
+                JSON.stringify({{ v: 1, data: {{ standard: "pdf17", approval: {approval} }} }}));"#
+        )
+    };
+    let e = err(&mut m, r#"paged.signOff({ by: "Ada", at: 1 })"#);
+    assert!(e.contains("no publication contract"), "{e}");
+    ok(
+        &mut m,
+        &contract(r#"{ status: "draft", reviewers: [], secondPerson: true }"#),
+    );
+    let e = err(&mut m, r#"paged.signOff({ by: "Ada" })"#);
+    assert!(e.contains("no clock"), "{e}");
+    let sign = |m: &mut _, by: &str| {
+        json_of(&ok(
+            m,
+            &format!(r#"JSON.stringify(paged.signOff({{ by: "{by}", at: 1797410714241 }}))"#),
+        ))
+    };
+    assert_eq!(sign(&mut m, "Ada")["status"], "awaitingSecond");
+    let r = sign(&mut m, "Ben");
+    assert_eq!(r["status"], "approved");
+    assert_eq!(r["signatures"][1]["verified"], false);
+    assert_eq!(r["signatures"][1]["at"], 1_797_410_714_241_i64);
+    let e = err(&mut m, r#"paged.signOff({ name: "Ada" })"#);
+    assert!(e.contains("invalidOptions"), "{e}");
+    // A plug-in's run does not sign: its host asks the person.
+    let e = err(
+        &mut m,
+        r#"paged.runAs("com.example.plugin"); paged.signOff({ by: "Ada", at: 2 })"#,
+    );
+    assert!(e.contains("asks its host"), "{e}");
+}
+
 #[test]
 fn export_snippet() {
     covers!("script:paged.exportSnippet");

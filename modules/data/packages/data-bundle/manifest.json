@@ -18,6 +18,9 @@
       "export": true,
       "open": true
     },
+    "publication": {
+      "signOff": true
+    },
     "clipboard": "none",
     "wasm": [
       {

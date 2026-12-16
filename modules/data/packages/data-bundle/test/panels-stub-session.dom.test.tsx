@@ -1234,8 +1234,9 @@ describe("the data workspace's review list [data.workspace]", () => {
 // publication contract as the engine's preflight (profile contract) reports
 // it; approving is handed to the contract panel.
 describe("the data workspace's output check [data.workspace]", () => {
-  async function checkWith(report: unknown) {
+  async function checkWith(report: unknown, signOff?: () => unknown) {
     const opened: string[] = [];
+    const asked: unknown[] = [];
     const went: string[] = [];
     const profiles: unknown[] = [];
     const outputHost = {
@@ -1250,10 +1251,17 @@ describe("the data workspace's output check [data.workspace]", () => {
         }),
       },
       shell: { openPanel: (id: string) => opened.push(id) },
+      publication: {
+        signOff: async (request: unknown) => {
+          asked.push(request);
+          return signOff?.();
+        },
+      },
     } as unknown as BundleHost;
     const session = stubSession(
       {
         outputQuery: () => "lighting",
+        dataDoor: () => ({ service: { issues: async () => [{}, {}] } }),
       } as unknown as Partial<DataSourceSession>,
       { queries: ["products", "lighting"], output: "lighting" },
     );
@@ -1273,7 +1281,7 @@ describe("the data workspace's output check [data.workspace]", () => {
       await new Promise<void>((r) => setTimeout(r, 0));
     });
     expect(profiles).toEqual([{ profile: "contract" }]);
-    return { v, opened, went };
+    return { v, opened, went, asked };
   }
 
   it("with no contract: says so, is not blocked, and offers to set one up", async () => {
@@ -1292,6 +1300,59 @@ describe("the data workspace's output check [data.workspace]", () => {
     fireEvent.click(v.need("data-data-output-contract"));
     expect(opened).toEqual([CONTRACT_PANEL_ID]);
   });
+
+  const inReview = {
+    findings: [
+      {
+        rule: "contract.approval",
+        severity: "info",
+        message: "in review",
+        detail: { status: "in-review", reviewers: [] },
+      },
+    ],
+    rules: [],
+  };
+  it.each([
+    [
+      "released",
+      {
+        signedOff: true,
+        status: "approved",
+        by: "Ada Reader",
+        release: { name: "spring", commit: "c" },
+      },
+      "Approved by Ada Reader and released as “spring”.",
+    ],
+    [
+      "waiting for the second person",
+      {
+        signedOff: true,
+        status: "awaitingSecond",
+        by: "Ada Reader",
+        release: null,
+      },
+      "Signed by Ada Reader. A second person signs to approve it.",
+    ],
+    [
+      "blocked",
+      { signedOff: false, reason: "blocked", reasons: ["no bleed", "RGB"] },
+      "Not signed off: no bleed; RGB",
+    ],
+    ["declined", { signedOff: false, reason: "declined", reasons: [] }, null],
+  ])(
+    "met and not approved: Sign off asks the host with the data's issues, and says it is %s",
+    async (_, answer, says) => {
+      const { v, opened, asked } = await checkWith(inReview, () => answer);
+      await act(async () => {
+        fireEvent.click(v.need("data-data-output-sign"));
+        await new Promise<void>((r) => setTimeout(r, 0));
+      });
+      expect(asked).toEqual([{ dataErrors: 2 }]);
+      expect(v.find("data-data-output-signed")?.textContent ?? null).toBe(says);
+      expect(v.find("data-data-output-contract")).toBeNull();
+      expect(opened).toEqual([]);
+    },
+  );
 
   it("not approved, with a problem: names it, blocks, and hands approval to the contract panel", async () => {
     const { v, opened, went } = await checkWith({

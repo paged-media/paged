@@ -248,6 +248,9 @@
     preflight(options) {
       return within(this, () => paged.preflight(options));
     }
+    signOff(options) {
+      return within(this, () => paged.signOff(options));
+    }
     exportSnippet(items, path) {
       const list = (Array.isArray(items) ? items : [items]).map((i) =>
         i && typeof i === "object" ? i.address : i,

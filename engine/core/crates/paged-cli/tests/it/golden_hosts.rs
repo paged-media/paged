@@ -1150,6 +1150,60 @@ fn preflight() {
         .golden("paged preflight", "blank");
 }
 
+/// Engine ADR 1388: one name approves; a contract the document breaks, or
+/// one that is not there, is not signed and nothing is written.
+#[test]
+fn sign_off() {
+    covers!("cli:paged sign-off");
+    let fx = Fx::new("sign-off");
+    fx.blank("blank.paged");
+    let contract = |contract: &str, out: &str| {
+        fx.write(
+            "contract.js",
+            format!(
+                r#"const d = paged.open("blank.paged");
+                   paged.setDocumentMetadata("x-paged:contract", JSON.stringify({{ v: 1, data: {contract} }}));
+                   d.save("{out}");"#
+            ),
+        );
+        fx.run(&["script", "contract.js"]).code(0);
+    };
+    let draft = r#"approval: { status: "draft", reviewers: [] }"#;
+    contract(
+        &format!(r#"{{ standard: "pdf17", {draft} }}"#),
+        "draft.paged",
+    );
+    contract(
+        &format!(r#"{{ standard: "pdf17", page: {{ widthPt: 10, heightPt: 10 }}, {draft} }}"#),
+        "broken.paged",
+    );
+    fx.help("paged sign-off");
+    fx.run(&["sign-off"])
+        .code(2)
+        .golden("paged sign-off", "usage-no-document");
+    let sign = |doc: &str, code: i32, name: &str| {
+        fx.run(&[
+            "sign-off",
+            doc,
+            "--by",
+            "Ada Reader",
+            "--at",
+            "1000",
+            "-o",
+            "signed.paged",
+        ])
+        .code(code)
+        .golden("paged sign-off", name);
+    };
+    sign("blank.paged", 1, "no-contract");
+    sign("broken.paged", 1, "blocked");
+    assert!(
+        !fx.path("signed.paged").exists(),
+        "a blocked sign-off writes nothing"
+    );
+    sign("draft.paged", 0, "approved");
+}
+
 #[test]
 fn data_merge() {
     covers!("cli:paged data merge");

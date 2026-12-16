@@ -22,8 +22,9 @@
 // and travels with it; its readiness shows in the header beside the save
 // status and reacts as the document changes — a page that no longer has
 // the contract's size blocks it, as an issue on that page, and Undo makes it
-// ready again; approving is an explicit action, one undo step, and keeps
-// the approved state as a checkpoint; an edit after the approval says so.
+// ready again; approving asks who signs (editor ADR 1246), is one undo step,
+// keeps the approved state as a checkpoint and releases it in the library; an
+// edit after the approval says so.
 
 import { expect, test, type Page } from "@playwright/test";
 import { covers } from "@paged-media/test-kit";
@@ -102,12 +103,16 @@ test.describe("PX8 — the living publication contract", () => {
 
     // Approve: one undo step, the approved state kept as a checkpoint.
     await invoke(page, "paged.panel.show.paged.publication-contract");
-    await panel.locator("[data-contract-by]").fill("Art desk");
+    const signOff = page.locator("[data-sign-off]");
     await expectUndoSteps(
       page,
       1,
       async () => {
         await panel.locator("[data-contract-approve]").click();
+        await expect(signOff.locator("[data-sign-off-sign]")).toBeDisabled();
+        await signOff.locator("[data-sign-off-by]").fill("Art desk");
+        await signOff.locator("[data-sign-off-release]").fill("spring 2027");
+        await signOff.locator("[data-sign-off-sign]").click();
         await expect(panel.locator("[data-contract-approval]")).toHaveAttribute(
           "data-contract-approval",
           "approved",
@@ -123,6 +128,9 @@ test.describe("PX8 — the living publication contract", () => {
     await expect(page.locator('[data-checkpoint-kind="approved"]')).toHaveCount(
       1,
     );
+    await expect(
+      page.locator("[data-library-version]").filter({ hasText: "spring-2027" }),
+    ).toHaveCount(1);
     // An edit after the approval: the approval is for an earlier state.
     await page.evaluate(async (storyId) => {
       await (globalThis as unknown as Win).__canvas.client.mutate({

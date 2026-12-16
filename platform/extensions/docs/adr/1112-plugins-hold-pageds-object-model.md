@@ -84,6 +84,8 @@ the model's kind where the address alone does not. A plug-in keeps a reference a
 - A document: `handle`, `name`, `path`, `modified`, `pageCount`, `save`, `saveCopy`, `close`,
   `export`, `render`, `package`, `fillTemplate`, `activate`, `object(address)`. A script's
   `Document.within(f)` has no counterpart: every call of `host.model` names its document already.
+  `Document.signOff` has none either (2026-12-16): a plug-in asks the host for a sign-off
+  ([ADR 1114](1114-a-plug-in-asks-for-a-sign-off.md)).
 
 Every answer is a Promise: a member the script reads as a property (`isValid`, `length`,
 `properties`, a document's `name`) is a property whose value is a Promise. A row is read with

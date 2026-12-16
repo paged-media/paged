@@ -476,6 +476,7 @@ function validateManifest(manifest, manifestDir) {
             "workers",
             "secrets",
             "documents",
+            "publication",
             "gpu",
           ].includes(key)
         ) {
@@ -720,6 +721,22 @@ function validateManifest(manifest, manifestDir) {
               err(`"capabilities.documents.${k}" must be a boolean`);
             }
           }
+        }
+      }
+      // ADR 1114: the publication door — { signOff?: boolean }. Closed
+      // object vocabulary, hand-mirrors the schema.
+      if (caps.publication !== undefined) {
+        const p = caps.publication;
+        if (typeof p !== "object" || p === null || Array.isArray(p)) {
+          err(`"capabilities.publication" must be an object`);
+        } else {
+          const extra = Object.keys(p).filter((k) => k !== "signOff");
+          if (extra.length)
+            err(
+              `"capabilities.publication" unknown key(s): ${extra.join(", ")}`,
+            );
+          if (p.signOff !== undefined && typeof p.signOff !== "boolean")
+            err(`"capabilities.publication.signOff" must be a boolean`);
         }
       }
       // I-07 / C-1 Stage B (realm-local; ADR-018): the WebGPU usage

@@ -65,6 +65,7 @@ pub use fs::{DirEntry, EntryKind, FileStat, MemFs, SandboxFs};
 pub use options::{
     DataApplyOptions, DataComposeOptions, DataMergeOptions, DataOverrideOptions, FontBinding,
     OpenOptions, PackageOptions, PdfExportOptions, PlaceOptions, PreflightOptions, RenderOptions,
+    SignOffOptions,
 };
 pub use paged_canvas::template::TemplateFieldValue;
 pub use paged_canvas::CanvasModel;

@@ -112,9 +112,11 @@ describe("host.model on the real engine", () => {
     for (const m of MODEL_MEMBERS["collection"]!)
       expect(m in doc.pages).toBe(true);
     // `within` selects the document for the calls a function makes; every
-    // call of host.model names its document already.
-    for (const m of MODEL_MEMBERS["document"]!.filter((x) => x !== "within"))
-      expect(m in doc).toBe(true);
+    // call of host.model names its document already. `signOff` is a
+    // person's: a plug-in asks for it (`host.publication`, ADR 1114).
+    const absent = new Set(["within", "signOff"]);
+    for (const m of MODEL_MEMBERS["document"]!)
+      expect([m, m in doc]).toEqual([m, !absent.has(m)]);
     for (const f of MODEL_MEMBERS["documents"]!)
       expect(f.replace(/^paged\./, "") in host.model).toBe(true);
     for (const [kind, row] of Object.entries(MODEL_KINDS)) {

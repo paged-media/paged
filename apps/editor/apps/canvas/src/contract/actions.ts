@@ -20,8 +20,7 @@
 // Writing the publication contract (editor ADR 1236): every change is one
 // document change (one undo step) through the document label; a new
 // contract starts from what the document is; an approval status changes
-// only by an explicit action, and an approval keeps the state it approved
-// as a checkpoint ("Approved", editor ADR 1234).
+// only by an explicit action. Approving is a sign-off (`sign-off.ts`).
 
 import type { PageSummary } from "@paged-media/client";
 import {
@@ -31,7 +30,6 @@ import {
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
 
-import { keepCheckpoint } from "../checkpoints/checkpoints";
 import {
   contractMutation,
   contractOfMeta,
@@ -42,11 +40,6 @@ import {
 const M = defineMessages("app.contractActions", {
   write: "change the publication contract",
   refused: "the engine refused the change",
-  approve: "approve the publication",
-  approved: "Approved: kept as the checkpoint “{name}”.",
-  approvedNoCheckpoint:
-    "Approved. Save the document to keep the approved state as a checkpoint.",
-  checkpoint: "Approved",
 });
 
 /** Write `contract` (null: remove it). One undo step; false when refused. */
@@ -106,38 +99,19 @@ export async function contractFromDocument(
   };
 }
 
-/** Change the approval status: an explicit action, one undo step. An
- *  approval keeps the approved state as a checkpoint. */
+/** Change the approval status to one that is no approval: an explicit
+ *  action, one undo step, and what was signed no longer counts. An approval
+ *  is a sign-off (`sign-off.ts`). */
 export async function setApprovalStatus(
-  paged: PagedEditor,
-  status: ApprovalStatus,
+  paged: Pick<PagedEditor, "client" | "scope">,
+  status: Exclude<ApprovalStatus, "approved">,
   by: string,
 ): Promise<boolean> {
   const current = contractOfMeta(await paged.client.documentMeta());
   if (!current) return false;
-  const next: PublicationContract = {
-    ...current,
-    approval: {
-      ...current.approval,
-      status,
-      ...(by.trim() ? { by: by.trim() } : {}),
-      at: Date.now(),
-    },
-  };
-  if (!by.trim()) delete next.approval.by;
-  const ok = await writeContract(paged, next);
-  if (!ok || status !== "approved") return ok;
-  const name = t(M.checkpoint);
-  const kept = await keepCheckpoint(paged, name, "approved").then(
-    () => true,
-    () => false,
-  );
-  operationFeedbackOf(paged.scope).report({
-    action: t(M.approve),
-    outcome: "success",
-    title: kept ? t(M.approved, { name }) : t(M.approvedNoCheckpoint),
-    key: "paged.contract|approve",
-    source: "paged.contract",
-  });
-  return true;
+  const approval = { ...current.approval, status, at: Date.now() };
+  delete approval.signatures;
+  if (by.trim()) approval.by = by.trim();
+  else delete approval.by;
+  return writeContract(paged, { ...current, approval });
 }

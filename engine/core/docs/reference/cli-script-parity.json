@@ -66,6 +66,10 @@
       "function": "paged.preflight"
     },
     {
+      "command": "sign-off",
+      "function": "paged.signOff"
+    },
+    {
       "command": "snippet export",
       "function": "paged.exportSnippet"
     },
@@ -554,6 +558,18 @@
           "paged.preflight"
         ],
         "note": ""
+      }
+    },
+    {
+      "command": "sign-off",
+      "counterpart": {
+        "conformance": null,
+        "kind": "script",
+        "members": [
+          "document.signOff",
+          "paged.signOff"
+        ],
+        "note": "the command line writes the document after; a script saves it (doc.save)"
       }
     },
     {
@@ -1757,6 +1773,51 @@
       "fields": [
         {
           "fields": [
+            "by"
+          ],
+          "flag": "by"
+        },
+        {
+          "fields": [
+            "note"
+          ],
+          "flag": "note"
+        },
+        {
+          "fields": [
+            "at"
+          ],
+          "flag": "at"
+        },
+        {
+          "fields": [
+            "dataErrors"
+          ],
+          "flag": "data-errors"
+        }
+      ],
+      "flags": "sign-off",
+      "hostType": "SignOffOptions",
+      "notOptions": [
+        {
+          "flag": "doc",
+          "reason": "the document: paged.open's path"
+        },
+        {
+          "flag": "out",
+          "reason": "the file written: doc.save's path"
+        },
+        {
+          "flag": "json",
+          "reason": "how the command prints its report; a script receives it as a value"
+        }
+      ],
+      "unflagged": []
+    },
+    {
+      "fields": [
+        {
+          "fields": [
             "binding"
           ],
           "flag": "binding"
@@ -2258,10 +2319,10 @@
     }
   ],
   "summary": {
-    "capabilities": 34,
-    "capabilitiesWithACommand": 28,
-    "commands": 80,
-    "pairs": 56,
+    "capabilities": 35,
+    "capabilitiesWithACommand": 29,
+    "commands": 81,
+    "pairs": 57,
     "pending": 2,
     "process": 22
   }

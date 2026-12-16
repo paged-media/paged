@@ -83,7 +83,6 @@ import type {
 } from "./editor.js";
 import type { MediaItem, MediaKind, MediaSource, SceneLayer } from "./wire.js";
 import type { ExportPdfWireOptions, PreflightFinding } from "./wire.js";
-
 import type { AssetSurface } from "./assets.js";
 import type {
   BindingProvider,
@@ -92,6 +91,7 @@ import type {
 import type { ClipboardSurface } from "./clipboard.js";
 import type { MlSurface } from "./ml.js";
 import type { ModelDoor } from "./model.js";
+import type { PublicationDoor } from "./publication.js";
 import type {
   DataAssetColumn,
   DataAssetColumnDef,
@@ -3821,7 +3821,7 @@ export interface StringsSurface {
   t(key: string, params?: MessageParams): string;
 }
 
-export interface BundleHost extends ModelDoor {
+export interface BundleHost extends ModelDoor, PublicationDoor {
   /** The bundle's own manifest (read-only). */
   readonly manifest: PluginManifest;
   readonly log: PluginLogger;

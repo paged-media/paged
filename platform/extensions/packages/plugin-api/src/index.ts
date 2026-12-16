@@ -131,6 +131,15 @@ export type {
   ModelSurface,
   ModelDoor,
 } from "./model.js";
+
+// The publication door (ADR 1114).
+export type {
+  PublicationCapability,
+  PublicationDoor,
+  PublicationSurface,
+  SignOffRequest,
+  SignOffResult,
+} from "./publication.js";
 export type * from "./model.generated.js";
 
 export type { BlendModeInfo } from "./blend-modes.js";

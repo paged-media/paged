@@ -202,6 +202,16 @@
             }
           }
         },
+        "publication": {
+          "type": "object",
+          "description": "Publication door (ADR 1114; host.publication). 'signOff' lets the plugin ask the host to sign the open document's publication off; the host asks the person, who signs or declines. An absent field denies the door.",
+          "additionalProperties": false,
+          "properties": {
+            "signOff": {
+              "type": "boolean"
+            }
+          }
+        },
         "gpu": {
           "type": "object",
           "description": "WebGPU usage declaration (I-07 / C-1 Stage B realm-local; ADR-018). DECLARE-ONLY: no GPUDevice is handed to the bundle — it legitimizes the realm-local WebGPU usage the bundle already does in its own JS realm (paged.image Engine-B). realm:\"bundle\" is the only value accepted today; realm:\"shared\" (future host-device-sharing) is reserved and REJECTED until the zero-copy walls lift. No requestGpuDevice surface exists.",

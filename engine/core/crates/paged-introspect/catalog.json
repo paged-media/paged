@@ -1856,6 +1856,13 @@
       "summary": "Preflight (engine ADR 1352) the document the call acts on against a profile (PreflightOptions: profile, default basic — InDesign's [Basic] checks: missing and modified links, missing fonts, overset text, unresolved variables — and the engine's render findings and a template's findings). findings name each problem's rule, severity, item, story and page; rules say which rules were checked and which could not be, and why. What `paged preflight` prints."
     },
     {
+      "name": "paged.signOff",
+      "params": "(options)",
+      "returns": "{status, by, reasons, unchecked, otherErrors, digest, signatures?} JSON",
+      "kind": "document",
+      "summary": "Sign the publication contract of the document the call acts on off (engine ADR 1388), with SignOffOptions: by (who signs; a typed name, recorded as unverified), note, at (ms since 1970; absent, the host's clock; a script inside one document says it) and dataErrors (the issues the last data run found, when known). status is approved; awaitingSecond, where the contract asks for a second person (approval.secondPerson) and one name has signed these pages; or blocked, with reasons (what the document does not meet, the contract.* errors of the contract preflight profile), and nothing is written. unchecked names what the contract asks for and this check could not see; otherErrors the errors the contract says nothing about, which do not block. Each signature keeps the digest of the pages it saw; one on pages that have changed since no longer counts. One undo step. What `paged sign-off` does."
+    },
+    {
       "name": "paged.exportSnippet",
       "params": "(items, path?)",
       "returns": "snippet text | {path, bytes} JSON",

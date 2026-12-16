@@ -54,6 +54,7 @@ paged digest  <doc> [--compact]           # the verification oracle, as JSON
 paged session                       # the paged-run NDJSON protocol
 paged serve   [--port N] [--instances N] [--queue N]   # paged's HTTP API (also: engine-serve)
 paged links   list <doc> [--json] | relink <doc> <link> <file> -o <f> | embed <doc> [link]… -o <f>
+paged sign-off <doc> --by NAME [--note T] [--json] -o <f>   # approve the publication contract
 paged fonts   <doc> [--json]                         # what serves each font: the missing-font report
 paged ids     serve -port N | wsdl | run <script> | converter   # InDesign Server compatibility
 ```
