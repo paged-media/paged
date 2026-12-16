@@ -343,6 +343,21 @@ fn write(session: &mut Session, run: &mut ApplyRun<'_>) -> Result<Value> {
         }
     }
     write_placements(session, &moved)?;
+    // A text kept in one record of what shows many stands until it is
+    // reviewed (engine ADR 1387).
+    for c in data.kept_conflicts() {
+        let mut row = Applied::new(c.binding.as_str(), "failed").because(format!(
+            "the data changed since the text of {} was kept for {} (it was {:?}, it is {:?}): \
+             review it",
+            c.field,
+            c.key,
+            c.source.unwrap_or_default(),
+            c.now.unwrap_or_default()
+        ));
+        row.code = Some("overrideConflict");
+        row.key = Some(c.key.to_string());
+        applied.push(row);
+    }
     // Last, the repeat layouts the recipe keeps, composed again over the
     // run's records (engine ADR 1385).
     let layouts = super::compose::compose_kept(
@@ -553,7 +568,12 @@ fn write_placements(
 /// (its key, record, or where the binding is placed), or none.
 #[derive(Debug, Clone)]
 pub struct OverrideSpec {
+    /// The binding; with `field`, a repeated group or a catalogue's page
+    /// too.
     pub binding: String,
+    /// The field of one record of what shows many (a table's column, a
+    /// record flow's, a repeated group's or a catalogue's field).
+    pub field: Option<String>,
     /// The text to keep; `None` clears the override there.
     pub value: Option<String>,
     pub on_source_change: data_session::core::overrides::OnSourceChange,
@@ -571,29 +591,9 @@ pub fn set_override(
     let mark = session.model_mut()?.last_applied_seq();
     let Loaded { mut data, .. } = load(session, run, true)?;
     let id = BindingId::from(spec.binding.as_str());
-    let defs: Vec<(BindingId, Binding)> = data
-        .payload()
-        .bindings
-        .into_iter()
-        .filter(|d| d.id == id)
-        .map(|d| (d.id, d.binding))
-        .collect();
-    if defs.is_empty() {
-        bail!("no binding {}", spec.binding);
-    }
-    let places = placements(&data, &defs, run)?;
-    let record = match places.get(id.as_str()) {
-        Some(Placement::At { record, .. }) => *record,
-        Some(Placement::Unresolved { reason, .. }) => bail!("{}: {reason}", spec.binding),
-        None => run.record.unwrap_or(0),
-    };
-    let cleared = match &spec.value {
-        Some(value) => {
-            data.set_override_at(&id, record, value.clone(), spec.on_source_change)
-                .map_err(|e| anyhow!(e))?;
-            false
-        }
-        None => data.clear_override_at(&id, record),
+    let (record, cleared) = match &spec.field {
+        Some(field) => keep_field(&mut data, run, &id, field, spec)?,
+        None => keep_binding(&mut data, run, &id, spec)?,
     };
     let overrides = serde_json::to_value(data.overrides())?;
     let result = write_recipe(session, "overrides", overrides).and_then(|()| {
@@ -604,13 +604,85 @@ pub fn set_override(
         session.take_back(mark);
         return Err(e);
     }
+    let kept = match &spec.field {
+        Some(field) => data.kept_at(&id, field, record),
+        None => data.override_at(&id, record),
+    };
     Ok(json!({
         "binding": spec.binding,
         "record": record,
-        "override": data.override_at(&id, record),
+        "override": kept,
         "cleared": cleared,
         "overrides": data.overrides().len(),
     }))
+}
+
+/// Keep (or clear) the text of a field of one record of what shows many:
+/// the record and whether a kept text was cleared.
+fn keep_field(
+    data: &mut DataSession,
+    run: &ApplyRun<'_>,
+    id: &BindingId,
+    field: &str,
+    spec: &OverrideSpec,
+) -> Result<(usize, bool)> {
+    let query = data.kept_query(id, field).map_err(|e| anyhow!(e))?;
+    let record = match (&run.key, run.record) {
+        (Some(key), _) => data.record_for_key(&query, key).map_err(|e| anyhow!(e))?,
+        (None, Some(record)) => record,
+        (None, None) => bail!(
+            "{} shows many records: name the one whose {field} is kept, by its key or number",
+            spec.binding
+        ),
+    };
+    let cleared = match &spec.value {
+        Some(value) => data
+            .keep_text(id, field, record, value.clone(), spec.on_source_change)
+            .map(|()| false),
+        None => data.drop_text(id, field, record),
+    };
+    Ok((record, cleared.map_err(|e| anyhow!(e))?))
+}
+
+/// Keep (or clear) the text of a binding that shows one record, at the
+/// record the run names, else where the binding is placed.
+fn keep_binding(
+    data: &mut DataSession,
+    run: &ApplyRun<'_>,
+    id: &BindingId,
+    spec: &OverrideSpec,
+) -> Result<(usize, bool)> {
+    let defs: Vec<(BindingId, Binding)> = data
+        .payload()
+        .bindings
+        .into_iter()
+        .filter(|d| &d.id == id)
+        .map(|d| (d.id, d.binding))
+        .collect();
+    if defs.is_empty() {
+        bail!("no binding {}", spec.binding);
+    }
+    if !matches!(defs[0].1, Binding::Variable { .. }) {
+        bail!(
+            "{} has no text of its own to keep: name the field and the record",
+            spec.binding
+        );
+    }
+    let places = placements(data, &defs, run)?;
+    let record = match places.get(id.as_str()) {
+        Some(Placement::At { record, .. }) => *record,
+        Some(Placement::Unresolved { reason, .. }) => bail!("{}: {reason}", spec.binding),
+        None => run.record.unwrap_or(0),
+    };
+    let cleared = match &spec.value {
+        Some(value) => {
+            data.set_override_at(id, record, value.clone(), spec.on_source_change)
+                .map_err(|e| anyhow!(e))?;
+            false
+        }
+        None => data.clear_override_at(id, record),
+    };
+    Ok((record, cleared))
 }
 
 /// Write `value` as the recipe's `key` in the document's data label (an

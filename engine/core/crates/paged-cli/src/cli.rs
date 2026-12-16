@@ -1071,13 +1071,21 @@ pub enum DataCommand {
     /// every apply, candidate and production run writes the kept text; when
     /// the data has changed since, `--on-source-change` decides: `review`
     /// (the run reports it and a strict or production run is withheld),
-    /// `keep` or `follow`.
+    /// `keep` or `follow`. What shows many records (a table, a record flow, a
+    /// repeated group, a catalogue) keeps the text of one `--field` of one
+    /// record.
     Override {
         /// IDML or `.paged` document.
         doc: PathBuf,
-        /// The binding whose text is kept.
+        /// The binding whose text is kept; with `--field`, a repeated group
+        /// or a catalogue's template page too.
         #[arg(long)]
         binding: String,
+        /// The field of the record `--key` or `--record` names: a table's
+        /// column header, a record flow's expression, a repeated group's
+        /// `<<field>>`, a catalogue's template field.
+        #[arg(long)]
+        field: Option<String>,
         /// The text to keep.
         #[arg(long, conflicts_with = "clear", required_unless_present = "clear")]
         value: Option<String>,

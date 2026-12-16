@@ -196,3 +196,8 @@ and reading what blocks it stay the contract panel's.
 
 The open question above is decided: the Data overview does not fold into the workspace. The
 workspace is the order of the work, the overview the list of everything the document's data holds.
+
+Bind fields has a second part that follows the selection, **Text for one record**
+(`panels/kept-text-section.tsx`, data ADR 571 as amended 2026-12-16): what the selected copy,
+catalogue page, table or record flow shows of one record, field by field, with Keep and Use the
+data's. The binding inspector says what is bound; this part says what one record reads.

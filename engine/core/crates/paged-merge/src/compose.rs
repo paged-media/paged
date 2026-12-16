@@ -42,7 +42,7 @@
 //! step; an error takes everything back.
 
 use data_core::RecordSet;
-use data_lower::merge::{field_text, placeholder_spans};
+use data_lower::merge::{field_text, placeholder_spans, same_field};
 use data_lower::repeat::{
     plan_repeat, settle_copy, MemberBox, RepeatArea, RepeatSpec, SettledCopy,
 };
@@ -52,6 +52,7 @@ use paged_canvas::{CanvasModel, PageId};
 use paged_model::FrameRef;
 use paged_mutate::{PropertyPath, Value as MutateValue};
 use paged_wire::ElementId;
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Map, Value};
 
 use crate::inline_picture;
@@ -84,6 +85,30 @@ pub struct ComposeSpec {
     pub fit: Option<String>,
     /// The base relative picture references resolve against.
     pub image_base: Option<String>,
+    /// Text kept in a record's copy instead of what the data says (engine
+    /// ADR 1387); the copy's key stays the data's.
+    pub kept: Vec<KeptValue>,
+}
+
+/// One record's field as its copy shows it, whatever the data says.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct KeptValue {
+    /// The record's row in the records composed.
+    pub row: usize,
+    pub field: String,
+    pub value: String,
+}
+
+impl ComposeSpec {
+    /// What record `row`'s copy shows for `field`: the text kept there,
+    /// else the data's.
+    fn shown(&self, records: &RecordSet, row: usize, field: &str) -> String {
+        self.kept
+            .iter()
+            .find(|k| k.row == row && same_field(&k.field, field))
+            .map_or_else(|| value_of(records, row, field), |k| lines(&k.value))
+    }
 }
 
 /// Compose `spec` over `records`, in their order, each copy stamped with
@@ -269,10 +294,12 @@ fn placed(model: &CanvasModel, leaves: &[Leaf]) -> Result<Vec<Placed>, String> {
 /// it (nothing for a field the records lack), line breaks as the engine
 /// counts them.
 fn value_of(records: &RecordSet, row: usize, field: &str) -> String {
-    field_text(records, row, field)
-        .unwrap_or_default()
-        .replace("\r\n", "\n")
-        .replace('\r', "\n")
+    lines(&field_text(records, row, field).unwrap_or_default())
+}
+
+/// `text` with its line breaks as the engine counts them.
+fn lines(text: &str) -> String {
+    text.replace("\r\n", "\n").replace('\r', "\n")
 }
 
 /// Fill one copy: every text placeholder of its stories replaced in place,
@@ -291,7 +318,7 @@ fn fill_ops(
         let Some(story) = &leaf.story else { continue };
         let text = story_text(model, story);
         for span in placeholder_spans(&text).into_iter().rev() {
-            let value = value_of(records, row, &span.field);
+            let value = spec.shown(records, row, &span.field);
             if span.image {
                 let (start, end) = (span.start as u32, span.end as u32);
                 let at = inline_picture::stand(model, story, span.start);
@@ -683,7 +710,7 @@ fn write(
         // links it. An empty reference leaves the frame as designed.
         for (frame, field) in graphics(model, &leaves).into_iter().zip(&pictures) {
             let Some(field) = field else { continue };
-            let reference = value_of(records, row, field);
+            let reference = spec.shown(records, row, field);
             let reference = reference.trim();
             if reference.is_empty() {
                 continue;

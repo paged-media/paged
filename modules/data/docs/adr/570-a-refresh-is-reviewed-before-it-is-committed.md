@@ -36,4 +36,5 @@ taken or refused whole, and a refusal was forgotten when the document was reopen
 
 - A kept text whose data changed since withholds a strict or production run with
   `data.override.conflict` (engine ADR 1387) until someone decides.
-- Kept text per record for a binding that shows many records (a flow, a table) is still to come.
+- Kept text per record for a binding that shows many records (a flow, a table): since 2026-12-16,
+  see [data ADR 571](571-repeat-with-data.md)'s amendment of that date and engine ADR 1387's.

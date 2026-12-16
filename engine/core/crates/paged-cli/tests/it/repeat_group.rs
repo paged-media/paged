@@ -481,3 +481,86 @@ fn each_copys_picture_is_linked_from_its_record__feat__data_compose_repeat_group
         "{report:#}"
     );
 }
+
+/// The long title of one product shortened by hand in its copy (engine ADR
+/// 1387): kept for that record by every later run, whichever row it is in,
+/// and reported for review once the supplier changes the title again.
+#[test]
+fn a_copys_text_is_kept_for_its_record__feat__data_bind_sync_review() {
+    let d = dir("kept");
+    let (doc, group) = cards(&d, &["--size", "a5"]);
+    let made = d.join("made.paged");
+    ok(compose(&doc, &group, "lighting", "rows-v2.csv", &[], &made));
+    let kept = d.join("kept.paged");
+    let v2 = format!("products={}", s(&file("rows-v2.csv")));
+    let keep = |key: &str, field: &str| {
+        paged(&[
+            "data",
+            "override",
+            s(&made),
+            "--binding",
+            &group,
+            "--field",
+            field,
+            "--key",
+            key,
+            "--value",
+            "Brass floor lamp",
+            "--source",
+            &v2,
+            "-o",
+            s(&kept),
+            "--json",
+        ])
+    };
+    for (key, field, why) in [
+        ("sku=P-999", "name", "P-999"),
+        ("sku=P-101", "colour", "shows no field"),
+    ] {
+        let refused = keep(key, field);
+        assert!(!refused.status.success());
+        let said = String::from_utf8_lossy(&refused.stderr).into_owned();
+        assert!(said.contains(why), "{said}");
+    }
+    let report: Value = serde_json::from_str(&ok(keep("sku=P-101", "name"))).unwrap();
+    assert_eq!(
+        report["override"]["source"], "Brass floor lamp with pleated linen shade",
+        "{report:#}"
+    );
+
+    // The next apply makes the layout again: P-101's copy keeps the text.
+    let apply = |from: &Path, csv: &str, out: &Path| {
+        let source = format!("products={}", s(&file(csv)));
+        paged(&[
+            "data",
+            "apply",
+            s(from),
+            "--source",
+            &source,
+            "-o",
+            s(out),
+            "--strict",
+            "--json",
+        ])
+    };
+    let out = d.join("out.paged");
+    ok(apply(&kept, "rows-v2.csv", &out));
+    assert_eq!(copy_texts(&out, "P-101")[0], "Brass floor lamp");
+    assert_eq!(copy_texts(&out, "P-100")[0], "Desk lamp");
+
+    // Over the earlier delivery the title reads otherwise: a strict run is
+    // withheld and names the record.
+    let withheld = d.join("withheld.paged");
+    let run = apply(&kept, "rows-v1.csv", &withheld);
+    assert!(!run.status.success());
+    assert!(!withheld.exists());
+    let report: Value = serde_json::from_slice(&run.stdout).unwrap();
+    let row = report["applied"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|a| a["code"] == "overrideConflict")
+        .unwrap_or_else(|| panic!("no conflict: {report:#}"));
+    assert_eq!(row["binding"], group.as_str());
+    assert_eq!(row["key"], "sku=P-101");
+}

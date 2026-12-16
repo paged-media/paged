@@ -432,6 +432,13 @@ pub fn field_text(records: &RecordSet, row: usize, field: &str) -> Option<String
     column_of(records, field).map(|c| cell_text(records.value(row, c)))
 }
 
+/// Whether two names are one field to Data Merge: with or without the
+/// image-field `@`, in any case.
+pub fn same_field(a: &str, b: &str) -> bool {
+    a.trim_start_matches('@')
+        .eq_ignore_ascii_case(b.trim_start_matches('@'))
+}
+
 /// The column a Data Merge field reads: the exact name, else the name with
 /// (or without) the image-field `@`, else a case-insensitive match.
 fn column_of(records: &RecordSet, field: &str) -> Option<usize> {

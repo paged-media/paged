@@ -958,6 +958,7 @@ impl DocumentHost for App {
         };
         let spec = crate::data::OverrideSpec {
             binding: options.binding.clone(),
+            field: options.field.clone(),
             value,
             on_source_change,
         };

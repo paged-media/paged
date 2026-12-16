@@ -374,6 +374,7 @@ fn main() -> Result<()> {
             paged_cli::cli::DataCommand::Override {
                 doc,
                 binding,
+                field,
                 value,
                 clear,
                 on_source_change,
@@ -392,6 +393,7 @@ fn main() -> Result<()> {
                 &assets,
                 &paged_cli::data::OverrideArgs {
                     binding: &binding,
+                    field: field.as_deref(),
                     value: value.as_deref(),
                     clear,
                     on_source_change: on_source_change.as_deref(),

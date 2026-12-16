@@ -181,6 +181,32 @@ fn refused(code: &str, detail: impl Into<String>) -> CatalogueValue {
     }
 }
 
+/// The value `field` takes from a text kept for the record (engine ADR
+/// 1387): held to the template's limits as the data's would be. `None` for a
+/// visibility field, which has no text.
+pub fn kept_value(field: &CatalogueField, text: &str) -> Option<CatalogueValue> {
+    match field.kind {
+        CatalogueFieldKind::Text => Some(fit_text(field, text.to_string())),
+        CatalogueFieldKind::Image => Some(CatalogueValue::Image {
+            uri: text.trim().to_string(),
+        }),
+        CatalogueFieldKind::Visibility => None,
+    }
+}
+
+/// `text` for a text field, or why the template refuses it.
+fn fit_text(field: &CatalogueField, text: String) -> CatalogueValue {
+    if field.required && text.trim().is_empty() {
+        return refused("required", "");
+    }
+    if let Some(max) = field.max_length {
+        if text.chars().count() > max as usize {
+            return refused("tooLong", max.to_string());
+        }
+    }
+    CatalogueValue::Text { text }
+}
+
 /// The value `field` takes from `value` (the expression's result).
 fn decide(field: &CatalogueField, compiled: &Compiled, value: &Value) -> CatalogueValue {
     if let Value::Error(_) = value {
@@ -189,18 +215,7 @@ fn decide(field: &CatalogueField, compiled: &Compiled, value: &Value) -> Catalog
         }
     }
     match field.kind {
-        CatalogueFieldKind::Text => {
-            let text = compiled.display(value);
-            if field.required && text.trim().is_empty() {
-                return refused("required", "");
-            }
-            if let Some(max) = field.max_length {
-                if text.chars().count() > max as usize {
-                    return refused("tooLong", max.to_string());
-                }
-            }
-            CatalogueValue::Text { text }
-        }
+        CatalogueFieldKind::Text => fit_text(field, compiled.display(value)),
         CatalogueFieldKind::Image => {
             let uri = compiled.display(value).trim().to_string();
             if uri.is_empty() {

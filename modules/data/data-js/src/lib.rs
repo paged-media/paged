@@ -356,13 +356,16 @@ mod wasm {
         /// Keep `value` for binding `binding` at record `record` instead of
         /// the data's (engine ADR 1387), by the record's key when its query
         /// names one; `onSourceChange` is `review` (default), `keep` or
-        /// `follow`. Throws why when it cannot be.
+        /// `follow`. With `field`, in that field of the record, for what
+        /// shows many (a table, a record flow, a repeated group, a
+        /// catalogue's page). Throws why when it cannot be.
         pub fn set_override_at(
             &mut self,
             binding: &str,
             record: usize,
             value: String,
             on_source_change: Option<String>,
+            field: Option<String>,
         ) -> Result<(), JsValue> {
             let policy = match on_source_change.as_deref().unwrap_or("review") {
                 "review" => data_session::core::overrides::OnSourceChange::Review,
@@ -374,15 +377,60 @@ mod wasm {
                     )))
                 }
             };
-            self.session
-                .set_override_at(&BindingId::from(binding), record, value, policy)
-                .map_err(|e| JsValue::from_str(&e))
+            let id = BindingId::from(binding);
+            match field {
+                Some(field) => self.session.keep_text(&id, &field, record, value, policy),
+                None => self.session.set_override_at(&id, record, value, policy),
+            }
+            .map_err(|e| JsValue::from_str(&e))
         }
 
-        /// Drop binding `binding`'s override at record `record`; whether it had one.
-        pub fn clear_override_at(&mut self, binding: &str, record: usize) -> bool {
-            self.session
-                .clear_override_at(&BindingId::from(binding), record)
+        /// Drop binding `binding`'s override at record `record` (in `field`,
+        /// for what shows many records); whether it had one.
+        pub fn clear_override_at(
+            &mut self,
+            binding: &str,
+            record: usize,
+            field: Option<String>,
+        ) -> bool {
+            let id = BindingId::from(binding);
+            match field {
+                Some(field) => self.session.drop_text(&id, &field, record).unwrap_or(false),
+                None => self.session.clear_override_at(&id, record),
+            }
+        }
+
+        /// The texts kept in what `name` shows (`KeptText[]`: `{ record, row,
+        /// field, value }`): what a composition made here hands the engine
+        /// (`doc.dataCompose({ records, kept })`). With `written`, the id
+        /// the same records are delivered under as their file writes them,
+        /// each `row` is counted there.
+        pub fn kept_texts(&self, name: &str, written: Option<String>) -> Result<JsValue, JsValue> {
+            let name = BindingId::from(name);
+            to_js_json(&match written {
+                Some(id) => self
+                    .session
+                    .kept_texts_in(&name, &QueryId::from(id.as_str())),
+                None => self.session.kept_texts(&name),
+            })
+        }
+
+        /// What `name` shows of the record `record`, field by field
+        /// (`ShownRecord`: `{ query, record, key, fields: [{ field, data,
+        /// kept }] }`), with the texts kept there. Throws why when it shows
+        /// no records.
+        pub fn shown_record(&self, name: &str, record: usize) -> Result<JsValue, JsValue> {
+            let shown = self
+                .session
+                .shown_record(&BindingId::from(name), record)
+                .map_err(|e| JsValue::from_str(&e))?;
+            to_js_json(&shown)
+        }
+
+        /// The kept texts of what shows many records whose data changed since
+        /// (`KeptConflict[]`), to be reviewed.
+        pub fn kept_conflicts(&self) -> Result<JsValue, JsValue> {
+            to_js_json(&self.session.kept_conflicts())
         }
 
         /// What binding `binding`'s override does at record `record` now
@@ -606,12 +654,18 @@ mod wasm {
 
         /// ADR 560 — plan a catalogue of `query`'s records through a
         /// template's fields (`CatalogueSpec` → `CataloguePlan`): per record
-        /// (or group), the value each field takes, or why it takes none.
-        pub fn plan_catalogue(&self, query: &str, spec: JsValue) -> Result<JsValue, JsValue> {
+        /// (or group), the value each field takes, or why it takes none. With
+        /// `page`, the texts kept on that page's catalogue stand in it.
+        pub fn plan_catalogue(
+            &self,
+            query: &str,
+            spec: JsValue,
+            page: Option<String>,
+        ) -> Result<JsValue, JsValue> {
             let spec: data_bind::catalogue::CatalogueSpec = from_js(spec)?;
             let plan = self
                 .session
-                .plan_catalogue(&QueryId::from(query), &spec)
+                .plan_catalogue(page.as_deref(), &QueryId::from(query), &spec)
                 .map_err(map_err)?;
             // Plain objects: a field value's flattened outcome is a map to
             // serde, which `to_js` would hand over as a JS `Map`.

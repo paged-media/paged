@@ -60,6 +60,8 @@ pub mod keys;
 mod queries;
 // Overrides kept by record key, and what a refresh writes (engine ADR 1387).
 pub mod overrides;
+// Text kept in one record of what shows many, and a catalogue's plan.
+pub mod kept;
 // Repeat layouts kept in the recipe (engine ADR 1385).
 pub mod layouts;
 // Data Merge (engine ADR 1350): what a merge takes of a query.
@@ -1158,7 +1160,8 @@ impl DataSession {
                     None => lower_variable(v.target, &v.display, v.hidden),
                 },
             )),
-            Resolved::Table(t) => {
+            Resolved::Table(mut t) => {
+                self.keep_in_table(id, &mut t);
                 let opts = self.lower_opts_for(&t.region);
                 Ok(LoweredOutput::Table(lower_table(
                     t.region, &t.headers, &t.rows, &opts,
@@ -1233,7 +1236,10 @@ impl DataSession {
         opts: FlowLayoutOpts,
     ) -> Result<PaginatedFlow, SessionError> {
         match self.engine.resolve(id)? {
-            Resolved::RecordFlow(rf) => Ok(paginate_flow(&to_flow_groups(&rf), &chain, &opts)),
+            Resolved::RecordFlow(mut rf) => {
+                self.keep_in_flow(id, &mut rf);
+                Ok(paginate_flow(&to_flow_groups(&rf), &chain, &opts))
+            }
             _ => Err(SessionError::Decode(
                 "binding is not a record flow".to_string(),
             )),
@@ -1305,7 +1311,10 @@ impl DataSession {
         opts: FlowLayoutOpts,
     ) -> Result<Vec<BatchRun>, SessionError> {
         let rf = match self.engine.resolve(id)? {
-            Resolved::RecordFlow(rf) => rf,
+            Resolved::RecordFlow(mut rf) => {
+                self.keep_in_flow(id, &mut rf);
+                rf
+            }
             _ => {
                 return Err(SessionError::Decode(
                     "binding is not a record flow".to_string(),
@@ -2247,19 +2256,6 @@ fn to_flow_groups(rf: &ResolvedRecordFlow) -> Vec<FlowGroup> {
             }),
         })
         .collect()
-}
-
-impl DataSession {
-    /// Plan a catalogue (ADR 560): the template's fields, each with its bound expression, filled
-    /// once per record (or per group) of a query's result. The bundle duplicates the template's
-    /// pages and writes the values. Errors when the query has no ingested result.
-    pub fn plan_catalogue(
-        &self,
-        query_id: &QueryId,
-        spec: &data_bind::catalogue::CatalogueSpec,
-    ) -> Result<data_bind::catalogue::CataloguePlan, SessionError> {
-        Ok(self.engine.resolve_catalogue(query_id, spec)?)
-    }
 }
 
 /// A record set's rows as JSON objects (a transform's input).

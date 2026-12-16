@@ -420,10 +420,11 @@ export function catalogueMethods(ctx: CatalogueContext): CatalogueMethods {
       if (typeof engine.plan_catalogue !== "function")
         return fail(tr(M.engineTooOld));
       if ((await ctx.recordCount(query)) === 0) await ctx.refreshData();
-      const plan = engine.plan_catalogue(query, {
-        fields,
-        ...(mode === "perGroup" ? { mode, by } : { mode }),
-      }) as CataloguePlan;
+      const plan = engine.plan_catalogue(
+        query,
+        { fields, ...(mode === "perGroup" ? { mode, by } : { mode }) },
+        page,
+      ) as CataloguePlan;
       if (plan.unknownColumns?.length)
         return fail(
           tr(M.unknownColumns, { columns: plan.unknownColumns.join(", ") }),

@@ -126,14 +126,24 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
       let e: DataEngineLike;
       let records: unknown;
       let key: string[];
+      // The texts kept in a record's copy (engine ADR 1387).
+      let kept: { row: number; field: string; value: string }[];
       try {
         e = await ctx.ensureEngine();
         if (!e.merge_records)
           return failed("this engine build cannot hand records over");
         if ((e.query_record_count?.(o.query) ?? 0) === 0)
           await ctx.session().refreshData();
-        records = e.merge_records(await ctx.asWritten(o.query));
+        const written = await ctx.asWritten(o.query);
+        records = e.merge_records(written);
         key = e.query_key?.(o.query) ?? [];
+        kept = (e.kept_texts?.(o.group, written) ?? []).map(
+          ({ row, field, value }) => ({
+            row,
+            field,
+            value,
+          }),
+        );
       } catch (e) {
         return failed(text(e));
       }
@@ -144,6 +154,7 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
         const r = (await doc.dataCompose({
           records,
           key,
+          ...(kept.length ? { kept } : {}),
           group: o.group,
           query: o.query,
           ...(o.columns !== undefined ? { columns: o.columns } : {}),

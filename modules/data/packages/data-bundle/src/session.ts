@@ -126,8 +126,10 @@ import {
 import { propertyMethods, type PropertyMethods } from "./property-session";
 import { placementState, type RecordKeyMethods } from "./placement";
 import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
+import { boundFieldReads, type BoundFieldMethods } from "./bound-fields";
 import { candidates, type CandidateMethods } from "./candidates";
 import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
+import { keptTextIssues, keptTexts, type KeptTextMethods } from "./kept-texts";
 import { repeat, type RepeatMethods } from "./repeat";
 import { outputChoice, type OutputMethods, type OutputState } from "./output";
 import {
@@ -485,8 +487,10 @@ export interface DataSourceSession
     PropertyMethods,
     RecordKeyMethods,
     QueryDefMethods,
+    BoundFieldMethods,
     CandidateMethods,
     RefreshReviewMethods,
+    KeptTextMethods,
     RepeatMethods,
     CatalogueMethods,
     RecordTemplateMethods,
@@ -776,17 +780,6 @@ export interface DataSourceSession
   /** The defined bindings + their kinds — panel-facing read of session
    *  state (the dataset panel's batch RUN needs the record-flow binding). */
   listBindings(): { id: string; kind: string }[];
-  /** Data ADR 566 — the bindings that show one value per record (a
-   *  variable field, an image, a barcode): their query and expression, for
-   *  the outlier finder. */
-  boundFields(): { id: string; kind: string; query: string; expr: string }[];
-  /** Data ADR 566 — an expression's value at a record, as a field shows it
-   *  (`evaluate_at`); an error when the engine cannot preview. */
-  evaluateAt(
-    query: string,
-    expr: string,
-    record: number,
-  ): Promise<{ display: string; value: unknown; error?: string }>;
   /** D-12: paginate a record-flow binding over the LIVE host frame chain
    *  (`host.document.frameChain(storyId)` + content-box capacities), re-splitting
    *  when the chain reflows. Returns the paginated flow IR (the host renders it).
@@ -2827,6 +2820,9 @@ export function createSession(
         });
     }
 
+    // Texts kept in one record whose data changed since.
+    out.push(...(await keptTextIssues(e, host)));
+
     // Flows: records the paginator could not place.
     for (const [id, note] of flowNotes) {
       if (note.unplaced <= 0) continue;
@@ -3273,31 +3269,15 @@ export function createSession(
       fields: () => readOwnFields("preview"),
     }),
     ...repeat({ host, ensureEngine, queries, asWritten, session: () => self }),
+    ...keptTexts({
+      host,
+      ensureEngine,
+      kindOf: (id) => bindingKinds.get(id),
+      session: () => self,
+      markDirty: () => markDirty(),
+    }),
     dataDoor: () => door,
-    boundFields() {
-      const all = ((engine?.payload() as { bindings?: unknown[] } | undefined)
-        ?.bindings ?? []) as Array<{
-        id?: unknown;
-        kind?: unknown;
-        query?: unknown;
-        expr?: unknown;
-      }>;
-      return all.flatMap((b) =>
-        typeof b.id === "string" &&
-        typeof b.kind === "string" &&
-        ["variable", "image", "barcode"].includes(b.kind) &&
-        typeof b.query === "string" &&
-        typeof b.expr === "string"
-          ? [{ id: b.id, kind: b.kind, query: b.query, expr: b.expr }]
-          : [],
-      );
-    },
-    async evaluateAt(query, expr, record) {
-      const e = await ensureEngine();
-      if (typeof e.evaluate_at !== "function")
-        return { display: "", value: null, error: "no preview lane" };
-      return e.evaluate_at(query, expr, record);
-    },
+    ...boundFieldReads({ engine: () => engine, ensureEngine }),
     publishIssuesToProblems(on) {
       issuesToProblems = on;
     },

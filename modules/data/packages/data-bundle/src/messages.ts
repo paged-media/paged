@@ -579,6 +579,29 @@ export const REPEAT = defineMessages("data.repeat", {
   chooseLayout: "Use this many copies to a row",
 });
 
+/** Text kept in one record of what shows many (engine ADR 1387). */
+export const KEPT = defineMessages("data.kept", {
+  section: "Text for one record",
+  hint: "Select a repeated copy, a catalogue page, a table or a record flow to change one record's text and keep it.",
+  recordNumber: "Record",
+  noKey:
+    "The query {query} names no key field, so no text can stay with its record: choose one under Choose records.",
+  textOf: "Text of {field}",
+  keep: "Keep",
+  keepTitle:
+    "Use this text for this record from now on, here and in every run, and make the output again",
+  drop: "Use the data's",
+  dropTitle: "Stop keeping this text and make the output again",
+  data: "The data says: {text}",
+  changedNow: "The data changed since: it was “{was}”, now “{now}”",
+  kept: "Kept for this record.",
+  dropped: "The data's text again.",
+  failed: "Not kept: {reason}",
+  notMade: "the output could not be made again: {reason}",
+  changed:
+    "The data changed since the text of {field} was kept for {record} (“{text}”): it was “{was}”, now “{now}”. Keep it again or use the data's.",
+});
+
 export const CATALOGUE = defineMessages("data.catalogue", {
   section: "Template fields",
   sectionTitle:

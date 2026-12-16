@@ -595,6 +595,7 @@ pub fn compose(
             image_fields,
             fit: a.fit.map(str::to_string),
             image_base,
+            kept: Vec::new(),
         }),
     };
     let format = out.map(crate::export::format_for).transpose()?;
@@ -668,6 +669,7 @@ pub fn compose(
 /// `paged data override`'s arguments.
 pub struct OverrideArgs<'a> {
     pub binding: &'a str,
+    pub field: Option<&'a str>,
     pub value: Option<&'a str>,
     pub clear: bool,
     pub on_source_change: Option<&'a str>,
@@ -679,7 +681,7 @@ pub struct OverrideArgs<'a> {
     pub allow_origins: &'a [String],
 }
 
-/// `paged data override DOC --binding B (--value TEXT | --clear)
+/// `paged data override DOC --binding B [--field F] (--value TEXT | --clear)
 /// [--on-source-change POLICY] [--record N | --key FIELD=VALUE] -o OUT`
 /// (engine ADR 1387).
 pub fn override_text(
@@ -722,6 +724,7 @@ pub fn override_text(
         },
         &paged_host::data::OverrideSpec {
             binding: a.binding.to_string(),
+            field: a.field.map(str::to_string),
             value: if a.clear {
                 None
             } else {

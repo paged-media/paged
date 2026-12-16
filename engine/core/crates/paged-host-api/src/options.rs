@@ -606,8 +606,14 @@ pub struct DataOverrideOptions {
     pub locale: Option<String>,
     /// The origins remote images may be fetched from.
     pub allow_origins: Vec<String>,
-    /// The binding whose text is kept.
+    /// The binding whose text is kept; with `field`, a repeated group or a
+    /// catalogue's page too.
     pub binding: String,
+    /// The field whose text is kept, for what shows many records: a table's
+    /// column (its header), a record flow's field (its expression), a
+    /// repeated group's `<<field>>` or a catalogue's template field. The
+    /// record is then named by `key` or `record`.
+    pub field: Option<String>,
     /// The text to keep instead of the data's.
     pub value: Option<String>,
     /// Stop keeping text there: the data again.
@@ -687,6 +693,10 @@ pub struct DataComposeOptions {
     /// composed on the document's model with no host and no sources, how a
     /// plug-in repeats what it queried; `query` then only names them.
     pub records: Option<serde_json::Value>,
+    /// Text kept in a record's copy instead of the data's (engine ADR
+    /// 1387), with `records`: each `{ row, field, value }`, `row` counted in
+    /// them (otherwise what the recipe keeps for the group).
+    pub kept: Vec<paged_merge::KeptValue>,
     /// The fields that name a record, stamped on its copy, with `records`
     /// (otherwise the recipe's key of the query).
     pub key: Vec<String>,
@@ -736,6 +746,7 @@ impl DataComposeOptions {
             image_fields: self.image_fields.clone(),
             fit: self.fit.clone(),
             image_base: self.image_base.clone(),
+            kept: self.kept.clone(),
         })
     }
 

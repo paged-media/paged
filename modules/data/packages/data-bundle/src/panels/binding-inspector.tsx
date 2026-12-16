@@ -80,7 +80,7 @@ const SYNC: Record<SyncStatus, string> = {
 const bindingAddress = (id: string) => `plugin:${PLUGIN_ID}/binding/${id}`;
 
 /** The selection as a store: a stable snapshot until the host says it moved. */
-function selectionStore(host: BundleHost) {
+export function selectionStore(host: BundleHost) {
   let current: readonly ElementId[] = host.selection.get();
   return {
     subscribe(listener: () => void): () => void {

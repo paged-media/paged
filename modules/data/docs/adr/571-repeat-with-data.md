@@ -66,3 +66,23 @@ and `imageBase` and hand them to the composition, which links each copy's pictur
 its record's picture; the fields and the fitting are kept with the layout. A frame the document
 marks as InDesign does (`IMG_<field>`) needs none of them. The section has no picture-field
 control yet: naming a placeholder there is still to come.
+
+## Amendment — 2026-12-16: a text kept in one copy
+
+One copy's text can be changed and kept (engine ADR 1387, amended the same day), and so can a
+table's cell, a record of a flow and a catalogue's page. The data workspace's Bind fields shows
+**Text for one record** for the selection (editor ADR 1245): a repeated copy shows the record its
+stamp's key names, a catalogue's page the record it was made for, and a template group, a table or
+a flow the first, with a record number to step to. Each field of the record is listed with its
+text; Keep keeps the typed text for that record by the record's key and makes the output again
+(the kept layout composed, the catalogue run, the binding lowered), Use the data's drops it. A
+query without a key field keeps none, and the section says where to choose one.
+
+Data Merge prints a CSV's values as the file writes them, so the composition reads the records
+under an id of their own whose rows may stand in another order: the engine counts each kept text's
+row there (`kept_texts(name, written)`), found by the record's key.
+
+A kept text whose data changed since is one of the session's issues (data ADR 564), so Validate's
+review list shows it at its copy; it stays in the output until it is kept again or dropped.
+
+Not here: noticing a text edited by hand in a copy. It is written over by the next run.

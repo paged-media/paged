@@ -1012,6 +1012,33 @@ impl ResolutionEngine {
         ))
     }
 
+    /// What `expr` shows for record `record` of `query` in `locale`, as a
+    /// table's cell or a flow's field shows it: a read, nothing re-links.
+    /// `None` without that record.
+    pub fn display_at(
+        &self,
+        query: &QueryId,
+        record: usize,
+        expr: &str,
+        locale: Locale,
+    ) -> Option<String> {
+        let records = self.results.get(query)?;
+        let ctx = RowCtx {
+            records,
+            row: self.record_row(query, record)?,
+            params: &self.params,
+        };
+        let compiled = Compiled::new(expr, &records.schema);
+        let ec = EvalCtx::new(&ctx, self.today).with_locale(locale);
+        Some(compiled.display(&compiled.eval(&ec)))
+    }
+
+    /// The rows of `query`'s result in the order a table or a flow grouped
+    /// by `group_by` shows them; `None` before an ingest.
+    pub fn shown_rows(&self, query: &QueryId, group_by: &[String]) -> Option<Arc<[usize]>> {
+        Some(self.cached_order(query, self.results.get(query)?, group_by))
+    }
+
     fn condition_fires(
         &self,
         query_id: &QueryId,

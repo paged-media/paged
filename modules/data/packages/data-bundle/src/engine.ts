@@ -51,6 +51,51 @@ export type KeptPlacement =
   | { kind: "at"; record: number; key?: RecordKeyJson }
   | { kind: "unresolved"; reason: string };
 
+/** Engine ADR 1387: a text kept in one field of one record of what shows
+ *  many, where it stands now. */
+export interface KeptText {
+  record: number;
+  row: number;
+  field: string;
+  value: string;
+}
+
+/** What one of them does now: an override's state. */
+export type KeptState =
+  | { state: "applies"; value: string }
+  | {
+      state: "conflict";
+      value: string;
+      source?: string | null;
+      now?: string | null;
+    }
+  | { state: "followed" };
+
+/** One record of what shows many, field by field. */
+export interface ShownRecord {
+  query: string;
+  record: number;
+  /** What names the record; without one no text can be kept for it. */
+  key: RecordKeyJson | null;
+  /** The same as a message names it (`sku=P-101`). */
+  named: string | null;
+  fields: { field: string; data: string | null; kept: KeptState | null }[];
+}
+
+/** One whose data changed since it was kept. */
+export interface KeptConflict {
+  binding: string;
+  query: string;
+  record: number;
+  /** The record as a message names it (`sku=P-101`). */
+  named: string;
+  field: string;
+  key: RecordKeyJson;
+  value: string;
+  source?: string | null;
+  now?: string | null;
+}
+
 export interface DataEngineLike {
   define_source(source: unknown): void;
   define_query(query: unknown): void;
@@ -128,29 +173,31 @@ export interface DataEngineLike {
   kept_placement?(binding: string): KeptPlacement | null;
   /** Engine ADR 1387: keep `value` for a binding at a record instead of the
    *  data's (by the record's key when its query names one), against the
-   *  data's value now; throws why when it cannot be. */
+   *  data's value now; throws why when it cannot be. With `field`, in that
+   *  field of the record, for what shows many: a table (its column's
+   *  header), a record flow (the field's expression), a repeated group or a
+   *  catalogue's page (the template's field). */
   set_override_at?(
     binding: string,
     record: number,
     value: string,
     onSourceChange?: "review" | "keep" | "follow",
+    field?: string,
   ): void;
-  /** Stop keeping a binding's text at a record; whether it had one. */
-  clear_override_at?(binding: string, record: number): boolean;
+  /** Stop keeping a binding's text at a record (in `field`); whether it had
+   *  one. */
+  clear_override_at?(binding: string, record: number, field?: string): boolean;
+  /** The texts kept in what `name` shows, over the data as it is now; with
+   *  `written`, the id the same records are delivered under as their file
+   *  writes them, each row counted there. */
+  kept_texts?(name: string, written?: string): KeptText[];
+  /** The kept texts of what shows many records whose data changed since. */
+  kept_conflicts?(): KeptConflict[];
+  /** What `name` shows of one record, field by field, with the texts kept
+   *  there; throws why when it shows no records. */
+  shown_record?(name: string, record: number): ShownRecord;
   /** What a binding's override does at a record now, or null. */
-  override_state?(
-    binding: string,
-    record: number,
-  ):
-    | { state: "applies"; value: string }
-    | {
-        state: "conflict";
-        value: string;
-        source?: string | null;
-        now?: string | null;
-      }
-    | { state: "followed" }
-    | null;
+  override_state?(binding: string, record: number): KeptState | null;
   /** Data ADR 568: define query `id` as a view of a query or table; its SQL
    *  is compiled from the view. Throws why when it cannot be. */
   define_view?(id: string, view: QueryViewJson): void;
@@ -215,9 +262,10 @@ export interface DataEngineLike {
   set_catalogue?(catalogue: unknown): void;
   catalogue?(): unknown;
   /** ADR 560: plan a catalogue (`CatalogueSpec` → `CataloguePlan`): per
-   *  record or group, the value each bound template field takes. Optional:
+   *  record or group, the value each bound template field takes; with
+   *  `page`, the texts kept on its catalogue stand in it. Optional:
    *  a wasm built before it lacks it. */
-  plan_catalogue?(query: string, spec: unknown): unknown;
+  plan_catalogue?(query: string, spec: unknown, page?: string): unknown;
   /** Data ADR 564: one text's distinct words, for the host to measure. */
   text_words?(text: string): unknown;
   /** Data ADR 564: is a text overset in a frame `width` × `height` (pt) at

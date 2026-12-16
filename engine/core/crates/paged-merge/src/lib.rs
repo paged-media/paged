@@ -73,7 +73,7 @@ use paged_canvas::CanvasModel;
 use serde::{Deserialize, Serialize};
 
 pub use catalogue::{catalogue, copies_from_plan, fields_on_page, CatalogueCopy};
-pub use compose::{compose, ComposeSpec};
+pub use compose::{compose, ComposeSpec, KeptValue};
 pub use flow::{flow_frame_text, margin_box, record_flow};
 pub use lowered::{with_doc_label, write_lowered};
 pub use template::{read_template, MergeTemplate, ReadTemplate};

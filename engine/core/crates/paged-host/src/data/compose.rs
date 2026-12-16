@@ -30,12 +30,12 @@
 
 use anyhow::{anyhow, bail, Result};
 use data_bind::catalogue::{CatalogueField, CatalogueFieldKind, CatalogueSpec};
-use data_core::QueryId;
+use data_core::{BindingId, QueryId};
 use data_session::core::layouts::{
     CatalogueMode, CatalogueRun, RepeatLayout, TemplateFieldBinding,
 };
 use data_session::core::DataSession;
-use paged_merge::ComposeSpec;
+use paged_merge::{ComposeSpec, KeptValue};
 use paged_template::TemplateFieldKind;
 use serde_json::{json, Value};
 
@@ -69,6 +69,7 @@ fn spec_of(l: &RepeatLayout, base: Option<&str>) -> ComposeSpec {
         image_fields: l.image_fields.clone(),
         fit: l.fit.clone(),
         image_base: base.map(str::to_string),
+        kept: Vec::new(),
     }
 }
 
@@ -106,7 +107,19 @@ fn compose_one(
         .map_err(|e| anyhow!("the query {}: {e}", spec.query))?
         .clone();
     let keys = key_fields(payload, &spec.query);
-    paged_merge::compose(session.model_mut()?, &records, spec, &keys).map_err(|e| anyhow!(e))
+    let spec = ComposeSpec {
+        kept: data
+            .kept_texts(&BindingId::from(spec.group.as_str()))
+            .into_iter()
+            .map(|k| KeptValue {
+                row: k.row,
+                field: k.field,
+                value: k.value,
+            })
+            .collect(),
+        ..spec.clone()
+    };
+    paged_merge::compose(session.model_mut()?, &records, &spec, &keys).map_err(|e| anyhow!(e))
 }
 
 /// Compose every layout the recipe keeps over `data`'s records (an apply's
@@ -186,6 +199,7 @@ fn catalogue_one(
     };
     let plan = data
         .plan_catalogue(
+            Some(&run.page),
             &QueryId::from(run.query.as_str()),
             &CatalogueSpec { fields, mode },
         )
