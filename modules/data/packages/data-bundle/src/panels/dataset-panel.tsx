@@ -154,7 +154,7 @@ export function makeDatasetPanel(
       return () => {
         live = false;
       };
-    }, [session, step, selected]);
+    }, [step, selected]);
     const groupFields = (
       (described?.query === selected ? described.names : null) ??
       catalog?.columns.map((c) => c.name) ??
