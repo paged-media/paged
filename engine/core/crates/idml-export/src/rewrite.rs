@@ -117,7 +117,8 @@
 //!     its own naming its `PageNumberType`, as InDesign does. A run
 //!     carrying foreign inline markup (another processing instruction, a
 //!     `<TextVariableInstance>`, an anchored frame, an unknown entity)
-//!     passes through verbatim — never clobbered (see Known losses).
+//!     passes through verbatim — never clobbered (see Known losses); an
+//!     instance's `ResultText` is the model's (`variable_runs`).
 //!   - a story-level `<Table>` the model replaced or removed since the
 //!     part was written — written as the table the paragraph holds now,
 //!     or dropped (see `story_table_fate`).
@@ -248,6 +249,8 @@ use quick_xml::{Reader, Writer};
 use idml_import::{
     Bounds, CharacterRun, Paragraph, PathAnchor, Spread, Story, TableCell, TextFrame,
 };
+
+use crate::variable_runs::{is_new_run, new_variable_runs, patch_instance, NewRuns};
 
 /// The writer's spelling of a model number: the SHORTEST decimal that
 /// parses back to the very same `f32` (Rust's `Display` for `f32`, which
@@ -5507,56 +5510,6 @@ fn story_self_id(original: &[u8]) -> Option<String> {
     }
 }
 
-/// Text variable instances the MODEL added since the part was written
-/// (`InsertField` with a text variable), as `(paragraph address, run
-/// index)` over the story-level paragraphs.
-///
-/// The parser makes each `<TextVariableInstance>` a run of its own, so a
-/// model run tagged `text_variable` is either one of the source's
-/// instances or new. Walking a paragraph's variable runs against the
-/// source paragraph's, in order, the ones that do not line up are new.
-/// They have no source element: the writer emits each as a range of its
-/// own (see [`resolve_run_skipping_new`] and [`split_tail`]), and the
-/// source ranges around them keep resolving to the right model runs.
-fn new_variable_runs(
-    model: &[Paragraph],
-    source: &[Paragraph],
-    align: &[Option<usize>],
-) -> NewRuns {
-    let mut out = NewRuns::new();
-    for (i, sp) in source.iter().enumerate() {
-        let Some(mp) = align.get(i).copied().flatten().and_then(|j| model.get(j)) else {
-            continue;
-        };
-        let src: Vec<&str> = Some(sp)
-            .map(|sp| {
-                sp.runs
-                    .iter()
-                    .filter_map(|r| r.text_variable.as_deref())
-                    .collect()
-            })
-            .unwrap_or_default();
-        let mut k = 0usize;
-        for (ri, r) in mp.runs.iter().enumerate() {
-            let Some(id) = r.text_variable.as_deref() else {
-                continue;
-            };
-            if src.get(k) == Some(&id) {
-                k += 1;
-            } else {
-                out.insert((mp as *const Paragraph as usize, ri));
-            }
-        }
-    }
-    out
-}
-
-type NewRuns = std::collections::HashSet<(usize, usize)>;
-
-fn is_new_run(new_runs: &NewRuns, para: Option<&Paragraph>, i: usize) -> bool {
-    para.is_some_and(|p| new_runs.contains(&(p as *const Paragraph as usize, i)))
-}
-
 /// [`resolve_run`], first writing every NEW model run (see
 /// [`new_variable_runs`]) that sits before the range's own run as a
 /// range of its own, and stepping `offset` past it.
@@ -6267,15 +6220,22 @@ fn rewrite_story_part(
                         body.ends_with_br = false;
                         body.events.push(Event::Empty(e.into_owned()));
                     }
-                    _ => {
+                    name => {
+                        let mut el = e.clone().into_owned();
+                        if name == b"TextVariableInstance" && csr_open {
+                            // Its stored result follows the model's run.
+                            let para = if in_cell { cell_para } else { story_para };
+                            let nth = &mut body.instances;
+                            el = patch_instance(&e, para, current_first, nth, &new_runs)?;
+                        }
                         if body.active {
                             // An empty element inside the span (PI-like
                             // marker, anchored frame, unknown) — never
                             // rewrite over it.
                             body.foreign = true;
-                            body.events.push(Event::Empty(e.into_owned()));
+                            body.events.push(Event::Empty(el));
                         } else {
-                            writer.write_event(Event::Empty(e.into_owned()))?;
+                            writer.write_event(Event::Empty(el))?;
                         }
                     }
                 }
@@ -6810,6 +6770,8 @@ struct RunBody {
     foreign: bool,
     /// Buffered events, in document order.
     events: Vec<Event<'static>>,
+    /// The text variable instances the range has shown so far.
+    instances: usize,
     /// The last inline leaf buffered was a `<Br/>` — a PARAGRAPH MARK when
     /// the run is the paragraph's last, a break that the parser hands to
     /// the NEXT run's text otherwise. Either way it is not in this run's

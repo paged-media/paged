@@ -191,3 +191,51 @@ fn a_changed_definition_is_rewritten_and_a_deleted_one_dropped() {
         Some("12.50")
     );
 }
+
+/// The variable's value changed after the story was saved once: the
+/// instance the part already has takes the new value with the definition.
+/// Its stored result used to pass through as it stood, so the package
+/// said two values.
+fn rewrites_the_result(source: &[u8], part: &str) {
+    let mut doc = pkg::open(source);
+    doc.designmap.text_variables[0].contents = Some("12.50".to_string());
+    // What core does with the instances (`SetProperty` on the contents).
+    for r in doc.stories[0]
+        .story
+        .paragraphs
+        .iter_mut()
+        .flat_map(|p| p.runs.iter_mut())
+        .filter(|r| r.text_variable.as_deref() == Some(ID))
+    {
+        r.text = "12.50".to_string();
+    }
+    let want = texts(&doc);
+    let out = write_idml(&doc, source).expect("write");
+    let story = pkg::entry(&out, part).expect("story");
+    assert!(story.contains(r#"ResultText="12.50""#), "{story}");
+    assert!(!story.contains("9.99"), "{story}");
+    let doc2 = pkg::open(&out);
+    assert_eq!(texts(&doc2), want, "{story}");
+    let twice = write_idml(&doc2, &out).expect("write again");
+    pkg::assert_same_package(&out, &twice);
+}
+
+#[test]
+fn a_saved_instance_takes_the_variables_new_value() {
+    let src = pkg::simple("", pkg::STORY_BODY, pkg::STYLES);
+    let mut doc = pkg::open(&src);
+    insert_instance(&mut doc, 6);
+    let saved = write_idml(&doc, &src).expect("write");
+    rewrites_the_result(&saved, "Stories/Story_st1.xml");
+}
+
+#[test]
+fn an_instance_among_text_in_one_range_takes_the_new_value() {
+    // InDesign keeps text and instances in one range: the parser splits it.
+    let body = r#"<ParagraphStyleRange AppliedParagraphStyle="ParagraphStyle/$ID/NormalParagraphStyle"><CharacterStyleRange AppliedCharacterStyle="CharacterStyle/$ID/[No character style]"><Content>from </Content><TextVariableInstance Self="u1" Name="Price" ResultText="9.99" AssociatedTextVariable="dTextVariablenPrice"/><Content> to </Content><TextVariableInstance Self="u2" Name="Price" ResultText="9.99" AssociatedTextVariable="dTextVariablenPrice"/></CharacterStyleRange></ParagraphStyleRange>"#;
+    let src = pkg::simple("", body, pkg::STYLES);
+    let mut doc = pkg::open(&src);
+    doc.designmap.text_variables.push(price());
+    let saved = write_idml(&doc, &src).expect("write");
+    rewrites_the_result(&saved, "Stories/Story_st1.xml");
+}

@@ -113,6 +113,7 @@ pub mod text_frame_prefs;
 mod text_variables;
 pub mod text_wrap;
 pub mod transparency;
+mod variable_runs;
 mod vector_fx;
 mod word_fields;
 pub mod xml_structure;
