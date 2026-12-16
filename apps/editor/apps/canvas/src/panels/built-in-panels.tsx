@@ -107,6 +107,7 @@ import { ReplPanel } from "./repl-panel";
 import {
   AnchoredPanel,
   AssetExportPanel,
+  ContractPanel,
   GenerateImagePanel,
   ImportReportPanel,
   JournalPanel,
@@ -122,7 +123,6 @@ import { ProblemsPanel } from "./problems-panel";
 import { DataPanel } from "./data-panel";
 import { HistoryPanel } from "./history-panel";
 import { ConstraintsPanel } from "./constraints-panel";
-import { ContractPanel } from "./contract-panel";
 import { TreePanel } from "./tree-panel";
 import { ExportCenterPanel } from "./cockpit/export-center-panel";
 import { PreflightPanel } from "./cockpit/preflight-panel";

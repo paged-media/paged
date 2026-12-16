@@ -28,14 +28,11 @@
 // rejects.
 
 import type { SignOffRequest, SignOffResult } from "@paged-media/plugin-api";
-import type { PublicationBackend } from "@paged-media/plugin-sdk";
 import {
   commitSave,
   currentLibraryDocument,
   getLibrary,
   operationFeedbackOf,
-  scoped,
-  type EditorScope,
   type PagedEditor,
 } from "@paged-media/shell";
 import { defineMessages, t } from "@paged-media/strings";
@@ -43,6 +40,14 @@ import { defineMessages, t } from "@paged-media/strings";
 import { keepCheckpoint } from "../checkpoints/checkpoints";
 import { preflightOnEngine } from "./engine-check";
 import { contractOfMeta } from "./model";
+import { SignOffForm } from "./sign-off-form";
+import {
+  releaseName,
+  SIGN_OFF,
+  signOffChanged,
+  type SignOffAnswer,
+  type SignOffState,
+} from "./sign-off-state";
 import { contractStateOf } from "./source";
 
 const M = defineMessages("app.signOff", {
@@ -56,78 +61,6 @@ const M = defineMessages("app.signOff", {
   checkpoint: "Approved",
   document: "document",
 });
-
-/** What the person answers. `release` is null where there is no library. */
-export interface SignOffAnswer {
-  by: string;
-  note: string;
-  release: string | null;
-}
-
-/** A sign-off waiting for its answer, as the dialog renders it. */
-export interface PendingSignOff {
-  readonly id: number;
-  /** The plug-in that asks, or null when the person does. */
-  readonly requester: string | null;
-  readonly note: string;
-  /** The release's suggested name; null: the editor keeps no library. */
-  readonly release: string | null;
-  /** The contract asks for a second person; who has signed so far. */
-  readonly secondPerson: boolean;
-  readonly signedBy: readonly string[];
-  /** Errors the contract says nothing about: shown, they do not block. */
-  readonly otherErrors: readonly string[];
-  answer(answer: SignOffAnswer | null): void;
-}
-
-interface SignOffState {
-  seq: number;
-  surfaces: number;
-  /** A sign-off is under way: from the first check to its last step. */
-  busy: boolean;
-  pending: PendingSignOff | null;
-  readonly listeners: Set<() => void>;
-}
-
-const STATE = scoped("signOff", (): SignOffState => ({
-  seq: 0,
-  surfaces: 0,
-  busy: false,
-  pending: null,
-  listeners: new Set(),
-}));
-
-const changed = (st: SignOffState): void => {
-  for (const l of [...st.listeners]) l();
-};
-
-export function subscribeSignOff(
-  scope: EditorScope,
-  listener: () => void,
-): () => void {
-  const { listeners } = scope.get(STATE);
-  listeners.add(listener);
-  return () => listeners.delete(listener);
-}
-
-export function pendingSignOff(scope: EditorScope): PendingSignOff | null {
-  return scope.get(STATE).pending;
-}
-
-/** The dialog mounts itself here; one that goes away declines. */
-export function attachSignOffSurface(scope: EditorScope): () => void {
-  const st = scope.get(STATE);
-  st.surfaces += 1;
-  return () => {
-    st.surfaces -= 1;
-    if (st.surfaces === 0) st.pending?.answer(null);
-  };
-}
-
-/** A release's name as the repository takes it: no spaces. */
-export function releaseName(text: string): string {
-  return text.trim().replace(/\s+/g, "-");
-}
 
 /** What stands in the way now — the panel's own assessment where it is up
  *  (the data's issues and the template's fields are in it), else the
@@ -156,7 +89,7 @@ export async function askSignOff(
   request: SignOffRequest = {},
   requester: string | null = null,
 ): Promise<SignOffResult> {
-  const st = paged.scope.get(STATE);
+  const st = paged.scope.get(SIGN_OFF);
   if (st.surfaces === 0)
     throw new Error("this editor has no dialog to ask for a sign-off");
   if (st.busy) throw new Error("another sign-off is being decided");
@@ -183,6 +116,7 @@ async function ask(
   const answer = await new Promise<SignOffAnswer | null>((resolve) => {
     st.pending = {
       id: ++st.seq,
+      Form: SignOffForm,
       requester,
       note: request.note ?? "",
       release: getLibrary(scope)
@@ -197,11 +131,11 @@ async function ask(
       answer(a) {
         if (st.pending !== this) return;
         st.pending = null;
-        changed(st);
+        signOffChanged(st);
         resolve(a);
       },
     };
-    changed(st);
+    signOffChanged(st);
   });
   if (!answer) return { signedOff: false, reason: "declined", reasons: [] };
   return signPublication(paged, {
@@ -329,17 +263,4 @@ async function releaseOf(
     });
     return null;
   }
-}
-
-/** The editor's half of `host.publication` (extensions ADR 1114). */
-export function editorPublication(
-  getEditor: () => PagedEditor | null | undefined,
-): PublicationBackend {
-  return {
-    async signOff(request, requester) {
-      const paged = getEditor();
-      if (!paged?.client) throw new Error("no document is open");
-      return askSignOff(paged, request, requester.name);
-    },
-  };
 }

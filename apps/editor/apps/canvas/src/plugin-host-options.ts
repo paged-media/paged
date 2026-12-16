@@ -70,7 +70,7 @@ import {
 
 import type { PagedEditor } from "@paged-media/shell";
 
-import { editorPublication } from "./contract/sign-off";
+import { editorPublication } from "./contract/sign-off-state";
 import { createHostConsole, journal } from "./journal-sink";
 import { createEditorAssetSource } from "./plugin-asset-source";
 import { createEditorBlobStore } from "./plugin-blob-store";
