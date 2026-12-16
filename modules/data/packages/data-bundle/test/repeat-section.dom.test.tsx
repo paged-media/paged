@@ -14,7 +14,7 @@ import { RepeatSection } from "../src/panels/repeat-section";
 import type { RepeatOptions, RepeatResult } from "../src/repeat";
 import type { DataSourceSession } from "../src/session";
 
-import { click, commitNumber, mount } from "./panel-stub";
+import { change, click, commitNumber, mount } from "./panel-stub";
 
 afterEach(() => cleanup());
 
@@ -37,6 +37,11 @@ function setup(result: RepeatResult) {
       calls.push(o);
       return result;
     },
+    pictureSlots: async (group: string) => ({
+      frames: group === "u4" ? [{ id: "u9", name: "Photo" }] : [],
+      fields: ["sku", "photo"],
+      chosen: {},
+    }),
   } as unknown as DataSourceSession;
   const select = (ids: ElementId[]) =>
     act(() => {
@@ -83,6 +88,27 @@ describe("Repeat with data section", () => {
     expect(p.need("data-data-repeat-msg").textContent).toBe(
       "9 copies on 2 page(s)",
     );
+  });
+
+  it("fills a graphic frame of the group with the picture field chosen", async () => {
+    const { Panel, calls, select } = setup(OK);
+    const p = await mount(Panel);
+    select([{ kind: "group", id: "u4" }]);
+    // Nothing chosen: the run leaves the layout's pictures to the session.
+    await click(p.need("data-data-repeat-run"));
+    expect(calls.at(-1)).not.toHaveProperty("imageFields");
+    await click(p.need("data-data-repeat-pictures"));
+    const picture = p.need("data-data-repeat-picture");
+    expect(picture.parentElement!.textContent).toContain("Picture in Photo");
+    await change(picture, "photo");
+    await click(p.need("data-data-repeat-run"));
+    expect(calls.at(-1)).toMatchObject({ imageFields: { u9: "photo" } });
+    await change(p.need("data-data-repeat-picture"), "");
+    await click(p.need("data-data-repeat-run"));
+    expect(calls.at(-1)).toMatchObject({ imageFields: {} });
+    // Another group has its own, read when asked for.
+    select([{ kind: "group", id: "u7" }]);
+    expect(p.find("data-data-repeat-picture")).toBeNull();
   });
 
   it("previews each copy's page and height, dropped when a setting changes", async () => {

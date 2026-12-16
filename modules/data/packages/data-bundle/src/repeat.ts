@@ -30,6 +30,7 @@
 
 import type { BundleHost, ElementId } from "@paged-media/plugin-api";
 
+import { GRAPHIC, membersOf, type TreeNode } from "./drop-place";
 import type { DataEngineLike } from "./engine";
 
 export interface RepeatOptions {
@@ -45,7 +46,8 @@ export interface RepeatOptions {
    *  copy's height and page before anything is written or kept. */
   preview?: boolean;
   /** Picture placeholders beyond the template's own (`IMG_<field>`
-   *  hyperlinks): template frame id → field. Kept with the layout. */
+   *  hyperlinks): template frame id → field. Kept with the layout; absent,
+   *  the ones the group's kept layout names stay. */
   imageFields?: Record<string, string>;
   /** How pictures fit their frames (an IDML fitting; default
    *  `Proportionally`). Kept with the layout. */
@@ -90,7 +92,20 @@ export interface RepeatContext {
   asWritten(query: string): Promise<string>;
   /** The session: a query with no result yet is run first; the layout a
    *  run made is written with the session. */
-  session(): { refreshData(): Promise<void>; flushPersist(): Promise<void> };
+  session(): {
+    refreshData(): Promise<void>;
+    flushPersist(): Promise<void>;
+    describeSource(name: string): Promise<{ name: string }[]>;
+  };
+}
+
+/** The graphic frames of a group to repeat, and what may fill them. */
+export interface PictureSlots {
+  frames: { id: string; name: string }[];
+  /** The query's columns. */
+  fields: string[];
+  /** The fields the group's kept layout fills frames with, by frame id. */
+  chosen: Record<string, string>;
 }
 
 export interface RepeatMethods {
@@ -98,6 +113,8 @@ export interface RepeatMethods {
    *  (engine ADR 1385): one undo step, or nothing and the reason; with
    *  `preview`, the measured copies and nothing written. */
   repeatWithData(options: RepeatOptions): Promise<RepeatResult>;
+  /** The graphic frames of `group` a picture field of `query` can fill. */
+  pictureSlots(group: string, query: string): Promise<PictureSlots>;
 }
 
 /** The group a selection names: one selected group, else null. */
@@ -118,8 +135,27 @@ const failed = (error: string): RepeatResult => ({
 const text = (e: unknown): string =>
   e instanceof Error ? e.message : String(e);
 
+/** The picture fields the kept layout of `group` names. */
+const keptPictures = (e: DataEngineLike, group: string) =>
+  ((e.layouts?.() ?? []) as RepeatOptions[]).find((l) => l.group === group)
+    ?.imageFields;
+
 export function repeat(ctx: RepeatContext): RepeatMethods {
   return {
+    async pictureSlots(group, query) {
+      const tree = (await ctx.host.document.tree()) as readonly TreeNode[];
+      const frames = membersOf(tree, { kind: "group", id: group } as ElementId)
+        .filter((m) => GRAPHIC.has(m.id.kind))
+        .map((m) => ({ id: String(m.id.id), name: m.label }));
+      return {
+        frames,
+        fields: frames.length
+          ? (await ctx.session().describeSource(query)).map((c) => c.name)
+          : [],
+        chosen: { ...keptPictures(await ctx.ensureEngine(), group) },
+      };
+    },
+
     async repeatWithData(o) {
       if (!o.group) return failed("select a group to repeat");
       if (!ctx.queries.has(o.query)) return failed(`no query "${o.query}"`);
@@ -147,6 +183,8 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
       } catch (e) {
         return failed(text(e));
       }
+      const imageFields = o.imageFields ?? keptPictures(e, o.group) ?? {};
+      const pictures = Object.keys(imageFields).length ? { imageFields } : {};
       const model = (ctx.host as { model?: BundleHost["model"] }).model;
       try {
         const doc = await model?.activeDocument();
@@ -163,9 +201,7 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
             : {}),
           ...(o.rowGapPt !== undefined ? { rowGapPt: o.rowGapPt } : {}),
           ...(o.preview ? { preview: true } : {}),
-          ...(o.imageFields && Object.keys(o.imageFields).length
-            ? { imageFields: o.imageFields }
-            : {}),
+          ...pictures,
           ...(o.fit ? { fit: o.fit } : {}),
           ...(o.imageBase ? { imageBase: o.imageBase } : {}),
         })) as Omit<RepeatResult, "ok" | "error">;
@@ -178,9 +214,7 @@ export function repeat(ctx: RepeatContext): RepeatMethods {
           columns: o.columns ?? 1,
           columnGapPt: o.columnGapPt ?? 0,
           rowGapPt: o.rowGapPt ?? 0,
-          ...(o.imageFields && Object.keys(o.imageFields).length
-            ? { imageFields: o.imageFields }
-            : {}),
+          ...pictures,
           ...(o.fit ? { fit: o.fit } : {}),
         });
         await ctx.session().flushPersist();

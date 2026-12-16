@@ -243,7 +243,8 @@ release's, the engine signs (engine ADR 1388) and the editor releases the docume
 workspace is paged.data's one panel beside the Data overview, and an old id in a host's profile
 or a saved layout opens it until the deprecation ends.
 
-Not yet: a picture placeholder among the output's controls; a production run that takes its inputs
-from the signed release (D7): since 2026-12-16 `paged data publish --approved` reproduces the
-signed pages, and the caller still names the sources. A record's preview leaves its bound pictures
-as the document shows them (data ADR 569).
+Repeat with data's Pictures names the field each graphic frame of the group shows (data ADR 571).
+`paged data publish SIGNED --approved -o OUT` reproduces the signed pages from the signed document
+alone: the data it carries, its locale and the day of the signature (engine ADR 1386, amendment).
+
+Not yet: a record's preview leaves its bound pictures as the document shows them (data ADR 569).

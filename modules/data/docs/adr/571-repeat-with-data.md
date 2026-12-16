@@ -86,3 +86,11 @@ A kept text whose data changed since is one of the session's issues (data ADR 56
 review list shows it at its copy; it stays in the output until it is kept again or dropped.
 
 Not here: noticing a text edited by hand in a copy. It is written over by the next run.
+
+## Amendment — 2026-12-16: the section names the picture fields
+
+**Pictures** lists the graphic frames of the selected group, each with the field that fills it in
+every copy or the template's own picture (`src/panels/repeat-pictures.tsx`, the session's
+`pictureSlots`: the group's frames, the query's columns and the fields the kept layout names). The
+choice is the layout's `imageFields`. A run that does not say which fields fill the frames keeps
+the ones its layout names; before, running a layout again from the section dropped them.

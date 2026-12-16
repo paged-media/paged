@@ -577,6 +577,12 @@ export const REPEAT = defineMessages("data.repeat", {
   layoutPages: "{columns} to a row: {pages} page(s)",
   layoutRefused: "{columns} to a row: does not fit",
   chooseLayout: "Use this many copies to a row",
+  pictures: "Pictures",
+  picturesTitle:
+    "Choose the picture field each graphic frame of the group shows",
+  pictureIn: "Picture in {frame}",
+  templatePicture: "The template's",
+  noFrames: "The group has no graphic frame.",
 });
 
 /** Text kept in one record of what shows many (engine ADR 1387). */

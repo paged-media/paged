@@ -67,7 +67,6 @@ import {
   type DataSetApply,
   type DataSetTargets,
   type IdmlFit,
-  type LoweredBarcode,
   type PlaceholderField,
   type RuleResult,
   type RuleTarget,
@@ -592,8 +591,8 @@ export interface DataSourceSession
   ): Promise<ImportResult>;
   /** Read another worksheet of an imported workbook into the same source. */
   selectSheet(source: string, sheet: string): Promise<ImportResult>;
-  /** The columns of a source table (name and type), for the query
-   *  builders. Empty when the source is unknown or the engine is missing. */
+  /** The columns of a source table or a query (name and type), for the
+   *  builders. Empty when it is unknown or the engine is missing. */
   describeSource(source: string): Promise<{ name: string; type: string }[]>;
   /** Run a query for a preview of its first `limit` rows (default 50), as
    *  the store renders the values. Guarded like every query (query/sql.ts);
@@ -3716,10 +3715,13 @@ export function createSession(
     },
 
     async describeSource(source) {
-      if (!sourceNames.includes(source)) return [];
+      const sql = queries.get(source)?.sql;
+      if (!sql && !sourceNames.includes(source)) return [];
       try {
         const d = await ensureStore();
-        return d.describe(`SELECT * FROM "${source.replace(/"/g, '""')}"`);
+        return d.describe(
+          sql ? trimSql(sql) : `SELECT * FROM "${source.replace(/"/g, '""')}"`,
+        );
       } catch (err) {
         report({
           level: "warn",
@@ -4323,47 +4325,13 @@ export function createSession(
         // §9.7: lower_barcode(id, w, h) encodes and scales to the frame's box (not
         // resolve_lowered: it needs the box); the engine's writer draws it (D9).
         if (bindingKinds.get(id) === "barcode") {
-          const tgt = barcodeTargets.get(id);
-          let boxW = 72;
-          let boxH = 72;
-          if (tgt) {
-            const geom = await host.document.elementGeometry([
-              { kind: "rectangle", id: tgt.elementId } as ElementId,
-            ]);
-            const bounds = geom[0]?.bounds as
-              [number, number, number, number] | undefined;
-            if (bounds) {
-              const [top, left, bottom, right] = bounds;
-              boxW = Math.max(1, right - left);
-              boxH = Math.max(1, bottom - top);
-            }
-          }
           // At the record it is placed at (its key's, or a dropped
           // record's), else the first.
           const at = placedAt(e, id);
-          const lowerAt = (
-            e as {
-              lower_barcode_at?: (
-                b: string,
-                r: number,
-                w: number,
-                h: number,
-              ) => unknown;
-            }
-          ).lower_barcode_at;
-          const bc = (
-            at !== undefined && typeof lowerAt === "function"
-              ? lowerAt.call(e, id, at, boxW, boxH)
-              : e.lower_barcode(id, boxW, boxH)
-          ) as LoweredBarcode | null;
+          const { symbol: bc, frame } = await barcodeAt(id, at ?? 0);
           // The engine replaces the last symbol in the same batch (D9).
           if (bc)
-            await commitLoweredBarcode(
-              host,
-              bc,
-              tgt?.elementId ?? null,
-              await stampFor(id),
-            );
+            await commitLoweredBarcode(host, bc, frame, await stampFor(id));
           state.status = "ready";
           state.message = tr(STATUS.loweredBarcode, { id });
           return;

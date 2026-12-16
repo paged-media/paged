@@ -35,6 +35,7 @@ import { useStrings } from "@paged-media/strings";
 import { REPEAT as M } from "../messages";
 import { selectedGroup, type RepeatResult } from "../repeat";
 import type { DataSourceSession } from "../session";
+import { RepeatPictures } from "./repeat-pictures";
 
 const row = {
   display: "flex",
@@ -69,6 +70,13 @@ export function RepeatSection(props: {
   const [columns, setColumns] = useState(1);
   const [columnGap, setColumnGap] = useState(0);
   const [rowGap, setRowGap] = useState(0);
+  // The picture fields chosen here, for the group they are of; until one is,
+  // a run keeps the ones its layout names.
+  const [pictures, setPictures] = useState<{
+    group: string;
+    fields: Record<string, string>;
+  } | null>(null);
+  const chosen = pictures && pictures.group === group ? pictures.fields : null;
   const [message, setMessage] = useState<string | null>(null);
   // The last preview, of the group it measured; a change of a setting
   // drops it, as it no longer says what a run would do.
@@ -98,6 +106,7 @@ export function RepeatSection(props: {
         columns: n,
         columnGapPt: columnGap,
         rowGapPt: rowGap,
+        ...(chosen ? { imageFields: chosen } : {}),
         preview: true,
       });
       rows.push(
@@ -120,6 +129,7 @@ export function RepeatSection(props: {
       columns,
       columnGapPt: columnGap,
       rowGapPt: rowGap,
+      ...(chosen ? { imageFields: chosen } : {}),
       ...(asPreview ? { preview: true } : {}),
     });
     setPreview(asPreview && r.ok ? { group, result: r } : null);
@@ -140,9 +150,9 @@ export function RepeatSection(props: {
     setPreview(null);
   }
 
-  // A gap change makes the comparison stale; the columns are what it
+  // A gap or a picture makes the comparison stale; the columns are what it
   // compares, so choosing one keeps it.
-  function gapChanged(set: () => void): void {
+  function layoutChanged(set: () => void): void {
     changed(set);
     setCompared(null);
   }
@@ -178,7 +188,7 @@ export function RepeatSection(props: {
             length
             min={0}
             ariaLabel={t(M.columnGap)}
-            onCommit={(v) => gapChanged(() => setColumnGap(v))}
+            onCommit={(v) => layoutChanged(() => setColumnGap(v))}
           />
         </label>
         <label data-data-repeat-row-gap>
@@ -188,9 +198,18 @@ export function RepeatSection(props: {
             length
             min={0}
             ariaLabel={t(M.rowGap)}
-            onCommit={(v) => gapChanged(() => setRowGap(v))}
+            onCommit={(v) => layoutChanged(() => setRowGap(v))}
           />
         </label>
+        <RepeatPictures
+          session={session}
+          group={group}
+          pickQuery={pickQuery}
+          chosen={chosen}
+          onChange={(fields) => {
+            if (group) layoutChanged(() => setPictures({ group, fields }));
+          }}
+        />
         <button
           type="button"
           data-data-repeat-preview

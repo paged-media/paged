@@ -19,6 +19,24 @@ const REPORT = {
   placements: [{ record: 0, page: "usp", height: 60, key: { sku: "P-100" } }],
 };
 
+/** The group u4: a title and a frame for the picture; a frame beside it. */
+const item = (kind: string, id: string, label: string, children = []) => ({
+  id: { kind, id },
+  kind,
+  label,
+  children,
+});
+const TREE = [
+  {
+    ...item("group", "u4", "Card"),
+    children: [
+      item("textFrame", "u5", "Title"),
+      item("rectangle", "u9", "Photo"),
+    ],
+  },
+  item("rectangle", "u20", "Logo"),
+];
+
 function lane(opts: { count?: number; compose?: () => unknown } = {}) {
   const calls: unknown[] = [];
   const asked: string[] = [];
@@ -33,6 +51,7 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
     },
     query_key: () => ["sku"],
     set_layout: (l: unknown) => void layouts.push(l),
+    layouts: () => layouts,
   } as unknown as DataEngineLike;
   const doc = {
     dataCompose: async (o: unknown) => {
@@ -42,6 +61,7 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
   };
   const host = {
     model: { activeDocument: async () => doc },
+    document: { tree: async () => TREE },
   } as unknown as BundleHost;
   const methods = repeat({
     host,
@@ -55,6 +75,7 @@ function lane(opts: { count?: number; compose?: () => unknown } = {}) {
       flushPersist: async () => {
         flushed += 1;
       },
+      describeSource: async () => [{ name: "sku" }, { name: "photo" }],
     }),
   });
   return {
@@ -145,6 +166,25 @@ describe("repeat with data", () => {
         fit: "FillProportionally",
       },
     ]);
+  });
+
+  it("lists the group's graphic frames and the query's fields, and a run keeps the pictures its layout names", async () => {
+    const { methods, calls } = lane();
+    const slots = await methods.pictureSlots("u4", "lighting");
+    expect(slots).toEqual({
+      frames: [{ id: "u9", name: "Photo" }],
+      fields: ["sku", "photo"],
+      chosen: {},
+    });
+    const run = { group: "u4", query: "lighting" };
+    await methods.repeatWithData({ ...run, imageFields: { u9: "photo" } });
+    const again = await methods.pictureSlots("u4", "lighting");
+    expect(again.chosen).toEqual({ u9: "photo" });
+    // Not said again: kept. Said to be none: dropped.
+    await methods.repeatWithData(run);
+    expect(calls.at(-1)).toMatchObject({ imageFields: { u9: "photo" } });
+    await methods.repeatWithData({ ...run, imageFields: {} });
+    expect(calls.at(-1)).not.toHaveProperty("imageFields");
   });
 
   it("runs a query with no result first", async () => {

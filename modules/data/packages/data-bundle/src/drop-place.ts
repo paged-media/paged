@@ -52,18 +52,23 @@ interface Span {
   image: boolean;
 }
 
-interface TreeNode {
+export interface TreeNode {
   id?: ElementId | null;
   kind: string;
   label?: string;
   children?: readonly TreeNode[];
 }
 
-const GRAPHIC = new Set(["rectangle", "oval", "polygon"]);
+/** The kinds of item that hold a picture. */
+export const GRAPHIC: ReadonlySet<string> = new Set([
+  "rectangle",
+  "oval",
+  "polygon",
+]);
 
 /** The page items of the design `target` names (a group's members, all the
  *  way down; or the item itself), with their names. */
-function membersOf(
+export function membersOf(
   tree: readonly TreeNode[],
   target: ElementId,
 ): { id: ElementId; label: string }[] {
