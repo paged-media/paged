@@ -164,7 +164,7 @@ fn many(key: &[&str]) -> DataSession {
     );
     s.define_template(
         serde_json::from_value(json!({
-            "id": "cell", "line_height_pt": 12.0,
+            "id": "cell", "lineHeightPt": 12.0,
             "fields": [{ "label": "# ", "expr": "sku" }, { "label": "", "expr": "name" }]
         }))
         .unwrap(),
