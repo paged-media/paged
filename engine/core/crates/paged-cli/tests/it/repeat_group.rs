@@ -25,6 +25,7 @@
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use serde_json::Value;
 
@@ -56,8 +57,12 @@ fn file(name: &str) -> PathBuf {
     p
 }
 
+/// A folder of its own for each call: `cargo test` runs the tests of a binary
+/// in one process, so the process id alone does not tell two apart.
 fn dir(name: &str) -> PathBuf {
-    let d = std::env::temp_dir().join(format!("paged-repeat-{name}-{}", std::process::id()));
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    let d = std::env::temp_dir().join(format!("paged-repeat-{name}-{}-{call}", std::process::id()));
     let _ = std::fs::remove_dir_all(&d);
     std::fs::create_dir_all(&d).unwrap();
     d
