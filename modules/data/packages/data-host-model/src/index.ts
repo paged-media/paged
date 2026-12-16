@@ -60,9 +60,7 @@ export { bindingMetadata } from "./lower-to-mutations";
 
 export {
   FIELD_PLUGIN,
-  setFieldValueMutation,
   diffFields,
-  backToFront,
   ownFields,
   idmlFit,
   placeableUri,
@@ -96,11 +94,8 @@ export {
   TEXT_VARIABLE_PREFIX,
   TEXT_VARIABLE_SELF,
   encodeAddressPart,
-  fieldWriteMutation,
   keyOfTextVariable,
-  setTextVariableMutation,
   textVariableAddress,
-  textVariableContents,
   textVariableField,
   textVariableName,
   valueOfContents,

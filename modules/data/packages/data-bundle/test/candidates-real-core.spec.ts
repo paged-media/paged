@@ -133,22 +133,22 @@ describe.skipIf(!ready && !required)(
       // The supplier's update: record 2 is now P-101's long name.
       await s.registerCsvSource("products", read("rows-v2.csv"));
       await s.refreshData();
-      expect(dataHost.supports("document.dryRun@1")).toBe(true);
       const long = await s.newlyOversetAt(2);
       expect(long?.length, JSON.stringify(long)).toBe(1);
       expect(await s.newlyOversetAt(0)).toEqual([]);
       // The copy's page, drawn (data ADR 569's picture), even for a record
       // that writes nothing.
-      const drawn = await dataHost.document.dryRun({
-        mutation: { op: "batch", args: { ops: [] } } as never,
-        items: [],
-        snapshot: { pageId: "usp", targetWidthPx: 200 },
-      });
-      expect(drawn.refused).toBeNull();
+      const doc = (await dataHost.model.activeDocument())!;
+      const drawn = (await doc.dataApply({
+        lowered: {
+          kind: "several",
+          parts: [{ kind: "fieldValues", writes: [] }],
+        },
+        preview: { page: "usp", widthPx: 200 },
+      })) as { snapshot?: { widthPx: number; png: string } };
       expect(drawn.snapshot?.widthPx).toBe(200);
-      expect(drawn.snapshot?.pngBytes.slice(0, 4)).toEqual([
-        0x89, 0x50, 0x4e, 0x47,
-      ]);
+      // A PNG's signature, in base64.
+      expect(drawn.snapshot?.png.startsWith("iVBORw0KGgo")).toBe(true);
       // Nothing was written.
       expect(await shown()).toEqual(before);
     });

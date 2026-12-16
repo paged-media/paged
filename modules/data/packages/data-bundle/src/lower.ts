@@ -457,6 +457,18 @@ export interface FieldValueWrite {
   variable?: string;
 }
 
+/** Field values as the engine's variable writer takes them. */
+export const fieldValuesLowered = (writes: readonly FieldValueWrite[]) => ({
+  kind: "fieldValues" as const,
+  writes: writes.map((w) => ({
+    key: w.key,
+    value: w.value,
+    story: w.storyId,
+    offset: w.offset,
+    ...(w.variable ? { variable: w.variable } : {}),
+  })),
+});
+
 /** Hand a refresh's changed values to the engine's variable writer
  *  (`paged_merge::variable::write_values`, PM-0023 D9) through `host.model`:
  *  one batch, one undo step, the fields back to front. `written` counts what
@@ -477,16 +489,7 @@ export async function commitFieldValues(
     const doc = await model?.activeDocument();
     if (!doc) return { error: "the engine cannot write the fields" };
     const report = (await doc.dataApply({
-      lowered: {
-        kind: "fieldValues",
-        writes: writes.map((w) => ({
-          key: w.key,
-          value: w.value,
-          story: w.storyId,
-          offset: w.offset,
-          ...(w.variable ? { variable: w.variable } : {}),
-        })),
-      },
+      lowered: fieldValuesLowered(writes),
     })) as {
       written?: number;
       skipped?: {

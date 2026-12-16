@@ -9,8 +9,6 @@
 // Also here: the address spellings the binding writes need (core 71's
 // grammar, ADR 131). Pure: data in, ops out.
 
-import type { Mutation } from "@paged-media/plugin-api";
-
 import type { PlaceholderField } from "./fields";
 
 /** The prefix of every text variable a variable binding owns. */
@@ -52,17 +50,8 @@ export function keyOfTextVariable(idNameOrAddress: string): string | null {
   return key.length > 0 ? key : null;
 }
 
-/** The text a text variable shows for a resolved value: a value that did not
- *  resolve (null) shows `<key>`, as the placeholder field does. */
-export function textVariableContents(
-  key: string,
-  value: string | null,
-): string {
-  return value ?? `<${key}>`;
-}
-
-/** The value a text variable's contents stands for (inverse of
- *  {@link textVariableContents}). */
+/** The value a text variable's contents stands for: a variable whose value
+ *  did not resolve (null) shows `<key>`, as a placeholder field does. */
 export function valueOfContents(
   key: string,
   contents: string | null,
@@ -70,26 +59,9 @@ export function valueOfContents(
   return contents === null || contents === `<${key}>` ? null : contents;
 }
 
-/** Switch the value of a text variable (`id`, its `Self`): one wire `Set` on
- *  `textVariableContents`, which re-bakes every instance. */
-export function setTextVariableMutation(
-  id: string,
-  key: string,
-  value: string | null,
-): Mutation {
-  return {
-    op: "set",
-    args: {
-      address: textVariableAddress(id),
-      path: "textVariableContents",
-      value: { type: "text", value: textVariableContents(key, value) },
-    },
-  } as Mutation;
-}
-
 /** One of our text variables as the field loops see it: a pseudo field whose
- *  `storyId` is its address (unique per variable, so `backToFront` leaves it
- *  alone) and whose `variable` names the text variable. */
+ *  `storyId` is its address (unique per variable) and whose `variable` names
+ *  the text variable. */
 export function textVariableField(
   id: string,
   key: string,
@@ -103,20 +75,6 @@ export function textVariableField(
     value: valueOfContents(key, contents),
     variable: id,
   };
-}
-
-/** The write a refresh makes for one field: `setFieldValue` on a placeholder
- *  field, a `Set` on a text variable. */
-export function fieldWriteMutation(
-  w: { storyId: string; offset: number; key: string; variable?: string },
-  value: string | null,
-): Mutation {
-  return w.variable
-    ? setTextVariableMutation(w.variable, w.key, value)
-    : ({
-        op: "setFieldValue",
-        args: { storyId: w.storyId, offset: w.offset, value },
-      } as Mutation);
 }
 
 // ── addresses (core 71, ADR 131) ────────────────────────────────────────────

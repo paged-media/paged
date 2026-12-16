@@ -216,9 +216,14 @@ export function labelRider(
           typeof v !== "function"
         )
           return typeof v === "function" ? v.bind(target) : v;
-        return async (o: { lowered?: Record<string, unknown> } | undefined) => {
+        return async (
+          o:
+            | { lowered?: Record<string, unknown>; preview?: unknown }
+            | undefined,
+        ) => {
           const hash = state.pending();
-          if (!hash || !o || (prop === "dataApply" && !o.lowered))
+          // A preview writes a copy: no label rides on it.
+          if (!hash || !o || o.preview || (prop === "dataApply" && !o.lowered))
             return v.call(target, o);
           const { args } = labelMutation(
             hash,

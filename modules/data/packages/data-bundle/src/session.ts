@@ -128,6 +128,7 @@ import { placementState, type RecordKeyMethods } from "./placement";
 import { queryDefs, type QueryDef, type QueryDefMethods } from "./query-defs";
 import { boundFieldReads, type BoundFieldMethods } from "./bound-fields";
 import { candidates, type CandidateMethods } from "./candidates";
+import { recordContents } from "./record-contents";
 import { refreshReview, type RefreshReviewMethods } from "./refresh-review";
 import { keptTextIssues, keptTexts, type KeptTextMethods } from "./kept-texts";
 import { repeat, type RepeatMethods } from "./repeat";
@@ -1672,6 +1673,13 @@ export function createSession(
     for (let i = 0; i < a.length; i++) if (a[i] !== b[i]) return false;
     return true;
   }
+
+  const { barcodeAt, othersAt } = recordContents({
+    host,
+    ensureEngine,
+    barcodeTargets,
+    propertiesAt: (record) => props.propertiesAt(record),
+  });
 
   /** The label a lowering stamps on the content it creates: the binding, the
    *  hash of that binding's definition (its def + its query), and the hash of
@@ -3267,6 +3275,7 @@ export function createSession(
       host,
       engine: () => ensureEngine(),
       fields: () => readOwnFields("preview"),
+      others: othersAt,
     }),
     ...repeat({ host, ensureEngine, queries, asWritten, session: () => self }),
     ...keptTexts({
@@ -4561,45 +4570,18 @@ export function createSession(
 
         // Barcode: re-encode for the previewed record, scaled to its frame box.
         if (kind === "barcode") {
-          const tgt = barcodeTargets.get(bindingId);
-          let boxW = 72;
-          let boxH = 72;
-          if (tgt) {
-            const geom = await host.document.elementGeometry([
-              { kind: "rectangle", id: tgt.elementId } as ElementId,
-            ]);
-            const bounds = geom[0]?.bounds as
-              [number, number, number, number] | undefined;
-            if (bounds) {
-              const [top, left, bottom, right] = bounds;
-              boxW = Math.max(1, right - left);
-              boxH = Math.max(1, bottom - top);
-            }
-          }
-          // The preview-aware lower (`lower_barcode_at`) falls back to the
-          // record-0 `lower_barcode` when the wasm predates the lane.
-          const lowerAt = (
-            e as {
-              lower_barcode_at?: (
-                b: string,
-                r: number,
-                w: number,
-                h: number,
-              ) => unknown;
-            }
-          ).lower_barcode_at;
-          const bc = (
-            typeof lowerAt === "function"
-              ? lowerAt.call(e, bindingId, record, boxW, boxH)
-              : e.lower_barcode(bindingId, boxW, boxH)
-          ) as LoweredBarcode | null;
+          const {
+            symbol: bc,
+            frame,
+            atRecord,
+          } = await barcodeAt(bindingId, record);
           if (bc) {
-            await steppedTo(bindingId, record, typeof lowerAt === "function");
+            await steppedTo(bindingId, record, atRecord);
             // Update in place: the previous step's symbol goes in the same batch.
             await commitLoweredBarcode(
               host,
               bc,
-              tgt?.elementId ?? null,
+              frame,
               await stampFor(bindingId),
             );
           }

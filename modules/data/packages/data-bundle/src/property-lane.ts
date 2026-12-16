@@ -22,6 +22,22 @@ export interface PropertyLaneResult {
   calls: number;
 }
 
+/** One apply's property writes as the engine's writer takes them; `hostOids`
+ *  maps a binding carried by its element's label (`target: "host"`) to that
+ *  element's oid. */
+export function propertiesLowered(
+  applies: readonly PropertyApply[],
+  hostOids: Readonly<Record<string, string>>,
+) {
+  const hosts: Record<string, string> = {};
+  for (const a of applies) {
+    const oid = hostOids[a.binding];
+    if (a.property.target === "host" && oid)
+      hosts[a.binding] = oidSelector(oid);
+  }
+  return { kind: "properties" as const, applies: [...applies], hosts };
+}
+
 /**
  * Hand one apply's property writes (visibility ones as their
  * `elementVisible` property) to the engine's one property writer (PM-0023
@@ -29,8 +45,7 @@ export interface PropertyLaneResult {
  * `paged_merge::property`, the writer `paged data apply` uses): it resolves
  * every selector, finds or mints each colour's swatch and writes the lot as
  * one batch, one undo step, a refused write reported and the rest written.
- * `hostOids` maps a binding carried by its element's label (`target:
- * "host"`) to that element's oid. One host call.
+ * One host call.
  */
 export async function writeProperties(
   host: BundleHost,
@@ -45,12 +60,6 @@ export async function writeProperties(
     calls: 0,
   };
   if (applies.length === 0) return result;
-  const hosts: Record<string, string> = {};
-  for (const a of applies) {
-    const oid = hostOids[a.binding];
-    if (a.property.target === "host" && oid)
-      hosts[a.binding] = oidSelector(oid);
-  }
   const refuse = (why: string) => {
     for (const a of applies) result.skipped[a.binding] = why;
     return result;
@@ -61,7 +70,7 @@ export async function writeProperties(
     const doc = await model?.activeDocument();
     if (!doc) return refuse("the engine cannot write the properties here");
     const report = (await doc.dataApply({
-      lowered: { kind: "properties", applies: [...applies], hosts },
+      lowered: propertiesLowered(applies, hostOids),
     })) as Partial<PropertyLaneResult>;
     result.applied = report.applied ?? 0;
     result.undoSteps = report.undoSteps ?? 0;

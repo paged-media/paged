@@ -16,20 +16,22 @@
  *  @license    AGPL-3.0-only OR Paged Media Enterprise License (PMEL)
  */
 
-// A record tried on a copy of the document (PM-0023, engine ADR 1382): the
-// field writes the preview would send for the record, as one batch, through
-// `host.document.dryRun`. The document is not written. Data ADR 566's overflow
-// check asks which stories the record would newly leave overset; data ADR
-// 569's Preview record asks for the page the user is on, drawn.
+// A record tried on a copy of the document (PM-0023, engine ADR 1382): what
+// the record puts in the document (its field values, its properties and
+// visibility, its barcodes) is handed to the engine's writers with a
+// `preview`, so a copy is written and the document is not. Data ADR 566's
+// overflow check asks which stories the record would newly leave overset;
+// data ADR 569's Preview record asks for the page the user is on, drawn.
 
-import type { BundleHost, Mutation } from "@paged-media/plugin-api";
+import type { BundleHost } from "@paged-media/plugin-api";
 
-import {
-  backToFront,
-  fieldWriteMutation,
-  type PlaceholderField,
-} from "../../data-host-model/src";
+import type { PlaceholderField } from "../../data-host-model/src";
 import type { DataEngineLike } from "./engine";
+import { fieldValuesLowered, type FieldValueWrite } from "./lower";
+
+/** A binding's content as the engine's writer for its kind takes it
+ *  (`doc.dataApply({ lowered })`, PM-0023 D9). */
+export type Lowered = { kind: string } & Record<string, unknown>;
 
 export interface CandidateContext {
   host: BundleHost;
@@ -37,12 +39,16 @@ export interface CandidateContext {
   /** Our fields in the document now (text variables and placeholder
    *  fields), or null when they cannot be read. */
   fields(): Promise<PlaceholderField[] | null>;
+  /** What else the record puts in the document: the bound properties and
+   *  barcodes. */
+  others(record: number): Promise<Lowered[]>;
 }
 
 /** A record drawn on a copy of the document. */
 export interface RecordPicture {
   record: number;
-  png: Uint8Array;
+  /** The page as a PNG `data:` URL. */
+  url: string;
   widthPx: number;
   heightPx: number;
   /** The stories the record would newly leave overset. */
@@ -50,28 +56,34 @@ export interface RecordPicture {
 }
 
 export interface CandidateMethods {
-  /** The stories record `record`'s values would leave overset that are not
-   *  overset now, tried on a copy of the document; null when the host cannot
-   *  try a write on a copy (`document.dryRun@1`) or the fields cannot be
-   *  read. */
+  /** The stories record `record` would leave overset that are not overset
+   *  now, tried on a copy of the document; null when the engine cannot try
+   *  a write on a copy or the fields cannot be read. */
   newlyOversetAt(record: number): Promise<string[] | null>;
   /** Data ADR 569: record `record` on a copy of the document, the page the
-   *  user is on drawn `widthPx` wide; null when the host cannot try a write
-   *  on a copy, no page is in view or the fields cannot be read. */
+   *  user is on drawn `widthPx` wide; null when no page is in view, the
+   *  fields cannot be read or the engine cannot try a write on a copy. */
   pictureAt(record: number, widthPx: number): Promise<RecordPicture | null>;
 }
 
+/** The engine's answer to a preview of lowered content. */
+interface PreviewAnswer {
+  overset?: string[];
+  oversetBefore?: string[];
+  snapshot?: { widthPx: number; heightPx: number; png: string };
+}
+
 export function candidates(ctx: CandidateContext): CandidateMethods {
-  /** The writes record `record` makes to our fields, as one mutation; an
-   *  empty batch when it changes none; null when they cannot be read. */
-  async function batchAt(record: number): Promise<Mutation | null> {
+  /** The field values that record `record` changes; null when they cannot
+   *  be read. */
+  async function fieldsAt(record: number): Promise<FieldValueWrite[] | null> {
     const fields = await ctx.fields();
     if (fields === null) return null;
     const e = await ctx.engine();
     if (typeof e.resolve_lowered_at !== "function") return null;
-    // Each field's value at the record, as the preview would write it.
+    // Each field's value at the record, as Place this record would write it.
     const values = new Map<string, string | null>();
-    const writes = [];
+    const writes: FieldValueWrite[] = [];
     for (const f of fields) {
       if (!values.has(f.key)) {
         const lowered = e.resolve_lowered_at(f.key, record) as {
@@ -91,50 +103,66 @@ export function candidates(ctx: CandidateContext): CandidateMethods {
       const value = values.get(f.key)!;
       if (value !== f.value) writes.push({ ...f, value });
     }
-    const ops = backToFront(writes).map((w) => fieldWriteMutation(w, w.value));
-    return ops.length === 1
-      ? ops[0]!
-      : ({ op: "batch", args: { ops } } as Mutation);
+    return writes;
   }
 
-  const newly = (report: { overset?: string[]; oversetBefore?: string[] }) => {
-    const before = new Set(report.oversetBefore ?? []);
-    return (report.overset ?? []).filter((s) => !before.has(s));
+  /** What record `record` would leave, read off a copy; null when it cannot
+   *  be tried, `"unchanged"` when the record changes nothing and no page is
+   *  to be drawn. */
+  async function tried(
+    record: number,
+    preview: { page?: string; widthPx?: number },
+  ): Promise<PreviewAnswer | "unchanged" | null> {
+    const fields = await fieldsAt(record);
+    if (fields === null) return null;
+    const others = await ctx.others(record);
+    if (fields.length === 0 && others.length === 0 && !preview.page)
+      return "unchanged";
+    try {
+      const { model } = ctx.host as { model?: BundleHost["model"] };
+      const doc = await model?.activeDocument();
+      if (!doc) return null;
+      return (await doc.dataApply({
+        lowered: {
+          kind: "several",
+          parts: [fieldValuesLowered(fields), ...others],
+        },
+        preview,
+      })) as PreviewAnswer;
+    } catch (err) {
+      ctx.host.log.warn(
+        `record ${record}: not tried (${err instanceof Error ? err.message : String(err)})`,
+      );
+      return null;
+    }
+  }
+
+  const newly = (a: PreviewAnswer) => {
+    const before = new Set(a.oversetBefore ?? []);
+    return (a.overset ?? []).filter((s) => !before.has(s));
   };
 
   return {
     async newlyOversetAt(record) {
-      if (!ctx.host.supports("document.dryRun@1")) return null;
-      const mutation = await batchAt(record);
-      if (mutation === null) return null;
-      if (
-        mutation.op === "batch" &&
-        (mutation.args as { ops: unknown[] }).ops.length === 0
-      )
-        return [];
-      const report = await ctx.host.document.dryRun({ mutation, items: [] });
-      return report.applied ? newly(report) : null;
+      const answer = await tried(record, {});
+      return answer === "unchanged" ? [] : answer && newly(answer);
     },
 
     async pictureAt(record, widthPx) {
-      if (!ctx.host.supports("document.dryRun@1")) return null;
-      const pageId = ctx.host.viewport.activePage();
-      if (pageId === null) return null;
-      const mutation = await batchAt(record);
-      if (mutation === null) return null;
-      const report = await ctx.host.document.dryRun({
-        mutation,
-        items: [],
-        snapshot: { pageId, targetWidthPx: Math.max(1, Math.round(widthPx)) },
+      const page = ctx.host.viewport.activePage();
+      if (page === null) return null;
+      const answer = await tried(record, {
+        page,
+        widthPx: Math.max(1, Math.round(widthPx)),
       });
-      const drawn = report.snapshot;
-      if (!report.applied || !drawn) return null;
+      if (!answer || answer === "unchanged" || !answer.snapshot) return null;
+      const { png, widthPx: width, heightPx } = answer.snapshot;
       return {
         record,
-        png: Uint8Array.from(drawn.pngBytes),
-        widthPx: drawn.widthPx,
-        heightPx: drawn.heightPx,
-        overset: newly(report),
+        url: `data:image/png;base64,${png}`,
+        widthPx: width,
+        heightPx,
+        overset: newly(answer),
       };
     },
   };

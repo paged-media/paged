@@ -31,7 +31,11 @@ import {
   type HostFacts,
   type PayloadJson,
 } from "./labels";
-import { writeProperties, type PropertyLaneResult } from "./property-lane";
+import {
+  propertiesLowered,
+  writeProperties,
+  type PropertyLaneResult,
+} from "./property-lane";
 import {
   engineRecordStatus,
   ownRecords,
@@ -731,6 +735,18 @@ export function propertyMethods(ctx: PropertyContext) {
         });
       }
       return result;
+    },
+
+    /** The property and visibility writes of `record` as the engine's
+     *  writer takes them (nothing is written), or null when nothing is bound
+     *  that way. */
+    async propertiesAt(record: number) {
+      const e = await ctx.ensureEngine();
+      const applies = (e.resolve_properties_at?.(record, true, undefined) ??
+        []) as PropertyApply[];
+      return applies.length === 0
+        ? null
+        : propertiesLowered(applies, Object.fromEntries(ctx.hostOids));
     },
 
     /** The property bindings on `address` (and `path`), for a badge. */

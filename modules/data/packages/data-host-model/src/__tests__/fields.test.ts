@@ -24,55 +24,15 @@ import { describe, expect, it } from "bun:test";
 
 import {
   FIELD_PLUGIN,
-  backToFront,
   diffFields,
   idmlFit,
   ownFields,
   placeableUri,
-  setFieldValueMutation,
   type PlaceholderField,
 } from "../index";
 import type { ImageReference } from "../lowered";
 
-describe("backToFront — field write order [data.lower.v43-consumers]", () => {
-  it("orders each story's writes by descending offset, stories in first-seen order [data.lower.v43-consumers]", () => {
-    const w = (storyId: string, offset: number) => ({ storyId, offset });
-    expect(
-      backToFront([w("a", 0), w("b", 4), w("a", 9), w("a", 3), w("b", 1)]),
-    ).toEqual([w("a", 9), w("a", 3), w("a", 0), w("b", 4), w("b", 1)]);
-  });
-
-  it("does not reorder its input in place [data.lower.v43-consumers]", () => {
-    const input = [
-      { storyId: "a", offset: 0 },
-      { storyId: "a", offset: 5 },
-    ];
-    backToFront(input);
-    expect(input.map((x) => x.offset)).toEqual([0, 5]);
-  });
-});
-
 describe("data_lower_variable_field (D-01 in-text variables)", () => {
-  it("re-resolves a field by its fresh-read offset (setFieldValue)", () => {
-    const m = setFieldValueMutation("s", 12, "€ 19,99");
-    expect(m.op).toBe("setFieldValue");
-    expect(
-      (m as { args: { offset: number; value: string | null } }).args,
-    ).toEqual({
-      storyId: "s",
-      offset: 12,
-      value: "€ 19,99",
-    });
-    // A null clears the resolution (field falls back to its <key> token).
-    expect(
-      (
-        setFieldValueMutation("s", 12, null) as {
-          args: { value: string | null };
-        }
-      ).args.value,
-    ).toBeNull();
-  });
-
   it("diffs enumerated fields against resolved values — only changed → write", () => {
     const fields: PlaceholderField[] = [
       { storyId: "s", offset: 0, plugin: FIELD_PLUGIN, key: "a", value: "old" },

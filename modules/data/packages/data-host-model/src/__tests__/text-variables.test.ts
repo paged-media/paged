@@ -5,9 +5,7 @@ import { describe, expect, it } from "bun:test";
 
 import {
   encodeAddressPart,
-  fieldWriteMutation,
   keyOfTextVariable,
-  setTextVariableMutation,
   textVariableAddress,
   textVariableField,
 } from "../index";
@@ -27,20 +25,7 @@ describe("custom text variables (ADR 559) [data.bind.text-variables]", () => {
     expect(keyOfTextVariable("dTextVariablenpaged:")).toBeNull();
   });
 
-  it("a value is one Set on the text variable's contents [data.bind.text-variables]", () => {
-    expect(
-      setTextVariableMutation("dTextVariablenpaged:v", "v", "Beta"),
-    ).toEqual({
-      op: "set",
-      args: {
-        address: "textVariable:dTextVariablenpaged:v",
-        path: "textVariableContents",
-        value: { type: "text", value: "Beta" },
-      },
-    });
-  });
-
-  it("a text variable is a field to the refresh loops; a write is a Set, a placeholder's a setFieldValue [data.bind.text-variables]", () => {
+  it("a text variable is a field to the refresh loops [data.bind.text-variables]", () => {
     const f = textVariableField("dTextVariablenpaged:v", "v", "<v>");
     expect(f).toEqual({
       storyId: "textVariable:dTextVariablenpaged:v",
@@ -55,13 +40,6 @@ describe("custom text variables (ADR 559) [data.bind.text-variables]", () => {
       "dTextVariablenpaged-v",
     );
     expect(keyOfTextVariable("dTextVariablenpaged-v")).toBeNull();
-    expect(fieldWriteMutation(f, "B").op).toBe("set");
-    expect(
-      fieldWriteMutation({ storyId: "u1", offset: 3, key: "v" }, "B"),
-    ).toEqual({
-      op: "setFieldValue",
-      args: { storyId: "u1", offset: 3, value: "B" },
-    });
   });
 });
 
