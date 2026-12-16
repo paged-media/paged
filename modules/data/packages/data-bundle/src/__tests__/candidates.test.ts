@@ -83,7 +83,7 @@ function fixture(opts: {
     "price@0": "€39.90",
   };
   const engine = {
-    resolve_lowered_at: (id: string, record: number) => ({
+    read_lowered_at: (id: string, record: number) => ({
       kind: "variable",
       text: values[`${id}@${record}`],
     }),

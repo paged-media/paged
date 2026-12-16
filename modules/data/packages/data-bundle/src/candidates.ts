@@ -80,13 +80,14 @@ export function candidates(ctx: CandidateContext): CandidateMethods {
     const fields = await ctx.fields();
     if (fields === null) return null;
     const e = await ctx.engine();
-    if (typeof e.resolve_lowered_at !== "function") return null;
-    // Each field's value at the record, as Place this record would write it.
+    if (typeof e.read_lowered_at !== "function") return null;
+    // Each field's value at the record, as Place this record would write it;
+    // read, so a pinned or edited field stays the user's.
     const values = new Map<string, string | null>();
     const writes: FieldValueWrite[] = [];
     for (const f of fields) {
       if (!values.has(f.key)) {
-        const lowered = e.resolve_lowered_at(f.key, record) as {
+        const lowered = e.read_lowered_at(f.key, record) as {
           kind?: string;
           hidden?: boolean;
           text?: string;

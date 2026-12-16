@@ -124,6 +124,7 @@ export interface CountedEngine {
 const OUT_METHODS = new Set([
   "resolve_lowered",
   "resolve_lowered_at",
+  "read_lowered_at",
   "lower_barcode",
   "lower_barcode_at",
   "lower_record_flow",

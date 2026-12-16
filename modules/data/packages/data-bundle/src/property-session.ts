@@ -742,7 +742,7 @@ export function propertyMethods(ctx: PropertyContext) {
      *  that way. */
     async propertiesAt(record: number) {
       const e = await ctx.ensureEngine();
-      const applies = (e.resolve_properties_at?.(record, true, undefined) ??
+      const applies = (e.read_properties_at?.(record, true) ??
         []) as PropertyApply[];
       return applies.length === 0
         ? null

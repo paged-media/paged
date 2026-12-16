@@ -20,8 +20,9 @@
 // Data sets & the refresh (p113, E-Data recto).
 //
 // The card on p110 is the instrument this page plays. Its three fields
-// are re-resolved against a chosen record through the bindings panel's
-// preview stepper; captured as named DATA SETS through the two
+// are shown at a chosen record by the workspace's preview (a read, drawn on
+// a copy: data ADR 569) and written by Place this record; captured as named
+// DATA SETS through the two
 // payload-carrying commands (captureDataSet / applyDataSet — commands,
 // not just panel buttons, so a host-side loop can drive batch output);
 // flipped to another record's captured values in ONE undo step; held
@@ -31,10 +32,10 @@
 // not scripted.
 //
 // This module runs BEFORE any barcode or table binding exists, on
-// purpose: the stepper previews EVERY binding through the normal lower
-// lanes, and for frame-bound kinds a preview commits fresh geometry —
-// stepping with only variable bindings alive updates fields in place
-// and mints nothing.
+// purpose: Place this record writes EVERY binding through the normal lower
+// lanes, and for frame-bound kinds that commits fresh geometry — placing
+// with only variable bindings alive updates fields in place and mints
+// nothing.
 //
 // RECIPE FROM: tests/journey/plugins/data-preview.journey.spec.ts (the
 // stepper + change report) and data-dataset.journey.spec.ts (palette,
@@ -73,7 +74,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       {
         text:
           "A binding is live in both directions: the record card three pages " +
-          "back can be re-resolved against any record, and the values it " +
+          "back can be shown and placed at any record, and the values it " +
           "shows at a moment can be captured as a named data set and applied " +
           "back later — many fields, one undo step. The ledger below is this " +
           "page's lab notebook: each line was read from the document's own " +
@@ -101,11 +102,10 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       const u = price ? await fieldValue(page, price) : null;
       return `customer = ${c ?? "∅"} · unit_price = ${u ?? "∅"}`;
     };
-    // The panel's stepper fires an UNAWAITED async re-resolve per
-    // binding, so a read taken at the position flip can catch one field
-    // updated and the next still in flight (this page measured a price
-    // lagging one record behind its customer). Read until two
-    // consecutive samples agree.
+    // Place this record writes the bindings one after the other, so a read
+    // can catch one field updated and the next still in flight (this page
+    // measured a price lagging one record behind its customer). Read until
+    // two consecutive samples agree.
     const stablePair = async (): Promise<string> => {
       let prev = await readPair();
       for (let i = 0; i < 10; i += 1) {
@@ -130,6 +130,15 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       await jump.press("Enter", { timeout: 30_000 });
     };
     const position = page.locator('[data-testid="preview-position"]');
+    // Write the record shown into the document (data ADR 569).
+    const place = async (): Promise<string> => {
+      const before = await readPair();
+      await page.locator("[data-data-place-record]").click({ timeout: 30_000 });
+      await expect
+        .poll(readPair, { timeout: 30_000, message: "the record was placed" })
+        .not.toBe(before);
+      return stablePair();
+    };
     try {
       await expect(jump, "the record-preview stepper mounted").toBeVisible({
         timeout: 120_000,
@@ -139,13 +148,22 @@ export async function build(ctx: PageContext): Promise<PageReport> {
         /Record 3 of 48/,
         { timeout: 30_000 },
       );
-      const atThree = await stablePair();
+      // Looking writes nothing: the panel draws the page with the record on
+      // a copy, and the document's own fields stay.
+      await expect(
+        page.locator("[data-data-preview-picture] img"),
+        "the page is drawn with the record",
+      ).toBeVisible({ timeout: 60_000 });
+      const looked = await stablePair();
       stepperLine =
-        "Stepped to record 3 of 48 — the engine re-resolved every binding " +
-        `against that record and the card read ${atThree}.`;
+        "Stepped to record 3 of 48 — the panel drew this page with that " +
+        `record on a copy, and the document still read ${looked}. ` +
+        `“Place this record” wrote it: ${await place()}.`;
       covers.push("data.bind.preview-step");
 
       // ── the change report (the first one IS the baseline) ─────────
+      // It is the workspace's Validate step (editor ADR 1245).
+      await openDataStep(page, "validate");
       await page.getByRole("button", { name: /what changed\?/i }).click();
       const report = page.locator('[data-testid="change-report"]');
       if (
@@ -167,8 +185,10 @@ export async function build(ctx: PageContext): Promise<PageReport> {
       }
 
       // Back to record 1 before capturing the baseline set.
+      await openDataStep(page, "preview");
       await goTo(1);
       await expect(position).toHaveText(/Record 1 of 48/, { timeout: 30_000 });
+      await place();
     } catch (err) {
       stepperLine =
         "The preview stepper did not settle on this lane — the data-set " +
@@ -329,7 +349,7 @@ export async function build(ctx: PageContext): Promise<PageReport> {
   elements.push(
     await specLabel(ctx, pg, [
       "Specimen No. 180",
-      "preview stepper (resolve_at)",
+      "record preview (a copy) · Place this record",
       "captureDataSet / applyDataSet",
       "resolveBindings + refreshFields, measured",
       "change report · locale probe",

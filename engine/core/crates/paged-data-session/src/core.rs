@@ -65,6 +65,9 @@ pub mod kept;
 // Repeat layouts kept in the recipe (engine ADR 1385).
 pub mod layouts;
 // Data Merge (engine ADR 1350): what a merge takes of a query.
+mod lowered;
+use lowered::barcode_in;
+
 mod merge;
 // The data door's reads: record sets in the provider shape.
 mod reads;
@@ -1152,48 +1155,8 @@ impl DataSession {
         id: &BindingId,
         record: usize,
     ) -> Result<LoweredOutput, SessionError> {
-        match self.engine.resolve_at(id, record)? {
-            // An override's text where it stands (engine ADR 1387).
-            Resolved::Variable(v) => Ok(LoweredOutput::Variable(
-                match self.override_text(id, record) {
-                    Some(text) => lower_variable(v.target, &text, false),
-                    None => lower_variable(v.target, &v.display, v.hidden),
-                },
-            )),
-            Resolved::Table(mut t) => {
-                self.keep_in_table(id, &mut t);
-                let opts = self.lower_opts_for(&t.region);
-                Ok(LoweredOutput::Table(lower_table(
-                    t.region, &t.headers, &t.rows, &opts,
-                )))
-            }
-            Resolved::Image(img) => Ok(LoweredOutput::Image(lower_image(
-                img.target,
-                img.reference,
-                img.fit,
-                img.status,
-            ))),
-            // A barcode encodes + scales into a default 1-inch square box; the
-            // bundle re-lowers with the bound frame's real geometry via
-            // `lower_barcode_sized` (like the table's defaultPlacement → frame).
-            Resolved::Barcode(rb) => Ok(LoweredOutput::Barcode(encode_barcode(
-                &rb,
-                DEFAULT_BARCODE_BOX_PT,
-                DEFAULT_BARCODE_BOX_PT,
-            )?)),
-            // A record flow needs a frame chain to paginate against — use
-            // `lower_record_flow`. (The host frame-chain read is SDK-blocked,
-            // D-12; the chain is caller-supplied until it lands.)
-            Resolved::RecordFlow(_) => Err(SessionError::Decode(
-                "record flow: call lower_record_flow(id, chain)".to_string(),
-            )),
-            Resolved::Visibility(v) => Ok(LoweredOutput::Visibility(lower_visibility(
-                v.target, v.visible,
-            ))),
-            Resolved::Property(p) => Ok(LoweredOutput::Property(data_lower::lower_property(
-                p.target, &p.path, p.outcome,
-            ))),
-        }
+        let resolved = self.engine.resolve_at(id, record)?;
+        self.lowered(id, record, resolved)
     }
 
     /// Resolve a barcode binding and lower it scaled to the bound frame's actual
@@ -1221,10 +1184,7 @@ impl DataSession {
         box_w_pt: f64,
         box_h_pt: f64,
     ) -> Result<LoweredBarcode, SessionError> {
-        match self.engine.resolve_at(id, record)? {
-            Resolved::Barcode(rb) => encode_barcode(&rb, box_w_pt, box_h_pt),
-            _ => Err(SessionError::Decode("binding is not a barcode".to_string())),
-        }
+        barcode_in(self.engine.resolve_at(id, record)?, box_w_pt, box_h_pt)
     }
 
     /// Resolve a record-flow binding and paginate it over a caller-supplied
@@ -1235,15 +1195,8 @@ impl DataSession {
         chain: Vec<FrameCapacity>,
         opts: FlowLayoutOpts,
     ) -> Result<PaginatedFlow, SessionError> {
-        match self.engine.resolve(id)? {
-            Resolved::RecordFlow(mut rf) => {
-                self.keep_in_flow(id, &mut rf);
-                Ok(paginate_flow(&to_flow_groups(&rf), &chain, &opts))
-            }
-            _ => Err(SessionError::Decode(
-                "binding is not a record flow".to_string(),
-            )),
-        }
+        let resolved = self.engine.resolve(id)?;
+        self.flow_over(id, resolved, &chain, &opts)
     }
 
     /// Evaluate a data-driven formatting rule (spec §9.5) over a query's records
@@ -1617,6 +1570,18 @@ impl DataSession {
         with_visibility: bool,
         ids: Option<&[BindingId]>,
     ) -> Vec<PropertyApply> {
+        self.properties_at(record, with_visibility, ids, Self::resolve_lowered_at)
+    }
+
+    /// The writes of [`resolve_properties_at`](Self::resolve_properties_at), each binding lowered
+    /// by `lower`: the resolve that re-links, or a read.
+    pub(super) fn properties_at(
+        &mut self,
+        record: usize,
+        with_visibility: bool,
+        ids: Option<&[BindingId]>,
+        lower: fn(&mut Self, &BindingId, usize) -> Result<LoweredOutput, SessionError>,
+    ) -> Vec<PropertyApply> {
         let wanted: Vec<BindingId> = self
             .bindings
             .iter()
@@ -1662,7 +1627,7 @@ impl DataSession {
                 });
                 continue;
             }
-            let lowered = match self.resolve_lowered_at(&id, record) {
+            let lowered = match lower(self, &id, record) {
                 Ok(LoweredOutput::Property(p)) => p,
                 Ok(LoweredOutput::Visibility(v)) => data_lower::visibility_as_property(&v),
                 Ok(_) => continue,
@@ -1882,7 +1847,8 @@ impl DataSession {
     /// exist, or does not resolve right now, is skipped rather than captured as empty — a data set
     /// must never claim a value the engine did not produce.
     ///
-    /// Capturing over an existing name REPLACES it (Illustrator's behavior).
+    /// Capturing over an existing name REPLACES it (Illustrator's behavior). It reads: no binding's
+    /// sync state changes.
     pub fn capture_data_set(&mut self, name: &str, record: usize) -> DataSet {
         self.sync_variable_declarations();
         let decls: Vec<VariableDecl> = self.variables.variables.clone();
@@ -1895,7 +1861,7 @@ impl DataSession {
                 continue;
             }
             let id = BindingId::from(decl.name.as_str());
-            let Ok(lowered) = self.resolve_lowered_at(&id, record) else {
+            let Ok(lowered) = self.read_lowered_at(&id, record) else {
                 continue;
             };
             if let Some(value) = capture_value(decl.var_trait, &lowered) {

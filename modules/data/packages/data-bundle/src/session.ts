@@ -2942,13 +2942,13 @@ export function createSession(
     }
   }
 
-  /** A variable's resolved value as the engine lowers it, or null. */
+  /** A variable's value as the engine lowers it (read), or null. */
   function resolvedQuietly(
     e: DataEngineLike,
     id: string,
   ): { kind?: string; text?: string | null; hidden?: boolean } | null {
     try {
-      return e.resolve_lowered(id) as {
+      return (e.read_lowered_at?.(id, 0) ?? null) as {
         kind?: string;
         text?: string | null;
         hidden?: boolean;
@@ -5285,7 +5285,7 @@ export function createSession(
       try {
         // One unbounded virtual frame: every record lands in it, in order —
         // the list a merge would place, before any page geometry applies.
-        const flow = e.lower_record_flow(
+        const flow = e.read_record_flow!(
           id,
           [
             {

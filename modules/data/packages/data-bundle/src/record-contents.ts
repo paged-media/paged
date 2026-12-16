@@ -38,8 +38,9 @@ export interface RecordContentsContext {
 export function recordContents(ctx: RecordContentsContext) {
   /** A bound barcode's symbol at a record, scaled to its frame, and that
    *  frame; `atRecord` is false on a wasm that predates the lane, which
-   *  answers the first record's. */
-  async function barcodeAt(id: string, record: number) {
+   *  answers the first record's. Resolved, for a write; `look` reads it and
+   *  leaves the binding's sync state. */
+  async function barcodeAt(id: string, record: number, look = false) {
     const e = await ctx.ensureEngine();
     const frame = ctx.barcodeTargets.get(id)?.elementId ?? null;
     let [boxW, boxH] = [72, 72];
@@ -65,11 +66,13 @@ export function recordContents(ctx: RecordContentsContext) {
     };
     const atRecord = typeof lowerAt === "function";
     const symbol = (
-      atRecord
-        ? lowerAt.call(e, id, record, boxW, boxH)
-        : e.lower_barcode(id, boxW, boxH)
-    ) as LoweredBarcode | null;
-    return { symbol, frame, atRecord };
+      look
+        ? e.read_barcode_at?.(id, record, boxW, boxH)
+        : atRecord
+          ? lowerAt.call(e, id, record, boxW, boxH)
+          : e.lower_barcode(id, boxW, boxH)
+    ) as LoweredBarcode | null | undefined;
+    return { symbol: symbol ?? null, frame, atRecord };
   }
 
   /** What a record puts in the document besides our fields, as the engine's
@@ -79,7 +82,7 @@ export function recordContents(ctx: RecordContentsContext) {
     const properties = await ctx.propertiesAt(record);
     if (properties) out.push(properties);
     for (const binding of ctx.barcodeTargets.keys()) {
-      const { symbol, frame } = await barcodeAt(binding, record);
+      const { symbol, frame } = await barcodeAt(binding, record, true);
       if (symbol && frame)
         out.push({ kind: "barcode", binding, barcode: symbol, frame });
     }

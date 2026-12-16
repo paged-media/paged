@@ -18,9 +18,10 @@ import { afterEach, describe, expect, it, mock } from "bun:test";
 import { importActual } from "@paged-media/test-kit";
 import { existsSync } from "node:fs";
 
-import type { BundleHost } from "@paged-media/plugin-api";
+import type { BundleHost, PluginManifest } from "@paged-media/plugin-api";
 import type { HeadlessHost } from "@paged-media/plugin-sdk";
 
+import { defaultDecision } from "../src/panels/refresh-review";
 import {
   dataFields,
   ENGINE_ANCHOR,
@@ -44,6 +45,15 @@ const CSV2 = "sku,price\nA-1,12.5\nB-2,19.99\nC-3,29.99\n";
 
 const ready = ENGINE_ANCHOR !== null && existsSync(DATA_JS_WASM);
 const required = REQUIRE_REAL_CORE || REQUIRE_REAL_ENGINE;
+
+// A plugin that reads the data door's problems.
+const CONSUMER: PluginManifest = {
+  id: "com.example.problems",
+  name: "a problem reader",
+  version: "1.0.0",
+  apiVersion: "^0.2",
+  capabilities: { data: { read: true } },
+};
 
 async function loadBundleModule() {
   mock.module("../src/engine", () => ({
@@ -173,6 +183,53 @@ describe.skipIf(!ready && !required)(
         format: { inner: "price", pattern: { kind: "currency", decimals: 2 } },
       });
       expect(await fieldValue(h2.host, "v_price")).toBe("12,50 €");
+    });
+
+    it("an applied data set outlives a preview, a capture and the problem check [data.bind.sync-review]", async () => {
+      expect(ready).toBe(true);
+      const mod = await loadBundleModule();
+      const h = await open();
+      h.loadBundle(mod.dataBundle);
+      const s = mod.sessionFor(h.host)!;
+      let consumer!: BundleHost;
+      h.loadBundle({
+        manifest: CONSUMER,
+        activate(bh: BundleHost) {
+          consumer = bh;
+          return { dispose() {} };
+        },
+      } as never);
+      await s.whenRestored();
+      await s.registerCsvSource("products", CSV);
+      s.addQuery(
+        "q",
+        "SELECT sku, price FROM products ORDER BY sku",
+        "recordStream",
+      );
+      s.addVariableBinding("v_price", "anchor", "q", "price");
+      await s.lowerAll();
+      await s.captureDataSet("Third", 2);
+      expect((await s.applyDataSet("Third")).applied).toBe(1);
+      expect(await fieldValue(h.host, "v_price")).toBe("29.99");
+
+      // What the workspace does while the user looks around.
+      expect(await s.newlyOversetAt(1)).toEqual([]);
+      await s.captureDataSet("Second", 1);
+      await consumer.data.issues();
+      await s.refreshData();
+
+      // The field is still the user's: a refresh proposes the source and
+      // starts at Keep mine, and the loop without a review leaves it.
+      const [row] = (await s.reviewRefresh())!;
+      expect(row).toMatchObject({
+        binding: "v_price",
+        current: "29.99",
+        incoming: "9.99",
+        status: "overridden",
+      });
+      expect(defaultDecision(row!)).toBe("keep");
+      expect(await s.refreshFields()).toBe(0);
+      expect(await fieldValue(h.host, "v_price")).toBe("29.99");
     });
 
     it("a per-record paragraph rule styles the paragraphs of the records that fire [data.rule.authoring]", async () => {

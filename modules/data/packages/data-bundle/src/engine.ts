@@ -219,6 +219,18 @@ export interface DataEngineLike {
    *  on a wasm artifact built before the preview lane (the session falls back to
    *  the record-0 resolve, honestly). */
   resolve_lowered_at?(binding: string, record: number): unknown;
+  /** The same lowering for a look (a preview, a check, data ADR 569): a
+   *  resolve re-links a pinned or edited binding, a `read_*` leaves every
+   *  sync state as it is. */
+  read_lowered_at?(binding: string, record: number): unknown;
+  read_barcode_at?(
+    binding: string,
+    record: number,
+    boxWPt: number,
+    boxHPt: number,
+  ): unknown;
+  read_properties_at?(record: number, withVisibility: boolean): unknown;
+  read_record_flow?(binding: string, chain: unknown, opts: unknown): unknown;
   /** §9.9: the declared variables + captured data sets (`VariableSet`). Optional:
    *  absent on a wasm artifact built before the variables lane (the session
    *  degrades to an empty palette, honestly). */

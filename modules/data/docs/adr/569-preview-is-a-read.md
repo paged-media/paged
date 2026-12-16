@@ -1,6 +1,7 @@
 # ADR 569 — Preview record is a read; Place this record commits
 
-- **Status:** Accepted 2026-12-13. Amended 2026-12-16: the engine's writers write the copy.
+- **Status:** Accepted 2026-12-13. Amended 2026-12-16: the engine's writers write the copy; a
+  look leaves the sync states.
   Reserved by
   [PM-0023](../../../../docs/adr/PM-0023-a-publication-is-reproducible-without-the-editor.md).
   Amends [ADR 566](566-the-variable-data-workflow-is-legible.md) (the scrubber) and editor
@@ -53,3 +54,14 @@ asks the same without a page. The module's own field writer and its order of wri
 
 A bound picture keeps the one the document shows: its bytes are fetched and checked when it is
 placed, and a preview fetches nothing.
+
+## Amendment (2026-12-16, second): a look leaves the sync states
+
+Nothing was written, but stepping still changed something: the fields were taken from
+`resolve_lowered_at`, and a resolve is the user's action (ADR 553) that re-links a pinned or edited
+binding. A record looked at, a data set captured or the problem check run (ADR 564, since
+2026-10-25) therefore made the next refresh propose the source over the user's own text, with
+Accept chosen. The data session now lowers a binding in two ways from one body: the resolve, for a
+write, and `read_lowered_at`, `read_barcode_at`, `read_properties_at` and `read_record_flow`, which
+leave every sync state as it is. The preview, the overflow check, the problem check, the record
+flow's preview and the capture of data sets read.

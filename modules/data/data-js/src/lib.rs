@@ -546,6 +546,17 @@ mod wasm {
             to_js(&out)
         }
 
+        /// A binding at a chosen record, lowered as `resolve_lowered_at` lowers
+        /// it, for a look (a preview, a check): a resolve re-links a pinned or
+        /// edited binding, this leaves every sync state as it is.
+        pub fn read_lowered_at(&self, binding: &str, record: usize) -> Result<JsValue, JsValue> {
+            let out = self
+                .session
+                .read_lowered_at(&BindingId::from(binding), record)
+                .map_err(map_err)?;
+            to_js(&out)
+        }
+
         /// Resolve a record-flow binding and paginate it over a caller-supplied
         /// frame chain (§9.4). `chain` is `FrameCapacity[]`, `opts` is
         /// `FlowLayoutOpts` (or undefined for the binding's own options).
@@ -555,17 +566,27 @@ mod wasm {
             chain: JsValue,
             opts: JsValue,
         ) -> Result<JsValue, JsValue> {
-            let chain: Vec<data_lower::FrameCapacity> = from_js(chain)?;
-            let opts: data_lower::FlowLayoutOpts = if opts.is_undefined() || opts.is_null() {
-                self.session
-                    .flow_layout(&BindingId::from(binding))
-                    .unwrap_or_default()
-            } else {
-                from_js(opts)?
-            };
+            let id = BindingId::from(binding);
+            let (chain, opts) = self.flow_args(&id, chain, opts)?;
             let flow = self
                 .session
-                .lower_record_flow(&BindingId::from(binding), chain, opts)
+                .lower_record_flow(&id, chain, opts)
+                .map_err(map_err)?;
+            to_js(&flow)
+        }
+
+        /// `lower_record_flow`, read: the binding's sync state stays.
+        pub fn read_record_flow(
+            &self,
+            binding: &str,
+            chain: JsValue,
+            opts: JsValue,
+        ) -> Result<JsValue, JsValue> {
+            let id = BindingId::from(binding);
+            let (chain, opts) = self.flow_args(&id, chain, opts)?;
+            let flow = self
+                .session
+                .read_record_flow(&id, chain, opts)
                 .map_err(map_err)?;
             to_js(&flow)
         }
@@ -599,6 +620,21 @@ mod wasm {
             let out = self
                 .session
                 .lower_barcode_at(&BindingId::from(binding), record, box_w_pt, box_h_pt)
+                .map_err(map_err)?;
+            to_js(&out)
+        }
+
+        /// `lower_barcode_at`, read: the binding's sync state stays.
+        pub fn read_barcode_at(
+            &self,
+            binding: &str,
+            record: usize,
+            box_w_pt: f64,
+            box_h_pt: f64,
+        ) -> Result<JsValue, JsValue> {
+            let out = self
+                .session
+                .read_barcode_at(&BindingId::from(binding), record, box_w_pt, box_h_pt)
                 .map_err(map_err)?;
             to_js(&out)
         }
@@ -819,6 +855,19 @@ mod wasm {
                 &self
                     .session
                     .resolve_properties_at(record, with_visibility, ids.as_deref()),
+            )
+        }
+
+        /// `resolve_properties_at`, read: no binding's sync state changes.
+        pub fn read_properties_at(
+            &mut self,
+            record: usize,
+            with_visibility: bool,
+        ) -> Result<JsValue, JsValue> {
+            to_js(
+                &self
+                    .session
+                    .read_properties_at(record, with_visibility, None),
             )
         }
 
@@ -1249,6 +1298,22 @@ mod wasm {
     }
 
     impl DataEngine {
+        /// A flow call's frame chain and layout (the binding's own options
+        /// when the caller gives none).
+        fn flow_args(
+            &self,
+            id: &BindingId,
+            chain: JsValue,
+            opts: JsValue,
+        ) -> Result<(Vec<data_lower::FrameCapacity>, data_lower::FlowLayoutOpts), JsValue> {
+            let opts = if opts.is_undefined() || opts.is_null() {
+                self.session.flow_layout(id).unwrap_or_default()
+            } else {
+                from_js(opts)?
+            };
+            Ok((from_js(chain)?, opts))
+        }
+
         fn push(&mut self, col: ColumnBuf) -> Result<(), JsValue> {
             self.session.push_column(col).map_err(map_err)
         }
