@@ -167,6 +167,17 @@ export function AnchoredPanel() {
   );
 }
 
+const Contract = lazy(() =>
+  import("./contract-panel").then((m) => ({ default: m.ContractPanel })),
+);
+export function ContractPanel() {
+  return (
+    <Deferred>
+      <Contract />
+    </Deferred>
+  );
+}
+
 const AssetExport = lazy(() =>
   import("./asset-export-panel").then((m) => ({
     default: m.AssetExportPanel,

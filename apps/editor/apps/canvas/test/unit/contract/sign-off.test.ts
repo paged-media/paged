@@ -31,16 +31,15 @@ import {
   type PagedEditor,
 } from "@paged-media/shell";
 
+import { approvePublication, askSignOff } from "../../../src/contract/sign-off";
 import {
-  approvePublication,
-  askSignOff,
   attachSignOffSurface,
   editorPublication,
   pendingSignOff,
   releaseName,
   subscribeSignOff,
   type SignOffAnswer,
-} from "../../../src/contract/sign-off";
+} from "../../../src/contract/sign-off-state";
 import { CONTRACT_LABEL } from "../../../src/contract/model";
 
 const ENTRY: DocumentEntry = {
