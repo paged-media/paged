@@ -42,9 +42,15 @@ fn script(model: &mut CanvasModel, body: &str) -> Value {
     serde_json::from_str(line.trim_start_matches("[log] ")).unwrap()
 }
 
+/// A blank page with a face to set its text in: without one nothing is
+/// measured, so nothing is overset.
 fn blank() -> CanvasModel {
-    CanvasModel::new_blank("preview", 420.0, 595.0, CanvasOptions::default())
-        .expect("a blank document")
+    let inter = concat!(env!("CARGO_MANIFEST_DIR"), "/../../corpus/fonts/Inter.ttf");
+    let options = CanvasOptions {
+        fonts: vec![std::fs::read(inter).expect("Inter")],
+        ..Default::default()
+    };
+    CanvasModel::new_blank("preview", 420.0, 595.0, options).expect("a blank document")
 }
 
 #[test]

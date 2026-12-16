@@ -32,7 +32,7 @@ Options:
           The approved proof the run must reproduce: a `paged data candidate --json` answer. Without it, or `--approved`, the run is recurring: its checks alone decide
 
       --approved
-          Reproduce the pages the document's publication contract was signed off for (`paged sign-off`). Withheld when it is not approved, or when they draw differently
+          Reproduce the pages the document's publication contract was signed off for (`paged sign-off`). Withheld when it is not approved, or when they draw differently. What is not named here the signed document brings: the data it carries (a `.paged`), its locale and the day of the signature
 
   -o, --out <OUT>
           The published document. The format follows the extension

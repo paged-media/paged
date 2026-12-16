@@ -12638,7 +12638,7 @@
           "subcommands": []
         },
         {
-          "about": "Keep a binding's text instead of what the data says, or stop keeping it (engine ADR 1387), for the record `--key` or `--record` names (else where the binding is placed; by its key when its query names one, else for every record). The override is saved in the document's recipe, so every apply, candidate and production run writes the kept text; when the data has changed since, `--on-source-change` decides: `review` (the run reports it and a strict or production run is withheld), `keep` or `follow`",
+          "about": "Keep a binding's text instead of what the data says, or stop keeping it (engine ADR 1387), for the record `--key` or `--record` names (else where the binding is placed; by its key when its query names one, else for every record). The override is saved in the document's recipe, so every apply, candidate and production run writes the kept text; when the data has changed since, `--on-source-change` decides: `review` (the run reports it and a strict or production run is withheld), `keep` or `follow`. What shows many records (a table, a record flow, a repeated group, a catalogue) keeps the text of one `--field` of one record",
           "args": [
             {
               "defaults": [],
@@ -12656,7 +12656,7 @@
             },
             {
               "defaults": [],
-              "help": "The binding whose text is kept",
+              "help": "The binding whose text is kept; with `--field`, a repeated group or a catalogue's template page too",
               "long": "binding",
               "name": "binding",
               "positional": false,
@@ -12666,6 +12666,20 @@
               "takesValues": true,
               "valueNames": [
                 "BINDING"
+              ]
+            },
+            {
+              "defaults": [],
+              "help": "The field of the record `--key` or `--record` names: a table's column header, a record flow's expression, a repeated group's `<<field>>`, a catalogue's template field",
+              "long": "field",
+              "name": "field",
+              "positional": false,
+              "repeatable": false,
+              "required": false,
+              "short": null,
+              "takesValues": true,
+              "valueNames": [
+                "FIELD"
               ]
             },
             {
@@ -14482,7 +14496,7 @@
             },
             {
               "defaults": [],
-              "help": "Reproduce the pages the document's publication contract was signed off for (`paged sign-off`). Withheld when it is not approved, or when they draw differently",
+              "help": "Reproduce the pages the document's publication contract was signed off for (`paged sign-off`). Withheld when it is not approved, or when they draw differently. What is not named here the signed document brings: the data it carries (a `.paged`), its locale and the day of the signature",
               "long": "approved",
               "name": "approved",
               "positional": false,

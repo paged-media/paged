@@ -1,7 +1,7 @@
 $ paged data override --help
 --- exit: 0
 --- stdout
-Keep a binding's text instead of what the data says, or stop keeping it (engine ADR 1387), for the record `--key` or `--record` names (else where the binding is placed; by its key when its query names one, else for every record). The override is saved in the document's recipe, so every apply, candidate and production run writes the kept text; when the data has changed since, `--on-source-change` decides: `review` (the run reports it and a strict or production run is withheld), `keep` or `follow`
+Keep a binding's text instead of what the data says, or stop keeping it (engine ADR 1387), for the record `--key` or `--record` names (else where the binding is placed; by its key when its query names one, else for every record). The override is saved in the document's recipe, so every apply, candidate and production run writes the kept text; when the data has changed since, `--on-source-change` decides: `review` (the run reports it and a strict or production run is withheld), `keep` or `follow`. What shows many records (a table, a record flow, a repeated group, a catalogue) keeps the text of one `--field` of one record
 
 Usage: paged data override [OPTIONS] --binding <BINDING> --out <OUT> <DOC>
 
@@ -11,7 +11,10 @@ Arguments:
 
 Options:
       --binding <BINDING>
-          The binding whose text is kept
+          The binding whose text is kept; with `--field`, a repeated group or a catalogue's template page too
+
+      --field <FIELD>
+          The field of the record `--key` or `--record` names: a table's column header, a record flow's expression, a repeated group's `<<field>>`, a catalogue's template field
 
       --value <VALUE>
           The text to keep
