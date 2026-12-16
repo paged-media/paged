@@ -12,6 +12,7 @@ Commands:
   script     Author a document by running a `.js` file against it
   package    Collect the document, its linked files and its fonts into one folder (InDesign's File ▸ Package)
   preflight  Preflight the document (engine ADR 1352): check it against a profile — `basic`, InDesign's [Basic] checks (missing and modified links, missing fonts, overset text, unresolved variables) and the engine's own render findings and a template's findings — and print the findings. A rule this document cannot be checked by is listed as unavailable, with why
+  sign-off   Sign the document's publication contract off (engine ADR 1388): approve it as `--by`, unless the document does not meet it (a `contract.*` error of `paged preflight --profile contract`); then the reasons are printed, nothing is written and the command exits non-zero. Other errors are printed and do not block. Where the contract asks for a second person, two different names sign the same pages: the first sign-off leaves it in review. A name is recorded as typed
   new        Mint a blank document
   gen        Emit the built-in corpus fixtures
   diff       Compare two PNGs — ΔE2000 and SSIM. Exits 1 when they differ beyond the budget
