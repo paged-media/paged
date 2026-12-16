@@ -24,7 +24,7 @@
 //     gesture, twice — default and changed — and the difference named.
 // [plugin-draw.distortion-tools]
 
-import { describe, expect, it } from "bun:test";
+import { beforeAll, describe, expect, it } from "bun:test";
 
 import type { ElementId } from "@paged-media/plugin-api";
 import { covers, gestures, type GestureDsl } from "@paged-media/test-kit";
@@ -37,6 +37,7 @@ import {
   PUPPET_WARP_OPTIONS,
   type ToolOptionsDef,
 } from "../src";
+import { bootWarpKernel } from "../src/warp-kernel";
 import { rectEl, unitRig, type UnitRig } from "./commands/unit-kit";
 
 type Value = number | string | boolean;
@@ -380,6 +381,12 @@ describe("Puppet Warp and Perspective Selection options [plugin-draw.distortion-
 });
 
 // ------------------------------------------------- through a gesture
+
+// The warp kernel is in the draw wasm: boot it once, so the first press does
+// not race its compile (distortion-tools.spec.ts).
+beforeAll(async () => {
+  await bootWarpKernel();
+}, 60_000);
 
 async function withOptions(
   tool: string,
